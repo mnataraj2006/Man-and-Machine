@@ -1194,21 +1194,47 @@ const updateClientStatus = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Invalid status value' });
     }
 
-    const user = await User.findById(id);
-    if (!user) {
-      return res.status(404).json({ success: false, message: 'User not found' });
+    let user = await User.findById(id);
+    let profile = user
+      ? await ClientProfile.findOne({ userId: user._id })
+      : await ClientProfile.findById(id);
+
+    if (!user && profile?.userId) {
+      user = await User.findById(profile.userId);
     }
 
-    user.status = status;
-    if (status === 'SUSPENDED' || status === 'INACTIVE') {
-      user.tokenVersion = (user.tokenVersion || 0) + 1;
+    if (!user && !profile) {
+      return res.status(404).json({ success: false, message: 'Client not found' });
     }
-    await user.save();
+
+    const adminBranch = req.user?.branchId?._id || req.user?.branchId;
+    const targetBranch = profile?.branchId || user?.branchId;
+    if (adminBranch && targetBranch && String(adminBranch) !== String(targetBranch)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied: cannot modify client status for another branch.',
+      });
+    }
+
+    if (user) {
+      user.status = status;
+      if (status === 'SUSPENDED' || status === 'INACTIVE') {
+        user.tokenVersion = (user.tokenVersion || 0) + 1;
+      }
+      await user.save();
+    }
+
+    if (profile) {
+      profile.status = status;
+      await profile.save();
+      const { syncBiometricAccessForClient } = require('../services/membershipEligibilityService');
+      await syncBiometricAccessForClient(profile, { actorUserId: req.user?._id || null });
+    }
 
     res.status(200).json({
       success: true,
       message: `Account status updated to ${status}`,
-      client: user.toSafeObject(),
+      client: user ? user.toSafeObject() : { _id: profile._id, name: profile.name, status: profile.status },
     });
   } catch (err) {
     next(err);

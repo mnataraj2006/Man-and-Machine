@@ -173,9 +173,12 @@ const createAndEmitForClientAttendance = async ({ attendance, client, device }) 
   const locationLabel = [branchName, device?.deviceName || device?.model || 'Main Entrance']
     .filter(Boolean)
     .join(' ');
-  const isFlagged = String(attendance.attendanceStatus || '').startsWith('FLAGGED_');
+  const isFlagged =
+    String(attendance.attendanceStatus || '').startsWith('FLAGGED_') ||
+    attendance.accessDecision === 'DENIED';
+  const denialDetail = attendance.accessDenialReason || attendance.attendanceStatus;
   const message = isFlagged
-    ? `${client.name} access flagged (${attendance.attendanceStatus}) at ${locationLabel}.`
+    ? `${client.name} access denied (${denialDetail}) at ${locationLabel}.`
     : `${client.name} successfully verified at ${locationLabel}.`;
 
   const payload = await persistNotification({

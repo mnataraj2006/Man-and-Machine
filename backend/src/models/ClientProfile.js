@@ -79,6 +79,7 @@ const clientProfileSchema = new mongoose.Schema(
     emergencyContact: { type: String, trim: true, default: '' },
     notes: { type: String, trim: true, default: '' },
     registrationSource: { type: String, enum: ['SELF_REGISTERED', 'ADMIN_REGISTERED'], default: 'SELF_REGISTERED' },
+    status: { type: String, enum: ['ACTIVE', 'SUSPENDED', 'INACTIVE'], default: 'ACTIVE', index: true },
     accountAccessStatus: { type: String, enum: ['ACTIVE', 'NOT_CREATED', 'INVITATION_PENDING'], default: 'ACTIVE', index: true },
   },
   {

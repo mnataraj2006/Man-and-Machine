@@ -899,6 +899,8 @@ const processAttendanceEvent = async ({
       eventType: record.eventType,
       checkInTime: record.checkInTime,
       attendanceStatus: record.attendanceStatus,
+      accessDecision: record.accessDecision,
+      accessDenialReason: record.accessDenialReason || '',
       deviceId: String(device._id),
       deviceName: device.deviceName,
     });
@@ -1447,6 +1449,9 @@ const getBiometricAttendance = async (query = {}) => {
     checkInTime: r.checkInTime,
     membershipStatus: r.membershipStatusAtEvent,
     attendanceStatus: r.attendanceStatus,
+    accessDecision: r.accessDecision || 'ALLOWED',
+    accessDenialReason: r.accessDenialReason || '',
+    faceAuthStatus: r.faceAuthStatus || 'N/A',
   }));
 
   if (search && search.trim()) {
