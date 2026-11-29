@@ -156,6 +156,82 @@ const biometricEnrollmentSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    desiredAccessState: {
+      type: String,
+      enum: ['ALLOWED', 'DENIED', 'PENDING'],
+      default: 'PENDING',
+      index: true,
+    },
+    desiredAccessGroup: {
+      type: Number,
+      enum: [0, 1],
+      default: 1,
+    },
+    desiredTimezone: {
+      type: String,
+      enum: ['0000000000000000', '0000000100000000'],
+      default: '0000000100000000',
+    },
+    appliedAccessGroup: {
+      type: Number,
+      default: null,
+    },
+    appliedTimezone: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    accessSyncStatus: {
+      type: String,
+      enum: ['NOT_SYNCED', 'QUEUED', 'DISPATCHED', 'ACKNOWLEDGED', 'CONFIRMED', 'OUT_OF_SYNC', 'FAILED', 'UNVERIFIED'],
+      default: 'NOT_SYNCED',
+      index: true,
+    },
+    lastAccessCommandId: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    lastAccessCommandAt: {
+      type: Date,
+      default: null,
+    },
+    lastAccessAcknowledgedAt: {
+      type: Date,
+      default: null,
+    },
+    lastDeviceConfigReportedAt: {
+      type: Date,
+      default: null,
+    },
+    accessSyncError: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    accessSyncRetryCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    accessStateReason: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    accessStateUpdatedAt: {
+      type: Date,
+      default: null,
+    },
+    permissionVersion: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    hardwarePermissionVerified: {
+      type: Boolean,
+      default: false,
+    },
     history: {
       type: [enrollmentHistorySchema],
       default: [],
@@ -168,6 +244,8 @@ const biometricEnrollmentSchema = new mongoose.Schema(
 
 biometricEnrollmentSchema.index({ clientProfileId: 1, branchId: 1 }, { unique: true });
 biometricEnrollmentSchema.index({ status: 1, branchId: 1, createdAt: -1 });
+biometricEnrollmentSchema.index({ assignedDeviceId: 1, status: 1, accessSyncStatus: 1 });
+biometricEnrollmentSchema.index({ status: 1, desiredAccessState: 1, accessSyncStatus: 1 });
 
 const BiometricEnrollment = mongoose.model('BiometricEnrollment', biometricEnrollmentSchema);
 

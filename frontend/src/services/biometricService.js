@@ -191,6 +191,21 @@ class BiometricService {
     const qs = new URLSearchParams(params).toString();
     return this.request(`/access-controllers/${id}/events${qs ? `?${qs}` : ''}`);
   }
+
+  getDeviceAccessSyncStatus(id) {
+    return this.request(`/biometric/devices/${id}/access-sync`);
+  }
+
+  reconcileDeviceAccess(id) {
+    return this.request(`/biometric/devices/${id}/access-sync/reconcile`, { method: 'POST' });
+  }
+
+  verifyHardwareRelay(id, verified) {
+    return this.request(`/biometric/devices/${id}/verify-hardware-relay`, {
+      method: 'POST',
+      body: JSON.stringify({ verified: Boolean(verified) }),
+    });
+  }
 }
 
 export default new BiometricService();

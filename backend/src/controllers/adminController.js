@@ -2907,7 +2907,11 @@ const createClientMembership = async (req, res, next) => {
       }
     }
 
-    await syncClientProfileMembership({ userId: user?._id || null, clientProfileId: profile?._id || null });
+    const syncedMembership = await syncClientProfileMembership({ userId: user?._id || null, clientProfileId: profile?._id || null });
+    if (syncedMembership?.profile) {
+      const { syncBiometricAccessForClient } = require('../services/membershipEligibilityService');
+      await syncBiometricAccessForClient(syncedMembership.profile, { actorUserId: req.user?._id || null }).catch(() => {});
+    }
 
     let biometricEnrollment = null;
     if (membership.status === 'ACTIVE' && profile?._id) {
@@ -4097,7 +4101,11 @@ const recordInvoicePayment = async (req, res, next) => {
       if (mem && mem.status === 'PENDING_PAYMENT') {
         mem.status = 'ACTIVE';
         await mem.save();
-        await syncClientProfileMembership({ userId: mem.userId, clientProfileId: mem.clientProfileId });
+        const syncedCash = await syncClientProfileMembership({ userId: mem.userId, clientProfileId: mem.clientProfileId });
+        if (syncedCash?.profile) {
+          const { syncBiometricAccessForClient } = require('../services/membershipEligibilityService');
+          await syncBiometricAccessForClient(syncedCash.profile, { actorUserId: req.user?._id || null }).catch(() => {});
+        }
       }
     }
 

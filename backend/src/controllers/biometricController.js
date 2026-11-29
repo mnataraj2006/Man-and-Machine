@@ -335,6 +335,86 @@ const retryEnrollmentSync = async (req, res, next) => {
   }
 };
 
+const getDeviceAccessSyncStatus = async (req, res, next) => {
+  try {
+    const biometricAccessControlService = require('../services/biometricAccessControlService');
+    const status = await biometricAccessControlService.getDeviceAccessSyncStatus(req.params.id, req.user);
+    res.status(200).json({ success: true, ...status });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const reconcileDeviceAccess = async (req, res, next) => {
+  try {
+    const biometricAccessControlService = require('../services/biometricAccessControlService');
+    const result = await biometricAccessControlService.retryPendingAccessCommands(req.params.id, req.user);
+    res.status(200).json({
+      success: true,
+      message: `Access reconciliation completed: ${result.processed || 0} checked, ${result.queued || 0} command(s) queued.`,
+      ...result,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const verifyHardwareRelay = async (req, res, next) => {
+  try {
+    const BiometricDevice = require('../models/BiometricDevice');
+    const BiometricDeviceLog = require('../models/BiometricDeviceLog');
+    const device = await BiometricDevice.findById(req.params.id);
+    if (!device) {
+      return res.status(404).json({ success: false, message: 'Biometric device not found.' });
+    }
+    biometricDeviceService.assertAdminBranchAccess(req.user, device.branchId);
+    const verified = Boolean(req.body?.verified);
+    const notes = String(req.body?.notes || req.body?.evidence || '').trim();
+    const testPin = String(req.body?.testPin || '9999').trim();
+
+    if (verified && !notes) {
+      return res.status(400).json({
+        success: false,
+        message: 'Verification notes/evidence are required when marking physical relay behavior as verified.',
+      });
+    }
+
+    const now = new Date();
+    device.hardwareRelayVerified = verified;
+    device.hardwareRelayVerifiedAt = verified ? now : null;
+    device.hardwareRelayVerifiedBy = verified ? req.user?._id || null : null;
+    device.hardwareRelayVerificationNotes = verified ? notes.slice(0, 500) : '';
+    device.hardwareRelayTestPin = verified ? testPin.slice(0, 32) : '';
+    await device.save();
+
+    await BiometricDeviceLog.create({
+      deviceId: device._id,
+      branchId: device.branchId,
+      category: 'ADMIN_ACTION',
+      status: verified ? 'SUCCESS' : 'INFO',
+      action: 'HARDWARE_RELAY_VERIFICATION',
+      message: `Admin marked hardware relay verification as ${verified ? 'VERIFIED' : 'UNVERIFIED'} for ${device.serialNumber}.`,
+      actorUserId: req.user?._id || null,
+      metadata: {
+        verified,
+        testPin: device.hardwareRelayTestPin,
+        notes: device.hardwareRelayVerificationNotes,
+        verifiedAt: device.hardwareRelayVerifiedAt,
+      },
+    });
+
+    res.status(200).json({
+      success: true,
+      message: verified
+        ? 'Hardware relay behaviour marked as physically verified.'
+        : 'Hardware relay verification cleared.',
+      device,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   getDevices,
   registerDevice,
@@ -363,4 +443,7 @@ module.exports = {
   queueDeviceCommand,
   cancelDeviceCommand,
   retryEnrollmentSync,
+  getDeviceAccessSyncStatus,
+  reconcileDeviceAccess,
+  verifyHardwareRelay,
 };

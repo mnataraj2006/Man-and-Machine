@@ -753,3 +753,38 @@ test('25. Bridge retains cached SQLite registry when Render is temporarily unrea
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('26. Localhost /dashboard and /api/diagnostics work without exposing secrets', async () => {
+  const mockRender = createMockRenderServer(['TDBD242100623']);
+  const renderUrl = await mockRender.start();
+  const bridge = createBridgeServer(
+    makeSettings(renderUrl, { allowedDeviceSerials: [], allowedDeviceIps: [] }),
+    { disableFileLogs: true, consoleLogs: false }
+  );
+  const { port } = await bridge.start();
+
+  try {
+    await waitFor(() => bridge.deviceRegistry.getRegistryStatus().cloudSyncedOnce);
+
+    const dash = await httpRequest(`http://127.0.0.1:${port}/dashboard`);
+    assert.equal(dash.statusCode, 200);
+    assert.match(dash.body, /Man &amp; Machine — ADMS Bridge/);
+    assert.ok(!dash.body.includes('test-secret-123'));
+
+    const diag = await httpRequest(`http://127.0.0.1:${port}/api/diagnostics`);
+    assert.equal(diag.statusCode, 200);
+    const parsed = JSON.parse(diag.body);
+    assert.equal(parsed.network.bridgePort, 0);
+    assert.ok(Array.isArray(parsed.network.lanIps));
+    assert.ok(!diag.body.includes('test-secret-123'));
+
+    const flush = await httpRequest(`http://127.0.0.1:${port}/api/control/flush`, { method: 'POST' });
+    assert.equal(flush.statusCode, 200);
+
+    const refresh = await httpRequest(`http://127.0.0.1:${port}/api/control/refresh-registry`, { method: 'POST' });
+    assert.equal(refresh.statusCode, 200);
+  } finally {
+    await bridge.stop();
+    await mockRender.stop();
+  }
+});

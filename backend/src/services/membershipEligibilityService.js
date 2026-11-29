@@ -216,32 +216,9 @@ const syncBiometricAccessForClient = async (profile, { actorUserId = null, now =
     now,
   });
 
-  const enrollments = await BiometricEnrollment.find({ clientProfileId: profile._id });
-  const nextState = evalResult.eligible ? 'ALLOWED' : 'DENIED';
-  const nextReason = evalResult.eligible ? '' : evalResult.reason;
-
-  for (const enrollment of enrollments) {
-    const changed = enrollment.accessState !== nextState || enrollment.accessDenialReason !== nextReason;
-    if (!changed) continue;
-
-    enrollment.accessState = nextState;
-    enrollment.accessDenialReason = nextReason;
-    enrollment.accessUpdatedAt = now;
-    enrollment.history.push({
-      action: evalResult.eligible ? 'BIOMETRIC_ACCESS_RESTORED' : 'BIOMETRIC_ACCESS_SUSPENDED',
-      fromStatus: enrollment.status,
-      toStatus: enrollment.status,
-      actorUserId,
-      note: evalResult.eligible
-        ? 'Membership active — biometric facility access restored (existing PIN & face enrollment preserved).'
-        : `Membership ineligible (${nextReason}) — biometric facility access denied (face template & PIN preserved).`,
-      timestamp: now,
-    });
-    await enrollment.save();
-  }
-
   // If membership is now active and enrollment/mapping exists, ensure mapping remains ACTIVE
   if (evalResult.eligible) {
+    const enrollments = await BiometricEnrollment.find({ clientProfileId: profile._id }).lean();
     await BiometricUserMapping.updateMany(
       { clientProfileId: profile._id, subjectType: 'CLIENT', status: 'INACTIVE' },
       { $set: { status: 'ACTIVE' } }
@@ -276,11 +253,19 @@ const syncBiometricAccessForClient = async (profile, { actorUserId = null, now =
     }
   }
 
+  const { syncDeviceUserAccess } = require('./biometricAccessControlService');
+  const syncRes = await syncDeviceUserAccess(profile, {
+    actorUserId,
+    now,
+    eligibilityResult: evalResult,
+  });
+
   return {
-    accessState: nextState,
-    accessDenialReason: nextReason,
+    accessState: syncRes.desiredAccessState || (evalResult.eligible ? 'ALLOWED' : 'DENIED'),
+    accessDenialReason: syncRes.accessDenialReason ?? (evalResult.eligible ? '' : evalResult.reason),
     eligibility: evalResult,
-    updatedEnrollments: enrollments.length,
+    updatedEnrollments: syncRes.results?.length || 0,
+    queuedCommands: syncRes.queuedCommands || [],
   };
 };
 
@@ -337,6 +322,15 @@ const runMembershipExpirySweep = async ({ now = new Date() } = {}) => {
           summary.errors.push(err.message);
         }
       }
+    }
+
+    try {
+      const { reconcileAllDeviceAccess } = require('./biometricAccessControlService');
+      const rec = await reconcileAllDeviceAccess({ batchLimit: 50, now });
+      summary.reconciledDevices = rec.devicesChecked || 0;
+      summary.reconciledQueued = rec.totalQueued || 0;
+    } catch (recErr) {
+      summary.errors.push(`Access reconcile: ${recErr.message}`);
     }
 
     return summary;

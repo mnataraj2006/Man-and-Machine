@@ -40,13 +40,36 @@ const biometricDeviceCommandSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    accessControlAction: {
+      type: String,
+      enum: ['', 'REVOKE_ACCESS', 'RESTORE_ACCESS', 'USER_SYNC'],
+      default: '',
+    },
+    desiredAccessGroup: {
+      type: Number,
+      default: null,
+    },
+    desiredTimezone: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    permissionVersion: {
+      type: Number,
+      default: null,
+    },
+    supersededByCommandId: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     isTestCommand: {
       type: Boolean,
       default: false,
     },
     status: {
       type: String,
-      enum: ['PENDING', 'SENT', 'ACKNOWLEDGED', 'COMPLETED', 'FAILED', 'EXPIRED', 'CANCELLED'],
+      enum: ['PENDING', 'SENT', 'ACKNOWLEDGED', 'COMPLETED', 'FAILED', 'EXPIRED', 'CANCELLED', 'SUPERSEDED'],
       default: 'PENDING',
       index: true,
     },
@@ -75,6 +98,16 @@ const biometricDeviceCommandSchema = new mongoose.Schema(
 biometricDeviceCommandSchema.index({ deviceId: 1, commandId: 1 }, { unique: true });
 biometricDeviceCommandSchema.index({ deviceId: 1, status: 1, createdAt: 1 });
 biometricDeviceCommandSchema.index({ branchId: 1, createdAt: -1 });
+biometricDeviceCommandSchema.index(
+  { deviceId: 1, targetPin: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      status: 'PENDING',
+      commandType: 'DATA_UPDATE_USERINFO',
+    },
+  }
+);
 
 const BiometricDeviceCommand = mongoose.model('BiometricDeviceCommand', biometricDeviceCommandSchema);
 

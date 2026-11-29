@@ -1229,7 +1229,11 @@ const purchaseMembership = async (req, res, next) => {
     }
 
     await clientProfile.save();
-    await syncClientProfileMembership({ userId, clientProfileId: clientProfile._id });
+    const syncedClient = await syncClientProfileMembership({ userId, clientProfileId: clientProfile._id });
+    if (syncedClient?.profile) {
+      const { syncBiometricAccessForClient } = require('../services/membershipEligibilityService');
+      await syncBiometricAccessForClient(syncedClient.profile, { actorUserId: userId || null }).catch(() => {});
+    }
 
     let biometricEnrollment = null;
     if (isPaid) {

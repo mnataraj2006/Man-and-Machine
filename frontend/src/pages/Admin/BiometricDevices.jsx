@@ -90,6 +90,8 @@ export default function BiometricDevices() {
   // Device Detail Drawer
   const [selectedDeviceId, setSelectedDeviceId] = useState(null);
   const [deviceDetail, setDeviceDetail] = useState(null);
+  const [accessSyncStatus, setAccessSyncStatus] = useState(null);
+  const [reconcilingAccess, setReconcilingAccess] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailTab, setDetailTab] = useState('overview'); // 'overview' | 'mappings' | 'logs'
 
@@ -113,6 +115,7 @@ export default function BiometricDevices() {
     userCapacity: 1000,
     fingerprintCapacity: 5000,
     faceCapacity: 1500,
+    accessControlSyncEnabled: false,
   });
   const [savingDevice, setSavingDevice] = useState(false);
   const [deviceModalError, setDeviceModalError] = useState(null);
@@ -308,12 +311,14 @@ export default function BiometricDevices() {
     setDetailLoading(true);
     setDetailTab('overview');
     try {
-      const [detailRes, clientsRes] = await Promise.all([
+      const [detailRes, clientsRes, syncRes] = await Promise.all([
         biometricService.getDeviceDetails(id),
         adminService.getClients({ limit: 100 }).catch(() => ({ clients: [] })),
+        biometricService.getDeviceAccessSyncStatus(id).catch(() => null),
       ]);
       setDeviceDetail(detailRes);
       setClientsList(clientsRes.clients || []);
+      setAccessSyncStatus(syncRes);
     } catch (err) {
       setSelectedDeviceId(null);
       showToast('error', err.message || 'Failed to load device details');
@@ -366,6 +371,7 @@ export default function BiometricDevices() {
       userCapacity: d.userCapacity || 1000,
       fingerprintCapacity: d.fingerprintCapacity || 5000,
       faceCapacity: d.faceCapacity || 1500,
+      accessControlSyncEnabled: Boolean(d.accessControlSyncEnabled),
     });
     setIsDeviceModalOpen(true);
   };
@@ -444,6 +450,37 @@ export default function BiometricDevices() {
       if (selectedDeviceId === id) openDeviceDetail(id);
     } catch (err) {
       showToast('error', err.message);
+    }
+  };
+
+  const handleReconcileAccessSync = async (id) => {
+    setReconcilingAccess(true);
+    try {
+      const res = await biometricService.reconcileDeviceAccess(id);
+      showToast('success', res.message || 'Access reconciliation completed.');
+      if (selectedDeviceId === id) {
+        const syncRes = await biometricService.getDeviceAccessSyncStatus(id).catch(() => null);
+        setAccessSyncStatus(syncRes);
+      }
+    } catch (err) {
+      showToast('error', err.message || 'Failed to reconcile access permissions.');
+    } finally {
+      setReconcilingAccess(false);
+    }
+  };
+
+  const handleToggleAccessControlSync = async (device) => {
+    try {
+      const next = !Boolean(device.accessControlSyncEnabled);
+      await biometricService.updateDevice(device._id, { accessControlSyncEnabled: next });
+      showToast(
+        'success',
+        next ? 'Automatic ADMS access sync enabled for this device.' : 'Automatic ADMS access sync disabled.'
+      );
+      await fetchDevices();
+      if (selectedDeviceId === device._id) openDeviceDetail(device._id);
+    } catch (err) {
+      showToast('error', err.message || 'Failed to update access sync setting.');
     }
   };
 
@@ -2022,6 +2059,119 @@ export default function BiometricDevices() {
                       </div>
                     </div>
 
+                    {accessSyncStatus && (
+                      <div className="bg-[#181818] border border-[#303030] rounded-xl p-4 space-y-3 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[10px] font-mono uppercase text-[#B8B8B8] font-bold">
+                            Physical Access Permission Sync
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border ${
+                              accessSyncStatus.hardwareRelayVerified
+                                ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                                : 'bg-amber-500/10 text-amber-300 border-amber-500/30'
+                            }`}
+                          >
+                            {accessSyncStatus.hardwareRelayVerified
+                              ? 'Physical Relay Verified'
+                              : 'Physical Relay Verification Unavailable'}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
+                          <div>
+                            <span className="text-[10px] text-[#858585] block">Auto Sync</span>
+                            <span className="font-mono text-[#F5F5F5]">
+                              {accessSyncStatus.accessControlSyncEnabled ? 'ENABLED' : 'DISABLED'}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-[#858585] block">Last Successful Sync</span>
+                            <span className="font-mono text-[#F5F5F5]">
+                              {accessSyncStatus.lastSuccessfulSyncAt
+                                ? new Date(accessSyncStatus.lastSuccessfulSyncAt).toLocaleString('en-IN', {
+                                    timeZone: 'Asia/Kolkata',
+                                  })
+                                : 'Never'}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-[#858585] block">1. Command Sent / Queued</span>
+                            <span className="font-mono text-[#F5F5F5]">
+                              {(accessSyncStatus.statusCounts?.QUEUED || 0) +
+                                (accessSyncStatus.statusCounts?.DISPATCHED || 0)}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-[#858585] block">2. Device Acknowledged</span>
+                            <span className="font-mono text-sky-400">
+                              {accessSyncStatus.statusCounts?.ACKNOWLEDGED || 0}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-[#858585] block">3. Config Confirmed</span>
+                            <span className="font-mono text-emerald-400">
+                              {accessSyncStatus.statusCounts?.CONFIRMED || 0}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-[#858585] block">Out of Sync / Failed</span>
+                            <span className="font-mono text-amber-400">
+                              {accessSyncStatus.outOfSyncCount || 0} /{' '}
+                              <span className="text-[#FF493B]">{accessSyncStatus.failedCount || 0}</span>
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            disabled={reconcilingAccess}
+                            onClick={() => handleReconcileAccessSync(deviceDetail.device._id)}
+                            className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#202020] hover:bg-[#303030] border border-[#303030] text-[11px] font-bold uppercase text-[#F5F5F5] cursor-pointer disabled:opacity-50"
+                          >
+                            {reconcilingAccess ? 'Reconciling...' : 'Reconcile / Retry Access Sync'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleAccessControlSync(deviceDetail.device)}
+                            className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#202020] hover:bg-[#303030] border border-[#303030] text-[11px] font-bold uppercase text-[#D4D4D4] cursor-pointer"
+                          >
+                            {accessSyncStatus.accessControlSyncEnabled ? 'Disable Auto Sync' : 'Enable Auto Sync'}
+                          </button>
+                        </div>
+
+                        {Array.isArray(accessSyncStatus.memberStatuses) &&
+                          accessSyncStatus.memberStatuses.length > 0 && (
+                            <div className="pt-2 border-t border-[#252525] space-y-1.5 max-h-48 overflow-y-auto">
+                              {accessSyncStatus.memberStatuses.map((m) => (
+                                <div
+                                  key={m.enrollmentId}
+                                  className="p-2 rounded-lg bg-[#111111] border border-[#252525] flex items-center justify-between gap-2 text-[11px]"
+                                >
+                                  <div className="min-w-0">
+                                    <div className="font-bold text-[#F5F5F5] truncate">
+                                      {m.clientName}{' '}
+                                      <span className="font-mono text-[#858585]">(PIN {m.biometricUserId})</span>
+                                    </div>
+                                    <div className="text-[10px] text-[#858585] truncate">
+                                      Desired: {m.desiredAccessState} (Grp={m.desiredAccessGroup}) • Reported:{' '}
+                                      {m.appliedAccessGroup !== null && m.appliedAccessGroup !== undefined
+                                        ? `Grp=${m.appliedAccessGroup} TZ=${m.appliedTimezone || '—'}`
+                                        : 'Unreported'}
+                                      {m.accessStateReason ? ` • ${m.accessStateReason}` : ''}
+                                      {m.accessSyncError ? ` • Err: ${m.accessSyncError}` : ''}
+                                    </div>
+                                  </div>
+                                  <span className="px-2 py-0.5 rounded bg-[#202020] font-mono text-[10px] text-[#D4D4D4] shrink-0">
+                                    {m.accessSyncStatus}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                      </div>
+                    )}
+
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
@@ -2331,6 +2481,18 @@ export default function BiometricDevices() {
                   <input type="text" value={deviceForm.localIp} onChange={(e) => setDeviceForm({ ...deviceForm, localIp: e.target.value })} placeholder="e.g. 192.168.1.50" className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3 text-[#F5F5F5] font-mono" />
                 </div>
               </div>
+
+              <label className="flex items-center gap-2.5 p-3 rounded-xl bg-[#111111] border border-[#303030] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(deviceForm.accessControlSyncEnabled)}
+                  onChange={(e) => setDeviceForm({ ...deviceForm, accessControlSyncEnabled: e.target.checked })}
+                  className="accent-[#F03B2E] w-4 h-4"
+                />
+                <span className="text-[11px] text-[#D4D4D4]">
+                  Enable Automatic ADMS Access Permission Sync (<span className="font-mono">Grp=0 / Grp=1</span>)
+                </span>
+              </label>
 
               <div className="pt-3 border-t border-[#252525] flex justify-end gap-2">
                 <button type="button" onClick={() => setIsDeviceModalOpen(false)} className="min-h-[44px] px-4 py-2 rounded-xl bg-[#202020] text-[#B8B8B8] font-bold uppercase cursor-pointer">

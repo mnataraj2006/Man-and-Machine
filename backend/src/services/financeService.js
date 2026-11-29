@@ -233,7 +233,11 @@ const recalculateInvoiceFromPayments = async (invoiceId, actorId = null, reason 
       mem.status = 'ACTIVE';
       await mem.save();
       const { syncClientProfileMembership } = require('../utils/membershipSync');
-      await syncClientProfileMembership({ userId: mem.userId, clientProfileId: mem.clientProfileId });
+      const synced = await syncClientProfileMembership({ userId: mem.userId, clientProfileId: mem.clientProfileId });
+      if (synced?.profile) {
+        const { syncBiometricAccessForClient } = require('./membershipEligibilityService');
+        await syncBiometricAccessForClient(synced.profile).catch(() => {});
+      }
     }
   }
 
@@ -1026,10 +1030,14 @@ const approveCashPayment = async (paymentId, adminUser, { notes = '' } = {}) => 
       await refreshedMem.save();
     }
     const { syncClientProfileMembership } = require('../utils/membershipSync');
-    await syncClientProfileMembership({
+    const synced = await syncClientProfileMembership({
       userId: membership.userId || null,
       clientProfileId: membership.clientProfileId || null,
     });
+    if (synced?.profile) {
+      const { syncBiometricAccessForClient } = require('./membershipEligibilityService');
+      await syncBiometricAccessForClient(synced.profile).catch(() => {});
+    }
     membership = await Membership.findById(membership._id);
   }
 

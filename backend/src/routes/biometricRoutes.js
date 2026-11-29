@@ -49,6 +49,9 @@ router.post('/migration/bulk-map', biometricController.bulkMapMigration);
 router.get('/devices/:id/commands', biometricController.getDeviceCommands);
 router.post('/devices/:id/commands', biometricController.queueDeviceCommand);
 router.post('/commands/:commandId/cancel', biometricController.cancelDeviceCommand);
+router.get('/devices/:id/access-sync', biometricController.getDeviceAccessSyncStatus);
+router.post('/devices/:id/access-sync/reconcile', biometricController.reconcileDeviceAccess);
+router.post('/devices/:id/verify-hardware-relay', biometricController.verifyHardwareRelay);
 
 // Universal Physical Access Controllers
 router.get('/access-controllers', accessControllerController.listControllers);

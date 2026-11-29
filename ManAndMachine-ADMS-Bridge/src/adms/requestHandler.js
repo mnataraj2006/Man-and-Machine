@@ -8,6 +8,7 @@ const {
   extractFirmwareVersion,
 } = require('./protocolHandler');
 const { sendText, sendJson, buildFallbackCdataOptions } = require('./responseHandler');
+const { buildDiagnosticsPayload, renderDashboardHtml } = require('../monitoring/dashboard');
 
 const MAX_BODY_BYTES = 256 * 1024;
 
@@ -70,13 +71,49 @@ function createRequestHandler({
     });
 
     try {
-      // Local administrative health & status endpoints
-      if (method === 'GET' && (pathname === '/health' || pathname === '/status')) {
+      // Local administrative health, diagnostics & dashboard endpoints (strictly localhost-only)
+      const isLocalAdminRoute =
+        (method === 'GET' &&
+          (pathname === '/health' ||
+            pathname === '/status' ||
+            pathname === '/dashboard' ||
+            pathname === '/api/diagnostics')) ||
+        (method === 'POST' &&
+          (pathname === '/api/control/flush' || pathname === '/api/control/refresh-registry'));
+
+      if (isLocalAdminRoute) {
         if (settings.healthBindLocalOnly && !isLoopbackIp(remoteIp)) {
-          logger.warn('Rejected non-local health check', { remoteIp: normalizeIp(remoteIp), pathname });
-          return sendJson(res, 403, { error: 'Health endpoint is restricted to localhost' });
+          logger.warn('Rejected non-local admin/health check', { remoteIp: normalizeIp(remoteIp), pathname });
+          return sendJson(res, 403, { error: 'Diagnostics and control endpoints are restricted to localhost' });
         }
-        return sendJson(res, 200, healthMonitor.getStatusSnapshot());
+        if (pathname === '/health' || pathname === '/status') {
+          return sendJson(res, 200, healthMonitor.getStatusSnapshot());
+        }
+        if (pathname === '/api/diagnostics') {
+          return sendJson(
+            res,
+            200,
+            buildDiagnosticsPayload({ settings, queue, renderClient, deviceRegistry, healthMonitor })
+          );
+        }
+        if (pathname === '/dashboard') {
+          const html = renderDashboardHtml(
+            buildDiagnosticsPayload({ settings, queue, renderClient, deviceRegistry, healthMonitor })
+          );
+          res.writeHead(200, {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Content-Length': Buffer.byteLength(html, 'utf8'),
+          });
+          return res.end(html);
+        }
+        if (pathname === '/api/control/flush') {
+          await retryManager.triggerFlush();
+          return sendJson(res, 200, { success: true, message: 'Queue flush completed' });
+        }
+        if (pathname === '/api/control/refresh-registry') {
+          const ok = deviceRegistry ? await deviceRegistry.refreshNow() : false;
+          return sendJson(res, 200, { success: ok });
+        }
       }
 
       // ADMS endpoints (support both standard and .aspx eSSL/ZKTeco firmware paths)

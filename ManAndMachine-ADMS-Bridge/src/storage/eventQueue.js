@@ -111,6 +111,13 @@ function createEventQueue(db) {
     SELECT * FROM device_state ORDER BY last_seen_at DESC
   `);
 
+  const recentEventsStmt = db.prepare(`
+    SELECT id, device_serial, table_name, line_count, status, attempt_count, last_error, created_at, delivered_at
+    FROM outbox_events
+    ORDER BY id DESC
+    LIMIT ?
+  `);
+
   function enqueueEvent({ deviceSerial, tableName, queryString, rawPayload, lineCount }) {
     const now = Date.now();
     const uid = computeEventUid(deviceSerial, tableName, rawPayload);
@@ -244,6 +251,21 @@ function createEventQueue(db) {
     }));
   }
 
+  function getRecentEventsSummary(limit = 10) {
+    const safeLimit = Math.min(Math.max(Number(limit) || 10, 1), 50);
+    return recentEventsStmt.all(safeLimit).map((row) => ({
+      id: row.id,
+      deviceSerial: row.device_serial,
+      tableName: row.table_name,
+      lineCount: row.line_count,
+      status: row.status,
+      attemptCount: row.attempt_count,
+      lastError: row.last_error || null,
+      createdAt: row.created_at ? new Date(row.created_at).toISOString() : null,
+      deliveredAt: row.delivered_at ? new Date(row.delivered_at).toISOString() : null,
+    }));
+  }
+
   return {
     enqueueEvent,
     recoverStuckProcessing,
@@ -253,6 +275,7 @@ function createEventQueue(db) {
     getQueueStats,
     recordDeviceActivity,
     getDeviceStates,
+    getRecentEventsSummary,
   };
 }
 

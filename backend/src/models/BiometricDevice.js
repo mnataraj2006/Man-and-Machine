@@ -117,6 +117,33 @@ const biometricDeviceSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    accessControlSyncEnabled: {
+      type: Boolean,
+      default: false,
+    },
+    hardwareRelayVerified: {
+      type: Boolean,
+      default: false,
+    },
+    hardwareRelayVerifiedAt: {
+      type: Date,
+      default: null,
+    },
+    hardwareRelayVerifiedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    hardwareRelayVerificationNotes: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    hardwareRelayTestPin: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     replacedByDeviceId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'BiometricDevice',

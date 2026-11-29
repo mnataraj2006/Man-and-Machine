@@ -261,6 +261,7 @@ const updateDevice = async (id, data, adminUser) => {
       'faceCapacity',
       'heartbeatTimeoutSeconds',
       'supportsRemoteEnrollment',
+      'accessControlSyncEnabled',
     ];
 
     for (const field of allowed) {
@@ -1255,7 +1256,7 @@ const handleAdmsHeartbeat = async (sn, { firmwareVersion = '', networkAddress = 
   device.errorMessage = '';
   await device.save();
 
-  // Log heartbeat when transitioning from offline or every 15 minutes
+  // Log heartbeat when transitioning from offline and trigger access reconciliation
   if (wasOffline) {
     await logDeviceEvent({
       deviceId: device._id,
@@ -1265,6 +1266,13 @@ const handleAdmsHeartbeat = async (sn, { firmwareVersion = '', networkAddress = 
       action: 'ADMS_HEARTBEAT',
       message: `Device heartbeat received (${device.serialNumber}) — Device is ONLINE.`,
     });
+
+    if (device.accessControlSyncEnabled && mongoose.connection.readyState === 1) {
+      const { reconcileDeviceAccess } = require('./biometricAccessControlService');
+      reconcileDeviceAccess(device._id, { batchLimit: 25 }).catch((err) => {
+        console.error('Heartbeat access reconciliation error:', err.message);
+      });
+    }
   }
 
   return device;
@@ -1402,6 +1410,7 @@ const handleAdmsOperLog = async (sn, rawBody, { networkAddress = '' } = {}) => {
   let parsedUsersCount = 0;
   let invalidUsersCount = 0;
   const confirmedFacePins = new Set();
+  const reportedUserConfigs = [];
   const operLines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   for (const line of operLines) {
     if (/^FACE\b/i.test(line)) {
@@ -1421,6 +1430,8 @@ const handleAdmsOperLog = async (sn, rawBody, { networkAddress = '' } = {}) => {
     }
     const nameMatch = line.match(/\bName=([^\t\r\n]*)/i);
     const priMatch = line.match(/\bPri=([^\t\s]*)/i);
+    const grpMatch = line.match(/\bGrp=([^\t\s]*)/i);
+    const tzMatch = line.match(/\bTZ=([^\t\s]*)/i);
     const prevDiscovered = existingMap.get(pin);
     const nowSeen = new Date();
     existingMap.set(pin, {
@@ -1430,6 +1441,14 @@ const handleAdmsOperLog = async (sn, rawBody, { networkAddress = '' } = {}) => {
       firstSeenAt: prevDiscovered?.firstSeenAt || prevDiscovered?.seenAt || nowSeen,
       seenAt: nowSeen,
     });
+    if (grpMatch || tzMatch) {
+      reportedUserConfigs.push({
+        pin,
+        grp: grpMatch ? grpMatch[1].trim() : null,
+        tz: tzMatch ? tzMatch[1].trim() : '',
+        reportedAt: nowSeen,
+      });
+    }
     parsedUsersCount += 1;
   }
   if (parsedUsersCount > 0) {
@@ -1439,6 +1458,13 @@ const handleAdmsOperLog = async (sn, rawBody, { networkAddress = '' } = {}) => {
   device.lastSeenAt = new Date();
   if (device.isActive && device.status !== 'DISABLED') device.status = 'ONLINE';
   await device.save();
+
+  if (reportedUserConfigs.length > 0 && mongoose.connection.readyState === 1) {
+    const { handleOperLogUserConfig } = require('./biometricAccessControlService');
+    for (const cfg of reportedUserConfigs) {
+      await handleOperLogUserConfig({ device, ...cfg }).catch(() => {});
+    }
+  }
 
   // Promote SENT / ACKNOWLEDGED device-user sync jobs to VERIFIED only when independent OPERLOG confirms
   // the expected PIN exists on this exact device (matching serial, deviceId, branchId, PIN, and name)
@@ -1829,8 +1855,12 @@ const FORBIDDEN_COMMAND_PATTERNS = [
 
 const CONTROL_CHAR_RE = /[\r\n\t\0]/;
 const STRICT_NUMERIC_PIN_RE = /^[1-9]\d{0,8}$/;
+const APPROVED_ACCESS_CONFIGS = Object.freeze({
+  1: { grp: 1, tz: '0000000100000000' },
+  0: { grp: 0, tz: '0000000000000000' },
+});
 const STRICT_DATA_UPDATE_USERINFO_PAYLOAD_RE =
-  /^DATA UPDATE USERINFO PIN=[1-9]\d{0,8}\tName=[A-Za-z0-9 ._-]{1,24}\tPrivilege=0\tCard=\tPasswd=\tGrp=1$/;
+  /^DATA UPDATE USERINFO PIN=[1-9]\d{0,8}\tName=[A-Za-z0-9 ._-]{1,24}\tPrivilege=0\tCard=\tPasswd=\t(?:Grp=1|Grp=1\tTZ=0000000100000000|Grp=0\tTZ=0000000000000000)$/;
 
 const validateNumericPin = (pin) => {
   const raw = String(pin ?? '');
@@ -1869,16 +1899,41 @@ const sanitizeDeviceUserName = (name) => {
   return cleaned;
 };
 
-const buildDataUpdateUserInfoPayload = ({ pin, name }) => {
+const buildDataUpdateUserInfoPayload = ({ pin, name, grp = 1, tz = null }) => {
   const cleanPin = validateNumericPin(pin);
   const cleanName = sanitizeDeviceUserName(name);
-  const payload = `DATA UPDATE USERINFO PIN=${cleanPin}\tName=${cleanName}\tPrivilege=0\tCard=\tPasswd=\tGrp=1`;
+  const numericGrp = Number(grp);
+  if (numericGrp !== 0 && numericGrp !== 1) {
+    const err = new Error('Invalid access group: only Grp=0 or Grp=1 is permitted.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  let payload;
+  if (tz !== null && tz !== undefined && String(tz).trim() !== '') {
+    const expectedTz = APPROVED_ACCESS_CONFIGS[numericGrp].tz;
+    const cleanTz = String(tz).trim();
+    if (cleanTz !== expectedTz) {
+      const err = new Error(`Invalid timezone "${cleanTz}" for Grp=${numericGrp}. Expected ${expectedTz}.`);
+      err.statusCode = 400;
+      throw err;
+    }
+    payload = `DATA UPDATE USERINFO PIN=${cleanPin}\tName=${cleanName}\tPrivilege=0\tCard=\tPasswd=\tGrp=${numericGrp}\tTZ=${cleanTz}`;
+  } else {
+    if (numericGrp !== 1) {
+      const err = new Error('TZ is required when Grp=0.');
+      err.statusCode = 400;
+      throw err;
+    }
+    payload = `DATA UPDATE USERINFO PIN=${cleanPin}\tName=${cleanName}\tPrivilege=0\tCard=\tPasswd=\tGrp=1`;
+  }
+
   if (!STRICT_DATA_UPDATE_USERINFO_PAYLOAD_RE.test(payload)) {
     const err = new Error('Constructed DATA UPDATE USERINFO payload failed strict validation.');
     err.statusCode = 400;
     throw err;
   }
-  return { cleanPin, cleanName, payload };
+  return { cleanPin, cleanName, grp: numericGrp, tz: tz ? String(tz).trim() : '', payload };
 };
 
 const isValidDataUpdateUserInfoPayload = (payload) =>
@@ -2148,7 +2203,7 @@ const dispatchPendingCommandsForDevice = async (snOrDevice) => {
     snOrDevice && typeof snOrDevice === 'object' && snOrDevice._id
       ? snOrDevice
       : await findActiveDeviceBySN(snOrDevice);
-  if (!device || !device.isActive || device.status === 'DISABLED') {
+  if (!device || !device.isActive || device.status === 'DISABLED' || device.status === 'REPLACED') {
     return { device, commandLines: [] };
   }
 
@@ -2172,6 +2227,21 @@ const dispatchPendingCommandsForDevice = async (snOrDevice) => {
       { $set: { status: 'EXPIRED', error: 'Command expired before completion.' } }
     );
     for (const ec of expiredCmds) {
+      if (['REVOKE_ACCESS', 'RESTORE_ACCESS'].includes(ec.accessControlAction) && ec.targetPin) {
+        await BiometricEnrollment.updateOne(
+          {
+            assignedDeviceId: device._id,
+            biometricUserId: ec.targetPin,
+            lastAccessCommandId: ec.commandId,
+          },
+          {
+            $set: {
+              accessSyncStatus: 'OUT_OF_SYNC',
+              accessSyncError: 'Command expired while device was offline; queued for reconciliation.',
+            },
+          }
+        ).catch(() => {});
+      }
       if (ec.syncJobId) {
         await updateLinkedSyncJobOnCommandState(ec, {
           jobStatus: 'FAILED',
@@ -2228,8 +2298,35 @@ const dispatchPendingCommandsForDevice = async (snOrDevice) => {
     if (!isReadOnly && !isRemoteUser) continue;
 
     if (isRemoteUser) {
-      if (!isRemoteUserSyncFeatureEnabled() || !device.supportsRemoteEnrollment) continue;
-      if (!isValidDataUpdateUserInfoPayload(cmd.commandPayload)) continue;
+      const isAccessControlCmd = ['REVOKE_ACCESS', 'RESTORE_ACCESS'].includes(cmd.accessControlAction);
+      if (isAccessControlCmd) {
+        if (!device.accessControlSyncEnabled) continue;
+        if (!isValidDataUpdateUserInfoPayload(cmd.commandPayload)) continue;
+        if (typeof cmd.permissionVersion === 'number' && cmd.targetPin) {
+          const enr = await BiometricEnrollment.findOne({
+            assignedDeviceId: device._id,
+            biometricUserId: cmd.targetPin,
+            status: 'ENROLLED',
+          })
+            .select('permissionVersion')
+            .lean();
+          if (enr && enr.permissionVersion > cmd.permissionVersion) {
+            await BiometricDeviceCommand.updateOne(
+              { _id: cmd._id, status: 'PENDING' },
+              {
+                $set: {
+                  status: 'SUPERSEDED',
+                  error: `Superseded by newer permissionVersion v${enr.permissionVersion}`,
+                },
+              }
+            );
+            continue;
+          }
+        }
+      } else {
+        if (!isRemoteUserSyncFeatureEnabled() || !device.supportsRemoteEnrollment) continue;
+        if (!isValidDataUpdateUserInfoPayload(cmd.commandPayload)) continue;
+      }
     }
 
     const locked = await BiometricDeviceCommand.findOneAndUpdate(
@@ -2239,6 +2336,16 @@ const dispatchPendingCommandsForDevice = async (snOrDevice) => {
     );
     if (locked) {
       commandLines.push(`C:${locked.commandId}:${locked.commandPayload}`);
+      if (['REVOKE_ACCESS', 'RESTORE_ACCESS'].includes(locked.accessControlAction) && locked.targetPin) {
+        await BiometricEnrollment.updateOne(
+          {
+            assignedDeviceId: device._id,
+            biometricUserId: locked.targetPin,
+            lastAccessCommandId: locked.commandId,
+          },
+          { $set: { accessSyncStatus: 'DISPATCHED' } }
+        ).catch(() => {});
+      }
       if (locked.syncJobId) {
         await updateLinkedSyncJobOnCommandState(locked, {
           jobStatus: 'SENT',
@@ -2311,6 +2418,17 @@ const handleAdmsDeviceCmdResponse = async (sn, rawBody) => {
       : 'FAILED';
     cmd.error = isSuccess ? '' : `Device returned error code ${returnCode}`;
     await cmd.save();
+
+    if (['REVOKE_ACCESS', 'RESTORE_ACCESS'].includes(cmd.accessControlAction)) {
+      const { handleAccessPermissionAcknowledgement } = require('./biometricAccessControlService');
+      await handleAccessPermissionAcknowledgement({
+        device,
+        cmd,
+        isSuccess,
+        returnCode,
+        now,
+      });
+    }
 
     if (cmd.syncJobId) {
       if (isSuccess) {
