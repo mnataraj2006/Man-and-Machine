@@ -858,6 +858,29 @@ const unmapBiometricUser = async (mappingId, adminUser) => {
 
   await BiometricUserMapping.deleteOne({ _id: mapping._id });
 
+  if (mapping.clientProfileId) {
+    const enrollment = await BiometricEnrollment.findOne({
+      clientProfileId: mapping.clientProfileId,
+      branchId: mapping.branchId,
+      biometricUserId: mapping.biometricUserId,
+    });
+    if (enrollment) {
+      const prevStatus = enrollment.status;
+      enrollment.status = 'NOT_STARTED';
+      enrollment.biometricUserId = '';
+      enrollment.accessState = 'DENIED';
+      enrollment.accessDenialReason = 'UNMAPPED_BY_ADMIN';
+      enrollment.history.push({
+        action: 'ADMIN_UNMAPPED_USER',
+        fromStatus: prevStatus,
+        toStatus: 'NOT_STARTED',
+        actorUserId: adminUser?._id || null,
+        note: `Admin unmapped Biometric ID ${mapping.biometricUserId}`,
+      });
+      await enrollment.save();
+    }
+  }
+
   await logDeviceEvent({
     deviceId: mapping.deviceId,
     branchId: mapping.branchId,
@@ -936,13 +959,45 @@ const processAttendanceEvent = async ({
   }
 
   // Lookup BiometricUserMapping (supports both Clients and Employees)
-  const mapping = await BiometricUserMapping.findOne({
+  let mapping = await BiometricUserMapping.findOne({
     deviceId: device._id,
     biometricUserId: cleanBioId,
     status: 'ACTIVE',
   })
     .populate('clientProfileId')
     .populate('employeeId');
+
+  // Self-heal if an ENROLLED + GRANTED BiometricEnrollment exists for this device & PIN but mapping was missing
+  let fallbackProfile = null;
+  if (!mapping) {
+    const fallbackEnrollment = await BiometricEnrollment.findOne({
+      assignedDeviceId: device._id,
+      branchId: device.branchId,
+      biometricUserId: cleanBioId,
+      status: 'ENROLLED',
+      consentStatus: 'GRANTED',
+    }).populate('clientProfileId');
+
+    if (fallbackEnrollment?.clientProfileId) {
+      const anyPinMapping = await BiometricUserMapping.findOne({
+        deviceId: device._id,
+        biometricUserId: cleanBioId,
+      }).lean();
+      if (!anyPinMapping) {
+        fallbackProfile = fallbackEnrollment.clientProfileId;
+        await BiometricUserMapping.create({
+          deviceId: device._id,
+          branchId: device.branchId,
+          subjectType: 'CLIENT',
+          clientProfileId: fallbackProfile._id,
+          userId: fallbackProfile.userId || null,
+          biometricUserId: cleanBioId,
+          source: 'AUTO_ENROLLMENT',
+          status: 'ACTIVE',
+        }).catch(() => {});
+      }
+    }
+  }
 
   const dateStr = getKolkataParts(eventTime).dateStr;
   const dayStart = new Date(`${dateStr}T00:00:00+05:30`);
@@ -1035,7 +1090,7 @@ const processAttendanceEvent = async ({
     }
   }
 
-  const profile = mapping?.clientProfileId || null;
+  const profile = mapping?.clientProfileId || fallbackProfile || null;
   if (profile) {
     const enrollment = await BiometricEnrollment.findOne({
       clientProfileId: profile._id,

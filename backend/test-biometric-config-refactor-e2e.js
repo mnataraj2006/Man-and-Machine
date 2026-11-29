@@ -339,6 +339,101 @@ const httpReq = (server, { method = 'GET', path, body = null, headers = {} }) =>
       assert.strictEqual(res.status, 404);
     });
 
+    await check('10. Suspend produces DENIED (not UNMAPPED_USER) and reactivation restores access & missing mapping', async () => {
+      const Membership = require('./src/models/Membership');
+      await Membership.create({
+        clientProfileId: kvpClient._id,
+        userId: kvpUser._id,
+        branchId: kvpBranch._id,
+        planName: 'Monthly Pro',
+        status: 'ACTIVE',
+        startDate: new Date(Date.now() - 86400000),
+        expiryDate: new Date(Date.now() + 30 * 86400000),
+      });
+
+      // Suspend client
+      kvpClient.status = 'SUSPENDED';
+      await kvpClient.save();
+      const { syncBiometricAccessForClient } = require('./src/services/membershipEligibilityService');
+      await syncBiometricAccessForClient(kvpClient, { actorUserId: adminUser._id });
+
+      const suspendedPush = await httpReq(server, {
+        method: 'POST',
+        path: '/iclock/cdata?SN=KVP_NEW_2027&table=ATTLOG',
+        body: '1001\t2026-11-29 09:30:00\t0\t15\t0\t0\n',
+        headers: authHeaders,
+      });
+      assert.strictEqual(suspendedPush.status, 200);
+      const suspendedAtt = await Attendance.findOne({
+        deviceId: replacedNewDeviceId,
+        checkInTime: new Date('2026-11-29T09:30:00+05:30'),
+      }).lean();
+      assert.strictEqual(suspendedAtt.accessDecision, 'DENIED');
+      assert.notStrictEqual(suspendedAtt.attendanceStatus, 'UNMAPPED_USER');
+      assert.notStrictEqual(suspendedAtt.accessDenialReason, 'UNMAPPED_USER');
+
+      // Simulate missing BiometricUserMapping while BiometricEnrollment remains ENROLLED + GRANTED
+      await BiometricUserMapping.deleteMany({ clientProfileId: kvpClient._id });
+
+      // Reactivate client -> syncBiometricAccessForClient restores mapping & ALLOWED state
+      kvpClient.status = 'ACTIVE';
+      await kvpClient.save();
+      await syncBiometricAccessForClient(kvpClient, { actorUserId: adminUser._id });
+
+      const restoredMapping = await BiometricUserMapping.findOne({
+        deviceId: replacedNewDeviceId,
+        biometricUserId: '1001',
+        status: 'ACTIVE',
+      }).lean();
+      assert.ok(restoredMapping, 'Expected BiometricUserMapping to be restored on reactivation');
+
+      // Also verify processAttendanceEvent self-heals if mapping is missing while enrollment is ENROLLED
+      await BiometricUserMapping.deleteMany({ clientProfileId: kvpClient._id });
+      const selfHealPush = await httpReq(server, {
+        method: 'POST',
+        path: '/iclock/cdata?SN=KVP_NEW_2027&table=ATTLOG',
+        body: '1001\t2026-11-29 09:35:00\t0\t15\t0\t0\n',
+        headers: authHeaders,
+      });
+      assert.strictEqual(selfHealPush.status, 200);
+      const healedAtt = await Attendance.findOne({
+        deviceId: replacedNewDeviceId,
+        checkInTime: new Date('2026-11-29T09:35:00+05:30'),
+      }).lean();
+      assert.strictEqual(healedAtt.accessDecision, 'ALLOWED');
+      assert.strictEqual(healedAtt.attendanceStatus, 'SUCCESS');
+    });
+
+    await check('11. Explicit unmapBiometricUser updates BiometricEnrollment so genuine unmapped user stays UNMAPPED_USER', async () => {
+      const mappingToUnmap = await BiometricUserMapping.findOne({
+        deviceId: replacedNewDeviceId,
+        biometricUserId: '1001',
+      }).lean();
+      assert.ok(mappingToUnmap);
+      await biometricDeviceService.unmapBiometricUser(mappingToUnmap._id, adminUser);
+
+      const enrAfterUnmap = await BiometricEnrollment.findOne({
+        clientProfileId: kvpClient._id,
+        branchId: kvpBranch._id,
+      }).lean();
+      assert.strictEqual(enrAfterUnmap.status, 'NOT_STARTED');
+      assert.strictEqual(enrAfterUnmap.biometricUserId, '');
+
+      const unmappedPush = await httpReq(server, {
+        method: 'POST',
+        path: '/iclock/cdata?SN=KVP_NEW_2027&table=ATTLOG',
+        body: '1001\t2026-11-29 09:40:00\t0\t15\t0\t0\n',
+        headers: authHeaders,
+      });
+      assert.strictEqual(unmappedPush.status, 200);
+      const unmappedAtt = await Attendance.findOne({
+        deviceId: replacedNewDeviceId,
+        checkInTime: new Date('2026-11-29T09:40:00+05:30'),
+      }).lean();
+      assert.strictEqual(unmappedAtt.attendanceStatus, 'UNMAPPED_USER');
+      assert.strictEqual(unmappedAtt.accessDenialReason, 'UNMAPPED_USER');
+    });
+
     console.log(`\nALL ${passed} TESTS PASSED!`);
   } finally {
     process.env.ADMS_SHARED_SECRET = prevSecret;

@@ -246,6 +246,34 @@ const syncBiometricAccessForClient = async (profile, { actorUserId = null, now =
       { clientProfileId: profile._id, subjectType: 'CLIENT', status: 'INACTIVE' },
       { $set: { status: 'ACTIVE' } }
     );
+
+    for (const enrollment of enrollments) {
+      if (
+        enrollment.status === 'ENROLLED' &&
+        enrollment.consentStatus === 'GRANTED' &&
+        enrollment.assignedDeviceId &&
+        enrollment.biometricUserId
+      ) {
+        const cleanPin = String(enrollment.biometricUserId).trim();
+        const existingPin = await BiometricUserMapping.findOne({
+          deviceId: enrollment.assignedDeviceId,
+          biometricUserId: cleanPin,
+        }).lean();
+
+        if (!existingPin) {
+          await BiometricUserMapping.create({
+            deviceId: enrollment.assignedDeviceId,
+            branchId: enrollment.branchId,
+            subjectType: 'CLIENT',
+            clientProfileId: profile._id,
+            userId: profile.userId || null,
+            biometricUserId: cleanPin,
+            source: 'AUTO_ENROLLMENT',
+            status: 'ACTIVE',
+          }).catch(() => {});
+        }
+      }
+    }
   }
 
   return {
