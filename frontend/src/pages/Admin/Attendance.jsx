@@ -363,7 +363,12 @@ export default function Attendance() {
                 attendanceRecords.map((a) => (
                   <tr key={a._id} className="hover:bg-[#202020] transition-colors">
                     <td className="py-3 px-4 font-bold text-[#F5F5F5]">
-                      {a.userId?.name || 'Unmapped Biometric User'}
+                      {a.userId?.name || a.clientProfileId?.name || a.employeeId?.fullName || 'Unmapped Biometric User'}
+                      {a.accessDecision === 'DENIED' && (
+                        <span className="ml-2 px-1.5 py-0.5 rounded text-[9px] font-mono uppercase bg-red-500/15 text-red-400 border border-red-500/30">
+                          {a.accessDenialReason || 'DENIED'}
+                        </span>
+                      )}
                       <span className="block text-[10px] text-[#B8B8B8] font-mono font-normal">
                         {a.biometricUserId ? `Bio ID: ${a.biometricUserId}` : a.userId?.phone || '—'}
                       </span>
