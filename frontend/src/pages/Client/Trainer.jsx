@@ -653,7 +653,7 @@ export default function Trainer({ onNavigate, selectedTrainerId }) {
       ══════════════════════════════════════════════════════════════ */}
       {activeBookingTrainer && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-          <div className="relative w-full max-w-2xl bg-[#111111] border border-[#303030] rounded-2xl p-6 sm:p-8 flex flex-col gap-6 max-h-[90vh] overflow-y-auto shadow-2xl">
+          <div className="relative w-full max-w-2xl bg-[#111111] border border-[#303030] rounded-2xl p-4 sm:p-8 flex flex-col gap-6 max-h-[90dvh] overflow-y-auto shadow-2xl">
             {/* Header */}
             <div className="flex items-start justify-between border-b border-[#303030] pb-4">
               <div className="flex items-center gap-3">

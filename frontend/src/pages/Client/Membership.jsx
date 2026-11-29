@@ -427,7 +427,7 @@ export default function Membership({ onNavigate }) {
       {(!hasActiveMembership || activeTab === 'catalog') && (
         <div className="flex flex-col gap-8">
           {/* Progress Tracker (4 Steps) */}
-          <div className="grid grid-cols-4 gap-2 border-b border-[#303030] pb-4">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 border-b border-[#303030] pb-4">
             {[
               { id: 'PLANS', label: '1. Select Plan' },
               { id: 'PREFERENCE', label: '2. Track' },

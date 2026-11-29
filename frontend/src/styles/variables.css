@@ -40,6 +40,9 @@
   --mm-radius-sm: 4px;
   --mm-radius-md: 8px;
   --mm-radius-lg: 12px;
+  --mm-container-max: 1600px;
+  --mm-gutter: clamp(0.75rem, 2vw, 2rem);
+  --mm-touch-min: 44px;
 
   /* Elevation & Focus */
   --mm-shadow-card: 0 10px 30px rgba(0, 0, 0, 0.45);

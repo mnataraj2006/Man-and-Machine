@@ -2300,7 +2300,7 @@ export default function BiometricDevices() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-4 gap-2 text-center">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
                       <div className="p-2.5 rounded-xl bg-[#181818] border border-[#303030]">
                         <span className="text-[10px] text-[#858585] block">Pending</span>
                         <span className="font-mono font-bold text-amber-400">{deviceCommandsData.counts.pending}</span>

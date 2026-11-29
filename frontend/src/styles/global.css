@@ -20,7 +20,14 @@ body {
   overflow-x: clip;
   width: 100%;
   min-width: 320px;
+  min-height: 100dvh;
   -webkit-font-smoothing: antialiased;
+}
+
+@supports (min-height: 100dvh) {
+  .min-h-screen {
+    min-height: 100dvh;
+  }
 }
 
 main > :first-child {

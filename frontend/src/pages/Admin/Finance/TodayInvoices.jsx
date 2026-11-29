@@ -162,7 +162,7 @@ export default function TodayInvoices() {
         <EmptyFinanceState title="No invoices generated today (IST)." subtitle="Invoices recorded today under Asia/Kolkata timezone appear here automatically." />
       ) : (
         <>
-          <div className="hidden lg:block bg-[#181818] border border-[#303030] rounded-2xl overflow-hidden">
+          <div className="hidden lg:block bg-[#181818] border border-[#303030] rounded-2xl overflow-x-auto">
             <table className="w-full text-xs text-left">
               <thead className="bg-[#111111] text-[10px] font-mono uppercase text-[#B8B8B8] border-b border-[#303030]">
                 <tr>

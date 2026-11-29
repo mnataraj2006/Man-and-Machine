@@ -290,9 +290,9 @@ export default function AdminLayout({ children, currentPath, onNavigate, onLogou
         {/* ── MAIN CONTENT AREA ── */}
         <div className="flex-1 flex flex-col min-w-0 min-h-screen">
           {/* Top Bar */}
-          <header className="h-16 px-3 sm:px-8 bg-[#090909]/95 backdrop-blur-md border-b border-[#252525] flex items-center justify-between gap-2 sticky top-0 z-20">
+          <header className="min-h-16 px-2.5 sm:px-6 lg:px-8 bg-[#090909]/95 backdrop-blur-md border-b border-[#252525] flex items-center justify-between gap-2 sticky top-0 z-20">
             {/* Left: Mobile hamburger & Page Title / Breadcrumbs */}
-            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen((prev) => !prev)}
@@ -306,14 +306,14 @@ export default function AdminLayout({ children, currentPath, onNavigate, onLogou
 
               <div className="flex items-center gap-2 min-w-0">
                 <span className="hidden sm:inline text-xs uppercase font-mono text-[#858585] shrink-0">Admin /</span>
-                <h1 className="mm-page-title text-base sm:text-xl truncate">
+                <h1 className="mm-page-title truncate">
                   {getPageTitle()}
                 </h1>
               </div>
             </div>
 
             {/* Right: Branch Selector & Admin Badge */}
-            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
               {/* Branch Filter Selector */}
               <div className="relative flex items-center">
                 <Building className="w-3.5 h-3.5 text-[#EB3E2E] absolute left-2.5 sm:left-3 pointer-events-none" />
@@ -321,7 +321,7 @@ export default function AdminLayout({ children, currentPath, onNavigate, onLogou
                   aria-label="Filter by branch"
                   value={selectedBranch}
                   onChange={(e) => setSelectedBranch(e.target.value)}
-                  className="max-w-[132px] sm:max-w-[220px] pl-7 sm:pl-8 pr-6 sm:pr-8 py-2 min-h-[40px] bg-[#181818] text-[#F5F5F5] text-xs font-semibold rounded-lg border border-[#303030] hover:border-[#EB3E2E] focus:border-[#EB3E2E] focus:outline-none appearance-none cursor-pointer transition-colors truncate"
+                  className="max-w-[104px] sm:max-w-[220px] pl-7 sm:pl-8 pr-6 sm:pr-8 py-2 min-h-[40px] bg-[#181818] text-[#F5F5F5] text-xs font-semibold rounded-lg border border-[#303030] hover:border-[#EB3E2E] focus:border-[#EB3E2E] focus:outline-none appearance-none cursor-pointer transition-colors truncate"
                 >
                   <option value="ALL">All Branches (HQ &amp; Outlets)</option>
                   {branches.map((b) => (
@@ -343,8 +343,8 @@ export default function AdminLayout({ children, currentPath, onNavigate, onLogou
           </header>
 
           {/* Main Outlet */}
-          <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto overflow-x-hidden mm-page-enter">
-            {children}
+          <main className="flex-1 p-3 sm:p-6 lg:p-8 overflow-y-auto overflow-x-hidden mm-page-enter">
+            <div className="mm-shell-container">{children}</div>
           </main>
         </div>
 

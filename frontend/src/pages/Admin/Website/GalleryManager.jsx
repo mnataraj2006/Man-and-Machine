@@ -529,7 +529,7 @@ export default function GalleryManager() {
           onClick={() => setModalOpen(false)}
         >
           <div
-            className="w-full max-w-xl bg-[#181818] border border-[#303030] rounded-2xl overflow-hidden shadow-2xl max-h-[90vh] flex flex-col"
+            className="w-full max-w-xl bg-[#181818] border border-[#303030] rounded-2xl overflow-hidden shadow-2xl max-h-[90dvh] flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 py-4 border-b border-[#252525] flex items-center justify-between">

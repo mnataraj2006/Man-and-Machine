@@ -430,7 +430,7 @@ export default function Memberships({ onNavigate }) {
       {/* ── ASSIGN MEMBERSHIP MODAL ── */}
       {isAssignModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="bg-[#181818] border border-[#303030] rounded-2xl w-full max-w-lg p-6 relative max-h-[90vh] overflow-y-auto">
+          <div className="bg-[#181818] border border-[#303030] rounded-2xl w-full max-w-lg p-4 sm:p-6 relative max-h-[90dvh] overflow-y-auto">
             <h3
               className="text-lg font-bold uppercase tracking-tight text-[#F5F5F5] mb-1"
               style={{ fontFamily: "'Oswald', sans-serif" }}

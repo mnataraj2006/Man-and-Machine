@@ -459,7 +459,7 @@ export default function ClientDetail({ clientId, onNavigate }) {
       {/* ── MODAL: ADD ASSESSMENT ── */}
       {showAssessmentModal && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-[#111111] border border-[#303030] rounded-2xl p-6 flex flex-col gap-4 max-h-[90vh] overflow-y-auto">
+          <div className="w-full max-w-lg bg-[#111111] border border-[#303030] rounded-2xl p-4 sm:p-6 flex flex-col gap-4 max-h-[90dvh] overflow-y-auto">
             <h3
               className="text-base font-bold uppercase text-white"
               style={{ fontFamily: "'Oswald', sans-serif" }}

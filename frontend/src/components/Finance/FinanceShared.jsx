@@ -677,7 +677,7 @@ export function InvoiceDetailModal({ invoiceId, onClose, onRecordPayment, onView
               </div>
 
               {/* Line Items & Breakdown */}
-              <div className="rounded-xl border border-[#303030] overflow-hidden">
+              <div className="rounded-xl border border-[#303030] overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead className="bg-[#111111] text-[#B8B8B8] font-mono uppercase text-[10px]">
                     <tr>

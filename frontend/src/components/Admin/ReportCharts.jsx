@@ -50,8 +50,8 @@ export function TrendAreaChart({ title, data = [], valuePrefix = '' }) {
   const totalVal = data.reduce((s, d) => s + (Number(d.value) || 0), 0);
 
   return (
-    <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4 space-y-3">
-      <div className="flex items-center justify-between gap-2">
+    <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4 space-y-3 min-w-0 mm-cq-card">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-xs font-mono uppercase tracking-wider text-[#B8B8B8] font-bold">{title}</h4>
         <span className="text-xs font-mono font-bold text-[#F03B2E]">
           Total: {valuePrefix}
@@ -60,7 +60,7 @@ export function TrendAreaChart({ title, data = [], valuePrefix = '' }) {
       </div>
 
       <div className="w-full overflow-hidden">
-        <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-44">
+        <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet" className="w-full h-36 sm:h-44">
           <defs>
             <linearGradient id={`grad-${title.replace(/\s+/g, '')}`} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#F03B2E" stopOpacity="0.38" />

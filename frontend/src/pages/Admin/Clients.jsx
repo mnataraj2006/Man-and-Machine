@@ -2574,7 +2574,7 @@ export default function Clients() {
                     {clientDetailData.payments?.length > 0 ? (
                       <>
                         {/* Desktop Ledger Table */}
-                        <div className="hidden sm:block bg-[#111111] border border-[#252525] rounded-lg overflow-hidden max-h-44 overflow-y-auto">
+                        <div className="hidden sm:block bg-[#111111] border border-[#252525] rounded-lg overflow-x-auto max-h-44 overflow-y-auto">
                           <table className="w-full text-left text-xs">
                             <thead>
                               <tr className="border-b border-[#303030] bg-[#181818] text-[10px] text-[#B8B8B8]">
