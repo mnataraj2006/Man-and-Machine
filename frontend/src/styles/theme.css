@@ -191,6 +191,7 @@ html[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
 [data-theme="light"] .mm-dashboard-theme .bg-\[\#202020\]\/60,
 [data-theme="light"] .mm-dashboard-theme .bg-\[\#191919\],
 [data-theme="light"] .mm-dashboard-theme .bg-\[\#1A1A1A\],
+[data-theme="light"] .mm-dashboard-theme .bg-\[\#1C1C1C\],
 [data-theme="light"] .mm-dashboard-theme .bg-\[\#1D1D1D\],
 [data-theme="light"] .mm-dashboard-theme .bg-\[\#1E1E1E\] {
   background-color: var(--bg-elevated);
@@ -215,6 +216,7 @@ html[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
 /* Hover Backgrounds */
 [data-theme="light"] .mm-dashboard-theme .hover\:bg-\[\#181818\]:hover,
 [data-theme="light"] .mm-dashboard-theme .hover\:bg-\[\#191919\]:hover,
+[data-theme="light"] .mm-dashboard-theme .hover\:bg-\[\#1C1C1C\]:hover,
 [data-theme="light"] .mm-dashboard-theme .hover\:bg-\[\#202020\]:hover,
 [data-theme="light"] .mm-dashboard-theme .hover\:bg-\[\#252525\]:hover,
 [data-theme="light"] .mm-dashboard-theme .hover\:bg-\[\#282828\]:hover,
@@ -264,6 +266,7 @@ html[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
 
 /* Typography Hierarchy */
 [data-theme="light"] .mm-dashboard-theme .text-\[\#F5F5F5\],
+[data-theme="light"] .mm-dashboard-theme .text-\[\#D4D4D4\],
 [data-theme="light"] .mm-dashboard-theme .text-\[\#CCCCCC\] {
   color: var(--text-primary);
 }
