@@ -9,15 +9,38 @@ process.env.NODE_ENV = 'test';
 
 const { createBridgeServer } = require('../src/server');
 
-function createMockRenderServer() {
+function createMockRenderServer(initialSerials = ['TDDB250600919', 'TDBD242100623']) {
   const received = [];
   let mode = 'ok'; // 'ok' | 'down' | 'error500' | 'error400' | 'unauthorized'
+  let allowedSerials = [...initialSerials];
 
   const server = http.createServer((req, res) => {
     const chunks = [];
     req.on('data', (c) => chunks.push(c));
     req.on('end', () => {
       const body = Buffer.concat(chunks).toString('utf8');
+      const urlObj = new URL(req.url, 'http://localhost');
+
+      if (req.method === 'GET' && urlObj.pathname === '/iclock/devices/allowed') {
+        if (mode === 'down') {
+          req.socket.destroy();
+          return;
+        }
+        if (mode === 'error500') {
+          res.writeHead(500, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false }));
+          return;
+        }
+        if (mode === 'unauthorized' || req.headers['x-adms-secret'] !== 'test-secret-123') {
+          res.writeHead(401, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false }));
+          return;
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, serials: allowedSerials }));
+        return;
+      }
+
       received.push({
         method: req.method,
         url: req.url,
@@ -45,7 +68,6 @@ function createMockRenderServer() {
         return;
       }
 
-      const urlObj = new URL(req.url, 'http://localhost');
       const sn = urlObj.searchParams.get('SN') || 'UNKNOWN';
       const table = (urlObj.searchParams.get('table') || '').toUpperCase();
 
@@ -66,6 +88,9 @@ function createMockRenderServer() {
     received,
     setMode(nextMode) {
       mode = nextMode;
+    },
+    setAllowedSerials(nextList) {
+      allowedSerials = [...nextList];
     },
     async start() {
       await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -633,5 +658,98 @@ test('22. POST /iclock/devicecmd.aspx forwards device command ack to Render', as
   } finally {
     await bridge.stop();
     await mockRender.stop();
+  }
+});
+
+test('23. Dynamic registry accepts newly registered serial without bridge restart and forwards x-device-ip', async () => {
+  const mockRender = createMockRenderServer(['TDBD242100623']);
+  const renderUrl = await mockRender.start();
+  const bridge = createBridgeServer(
+    makeSettings(renderUrl, {
+      allowedDeviceSerials: [],
+      allowedDeviceIps: [],
+      registryMissCooldownMs: 0,
+    }),
+    { disableFileLogs: true, consoleLogs: false }
+  );
+  const { port } = await bridge.start();
+
+  try {
+    await waitFor(() => bridge.deviceRegistry.getRegistryStatus().cloudSyncedOnce);
+
+    // Existing X2008 works without ALLOWED_DEVICE_SERIALS in .env
+    const r1 = await httpRequest(`http://127.0.0.1:${port}/iclock/cdata?SN=TDBD242100623&options=all`);
+    assert.equal(r1.statusCode, 200);
+    assert.equal(mockRender.received[0].headers['x-device-ip'], '127.0.0.1');
+
+    // New device added on Render -> accepted immediately without restarting bridge
+    mockRender.setAllowedSerials(['TDBD242100623', 'SVK_NEW_001']);
+    const r2 = await httpRequest(`http://127.0.0.1:${port}/iclock/cdata?SN=SVK_NEW_001&options=all`);
+    assert.equal(r2.statusCode, 200);
+  } finally {
+    await bridge.stop();
+    await mockRender.stop();
+  }
+});
+
+test('24. Deactivated/replaced serial is rejected after registry refresh', async () => {
+  const mockRender = createMockRenderServer(['TDBD242100623']);
+  const renderUrl = await mockRender.start();
+  const bridge = createBridgeServer(
+    makeSettings(renderUrl, { allowedDeviceSerials: ['TDBD242100623'], allowedDeviceIps: [] }),
+    { disableFileLogs: true, consoleLogs: false }
+  );
+  const { port } = await bridge.start();
+
+  try {
+    await waitFor(() => bridge.deviceRegistry.getRegistryStatus().cloudSyncedOnce);
+
+    mockRender.setAllowedSerials(['NEW_REPLACED_SN']);
+    await bridge.deviceRegistry.refreshNow();
+
+    const oldRes = await httpRequest(`http://127.0.0.1:${port}/iclock/cdata?SN=TDBD242100623&options=all`);
+    assert.equal(oldRes.statusCode, 403);
+
+    const newRes = await httpRequest(`http://127.0.0.1:${port}/iclock/cdata?SN=NEW_REPLACED_SN&options=all`);
+    assert.equal(newRes.statusCode, 200);
+  } finally {
+    await bridge.stop();
+    await mockRender.stop();
+  }
+});
+
+test('25. Bridge retains cached SQLite registry when Render is temporarily unreachable', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'adms-reg-cache-'));
+  const dbPath = path.join(tmpDir, 'bridge.sqlite');
+  const mockRender = createMockRenderServer(['TDBD242100623']);
+  const renderUrl = await mockRender.start();
+
+  const bridge1 = createBridgeServer(
+    makeSettings(renderUrl, { sqliteDbPath: dbPath, allowedDeviceSerials: [], allowedDeviceIps: [] }),
+    { disableFileLogs: true, consoleLogs: false }
+  );
+  await bridge1.start();
+  await waitFor(() => bridge1.deviceRegistry.getRegistryStatus().cloudSyncedOnce);
+  await bridge1.stop();
+
+  // Render goes down before second boot
+  mockRender.setMode('down');
+  const bridge2 = createBridgeServer(
+    makeSettings(renderUrl, { sqliteDbPath: dbPath, allowedDeviceSerials: [], allowedDeviceIps: [] }),
+    { disableFileLogs: true, consoleLogs: false }
+  );
+  const { port } = await bridge2.start();
+
+  try {
+    const res = await httpRequest(
+      `http://127.0.0.1:${port}/iclock/cdata?SN=TDBD242100623&table=ATTLOG`,
+      { method: 'POST', body: '1001\t2026-11-29 09:00:00\t0\t15\t0\t0\n' }
+    );
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body, 'OK: 1');
+  } finally {
+    await bridge2.stop();
+    await mockRender.stop();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

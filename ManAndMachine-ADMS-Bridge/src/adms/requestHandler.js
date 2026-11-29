@@ -48,7 +48,15 @@ function isLoopbackIp(ip) {
   return norm === '127.0.0.1' || norm === '::1' || norm === 'localhost';
 }
 
-function createRequestHandler({ settings, queue, renderClient, retryManager, healthMonitor, logger }) {
+function createRequestHandler({
+  settings,
+  queue,
+  renderClient,
+  retryManager,
+  healthMonitor,
+  deviceRegistry = null,
+  logger,
+}) {
   return async function handleRequest(req, res) {
     const remoteIp = req.socket?.remoteAddress || '';
     const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
@@ -80,7 +88,10 @@ function createRequestHandler({ settings, queue, renderClient, retryManager, hea
 
       if (isCdata || isGetRequest || isDeviceCmd) {
         const sn = parsedUrl.searchParams.get('SN') || parsedUrl.searchParams.get('sn') || '';
-        const validation = validateDeviceRequest({ sn, remoteIp, settings });
+        if (deviceRegistry && sn && !deviceRegistry.isSerialAuthorized(sn)) {
+          await deviceRegistry.refreshIfNeededForUnknown(sn);
+        }
+        const validation = validateDeviceRequest({ sn, remoteIp, settings, deviceRegistry });
         if (!validation.ok) {
           logger.warn('Rejected ADMS request', {
             reason: validation.reason,
@@ -104,7 +115,7 @@ function createRequestHandler({ settings, queue, renderClient, retryManager, hea
             heartbeat: true,
           });
 
-          const cloudRes = await renderClient.forwardCdataGet(queryString);
+          const cloudRes = await renderClient.forwardCdataGet(queryString, { deviceIp: validIp });
           if (cloudRes.ok) {
             queue.recordDeviceActivity({
               deviceSerial: validSn,
@@ -217,7 +228,7 @@ function createRequestHandler({ settings, queue, renderClient, retryManager, hea
             heartbeat: true,
           });
 
-          const cloudRes = await renderClient.forwardGetRequest(queryString);
+          const cloudRes = await renderClient.forwardGetRequest(queryString, { deviceIp: validIp });
           if (cloudRes.ok) {
             queue.recordDeviceActivity({
               deviceSerial: validSn,
@@ -246,7 +257,7 @@ function createRequestHandler({ settings, queue, renderClient, retryManager, hea
             ip: validIp,
           });
 
-          const cloudRes = await renderClient.forwardDeviceCmd(queryString, rawBody);
+          const cloudRes = await renderClient.forwardDeviceCmd(queryString, rawBody, { deviceIp: validIp });
           if (cloudRes.ok) {
             return sendText(res, cloudRes.statusCode, cloudRes.body);
           }

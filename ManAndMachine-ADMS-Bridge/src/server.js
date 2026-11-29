@@ -7,6 +7,7 @@ const { createRenderClient } = require('./cloud/renderClient');
 const { createRetryManager } = require('./cloud/retryManager');
 const { createHealthMonitor } = require('./monitoring/health');
 const { createRequestHandler } = require('./adms/requestHandler');
+const { createDeviceRegistry } = require('./security/deviceRegistry');
 
 function createBridgeServer(customSettings = null, customOptions = {}) {
   const settings = customSettings || loadSettings(customOptions);
@@ -19,20 +20,23 @@ function createBridgeServer(customSettings = null, customOptions = {}) {
   const db = openDatabase(settings.sqliteDbPath);
   const queue = createEventQueue(db);
   const renderClient = createRenderClient(settings, logger);
+  const deviceRegistry = createDeviceRegistry({ db, renderClient, settings, logger });
   const retryManager = createRetryManager({ queue, renderClient, settings, logger });
-  const healthMonitor = createHealthMonitor({ settings, queue, renderClient });
+  const healthMonitor = createHealthMonitor({ settings, queue, renderClient, deviceRegistry });
   const requestHandler = createRequestHandler({
     settings,
     queue,
     renderClient,
     retryManager,
     healthMonitor,
+    deviceRegistry,
     logger,
   });
 
   const server = http.createServer(requestHandler);
 
   async function start() {
+    deviceRegistry.start();
     retryManager.start();
     await new Promise((resolve, reject) => {
       server.once('error', reject);
@@ -56,6 +60,7 @@ function createBridgeServer(customSettings = null, customOptions = {}) {
 
   async function stop() {
     logger.info('Stopping ManAndMachine-ADMS-Bridge');
+    deviceRegistry.stop();
     await retryManager.stop();
     await new Promise((resolve) => {
       server.close(() => resolve());
@@ -70,6 +75,7 @@ function createBridgeServer(customSettings = null, customOptions = {}) {
     db,
     queue,
     renderClient,
+    deviceRegistry,
     retryManager,
     healthMonitor,
     start,

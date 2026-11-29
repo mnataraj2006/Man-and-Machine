@@ -370,14 +370,24 @@ export default function BiometricDevices() {
     setIsDeviceModalOpen(true);
   };
 
-  const handleSaveDevice = async (e) => {
-    e.preventDefault();
+  const executeSaveDevice = async () => {
     setDeviceModalError(null);
     setSavingDevice(true);
     try {
       if (editingDevice) {
-        await biometricService.updateDevice(editingDevice._id, deviceForm);
-        showToast('success', 'Device configuration updated.');
+        const res = await biometricService.updateDevice(editingDevice._id, deviceForm);
+        if (res?.replaced) {
+          const migrated = res?.migrationSummary?.migratedCount || 0;
+          showToast(
+            'success',
+            `Device replaced (${migrated} PIN mappings migrated). Physical face enrollment on the new device may be required.`
+          );
+          if (selectedDeviceId && editingDevice?._id === selectedDeviceId && res?.device?._id) {
+            setSelectedDeviceId(res.device._id);
+          }
+        } else {
+          showToast('success', 'Device configuration updated.');
+        }
       } else {
         await biometricService.registerDevice(deviceForm);
         showToast('success', 'Biometric device registered.');
@@ -392,6 +402,27 @@ export default function BiometricDevices() {
     } finally {
       setSavingDevice(false);
     }
+  };
+
+  const handleSaveDevice = async (e) => {
+    e.preventDefault();
+    if (editingDevice) {
+      const oldSn = String(editingDevice.serialNumber || '').trim().toUpperCase();
+      const newSn = String(deviceForm.serialNumber || '').trim().toUpperCase();
+      if (oldSn && newSn && oldSn !== newSn) {
+        setConfirmDialog({
+          title: 'Confirm Physical Device Replacement',
+          description: `Changing the serial number from ${oldSn} to ${newSn} will mark ${oldSn} as REPLACED, register ${newSn} as a new active device, and migrate compatible PIN mappings while preserving attendance history. Physical face enrollment on the new hardware may still be required.`,
+          confirmLabel: 'Replace Device',
+          onConfirm: () => {
+            setConfirmDialog(null);
+            executeSaveDevice();
+          },
+        });
+        return;
+      }
+    }
+    await executeSaveDevice();
   };
 
   const handleTestConnection = async (id) => {
@@ -1965,7 +1996,7 @@ export default function BiometricDevices() {
                         </div>
                         <div>
                           <span className="text-[10px] text-[#858585] block">Local IP / TCP Port</span>
-                          <span className="font-mono text-[#F5F5F5]">{deviceDetail.device.localIp || '—'} : {deviceDetail.device.tcpPort}</span>
+                          <span className="font-mono text-[#F5F5F5]">{deviceDetail.device.lastKnownNetworkAddress || deviceDetail.device.localIp || '—'} : {deviceDetail.device.tcpPort}</span>
                         </div>
                         <div>
                           <span className="text-[10px] text-[#858585] block">Last Seen</span>
@@ -2265,12 +2296,17 @@ export default function BiometricDevices() {
                   <input
                     type="text"
                     required
-                    disabled={Boolean(editingDevice)}
+                    disabled={editingDevice?.status === 'REPLACED'}
                     value={deviceForm.serialNumber}
                     onChange={(e) => setDeviceForm({ ...deviceForm, serialNumber: e.target.value })}
-                    placeholder="TDDB250600919"
+                    placeholder="e.g. TDBD242100623"
                     className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3 text-[#F5F5F5] font-mono disabled:opacity-50"
                   />
+                  {editingDevice && editingDevice.status !== 'REPLACED' && (
+                    <p className="text-[10px] text-[#858585] mt-1">
+                      Changing serial number replaces the physical device while preserving history.
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-[10px] font-mono uppercase text-[#B8B8B8] mb-1">MAC Address</label>
@@ -2291,8 +2327,8 @@ export default function BiometricDevices() {
                   <input type="number" value={deviceForm.admsServerPort} onChange={(e) => setDeviceForm({ ...deviceForm, admsServerPort: e.target.value })} className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3 text-[#F5F5F5] font-mono" />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-mono uppercase text-[#B8B8B8] mb-1">Local IP</label>
-                  <input type="text" value={deviceForm.localIp} onChange={(e) => setDeviceForm({ ...deviceForm, localIp: e.target.value })} placeholder="192.168.0.203" className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3 text-[#F5F5F5] font-mono" />
+                  <label className="block text-[10px] font-mono uppercase text-[#B8B8B8] mb-1">Local IP (Optional)</label>
+                  <input type="text" value={deviceForm.localIp} onChange={(e) => setDeviceForm({ ...deviceForm, localIp: e.target.value })} placeholder="e.g. 192.168.1.50" className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3 text-[#F5F5F5] font-mono" />
                 </div>
               </div>
 

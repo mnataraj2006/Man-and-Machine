@@ -1,6 +1,6 @@
 param(
   [int]$Port = 8081,
-  [string]$DeviceIp = "192.168.0.203"
+  [string]$DeviceIp = ""
 )
 
 $ErrorActionPreference = "Stop"

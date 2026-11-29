@@ -47,6 +47,11 @@ const biometricDeviceSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    lastKnownNetworkAddress: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     tcpPort: {
       type: Number,
       default: 4370,
@@ -67,7 +72,7 @@ const biometricDeviceSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['ONLINE', 'OFFLINE', 'CONNECTING', 'SYNCING', 'ERROR', 'DISABLED'],
+      enum: ['ONLINE', 'OFFLINE', 'CONNECTING', 'SYNCING', 'ERROR', 'DISABLED', 'REPLACED'],
       default: 'OFFLINE',
       index: true,
     },
@@ -111,6 +116,30 @@ const biometricDeviceSchema = new mongoose.Schema(
     supportsRemoteEnrollment: {
       type: Boolean,
       default: false,
+    },
+    replacedByDeviceId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'BiometricDevice',
+      default: null,
+    },
+    replacesDeviceId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'BiometricDevice',
+      default: null,
+    },
+    replacedAt: {
+      type: Date,
+      default: null,
+    },
+    replacedByUserId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    replacementReason: {
+      type: String,
+      trim: true,
+      default: '',
     },
     // Non-sensitive user IDs discovered via ADMS OPERLOG (for non-destructive migration)
     discoveredUsers: {

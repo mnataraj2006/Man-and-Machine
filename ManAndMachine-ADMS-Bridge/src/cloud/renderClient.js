@@ -14,13 +14,16 @@ function createRenderClient(settings, logger) {
     lastStatusCode: null,
   };
 
-  function request({ method, pathWithQuery, body = null, contentType = 'text/plain' }) {
+  function request({ method, pathWithQuery, body = null, contentType = 'text/plain', deviceIp = '' }) {
     return new Promise((resolve) => {
       const targetUrl = new URL(pathWithQuery, baseUrl);
       const headers = {
         'x-adms-secret': settings.bridgeSharedSecret,
         'x-forwarded-by': 'ManAndMachine-ADMS-Bridge',
       };
+      if (deviceIp) {
+        headers['x-device-ip'] = String(deviceIp).trim();
+      }
 
       let payloadBuffer = null;
       if (body !== null && body !== undefined) {
@@ -104,39 +107,50 @@ function createRenderClient(settings, logger) {
     });
   }
 
-  function forwardCdataGet(queryString) {
+  function forwardCdataGet(queryString, { deviceIp = '' } = {}) {
     const qs = queryString ? `?${queryString}` : '';
     return request({
       method: 'GET',
       pathWithQuery: `/iclock/cdata${qs}`,
+      deviceIp,
     });
   }
 
-  function forwardCdataPost(queryString, rawPayload) {
+  function forwardCdataPost(queryString, rawPayload, { deviceIp = '' } = {}) {
     const qs = queryString ? `?${queryString}` : '';
     return request({
       method: 'POST',
       pathWithQuery: `/iclock/cdata${qs}`,
       body: rawPayload,
       contentType: 'text/plain',
+      deviceIp,
     });
   }
 
-  function forwardGetRequest(queryString) {
+  function forwardGetRequest(queryString, { deviceIp = '' } = {}) {
     const qs = queryString ? `?${queryString}` : '';
     return request({
       method: 'GET',
       pathWithQuery: `/iclock/getrequest${qs}`,
+      deviceIp,
     });
   }
 
-  function forwardDeviceCmd(queryString, rawPayload) {
+  function forwardDeviceCmd(queryString, rawPayload, { deviceIp = '' } = {}) {
     const qs = queryString ? `?${queryString}` : '';
     return request({
       method: 'POST',
       pathWithQuery: `/iclock/devicecmd${qs}`,
       body: rawPayload || '',
       contentType: 'text/plain',
+      deviceIp,
+    });
+  }
+
+  function fetchAllowedDevices() {
+    return request({
+      method: 'GET',
+      pathWithQuery: '/iclock/devices/allowed',
     });
   }
 
@@ -149,6 +163,7 @@ function createRenderClient(settings, logger) {
     forwardCdataPost,
     forwardGetRequest,
     forwardDeviceCmd,
+    fetchAllowedDevices,
     getCloudState,
   };
 }

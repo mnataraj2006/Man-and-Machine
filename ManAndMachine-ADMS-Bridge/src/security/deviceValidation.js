@@ -33,7 +33,7 @@ function isSerialAllowed(sn, allowedDeviceSerials) {
   return allowedDeviceSerials.some((allowed) => allowed.trim().toUpperCase() === normalizedSn);
 }
 
-function validateDeviceRequest({ sn, remoteIp, settings }) {
+function validateDeviceRequest({ sn, remoteIp, settings, deviceRegistry = null }) {
   if (!isValidSerialFormat(sn)) {
     return {
       ok: false,
@@ -52,18 +52,22 @@ function validateDeviceRequest({ sn, remoteIp, settings }) {
     };
   }
 
-  if (!isSerialAllowed(sn, settings.allowedDeviceSerials)) {
+  const serialAllowed = deviceRegistry
+    ? deviceRegistry.isSerialAuthorized(sn)
+    : isSerialAllowed(sn, settings.allowedDeviceSerials);
+
+  if (!serialAllowed) {
     return {
       ok: false,
       statusCode: 403,
       reason: 'SERIAL_NOT_ALLOWED',
-      message: `Device serial ${sn.trim()} is not in ALLOWED_DEVICE_SERIALS`,
+      message: `Device serial ${sn.trim()} is not an authorized active device`,
     };
   }
 
   return {
     ok: true,
-    sn: sn.trim(),
+    sn: sn.trim().toUpperCase(),
     remoteIp: normalizeIp(remoteIp),
   };
 }

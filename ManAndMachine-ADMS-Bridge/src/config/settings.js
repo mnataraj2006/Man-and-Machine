@@ -104,6 +104,7 @@ function loadSettings(options = {}) {
     retryMaxDelayMs: parseIntSetting('RETRY_MAX_DELAY_MS', 300000, 100, 3600000),
     maxRetryAttempts: parseIntSetting('MAX_RETRY_ATTEMPTS', 25, 1, 1000),
     batchFlushLimit: parseIntSetting('BATCH_FLUSH_LIMIT', 20, 1, 200),
+    deviceRegistryPollIntervalMs: parseIntSetting('DEVICE_REGISTRY_POLL_INTERVAL_MS', 60000, 1000, 3600000),
     healthBindLocalOnly: String(process.env.HEALTH_BIND_LOCAL_ONLY || 'true').toLowerCase() !== 'false',
     logLevel: (process.env.LOG_LEVEL || 'info').trim().toLowerCase(),
     logDir,

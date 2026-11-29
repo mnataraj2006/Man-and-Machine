@@ -42,11 +42,18 @@ const getDeviceDetails = async (req, res, next) => {
 
 const updateDevice = async (req, res, next) => {
   try {
-    const device = await biometricDeviceService.updateDevice(req.params.id, req.body, req.user);
+    const result = await biometricDeviceService.updateDevice(req.params.id, req.body, req.user);
+    const isReplaced = Boolean(result?.replaced);
+    const device = result?.device || result;
     res.status(200).json({
       success: true,
-      message: 'Biometric device updated successfully.',
+      message: isReplaced
+        ? 'Physical device replaced successfully. Old device marked REPLACED and new device activated.'
+        : 'Biometric device updated successfully.',
       device,
+      replaced: isReplaced,
+      previousDevice: result?.previousDevice || null,
+      migrationSummary: result?.migrationSummary || null,
     });
   } catch (err) {
     next(err);

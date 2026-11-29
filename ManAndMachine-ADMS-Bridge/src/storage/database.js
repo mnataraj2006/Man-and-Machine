@@ -51,6 +51,14 @@ function openDatabase(dbPath) {
       firmware_version TEXT,
       last_ip TEXT
     );
+
+    CREATE TABLE IF NOT EXISTS registry_cache (
+      serial_number TEXT PRIMARY KEY,
+      branch_id TEXT,
+      device_name TEXT,
+      model TEXT,
+      updated_at INTEGER NOT NULL
+    );
   `);
 
   return db;

@@ -31,7 +31,7 @@ const timingSafeMatches = (provided, expected) => {
  * requests cannot spoof device punches. In local development (NODE_ENV !== 'production'),
  * unconfigured ADMS_SHARED_SECRET is allowed unless ADMS_REQUIRE_SECRET=true.
  */
-const verifyAdmsAccess = (req, res, next) => {
+const verifyAdmsAuth = (req, res, next) => {
   const allowedIps = (process.env.ADMS_ALLOWED_IPS || '')
     .split(',')
     .map((ip) => ip.trim())
@@ -64,15 +64,46 @@ const verifyAdmsAccess = (req, res, next) => {
     }
   }
 
+  return next();
+};
+
+const requireDeviceSn = (req, res, next) => {
   const sn = String(req.query.SN || req.query.sn || '').trim();
   if (!sn || !/^[A-Za-z0-9_-]{3,40}$/.test(sn)) {
     return res.status(400).type('text/plain').send('ERROR: Invalid or missing device SN');
   }
-
   return next();
 };
 
-router.use(verifyAdmsAccess);
+const extractDeviceNetworkAddress = (req) => {
+  const raw = String(req.headers['x-device-ip'] || '').trim();
+  if (!raw || raw.length > 64) return '';
+  if (!/^[0-9a-fA-F:.]+$/.test(raw)) return '';
+  return raw.startsWith('::ffff:') ? raw.slice(7) : raw;
+};
+
+router.use(verifyAdmsAuth);
+
+/**
+ * GET /iclock/devices/allowed
+ * Returns active registered biometric device serials for the local ADMS bridge cache.
+ */
+router.get('/devices/allowed', async (req, res) => {
+  try {
+    const devices = await biometricDeviceService.getAuthorizedAdmsDevices();
+    return res.status(200).json({
+      success: true,
+      serials: devices.map((d) => d.serialNumber),
+      devices,
+      generatedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    console.error('ADMS GET /iclock/devices/allowed error:', err.message);
+    return res.status(500).json({ success: false, message: 'Failed to load authorized devices' });
+  }
+});
+
+router.use(requireDeviceSn);
 
 /**
  * GET /iclock/cdata?SN=TDDB250600919&options=all
@@ -83,12 +114,13 @@ router.get(['/cdata', '/cdata.aspx'], async (req, res) => {
     const sn = req.query.SN || req.query.sn;
     const device = await biometricDeviceService.handleAdmsHeartbeat(sn, {
       firmwareVersion: req.query.pushver || '',
+      networkAddress: extractDeviceNetworkAddress(req),
     });
 
     if (!device) {
       return res.status(404).type('text/plain').send('ERROR: Device not registered');
     }
-    if (!device.isActive || device.status === 'DISABLED') {
+    if (!device.isActive || device.status === 'DISABLED' || device.status === 'REPLACED') {
       return res.status(403).type('text/plain').send('ERROR: Device disabled');
     }
 
@@ -146,8 +178,10 @@ router.post(['/cdata', '/cdata.aspx'], async (req, res) => {
     const bodyText = typeof req.body === 'string' ? req.body : '';
     const table = explicitTable || (isStrictAttlogPayload(bodyText) ? 'ATTLOG' : '');
 
+    const networkAddress = extractDeviceNetworkAddress(req);
+
     if (table === 'ATTLOG') {
-      const result = await biometricDeviceService.handleAdmsAttLog(sn, bodyText);
+      const result = await biometricDeviceService.handleAdmsAttLog(sn, bodyText, { networkAddress });
       if (!result.found) return res.status(404).type('text/plain').send('ERROR: Device not registered');
       if (result.disabled) return res.status(403).type('text/plain').send('ERROR: Device disabled');
       if (result.malformed) return res.status(400).type('text/plain').send('ERROR: Malformed ATTLOG payload');
@@ -158,13 +192,13 @@ router.post(['/cdata', '/cdata.aspx'], async (req, res) => {
     }
 
     if (table === 'OPERLOG') {
-      const device = await biometricDeviceService.handleAdmsOperLog(sn, bodyText);
+      const device = await biometricDeviceService.handleAdmsOperLog(sn, bodyText, { networkAddress });
       if (!device) return res.status(404).type('text/plain').send('ERROR: Device not registered');
       console.info(`[ADMS] SN=${cleanSn} table=OPERLOG processed=0 rejected=0 duplicates=0`);
       return res.status(200).type('text/plain').send('OK: 1');
     }
 
-    await biometricDeviceService.handleAdmsHeartbeat(sn);
+    await biometricDeviceService.handleAdmsHeartbeat(sn, { networkAddress });
     console.info(`[ADMS] SN=${cleanSn} table=${explicitTable || 'NONE'} processed=0 rejected=0 duplicates=0`);
     return res.status(200).type('text/plain').send('OK');
   } catch (err) {
@@ -180,11 +214,13 @@ router.post(['/cdata', '/cdata.aspx'], async (req, res) => {
 router.get(['/getrequest', '/getrequest.aspx'], async (req, res) => {
   try {
     const sn = req.query.SN || req.query.sn;
-    const device = await biometricDeviceService.handleAdmsHeartbeat(sn);
+    const device = await biometricDeviceService.handleAdmsHeartbeat(sn, {
+      networkAddress: extractDeviceNetworkAddress(req),
+    });
     if (!device) {
       return res.status(404).type('text/plain').send('ERROR: Device not registered');
     }
-    if (!device.isActive || device.status === 'DISABLED') {
+    if (!device.isActive || device.status === 'DISABLED' || device.status === 'REPLACED') {
       return res.status(403).type('text/plain').send('ERROR: Device disabled');
     }
     const { commandLines } = await biometricDeviceService.dispatchPendingCommandsForDevice(device);
@@ -204,9 +240,14 @@ router.get(['/getrequest', '/getrequest.aspx'], async (req, res) => {
 router.post(['/devicecmd', '/devicecmd.aspx'], async (req, res) => {
   try {
     const sn = req.query.SN || req.query.sn;
-    const device = await biometricDeviceService.handleAdmsHeartbeat(sn);
+    const device = await biometricDeviceService.handleAdmsHeartbeat(sn, {
+      networkAddress: extractDeviceNetworkAddress(req),
+    });
     if (!device) {
       return res.status(404).type('text/plain').send('ERROR: Device not registered');
+    }
+    if (!device.isActive || device.status === 'DISABLED' || device.status === 'REPLACED') {
+      return res.status(403).type('text/plain').send('ERROR: Device disabled');
     }
     const rawBody = typeof req.body === 'string' ? req.body : '';
     await biometricDeviceService.handleAdmsDeviceCmdResponse(sn, rawBody);

@@ -23,6 +23,7 @@ const dashboardCache = require('../utils/dashboardCache');
  */
 const computeEffectiveStatus = (device, nowMs = Date.now()) => {
   if (!device) return 'OFFLINE';
+  if (device.status === 'REPLACED') return 'REPLACED';
   if (!device.isActive || device.status === 'DISABLED') return 'DISABLED';
   if (device.status === 'SYNCING') return 'SYNCING';
 
@@ -45,6 +46,8 @@ const computeHealthIndicator = (effectiveStatus) => {
       return { color: 'YELLOW', label: 'Syncing / Connecting' };
     case 'DISABLED':
       return { color: 'GRAY', label: 'Disabled' };
+    case 'REPLACED':
+      return { color: 'GRAY', label: 'Replaced' };
     case 'ERROR':
       return { color: 'RED', label: 'Error' };
     case 'OFFLINE':
@@ -198,6 +201,22 @@ const registerDevice = async (data, adminUser) => {
   return device;
 };
 
+const resolveReplacementDeviceId = async (branchId, preferredDeviceId, session = null) => {
+  const opts = session ? { session } : {};
+  const candidate = Number(preferredDeviceId);
+  if (Number.isInteger(candidate) && candidate >= 1) {
+    const collision = await BiometricDevice.findOne({ branchId, deviceId: candidate }, null, opts)
+      .select('_id')
+      .lean();
+    if (!collision) return candidate;
+  }
+  const latest = await BiometricDevice.findOne({ branchId }, null, opts)
+    .sort({ deviceId: -1 })
+    .select('deviceId')
+    .lean();
+  return (latest?.deviceId || 0) + 1;
+};
+
 const updateDevice = async (id, data, adminUser) => {
   const device = await BiometricDevice.findById(id);
   if (!device) {
@@ -210,43 +229,237 @@ const updateDevice = async (id, data, adminUser) => {
     assertAdminBranchAccess(adminUser, data.branchId);
   }
 
-  const allowed = [
-    'branchId',
-    'deviceName',
-    'manufacturer',
-    'model',
-    'deviceId',
-    'macAddress',
-    'localIp',
-    'tcpPort',
-    'communicationProtocol',
-    'admsServerAddress',
-    'admsServerPort',
-    'firmwareVersion',
-    'userCapacity',
-    'fingerprintCapacity',
-    'faceCapacity',
-    'heartbeatTimeoutSeconds',
-  ];
+  const incomingSn =
+    data.serialNumber !== undefined
+      ? String(data.serialNumber || '').trim().toUpperCase()
+      : device.serialNumber;
 
-  for (const field of allowed) {
-    if (data[field] !== undefined) {
-      device[field] = data[field];
-    }
+  if (!incomingSn || !/^[A-Za-z0-9_-]{3,40}$/.test(incomingSn)) {
+    const err = new Error('Valid serial number (3-40 alphanumeric/dash/underscore characters) is required.');
+    err.statusCode = 400;
+    throw err;
   }
-  await device.save();
 
-  await logDeviceEvent({
-    deviceId: device._id,
-    branchId: device.branchId,
-    category: 'ADMIN_ACTION',
-    status: 'INFO',
-    action: 'EDIT_DEVICE',
-    message: `Admin updated configuration for ${device.deviceName} (SN: ${device.serialNumber})`,
-    actorUserId: adminUser?._id || null,
+  // Scenario A & B: Serial number unchanged -> update network metadata or config on same record
+  if (incomingSn === device.serialNumber) {
+    const allowed = [
+      'branchId',
+      'deviceName',
+      'manufacturer',
+      'model',
+      'deviceId',
+      'macAddress',
+      'localIp',
+      'lastKnownNetworkAddress',
+      'tcpPort',
+      'communicationProtocol',
+      'admsServerAddress',
+      'admsServerPort',
+      'firmwareVersion',
+      'userCapacity',
+      'fingerprintCapacity',
+      'faceCapacity',
+      'heartbeatTimeoutSeconds',
+      'supportsRemoteEnrollment',
+    ];
+
+    for (const field of allowed) {
+      if (data[field] !== undefined) {
+        device[field] = data[field];
+      }
+    }
+    await device.save();
+
+    await logDeviceEvent({
+      deviceId: device._id,
+      branchId: device.branchId,
+      category: 'ADMIN_ACTION',
+      status: 'INFO',
+      action: 'EDIT_DEVICE',
+      message: `Admin updated configuration for ${device.deviceName} (SN: ${device.serialNumber})`,
+      actorUserId: adminUser?._id || null,
+    });
+
+    return { device, replaced: false };
+  }
+
+  // Scenario C: Serial number changed -> physical device replacement
+  if (device.status === 'REPLACED') {
+    const err = new Error('This device has already been replaced. Edit the active replacement device instead.');
+    err.statusCode = 409;
+    throw err;
+  }
+
+  const existingWithSn = await BiometricDevice.findOne({ serialNumber: incomingSn }).select('_id').lean();
+  if (existingWithSn) {
+    const err = new Error(`A biometric device with serial number ${incomingSn} is already registered.`);
+    err.statusCode = 409;
+    throw err;
+  }
+
+  const targetBranchId = data.branchId || device.branchId;
+  if (!targetBranchId || !mongoose.Types.ObjectId.isValid(targetBranchId)) {
+    const err = new Error('Valid branch is required.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const now = new Date();
+  const replacementReason = String(data.replacementReason || 'Serial number changed via Edit Device').trim();
+
+  const replacementResult = await runWithOptionalTransaction(async (session) => {
+    const opts = session ? { session } : {};
+    const nextDeviceId = await resolveReplacementDeviceId(targetBranchId, data.deviceId, session);
+
+    const newDevicePayload = {
+      branchId: targetBranchId,
+      deviceName: String(data.deviceName ?? device.deviceName).trim(),
+      manufacturer: String(data.manufacturer ?? device.manufacturer ?? 'eSSL').trim(),
+      model: String(data.model ?? device.model ?? 'X2008').trim(),
+      serialNumber: incomingSn,
+      deviceId: nextDeviceId,
+      macAddress: String(data.macAddress ?? '').trim().toLowerCase(),
+      localIp: String(data.localIp ?? '').trim(),
+      lastKnownNetworkAddress: String(data.lastKnownNetworkAddress ?? data.localIp ?? '').trim(),
+      tcpPort: Number(data.tcpPort ?? device.tcpPort) || 4370,
+      communicationProtocol: data.communicationProtocol ?? device.communicationProtocol ?? 'ADMS',
+      admsServerAddress: String(data.admsServerAddress ?? device.admsServerAddress ?? '').trim(),
+      admsServerPort: Number(data.admsServerPort ?? device.admsServerPort) || 8081,
+      firmwareVersion: String(data.firmwareVersion ?? '').trim(),
+      userCapacity: Number(data.userCapacity ?? device.userCapacity) || 1000,
+      fingerprintCapacity: Number(data.fingerprintCapacity ?? device.fingerprintCapacity) || 5000,
+      faceCapacity: Number(data.faceCapacity ?? device.faceCapacity) || 1500,
+      heartbeatTimeoutSeconds: Number(data.heartbeatTimeoutSeconds ?? device.heartbeatTimeoutSeconds) || 180,
+      supportsRemoteEnrollment:
+        data.supportsRemoteEnrollment !== undefined
+          ? Boolean(data.supportsRemoteEnrollment)
+          : Boolean(device.supportsRemoteEnrollment),
+      isActive: true,
+      status: 'OFFLINE',
+      replacesDeviceId: device._id,
+    };
+
+    const createdDocs = await BiometricDevice.create([newDevicePayload], opts);
+    const newDevice = createdDocs[0];
+
+    try {
+      const activeMappings = await BiometricUserMapping.find(
+        { deviceId: device._id, status: 'ACTIVE' },
+        null,
+        opts
+      ).lean();
+
+      const seenPins = new Set();
+      let migratedCount = 0;
+      const conflicts = [];
+
+      for (const mapping of activeMappings) {
+        const pin = String(mapping.biometricUserId || '').trim();
+        if (!pin || seenPins.has(pin)) {
+          conflicts.push({ biometricUserId: pin, reason: 'Duplicate PIN in source mappings' });
+          continue;
+        }
+        seenPins.add(pin);
+
+        await BiometricUserMapping.create(
+          [
+            {
+              deviceId: newDevice._id,
+              branchId: targetBranchId,
+              subjectType: mapping.subjectType || 'CLIENT',
+              clientProfileId: mapping.clientProfileId || null,
+              employeeId: mapping.employeeId || null,
+              biometricUserId: pin,
+              source: 'MIGRATED',
+              status: 'ACTIVE',
+              notes: `Migrated from replaced device SN ${device.serialNumber}`,
+            },
+          ],
+          opts
+        );
+        migratedCount += 1;
+      }
+
+      await BiometricEnrollment.updateMany(
+        { assignedDeviceId: device._id },
+        { $set: { assignedDeviceId: newDevice._id } },
+        opts
+      );
+
+      const oldDeviceUpdated = await BiometricDevice.findByIdAndUpdate(
+        device._id,
+        {
+          $set: {
+            isActive: false,
+            status: 'REPLACED',
+            replacedByDeviceId: newDevice._id,
+            replacedAt: now,
+            replacedByUserId: adminUser?._id || null,
+            replacementReason,
+            errorMessage: `Replaced by ${newDevice.serialNumber} on ${now.toISOString()}`,
+          },
+        },
+        { ...opts, new: true }
+      );
+
+      return {
+        newDevice,
+        previousDevice: oldDeviceUpdated,
+        migrationSummary: {
+          totalSourceMappings: activeMappings.length,
+          migratedCount,
+          conflictCount: conflicts.length,
+          conflicts,
+          faceTemplatesNote: 'Physical face/fingerprint enrollment on the replacement hardware may still be required.',
+        },
+      };
+    } catch (innerErr) {
+      // Safe recovery when running without replica-set transactions
+      if (!session) {
+        await BiometricUserMapping.deleteMany({ deviceId: newDevice._id }).catch(() => {});
+        await BiometricDevice.deleteOne({ _id: newDevice._id }).catch(() => {});
+      }
+      throw innerErr;
+    }
   });
 
-  return device;
+  await Promise.all([
+    logDeviceEvent({
+      deviceId: replacementResult.previousDevice._id,
+      branchId: replacementResult.previousDevice.branchId,
+      category: 'ADMIN_ACTION',
+      status: 'WARNING',
+      action: 'REPLACE_DEVICE',
+      message: `Device ${device.serialNumber} marked REPLACED by ${replacementResult.newDevice.serialNumber} (${replacementResult.migrationSummary.migratedCount} PIN mappings migrated).`,
+      actorUserId: adminUser?._id || null,
+      metadata: {
+        newDeviceId: String(replacementResult.newDevice._id),
+        newSerialNumber: replacementResult.newDevice.serialNumber,
+        ...replacementResult.migrationSummary,
+      },
+    }),
+    logDeviceEvent({
+      deviceId: replacementResult.newDevice._id,
+      branchId: replacementResult.newDevice.branchId,
+      category: 'ADMIN_ACTION',
+      status: 'SUCCESS',
+      action: 'REPLACE_DEVICE',
+      message: `Registered replacement device ${replacementResult.newDevice.serialNumber} replacing ${device.serialNumber}.`,
+      actorUserId: adminUser?._id || null,
+      metadata: {
+        previousDeviceId: String(device._id),
+        previousSerialNumber: device.serialNumber,
+        ...replacementResult.migrationSummary,
+      },
+    }),
+  ]);
+
+  return {
+    device: replacementResult.newDevice,
+    previousDevice: replacementResult.previousDevice,
+    replaced: true,
+    migrationSummary: replacementResult.migrationSummary,
+  };
 };
 
 const toggleDeviceStatus = async (id, enable, adminUser) => {
@@ -312,7 +525,32 @@ const testDeviceConnection = async (id, adminUser) => {
     };
   }
 
-  // Fallback real TCP socket check if localIp is reachable from backend host
+  // ADMS devices push outbound from private LAN via the local bridge; cloud backend cannot TCP-ping LAN IPs.
+  if (device.communicationProtocol === 'ADMS') {
+    const msg = device.lastSeenAt
+      ? `ADMS device offline. Last heartbeat received at ${new Date(device.lastSeenAt).toISOString()}.`
+      : 'Waiting for initial ADMS heartbeat from local bridge.';
+
+    await logDeviceEvent({
+      deviceId: device._id,
+      branchId: device.branchId,
+      category: 'CONNECTION_TEST',
+      status: 'WARNING',
+      action: 'TEST_CONNECTION',
+      message: msg,
+      actorUserId: adminUser?._id || null,
+    });
+
+    return {
+      reachable: false,
+      effectiveStatus: effectiveBefore,
+      message: msg,
+      lastSeenAt: device.lastSeenAt,
+      lastKnownNetworkAddress: device.lastKnownNetworkAddress || device.localIp || '',
+    };
+  }
+
+  // Fallback real TCP socket check for non-ADMS (TCP) devices
   const tcpRes = await tcpPing(device.localIp, device.tcpPort || 4370, 2500);
   if (!tcpRes.reachable) {
     device.status = 'OFFLINE';
@@ -924,18 +1162,42 @@ const findActiveDeviceBySN = async (sn) => {
   return BiometricDevice.findOne({ serialNumber: String(sn).trim().toUpperCase() });
 };
 
-const handleAdmsHeartbeat = async (sn, { firmwareVersion = '' } = {}) => {
+const getAuthorizedAdmsDevices = async () => {
+  const devices = await BiometricDevice.find({
+    isActive: true,
+    status: { $nin: ['DISABLED', 'REPLACED'] },
+  })
+    .select('serialNumber branchId deviceName model communicationProtocol lastSeenAt lastKnownNetworkAddress')
+    .sort({ createdAt: 1 })
+    .lean();
+
+  return devices.map((d) => ({
+    serialNumber: String(d.serialNumber || '').trim().toUpperCase(),
+    branchId: d.branchId ? String(d.branchId) : null,
+    deviceName: d.deviceName,
+    model: d.model,
+    communicationProtocol: d.communicationProtocol || 'ADMS',
+    lastSeenAt: d.lastSeenAt || null,
+    lastKnownNetworkAddress: d.lastKnownNetworkAddress || '',
+  }));
+};
+
+const handleAdmsHeartbeat = async (sn, { firmwareVersion = '', networkAddress = '' } = {}) => {
   const device = await findActiveDeviceBySN(sn);
   if (!device) return null;
+
+  const isInactive = !device.isActive || device.status === 'DISABLED' || device.status === 'REPLACED';
+  if (isInactive) {
+    return device;
+  }
 
   const wasOffline = computeEffectiveStatus(device) !== 'ONLINE';
   const now = new Date();
   device.lastSeenAt = now;
   if (firmwareVersion) device.firmwareVersion = firmwareVersion;
-  if (device.isActive && device.status !== 'DISABLED') {
-    device.status = 'ONLINE';
-    device.errorMessage = '';
-  }
+  if (networkAddress) device.lastKnownNetworkAddress = String(networkAddress).trim();
+  device.status = 'ONLINE';
+  device.errorMessage = '';
   await device.save();
 
   // Log heartbeat when transitioning from offline or every 15 minutes
@@ -953,19 +1215,23 @@ const handleAdmsHeartbeat = async (sn, { firmwareVersion = '' } = {}) => {
   return device;
 };
 
-const handleAdmsAttLog = async (sn, rawBody) => {
+const handleAdmsAttLog = async (sn, rawBody, { networkAddress = '' } = {}) => {
   const device = await findActiveDeviceBySN(sn);
   if (!device) return { found: false, processed: 0, duplicates: 0 };
-  if (!device.isActive || device.status === 'DISABLED') {
+  if (!device.isActive || device.status === 'DISABLED' || device.status === 'REPLACED') {
     await logDeviceEvent({
       deviceId: device._id,
       branchId: device.branchId,
       category: 'ERROR',
       status: 'WARNING',
       action: 'ADMS_ATTLOG_REJECTED',
-      message: `Rejected attendance push from disabled device ${device.serialNumber}.`,
+      message: `Rejected attendance push from ${device.status === 'REPLACED' ? 'replaced' : 'disabled'} device ${device.serialNumber}.`,
     });
     return { found: true, disabled: true, processed: 0, duplicates: 0 };
+  }
+  if (networkAddress && device.lastKnownNetworkAddress !== String(networkAddress).trim()) {
+    device.lastKnownNetworkAddress = String(networkAddress).trim();
+    await device.save();
   }
 
   const lines = String(rawBody || '')
@@ -1057,9 +1323,10 @@ const handleAdmsAttLog = async (sn, rawBody) => {
   return { found: true, processed, duplicates, rejected };
 };
 
-const handleAdmsOperLog = async (sn, rawBody) => {
+const handleAdmsOperLog = async (sn, rawBody, { networkAddress = '' } = {}) => {
   const device = await findActiveDeviceBySN(sn);
-  if (!device) return null;
+  if (!device || !device.isActive || device.status === 'DISABLED' || device.status === 'REPLACED') return null;
+  if (networkAddress) device.lastKnownNetworkAddress = String(networkAddress).trim();
 
   const text = String(rawBody || '');
   // Parse optional INFO / user counts if pushed by device
@@ -2039,6 +2306,7 @@ module.exports = {
   handleAdmsHeartbeat,
   handleAdmsAttLog,
   handleAdmsOperLog,
+  getAuthorizedAdmsDevices,
   getDevicesOverview,
   getDeviceDetails,
   getBiometricAttendance,
