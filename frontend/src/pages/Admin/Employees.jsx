@@ -364,42 +364,17 @@ export default function Employees({ onNavigate }) {
                         </span>
                       </td>
                       <td className="py-3.5 px-4">
-                        <div className="flex items-center justify-end gap-1.5">
+                        <div className="flex items-center justify-end">
                           <button
                             type="button"
                             onClick={() => handleViewEmployee(emp)}
-                            title="View Profile"
-                            className="p-2 rounded-lg bg-[#202020] hover:bg-[#2B2B2B] border border-[#303030] text-[#D4D4D4] hover:text-white cursor-pointer"
+                            title="Open Employee Dossier"
+                            aria-label={`Dossier for ${emp.fullName}`}
+                            className="px-3 py-1.5 rounded-lg bg-[#202020] hover:bg-[#2B2B2B] border border-[#303030] text-[#F5F5F5] text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
                           >
-                            <Eye className="w-3.5 h-3.5" />
+                            <Eye className="w-3.5 h-3.5 text-[#EB3E2E]" />
+                            <span>Dossier</span>
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => setFormModal({ open: true, mode: 'edit', employee: emp })}
-                            title="Edit Employee"
-                            className="p-2 rounded-lg bg-[#202020] hover:bg-[#2B2B2B] border border-[#303030] text-[#D4D4D4] hover:text-white cursor-pointer"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                          </button>
-                          {isActive ? (
-                            <button
-                              type="button"
-                              onClick={() => setStatusModal({ open: true, employee: emp, action: 'deactivate' })}
-                              title="Deactivate Employee"
-                              className="p-2 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 cursor-pointer"
-                            >
-                              <Power className="w-3.5 h-3.5" />
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setStatusModal({ open: true, employee: emp, action: 'reactivate' })}
-                              title="Reactivate Employee"
-                              className="p-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 cursor-pointer"
-                            >
-                              <RotateCcw className="w-3.5 h-3.5" />
-                            </button>
-                          )}
                         </div>
                       </td>
                     </tr>

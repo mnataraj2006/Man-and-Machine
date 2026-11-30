@@ -400,6 +400,9 @@ export default function Trainers() {
           setConfirmDialog(null);
           showFeedback('success', `${t.name} marked as ${targetStatus}.`);
           await fetchTrainers();
+          if (selectedTrainerDetails?.trainer?.id === t.id) {
+            await handleOpenDetails(t.id);
+          }
         } catch (err) {
           setConfirmDialog(null);
           showFeedback('error', err.message || 'Failed to update trainer status');
@@ -803,96 +806,16 @@ export default function Trainers() {
                             {t.createdAt ? new Date(t.createdAt).toLocaleDateString() : '—'}
                           </td>
                           <td>
-                            <div className="flex items-center justify-end gap-1.5">
+                            <div className="flex items-center justify-end">
                               <button
                                 type="button"
                                 onClick={() => handleOpenDetails(t.id)}
-                                className="p-2 rounded-lg bg-[#202020] hover:bg-[#303030] text-[#B8B8B8] hover:text-white cursor-pointer"
-                                title="View Trainer"
-                                aria-label={`View ${t.name}`}
+                                className="px-3 py-1.5 rounded-lg bg-[#202020] hover:bg-[#303030] border border-[#303030] text-[#F5F5F5] text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
+                                title="Open Trainer Dossier"
+                                aria-label={`Dossier for ${t.name}`}
                               >
-                                <Eye className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleOpenEdit(t)}
-                                className="p-2 rounded-lg bg-[#202020] hover:bg-[#303030] text-[#B8B8B8] hover:text-white cursor-pointer"
-                                title="Edit Trainer"
-                                aria-label={`Edit ${t.name}`}
-                              >
-                                <Edit className="w-3.5 h-3.5" />
-                              </button>
-
-                              {t.status === 'PENDING_ACTIVATION' ? (
-                                <button
-                                  type="button"
-                                  disabled={busy}
-                                  onClick={() => requestResendInvitation(t)}
-                                  className="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 cursor-pointer"
-                                  title="Resend Invitation"
-                                >
-                                  <Send className="w-3 h-3" />
-                                  <span>Resend</span>
-                                </button>
-                              ) : (
-                                <>
-                                  <button
-                                    type="button"
-                                    disabled={busy}
-                                    onClick={() => requestAdminResetPassword(t)}
-                                    className="p-2 rounded-lg bg-[#202020] hover:bg-[#F03B2E]/20 text-[#B8B8B8] hover:text-[#F03B2E] cursor-pointer"
-                                    title="Send Secure Password Reset Link"
-                                    aria-label={`Reset password for ${t.name}`}
-                                  >
-                                    <KeyRound className="w-3.5 h-3.5" />
-                                  </button>
-
-                                  {t.status === 'ACTIVE' ? (
-                                    <>
-                                      <button
-                                        type="button"
-                                        disabled={busy}
-                                        onClick={() => requestStatusChange(t, 'SUSPENDED')}
-                                        className="p-2 rounded-lg bg-[#202020] hover:bg-amber-500/20 text-[#B8B8B8] hover:text-amber-400 cursor-pointer"
-                                        title="Suspend Trainer"
-                                        aria-label={`Suspend ${t.name}`}
-                                      >
-                                        <PauseCircle className="w-3.5 h-3.5" />
-                                      </button>
-                                      <button
-                                        type="button"
-                                        disabled={busy}
-                                        onClick={() => requestStatusChange(t, 'INACTIVE')}
-                                        className="p-2 rounded-lg bg-[#202020] hover:bg-[#F03B2E]/20 text-[#B8B8B8] hover:text-[#FF493B] cursor-pointer"
-                                        title="Deactivate Trainer"
-                                        aria-label={`Deactivate ${t.name}`}
-                                      >
-                                        <Power className="w-3.5 h-3.5" />
-                                      </button>
-                                    </>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      disabled={busy}
-                                      onClick={() => requestStatusChange(t, 'ACTIVE')}
-                                      className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 text-[10px] font-bold uppercase tracking-wider cursor-pointer"
-                                      title="Activate Trainer"
-                                    >
-                                      {t.status === 'SUSPENDED' ? 'Reactivate' : 'Activate'}
-                                    </button>
-                                  )}
-                                </>
-                              )}
-
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => requestDeleteTrainer(t)}
-                                className="p-2 rounded-lg bg-[#202020] hover:bg-[#F03B2E]/25 text-[#B8B8B8] hover:text-[#FF493B] border border-transparent hover:border-[#F03B2E]/40 cursor-pointer disabled:opacity-50"
-                                title="Delete Trainer"
-                                aria-label={`Delete ${t.name}`}
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <Eye className="w-3.5 h-3.5 text-[#F03B2E]" />
+                                <span>Dossier</span>
                               </button>
                             </div>
                           </td>
@@ -979,25 +902,15 @@ export default function Trainers() {
                       </div>
                     </div>
 
-                    {/* Card Footer: Manage Trainer & Quick View */}
+                    {/* Card Footer: Open Dossier */}
                     <div className="flex items-center gap-2 pt-2 border-t border-[#252525]">
                       <button
                         type="button"
                         onClick={() => handleOpenDetails(t.id)}
-                        className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="flex-1 min-h-[44px] px-3.5 py-2 rounded-lg bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] inline-flex items-center justify-center gap-1.5 cursor-pointer"
                       >
-                        <Eye className="w-3.5 h-3.5 text-[#B8B8B8]" />
-                        <span>View</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => setActionSheetTrainer(t)}
-                        className="flex-1 min-h-[44px] px-3.5 py-2 rounded-lg bg-[#F03B2E]/15 hover:bg-[#F03B2E]/25 border border-[#F03B2E]/40 text-xs font-bold uppercase tracking-wider text-[#F5F5F5] inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                      >
-                        <SlidersHorizontal className="w-3.5 h-3.5 text-[#F03B2E]" />
-                        <span>{busy ? 'Working...' : 'Manage Trainer'}</span>
+                        <Eye className="w-3.5 h-3.5 text-[#F03B2E]" />
+                        <span>Open Dossier</span>
                       </button>
                     </div>
                   </article>
@@ -1941,7 +1854,85 @@ export default function Trainers() {
               </div>
             </div>
 
-            <div className="px-5 py-3.5 border-t border-[#252525] flex justify-end shrink-0">
+            <div className="px-5 py-3.5 border-t border-[#252525] flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleOpenEdit(selectedTrainerDetails.trainer)}
+                  className="px-3 py-2 rounded-lg bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Edit className="w-3.5 h-3.5" />
+                  <span>Edit</span>
+                </button>
+
+                {selectedTrainerDetails.trainer.status === 'PENDING_ACTIVATION' ? (
+                  <button
+                    type="button"
+                    disabled={actionBusyId === selectedTrainerDetails.trainer.id}
+                    onClick={() => requestResendInvitation(selectedTrainerDetails.trainer)}
+                    className="px-3 py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Resend Invite</span>
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      disabled={actionBusyId === selectedTrainerDetails.trainer.id}
+                      onClick={() => requestAdminResetPassword(selectedTrainerDetails.trainer)}
+                      className="px-3 py-2 rounded-lg bg-[#202020] hover:bg-[#F03B2E]/20 border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#D4D4D4] hover:text-[#F03B2E] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <KeyRound className="w-3.5 h-3.5" />
+                      <span>Reset Password</span>
+                    </button>
+
+                    {selectedTrainerDetails.trainer.status === 'ACTIVE' ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={actionBusyId === selectedTrainerDetails.trainer.id}
+                          onClick={() => requestStatusChange(selectedTrainerDetails.trainer, 'SUSPENDED')}
+                          className="px-3 py-2 rounded-lg bg-[#202020] hover:bg-amber-500/20 border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#D4D4D4] hover:text-amber-400 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        >
+                          <PauseCircle className="w-3.5 h-3.5" />
+                          <span>Suspend</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={actionBusyId === selectedTrainerDetails.trainer.id}
+                          onClick={() => requestStatusChange(selectedTrainerDetails.trainer, 'INACTIVE')}
+                          className="px-3 py-2 rounded-lg bg-[#202020] hover:bg-[#F03B2E]/20 border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#D4D4D4] hover:text-[#FF493B] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        >
+                          <Power className="w-3.5 h-3.5" />
+                          <span>Deactivate</span>
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={actionBusyId === selectedTrainerDetails.trainer.id}
+                        onClick={() => requestStatusChange(selectedTrainerDetails.trainer, 'ACTIVE')}
+                        className="px-3 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-400 text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      >
+                        <Power className="w-3.5 h-3.5" />
+                        <span>{selectedTrainerDetails.trainer.status === 'SUSPENDED' ? 'Reactivate' : 'Activate'}</span>
+                      </button>
+                    )}
+                  </>
+                )}
+
+                <button
+                  type="button"
+                  disabled={actionBusyId === selectedTrainerDetails.trainer.id}
+                  onClick={() => requestDeleteTrainer(selectedTrainerDetails.trainer)}
+                  className="px-3 py-2 rounded-lg bg-[#202020] hover:bg-[#F03B2E]/25 border border-[#303030] hover:border-[#F03B2E]/40 text-xs font-bold uppercase tracking-wider text-[#D4D4D4] hover:text-[#FF493B] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete</span>
+                </button>
+              </div>
+
               <button
                 type="button"
                 onClick={() => setSelectedTrainerDetails(null)}

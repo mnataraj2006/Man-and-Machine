@@ -76,7 +76,7 @@ test.describe('Biometric Integration (Mocked eSSL X2008 ADMS)', () => {
     expect(trainer).toBeTruthy();
 
     await adminPage.goto('/admin/trainers', { waitUntil: 'domcontentloaded' });
-    await adminPage.locator('button[title="View Trainer"]:visible').first().click();
+    await adminPage.locator('button[title="Open Trainer Dossier"]:visible').first().click();
 
     await expect(adminPage.locator('body')).toContainText(/Biometric Status/i);
     const startBtn = adminPage.getByRole('button', { name: /start biometric enrollment/i });
