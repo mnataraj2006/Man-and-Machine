@@ -128,10 +128,10 @@ const syncDeviceUserAccess = async (
       });
     }
 
-    // Check if enrollment has a valid active biometric identity
+    // Check if enrollment has a valid active biometric identity on device
     const cleanPin = String(enrollment.biometricUserId || '').trim();
     if (
-      enrollment.status !== 'ENROLLED' ||
+      !['ENROLLED', 'DEVICE_USER_READY'].includes(enrollment.status) ||
       enrollment.consentStatus !== 'GRANTED' ||
       !cleanPin ||
       !enrollment.assignedDeviceId
@@ -141,7 +141,7 @@ const syncDeviceUserAccess = async (
         enrollmentId: String(enrollment._id),
         queued: false,
         reason:
-          enrollment.status !== 'ENROLLED'
+          !['ENROLLED', 'DEVICE_USER_READY'].includes(enrollment.status)
             ? `ENROLLMENT_STATUS_${enrollment.status}`
             : enrollment.consentStatus !== 'GRANTED'
               ? 'CONSENT_NOT_GRANTED'
@@ -217,7 +217,7 @@ const syncDeviceUserAccess = async (
       continue;
     }
 
-    // Validate & build strict command payload
+    // Validate & build strict command payload (preserves user + face/FP template on device)
     let built;
     try {
       built = buildDataUpdateUserInfoPayload({
@@ -411,10 +411,10 @@ const reconcileDeviceAccess = async (
   }
 
   const query = forceQueue
-    ? { assignedDeviceId: device._id, status: 'ENROLLED', consentStatus: 'GRANTED' }
+    ? { assignedDeviceId: device._id, status: { $in: ['ENROLLED', 'DEVICE_USER_READY'] }, consentStatus: 'GRANTED' }
     : {
         assignedDeviceId: device._id,
-        status: 'ENROLLED',
+        status: { $in: ['ENROLLED', 'DEVICE_USER_READY'] },
         consentStatus: 'GRANTED',
         accessSyncStatus: { $in: ['NOT_SYNCED', 'OUT_OF_SYNC', 'FAILED', 'UNVERIFIED'] },
       };
@@ -577,7 +577,7 @@ const handleAccessPermissionAcknowledgement = async ({
     assignedDeviceId: device._id,
     branchId: device.branchId,
     biometricUserId: cmd.targetPin,
-    status: 'ENROLLED',
+    status: { $in: ['ENROLLED', 'DEVICE_USER_READY'] },
   });
 
   if (!enrollment) return null;
@@ -594,6 +594,13 @@ const handleAccessPermissionAcknowledgement = async ({
     enrollment.lastAccessAcknowledgedAt = now;
     enrollment.accessSyncStatus = 'ACKNOWLEDGED';
     enrollment.accessSyncError = '';
+    if (cmd.accessControlAction === 'REVOKE_ACCESS') {
+      enrollment.appliedAccessGroup = 0;
+      enrollment.appliedTimezone = '0000000000000000';
+    } else if (cmd.accessControlAction === 'RESTORE_ACCESS') {
+      enrollment.appliedAccessGroup = 1;
+      enrollment.appliedTimezone = '0000000100000000';
+    }
   } else {
     enrollment.accessSyncStatus = 'FAILED';
     enrollment.accessSyncRetryCount = (enrollment.accessSyncRetryCount || 0) + 1;

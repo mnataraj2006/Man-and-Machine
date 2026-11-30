@@ -2561,7 +2561,7 @@ const dispatchPendingCommandsForDevice = async (snOrDevice) => {
           const enr = await BiometricEnrollment.findOne({
             assignedDeviceId: device._id,
             biometricUserId: cmd.targetPin,
-            status: 'ENROLLED',
+            status: { $in: ['ENROLLED', 'DEVICE_USER_READY'] },
           })
             .select('permissionVersion')
             .lean();
