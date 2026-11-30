@@ -1,6 +1,7 @@
 const net = require('net');
 const mongoose = require('mongoose');
 const BiometricDevice = require('../models/BiometricDevice');
+const AdmsBridgeState = require('../models/AdmsBridgeState');
 const BiometricEnrollment = require('../models/BiometricEnrollment');
 const BiometricUserMapping = require('../models/BiometricUserMapping');
 const BiometricDeviceLog = require('../models/BiometricDeviceLog');
@@ -1368,7 +1369,60 @@ const getAuthorizedAdmsDevices = async () => {
   }));
 };
 
-const handleAdmsHeartbeat = async (sn, { firmwareVersion = '', networkAddress = '' } = {}) => {
+const recordBridgeHeartbeat = async ({
+  bridgeId = 'default',
+  backendUrl = '',
+  bridgeHost = '',
+  bridgePort = 8081,
+  queuePending = 0,
+  queueFailed = 0,
+  lastError = '',
+} = {}) => {
+  if (mongoose.connection.readyState !== 1) return null;
+  const now = new Date();
+  const update = {
+    lastBridgeHeartbeatAt: now,
+    ...(backendUrl ? { backendUrl: String(backendUrl).trim() } : {}),
+    ...(bridgeHost ? { bridgeHost: String(bridgeHost).trim() } : {}),
+    ...(Number.isFinite(Number(bridgePort)) ? { bridgePort: Number(bridgePort) } : {}),
+    queuePending: Math.max(0, Number(queuePending) || 0),
+    queueFailed: Math.max(0, Number(queueFailed) || 0),
+    lastError: String(lastError || '').trim(),
+  };
+  return AdmsBridgeState.findOneAndUpdate(
+    { bridgeId: String(bridgeId || 'default').trim() },
+    { $set: update },
+    { upsert: true, new: true }
+  );
+};
+
+const recordUnregisteredAdmsAttempt = async ({
+  serialNumber = '',
+  networkAddress = '',
+  requestPath = '',
+} = {}) => {
+  if (mongoose.connection.readyState !== 1) return null;
+  const cleanSn = String(serialNumber || '').trim().toUpperCase();
+  if (!cleanSn) return null;
+  const now = new Date();
+  return AdmsBridgeState.findOneAndUpdate(
+    { bridgeId: 'default' },
+    {
+      $set: {
+        lastUnregisteredSerial: cleanSn,
+        lastUnregisteredAt: now,
+        lastUnregisteredIp: String(networkAddress || '').trim(),
+        lastError: `Unregistered device serial "${cleanSn}" (${requestPath || 'ADMS'}) rejected with 404.`,
+      },
+    },
+    { upsert: true, new: true }
+  );
+};
+
+const handleAdmsHeartbeat = async (
+  sn,
+  { firmwareVersion = '', networkAddress = '', requestPath = 'GET /iclock/getrequest' } = {}
+) => {
   const device = await findActiveDeviceBySN(sn);
   if (!device) return null;
 
@@ -1380,6 +1434,10 @@ const handleAdmsHeartbeat = async (sn, { firmwareVersion = '', networkAddress = 
   const wasOffline = computeEffectiveStatus(device) !== 'ONLINE';
   const now = new Date();
   device.lastSeenAt = now;
+  device.lastDeviceHeartbeatAt = now;
+  device.lastAdmsRequest = String(requestPath || 'GET /iclock/getrequest').trim();
+  device.lastAdmsRequestAt = now;
+  device.lastAdmsError = '';
   if (firmwareVersion) device.firmwareVersion = firmwareVersion;
   if (networkAddress) device.lastKnownNetworkAddress = String(networkAddress).trim();
   device.status = 'ONLINE';
@@ -1408,7 +1466,11 @@ const handleAdmsHeartbeat = async (sn, { firmwareVersion = '', networkAddress = 
   return device;
 };
 
-const handleAdmsAttLog = async (sn, rawBody, { networkAddress = '' } = {}) => {
+const handleAdmsAttLog = async (
+  sn,
+  rawBody,
+  { networkAddress = '', requestPath = 'POST /iclock/cdata?table=ATTLOG', isQueuedReplay = false } = {}
+) => {
   const device = await findActiveDeviceBySN(sn);
   if (!device) return { found: false, processed: 0, duplicates: 0 };
   if (!device.isActive || device.status === 'DISABLED' || device.status === 'REPLACED') {
@@ -1422,10 +1484,19 @@ const handleAdmsAttLog = async (sn, rawBody, { networkAddress = '' } = {}) => {
     });
     return { found: true, disabled: true, processed: 0, duplicates: 0 };
   }
-  if (networkAddress && device.lastKnownNetworkAddress !== String(networkAddress).trim()) {
-    device.lastKnownNetworkAddress = String(networkAddress).trim();
-    await device.save();
+  const nowAtt = new Date();
+  device.lastEventAt = nowAtt;
+  device.lastAdmsRequest = String(requestPath || 'POST /iclock/cdata?table=ATTLOG').trim();
+  device.lastAdmsRequestAt = nowAtt;
+  device.lastAdmsError = '';
+  if (!isQueuedReplay) {
+    device.lastSeenAt = nowAtt;
+    device.lastDeviceHeartbeatAt = nowAtt;
+    device.status = 'ONLINE';
+    device.errorMessage = '';
   }
+  if (networkAddress) device.lastKnownNetworkAddress = String(networkAddress).trim();
+  await device.save();
 
   const lines = String(rawBody || '')
     .split(/\r?\n/)
@@ -1516,9 +1587,24 @@ const handleAdmsAttLog = async (sn, rawBody, { networkAddress = '' } = {}) => {
   return { found: true, processed, duplicates, rejected };
 };
 
-const handleAdmsOperLog = async (sn, rawBody, { networkAddress = '' } = {}) => {
+const handleAdmsOperLog = async (
+  sn,
+  rawBody,
+  { networkAddress = '', requestPath = 'POST /iclock/cdata?table=OPERLOG', isQueuedReplay = false } = {}
+) => {
   const device = await findActiveDeviceBySN(sn);
   if (!device || !device.isActive || device.status === 'DISABLED' || device.status === 'REPLACED') return null;
+  const nowOper = new Date();
+  device.lastEventAt = nowOper;
+  device.lastAdmsRequest = String(requestPath || 'POST /iclock/cdata?table=OPERLOG').trim();
+  device.lastAdmsRequestAt = nowOper;
+  device.lastAdmsError = '';
+  if (!isQueuedReplay) {
+    device.lastSeenAt = nowOper;
+    device.lastDeviceHeartbeatAt = nowOper;
+    device.status = 'ONLINE';
+    device.errorMessage = '';
+  }
   if (networkAddress) device.lastKnownNetworkAddress = String(networkAddress).trim();
 
   const text = String(rawBody || '');
@@ -1718,7 +1804,7 @@ const getDevicesOverview = async (query = {}) => {
   const devices = await BiometricDevice.find(filter).populate('branchId', 'name city code').sort({ createdAt: 1 }).lean();
   const deviceIds = devices.map((d) => d._id);
 
-  const [todayBioAttendance, activeMappings, deviceEnrollments] = await Promise.all([
+  const [todayBioAttendance, activeMappings, deviceEnrollments, bridgeState] = await Promise.all([
     Attendance.find({
       ...(filter.branchId ? { branchId: filter.branchId } : {}),
       source: 'BIOMETRIC_ADMS',
@@ -1739,6 +1825,7 @@ const getDevicesOverview = async (query = {}) => {
           .select('assignedDeviceId biometricUserId status faceEnrollmentStatus fingerprintEnrollmentStatus')
           .lean()
       : Promise.resolve([]),
+    AdmsBridgeState.findOne({ bridgeId: 'default' }).lean().catch(() => null),
   ]);
 
   const countByDevice = {};
@@ -1802,11 +1889,22 @@ const getDevicesOverview = async (query = {}) => {
       faceCount: computedFaceCount,
       fingerprintCount: computedFingerCount,
       effectiveStatus,
+      deviceStatus: effectiveStatus === 'ONLINE' ? 'DEVICE_ONLINE' : effectiveStatus,
+      lastDeviceHeartbeatAt: d.lastDeviceHeartbeatAt || d.lastSeenAt || null,
+      lastAdmsRequest: d.lastAdmsRequest || '',
+      lastAdmsRequestAt: d.lastAdmsRequestAt || d.lastSeenAt || null,
+      lastAdmsError: d.lastAdmsError || d.errorMessage || '',
       lastSeenSecondsAgo,
       health,
       todayAttendanceCount: countByDevice[dId] || 0,
     };
   });
+
+  const bridgeHeartbeatMs = bridgeState?.lastBridgeHeartbeatAt
+    ? nowMs - new Date(bridgeState.lastBridgeHeartbeatAt).getTime()
+    : null;
+  const bridgeConnected =
+    bridgeHeartbeatMs !== null && bridgeHeartbeatMs >= -60000 && bridgeHeartbeatMs <= 180_000;
 
   return {
     summary: {
@@ -1815,6 +1913,19 @@ const getDevicesOverview = async (query = {}) => {
       offline,
       syncing,
       attendanceToday: todayBioAttendance.length,
+    },
+    bridge: {
+      status: bridgeConnected ? 'BRIDGE_CONNECTED' : 'BRIDGE_DISCONNECTED',
+      connected: bridgeConnected,
+      lastBridgeHeartbeatAt: bridgeState?.lastBridgeHeartbeatAt || null,
+      backendUrl: bridgeState?.backendUrl || '',
+      bridgePort: bridgeState?.bridgePort || 8081,
+      queuePending: bridgeState?.queuePending || 0,
+      queueFailed: bridgeState?.queueFailed || 0,
+      lastUnregisteredSerial: bridgeState?.lastUnregisteredSerial || '',
+      lastUnregisteredAt: bridgeState?.lastUnregisteredAt || null,
+      lastUnregisteredIp: bridgeState?.lastUnregisteredIp || '',
+      lastError: bridgeState?.lastError || '',
     },
     devices: enrichedDevices,
   };
@@ -2621,6 +2732,8 @@ module.exports = {
   unmapBiometricUser,
   processAttendanceEvent,
   handleAdmsHeartbeat,
+  recordBridgeHeartbeat,
+  recordUnregisteredAdmsAttempt,
   handleAdmsAttLog,
   handleAdmsOperLog,
   getAuthorizedAdmsDevices,

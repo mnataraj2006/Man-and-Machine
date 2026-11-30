@@ -34,10 +34,31 @@ function createBridgeServer(customSettings = null, customOptions = {}) {
   });
 
   const server = http.createServer(requestHandler);
+  let bridgeHeartbeatTimer = null;
+
+  function emitBridgeHeartbeat() {
+    const stats = queue.getQueueStats();
+    return renderClient
+      .sendBridgeHeartbeat({
+        bridgeId: 'default',
+        backendUrl: settings.renderBackendUrl,
+        bridgeHost: settings.bridgeHost,
+        bridgePort: settings.bridgePort,
+        queuePending: stats.pending || 0,
+        queueFailed: stats.failed || 0,
+        lastError: renderClient.getCloudState().lastError || '',
+      })
+      .catch(() => {});
+  }
 
   async function start() {
     deviceRegistry.start();
     retryManager.start();
+    emitBridgeHeartbeat();
+    bridgeHeartbeatTimer = setInterval(emitBridgeHeartbeat, 60_000);
+    if (typeof bridgeHeartbeatTimer.unref === 'function') {
+      bridgeHeartbeatTimer.unref();
+    }
     await new Promise((resolve, reject) => {
       server.once('error', reject);
       server.listen(settings.bridgePort, settings.bridgeHost, () => {
@@ -60,6 +81,10 @@ function createBridgeServer(customSettings = null, customOptions = {}) {
 
   async function stop() {
     logger.info('Stopping ManAndMachine-ADMS-Bridge');
+    if (bridgeHeartbeatTimer) {
+      clearInterval(bridgeHeartbeatTimer);
+      bridgeHeartbeatTimer = null;
+    }
     deviceRegistry.stop();
     await retryManager.stop();
     await new Promise((resolve) => {

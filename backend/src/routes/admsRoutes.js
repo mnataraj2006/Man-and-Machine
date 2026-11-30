@@ -90,6 +90,11 @@ router.use(verifyAdmsAuth);
  */
 router.get('/devices/allowed', async (req, res) => {
   try {
+    if (req.headers['x-forwarded-by'] === 'ManAndMachine-ADMS-Bridge') {
+      await biometricDeviceService.recordBridgeHeartbeat({
+        bridgeId: 'default',
+      }).catch(() => {});
+    }
     const devices = await biometricDeviceService.getAuthorizedAdmsDevices();
     return res.status(200).json({
       success: true,
@@ -103,6 +108,35 @@ router.get('/devices/allowed', async (req, res) => {
   }
 });
 
+/**
+ * POST /iclock/bridge/heartbeat
+ * Bridge-level heartbeat (tracks BRIDGE_CONNECTED independently of physical X2008 DEVICE_ONLINE).
+ */
+router.post('/bridge/heartbeat', async (req, res) => {
+  try {
+    let payload = {};
+    if (typeof req.body === 'string' && req.body.trim()) {
+      try {
+        payload = JSON.parse(req.body);
+      } catch {
+        payload = {};
+      }
+    } else if (req.body && typeof req.body === 'object') {
+      payload = req.body;
+    }
+
+    const state = await biometricDeviceService.recordBridgeHeartbeat(payload);
+    return res.status(200).json({
+      success: true,
+      bridgeStatus: 'BRIDGE_CONNECTED',
+      lastBridgeHeartbeatAt: state?.lastBridgeHeartbeatAt || new Date().toISOString(),
+    });
+  } catch (err) {
+    console.error('ADMS POST /iclock/bridge/heartbeat error:', err.message);
+    return res.status(500).json({ success: false, message: 'Failed to record bridge heartbeat' });
+  }
+});
+
 router.use(requireDeviceSn);
 
 /**
@@ -112,12 +146,20 @@ router.use(requireDeviceSn);
 router.get(['/cdata', '/cdata.aspx'], async (req, res) => {
   try {
     const sn = req.query.SN || req.query.sn;
+    const networkAddress = extractDeviceNetworkAddress(req);
+    const requestPath = `${req.method} ${req.path}`;
     const device = await biometricDeviceService.handleAdmsHeartbeat(sn, {
       firmwareVersion: req.query.pushver || '',
-      networkAddress: extractDeviceNetworkAddress(req),
+      networkAddress,
+      requestPath,
     });
 
     if (!device) {
+      await biometricDeviceService.recordUnregisteredAdmsAttempt({
+        serialNumber: sn,
+        networkAddress,
+        requestPath,
+      }).catch(() => {});
       return res.status(404).type('text/plain').send('ERROR: Device not registered');
     }
     if (!device.isActive || device.status === 'DISABLED' || device.status === 'REPLACED') {
@@ -179,10 +221,19 @@ router.post(['/cdata', '/cdata.aspx'], async (req, res) => {
     const table = explicitTable || (isStrictAttlogPayload(bodyText) ? 'ATTLOG' : '');
 
     const networkAddress = extractDeviceNetworkAddress(req);
+    const requestPath = `${req.method} ${req.path}${table ? `?table=${table}` : ''}`;
+    const isQueuedReplay = req.headers['x-adms-queued'] === 'true';
 
     if (table === 'ATTLOG') {
-      const result = await biometricDeviceService.handleAdmsAttLog(sn, bodyText, { networkAddress });
-      if (!result.found) return res.status(404).type('text/plain').send('ERROR: Device not registered');
+      const result = await biometricDeviceService.handleAdmsAttLog(sn, bodyText, {
+        networkAddress,
+        requestPath,
+        isQueuedReplay,
+      });
+      if (!result.found) {
+        await biometricDeviceService.recordUnregisteredAdmsAttempt({ serialNumber: sn, networkAddress, requestPath }).catch(() => {});
+        return res.status(404).type('text/plain').send('ERROR: Device not registered');
+      }
       if (result.disabled) return res.status(403).type('text/plain').send('ERROR: Device disabled');
       if (result.malformed) return res.status(400).type('text/plain').send('ERROR: Malformed ATTLOG payload');
       console.info(
@@ -192,13 +243,24 @@ router.post(['/cdata', '/cdata.aspx'], async (req, res) => {
     }
 
     if (table === 'OPERLOG') {
-      const device = await biometricDeviceService.handleAdmsOperLog(sn, bodyText, { networkAddress });
-      if (!device) return res.status(404).type('text/plain').send('ERROR: Device not registered');
+      const device = await biometricDeviceService.handleAdmsOperLog(sn, bodyText, {
+        networkAddress,
+        requestPath,
+        isQueuedReplay,
+      });
+      if (!device) {
+        await biometricDeviceService.recordUnregisteredAdmsAttempt({ serialNumber: sn, networkAddress, requestPath }).catch(() => {});
+        return res.status(404).type('text/plain').send('ERROR: Device not registered');
+      }
       console.info(`[ADMS] SN=${cleanSn} table=OPERLOG processed=0 rejected=0 duplicates=0`);
       return res.status(200).type('text/plain').send('OK: 1');
     }
 
-    await biometricDeviceService.handleAdmsHeartbeat(sn, { networkAddress });
+    const hbDevice = await biometricDeviceService.handleAdmsHeartbeat(sn, { networkAddress, requestPath });
+    if (!hbDevice) {
+      await biometricDeviceService.recordUnregisteredAdmsAttempt({ serialNumber: sn, networkAddress, requestPath }).catch(() => {});
+      return res.status(404).type('text/plain').send('ERROR: Device not registered');
+    }
     console.info(`[ADMS] SN=${cleanSn} table=${explicitTable || 'NONE'} processed=0 rejected=0 duplicates=0`);
     return res.status(200).type('text/plain').send('OK');
   } catch (err) {
@@ -214,10 +276,14 @@ router.post(['/cdata', '/cdata.aspx'], async (req, res) => {
 router.get(['/getrequest', '/getrequest.aspx'], async (req, res) => {
   try {
     const sn = req.query.SN || req.query.sn;
+    const networkAddress = extractDeviceNetworkAddress(req);
+    const requestPath = `${req.method} ${req.path}`;
     const device = await biometricDeviceService.handleAdmsHeartbeat(sn, {
-      networkAddress: extractDeviceNetworkAddress(req),
+      networkAddress,
+      requestPath,
     });
     if (!device) {
+      await biometricDeviceService.recordUnregisteredAdmsAttempt({ serialNumber: sn, networkAddress, requestPath }).catch(() => {});
       return res.status(404).type('text/plain').send('ERROR: Device not registered');
     }
     if (!device.isActive || device.status === 'DISABLED' || device.status === 'REPLACED') {
@@ -240,10 +306,14 @@ router.get(['/getrequest', '/getrequest.aspx'], async (req, res) => {
 router.post(['/devicecmd', '/devicecmd.aspx'], async (req, res) => {
   try {
     const sn = req.query.SN || req.query.sn;
+    const networkAddress = extractDeviceNetworkAddress(req);
+    const requestPath = `${req.method} ${req.path}`;
     const device = await biometricDeviceService.handleAdmsHeartbeat(sn, {
-      networkAddress: extractDeviceNetworkAddress(req),
+      networkAddress,
+      requestPath,
     });
     if (!device) {
+      await biometricDeviceService.recordUnregisteredAdmsAttempt({ serialNumber: sn, networkAddress, requestPath }).catch(() => {});
       return res.status(404).type('text/plain').send('ERROR: Device not registered');
     }
     if (!device.isActive || device.status === 'DISABLED' || device.status === 'REPLACED') {

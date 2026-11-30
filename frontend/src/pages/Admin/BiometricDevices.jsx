@@ -83,6 +83,7 @@ export default function BiometricDevices() {
   const [autoRefresh, setAutoRefresh] = useState(true);
 
   const [summary, setSummary] = useState({ totalDevices: 0, online: 0, offline: 0, syncing: 0, attendanceToday: 0 });
+  const [bridgeState, setBridgeState] = useState(null);
   const [devices, setDevices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState(null);
@@ -193,6 +194,7 @@ export default function BiometricDevices() {
     try {
       const res = await biometricService.getDevices({ branchId: branchFilter });
       setSummary(res.summary || { totalDevices: 0, online: 0, offline: 0, syncing: 0, attendanceToday: 0 });
+      setBridgeState(res.bridge || null);
       setDevices(res.devices || []);
     } catch (err) {
       showToast('error', err.message || 'Failed to load biometric devices');
@@ -807,6 +809,97 @@ export default function BiometricDevices() {
         </div>
       )}
 
+      {/* ── ADMS Bridge Diagnostic Panel ── */}
+      {bridgeState && (
+        <div
+          className={`rounded-2xl border p-4 space-y-3 ${
+            bridgeState.connected
+              ? 'bg-emerald-500/5 border-emerald-500/25'
+              : 'bg-[#F03B2E]/5 border-[#F03B2E]/25'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span
+                className={`w-2.5 h-2.5 rounded-full ${
+                  bridgeState.connected ? 'bg-emerald-400 animate-pulse' : 'bg-[#F03B2E]'
+                }`}
+              />
+              <span className="text-xs font-mono font-bold uppercase tracking-wider text-[#F5F5F5]">
+                ADMS Bridge:{' '}
+                <span
+                  className={bridgeState.connected ? 'text-emerald-400' : 'text-[#FF493B]'}
+                >
+                  {bridgeState.status}
+                </span>
+              </span>
+            </div>
+            <span className="text-[10px] font-mono text-[#858585]">
+              {bridgeState.lastBridgeHeartbeatAt
+                ? `Last heartbeat: ${new Date(bridgeState.lastBridgeHeartbeatAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}`
+                : 'No heartbeat received yet'}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+            <div className="bg-[#111111] rounded-xl border border-[#252525] p-2.5 space-y-0.5">
+              <span className="text-[#858585] font-mono uppercase text-[10px] block">Backend URL</span>
+              <span className="text-[#F5F5F5] font-mono break-all">
+                {bridgeState.backendUrl || '—'}
+              </span>
+            </div>
+            <div className="bg-[#111111] rounded-xl border border-[#252525] p-2.5 space-y-0.5">
+              <span className="text-[#858585] font-mono uppercase text-[10px] block">Queue Pending</span>
+              <span
+                className={`font-mono font-bold ${
+                  bridgeState.queuePending > 0 ? 'text-amber-400' : 'text-emerald-400'
+                }`}
+              >
+                {bridgeState.queuePending ?? 0}
+              </span>
+            </div>
+            <div className="bg-[#111111] rounded-xl border border-[#252525] p-2.5 space-y-0.5">
+              <span className="text-[#858585] font-mono uppercase text-[10px] block">Queue Failed</span>
+              <span
+                className={`font-mono font-bold ${
+                  bridgeState.queueFailed > 0 ? 'text-[#FF493B]' : 'text-[#B8B8B8]'
+                }`}
+              >
+                {bridgeState.queueFailed ?? 0}
+              </span>
+            </div>
+            <div className="bg-[#111111] rounded-xl border border-[#252525] p-2.5 space-y-0.5">
+              <span className="text-[#858585] font-mono uppercase text-[10px] block">Bridge Port</span>
+              <span className="text-[#F5F5F5] font-mono">{bridgeState.bridgePort || 8081}</span>
+            </div>
+          </div>
+
+          {bridgeState.lastUnregisteredSerial && (
+            <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-300 space-y-0.5">
+              <span className="font-bold font-mono uppercase block">⚠ Unregistered device attempted ADMS communication</span>
+              <span className="font-mono">
+                SN: <strong>{bridgeState.lastUnregisteredSerial}</strong>
+                {bridgeState.lastUnregisteredIp ? ` · IP: ${bridgeState.lastUnregisteredIp}` : ''}
+                {bridgeState.lastUnregisteredAt
+                  ? ` · ${new Date(bridgeState.lastUnregisteredAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}`
+                  : ''}
+              </span>
+              <span className="text-amber-400 block">
+                Register this serial number in the device list to allow heartbeats to update device status.
+              </span>
+            </div>
+          )}
+
+          {!bridgeState.connected && (
+            <div className="p-2.5 rounded-xl bg-[#F03B2E]/10 border border-[#F03B2E]/30 text-[11px] text-[#FF6A5E]">
+              <strong>Bridge Disconnected:</strong> The ADMS Bridge process is not running or cannot reach the
+              backend. Device status will not update until the bridge reconnects. This is independent of physical
+              device communication.
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Summary KPI Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         {[
@@ -928,6 +1021,18 @@ export default function BiometricDevices() {
                         <span className="text-[#858585]">Last Seen</span>
                         <span className="font-mono text-[#F5F5F5]">{formatLastSeen(d.lastSeenAt, d.lastSeenSecondsAgo)}</span>
                       </div>
+                      {d.lastDeviceHeartbeatAt && d.lastDeviceHeartbeatAt !== d.lastSeenAt && (
+                        <div className="flex justify-between">
+                          <span className="text-[#858585]">Device Heartbeat</span>
+                          <span className="font-mono text-[#F5F5F5]">{formatLastSeen(d.lastDeviceHeartbeatAt)}</span>
+                        </div>
+                      )}
+                      {d.lastAdmsRequest && (
+                        <div className="flex justify-between gap-2">
+                          <span className="text-[#858585] shrink-0">Last ADMS Req</span>
+                          <span className="font-mono text-[#B8B8B8] truncate text-right">{d.lastAdmsRequest}</span>
+                        </div>
+                      )}
                       <div className="flex justify-between">
                         <span className="text-[#858585]">Today Check-ins</span>
                         <span className="font-mono font-bold text-[#F03B2E]">{d.todayAttendanceCount || 0}</span>
@@ -941,8 +1046,18 @@ export default function BiometricDevices() {
                     </div>
 
                     {(d.effectiveStatus === 'OFFLINE' || d.effectiveStatus === 'ERROR') && (
-                      <div className="p-2.5 rounded-lg bg-[#F03B2E]/10 border border-[#F03B2E]/30 text-[11px] text-[#FF6A5E]">
-                        <strong>Device offline:</strong> {d.errorMessage || 'Check device network / ADMS configuration.'}
+                      <div className="p-2.5 rounded-lg bg-[#F03B2E]/10 border border-[#F03B2E]/30 text-[11px] text-[#FF6A5E] space-y-1">
+                        <div>
+                          <strong>Device offline:</strong>{' '}
+                          {d.lastAdmsError || d.errorMessage || 'Check device network / ADMS configuration.'}
+                        </div>
+                        {!d.lastSeenAt && (
+                          <div className="text-amber-400">
+                            No ADMS heartbeat received. Verify the device SN{' '}
+                            <span className="font-mono font-bold">{d.serialNumber}</span> matches the physical device
+                            and the ADMS Bridge is running.
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>

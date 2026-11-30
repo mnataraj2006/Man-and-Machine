@@ -361,7 +361,7 @@ export default function EmployeeProfile({ employeeId, onNavigate }) {
         subjectId={employee._id}
         branchId={employee.branchId?._id || employee.branchId}
         devices={devices}
-        onUpdated={loadData}
+        onUpdated={loadProfile}
       />
 
       {/* RECENT ATTENDANCE HISTORY */}

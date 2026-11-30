@@ -111,7 +111,16 @@ HEALTH_BIND_LOCAL_ONLY=true
 LOG_LEVEL=info
 LOG_DIR=./logs
 "@
-  Set-Content -Path $EnvFile -Value $envContent -Encoding UTF8
+  if (Test-Path $EnvFile) {
+    try {
+      (Get-Item $EnvFile -Force).Attributes = 'Normal'
+    } catch {}
+    & icacls $EnvFile /grant "Administrators:F" 2>$null | Out-Null
+    & icacls $EnvFile /grant "${env:USERDOMAIN}\${env:USERNAME}:F" 2>$null | Out-Null
+  }
+
+  $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+  [System.IO.File]::WriteAllText($EnvFile, $envContent, $utf8NoBom)
   Write-Host "  OK: Saved .env configuration." -ForegroundColor Green
 }
 

@@ -5,7 +5,9 @@ function createRetryManager({ queue, renderClient, settings, logger }) {
   let stopped = false;
 
   async function processSingleEvent(event) {
-    const result = await renderClient.forwardCdataPost(event.query_string, event.raw_payload);
+    const result = await renderClient.forwardCdataPost(event.query_string, event.raw_payload, {
+      queuedReplay: true,
+    });
 
     if (result.ok) {
       queue.markDelivered(event.id, result.statusCode);

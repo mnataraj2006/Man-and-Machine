@@ -80,6 +80,24 @@ const biometricDeviceSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    lastDeviceHeartbeatAt: {
+      type: Date,
+      default: null,
+    },
+    lastAdmsRequest: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    lastAdmsRequestAt: {
+      type: Date,
+      default: null,
+    },
+    lastAdmsError: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     lastSyncAt: {
       type: Date,
       default: null,

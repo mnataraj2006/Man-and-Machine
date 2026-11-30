@@ -1,0 +1,46 @@
+name: Playwright QA Automation
+
+on:
+  push:
+    branches: [main, staging]
+  pull_request:
+    branches: [main, staging]
+
+jobs:
+  playwright-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install backend, frontend, and QA dependencies
+        run: |
+          npm --prefix backend ci
+          npm --prefix frontend ci
+          npm --prefix qa-playwright ci
+
+      - name: Install Playwright browsers
+        run: npx --prefix qa-playwright playwright install --with-deps chromium firefox webkit
+
+      - name: Typecheck QA suite
+        run: npm --prefix qa-playwright run typecheck
+
+      - name: Run full Playwright QA suite (Chromium)
+        run: npm run test:e2e -- --project=chromium
+
+      - name: Upload Playwright HTML & QA Summary Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-qa-report
+          path: |
+            qa-playwright/playwright-report/
+            qa-playwright/test-results/
+          retention-days: 14

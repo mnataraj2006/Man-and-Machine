@@ -38,7 +38,12 @@ if ($localSvc -and $localSvc.Status -eq "Running") {
   $localSvc.WaitForStatus("Stopped", [TimeSpan]::FromSeconds(20))
 }
 
-Copy-Item -Path $bundleEnv -Destination (Join-Path $BridgeRoot ".env") -Force
+$destEnv = Join-Path $BridgeRoot ".env"
+if (Test-Path $destEnv) {
+  try { (Get-Item $destEnv -Force).Attributes = 'Normal' } catch {}
+  & icacls $destEnv /grant "Administrators:F" 2>$null | Out-Null
+}
+Copy-Item -Path $bundleEnv -Destination $destEnv -Force
 
 $bundleDb = Join-Path $BundleDir "bridge.sqlite"
 if (Test-Path $bundleDb) {

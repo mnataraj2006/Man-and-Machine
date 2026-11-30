@@ -1,0 +1,17 @@
+{
+  "name": "man-and-machine-workspace",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test:e2e": "npm --prefix qa-playwright run test:e2e",
+    "test:admin": "npm --prefix qa-playwright run test:admin",
+    "test:client": "npm --prefix qa-playwright run test:client",
+    "test:employee": "npm --prefix qa-playwright run test:employee",
+    "test:trainer": "npm --prefix qa-playwright run test:trainer",
+    "test:biometric": "npm --prefix qa-playwright run test:biometric",
+    "test:api": "npm --prefix qa-playwright run test:api",
+    "test:mobile": "npm --prefix qa-playwright run test:mobile",
+    "test:report": "npm --prefix qa-playwright run test:report",
+    "test:all": "npm --prefix qa-playwright run test:e2e"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "name": "man-and-machine-qa-playwright",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Production Playwright TypeScript QA automation framework for Man & Machine Gym Platform",
+  "scripts": {
+    "test:e2e": "playwright test",
+    "test:admin": "playwright test tests/admin",
+    "test:client": "playwright test tests/client",
+    "test:employee": "playwright test tests/employee",
+    "test:trainer": "playwright test tests/trainer",
+    "test:biometric": "playwright test tests/biometric",
+    "test:api": "playwright test tests/api",
+    "test:mobile": "playwright test --project=mobile-chrome --project=mobile-safari tests/responsive",
+    "test:report": "playwright show-report playwright-report",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0",
+    "@types/node": "^22.15.0",
+    "dotenv": "^16.5.0",
+    "typescript": "^5.8.3"
+  }
+}

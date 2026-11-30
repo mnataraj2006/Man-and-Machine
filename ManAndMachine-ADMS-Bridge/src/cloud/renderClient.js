@@ -14,12 +14,13 @@ function createRenderClient(settings, logger) {
     lastStatusCode: null,
   };
 
-  function request({ method, pathWithQuery, body = null, contentType = 'text/plain', deviceIp = '' }) {
+  function request({ method, pathWithQuery, body = null, contentType = 'text/plain', deviceIp = '', extraHeaders = {} }) {
     return new Promise((resolve) => {
       const targetUrl = new URL(pathWithQuery, baseUrl);
       const headers = {
         'x-adms-secret': settings.bridgeSharedSecret,
         'x-forwarded-by': 'ManAndMachine-ADMS-Bridge',
+        ...extraHeaders,
       };
       if (deviceIp) {
         headers['x-device-ip'] = String(deviceIp).trim();
@@ -116,7 +117,7 @@ function createRenderClient(settings, logger) {
     });
   }
 
-  function forwardCdataPost(queryString, rawPayload, { deviceIp = '' } = {}) {
+  function forwardCdataPost(queryString, rawPayload, { deviceIp = '', queuedReplay = false } = {}) {
     const qs = queryString ? `?${queryString}` : '';
     return request({
       method: 'POST',
@@ -124,6 +125,7 @@ function createRenderClient(settings, logger) {
       body: rawPayload,
       contentType: 'text/plain',
       deviceIp,
+      extraHeaders: queuedReplay ? { 'x-adms-queued': 'true' } : {},
     });
   }
 
@@ -154,6 +156,15 @@ function createRenderClient(settings, logger) {
     });
   }
 
+  function sendBridgeHeartbeat(payload = {}) {
+    return request({
+      method: 'POST',
+      pathWithQuery: '/iclock/bridge/heartbeat',
+      body: JSON.stringify(payload),
+      contentType: 'application/json',
+    });
+  }
+
   function getCloudState() {
     return { ...cloudState };
   }
@@ -164,6 +175,7 @@ function createRenderClient(settings, logger) {
     forwardGetRequest,
     forwardDeviceCmd,
     fetchAllowedDevices,
+    sendBridgeHeartbeat,
     getCloudState,
   };
 }
