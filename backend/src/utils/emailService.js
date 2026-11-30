@@ -283,9 +283,53 @@ const sendPasswordResetEmail = async ({ to, userName, resetUrl, expiresInMinutes
   });
 };
 
+const escapeHtml = (str = '') =>
+  String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+/**
+ * Send Broadcast Announcement Email.
+ */
+const sendAnnouncementEmail = async ({ to, recipientName, title, message, branchName }) => {
+  const safeName = escapeHtml(recipientName || 'Member');
+  const safeTitle = escapeHtml(title);
+  const safeMessage = escapeHtml(message).replace(/\r?\n/g, '<br/>');
+  const safeBranch = escapeHtml(branchName || 'All Branches');
+
+  return deliverEmail({
+    to,
+    recipientName,
+    subject: `${title} — Man & Machine Fitness`,
+    html: `
+      <div style="background:#090909;color:#F5F5F5;padding:32px;font-family:Arial,sans-serif;border:1px solid #303030;">
+        <p style="color:#EB3E2E;font-size:11px;letter-spacing:2px;font-weight:bold;text-transform:uppercase;margin:0 0 12px;">
+          MAN &amp; MACHINE FITNESS CENTRE · ${safeBranch}
+        </p>
+        <h1 style="font-size:24px;text-transform:uppercase;margin:0 0 16px;color:#F5F5F5;">
+          ${safeTitle}
+        </h1>
+        <p style="color:#B8B8B8;font-size:14px;line-height:1.6;margin:0 0 16px;">
+          Hi ${safeName},
+        </p>
+        <div style="background:#141414;border:1px solid #282828;padding:18px;color:#E5E5E5;font-size:14px;line-height:1.7;">
+          ${safeMessage}
+        </div>
+        <p style="color:#858585;font-size:12px;line-height:1.6;margin:20px 0 0;">
+          You can also view this announcement anytime in your Athlete Portal Notifications.
+        </p>
+      </div>
+    `,
+  });
+};
+
 module.exports = {
   isEmailConfigured,
   sendTrainerInvitation,
   sendClientInvitation,
   sendPasswordResetEmail,
+  sendAnnouncementEmail,
 };

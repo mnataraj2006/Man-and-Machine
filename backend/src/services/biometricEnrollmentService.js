@@ -2708,6 +2708,42 @@ const getStaffBiometricStatus = async ({ subjectType, subjectId }, actorUser = n
   };
 };
 
+const getStaffBiometricDossierLogs = async ({ subjectType, subjectId, userId = null }) => {
+  const orFilters = [];
+  if (subjectType === 'EMPLOYEE' && subjectId && mongoose.Types.ObjectId.isValid(subjectId)) {
+    orFilters.push({ employeeId: subjectId });
+  } else if (subjectType === 'TRAINER') {
+    if (subjectId && mongoose.Types.ObjectId.isValid(subjectId)) {
+      orFilters.push({ trainerProfileId: subjectId });
+    }
+    if (userId && mongoose.Types.ObjectId.isValid(userId)) {
+      orFilters.push({ userId });
+    }
+  }
+  if (orFilters.length === 0) return { enrollment: null, biometricLogs: [] };
+
+  const enrollment = await BiometricEnrollment.findOne({ $or: orFilters })
+    .sort({ updatedAt: -1 })
+    .populate('assignedDeviceId', 'deviceName model serialNumber status lastSeenAt')
+    .populate('history.actorUserId', 'name email')
+    .lean();
+
+  const biometricLogs = (enrollment?.history || [])
+    .slice()
+    .sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0))
+    .slice(0, 30)
+    .map((h) => ({
+      action: h.action,
+      fromStatus: h.fromStatus,
+      toStatus: h.toStatus,
+      note: h.note || '',
+      actorName: h.actorUserId?.name || 'System',
+      timestamp: h.timestamp,
+    }));
+
+  return { enrollment: enrollment || null, biometricLogs };
+};
+
 module.exports = {
   getEnrollmentOverview,
   listEnrollments,
@@ -2733,4 +2769,5 @@ module.exports = {
   startStaffBiometricEnrollment,
   cancelStaffBiometricEnrollment,
   getStaffBiometricStatus,
+  getStaffBiometricDossierLogs,
 };

@@ -27,7 +27,7 @@ const {
   serializeTrainerPhoto,
 } = require('../services/trainerPhotoService');
 const { generateSecureToken, hashToken, getFrontendBaseUrl } = require('../utils/tokenUtils');
-const { sendTrainerInvitation, sendClientInvitation, sendPasswordResetEmail } = require('../utils/emailService');
+const { sendTrainerInvitation, sendClientInvitation, sendPasswordResetEmail, sendAnnouncementEmail, isEmailConfigured } = require('../utils/emailService');
 const { normalizeIndianPhone } = require('../utils/phone');
 const dashboardCache = require('../utils/dashboardCache');
 const {
@@ -1084,19 +1084,25 @@ const createClient = async (req, res, next) => {
     const normalizedPhone = phone ? normalizeIndianPhone(phone) : null;
     if (phone && !normalizedPhone) return res.status(400).json({ success: false, message: 'Enter a valid Indian phone number or leave it blank.' });
     const cleanEmail = email ? String(email).trim().toLowerCase() : '';
+    if (createLoginAccess && !cleanEmail) return res.status(400).json({ success: false, message: 'A valid email is required to create login access and send a secure invitation.' });
+
     const orConditions = [
       ...(normalizedPhone ? [{ phone: normalizedPhone }] : []),
       ...(cleanEmail ? [{ email: cleanEmail }] : []),
     ];
-    const duplicate = orConditions.length > 0
-      ? await ClientProfile.findOne({ $or: orConditions }).populate('userId', 'name email phone')
-      : null;
+    const [duplicate, existingUser, branchDoc] = await Promise.all([
+      orConditions.length > 0
+        ? ClientProfile.findOne({ $or: orConditions }).populate('userId', 'name email phone')
+        : Promise.resolve(null),
+      createLoginAccess ? User.findOne({ email: cleanEmail }).select('_id').lean() : Promise.resolve(null),
+      createLoginAccess ? Branch.findById(targetBranchId).select('city name').lean() : Promise.resolve(null),
+    ]);
     if (duplicate) return res.status(409).json({ success: false, message: 'A matching client profile already exists. Verify the existing client before registering again.', existingClient: { id: duplicate._id, name: duplicate.name || duplicate.userId?.name, phone: duplicate.phone || duplicate.userId?.phone, email: duplicate.email || duplicate.userId?.email } });
-    if (createLoginAccess && !cleanEmail) return res.status(400).json({ success: false, message: 'A valid email is required to create login access and send a secure invitation.' });
+    if (existingUser) return res.status(409).json({ success: false, message: 'This email is already linked to an account.' });
+
     let user = null;
     let rawActivationToken = null;
     if (createLoginAccess) {
-      if (await User.findOne({ email: cleanEmail })) return res.status(409).json({ success: false, message: 'This email is already linked to an account.' });
       rawActivationToken = generateSecureToken();
       user = await User.create({ name: name.trim(), email: cleanEmail, phone: normalizedPhone || '', branchId: targetBranchId, role: 'CLIENT', status: 'PENDING_ACTIVATION', activationTokenHash: hashToken(rawActivationToken), activationTokenExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000), activationSentAt: new Date() });
     }
@@ -1148,18 +1154,24 @@ const createClient = async (req, res, next) => {
       }
     }
 
-    let invitationEmailResult = null;
+    const emailConfigured = isEmailConfigured();
     let activationUrl = null;
     if (user && rawActivationToken) {
       activationUrl = `${getFrontendBaseUrl()}/activate-account/${rawActivationToken}`;
-      const branchDoc = targetBranchId ? await Branch.findById(targetBranchId).select('city name').lean() : null;
-      invitationEmailResult = await sendClientInvitation({
-        to: user.email,
-        clientName: user.name,
-        branchName: branchDoc?.city ? `${branchDoc.city} Branch` : 'Man & Machine',
-        activationUrl,
-        expiresInHours: 24,
-      });
+      if (emailConfigured) {
+        const emailPayload = {
+          to: user.email,
+          clientName: user.name,
+          branchName: branchDoc?.city ? `${branchDoc.city} Branch` : 'Man & Machine',
+          activationUrl,
+          expiresInHours: 24,
+        };
+        setImmediate(() => {
+          sendClientInvitation(emailPayload).catch((err) => {
+            console.error('Background client invitation email failed:', err?.message || err);
+          });
+        });
+      }
     }
 
     setImmediate(() => {
@@ -1171,15 +1183,15 @@ const createClient = async (req, res, next) => {
       success: true,
       message: !user
         ? 'Walk-in client profile created without login access.'
-        : invitationEmailResult?.delivered
-        ? 'Client profile created and activation invitation emailed.'
+        : emailConfigured
+        ? 'Client profile created and activation invitation queued for email delivery.'
         : 'Client profile created (Pending Activation). Email delivery is not configured — share the manual activation link.',
       client: { id: profile._id, profileId: profile._id, clientId: profile.clientId, userId: user?._id || null, name: profile.name, email: profile.email, phone: profile.phone, age: profile.age, gender: profile.gender, address: profile.address, accountAccessStatus: profile.accountAccessStatus },
       ...(user ? {
-        emailConfigured: invitationEmailResult?.configured ?? false,
-        emailDelivered: invitationEmailResult?.delivered ?? false,
-        emailNotice: invitationEmailResult?.reason || null,
-        manualActivationUrl: invitationEmailResult?.delivered ? undefined : activationUrl,
+        emailConfigured,
+        emailDelivered: emailConfigured,
+        emailNotice: emailConfigured ? null : 'Email delivery is not configured.',
+        manualActivationUrl: emailConfigured ? undefined : activationUrl,
       } : {}),
       ...(biometricEnrollment ? { biometricEnrollment } : {}),
       ...(biometricEnrollmentError ? { biometricEnrollmentError } : {}),
@@ -1662,8 +1674,38 @@ const getTrainerDetails = async (req, res, next) => {
     }
 
     const profile = await TrainerProfile.findOne({ userId: id });
-    const assignedClientsProfiles = await ClientProfile.find({ trainerId: id }).populate('userId', 'name email phone status branchId');
-    const workoutPlans = await WorkoutPlan.find({ trainerId: id }).populate('assignedTo', 'name email');
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const attendanceFilter = profile?._id
+      ? { $or: [{ userId: id }, { trainerProfileId: profile._id }] }
+      : { userId: id };
+
+    const { getStaffBiometricDossierLogs } = require('../services/biometricEnrollmentService');
+
+    const [
+      assignedClientsProfiles,
+      workoutPlans,
+      recentAttendance,
+      totalAttendanceCount,
+      monthAttendanceCount,
+      bioDossier,
+    ] = await Promise.all([
+      ClientProfile.find({ trainerId: id }).populate('userId', 'name email phone status branchId'),
+      WorkoutPlan.find({ trainerId: id }).populate('assignedTo', 'name email'),
+      Attendance.find(attendanceFilter)
+        .populate('deviceId', 'deviceName model serialNumber')
+        .populate('branchId', 'name city')
+        .sort({ checkInTime: -1, date: -1 })
+        .limit(20)
+        .lean(),
+      Attendance.countDocuments(attendanceFilter),
+      Attendance.countDocuments({ ...attendanceFilter, date: { $gte: monthStart } }),
+      getStaffBiometricDossierLogs({
+        subjectType: 'TRAINER',
+        subjectId: profile?._id || null,
+        userId: id,
+      }).catch(() => ({ enrollment: null, biometricLogs: [] })),
+    ]);
 
     res.status(200).json({
       success: true,
@@ -1692,6 +1734,14 @@ const getTrainerDetails = async (req, res, next) => {
       },
       assignedClients: assignedClientsProfiles.map((cp) => cp.userId).filter(Boolean),
       workoutPlans,
+      attendanceSummary: {
+        totalPunches: totalAttendanceCount,
+        thisMonthPunches: monthAttendanceCount,
+        lastCheckIn: recentAttendance[0]?.checkInTime || null,
+      },
+      recentAttendance,
+      biometricEnrollment: bioDossier.enrollment,
+      biometricLogs: bioDossier.biometricLogs,
     });
   } catch (err) {
     next(err);
@@ -4027,35 +4077,85 @@ const createAnnouncement = async (req, res, next) => {
   try {
     const { title, message, branchId } = req.body;
 
-    if (!title || !message) {
+    if (!title?.trim() || !message?.trim()) {
       return res.status(400).json({ success: false, message: 'Title and message are required' });
     }
 
-    const query = { role: 'CLIENT' };
-    if (branchId && branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(branchId)) {
-      query.branchId = branchId;
-    }
+    const cleanTitle = title.trim();
+    const cleanMessage = message.trim();
+    const hasBranchFilter = branchId && branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(branchId);
 
-    const clients = await User.find(query).select('_id');
+    const userQuery = { role: 'CLIENT', ...(hasBranchFilter ? { branchId } : {}) };
+    const profileQuery = { ...(hasBranchFilter ? { branchId } : {}), email: { $exists: true, $ne: '' } };
 
-    if (clients.length === 0) {
+    const [clients, profilesWithEmail, branchDoc] = await Promise.all([
+      User.find(userQuery).select('_id name email').lean(),
+      ClientProfile.find(profileQuery).select('name email').lean(),
+      hasBranchFilter ? Branch.findById(branchId).select('city name').lean() : Promise.resolve(null),
+    ]);
+
+    if (clients.length === 0 && profilesWithEmail.length === 0) {
       return res.status(400).json({ success: false, message: 'No clients found matching the target audience.' });
     }
 
-    const notificationsToInsert = clients.map((c) => ({
-      userId: c._id,
-      title: title.trim(),
-      message: message.trim(),
-      category: 'ANNOUNCEMENT',
-      isRead: false,
-    }));
+    if (clients.length > 0) {
+      const notificationsToInsert = clients.map((c) => ({
+        userId: c._id,
+        title: cleanTitle,
+        message: cleanMessage,
+        category: 'ANNOUNCEMENT',
+        isRead: false,
+      }));
+      await Notification.insertMany(notificationsToInsert);
+    }
 
-    await Notification.insertMany(notificationsToInsert);
+    const emailMap = new Map();
+    for (const c of clients) {
+      const em = String(c.email || '').trim().toLowerCase();
+      if (em && em.includes('@') && !emailMap.has(em)) {
+        emailMap.set(em, { to: em, recipientName: c.name || 'Member' });
+      }
+    }
+    for (const p of profilesWithEmail) {
+      const em = String(p.email || '').trim().toLowerCase();
+      if (em && em.includes('@') && !emailMap.has(em)) {
+        emailMap.set(em, { to: em, recipientName: p.name || 'Member' });
+      }
+    }
+
+    const emailRecipients = Array.from(emailMap.values());
+    const emailConfigured = isEmailConfigured();
+    const branchLabel = branchDoc?.city ? `${branchDoc.city} Branch` : 'All Branches';
+
+    if (emailConfigured && emailRecipients.length > 0) {
+      setImmediate(async () => {
+        const batchSize = 5;
+        for (let i = 0; i < emailRecipients.length; i += batchSize) {
+          const batch = emailRecipients.slice(i, i + batchSize);
+          await Promise.allSettled(
+            batch.map((r) =>
+              sendAnnouncementEmail({
+                to: r.to,
+                recipientName: r.recipientName,
+                title: cleanTitle,
+                message: cleanMessage,
+                branchName: branchLabel,
+              })
+            )
+          );
+        }
+      });
+    }
 
     res.status(201).json({
       success: true,
-      message: `Announcement broadcast successfully to ${clients.length} athletes.`,
+      message:
+        emailConfigured && emailRecipients.length > 0
+          ? `Announcement broadcast to ${clients.length} athlete notification(s) and queued via email for ${emailRecipients.length} recipient(s).`
+          : `Announcement broadcast to ${clients.length} athlete notification(s).${emailConfigured ? '' : ' (Email delivery is not configured.)'}`,
       recipientCount: clients.length,
+      emailRecipientCount: emailRecipients.length,
+      emailConfigured,
     });
   } catch (err) {
     next(err);

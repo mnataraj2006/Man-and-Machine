@@ -353,7 +353,8 @@ const getEmployeeById = async (id, adminUser = null) => {
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
 
-  const [recentAttendance, totalAttendanceCount, monthAttendanceCount] = await Promise.all([
+  const { getStaffBiometricDossierLogs } = require('./biometricEnrollmentService');
+  const [recentAttendance, totalAttendanceCount, monthAttendanceCount, bioDossier] = await Promise.all([
     Attendance.find({ employeeId: employee._id })
       .populate('deviceId', 'deviceName model serialNumber')
       .populate('branchId', 'name city')
@@ -362,6 +363,10 @@ const getEmployeeById = async (id, adminUser = null) => {
       .lean(),
     Attendance.countDocuments({ employeeId: employee._id }),
     Attendance.countDocuments({ employeeId: employee._id, date: { $gte: monthStart } }),
+    getStaffBiometricDossierLogs({ subjectType: 'EMPLOYEE', subjectId: employee._id }).catch(() => ({
+      enrollment: null,
+      biometricLogs: [],
+    })),
   ]);
 
   return {
@@ -372,6 +377,8 @@ const getEmployeeById = async (id, adminUser = null) => {
       lastCheckIn: recentAttendance[0]?.checkInTime || null,
     },
     recentAttendance,
+    biometricEnrollment: bioDossier.enrollment,
+    biometricLogs: bioDossier.biometricLogs,
   };
 };
 

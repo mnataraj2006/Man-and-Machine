@@ -76,7 +76,7 @@ export default function Notifications() {
             NOTIFICATIONS &amp; BROADCAST ANNOUNCEMENTS
           </h2>
           <p className="text-xs text-[#B8B8B8]">
-            Broadcast official gym announcements, schedule revisions, and holiday notices directly to client dashboards.
+            Broadcast official gym announcements, schedule revisions, and holiday notices to client notifications and email.
           </p>
         </div>
 

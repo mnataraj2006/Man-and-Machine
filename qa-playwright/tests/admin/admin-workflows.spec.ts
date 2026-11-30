@@ -136,11 +136,25 @@ test.describe('Admin Business Workflows (CRUD & Persistence)', () => {
     await adminPage.goto('/admin/reports', { waitUntil: 'domcontentloaded' });
     await expect(adminPage.locator('body')).toContainText(/report|revenue|attendance|membership/i);
 
-    // 3. Notifications & Announcements list
+    // 3. Notifications & Announcements list + broadcast creation
     const notifRes = await request.get(`${API_URL}/admin/notifications/announcements`, {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     expect(notifRes.ok()).toBeTruthy();
+
+    const broadcastTitle = `QA Broadcast ${Date.now().toString().slice(-4)}`;
+    const broadcastRes = await request.post(`${API_URL}/admin/notifications/announcements`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+      data: {
+        title: broadcastTitle,
+        message: 'Gym will open at 5:00 AM tomorrow.',
+        branchId: 'ALL',
+      },
+    });
+    expect(broadcastRes.status()).toBe(201);
+    const broadcastData = await broadcastRes.json();
+    expect(broadcastData.recipientCount).toBeGreaterThanOrEqual(1);
+    expect(typeof broadcastData.emailRecipientCount).toBe('number');
   });
 
   test('Branch lifecycle: create, deactivate, reactivate, block unsafe delete, and delete empty branch via UI', async ({

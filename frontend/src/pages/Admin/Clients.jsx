@@ -916,7 +916,7 @@ export default function Clients() {
       }
 
       setPage(1);
-      await fetchClients();
+      fetchClients();
       showFeedback(
         'success',
         'Biometric setup will start automatically after consent. The client must complete face enrollment at the branch device.'

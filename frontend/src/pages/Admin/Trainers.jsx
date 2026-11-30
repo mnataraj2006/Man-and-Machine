@@ -1765,7 +1765,44 @@ export default function Trainers() {
                   <span className="text-[10px] font-mono text-[#858585] block">PHONE</span>
                   <span className="font-mono text-[#F5F5F5]">{selectedTrainerDetails.trainer.phone}</span>
                 </div>
+                <div>
+                  <span className="text-[10px] font-mono text-[#858585] block">EXPERIENCE &amp; TYPE</span>
+                  <span className="text-[#F5F5F5]">
+                    {selectedTrainerDetails.trainer.experienceYears ?? 0} yrs •{' '}
+                    {selectedTrainerDetails.trainer.employmentStatus || 'FULL_TIME'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-mono text-[#858585] block">QUALIFICATION</span>
+                  <span className="text-[#F5F5F5]">{selectedTrainerDetails.trainer.qualification || '—'}</span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-mono text-[#858585] block">BIOMETRIC STATUS</span>
+                  <span className="font-mono text-[#F5F5F5]">
+                    {selectedTrainerDetails.trainer.biometricEnrollmentStatus || 'NOT_LINKED'}
+                    {selectedTrainerDetails.trainer.biometricUserId
+                      ? ` (PIN: ${selectedTrainerDetails.trainer.biometricUserId})`
+                      : ''}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-mono text-[#858585] block">JOINED ON</span>
+                  <span className="font-mono text-[#F5F5F5]">
+                    {selectedTrainerDetails.trainer.createdAt
+                      ? new Date(selectedTrainerDetails.trainer.createdAt).toLocaleDateString('en-IN', {
+                          timeZone: 'Asia/Kolkata',
+                        })
+                      : '—'}
+                  </span>
+                </div>
               </div>
+
+              {selectedTrainerDetails.trainer.bio && (
+                <div className="p-3 rounded-lg bg-[#111111] border border-[#252525] text-xs text-[#B8B8B8]">
+                  <span className="text-[10px] font-mono text-[#858585] block mb-1">BIO / NOTES</span>
+                  {selectedTrainerDetails.trainer.bio}
+                </div>
+              )}
 
               <StaffBiometricSection
                 subjectType="TRAINER"
@@ -1773,6 +1810,85 @@ export default function Trainers() {
                 branchId={selectedTrainerDetails.trainer.branch?._id || selectedTrainerDetails.trainer.branch}
                 onUpdated={() => handleOpenDetails(selectedTrainerDetails.trainer.id)}
               />
+
+              {/* Attendance & Check-in Logs */}
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="font-label text-[#F03B2E]">
+                    ATTENDANCE &amp; CHECK-IN LOGS ({selectedTrainerDetails.attendanceSummary?.totalPunches || 0})
+                  </span>
+                  <span className="text-[10px] font-mono text-[#858585]">
+                    This Month: {selectedTrainerDetails.attendanceSummary?.thisMonthPunches || 0}
+                    {selectedTrainerDetails.attendanceSummary?.lastCheckIn
+                      ? ` • Last: ${new Date(selectedTrainerDetails.attendanceSummary.lastCheckIn).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}`
+                      : ''}
+                  </span>
+                </div>
+                <div className="bg-[#111111] border border-[#303030] rounded-lg divide-y divide-[#252525] max-h-44 overflow-y-auto">
+                  {selectedTrainerDetails.recentAttendance?.length > 0 ? (
+                    selectedTrainerDetails.recentAttendance.map((att) => (
+                      <div key={att._id} className="p-2.5 flex items-center justify-between gap-2 text-xs">
+                        <div className="min-w-0">
+                          <span className="font-mono text-[#F5F5F5] block">
+                            {new Date(att.checkInTime || att.date).toLocaleString('en-IN', {
+                              timeZone: 'Asia/Kolkata',
+                            })}
+                          </span>
+                          <span className="text-[10px] text-[#858585] font-mono">
+                            {att.deviceId?.deviceName || att.source || 'MANUAL'} •{' '}
+                            {att.verificationMethod || 'BIOMETRIC'}
+                          </span>
+                        </div>
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold shrink-0 ${
+                            att.attendanceStatus === 'SUCCESS'
+                              ? 'bg-emerald-500/10 text-emerald-400'
+                              : 'bg-amber-500/10 text-amber-400'
+                          }`}
+                        >
+                          {att.attendanceStatus || 'SUCCESS'}
+                        </span>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="p-3 text-center text-xs text-[#858585]">
+                      No attendance check-ins recorded for this coach yet.
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Biometric Activity Logs */}
+              <div>
+                <span className="font-label text-[#B8B8B8] block mb-2">
+                  BIOMETRIC ACTIVITY LOGS ({selectedTrainerDetails.biometricLogs?.length || 0})
+                </span>
+                <div className="bg-[#111111] border border-[#303030] rounded-lg divide-y divide-[#252525] max-h-40 overflow-y-auto">
+                  {selectedTrainerDetails.biometricLogs?.length > 0 ? (
+                    selectedTrainerDetails.biometricLogs.map((log, idx) => (
+                      <div key={idx} className="p-2.5 flex items-start justify-between gap-2 text-[11px]">
+                        <div className="min-w-0">
+                          <span className="font-mono font-bold text-[#F5F5F5] block">{log.action}</span>
+                          {log.note && <span className="text-[#B8B8B8] block">{log.note}</span>}
+                          <span className="text-[10px] text-[#858585]">
+                            {log.fromStatus ? `${log.fromStatus} → ` : ''}
+                            {log.toStatus || ''} • {log.actorName || 'System'}
+                          </span>
+                        </div>
+                        <span className="text-[10px] font-mono text-[#858585] shrink-0">
+                          {log.timestamp
+                            ? new Date(log.timestamp).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
+                            : '—'}
+                        </span>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="p-3 text-center text-xs text-[#858585]">
+                      No biometric enrollment or sync events recorded yet.
+                    </div>
+                  )}
+                </div>
+              </div>
 
               <div>
                 <span className="font-label text-[#F03B2E] block mb-2">

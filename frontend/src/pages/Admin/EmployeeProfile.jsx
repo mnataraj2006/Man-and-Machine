@@ -68,6 +68,7 @@ export default function EmployeeProfile({ employeeId, onNavigate }) {
   const [employee, setEmployee] = useState(null);
   const [summary, setSummary] = useState({ totalPunches: 0, thisMonthPunches: 0, lastCheckIn: null });
   const [attendance, setAttendance] = useState([]);
+  const [biometricLogs, setBiometricLogs] = useState([]);
   const [devices, setDevices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -85,6 +86,7 @@ export default function EmployeeProfile({ employeeId, onNavigate }) {
       setEmployee(res.employee);
       setSummary(res.attendanceSummary || { totalPunches: 0, thisMonthPunches: 0, lastCheckIn: null });
       setAttendance(res.recentAttendance || []);
+      setBiometricLogs(res.biometricLogs || []);
 
       const branchId = res.employee?.branchId?._id || res.employee?.branchId || '';
       const devRes = await biometricService.getDevices({ branchId }).catch(() => ({ devices: [] }));
@@ -421,6 +423,41 @@ export default function EmployeeProfile({ employeeId, onNavigate }) {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+      </div>
+
+      {/* BIOMETRIC ACTIVITY LOGS */}
+      <div className="bg-[#181818] border border-[#303030] rounded-2xl p-5 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#F5F5F5]">
+            <Fingerprint className="w-4 h-4 text-[#EB3E2E]" />
+            <span>Biometric Enrollment &amp; Sync Logs</span>
+          </div>
+          <span className="text-[11px] text-[#858585]">{biometricLogs.length} events</span>
+        </div>
+        {biometricLogs.length === 0 ? (
+          <div className="py-4 text-xs text-[#858585]">No biometric enrollment or sync events recorded yet.</div>
+        ) : (
+          <div className="space-y-2 max-h-56 overflow-y-auto">
+            {biometricLogs.map((log, idx) => (
+              <div key={idx} className="p-2.5 rounded-xl bg-[#111111] border border-[#252525] flex items-start justify-between gap-3 text-[11px]">
+                <div className="space-y-0.5 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-mono font-bold text-[#F5F5F5]">{log.action}</span>
+                    {log.toStatus && (
+                      <span className="px-1.5 py-0.5 rounded bg-[#202020] text-[#D4D4D4] font-mono text-[10px]">
+                        {log.fromStatus ? `${log.fromStatus} → ` : ''}
+                        {log.toStatus}
+                      </span>
+                    )}
+                    <span className="text-[#858585]">by {log.actorName || 'System'}</span>
+                  </div>
+                  {log.note && <p className="text-[#B8B8B8]">{log.note}</p>}
+                </div>
+                <span className="font-mono text-[#858585] shrink-0">{formatDateTime(log.timestamp)}</span>
+              </div>
+            ))}
           </div>
         )}
       </div>
