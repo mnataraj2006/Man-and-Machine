@@ -13,6 +13,7 @@ import {
   CalendarCheck,
   Edit,
   Power,
+  Trash2,
   ShieldCheck,
   CheckCircle2,
   XCircle,
@@ -105,11 +106,34 @@ export default function Branches() {
     ) {
       return;
     }
+    setError(null);
+    setSuccess(null);
     try {
-      await adminService.toggleBranchStatus(branch._id);
-      refreshBranches();
+      const res = await adminService.toggleBranchStatus(branch._id);
+      const nextActive = res?.branch ? Boolean(res.branch.isActive) : !branch.isActive;
+      await refreshBranches();
+      setSuccess(`Branch ${branch.city} ${nextActive ? 'activated' : 'deactivated'} successfully`);
     } catch (err) {
-      alert(err.message || 'Failed to change branch status');
+      setError(err.message || 'Failed to change branch status');
+    }
+  };
+
+  const handleDeleteBranch = async (branch) => {
+    if (
+      !window.confirm(
+        `Are you sure you want to permanently delete the ${branch.city} branch? Branches with existing clients, payments, or devices cannot be deleted.`
+      )
+    ) {
+      return;
+    }
+    setError(null);
+    setSuccess(null);
+    try {
+      await adminService.deleteBranch(branch._id);
+      await refreshBranches();
+      setSuccess(`Branch ${branch.city} deleted permanently`);
+    } catch (err) {
+      setError(err.message || 'Failed to delete branch');
     }
   };
 
@@ -197,8 +221,18 @@ export default function Branches() {
                         : 'bg-green-500/20 text-green-400 hover:bg-green-500/30'
                     }`}
                     title={b.isActive ? 'Deactivate Branch' : 'Activate Branch'}
+                    aria-label={b.isActive ? `Deactivate ${b.city} branch` : `Activate ${b.city} branch`}
                   >
                     <Power className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteBranch(b)}
+                    className="p-1.5 rounded-lg bg-[#202020] hover:bg-red-500/20 text-[#B8B8B8] hover:text-red-400 transition-colors cursor-pointer"
+                    title="Delete Branch"
+                    aria-label={`Delete ${b.city} branch`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>

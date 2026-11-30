@@ -41,6 +41,7 @@ router.post('/branches', adminController.createBranch);
 router.get('/branches/:id', adminController.getBranchDetails);
 router.put('/branches/:id', adminController.updateBranch);
 router.put('/branches/:id/toggle', adminController.toggleBranchStatus);
+router.delete('/branches/:id', adminController.deleteBranch);
 
 // 3. Client Management
 router.get('/clients', adminController.getClients);

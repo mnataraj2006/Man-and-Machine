@@ -905,7 +905,7 @@ export default function DashboardHome({ onNavigate }) {
         <>
           {/* Modal 1: Add Client */}
           {quickAction === 'ADD_CLIENT' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div className="mm-dashboard-theme fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
           <div className="bg-[#181818] border border-[#303030] rounded-2xl w-full max-w-md p-6 relative">
             <h3
               className="text-lg font-bold uppercase tracking-tight text-[#F5F5F5] mb-4"
@@ -1016,7 +1016,7 @@ export default function DashboardHome({ onNavigate }) {
 
       {/* Modal 2: Add Trainer */}
       {quickAction === 'ADD_TRAINER' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div className="mm-dashboard-theme fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
           <div className="bg-[#181818] border border-[#303030] rounded-2xl w-full max-w-md p-6 relative">
             <h3
               className="text-lg font-bold uppercase tracking-tight text-[#F5F5F5] mb-4"
@@ -1128,7 +1128,7 @@ export default function DashboardHome({ onNavigate }) {
 
       {/* Modal 3: Create Membership */}
       {quickAction === 'CREATE_MEMBERSHIP' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div className="mm-dashboard-theme fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
           <div className="bg-[#181818] border border-[#303030] rounded-2xl w-full max-w-md p-6 relative">
             <h3
               className="text-lg font-bold uppercase tracking-tight text-[#F5F5F5] mb-4"
@@ -1272,7 +1272,7 @@ export default function DashboardHome({ onNavigate }) {
 
       {/* Modal 4: Record Payment */}
       {quickAction === 'RECORD_PAYMENT' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div className="mm-dashboard-theme fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
           <div className="bg-[#181818] border border-[#303030] rounded-2xl w-full max-w-md p-6 relative">
             <h3
               className="text-lg font-bold uppercase tracking-tight text-[#F5F5F5] mb-4"

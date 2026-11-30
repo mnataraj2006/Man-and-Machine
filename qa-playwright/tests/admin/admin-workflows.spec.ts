@@ -142,4 +142,54 @@ test.describe('Admin Business Workflows (CRUD & Persistence)', () => {
     });
     expect(notifRes.ok()).toBeTruthy();
   });
+
+  test('Branch lifecycle: create, deactivate, reactivate, block unsafe delete, and delete empty branch via UI', async ({
+    adminPage,
+    adminToken,
+    request,
+  }) => {
+    const uniqueCity = `QACity${Date.now().toString().slice(-5)}`;
+    const createRes = await request.post(`${API_URL}/admin/branches`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+      data: {
+        name: 'Man & Machine QA Hub',
+        city: uniqueCity,
+        code: `QA${Date.now().toString().slice(-3)}`,
+      },
+    });
+    expect(createRes.status()).toBe(201);
+
+    // Existing primary branch with records must NOT be deletable
+    const listRes = await request.get(`${API_URL}/admin/branches`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    const allBranches = (await listRes.json()).branches;
+    const primaryBranch = allBranches.find((b: any) => (b.stats?.clientCount || 0) > 0);
+    if (primaryBranch) {
+      const unsafeDel = await request.delete(`${API_URL}/admin/branches/${primaryBranch._id}`, {
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      expect(unsafeDel.status()).toBe(400);
+    }
+
+    await adminPage.goto('/admin/branches', { waitUntil: 'domcontentloaded' });
+    await expect(adminPage.locator('body')).toContainText(uniqueCity);
+
+    adminPage.on('dialog', (dialog) => dialog.accept());
+
+    // Deactivate branch
+    await adminPage.getByRole('button', { name: `Deactivate ${uniqueCity} branch` }).click();
+    await expect(adminPage.locator('body')).toContainText(`Branch ${uniqueCity} deactivated successfully`);
+    await expect(adminPage.getByRole('button', { name: `Activate ${uniqueCity} branch` })).toBeVisible();
+
+    // Reactivate branch
+    await adminPage.getByRole('button', { name: `Activate ${uniqueCity} branch` }).click();
+    await expect(adminPage.locator('body')).toContainText(`Branch ${uniqueCity} activated successfully`);
+    await expect(adminPage.getByRole('button', { name: `Deactivate ${uniqueCity} branch` })).toBeVisible();
+
+    // Delete empty branch
+    await adminPage.getByRole('button', { name: `Delete ${uniqueCity} branch` }).click();
+    await expect(adminPage.locator('body')).toContainText(`Branch ${uniqueCity} deleted permanently`);
+    await expect(adminPage.getByRole('button', { name: `Delete ${uniqueCity} branch` })).toHaveCount(0);
+  });
 });

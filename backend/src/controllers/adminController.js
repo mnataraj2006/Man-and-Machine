@@ -612,13 +612,105 @@ const toggleBranchStatus = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Branch not found' });
     }
 
+    if (branch.isActive) {
+      const otherActiveCount = await Branch.countDocuments({ _id: { $ne: branch._id }, isActive: true });
+      if (otherActiveCount === 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'Cannot deactivate the last active branch. At least one branch must remain active.',
+        });
+      }
+    }
+
     branch.isActive = !branch.isActive;
     await branch.save();
+    dashboardCache.clearAllDashboardCache();
 
     res.status(200).json({
       success: true,
       message: `Branch status set to ${branch.isActive ? 'Active' : 'Inactive'}`,
       branch,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const deleteBranch = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid branch ID' });
+    }
+
+    const branch = await Branch.findById(id);
+    if (!branch) {
+      return res.status(404).json({ success: false, message: 'Branch not found' });
+    }
+
+    const totalBranches = await Branch.countDocuments();
+    if (totalBranches <= 1) {
+      return res.status(400).json({
+        success: false,
+        message: 'Cannot delete the last remaining branch.',
+      });
+    }
+
+    const Employee = require('../models/Employee');
+    const BiometricDevice = require('../models/BiometricDevice');
+    const Expense = require('../models/Expense');
+
+    const [
+      usersCount,
+      clientsCount,
+      trainersCount,
+      employeesCount,
+      membershipsCount,
+      paymentsCount,
+      invoicesCount,
+      attendanceCount,
+      devicesCount,
+      expensesCount,
+    ] = await Promise.all([
+      User.countDocuments({ branchId: id }),
+      ClientProfile.countDocuments({ branchId: id }),
+      TrainerProfile.countDocuments({ branchId: id }),
+      Employee.countDocuments({ branchId: id }),
+      Membership.countDocuments({ branchId: id }),
+      Payment.countDocuments({ branchId: id }),
+      Invoice.countDocuments({ branchId: id }),
+      Attendance.countDocuments({ branchId: id }),
+      BiometricDevice.countDocuments({ branchId: id }),
+      Expense.countDocuments({ branchId: id }),
+    ]);
+
+    const dependencies = [];
+    if (usersCount > 0) dependencies.push(`${usersCount} user(s)`);
+    if (clientsCount > 0) dependencies.push(`${clientsCount} client(s)`);
+    if (trainersCount > 0) dependencies.push(`${trainersCount} trainer(s)`);
+    if (employeesCount > 0) dependencies.push(`${employeesCount} employee(s)`);
+    if (membershipsCount > 0) dependencies.push(`${membershipsCount} membership(s)`);
+    if (paymentsCount > 0) dependencies.push(`${paymentsCount} payment(s)`);
+    if (invoicesCount > 0) dependencies.push(`${invoicesCount} invoice(s)`);
+    if (attendanceCount > 0) dependencies.push(`${attendanceCount} attendance record(s)`);
+    if (devicesCount > 0) dependencies.push(`${devicesCount} biometric device(s)`);
+    if (expensesCount > 0) dependencies.push(`${expensesCount} expense(s)`);
+
+    if (dependencies.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot permanently delete ${branch.city} branch because it has ${dependencies.join(', ')}. Deactivate the branch instead to preserve historical records.`,
+      });
+    }
+
+    await MembershipPlan.updateMany({}, { $pull: { branchPricing: { branchId: branch._id } } });
+    await Branch.findByIdAndDelete(id);
+    dashboardCache.clearAllDashboardCache();
+
+    return res.status(200).json({
+      success: true,
+      message: `Branch ${branch.city} deleted permanently`,
+      deletedBranchId: id,
     });
   } catch (err) {
     next(err);
@@ -4277,6 +4369,7 @@ module.exports = {
   createBranch,
   updateBranch,
   toggleBranchStatus,
+  deleteBranch,
   getBranchDetails,
   getClients,
   getClientDetails,

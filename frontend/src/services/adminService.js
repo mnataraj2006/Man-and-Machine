@@ -126,6 +126,12 @@ class AdminService {
     });
   }
 
+  async deleteBranch(id) {
+    return this.request(`/branches/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
   // 3. Client Management
   async getClients(params = {}) {
     const query = new URLSearchParams(params).toString();
