@@ -32,6 +32,9 @@ const connectDB = async () => {
       dbName: process.env.MONGODB_DB_NAME || 'man_and_machine',
       ...(allowInvalidCertsInDev ? { tlsAllowInvalidCertificates: true } : {}),
       serverSelectionTimeoutMS: 10000,
+      socketTimeoutMS: 45000,
+      maxPoolSize: 20,
+      minPoolSize: 2,
     });
 
     if (isAtlas) {

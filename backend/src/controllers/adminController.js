@@ -180,30 +180,14 @@ const getDashboardOverview = async (req, res, next) => {
     const in7Days = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
     const in30Days = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
 
-    const clientQuery = { role: 'CLIENT', ...branchFilter };
-    const trainerQuery = { role: 'TRAINER', ...branchFilter };
-
     const [
-      totalClients,
-      activeClients,
-      activeMemberUserIds,
-      expiredUserIds,
-      totalTrainers,
-      activeTrainers,
-      totalBranches,
-      todayAttendance,
-      prevMonthlyRevAgg,
+      userFacetAgg,
+      membershipFacetAgg,
+      paymentFacetAgg,
+      attendanceFacetAgg,
       financeSummary,
       newEnquiries,
-      revenueChartAgg,
-      registrationsChartAgg,
-      dailyAttendanceAgg,
       branches,
-      branchActiveAgg,
-      branchClientAgg,
-      branchRevAgg,
-      membershipDistAgg,
-      paymentDistAgg,
       recentUsers,
       recentTrainers,
       recentPayments,
@@ -214,78 +198,116 @@ const getDashboardOverview = async (req, res, next) => {
       pendingPaymentsAlerts,
       newEnquiriesAlerts,
     ] = await Promise.all([
-      User.countDocuments(clientQuery),
-      User.countDocuments({ ...clientQuery, status: 'ACTIVE' }),
-      Membership.distinct('userId', {
-        ...branchFilter,
-        userId: { $ne: null },
-        status: 'ACTIVE',
-        startDate: { $lte: endOfToday },
-        expiryDate: { $gte: now },
-      }),
-      Membership.distinct('userId', {
-        ...branchFilter,
-        userId: { $ne: null },
-        $or: [{ status: 'EXPIRED' }, { expiryDate: { $lt: now } }],
-      }),
-      User.countDocuments(trainerQuery),
-      User.countDocuments({ ...trainerQuery, status: 'ACTIVE' }),
-      Branch.countDocuments({ isActive: true }),
-      Attendance.countDocuments({ ...branchFilter, date: { $gte: startOfToday } }),
-      Payment.aggregate([
-        { $match: { ...aggBranchFilter, status: 'PAID', date: { $gte: startOfPrevMonth, $lte: endOfPrevMonth } } },
-        { $group: { _id: null, total: { $sum: { $ifNull: ['$amount', 0] } } } },
-      ]),
-      financeService.computeFinanceSummary({ branchId }),
-      Enquiry.countDocuments({ ...branchFilter, status: 'NEW' }),
-      Payment.aggregate([
-        { $match: { ...aggBranchFilter, status: 'PAID', date: { $gte: sixMonthsStart } } },
+      User.aggregate([
+        { $match: { role: { $in: ['CLIENT', 'TRAINER'] } } },
+        { $project: { role: 1, status: 1, branchId: 1, createdAt: 1 } },
         {
-          $group: {
-            _id: { year: { $year: '$date' }, month: { $month: '$date' } },
-            revenue: { $sum: { $ifNull: ['$amount', 0] } },
+          $facet: {
+            totalClients: [{ $match: { role: 'CLIENT', ...aggBranchFilter } }, { $count: 'count' }],
+            activeClients: [{ $match: { role: 'CLIENT', status: 'ACTIVE', ...aggBranchFilter } }, { $count: 'count' }],
+            totalTrainers: [{ $match: { role: 'TRAINER', ...aggBranchFilter } }, { $count: 'count' }],
+            activeTrainers: [{ $match: { role: 'TRAINER', status: 'ACTIVE', ...aggBranchFilter } }, { $count: 'count' }],
+            registrationsChartAgg: [
+              { $match: { role: 'CLIENT', ...aggBranchFilter, createdAt: { $gte: sixMonthsStart } } },
+              {
+                $group: {
+                  _id: { year: { $year: '$createdAt' }, month: { $month: '$createdAt' } },
+                  count: { $sum: 1 },
+                },
+              },
+            ],
+            branchClientAgg: [
+              { $match: { role: 'CLIENT' } },
+              { $group: { _id: '$branchId', count: { $sum: 1 } } },
+            ],
           },
         },
       ]),
-      User.aggregate([
-        { $match: { role: 'CLIENT', ...aggBranchFilter, createdAt: { $gte: sixMonthsStart } } },
+      Membership.aggregate([
+        { $project: { userId: 1, branchId: 1, status: 1, startDate: 1, expiryDate: 1 } },
         {
-          $group: {
-            _id: { year: { $year: '$createdAt' }, month: { $month: '$createdAt' } },
-            count: { $sum: 1 },
+          $facet: {
+            activeMemberUsers: [
+              {
+                $match: {
+                  ...aggBranchFilter,
+                  userId: { $ne: null },
+                  status: 'ACTIVE',
+                  startDate: { $lte: endOfToday },
+                  expiryDate: { $gte: now },
+                },
+              },
+              { $group: { _id: '$userId' } },
+            ],
+            expiredUsers: [
+              {
+                $match: {
+                  ...aggBranchFilter,
+                  userId: { $ne: null },
+                  $or: [{ status: 'EXPIRED' }, { expiryDate: { $lt: now } }],
+                },
+              },
+              { $group: { _id: '$userId' } },
+            ],
+            branchActiveAgg: [
+              { $match: { status: 'ACTIVE', expiryDate: { $gte: now } } },
+              { $group: { _id: '$branchId', count: { $sum: 1 } } },
+            ],
+            membershipDistAgg: [
+              { $match: aggBranchFilter },
+              { $group: { _id: '$status', count: { $sum: 1 } } },
+            ],
+          },
+        },
+      ]),
+      Payment.aggregate([
+        { $project: { branchId: 1, status: 1, date: 1, amount: 1 } },
+        {
+          $facet: {
+            prevMonthlyRevAgg: [
+              { $match: { ...aggBranchFilter, status: 'PAID', date: { $gte: startOfPrevMonth, $lte: endOfPrevMonth } } },
+              { $group: { _id: null, total: { $sum: { $ifNull: ['$amount', 0] } } } },
+            ],
+            revenueChartAgg: [
+              { $match: { ...aggBranchFilter, status: 'PAID', date: { $gte: sixMonthsStart } } },
+              {
+                $group: {
+                  _id: { year: { $year: '$date' }, month: { $month: '$date' } },
+                  revenue: { $sum: { $ifNull: ['$amount', 0] } },
+                },
+              },
+            ],
+            branchRevAgg: [
+              { $match: { status: 'PAID', date: { $gte: startOfMonth } } },
+              { $group: { _id: '$branchId', total: { $sum: { $ifNull: ['$amount', 0] } } } },
+            ],
+            paymentDistAgg: [
+              { $match: aggBranchFilter },
+              { $group: { _id: '$status', count: { $sum: 1 }, amount: { $sum: { $ifNull: ['$amount', 0] } } } },
+            ],
           },
         },
       ]),
       Attendance.aggregate([
         { $match: { ...aggBranchFilter, date: { $gte: sevenDaysStart } } },
+        { $project: { date: 1 } },
         {
-          $group: {
-            _id: { $dateToString: { format: '%Y-%m-%d', date: '$date' } },
-            count: { $sum: 1 },
+          $facet: {
+            todayCount: [{ $match: { date: { $gte: startOfToday } } }, { $count: 'count' }],
+            dailyAttendanceAgg: [
+              {
+                $group: {
+                  _id: { $dateToString: { format: '%Y-%m-%d', date: '$date' } },
+                  count: { $sum: 1 },
+                },
+              },
+            ],
           },
         },
       ]),
+      financeService.computeFinanceSummary({ branchId }),
+      Enquiry.countDocuments({ ...branchFilter, status: 'NEW' }),
       Branch.find({ isActive: true }).select('name city').lean(),
-      Membership.aggregate([
-        { $match: { status: 'ACTIVE', expiryDate: { $gte: now } } },
-        { $group: { _id: '$branchId', count: { $sum: 1 } } },
-      ]),
-      User.aggregate([
-        { $match: { role: 'CLIENT' } },
-        { $group: { _id: '$branchId', count: { $sum: 1 } } },
-      ]),
-      Payment.aggregate([
-        { $match: { status: 'PAID', date: { $gte: startOfMonth } } },
-        { $group: { _id: '$branchId', total: { $sum: { $ifNull: ['$amount', 0] } } } },
-      ]),
-      Membership.aggregate([
-        { $match: aggBranchFilter },
-        { $group: { _id: '$status', count: { $sum: 1 } } },
-      ]),
-      Payment.aggregate([
-        { $match: aggBranchFilter },
-        { $group: { _id: '$status', count: { $sum: 1 }, amount: { $sum: { $ifNull: ['$amount', 0] } } } },
-      ]),
       User.find({ role: 'CLIENT', ...branchFilter })
         .sort({ createdAt: -1 })
         .limit(4)
@@ -347,6 +369,31 @@ const getDashboardOverview = async (req, res, next) => {
         .populate('branchId', 'city')
         .lean(),
     ]);
+
+    const uFacet = userFacetAgg[0] || {};
+    const totalClients = uFacet.totalClients?.[0]?.count || 0;
+    const activeClients = uFacet.activeClients?.[0]?.count || 0;
+    const totalTrainers = uFacet.totalTrainers?.[0]?.count || 0;
+    const activeTrainers = uFacet.activeTrainers?.[0]?.count || 0;
+    const registrationsChartAgg = uFacet.registrationsChartAgg || [];
+    const branchClientAgg = uFacet.branchClientAgg || [];
+
+    const mFacet = membershipFacetAgg[0] || {};
+    const activeMemberUserIds = (mFacet.activeMemberUsers || []).map((x) => x._id);
+    const expiredUserIds = (mFacet.expiredUsers || []).map((x) => x._id);
+    const branchActiveAgg = mFacet.branchActiveAgg || [];
+    const membershipDistAgg = mFacet.membershipDistAgg || [];
+
+    const pFacet = paymentFacetAgg[0] || {};
+    const prevMonthlyRevAgg = pFacet.prevMonthlyRevAgg || [];
+    const revenueChartAgg = pFacet.revenueChartAgg || [];
+    const branchRevAgg = pFacet.branchRevAgg || [];
+    const paymentDistAgg = pFacet.paymentDistAgg || [];
+
+    const aFacet = attendanceFacetAgg[0] || {};
+    const todayAttendance = aFacet.todayCount?.[0]?.count || 0;
+    const dailyAttendanceAgg = aFacet.dailyAttendanceAgg || [];
+    const totalBranches = branches.length;
 
     const validActiveMemberUserIds = activeMemberUserIds.filter(Boolean);
     const activeMembers = validActiveMemberUserIds.length;
@@ -505,42 +552,74 @@ const getDashboardOverview = async (req, res, next) => {
 
 const getBranches = async (req, res, next) => {
   try {
-    const branches = await Branch.find().sort({ createdAt: 1 });
+    const cacheKey = 'admin:dashboard:branches';
+    const cached = dashboardCache.getCached(cacheKey);
+    if (cached) {
+      return res.status(200).json(cached);
+    }
+
     const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
-    const branchesWithStats = await Promise.all(
-      branches.map(async (b) => {
-        const clientCount = await User.countDocuments({ role: 'CLIENT', branchId: b._id });
-        const trainerCount = await User.countDocuments({ role: 'TRAINER', branchId: b._id });
-        const activeMemberships = await Membership.countDocuments({
-          branchId: b._id,
-          status: 'ACTIVE',
-          expiryDate: { $gte: now },
-        });
-        const payments = await Payment.find({ branchId: b._id, status: 'PAID' });
-        const totalRevenue = payments.reduce((acc, p) => acc + (p.amount || 0), 0);
-        const todayAttendance = await Attendance.countDocuments({
-          branchId: b._id,
-          date: { $gte: new Date(now.getFullYear(), now.getMonth(), now.getDate()) },
-        });
+    const [
+      branches,
+      clientAgg,
+      trainerAgg,
+      activeMemAgg,
+      revenueAgg,
+      attendanceAgg,
+    ] = await Promise.all([
+      Branch.find().sort({ createdAt: 1 }).lean(),
+      User.aggregate([
+        { $match: { role: 'CLIENT' } },
+        { $group: { _id: '$branchId', count: { $sum: 1 } } },
+      ]),
+      User.aggregate([
+        { $match: { role: 'TRAINER' } },
+        { $group: { _id: '$branchId', count: { $sum: 1 } } },
+      ]),
+      Membership.aggregate([
+        { $match: { status: 'ACTIVE', expiryDate: { $gte: now } } },
+        { $group: { _id: '$branchId', count: { $sum: 1 } } },
+      ]),
+      Payment.aggregate([
+        { $match: { status: 'PAID' } },
+        { $group: { _id: '$branchId', total: { $sum: { $ifNull: ['$amount', 0] } } } },
+      ]),
+      Attendance.aggregate([
+        { $match: { date: { $gte: todayStart } } },
+        { $group: { _id: '$branchId', count: { $sum: 1 } } },
+      ]),
+    ]);
 
-        return {
-          ...b.toObject(),
-          stats: {
-            clientCount,
-            trainerCount,
-            activeMemberships,
-            totalRevenue,
-            todayAttendance,
-          },
-        };
-      })
-    );
+    const toMap = (rows) => new Map(rows.map((r) => [String(r._id), r.count ?? r.total ?? 0]));
+    const clientMap = toMap(clientAgg);
+    const trainerMap = toMap(trainerAgg);
+    const activeMemMap = toMap(activeMemAgg);
+    const revMap = toMap(revenueAgg);
+    const attMap = toMap(attendanceAgg);
 
-    res.status(200).json({
+    const branchesWithStats = branches.map((b) => {
+      const idKey = String(b._id);
+      return {
+        ...b,
+        stats: {
+          clientCount: clientMap.get(idKey) || 0,
+          trainerCount: trainerMap.get(idKey) || 0,
+          activeMemberships: activeMemMap.get(idKey) || 0,
+          totalRevenue: revMap.get(idKey) || 0,
+          todayAttendance: attMap.get(idKey) || 0,
+        },
+      };
+    });
+
+    const payload = {
       success: true,
       branches: branchesWithStats,
-    });
+    };
+    dashboardCache.setCached(cacheKey, payload, 30000);
+
+    res.status(200).json(payload);
   } catch (err) {
     next(err);
   }
@@ -733,9 +812,14 @@ const getBranchDetails = async (req, res, next) => {
 
     const totalClients = await User.countDocuments({ role: 'CLIENT', branchId: id });
     const totalTrainers = trainers.length;
-    const activeMembers = await Membership.countDocuments({ branchId: id, status: 'ACTIVE', expiryDate: { $gte: now } });
-    const totalPayments = await Payment.find({ branchId: id, status: 'PAID' });
-    const totalRevenue = totalPayments.reduce((acc, p) => acc + (p.amount || 0), 0);
+    const [activeMembers, revenueAgg] = await Promise.all([
+      Membership.countDocuments({ branchId: id, status: 'ACTIVE', expiryDate: { $gte: now } }),
+      Payment.aggregate([
+        { $match: { branchId: branch._id, status: 'PAID' } },
+        { $group: { _id: null, total: { $sum: { $ifNull: ['$amount', 0] } } } },
+      ]),
+    ]);
+    const totalRevenue = revenueAgg[0]?.total || 0;
 
     res.status(200).json({
       success: true,
@@ -810,99 +894,10 @@ const getClients = async (req, res, next) => {
 
     let clientsQuery = User.find(query)
       .sort({ [sortBy]: sortOrder })
-      .populate('branchId', 'name city');
+      .select('name email phone status branchId createdAt')
+      .populate('branchId', 'name city')
+      .lean();
 
-    const totalUnfiltered = await User.countDocuments(query);
-    if (!hasPostFilter) {
-      clientsQuery = clientsQuery
-        .skip((parsedPage - 1) * parsedLimit)
-        .limit(parsedLimit);
-    }
-
-    const clients = await clientsQuery;
-    const now = new Date();
-    const endOfToday = getKolkataEndOfToday();
-
-    // Attach active membership & profile info to each client
-    const clientList = await Promise.all(
-      clients.map(async (c) => {
-        const profile = await ClientProfile.findOne({ userId: c._id }).populate('trainerId', 'name email phone status');
-        const membershipIdentityQuery = profile
-          ? { $or: [{ userId: c._id }, { clientProfileId: profile._id }] }
-          : { userId: c._id };
-
-        // Genuinely ACTIVE membership check
-        const activeMembership = await Membership.findOne({
-          ...membershipIdentityQuery,
-          status: 'ACTIVE',
-          startDate: { $lte: endOfToday },
-          expiryDate: { $gte: now },
-        }).sort({ expiryDate: -1 });
-
-        // Latest historical membership if no active membership exists
-        const latestMembership = !activeMembership
-          ? await Membership.findOne(membershipIdentityQuery).sort({ createdAt: -1 })
-          : null;
-
-        let membershipPayload = null;
-        if (activeMembership) {
-          membershipPayload = {
-            id: activeMembership._id,
-            planName: activeMembership.planName,
-            status: 'ACTIVE',
-            startDate: activeMembership.startDate,
-            expiryDate: activeMembership.expiryDate,
-            isExpired: false,
-          };
-        } else if (latestMembership) {
-          const isCancelled = latestMembership.status === 'CANCELLED';
-          const isPending = latestMembership.status === 'PENDING' || latestMembership.status === 'PENDING_PAYMENT';
-          const isExpired =
-            !isCancelled &&
-            !isPending &&
-            (latestMembership.status === 'EXPIRED' || new Date(latestMembership.expiryDate) < now);
-          membershipPayload = {
-            id: latestMembership._id,
-            planName: latestMembership.planName,
-            status: isExpired ? 'EXPIRED' : latestMembership.status,
-            startDate: latestMembership.startDate,
-            expiryDate: latestMembership.expiryDate,
-            isExpired,
-          };
-        }
-
-        const assignedTrainer =
-          profile?.trainerId && profile.trainerId.status === 'ACTIVE'
-            ? {
-                _id: profile.trainerId._id,
-                name: profile.trainerId.name,
-                email: profile.trainerId.email,
-                phone: profile.trainerId.phone,
-              }
-            : null;
-
-        return {
-          id: c._id,
-          userId: c._id,
-          profileId: profile?._id || null,
-          clientId: profile?.clientId || '',
-          name: c.name,
-          email: c.email,
-          phone: c.phone,
-          status: c.status,
-          branch: c.branchId,
-          branchId: c.branchId?._id || c.branchId || null,
-          createdAt: c.createdAt,
-          fitnessGoal: profile?.fitnessGoal || 'General Fitness',
-          experienceLevel: profile?.experienceLevel || 'Beginner',
-          trainer: assignedTrainer,
-          hasActiveMembership: Boolean(activeMembership),
-          membership: membershipPayload,
-        };
-      })
-    );
-
-    // Profile-only walk-ins have no User document but must remain first-class admin clients.
     const walkInQuery = { userId: null, ...getBranchFilter(branchId) };
     if (search?.trim()) {
       const term = search.trim();
@@ -914,11 +909,194 @@ const getClients = async (req, res, next) => {
       ];
     }
     if (accountStatus && accountStatus !== 'ALL' && accountStatus !== 'NOT_CREATED') walkInQuery._id = null;
-    const walkInProfiles = await ClientProfile.find(walkInQuery).populate('branchId', 'name city').populate('trainerId', 'name email phone status').sort({ createdAt: -1 });
+
+    if (!hasPostFilter) {
+      clientsQuery = clientsQuery
+        .skip((parsedPage - 1) * parsedLimit)
+        .limit(parsedLimit);
+    }
+
+    const [totalUnfiltered, clients, walkInProfiles] = await Promise.all([
+      User.countDocuments(query),
+      clientsQuery,
+      ClientProfile.find(walkInQuery)
+        .populate('branchId', 'name city')
+        .populate('trainerId', 'name email phone status')
+        .sort({ createdAt: -1 })
+        .lean(),
+    ]);
+
+    const now = new Date();
+    const endOfToday = getKolkataEndOfToday();
+
+    const userIds = clients.map((c) => c._id);
+    const profilesForUsers =
+      userIds.length > 0
+        ? await ClientProfile.find({ userId: { $in: userIds } })
+            .populate('trainerId', 'name email phone status')
+            .lean()
+        : [];
+    const profileByUserId = new Map(profilesForUsers.map((p) => [String(p.userId), p]));
+
+    const allProfileIds = [
+      ...profilesForUsers.map((p) => p._id),
+      ...walkInProfiles.map((p) => p._id),
+    ];
+
+    const allMemberships =
+      userIds.length > 0 || allProfileIds.length > 0
+        ? await Membership.find({
+            $or: [
+              ...(userIds.length > 0 ? [{ userId: { $in: userIds } }] : []),
+              ...(allProfileIds.length > 0 ? [{ clientProfileId: { $in: allProfileIds } }] : []),
+            ],
+          })
+            .select('userId clientProfileId planName status startDate expiryDate createdAt')
+            .sort({ createdAt: -1 })
+            .lean()
+        : [];
+
+    const membershipsByUserId = new Map();
+    const membershipsByProfileId = new Map();
+    for (const m of allMemberships) {
+      if (m.userId) {
+        const k = String(m.userId);
+        if (!membershipsByUserId.has(k)) membershipsByUserId.set(k, []);
+        membershipsByUserId.get(k).push(m);
+      }
+      if (m.clientProfileId) {
+        const k = String(m.clientProfileId);
+        if (!membershipsByProfileId.has(k)) membershipsByProfileId.set(k, []);
+        membershipsByProfileId.get(k).push(m);
+      }
+    }
+
+    const pickMemberships = (uId, pId) => {
+      const seenIds = new Set();
+      const combined = [];
+      for (const m of [
+        ...(uId ? membershipsByUserId.get(String(uId)) || [] : []),
+        ...(pId ? membershipsByProfileId.get(String(pId)) || [] : []),
+      ]) {
+        const mid = String(m._id);
+        if (!seenIds.has(mid)) {
+          seenIds.add(mid);
+          combined.push(m);
+        }
+      }
+      let activeMembership = null;
+      for (const m of combined) {
+        if (
+          m.status === 'ACTIVE' &&
+          new Date(m.startDate) <= endOfToday &&
+          new Date(m.expiryDate) >= now
+        ) {
+          if (!activeMembership || new Date(m.expiryDate) > new Date(activeMembership.expiryDate)) {
+            activeMembership = m;
+          }
+        }
+      }
+      const latestMembership = activeMembership
+        ? null
+        : combined.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))[0] || null;
+      return { activeMembership, latestMembership };
+    };
+
+    const clientList = clients.map((c) => {
+      const profile = profileByUserId.get(String(c._id)) || null;
+      const { activeMembership, latestMembership } = pickMemberships(c._id, profile?._id || null);
+
+      let membershipPayload = null;
+      if (activeMembership) {
+        membershipPayload = {
+          id: activeMembership._id,
+          planName: activeMembership.planName,
+          status: 'ACTIVE',
+          startDate: activeMembership.startDate,
+          expiryDate: activeMembership.expiryDate,
+          isExpired: false,
+        };
+      } else if (latestMembership) {
+        const isCancelled = latestMembership.status === 'CANCELLED';
+        const isPending = latestMembership.status === 'PENDING' || latestMembership.status === 'PENDING_PAYMENT';
+        const isExpired =
+          !isCancelled &&
+          !isPending &&
+          (latestMembership.status === 'EXPIRED' || new Date(latestMembership.expiryDate) < now);
+        membershipPayload = {
+          id: latestMembership._id,
+          planName: latestMembership.planName,
+          status: isExpired ? 'EXPIRED' : latestMembership.status,
+          startDate: latestMembership.startDate,
+          expiryDate: latestMembership.expiryDate,
+          isExpired,
+        };
+      }
+
+      const assignedTrainer =
+        profile?.trainerId && profile.trainerId.status === 'ACTIVE'
+          ? {
+              _id: profile.trainerId._id,
+              name: profile.trainerId.name,
+              email: profile.trainerId.email,
+              phone: profile.trainerId.phone,
+            }
+          : null;
+
+      return {
+        id: c._id,
+        userId: c._id,
+        profileId: profile?._id || null,
+        clientId: profile?.clientId || '',
+        name: c.name,
+        email: c.email,
+        phone: c.phone,
+        status: c.status,
+        branch: c.branchId,
+        branchId: c.branchId?._id || c.branchId || null,
+        createdAt: c.createdAt,
+        fitnessGoal: profile?.fitnessGoal || 'General Fitness',
+        experienceLevel: profile?.experienceLevel || 'Beginner',
+        trainer: assignedTrainer,
+        hasActiveMembership: Boolean(activeMembership),
+        membership: membershipPayload,
+      };
+    });
+
     for (const profile of walkInProfiles) {
-      const active = await Membership.findOne({ clientProfileId: profile._id, status: 'ACTIVE', startDate: { $lte: endOfToday }, expiryDate: { $gte: now } }).sort({ expiryDate: -1 });
-      const latest = active || await Membership.findOne({ clientProfileId: profile._id }).sort({ createdAt: -1 });
-      clientList.push({ id: profile._id, userId: null, profileId: profile._id, clientId: profile.clientId || '', name: profile.name, email: profile.email, phone: profile.phone, age: profile.age ?? null, gender: profile.gender || '', address: profile.address || '', status: 'NOT_CREATED', accountAccessStatus: 'NOT_CREATED', branch: profile.branchId, branchId: profile.branchId?._id || profile.branchId || null, createdAt: profile.joiningDate || profile.createdAt, fitnessGoal: profile.fitnessGoal, experienceLevel: profile.experienceLevel, trainer: profile.trainerId?.status === 'ACTIVE' ? profile.trainerId : null, membership: latest ? { id: latest._id, planName: latest.planName, status: latest.status, startDate: latest.startDate, expiryDate: latest.expiryDate, isExpired: latest.status === 'EXPIRED' || new Date(latest.expiryDate) < now } : null });
+      const { activeMembership, latestMembership } = pickMemberships(null, profile._id);
+      const latest = activeMembership || latestMembership;
+      clientList.push({
+        id: profile._id,
+        userId: null,
+        profileId: profile._id,
+        clientId: profile.clientId || '',
+        name: profile.name,
+        email: profile.email,
+        phone: profile.phone,
+        age: profile.age ?? null,
+        gender: profile.gender || '',
+        address: profile.address || '',
+        status: 'NOT_CREATED',
+        accountAccessStatus: 'NOT_CREATED',
+        branch: profile.branchId,
+        branchId: profile.branchId?._id || profile.branchId || null,
+        createdAt: profile.joiningDate || profile.createdAt,
+        fitnessGoal: profile.fitnessGoal,
+        experienceLevel: profile.experienceLevel,
+        trainer: profile.trainerId?.status === 'ACTIVE' ? profile.trainerId : null,
+        hasActiveMembership: Boolean(activeMembership),
+        membership: latest
+          ? {
+              id: latest._id,
+              planName: latest.planName,
+              status: latest.status,
+              startDate: latest.startDate,
+              expiryDate: latest.expiryDate,
+              isExpired: latest.status === 'EXPIRED' || new Date(latest.expiryDate) < now,
+            }
+          : null,
+      });
     }
 
     // Preload trainer photos for assigned trainers in client list

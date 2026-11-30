@@ -1433,16 +1433,32 @@ const handleAdmsHeartbeat = async (
 
   const wasOffline = computeEffectiveStatus(device) !== 'ONLINE';
   const now = new Date();
-  device.lastSeenAt = now;
-  device.lastDeviceHeartbeatAt = now;
-  device.lastAdmsRequest = String(requestPath || 'GET /iclock/getrequest').trim();
-  device.lastAdmsRequestAt = now;
-  device.lastAdmsError = '';
-  if (firmwareVersion) device.firmwareVersion = firmwareVersion;
-  if (networkAddress) device.lastKnownNetworkAddress = String(networkAddress).trim();
-  device.status = 'ONLINE';
-  device.errorMessage = '';
-  await device.save();
+  const cleanFw = firmwareVersion ? String(firmwareVersion) : '';
+  const cleanIp = networkAddress ? String(networkAddress).trim() : '';
+  const cleanReq = String(requestPath || 'GET /iclock/getrequest').trim();
+  const prevHbMs = device.lastDeviceHeartbeatAt ? new Date(device.lastDeviceHeartbeatAt).getTime() : 0;
+  const fwUnchanged = !cleanFw || device.firmwareVersion === cleanFw;
+  const ipUnchanged = !cleanIp || device.lastKnownNetworkAddress === cleanIp;
+
+  // Throttle redundant MongoDB writes on 10s polls when device is already ONLINE and unchanged
+  if (!wasOffline && fwUnchanged && ipUnchanged && prevHbMs && now.getTime() - prevHbMs < 25_000) {
+    return device;
+  }
+
+  const updateFields = {
+    lastSeenAt: now,
+    lastDeviceHeartbeatAt: now,
+    lastAdmsRequest: cleanReq,
+    lastAdmsRequestAt: now,
+    lastAdmsError: '',
+    status: 'ONLINE',
+    errorMessage: '',
+  };
+  if (cleanFw) updateFields.firmwareVersion = cleanFw;
+  if (cleanIp) updateFields.lastKnownNetworkAddress = cleanIp;
+
+  await BiometricDevice.updateOne({ _id: device._id }, { $set: updateFields });
+  Object.assign(device, updateFields);
 
   // Log heartbeat when transitioning from offline and trigger access reconciliation
   if (wasOffline) {

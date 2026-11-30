@@ -1,6 +1,7 @@
 const express = require('express');
 const http = require('http');
 const cors = require('cors');
+const compression = require('compression');
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '../.env') });
 
@@ -71,6 +72,29 @@ const corsOptions = {
 
 // Middlewares
 app.use(cors(corsOptions));
+app.use(
+  compression({
+    threshold: 1024,
+    filter: (req, res) => {
+      if (req.headers['x-no-compression']) return false;
+      const url = req.originalUrl || '';
+      // Do not compress auth endpoints (BREACH mitigation) or raw ADMS device responses
+      if (url.startsWith('/api/auth') || url.startsWith('/iclock')) return false;
+      const contentType = String(res.getHeader('Content-Type') || '').toLowerCase();
+      if (
+        contentType.includes('application/pdf') ||
+        contentType.includes('application/zip') ||
+        contentType.includes('application/gzip') ||
+        contentType.startsWith('image/') ||
+        contentType.startsWith('video/') ||
+        contentType.startsWith('audio/')
+      ) {
+        return false;
+      }
+      return compression.filter(req, res);
+    },
+  })
+);
 // Preserve the exact bytes used to validate signed WhatsApp & communication webhook callbacks.
 app.use(express.json({ verify: (req, res, buffer) => { if (req.originalUrl === '/api/whatsapp/webhook' || req.originalUrl.startsWith('/api/webhooks/communications')) req.rawBody = Buffer.from(buffer); } }));
 app.use(express.urlencoded({ extended: true }));

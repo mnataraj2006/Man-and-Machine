@@ -8,7 +8,7 @@ const whatsappMessageSchema = new mongoose.Schema({
   templateName: { type: String, trim: true, default: '' },
   messageType: { type: String, required: true, trim: true, index: true },
   variables: { type: mongoose.Schema.Types.Mixed, default: {} },
-  providerMessageId: { type: String, trim: true, default: '', index: true },
+  providerMessageId: { type: String, trim: true, default: '' },
   status: { type: String, enum: ['QUEUED', 'SENDING', 'SENT', 'DELIVERED', 'READ', 'FAILED'], default: 'QUEUED', index: true },
   sentAt: { type: Date, default: null }, deliveredAt: { type: Date, default: null }, readAt: { type: Date, default: null }, failedAt: { type: Date, default: null },
   failureReason: { type: String, trim: true, default: '' },

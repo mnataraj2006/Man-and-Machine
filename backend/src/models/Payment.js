@@ -158,6 +158,7 @@ const paymentSchema = new mongoose.Schema(
 );
 
 paymentSchema.index({ userId: 1, date: -1 });
+paymentSchema.index({ clientProfileId: 1, date: -1 });
 paymentSchema.index({ branchId: 1, status: 1, date: -1 });
 paymentSchema.index({ receiptNumber: 1 }, { unique: true, sparse: true });
 
