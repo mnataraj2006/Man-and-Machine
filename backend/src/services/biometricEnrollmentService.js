@@ -2658,6 +2658,8 @@ const cancelStaffBiometricEnrollment = async ({ enrollmentId = null, subjectType
   if (hadPriorVerified) {
     subject.doc.biometricEnrollmentStatus = 'VERIFIED';
   } else {
+    const prevPin = enrollment.biometricUserId || subject.doc.biometricUserId || '';
+    const prevDeviceId = enrollment.assignedDeviceId || subject.doc.assignedDeviceId || null;
     subject.doc.biometricEnrollmentStatus = 'NOT_LINKED';
     subject.doc.biometricUserId = '';
     subject.doc.assignedDeviceId = null;
@@ -2665,6 +2667,22 @@ const cancelStaffBiometricEnrollment = async ({ enrollmentId = null, subjectType
       { [subject.subjectField]: subject.subjectId, status: 'ACTIVE' },
       { $set: { status: 'INACTIVE' } }
     );
+    if (prevPin && prevDeviceId) {
+      const { syncStaffDeviceAccess } = require('./biometricAccessControlService');
+      await syncStaffDeviceAccess({
+        subjectType: subject.subjectType,
+        subjectId: subject.subjectId,
+        userId: subject.userId,
+        name: subject.name,
+        biometricUserId: prevPin,
+        assignedDeviceId: prevDeviceId,
+        branchId: enrollment.branchId,
+        allowed: false,
+        actorUserId: adminUser._id,
+        reason: 'BIOMETRIC_CANCELLED',
+        now,
+      }).catch(() => {});
+    }
   }
   await subject.doc.save();
 

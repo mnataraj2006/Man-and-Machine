@@ -703,9 +703,148 @@ const handleOperLogUserConfig = async ({
   return enrollment;
 };
 
+/**
+ * Sync device access-control permissions (Grp=1/TZ=1 vs Grp=2/TZ=0) for an Employee or Trainer.
+ * Preserves the user and face/fingerprint template on the X2008 while blocking/restoring verification.
+ */
+const syncStaffDeviceAccess = async ({
+  subjectType,
+  subjectId = null,
+  userId = null,
+  name = '',
+  biometricUserId = '',
+  assignedDeviceId = null,
+  branchId = null,
+  allowed,
+  actorUserId = null,
+  reason = '',
+  now = new Date(),
+}) => {
+  const desiredState = allowed ? 'ALLOWED' : 'DENIED';
+  const desiredConfig = ACCESS_CONFIG[desiredState];
+  const nextReason = allowed ? '' : reason || 'STAFF_INACTIVE';
+
+  const orFilters = [];
+  if (subjectType === 'EMPLOYEE' && subjectId) orFilters.push({ employeeId: subjectId });
+  if (subjectType === 'TRAINER') {
+    if (subjectId) orFilters.push({ trainerProfileId: subjectId });
+    if (userId) orFilters.push({ userId });
+  }
+
+  const enrollment =
+    orFilters.length > 0
+      ? await BiometricEnrollment.findOne({ $or: orFilters }).sort({ updatedAt: -1 })
+      : null;
+
+  const cleanPin = String(enrollment?.biometricUserId || biometricUserId || '').trim();
+  const deviceId = enrollment?.assignedDeviceId || assignedDeviceId;
+  const targetBranchId = enrollment?.branchId || branchId;
+
+  if (enrollment) {
+    enrollment.permissionVersion = (enrollment.permissionVersion || 0) + 1;
+    enrollment.accessState = desiredState;
+    enrollment.accessDenialReason = nextReason;
+    enrollment.accessUpdatedAt = now;
+    enrollment.desiredAccessState = desiredState;
+    enrollment.desiredAccessGroup = desiredConfig.grp;
+    enrollment.desiredTimezone = desiredConfig.tz;
+    enrollment.accessStateReason = nextReason;
+    enrollment.accessStateUpdatedAt = now;
+    enrollment.history.push({
+      action: allowed ? 'BIOMETRIC_ACCESS_RESTORED' : 'BIOMETRIC_ACCESS_SUSPENDED',
+      fromStatus: enrollment.status,
+      toStatus: enrollment.status,
+      actorUserId,
+      note: allowed
+        ? `${subjectType} reactivated — biometric access restored (Grp=${desiredConfig.grp}).`
+        : `${subjectType} deactivated (${nextReason}) — biometric access revoked (Grp=${desiredConfig.grp}, template preserved).`,
+      timestamp: now,
+    });
+  }
+
+  if (!cleanPin || !deviceId) {
+    if (enrollment) await enrollment.save();
+    return { ok: true, skipped: true, reason: 'NO_DEVICE_OR_PIN' };
+  }
+
+  const device = await BiometricDevice.findById(deviceId);
+  if (!device || !device.isActive || ['DISABLED', 'REPLACED'].includes(device.status)) {
+    if (enrollment) {
+      enrollment.accessSyncStatus = 'OUT_OF_SYNC';
+      await enrollment.save();
+    }
+    return { ok: true, skipped: true, reason: 'DEVICE_INACTIVE' };
+  }
+
+  if (device.communicationProtocol !== 'ADMS' || !device.accessControlSyncEnabled) {
+    if (enrollment) await enrollment.save();
+    return { ok: true, skipped: true, reason: 'DEVICE_ACCESS_CONTROL_SYNC_DISABLED' };
+  }
+
+  let built;
+  try {
+    built = buildDataUpdateUserInfoPayload({
+      pin: cleanPin,
+      name: name || `${subjectType} ${cleanPin}`,
+      grp: desiredConfig.grp,
+      tz: desiredConfig.tz,
+    });
+  } catch (buildErr) {
+    if (enrollment) {
+      enrollment.accessSyncStatus = 'FAILED';
+      enrollment.accessSyncError = buildErr.message;
+      await enrollment.save();
+    }
+    return { ok: false, skipped: true, reason: 'INVALID_COMMAND_PAYLOAD' };
+  }
+
+  const commandId = generateAccessCommandId();
+  await BiometricDeviceCommand.updateMany(
+    {
+      deviceId: device._id,
+      commandType: 'DATA_UPDATE_USERINFO',
+      targetPin: built.cleanPin,
+      status: { $in: ['PENDING', 'SENT'] },
+    },
+    {
+      $set: {
+        status: 'SUPERSEDED',
+        supersededByCommandId: commandId,
+        error: `Superseded by ${desiredConfig.action}`,
+      },
+    }
+  );
+
+  const cmd = await BiometricDeviceCommand.create({
+    deviceId: device._id,
+    branchId: targetBranchId || device.branchId,
+    commandId,
+    commandType: 'DATA_UPDATE_USERINFO',
+    commandPayload: built.payload,
+    targetPin: built.cleanPin,
+    accessControlAction: desiredConfig.action,
+    desiredAccessGroup: desiredConfig.grp,
+    desiredTimezone: desiredConfig.tz,
+    permissionVersion: enrollment?.permissionVersion || 1,
+    status: 'PENDING',
+    createdBy: actorUserId,
+  });
+
+  if (enrollment) {
+    enrollment.accessSyncStatus = computeEffectiveStatus(device, now.getTime()) === 'ONLINE' ? 'QUEUED' : 'OUT_OF_SYNC';
+    enrollment.lastAccessCommandId = cmd.commandId;
+    enrollment.lastAccessSyncedAt = now;
+    enrollment.accessSyncError = '';
+    await enrollment.save();
+  }
+
+  return { ok: true, queued: true, commandId: cmd.commandId };
+};
+
 module.exports = {
   ACCESS_CONFIG,
   syncDeviceUserAccess,
+  syncStaffDeviceAccess,
   revokeDeviceUserAccess,
   restoreDeviceUserAccess,
   reconcileDeviceAccess,

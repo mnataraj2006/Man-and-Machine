@@ -2044,6 +2044,23 @@ const updateTrainerStatus = async (req, res, next) => {
     }
     await user.save();
 
+    const profile = await TrainerProfile.findOne({ userId: user._id }).lean();
+    const { syncStaffDeviceAccess } = require('../services/biometricAccessControlService');
+    await syncStaffDeviceAccess({
+      subjectType: 'TRAINER',
+      subjectId: profile?._id || null,
+      userId: user._id,
+      name: user.name,
+      biometricUserId: profile?.biometricUserId || '',
+      assignedDeviceId: profile?.assignedDeviceId || null,
+      branchId: user.branchId,
+      allowed: status === 'ACTIVE',
+      actorUserId: req.user?._id || null,
+      reason: status,
+    }).catch((err) => {
+      console.error('Trainer status biometric sync error:', err.message);
+    });
+
     res.status(200).json({
       success: true,
       message: `Trainer status updated to ${status}.`,

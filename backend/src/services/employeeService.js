@@ -727,6 +727,22 @@ const deactivateEmployee = async (id, { reason = '', exitDate = null } = {}, adm
     { $set: { status: 'INACTIVE' } }
   );
 
+  const { syncStaffDeviceAccess } = require('./biometricAccessControlService');
+  await syncStaffDeviceAccess({
+    subjectType: 'EMPLOYEE',
+    subjectId: employee._id,
+    name: employee.fullName,
+    biometricUserId: employee.biometricUserId,
+    assignedDeviceId: employee.assignedDeviceId,
+    branchId: employee.branchId,
+    allowed: false,
+    actorUserId: adminUser?._id || null,
+    reason: employee.deactivationReason || 'EMPLOYEE_INACTIVE',
+    now,
+  }).catch((err) => {
+    console.error('Employee deactivate biometric sync error:', err.message);
+  });
+
   return Employee.findById(employee._id)
     .populate('branchId', 'name city code')
     .populate('assignedDeviceId', 'deviceName model serialNumber status')
@@ -799,6 +815,21 @@ const reactivateEmployee = async (id, { reason = '' } = {}, adminUser = null) =>
   }
 
   await employee.save();
+
+  const { syncStaffDeviceAccess } = require('./biometricAccessControlService');
+  await syncStaffDeviceAccess({
+    subjectType: 'EMPLOYEE',
+    subjectId: employee._id,
+    name: employee.fullName,
+    biometricUserId: employee.biometricUserId,
+    assignedDeviceId: employee.assignedDeviceId,
+    branchId: employee.branchId,
+    allowed: true,
+    actorUserId: adminUser?._id || null,
+    now,
+  }).catch((err) => {
+    console.error('Employee reactivate biometric sync error:', err.message);
+  });
 
   return Employee.findById(employee._id)
     .populate('branchId', 'name city code')
