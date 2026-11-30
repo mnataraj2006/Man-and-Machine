@@ -9,7 +9,7 @@ const biometricUserMappingSchema = new mongoose.Schema(
     },
     subjectType: {
       type: String,
-      enum: ['CLIENT', 'EMPLOYEE'],
+      enum: ['CLIENT', 'EMPLOYEE', 'TRAINER'],
       default: 'CLIENT',
       index: true,
     },
@@ -22,6 +22,12 @@ const biometricUserMappingSchema = new mongoose.Schema(
     employeeId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Employee',
+      default: null,
+      index: true,
+    },
+    trainerProfileId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'TrainerProfile',
       default: null,
       index: true,
     },

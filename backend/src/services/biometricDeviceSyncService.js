@@ -77,13 +77,26 @@ const admsRemoteAdapter = async ({ device, biometricUserId, name, syncJob = null
 const syncEnrollmentDeviceUser = async ({
   enrollment,
   device,
-  clientProfile,
+  clientProfile = null,
+  subject = null,
   adminUser = null,
   forceRetry = false,
   remoteAdapter = null,
 }) => {
-  if (!enrollment || !device || !clientProfile) {
-    const err = new Error('Enrollment, device, and client profile are required for device user sync.');
+  const subjectType = enrollment?.subjectType || 'CLIENT';
+  const subjectField =
+    subjectType === 'EMPLOYEE'
+      ? 'employeeId'
+      : subjectType === 'TRAINER'
+        ? 'trainerProfileId'
+        : 'clientProfileId';
+  const resolvedSubjectId =
+    subject?._id || enrollment?.[subjectField] || clientProfile?._id || null;
+  const resolvedSubjectName =
+    subject?.name || subject?.fullName || clientProfile?.name || '';
+
+  if (!enrollment || !device || !resolvedSubjectId) {
+    const err = new Error('Enrollment, device, and subject profile are required for device user sync.');
     err.statusCode = 400;
     throw err;
   }
@@ -108,11 +121,13 @@ const syncEnrollmentDeviceUser = async ({
     status: 'ACTIVE',
   }).lean();
 
-  if (
+  const isSameSubject =
     existingMapping &&
-    (existingMapping.subjectType === 'EMPLOYEE' ||
-      String(existingMapping.clientProfileId) !== String(clientProfile._id))
-  ) {
+    (existingMapping.subjectType || 'CLIENT') === subjectType &&
+    existingMapping[subjectField] &&
+    String(existingMapping[subjectField]) === String(resolvedSubjectId);
+
+  if (existingMapping && !isSameSubject) {
     const err = new Error(
       `Biometric ID ${cleanBioId} is already mapped to another user on ${device.deviceName}.`
     );
@@ -139,21 +154,27 @@ const syncEnrollmentDeviceUser = async ({
     (u) => String(u.biometricUserId || '').trim() === cleanBioId
   );
 
+  const jobSubjectFields = {
+    subjectType,
+    clientProfileId: subjectType === 'CLIENT' ? resolvedSubjectId : null,
+    employeeId: subjectType === 'EMPLOYEE' ? resolvedSubjectId : null,
+    trainerProfileId: subjectType === 'TRAINER' ? resolvedSubjectId : null,
+    clientName: resolvedSubjectName,
+  };
+
   // 3. If user already exists on the device, verify identity instead of creating a duplicate
   if (discovered) {
-    const alreadyMappedToThisClient =
-      existingMapping && String(existingMapping.clientProfileId) === String(clientProfile._id);
+    const alreadyMappedToThisSubject = isSameSubject;
     const hasDeviceName = Boolean(discovered.name && String(discovered.name).trim());
 
-    if (!alreadyMappedToThisClient && !hasDeviceName) {
+    if (!alreadyMappedToThisSubject && !hasDeviceName) {
       const unverifiedReason = `Device user PIN ${cleanBioId} exists on ${device.deviceName} without a user name. Admin verification is required before marking DEVICE_USER_READY.`;
       const pendingJob = await BiometricDeviceSyncJob.create({
         enrollmentId: enrollment._id,
-        clientProfileId: clientProfile._id,
+        ...jobSubjectFields,
         deviceId: device._id,
         branchId: device.branchId,
         biometricUserId: cleanBioId,
-        clientName: clientProfile.name || '',
         operation: 'VERIFY_DEVICE_USER',
         status: 'PENDING',
         attemptCount: 1,
@@ -184,16 +205,15 @@ const syncEnrollmentDeviceUser = async ({
       return { job: pendingJob, enrollment, idempotentReused: false };
     }
 
-    if (!alreadyMappedToThisClient && hasDeviceName && !namesRoughlyMatch(discovered.name, clientProfile.name)) {
-      const conflictReason = `Existing device user "${discovered.name}" for PIN ${cleanBioId} on ${device.deviceName} does not match ${clientProfile.name}.`;
+    if (!alreadyMappedToThisSubject && hasDeviceName && !namesRoughlyMatch(discovered.name, resolvedSubjectName)) {
+      const conflictReason = `Existing device user "${discovered.name}" for PIN ${cleanBioId} on ${device.deviceName} does not match ${resolvedSubjectName}.`;
       const prevStatus = enrollment.status;
       const failedJob = await BiometricDeviceSyncJob.create({
         enrollmentId: enrollment._id,
-        clientProfileId: clientProfile._id,
+        ...jobSubjectFields,
         deviceId: device._id,
         branchId: device.branchId,
         biometricUserId: cleanBioId,
-        clientName: clientProfile.name || '',
         operation: 'VERIFY_DEVICE_USER',
         status: 'FAILED',
         attemptCount: 1,
@@ -224,11 +244,10 @@ const syncEnrollmentDeviceUser = async ({
 
     const verifiedJob = await BiometricDeviceSyncJob.create({
       enrollmentId: enrollment._id,
-      clientProfileId: clientProfile._id,
+      ...jobSubjectFields,
       deviceId: device._id,
       branchId: device.branchId,
       biometricUserId: cleanBioId,
-      clientName: clientProfile.name || '',
       operation: 'VERIFY_DEVICE_USER',
       status: 'VERIFIED',
       attemptCount: 1,
@@ -252,7 +271,7 @@ const syncEnrollmentDeviceUser = async ({
       fromStatus: prevStatus,
       toStatus: enrollment.status,
       actorUserId: adminUser?._id || null,
-      note: `Biometric ID ${cleanBioId} verified on ${device.deviceName}. Client may now enroll face physically.`,
+      note: `Biometric ID ${cleanBioId} verified on ${device.deviceName}. Subject may now enroll face physically.`,
     });
     await enrollment.save();
 
@@ -262,7 +281,7 @@ const syncEnrollmentDeviceUser = async ({
       category: 'USER_SYNC',
       status: 'SUCCESS',
       action: 'DEVICE_USER_VERIFIED',
-      message: `Verified existing Biometric ID ${cleanBioId} for ${clientProfile.name} on ${device.deviceName}.`,
+      message: `Verified existing Biometric ID ${cleanBioId} for ${resolvedSubjectName} on ${device.deviceName}.`,
       actorUserId: adminUser?._id || null,
     });
 
@@ -280,11 +299,10 @@ const syncEnrollmentDeviceUser = async ({
   if (!job) {
     job = new BiometricDeviceSyncJob({
       enrollmentId: enrollment._id,
-      clientProfileId: clientProfile._id,
+      ...jobSubjectFields,
       deviceId: device._id,
       branchId: device.branchId,
       biometricUserId: cleanBioId,
-      clientName: clientProfile.name || '',
       operation: 'CREATE_DEVICE_USER',
       status: 'PENDING',
       createdBy: adminUser?._id || null,
@@ -326,7 +344,7 @@ const syncEnrollmentDeviceUser = async ({
       category: 'USER_SYNC',
       status: 'WARNING',
       action: 'DEVICE_USER_SYNC_UNSUPPORTED',
-      message: `PIN ${cleanBioId} (${clientProfile.name}): ${REMOTE_UNSUPPORTED_REASON}`,
+      message: `PIN ${cleanBioId} (${resolvedSubjectName}): ${REMOTE_UNSUPPORTED_REASON}`,
       actorUserId: adminUser?._id || null,
     });
 
@@ -342,7 +360,7 @@ const syncEnrollmentDeviceUser = async ({
     const adapterRes = await effectiveAdapter({
       device,
       biometricUserId: cleanBioId,
-      name: clientProfile.name || '',
+      name: resolvedSubjectName,
       privilege: '0',
       syncJob: job,
       adminUser,

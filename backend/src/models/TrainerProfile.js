@@ -128,9 +128,52 @@ const trainerProfileSchema = new mongoose.Schema(
         default: [],
       },
     },
+    // Biometric Information (Admin-controlled only)
+    biometricUserId: {
+      type: String,
+      trim: true,
+      default: '',
+      index: true,
+    },
+    assignedDeviceId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'BiometricDevice',
+      default: null,
+      index: true,
+    },
+    biometricEnrollmentStatus: {
+      type: String,
+      enum: ['NOT_LINKED', 'LINKED', 'PENDING_VERIFICATION', 'VERIFIED', 'ERROR'],
+      default: 'NOT_LINKED',
+      index: true,
+    },
+    biometricError: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    biometricLinkedAt: {
+      type: Date,
+      default: null,
+    },
+    biometricVerifiedAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,
+  }
+);
+
+trainerProfileSchema.index(
+  { assignedDeviceId: 1, biometricUserId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      biometricUserId: { $gt: '' },
+      assignedDeviceId: { $type: 'objectId' },
+    },
   }
 );
 

@@ -21,6 +21,7 @@ import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
 import TrainerAvatar, { resolveMediaUrl } from '../../components/UI/TrainerAvatar.jsx';
 import EmployeeFormModal from '../../components/Admin/EmployeeFormModal.jsx';
 import EmployeeStatusModal from '../../components/Admin/EmployeeStatusModal.jsx';
+import StaffBiometricSection from '../../components/Admin/StaffBiometricSection.jsx';
 import employeeService from '../../services/employeeService.js';
 import biometricService from '../../services/biometricService.js';
 
@@ -353,6 +354,15 @@ export default function EmployeeProfile({ employeeId, onNavigate }) {
           </div>
         </div>
       </div>
+
+      {/* ADMIN-CONTROLLED BIOMETRIC ENROLLMENT */}
+      <StaffBiometricSection
+        subjectType="EMPLOYEE"
+        subjectId={employee._id}
+        branchId={employee.branchId?._id || employee.branchId}
+        devices={devices}
+        onUpdated={loadData}
+      />
 
       {/* RECENT ATTENDANCE HISTORY */}
       <div className="bg-[#181818] border border-[#303030] rounded-2xl overflow-hidden">

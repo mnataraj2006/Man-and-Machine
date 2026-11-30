@@ -8,10 +8,28 @@ const biometricDeviceSyncJobSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    subjectType: {
+      type: String,
+      enum: ['CLIENT', 'EMPLOYEE', 'TRAINER'],
+      default: 'CLIENT',
+      index: true,
+    },
     clientProfileId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'ClientProfile',
-      required: true,
+      default: null,
+      index: true,
+    },
+    employeeId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Employee',
+      default: null,
+      index: true,
+    },
+    trainerProfileId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'TrainerProfile',
+      default: null,
       index: true,
     },
     deviceId: {

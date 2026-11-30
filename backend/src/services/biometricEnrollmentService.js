@@ -2257,6 +2257,457 @@ const getClientBiometricLogs = async (clientId, { branchId = null } = {}) => {
   };
 };
 
+// ==========================================
+// 7. ADMIN-ONLY STAFF (EMPLOYEE / TRAINER) ENROLLMENT
+// ==========================================
+
+const ACTIVE_STAFF_ENROLLMENT_STATUSES = [
+  'DEVICE_USER_SYNCING',
+  'DEVICE_USER_READY',
+  'FACE_ENROLLMENT_PENDING',
+  'REMOTE_ENROLLMENT_PENDING',
+  'AWAITING_PHYSICAL_ENROLLMENT',
+  'DEVICE_ENROLLMENT_IN_PROGRESS',
+];
+
+const assertAdminActor = (adminUser) => {
+  if (!adminUser || String(adminUser.role || '').toUpperCase() !== 'ADMIN') {
+    const err = new Error('Only an authorized administrator can manage staff biometric enrollment.');
+    err.statusCode = 403;
+    throw err;
+  }
+};
+
+const resolveStaffSubject = async (rawSubjectType, subjectId) => {
+  const subjectType = String(rawSubjectType || '').trim().toUpperCase();
+  if (!['EMPLOYEE', 'TRAINER'].includes(subjectType)) {
+    const err = new Error('subjectType must be EMPLOYEE or TRAINER.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!subjectId || !mongoose.Types.ObjectId.isValid(subjectId)) {
+    const err = new Error(`A valid ${subjectType} ID is required.`);
+    err.statusCode = 400;
+    throw err;
+  }
+
+  if (subjectType === 'EMPLOYEE') {
+    const Employee = require('../models/Employee');
+    const emp = await Employee.findById(subjectId);
+    if (!emp) {
+      const err = new Error('Employee not found.');
+      err.statusCode = 404;
+      throw err;
+    }
+    if (emp.employmentStatus !== 'ACTIVE') {
+      const err = new Error('Cannot enroll an inactive employee. Reactivate the employee first.');
+      err.statusCode = 409;
+      throw err;
+    }
+    return {
+      subjectType: 'EMPLOYEE',
+      subjectField: 'employeeId',
+      doc: emp,
+      subjectId: emp._id,
+      userId: null,
+      branchId: emp.branchId,
+      name: emp.fullName,
+      code: emp.employeeId,
+    };
+  }
+
+  const TrainerProfile = require('../models/TrainerProfile');
+  let trainer = await TrainerProfile.findById(subjectId).populate('userId', 'name email status role');
+  if (!trainer) {
+    trainer = await TrainerProfile.findOne({ userId: subjectId }).populate('userId', 'name email status role');
+  }
+  if (!trainer) {
+    const err = new Error('Trainer profile not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (trainer.userId && trainer.userId.status && !['ACTIVE', 'PENDING_ACTIVATION'].includes(trainer.userId.status)) {
+    const err = new Error('Cannot enroll a deactivated or suspended trainer.');
+    err.statusCode = 409;
+    throw err;
+  }
+  return {
+    subjectType: 'TRAINER',
+    subjectField: 'trainerProfileId',
+    doc: trainer,
+    subjectId: trainer._id,
+    userId: trainer.userId?._id || trainer.userId || null,
+    branchId: trainer.branchId,
+    name: trainer.userId?.name || 'Trainer',
+    code: String(trainer._id),
+  };
+};
+
+const assertNoStaffBiometricIdConflict = async ({
+  deviceId,
+  biometricUserId,
+  subjectType,
+  subjectId,
+  excludeEnrollmentId = null,
+}) => {
+  const cleanBioId = String(biometricUserId || '').trim();
+  if (!deviceId || !cleanBioId || !subjectId) return;
+
+  const subjectField = subjectType === 'EMPLOYEE' ? 'employeeId' : 'trainerProfileId';
+  const Employee = require('../models/Employee');
+  const TrainerProfile = require('../models/TrainerProfile');
+
+  const [pinMapping, pinEnrollment, subjectMapping, empConflict, trainerConflict] = await Promise.all([
+    BiometricUserMapping.findOne({ deviceId, biometricUserId: cleanBioId, status: 'ACTIVE' }).lean(),
+    BiometricEnrollment.findOne({
+      assignedDeviceId: deviceId,
+      biometricUserId: cleanBioId,
+      status: { $nin: ['REJECTED', 'REVOKED', 'FAILED', 'CANCELLED'] },
+      ...(excludeEnrollmentId ? { _id: { $ne: excludeEnrollmentId } } : {}),
+    }).lean(),
+    BiometricUserMapping.findOne({
+      deviceId,
+      subjectType,
+      [subjectField]: subjectId,
+      status: 'ACTIVE',
+    }).lean(),
+    Employee.findOne({
+      assignedDeviceId: deviceId,
+      biometricUserId: cleanBioId,
+      employmentStatus: 'ACTIVE',
+      ...(subjectType === 'EMPLOYEE' ? { _id: { $ne: subjectId } } : {}),
+    })
+      .select('employeeId fullName')
+      .lean(),
+    TrainerProfile.findOne({
+      assignedDeviceId: deviceId,
+      biometricUserId: cleanBioId,
+      ...(subjectType === 'TRAINER' ? { _id: { $ne: subjectId } } : {}),
+    })
+      .select('_id')
+      .lean(),
+  ]);
+
+  if (
+    pinMapping &&
+    ((pinMapping.subjectType || 'CLIENT') !== subjectType ||
+      String(pinMapping[subjectField] || '') !== String(subjectId))
+  ) {
+    const err = new Error(`Biometric User ID ${cleanBioId} is already assigned to another person on this device.`);
+    err.statusCode = 409;
+    throw err;
+  }
+
+  if (
+    pinEnrollment &&
+    ((pinEnrollment.subjectType || 'CLIENT') !== subjectType ||
+      String(pinEnrollment[subjectField] || '') !== String(subjectId))
+  ) {
+    const err = new Error(`Biometric User ID ${cleanBioId} is already reserved by another enrollment on this device.`);
+    err.statusCode = 409;
+    throw err;
+  }
+
+  if (empConflict || trainerConflict) {
+    const err = new Error(`Biometric User ID ${cleanBioId} is already assigned to another staff member on this device.`);
+    err.statusCode = 409;
+    throw err;
+  }
+
+  if (subjectMapping && subjectMapping.biometricUserId !== cleanBioId) {
+    const err = new Error(
+      `This ${subjectType.toLowerCase()} already has active Biometric User ID (${subjectMapping.biometricUserId}) on this device.`
+    );
+    err.statusCode = 409;
+    throw err;
+  }
+};
+
+const startStaffBiometricEnrollment = async (
+  { subjectType, subjectId, deviceId = null, biometricUserId = '', reEnroll = false } = {},
+  adminUser
+) => {
+  assertAdminActor(adminUser);
+  const subject = await resolveStaffSubject(subjectType, subjectId);
+  biometricDeviceService.assertAdminBranchAccess(adminUser, subject.branchId);
+
+  let device = null;
+  if (deviceId && mongoose.Types.ObjectId.isValid(deviceId)) {
+    device = await BiometricDevice.findById(deviceId);
+    if (!device || !device.isActive || device.status === 'DISABLED') {
+      const err = new Error('Selected biometric device is not found or is disabled.');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (String(device.branchId) !== String(subject.branchId)) {
+      const err = new Error(`Branch mismatch: ${subject.subjectType.toLowerCase()} belongs to a different branch than the selected device.`);
+      err.statusCode = 409;
+      throw err;
+    }
+  } else {
+    const branchDevices = await BiometricDevice.find({
+      branchId: subject.branchId,
+      isActive: true,
+      status: { $ne: 'DISABLED' },
+    }).sort({ supportsRemoteEnrollment: -1, status: -1, createdAt: 1 });
+    device =
+      branchDevices.find((d) => d.supportsRemoteEnrollment && d.status === 'ONLINE') ||
+      branchDevices.find((d) => d.supportsRemoteEnrollment) ||
+      branchDevices[0] ||
+      null;
+  }
+
+  if (!device) {
+    const err = new Error('No active biometric device is configured for this branch.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  let enrollment = await BiometricEnrollment.findOne({
+    [subject.subjectField]: subject.subjectId,
+    branchId: subject.branchId,
+  });
+
+  // Prevent duplicate active enrollment sessions
+  if (enrollment && ACTIVE_STAFF_ENROLLMENT_STATUSES.includes(enrollment.status)) {
+    return {
+      initiated: false,
+      idempotentReused: true,
+      reason: 'ENROLLMENT_ALREADY_ACTIVE',
+      enrollment,
+      device,
+    };
+  }
+
+  if (enrollment && enrollment.status === 'ENROLLED' && !reEnroll) {
+    return {
+      initiated: false,
+      idempotentReused: true,
+      reason: 'ALREADY_ENROLLED',
+      enrollment,
+      device,
+    };
+  }
+
+  const isReEnrollment = Boolean(reEnroll && enrollment && enrollment.status === 'ENROLLED');
+  const requestedPin = String(biometricUserId || '').trim();
+  const prevStatus = enrollment?.status || 'NOT_STARTED';
+  const candidateBioId =
+    requestedPin ||
+    enrollment?.biometricUserId ||
+    subject.doc.biometricUserId ||
+    (await allocateUniqueBiometricPin(device._id));
+
+  await assertNoStaffBiometricIdConflict({
+    deviceId: device._id,
+    biometricUserId: candidateBioId,
+    subjectType: subject.subjectType,
+    subjectId: subject.subjectId,
+    excludeEnrollmentId: enrollment?._id || null,
+  });
+
+  const now = new Date();
+  if (!enrollment) {
+    enrollment = new BiometricEnrollment({
+      subjectType: subject.subjectType,
+      [subject.subjectField]: subject.subjectId,
+      userId: subject.userId,
+      branchId: subject.branchId,
+      enrollmentMethod: 'MANUAL_PHYSICAL',
+      enrollmentRequestedAt: now,
+    });
+  }
+
+  enrollment.subjectType = subject.subjectType;
+  enrollment[subject.subjectField] = subject.subjectId;
+  enrollment.userId = subject.userId;
+  enrollment.assignedDeviceId = device._id;
+  enrollment.branchId = subject.branchId;
+  enrollment.biometricUserId = candidateBioId;
+  enrollment.adminApprovalStatus = 'APPROVED';
+  enrollment.identityVerificationStatus = 'VERIFIED';
+  enrollment.approvedAt = enrollment.approvedAt || now;
+  enrollment.approvedBy = adminUser._id;
+  enrollment.deviceEnrollmentStatus = 'AWAITING_PHYSICAL';
+  if (!isReEnrollment) {
+    enrollment.faceEnrollmentStatus = 'PENDING';
+  }
+  enrollment.status = 'DEVICE_USER_SYNCING';
+  enrollment.failureReason = '';
+  enrollment.history.push({
+    action: isReEnrollment ? 'BIOMETRIC_REENROLLMENT_STARTED' : 'BIOMETRIC_ENROLLMENT_STARTED',
+    fromStatus: prevStatus,
+    toStatus: 'DEVICE_USER_SYNCING',
+    actorUserId: adminUser._id,
+    timestamp: now,
+    note: `Admin started ${isReEnrollment ? 're-enrollment' : 'enrollment'} for ${subject.subjectType} ${subject.name} with PIN ${candidateBioId} on ${device.deviceName}.`,
+  });
+  await enrollment.save();
+
+  // Keep/create active BiometricUserMapping so ADMS punches & OPERLOG resolve cleanly
+  // (For re-enrollment, existing mapping & previous verified timestamps remain intact until verified)
+  await BiometricUserMapping.findOneAndUpdate(
+    { deviceId: device._id, biometricUserId: candidateBioId },
+    {
+      biometricUserId: candidateBioId,
+      subjectType: subject.subjectType,
+      clientProfileId: null,
+      employeeId: subject.subjectType === 'EMPLOYEE' ? subject.subjectId : null,
+      trainerProfileId: subject.subjectType === 'TRAINER' ? subject.subjectId : null,
+      userId: subject.userId,
+      deviceId: device._id,
+      branchId: subject.branchId,
+      status: 'ACTIVE',
+    },
+    { upsert: true, new: true }
+  );
+
+  subject.doc.biometricUserId = candidateBioId;
+  subject.doc.assignedDeviceId = device._id;
+  subject.doc.biometricEnrollmentStatus = 'PENDING_VERIFICATION';
+  subject.doc.biometricError = '';
+  subject.doc.biometricLinkedAt = subject.doc.biometricLinkedAt || now;
+  await subject.doc.save();
+
+  await BiometricDeviceLog.create({
+    deviceId: device._id,
+    branchId: device.branchId,
+    category: 'ADMIN_ACTION',
+    status: 'INFO',
+    action: isReEnrollment ? 'BIOMETRIC_REENROLLMENT_STARTED' : 'BIOMETRIC_ENROLLMENT_STARTED',
+    message: `Admin started ${subject.subjectType} biometric ${isReEnrollment ? 're-enrollment' : 'enrollment'} for ${subject.name} (PIN ${candidateBioId}) on ${device.deviceName}.`,
+    actorUserId: adminUser._id,
+  });
+
+  const biometricDeviceSyncService = require('./biometricDeviceSyncService');
+  const syncRes = await biometricDeviceSyncService.syncEnrollmentDeviceUser({
+    enrollment,
+    device,
+    subject: { _id: subject.subjectId, name: subject.name },
+    adminUser,
+    forceRetry: isReEnrollment,
+  });
+
+  return {
+    initiated: true,
+    idempotentReused: Boolean(syncRes?.idempotentReused),
+    enrollment: syncRes?.enrollment || enrollment,
+    syncJob: syncRes?.job || null,
+    device,
+  };
+};
+
+const cancelStaffBiometricEnrollment = async ({ enrollmentId = null, subjectType = null, subjectId = null } = {}, adminUser) => {
+  assertAdminActor(adminUser);
+
+  let enrollment = null;
+  let subject = null;
+  if (enrollmentId && mongoose.Types.ObjectId.isValid(enrollmentId)) {
+    enrollment = await BiometricEnrollment.findById(enrollmentId);
+  } else if (subjectType && subjectId) {
+    subject = await resolveStaffSubject(subjectType, subjectId);
+    enrollment = await BiometricEnrollment.findOne({
+      [subject.subjectField]: subject.subjectId,
+      branchId: subject.branchId,
+    });
+  }
+
+  if (!enrollment) {
+    const err = new Error('Biometric enrollment session not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  if (!['EMPLOYEE', 'TRAINER'].includes(enrollment.subjectType)) {
+    const err = new Error('Only Employee or Trainer enrollments can be cancelled via this endpoint.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  biometricDeviceService.assertAdminBranchAccess(adminUser, enrollment.branchId);
+
+  if (!subject) {
+    const targetId = enrollment.subjectType === 'EMPLOYEE' ? enrollment.employeeId : enrollment.trainerProfileId;
+    subject = await resolveStaffSubject(enrollment.subjectType, targetId);
+  }
+
+  if (!ACTIVE_STAFF_ENROLLMENT_STATUSES.includes(enrollment.status)) {
+    const err = new Error('No active biometric enrollment session to cancel.');
+    err.statusCode = 409;
+    throw err;
+  }
+
+  const prevStatus = enrollment.status;
+  const now = new Date();
+  const hadPriorVerified = Boolean(subject.doc.biometricVerifiedAt || enrollment.enrolledAt);
+
+  enrollment.status = hadPriorVerified ? 'ENROLLED' : 'CANCELLED';
+  enrollment.failureReason = '';
+  enrollment.history.push({
+    action: 'BIOMETRIC_ENROLLMENT_CANCELLED',
+    fromStatus: prevStatus,
+    toStatus: enrollment.status,
+    actorUserId: adminUser._id,
+    timestamp: now,
+    note: hadPriorVerified
+      ? `Admin cancelled re-enrollment; restored previous verified enrollment for ${subject.name}.`
+      : `Admin cancelled pending biometric enrollment for ${subject.name}.`,
+  });
+  await enrollment.save();
+
+  if (hadPriorVerified) {
+    subject.doc.biometricEnrollmentStatus = 'VERIFIED';
+  } else {
+    subject.doc.biometricEnrollmentStatus = 'NOT_LINKED';
+    subject.doc.biometricUserId = '';
+    subject.doc.assignedDeviceId = null;
+    await BiometricUserMapping.updateMany(
+      { [subject.subjectField]: subject.subjectId, status: 'ACTIVE' },
+      { $set: { status: 'INACTIVE' } }
+    );
+  }
+  await subject.doc.save();
+
+  if (enrollment.assignedDeviceId) {
+    await BiometricDeviceLog.create({
+      deviceId: enrollment.assignedDeviceId,
+      branchId: enrollment.branchId,
+      category: 'ADMIN_ACTION',
+      status: 'INFO',
+      action: 'BIOMETRIC_ENROLLMENT_CANCELLED',
+      message: `Admin cancelled ${subject.subjectType} biometric enrollment for ${subject.name}.`,
+      actorUserId: adminUser._id,
+    });
+  }
+
+  return { enrollment, restoredPrevious: hadPriorVerified };
+};
+
+const getStaffBiometricStatus = async ({ subjectType, subjectId }, actorUser = null) => {
+  const subject = await resolveStaffSubject(subjectType, subjectId);
+  if (actorUser && String(actorUser.role || '').toUpperCase() === 'ADMIN') {
+    biometricDeviceService.assertAdminBranchAccess(actorUser, subject.branchId);
+  }
+
+  const enrollment = await BiometricEnrollment.findOne({
+    [subject.subjectField]: subject.subjectId,
+    branchId: subject.branchId,
+  })
+    .populate('assignedDeviceId', 'deviceName model serialNumber status lastSeenAt')
+    .lean();
+
+  return {
+    subjectType: subject.subjectType,
+    subjectId: subject.subjectId,
+    subjectName: subject.name,
+    biometricUserId: enrollment?.biometricUserId || subject.doc.biometricUserId || '',
+    subjectStatus: subject.doc.biometricEnrollmentStatus || 'NOT_LINKED',
+    enrolledAt: enrollment?.enrolledAt || subject.doc.biometricVerifiedAt || null,
+    failureReason: enrollment?.failureReason || subject.doc.biometricError || '',
+    enrollment: enrollment || null,
+  };
+};
+
 module.exports = {
   getEnrollmentOverview,
   listEnrollments,
@@ -2279,4 +2730,7 @@ module.exports = {
   analyzeMigration,
   getMigrationPreview,
   bulkMapDiscoveredUsers,
+  startStaffBiometricEnrollment,
+  cancelStaffBiometricEnrollment,
+  getStaffBiometricStatus,
 };

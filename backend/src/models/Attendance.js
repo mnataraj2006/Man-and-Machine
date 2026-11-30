@@ -20,9 +20,15 @@ const attendanceSchema = new mongoose.Schema(
       default: null,
       index: true,
     },
+    trainerProfileId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'TrainerProfile',
+      default: null,
+      index: true,
+    },
     subjectType: {
       type: String,
-      enum: ['CLIENT', 'EMPLOYEE', 'UNKNOWN'],
+      enum: ['CLIENT', 'EMPLOYEE', 'TRAINER', 'UNKNOWN'],
       default: 'CLIENT',
       index: true,
     },

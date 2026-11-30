@@ -415,6 +415,64 @@ const verifyHardwareRelay = async (req, res, next) => {
   }
 };
 
+const startStaffEnrollment = async (req, res, next) => {
+  try {
+    if (!req.user || String(req.user.role || '').toUpperCase() !== 'ADMIN') {
+      return res.status(403).json({ success: false, message: 'Admin access required.' });
+    }
+    const { subjectType, subjectId, deviceId, biometricUserId, reEnroll } = req.body || {};
+    const result = await biometricEnrollmentService.startStaffBiometricEnrollment(
+      { subjectType, subjectId, deviceId, biometricUserId, reEnroll: Boolean(reEnroll) },
+      req.user
+    );
+    res.status(result.initiated ? 201 : 200).json({
+      success: true,
+      message: result.idempotentReused
+        ? result.reason === 'ALREADY_ENROLLED'
+          ? 'Subject is already biometrically enrolled.'
+          : 'Biometric enrollment is already in progress.'
+        : 'Biometric enrollment initiated. Complete physical enrollment at the X2008 terminal.',
+      ...result,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const cancelStaffEnrollment = async (req, res, next) => {
+  try {
+    if (!req.user || String(req.user.role || '').toUpperCase() !== 'ADMIN') {
+      return res.status(403).json({ success: false, message: 'Admin access required.' });
+    }
+    const { enrollmentId, subjectType, subjectId } = req.body || {};
+    const result = await biometricEnrollmentService.cancelStaffBiometricEnrollment(
+      { enrollmentId, subjectType, subjectId },
+      req.user
+    );
+    res.status(200).json({
+      success: true,
+      message: result.restoredPrevious
+        ? 'Re-enrollment cancelled. Previous verified biometric enrollment restored.'
+        : 'Biometric enrollment cancelled.',
+      ...result,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getStaffBiometricStatus = async (req, res, next) => {
+  try {
+    const data = await biometricEnrollmentService.getStaffBiometricStatus(
+      { subjectType: req.params.subjectType, subjectId: req.params.subjectId },
+      req.user
+    );
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   getDevices,
   registerDevice,
@@ -443,6 +501,9 @@ module.exports = {
   queueDeviceCommand,
   cancelDeviceCommand,
   retryEnrollmentSync,
+  startStaffEnrollment,
+  cancelStaffEnrollment,
+  getStaffBiometricStatus,
   getDeviceAccessSyncStatus,
   reconcileDeviceAccess,
   verifyHardwareRelay,

@@ -121,6 +121,18 @@ class BiometricService {
     return this.request(ep, { method: 'POST', body: JSON.stringify(payload) });
   }
 
+  startStaffEnrollment(payload) {
+    return this.request('/enrollments/staff/start', { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  cancelStaffEnrollment(payload) {
+    return this.request('/enrollments/staff/cancel', { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  getStaffBiometricStatus(subjectType, subjectId) {
+    return this.request(`/enrollments/staff/${subjectType}/${subjectId}`);
+  }
+
   approveEnrollment(id, payload = {}) {
     return this.request(`/enrollments/${id}/approve`, { method: 'POST', body: JSON.stringify(payload) });
   }

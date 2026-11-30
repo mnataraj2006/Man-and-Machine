@@ -14,10 +14,28 @@ const enrollmentHistorySchema = new mongoose.Schema(
 
 const biometricEnrollmentSchema = new mongoose.Schema(
   {
+    subjectType: {
+      type: String,
+      enum: ['CLIENT', 'EMPLOYEE', 'TRAINER'],
+      default: 'CLIENT',
+      index: true,
+    },
     clientProfileId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'ClientProfile',
-      required: true,
+      default: null,
+      index: true,
+    },
+    employeeId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Employee',
+      default: null,
+      index: true,
+    },
+    trainerProfileId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'TrainerProfile',
+      default: null,
       index: true,
     },
     userId: {
@@ -66,6 +84,7 @@ const biometricEnrollmentSchema = new mongoose.Schema(
         'DEVICE_ENROLLMENT_IN_PROGRESS',
         'ENROLLED',
         'FAILED',
+        'CANCELLED',
         'REJECTED',
         'REVOKED',
       ],
@@ -242,7 +261,18 @@ const biometricEnrollmentSchema = new mongoose.Schema(
   }
 );
 
-biometricEnrollmentSchema.index({ clientProfileId: 1, branchId: 1 }, { unique: true });
+biometricEnrollmentSchema.index(
+  { clientProfileId: 1, branchId: 1 },
+  { unique: true, partialFilterExpression: { clientProfileId: { $type: 'objectId' } } }
+);
+biometricEnrollmentSchema.index(
+  { employeeId: 1, branchId: 1 },
+  { unique: true, partialFilterExpression: { employeeId: { $type: 'objectId' } } }
+);
+biometricEnrollmentSchema.index(
+  { trainerProfileId: 1, branchId: 1 },
+  { unique: true, partialFilterExpression: { trainerProfileId: { $type: 'objectId' } } }
+);
 biometricEnrollmentSchema.index({ status: 1, branchId: 1, createdAt: -1 });
 biometricEnrollmentSchema.index({ assignedDeviceId: 1, status: 1, accessSyncStatus: 1 });
 biometricEnrollmentSchema.index({ status: 1, desiredAccessState: 1, accessSyncStatus: 1 });

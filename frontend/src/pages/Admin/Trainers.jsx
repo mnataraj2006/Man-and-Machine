@@ -29,6 +29,7 @@ import adminService from '../../services/adminService.js';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
 import TrainerAvatar from '../../components/UI/TrainerAvatar.jsx';
 import TrainerPhotoField from '../../components/Admin/TrainerPhotoField.jsx';
+import StaffBiometricSection from '../../components/Admin/StaffBiometricSection.jsx';
 
 export default function Trainers() {
   const { branches, selectedBranch } = useAdmin();
@@ -1765,6 +1766,13 @@ export default function Trainers() {
                   <span className="font-mono text-[#F5F5F5]">{selectedTrainerDetails.trainer.phone}</span>
                 </div>
               </div>
+
+              <StaffBiometricSection
+                subjectType="TRAINER"
+                subjectId={selectedTrainerDetails.trainer.trainerProfileId || selectedTrainerDetails.trainer.id}
+                branchId={selectedTrainerDetails.trainer.branch?._id || selectedTrainerDetails.trainer.branch}
+                onUpdated={() => handleOpenDetails(selectedTrainerDetails.trainer.id)}
+              />
 
               <div>
                 <span className="font-label text-[#F03B2E] block mb-2">

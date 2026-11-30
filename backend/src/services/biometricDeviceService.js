@@ -959,14 +959,15 @@ const processAttendanceEvent = async ({
     return { duplicate: true, record: recentBounce };
   }
 
-  // Lookup BiometricUserMapping (supports both Clients and Employees)
+  // Lookup BiometricUserMapping (supports Clients, Employees, and Trainers)
   let mapping = await BiometricUserMapping.findOne({
     deviceId: device._id,
     biometricUserId: cleanBioId,
     status: 'ACTIVE',
   })
     .populate('clientProfileId')
-    .populate('employeeId');
+    .populate('employeeId')
+    .populate({ path: 'trainerProfileId', populate: { path: 'userId', select: 'name email status' } });
 
   // Self-heal if an ENROLLED + GRANTED BiometricEnrollment exists for this device & PIN but mapping was missing
   let fallbackProfile = null;
@@ -1040,6 +1041,34 @@ const processAttendanceEvent = async ({
         );
       }
 
+      if (!isInactive && ['FACE', 'FINGERPRINT'].includes(verificationMethod)) {
+        const staffEnr = await BiometricEnrollment.findOne({
+          subjectType: 'EMPLOYEE',
+          employeeId: employee._id,
+          assignedDeviceId: device._id,
+          status: { $in: ['ENROLLED', 'DEVICE_USER_READY', 'FACE_ENROLLMENT_PENDING', 'AWAITING_PHYSICAL_ENROLLMENT', 'APPROVED'] },
+        });
+        if (staffEnr && staffEnr.status !== 'ENROLLED') {
+          const prevStatus = staffEnr.status;
+          const nowVerify = new Date();
+          staffEnr.status = 'ENROLLED';
+          staffEnr.deviceEnrollmentStatus = 'DEVICE_VERIFIED';
+          if (verificationMethod === 'FACE') staffEnr.faceEnrollmentStatus = 'ENROLLED';
+          if (verificationMethod === 'FINGERPRINT') staffEnr.fingerprintEnrollmentStatus = 'ENROLLED';
+          staffEnr.enrolledAt = staffEnr.enrolledAt || nowVerify;
+          staffEnr.lastVerifiedAt = nowVerify;
+          staffEnr.failureReason = '';
+          staffEnr.history.push({
+            action: 'BIOMETRIC_VERIFIED_BY_PUNCH',
+            fromStatus: prevStatus,
+            toStatus: 'ENROLLED',
+            timestamp: nowVerify,
+            note: `Employee physical ${verificationMethod} verified via ADMS punch on ${device.deviceName}.`,
+          });
+          await staffEnr.save();
+        }
+      }
+
       try {
         const record = await Attendance.create({
           userId: null,
@@ -1074,6 +1103,107 @@ const processAttendanceEvent = async ({
           subjectType: 'EMPLOYEE',
           employeeId: String(employee._id),
           subjectName: employee.fullName,
+          eventType: record.eventType,
+          checkInTime: record.checkInTime,
+          attendanceStatus: record.attendanceStatus,
+          deviceId: String(device._id),
+          deviceName: device.deviceName,
+        });
+        return { duplicate: false, record };
+      } catch (err) {
+        if (err.code === 11000) {
+          const dup = await Attendance.findOne({ deviceId: device._id, rawEventReference: dedupKey }).lean();
+          return { duplicate: true, record: dup };
+        }
+        throw err;
+      }
+    }
+  }
+
+  // Trainer biometric attendance path
+  if (mapping && (mapping.subjectType === 'TRAINER' || mapping.trainerProfileId)) {
+    const trainer = mapping.trainerProfileId;
+    if (!trainer) {
+      await logDeviceEvent({
+        deviceId: device._id,
+        branchId: device.branchId,
+        category: 'ATTENDANCE_SYNC',
+        status: 'WARNING',
+        action: 'UNMAPPED_BIOMETRIC_PUNCH',
+        message: `Biometric ID ${cleanBioId} references a missing trainer record on ${device.deviceName}.`,
+      });
+    } else {
+      const trainerUser = trainer.userId;
+      const isInactive = trainerUser && trainerUser.status !== 'ACTIVE';
+      if (!isInactive && ['LINKED', 'PENDING_VERIFICATION'].includes(trainer.biometricEnrollmentStatus)) {
+        const TrainerProfile = require('../models/TrainerProfile');
+        await TrainerProfile.updateOne(
+          { _id: trainer._id },
+          {
+            $set: {
+              biometricEnrollmentStatus: 'VERIFIED',
+              biometricVerifiedAt: new Date(),
+              biometricError: '',
+            },
+          }
+        );
+      }
+
+      if (!isInactive && ['FACE', 'FINGERPRINT'].includes(verificationMethod)) {
+        const trainerEnr = await BiometricEnrollment.findOne({
+          subjectType: 'TRAINER',
+          trainerProfileId: trainer._id,
+          assignedDeviceId: device._id,
+          status: { $in: ['ENROLLED', 'DEVICE_USER_READY', 'FACE_ENROLLMENT_PENDING', 'AWAITING_PHYSICAL_ENROLLMENT', 'APPROVED'] },
+        });
+        if (trainerEnr && trainerEnr.status !== 'ENROLLED') {
+          const prevStatus = trainerEnr.status;
+          const nowVerify = new Date();
+          trainerEnr.status = 'ENROLLED';
+          trainerEnr.deviceEnrollmentStatus = 'DEVICE_VERIFIED';
+          if (verificationMethod === 'FACE') trainerEnr.faceEnrollmentStatus = 'ENROLLED';
+          if (verificationMethod === 'FINGERPRINT') trainerEnr.fingerprintEnrollmentStatus = 'ENROLLED';
+          trainerEnr.enrolledAt = trainerEnr.enrolledAt || nowVerify;
+          trainerEnr.lastVerifiedAt = nowVerify;
+          trainerEnr.failureReason = '';
+          trainerEnr.history.push({
+            action: 'BIOMETRIC_VERIFIED_BY_PUNCH',
+            fromStatus: prevStatus,
+            toStatus: 'ENROLLED',
+            timestamp: nowVerify,
+            note: `Trainer physical ${verificationMethod} verified via ADMS punch on ${device.deviceName}.`,
+          });
+          await trainerEnr.save();
+        }
+      }
+
+      try {
+        const record = await Attendance.create({
+          userId: trainerUser?._id || trainer.userId || null,
+          clientProfileId: null,
+          employeeId: null,
+          trainerProfileId: trainer._id,
+          subjectType: 'TRAINER',
+          branchId: device.branchId,
+          date: dayStart,
+          checkInTime: eventTime,
+          method: 'BIOMETRIC',
+          biometricUserId: cleanBioId,
+          deviceId: device._id,
+          eventType,
+          verificationMethod,
+          source: 'BIOMETRIC_ADMS',
+          membershipStatusAtEvent: 'N/A',
+          attendanceStatus: isInactive ? 'FLAGGED_SUSPENDED' : 'SUCCESS',
+          rawEventReference: dedupKey,
+        });
+        const { emitAttendanceUpdated } = require('./socketService');
+        emitAttendanceUpdated({
+          attendanceId: String(record._id),
+          branchId: String(record.branchId),
+          subjectType: 'TRAINER',
+          trainerProfileId: String(trainer._id),
+          subjectName: trainerUser?.name || 'Trainer',
           eventType: record.eventType,
           checkInTime: record.checkInTime,
           attendanceStatus: record.attendanceStatus,
@@ -1544,6 +1674,20 @@ const handleAdmsOperLog = async (sn, rawBody, { networkAddress = '' } = {}) => {
         note: `Physical face template confirmed via OPERLOG on ${device.deviceName} (${device.serialNumber}) for PIN ${enr.biometricUserId}.`,
       });
       await enr.save();
+
+      if (enr.subjectType === 'EMPLOYEE' && enr.employeeId) {
+        const Employee = require('../models/Employee');
+        await Employee.updateOne(
+          { _id: enr.employeeId },
+          { $set: { biometricEnrollmentStatus: 'VERIFIED', biometricVerifiedAt: nowFace, biometricError: '' } }
+        );
+      } else if (enr.subjectType === 'TRAINER' && enr.trainerProfileId) {
+        const TrainerProfile = require('../models/TrainerProfile');
+        await TrainerProfile.updateOne(
+          { _id: enr.trainerProfileId },
+          { $set: { biometricEnrollmentStatus: 'VERIFIED', biometricVerifiedAt: nowFace, biometricError: '' } }
+        );
+      }
     }
   }
 
