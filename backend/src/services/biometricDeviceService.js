@@ -2112,10 +2112,11 @@ const CONTROL_CHAR_RE = /[\r\n\t\0]/;
 const STRICT_NUMERIC_PIN_RE = /^[1-9]\d{0,8}$/;
 const APPROVED_ACCESS_CONFIGS = Object.freeze({
   1: { grp: 1, tz: '0000000100000000' },
+  2: { grp: 2, tz: '0000000000000000' },
   0: { grp: 0, tz: '0000000000000000' },
 });
 const STRICT_DATA_UPDATE_USERINFO_PAYLOAD_RE =
-  /^DATA UPDATE USERINFO PIN=[1-9]\d{0,8}\tName=[A-Za-z0-9 ._-]{1,24}\tPrivilege=0\tCard=\tPasswd=\t(?:Grp=1|Grp=1\tTZ=0000000100000000|Grp=0\tTZ=0000000000000000)$/;
+  /^DATA UPDATE USERINFO PIN=[1-9]\d{0,8}\tName=[A-Za-z0-9 ._-]{1,24}\tPrivilege=0\tCard=\tPasswd=\t(?:Grp=1|Grp=1\tTZ=0000000100000000|Grp=(?:0|2)\tTZ=0000000000000000)$/;
 
 const validateNumericPin = (pin) => {
   const raw = String(pin ?? '');
@@ -2158,8 +2159,8 @@ const buildDataUpdateUserInfoPayload = ({ pin, name, grp = 1, tz = null }) => {
   const cleanPin = validateNumericPin(pin);
   const cleanName = sanitizeDeviceUserName(name);
   const numericGrp = Number(grp);
-  if (numericGrp !== 0 && numericGrp !== 1) {
-    const err = new Error('Invalid access group: only Grp=0 or Grp=1 is permitted.');
+  if (![0, 1, 2].includes(numericGrp)) {
+    const err = new Error('Invalid access group: only Grp=0, Grp=1, or Grp=2 is permitted.');
     err.statusCode = 400;
     throw err;
   }
@@ -2176,7 +2177,7 @@ const buildDataUpdateUserInfoPayload = ({ pin, name, grp = 1, tz = null }) => {
     payload = `DATA UPDATE USERINFO PIN=${cleanPin}\tName=${cleanName}\tPrivilege=0\tCard=\tPasswd=\tGrp=${numericGrp}\tTZ=${cleanTz}`;
   } else {
     if (numericGrp !== 1) {
-      const err = new Error('TZ is required when Grp=0.');
+      const err = new Error(`TZ is required when Grp=${numericGrp}.`);
       err.statusCode = 400;
       throw err;
     }

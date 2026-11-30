@@ -13,7 +13,7 @@ const {
 
 const ACCESS_CONFIG = Object.freeze({
   ALLOWED: { grp: 1, tz: '0000000100000000', action: 'RESTORE_ACCESS' },
-  DENIED: { grp: 0, tz: '0000000000000000', action: 'REVOKE_ACCESS' },
+  DENIED: { grp: 2, tz: '0000000000000000', action: 'REVOKE_ACCESS' },
 });
 
 const generateAccessCommandId = () => {
@@ -595,11 +595,11 @@ const handleAccessPermissionAcknowledgement = async ({
     enrollment.accessSyncStatus = 'ACKNOWLEDGED';
     enrollment.accessSyncError = '';
     if (cmd.accessControlAction === 'REVOKE_ACCESS') {
-      enrollment.appliedAccessGroup = 0;
-      enrollment.appliedTimezone = '0000000000000000';
+      enrollment.appliedAccessGroup = ACCESS_CONFIG.DENIED.grp;
+      enrollment.appliedTimezone = ACCESS_CONFIG.DENIED.tz;
     } else if (cmd.accessControlAction === 'RESTORE_ACCESS') {
-      enrollment.appliedAccessGroup = 1;
-      enrollment.appliedTimezone = '0000000100000000';
+      enrollment.appliedAccessGroup = ACCESS_CONFIG.ALLOWED.grp;
+      enrollment.appliedTimezone = ACCESS_CONFIG.ALLOWED.tz;
     }
   } else {
     enrollment.accessSyncStatus = 'FAILED';
