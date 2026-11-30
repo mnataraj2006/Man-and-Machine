@@ -154,6 +154,10 @@ class AdminService {
     return this.request(`/clients/${id}/login-access`, { method: 'POST' });
   }
 
+  async resendClientInvitation(id) {
+    return this.request(`/clients/${id}/resend-invitation`, { method: 'POST' });
+  }
+
   async updateClientStatus(id, status) {
     return this.request(`/clients/${id}/status`, {
       method: 'PUT',

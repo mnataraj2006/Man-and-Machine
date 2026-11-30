@@ -27,7 +27,7 @@ const {
   serializeTrainerPhoto,
 } = require('../services/trainerPhotoService');
 const { generateSecureToken, hashToken, getFrontendBaseUrl } = require('../utils/tokenUtils');
-const { sendTrainerInvitation, sendPasswordResetEmail } = require('../utils/emailService');
+const { sendTrainerInvitation, sendClientInvitation, sendPasswordResetEmail } = require('../utils/emailService');
 const { normalizeIndianPhone } = require('../utils/phone');
 const dashboardCache = require('../utils/dashboardCache');
 const {
@@ -1002,10 +1002,11 @@ const createClient = async (req, res, next) => {
     if (duplicate) return res.status(409).json({ success: false, message: 'A matching client profile already exists. Verify the existing client before registering again.', existingClient: { id: duplicate._id, name: duplicate.name || duplicate.userId?.name, phone: duplicate.phone || duplicate.userId?.phone, email: duplicate.email || duplicate.userId?.email } });
     if (createLoginAccess && !cleanEmail) return res.status(400).json({ success: false, message: 'A valid email is required to create login access and send a secure invitation.' });
     let user = null;
+    let rawActivationToken = null;
     if (createLoginAccess) {
       if (await User.findOne({ email: cleanEmail })) return res.status(409).json({ success: false, message: 'This email is already linked to an account.' });
-      const rawToken = generateSecureToken();
-      user = await User.create({ name: name.trim(), email: cleanEmail, phone: normalizedPhone || '', branchId: targetBranchId, role: 'CLIENT', status: 'PENDING_ACTIVATION', activationTokenHash: hashToken(rawToken), activationTokenExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000), activationSentAt: new Date() });
+      rawActivationToken = generateSecureToken();
+      user = await User.create({ name: name.trim(), email: cleanEmail, phone: normalizedPhone || '', branchId: targetBranchId, role: 'CLIENT', status: 'PENDING_ACTIVATION', activationTokenHash: hashToken(rawActivationToken), activationTokenExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000), activationSentAt: new Date() });
     }
     const parsedAge = age !== undefined && age !== '' && age !== null ? Number(age) : null;
     const profile = await ClientProfile.create({ userId: user?._id || null, name: name.trim(), email: cleanEmail, phone: normalizedPhone || '', branchId: targetBranchId, gender, age: Number.isFinite(parsedAge) ? parsedAge : null, dateOfBirth: dateOfBirth || null, address, emergencyContact, notes, fitnessGoal: fitnessGoal || 'General Fitness', experienceLevel: experienceLevel || 'Beginner', trainerId: trainerId && mongoose.Types.ObjectId.isValid(trainerId) ? trainerId : null, joiningDate: registrationDate ? new Date(registrationDate) : new Date(), registrationSource: 'ADMIN_REGISTERED', accountAccessStatus: user ? 'INVITATION_PENDING' : 'NOT_CREATED' });
@@ -1055,6 +1056,20 @@ const createClient = async (req, res, next) => {
       }
     }
 
+    let invitationEmailResult = null;
+    let activationUrl = null;
+    if (user && rawActivationToken) {
+      activationUrl = `${getFrontendBaseUrl()}/activate-account/${rawActivationToken}`;
+      const branchDoc = targetBranchId ? await Branch.findById(targetBranchId).select('city name').lean() : null;
+      invitationEmailResult = await sendClientInvitation({
+        to: user.email,
+        clientName: user.name,
+        branchName: branchDoc?.city ? `${branchDoc.city} Branch` : 'Man & Machine',
+        activationUrl,
+        expiresInHours: 24,
+      });
+    }
+
     setImmediate(() => {
       const communicationService = require('../services/communicationService');
       communicationService.triggerClientWelcome({ client: profile, branch: { _id: targetBranchId } });
@@ -1062,8 +1077,18 @@ const createClient = async (req, res, next) => {
 
     res.status(201).json({
       success: true,
-      message: user ? 'Client profile created. Account invitation is pending.' : 'Walk-in client profile created without login access.',
+      message: !user
+        ? 'Walk-in client profile created without login access.'
+        : invitationEmailResult?.delivered
+        ? 'Client profile created and activation invitation emailed.'
+        : 'Client profile created (Pending Activation). Email delivery is not configured — share the manual activation link.',
       client: { id: profile._id, profileId: profile._id, clientId: profile.clientId, userId: user?._id || null, name: profile.name, email: profile.email, phone: profile.phone, age: profile.age, gender: profile.gender, address: profile.address, accountAccessStatus: profile.accountAccessStatus },
+      ...(user ? {
+        emailConfigured: invitationEmailResult?.configured ?? false,
+        emailDelivered: invitationEmailResult?.delivered ?? false,
+        emailNotice: invitationEmailResult?.reason || null,
+        manualActivationUrl: invitationEmailResult?.delivered ? undefined : activationUrl,
+      } : {}),
       ...(biometricEnrollment ? { biometricEnrollment } : {}),
       ...(biometricEnrollmentError ? { biometricEnrollmentError } : {}),
     });
@@ -1181,8 +1206,77 @@ const createClientLoginAccess = async (req, res, next) => {
     });
 
     const activationUrl = `${getFrontendBaseUrl()}/activate-account/${rawToken}`;
-    res.status(201).json({ success: true, message: 'Login access created. Share the secure, single-use activation link through an approved channel.', accountAccessStatus: profile.accountAccessStatus, manualActivationUrl: activationUrl });
+    const branchDoc = profile.branchId ? await Branch.findById(profile.branchId).select('city name').lean() : null;
+    const emailResult = await sendClientInvitation({
+      to: profile.email,
+      clientName: profile.name,
+      branchName: branchDoc?.city ? `${branchDoc.city} Branch` : 'Man & Machine',
+      activationUrl,
+      expiresInHours: 24,
+    });
+    res.status(201).json({
+      success: true,
+      message: emailResult.delivered
+        ? 'Login access created and activation invitation emailed.'
+        : 'Login access created. Share the secure, single-use activation link through an approved channel.',
+      accountAccessStatus: profile.accountAccessStatus,
+      emailConfigured: emailResult.configured,
+      emailDelivered: emailResult.delivered,
+      emailNotice: emailResult.reason || null,
+      manualActivationUrl: emailResult.delivered ? undefined : activationUrl,
+    });
   } catch (err) { next(err); }
+};
+
+const resendClientInvitation = async (req, res, next) => {
+  try {
+    const profile = await ClientProfile.findById(req.params.id).populate('branchId', 'name city');
+    if (!profile) return res.status(404).json({ success: false, message: 'Client profile not found.' });
+    if (req.user?.branchId && profile.branchId?._id?.toString() !== req.user.branchId.toString()) {
+      return res.status(403).json({ success: false, message: 'Access denied for this branch client.' });
+    }
+    if (!profile.userId) {
+      return res.status(400).json({ success: false, message: 'Client does not have login access yet. Use Create Login Access instead.' });
+    }
+
+    const user = await User.findById(profile.userId);
+    if (!user) return res.status(404).json({ success: false, message: 'Linked user account not found.' });
+    if (user.status !== 'PENDING_ACTIVATION') {
+      return res.status(400).json({
+        success: false,
+        message: 'This client has already activated their account. Use Reset Password if they need access recovery.',
+      });
+    }
+
+    const rawToken = generateSecureToken(32);
+    user.activationTokenHash = hashToken(rawToken);
+    user.activationTokenExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    user.activationSentAt = new Date();
+    user.activationUsedAt = null;
+    await user.save({ validateBeforeSave: false });
+
+    const activationUrl = `${getFrontendBaseUrl()}/activate-account/${rawToken}`;
+    const emailResult = await sendClientInvitation({
+      to: user.email,
+      clientName: user.name,
+      branchName: profile.branchId?.city ? `${profile.branchId.city} Branch` : 'Man & Machine',
+      activationUrl,
+      expiresInHours: 24,
+    });
+
+    res.status(200).json({
+      success: true,
+      message: emailResult.delivered
+        ? 'A new activation invitation has been emailed. Any previous link is now invalid.'
+        : 'New activation link generated (previous link invalidated). Email delivery is not configured — share the manual activation link.',
+      emailConfigured: emailResult.configured,
+      emailDelivered: emailResult.delivered,
+      emailNotice: emailResult.reason || null,
+      manualActivationUrl: emailResult.delivered ? undefined : activationUrl,
+    });
+  } catch (err) {
+    next(err);
+  }
 };
 
 const updateClientStatus = async (req, res, next) => {
@@ -4183,6 +4277,7 @@ module.exports = {
   getClientDetails,
   createClient,
   createClientLoginAccess,
+  resendClientInvitation,
   updateClient,
   updateClientStatus,
   assignTrainer,

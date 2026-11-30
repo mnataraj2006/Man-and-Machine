@@ -122,8 +122,9 @@ export default function Clients() {
   const [clientInvoices, setClientInvoices] = useState([]);
   const [invoicesLoading, setInvoicesLoading] = useState(false);
 
-  // Create Login Access state
+  // Create Login Access & Resend Invitation state
   const [creatingLoginAccess, setCreatingLoginAccess] = useState(false);
+  const [resendingInvitation, setResendingInvitation] = useState(false);
   const [loginAccessResult, setLoginAccessResult] = useState(null);
 
   // Unified Biometric Access Modal state
@@ -929,6 +930,9 @@ export default function Clients() {
         invoice: generatedInvoice,
         payment: generatedPayment,
         biometricEnrollment: backendBioEnrollment,
+        emailDelivered: res.emailDelivered ?? false,
+        emailNotice: res.emailNotice || null,
+        manualActivationUrl: res.manualActivationUrl || null,
       });
     } catch (err) {
       if (err.status === 409 && err.data?.existingClient) {
@@ -1105,6 +1109,26 @@ export default function Clients() {
       setLoginAccessResult({ success: false, message: err.message || 'Failed to create login access' });
     } finally {
       setCreatingLoginAccess(false);
+    }
+  };
+
+  // ── Resend Invitation handler ──
+  const handleResendClientInvitation = async () => {
+    if (!selectedClientId) return;
+    setResendingInvitation(true);
+    setLoginAccessResult(null);
+    try {
+      const res = await adminService.resendClientInvitation(selectedClientId);
+      setLoginAccessResult({
+        success: true,
+        message: res.message || 'Activation invitation processed.',
+        url: res.manualActivationUrl || null,
+      });
+      showFeedback('success', res.emailDelivered ? 'Activation invitation emailed.' : 'New activation link generated.');
+    } catch (err) {
+      setLoginAccessResult({ success: false, message: err.message || 'Failed to resend invitation' });
+    } finally {
+      setResendingInvitation(false);
     }
   };
 
@@ -2150,6 +2174,18 @@ export default function Clients() {
 
                       {clientDetailData.client.accountAccessStatus !== 'NOT_CREATED' ? (
                         <>
+                          {clientDetailData.client.accountAccessStatus === 'INVITATION_PENDING' && (
+                            <button
+                              type="button"
+                              onClick={handleResendClientInvitation}
+                              disabled={resendingInvitation}
+                              className="min-h-[40px] flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-xs font-semibold text-amber-300 border border-amber-500/35 cursor-pointer disabled:opacity-50"
+                            >
+                              <Mail className="w-3.5 h-3.5" />
+                              <span>{resendingInvitation ? 'Sending...' : 'Resend Invitation'}</span>
+                            </button>
+                          )}
+
                           <button
                             type="button"
                             onClick={() => handleOpenPasswordModal(clientDetailData.client)}
@@ -2985,6 +3021,20 @@ export default function Clients() {
                     Branch: {newlyCreatedClient.branch?.city || 'Selected Branch'} •{' '}
                     Access: {newlyCreatedClient.accountAccessStatus === 'NOT_CREATED' ? 'Walk-in (No Login)' : 'Invitation Pending'}
                   </p>
+                  {newlyCreatedClient.accountAccessStatus === 'INVITATION_PENDING' && (
+                    <div className="pt-2 border-t border-emerald-500/20 text-xs space-y-1">
+                      <p className={newlyCreatedClient.emailDelivered ? 'text-emerald-300' : 'text-amber-300'}>
+                        {newlyCreatedClient.emailDelivered
+                          ? 'Activation invitation emailed to client.'
+                          : newlyCreatedClient.emailNotice || 'Email delivery not configured — share this activation link manually:'}
+                      </p>
+                      {newlyCreatedClient.manualActivationUrl && (
+                        <p className="font-mono break-all text-[11px] bg-[#111111] p-2 rounded border border-[#303030] text-[#F5F5F5]">
+                          {newlyCreatedClient.manualActivationUrl}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {newlyCreatedClient.membership ? (
