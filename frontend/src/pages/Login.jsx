@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Eye, EyeOff, ArrowRight, Lock, Mail, AlertCircle, CheckCircle2, Dumbbell } from 'lucide-react';
+import { Eye, EyeOff, ArrowLeft, ArrowRight, Lock, Mail, AlertCircle, CheckCircle2, Dumbbell } from 'lucide-react';
 import authService from '../services/auth.js';
 import { DEFAULT_SAAS_BRAND } from '../config/branding.js';
 
