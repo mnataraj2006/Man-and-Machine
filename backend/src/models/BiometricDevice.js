@@ -18,6 +18,12 @@ const biometricDeviceSchema = new mongoose.Schema(
       required: [true, 'Device name is required'],
       trim: true,
     },
+    devicePurpose: {
+      type: String,
+      enum: ['CHECK_IN', 'CHECK_OUT'],
+      default: 'CHECK_IN',
+      index: true,
+    },
     manufacturer: {
       type: String,
       trim: true,
@@ -212,6 +218,10 @@ const biometricDeviceSchema = new mongoose.Schema(
 );
 
 biometricDeviceSchema.index({ branchId: 1, deviceId: 1 }, { unique: true });
+biometricDeviceSchema.index(
+  { branchId: 1, devicePurpose: 1 },
+  { unique: true, partialFilterExpression: { isActive: true } }
+);
 
 const BiometricDevice = mongoose.model('BiometricDevice', biometricDeviceSchema);
 

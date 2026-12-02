@@ -365,55 +365,77 @@ export function AttendanceNotificationProvider({ children, selectedBranch = 'ALL
       {/* In-App Toast Notification Stack (fallback & live visual feedback) */}
       {toasts.length > 0 && (
         <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2.5 w-[calc(100vw-2rem)] max-w-sm pointer-events-none">
-          {toasts.map((toast) => (
-            <div
-              key={toast.toastId}
-              className="pointer-events-auto bg-[#141414] border border-[#EB3E2E]/50 rounded-2xl p-4 shadow-2xl flex items-start gap-3 animate-in fade-in slide-in-from-bottom-3"
-            >
-              <div className="w-9 h-9 rounded-xl bg-[#EB3E2E]/15 border border-[#EB3E2E]/40 flex items-center justify-center text-[#EB3E2E] shrink-0">
-                <Fingerprint className="w-5 h-5" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-[#F5F5F5]">
-                    {toast.title}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setToasts((prev) => prev.filter((t) => t.toastId !== toast.toastId))}
-                    className="text-[#858585] hover:text-white cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
+          {toasts.map((toast) => {
+            const isCheckOut = toast.eventType === 'CHECK_OUT';
+            return (
+              <div
+                key={toast.toastId}
+                className={`pointer-events-auto bg-[#141414] border rounded-2xl p-4 shadow-2xl flex items-start gap-3 animate-in fade-in slide-in-from-bottom-3 ${
+                  isCheckOut ? 'border-amber-500/60' : 'border-emerald-500/50'
+                }`}
+              >
+                <div
+                  className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
+                    isCheckOut
+                      ? 'bg-amber-500/15 border-amber-500/40 text-amber-400'
+                      : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
+                  }`}
+                >
+                  <Fingerprint className="w-5 h-5" />
                 </div>
-                <p className="text-xs text-[#D4D4D4] mt-1">
-                  <strong>{toast.subjectName || toast.employeeName}</strong>
-                  {(toast.clientCode || toast.employeeCode) && ` (${toast.clientCode || toast.employeeCode})`}
-                </p>
-                {toast.message && toast.subjectType === 'CLIENT' && (
-                  <p className="text-[11px] text-[#B8B8B8] mt-0.5">{toast.message}</p>
-                )}
-                <p className="text-[11px] text-[#858585] mt-0.5">
-                  {toast.branchName ? `${toast.branchName} • ` : ''}
-                  {toast.formattedTime} • {toast.deviceName || 'eSSL X2008'}
-                </p>
-                {(toast.employeeId || toast.clientProfileId) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      markAsRead(toast.id);
-                      navigateToSubject(toast);
-                      setToasts((prev) => prev.filter((t) => t.toastId !== toast.toastId));
-                    }}
-                    className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold uppercase text-[#EB3E2E] hover:underline cursor-pointer"
-                  >
-                    <span>View Attendance</span>
-                    <ArrowRight className="w-3 h-3" />
-                  </button>
-                )}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span
+                        className={`text-[10px] font-mono font-bold uppercase px-1.5 py-0.5 rounded ${
+                          isCheckOut
+                            ? 'bg-amber-500/20 text-amber-300'
+                            : 'bg-emerald-500/20 text-emerald-300'
+                        }`}
+                      >
+                        {isCheckOut ? 'CHECK-OUT' : 'CHECK-IN'}
+                      </span>
+                      <span className="text-xs font-bold uppercase tracking-wider text-[#F5F5F5] truncate">
+                        {toast.title}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setToasts((prev) => prev.filter((t) => t.toastId !== toast.toastId))}
+                      className="text-[#858585] hover:text-white cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <p className="text-xs text-[#D4D4D4] mt-1">
+                    <strong>{toast.subjectName || toast.employeeName}</strong>
+                    {(toast.clientCode || toast.employeeCode) && ` (${toast.clientCode || toast.employeeCode})`}
+                  </p>
+                  {toast.message && toast.subjectType === 'CLIENT' && (
+                    <p className="text-[11px] text-[#B8B8B8] mt-0.5">{toast.message}</p>
+                  )}
+                  <p className="text-[11px] text-[#858585] mt-0.5">
+                    {toast.branchName ? `${toast.branchName} • ` : ''}
+                    {toast.formattedTime} • {toast.deviceName || 'eSSL X2008'}
+                  </p>
+                  {(toast.employeeId || toast.clientProfileId) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        markAsRead(toast.id);
+                        navigateToSubject(toast);
+                        setToasts((prev) => prev.filter((t) => t.toastId !== toast.toastId));
+                      }}
+                      className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold uppercase text-[#EB3E2E] hover:underline cursor-pointer"
+                    >
+                      <span>View Attendance</span>
+                      <ArrowRight className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </AttendanceNotificationContext.Provider>

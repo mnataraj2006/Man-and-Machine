@@ -3524,11 +3524,35 @@ const updateClientMembershipStatus = async (req, res, next) => {
 
 const getAttendanceOverview = async (req, res, next) => {
   try {
-    const { branchId, date, month, year } = req.query;
+    const adminBranch = req.user?.branchId?._id || req.user?.branchId || null;
+    const requestedBranchId = req.query.branchId;
+    if (
+      adminBranch &&
+      requestedBranchId &&
+      requestedBranchId !== 'ALL' &&
+      requestedBranchId !== 'all' &&
+      String(requestedBranchId) !== String(adminBranch)
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: cannot view attendance for another branch.',
+      });
+    }
+
+    const effectiveBranchId = adminBranch ? String(adminBranch) : requestedBranchId;
+    const { date, month, year, memberId, eventType } = req.query;
     const query = {};
 
-    if (branchId && branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(branchId)) {
-      query.branchId = branchId;
+    if (effectiveBranchId && effectiveBranchId !== 'ALL' && mongoose.Types.ObjectId.isValid(effectiveBranchId)) {
+      query.branchId = effectiveBranchId;
+    }
+
+    if (memberId && mongoose.Types.ObjectId.isValid(memberId)) {
+      query.$or = [{ clientProfileId: memberId }, { userId: memberId }, { employeeId: memberId }];
+    }
+
+    if (eventType && ['CHECK_IN', 'CHECK_OUT'].includes(String(eventType).toUpperCase())) {
+      query.eventType = String(eventType).toUpperCase();
     }
 
     const targetDateStr = date
@@ -3539,14 +3563,21 @@ const getAttendanceOverview = async (req, res, next) => {
     query.date = { $gte: startOfDay, $lte: endOfDay };
 
     const { summarizeDailyPunches } = require('../utils/attendanceSummary');
-    const rawRecords = await Attendance.find(query)
-      .sort({ checkInTime: -1 })
-      .populate('userId', 'name phone email')
-      .populate('clientProfileId', 'clientId name phone email')
-      .populate('employeeId', 'employeeId fullName phone email department designation')
-      .populate('deviceId', 'deviceName model serialNumber')
-      .populate('correctionHistory.correctedBy', 'name email')
-      .populate('branchId', 'name city');
+    const biometricDeviceService = require('../services/biometricDeviceService');
+
+    const [rawRecords, devicesOverview] = await Promise.all([
+      Attendance.find(query)
+        .sort({ checkInTime: -1 })
+        .populate('userId', 'name phone email')
+        .populate('clientProfileId', 'clientId name phone email')
+        .populate('employeeId', 'employeeId fullName phone email department designation')
+        .populate('deviceId', 'deviceName model serialNumber devicePurpose')
+        .populate('correctionHistory.correctedBy', 'name email')
+        .populate('branchId', 'name city'),
+      biometricDeviceService.getDevicesOverview({
+        branchId: effectiveBranchId && effectiveBranchId !== 'ALL' ? effectiveBranchId : undefined,
+      }).catch(() => ({ branchAvailability: [] })),
+    ]);
 
     const rawObjs = rawRecords.map((rec) => rec.toObject());
     const dailySummaries = summarizeDailyPunches(rawObjs);
@@ -3572,7 +3603,9 @@ const getAttendanceOverview = async (req, res, next) => {
     const { start: monthStart, end: monthEnd } = financeService.getKolkataMonthRange(selYear, selMonth);
 
     const monthCount = await Attendance.countDocuments({
-      ...(branchId && branchId !== 'ALL' ? { branchId } : {}),
+      ...(effectiveBranchId && effectiveBranchId !== 'ALL' && mongoose.Types.ObjectId.isValid(effectiveBranchId)
+        ? { branchId: effectiveBranchId }
+        : {}),
       date: { $gte: monthStart, $lte: monthEnd },
     });
 
@@ -3583,6 +3616,100 @@ const getAttendanceOverview = async (req, res, next) => {
       records,
       dailySummaries,
       monthTotal: monthCount,
+      branchDeviceAvailability: devicesOverview.branchAvailability || [],
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getAttendanceEvents = async (req, res, next) => {
+  try {
+    const adminBranch = req.user?.branchId?._id || req.user?.branchId || null;
+    const requestedBranchId = req.query.branchId;
+    if (
+      adminBranch &&
+      requestedBranchId &&
+      requestedBranchId !== 'ALL' &&
+      requestedBranchId !== 'all' &&
+      String(requestedBranchId) !== String(adminBranch)
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: cannot view attendance events for another branch.',
+      });
+    }
+
+    const effectiveBranchId = adminBranch ? String(adminBranch) : requestedBranchId;
+    const { date, memberId, eventType } = req.query;
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(200, Math.max(1, parseInt(req.query.limit, 10) || 50));
+
+    const query = {};
+    if (effectiveBranchId && effectiveBranchId !== 'ALL' && mongoose.Types.ObjectId.isValid(effectiveBranchId)) {
+      query.branchId = effectiveBranchId;
+    }
+    if (memberId) {
+      if (!mongoose.Types.ObjectId.isValid(memberId)) {
+        return res.status(400).json({ success: false, message: 'Invalid memberId parameter.' });
+      }
+      query.$or = [{ clientProfileId: memberId }, { userId: memberId }, { employeeId: memberId }];
+    }
+    if (eventType) {
+      const upper = String(eventType).toUpperCase();
+      if (!['CHECK_IN', 'CHECK_OUT'].includes(upper)) {
+        return res.status(400).json({ success: false, message: 'Invalid eventType filter.' });
+      }
+      query.eventType = upper;
+    }
+    if (date) {
+      const targetDateStr = financeService.getKolkataParts(new Date(date)).dateStr;
+      const { start: startOfDay, end: endOfDay } = financeService.getKolkataDayRange(targetDateStr);
+      query.date = { $gte: startOfDay, $lte: endOfDay };
+    }
+
+    const [docs, total] = await Promise.all([
+      Attendance.find(query)
+        .sort({ checkInTime: 1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .select('userId clientProfileId employeeId subjectType branchId deviceId devicePurpose deviceSerialNumber eventType eventTime checkInTime attendanceStatus accessDecision source')
+        .populate('userId', 'name')
+        .populate('clientProfileId', 'clientId name')
+        .populate('employeeId', 'employeeId fullName')
+        .populate('deviceId', 'deviceName serialNumber devicePurpose')
+        .populate('branchId', 'name city')
+        .lean(),
+      Attendance.countDocuments(query),
+    ]);
+
+    const events = docs.map((d) => ({
+      eventId: String(d._id),
+      memberId: String(d.clientProfileId?._id || d.employeeId?._id || d.userId?._id || ''),
+      memberName:
+        d.clientProfileId?.name ||
+        d.employeeId?.fullName ||
+        d.userId?.name ||
+        'Unmapped User',
+      memberCode: d.clientProfileId?.clientId || d.employeeId?.employeeId || '',
+      subjectType: d.subjectType || 'CLIENT',
+      branchId: String(d.branchId?._id || d.branchId || ''),
+      branchName: d.branchId?.city || d.branchId?.name || '',
+      deviceId: d.deviceId?._id ? String(d.deviceId._id) : null,
+      deviceName: d.deviceId?.deviceName || (d.source === 'BIOMETRIC_ADMS' ? 'Biometric Device' : 'Manual'),
+      devicePurpose: d.devicePurpose || d.deviceId?.devicePurpose || 'N/A',
+      eventType: d.eventType || 'CHECK_IN',
+      eventTime: d.eventTime || d.checkInTime,
+      attendanceStatus: d.attendanceStatus,
+      accessDecision: d.accessDecision,
+    }));
+
+    res.status(200).json({
+      success: true,
+      page,
+      limit,
+      total,
+      events,
     });
   } catch (err) {
     next(err);
@@ -4699,6 +4826,7 @@ module.exports = {
   createClientMembership,
   updateClientMembershipStatus,
   getAttendanceOverview,
+  getAttendanceEvents,
   recordAttendance,
   correctAttendanceRecord,
   getExercises,

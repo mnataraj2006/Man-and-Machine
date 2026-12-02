@@ -47,8 +47,11 @@ export default function Attendance() {
 
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [branchFilter, setBranchFilter] = useState(selectedBranch);
+  const [memberSearch, setMemberSearch] = useState('');
+  const [eventTypeFilter, setEventTypeFilter] = useState('ALL');
   const [attendanceRecords, setAttendanceRecords] = useState([]);
   const [dailySummaries, setDailySummaries] = useState([]);
+  const [branchDeviceAvailability, setBranchDeviceAvailability] = useState([]);
   const [monthTotal, setMonthTotal] = useState(0);
 
   // Record Manual Punch Modal
@@ -92,6 +95,7 @@ export default function Attendance() {
       ]);
       setAttendanceRecords(res.records || []);
       setDailySummaries(res.dailySummaries || []);
+      setBranchDeviceAvailability(res.branchDeviceAvailability || []);
       setMonthTotal(res.monthTotal || 0);
       if (clientsRes.clients) setAllClients(clientsRes.clients);
       if (empRes.employees) setAllEmployees(empRes.employees);
@@ -292,6 +296,45 @@ export default function Attendance() {
         </div>
       </div>
 
+      {/* ── BRANCH BIOMETRIC DEVICE AVAILABILITY ── */}
+      {branchDeviceAvailability.length > 0 && (
+        <div className="bg-[#141414] border border-[#2C2C2C] rounded-2xl p-3.5 flex flex-wrap items-center gap-3 text-xs">
+          <span className="text-[10px] font-mono uppercase text-[#9A9A9A] tracking-wider">
+            Biometric Terminals:
+          </span>
+          {branchDeviceAvailability.map((b) => (
+            <div
+              key={b.branchId}
+              className="flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-xl bg-[#1A1A1A] border border-[#2E2E2E]"
+            >
+              <span className="font-bold text-[#F5F5F5]">{b.branchName || 'Branch'}:</span>
+              <span
+                className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
+                  !b.checkIn?.configured
+                    ? 'bg-[#202020] text-[#858585] border-[#333333]'
+                    : b.checkIn.status === 'ONLINE'
+                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+                    : 'bg-red-500/15 text-red-300 border-red-500/35'
+                }`}
+              >
+                CHECK_IN: {b.checkIn?.configured ? (b.checkIn.status === 'ONLINE' ? 'Connected' : b.checkIn.status) : 'Not configured'}
+              </span>
+              <span
+                className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
+                  !b.checkOut?.configured
+                    ? 'bg-[#202020] text-[#858585] border-[#333333]'
+                    : b.checkOut.status === 'ONLINE'
+                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+                    : 'bg-amber-500/15 text-amber-300 border-amber-500/35'
+                }`}
+              >
+                CHECK_OUT: {b.checkOut?.configured ? (b.checkOut.status === 'ONLINE' ? 'Connected' : b.checkOut.status) : 'Not configured'}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* ── FILTER BY DATE & BRANCH ── */}
       <div className="bg-[#111111] border border-[#303030] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
@@ -320,6 +363,27 @@ export default function Attendance() {
               ))}
             </select>
           </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-mono text-[#B8B8B8] uppercase">Event:</span>
+            <select
+              value={eventTypeFilter}
+              onChange={(e) => setEventTypeFilter(e.target.value)}
+              className="px-3 py-1.5 bg-[#111111] border border-[#303030] rounded-xl text-xs text-[#F5F5F5] focus:outline-none cursor-pointer"
+            >
+              <option value="ALL">All Events</option>
+              <option value="CHECK_IN">CHECK_IN</option>
+              <option value="CHECK_OUT">CHECK_OUT</option>
+            </select>
+          </div>
+
+          <input
+            type="text"
+            value={memberSearch}
+            onChange={(e) => setMemberSearch(e.target.value)}
+            placeholder="Filter member / Bio ID..."
+            className="px-3 py-1.5 bg-[#111111] border border-[#303030] rounded-xl text-xs text-[#F5F5F5] placeholder-[#737373] focus:outline-none focus:border-[#EB3E2E]"
+          />
         </div>
 
         <button
@@ -360,7 +424,18 @@ export default function Attendance() {
                   </td>
                 </tr>
               ) : (
-                attendanceRecords.map((a) => (
+                attendanceRecords
+                  .filter((a) => {
+                    if (eventTypeFilter !== 'ALL' && (a.eventType || 'CHECK_IN') !== eventTypeFilter) {
+                      return false;
+                    }
+                    const q = memberSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    const name = (a.userId?.name || a.clientProfileId?.name || a.employeeId?.fullName || '').toLowerCase();
+                    const code = (a.clientProfileId?.clientId || a.employeeId?.employeeId || a.biometricUserId || '').toLowerCase();
+                    return name.includes(q) || code.includes(q);
+                  })
+                  .map((a) => (
                   <tr key={a._id} className="hover:bg-[#202020] transition-colors">
                     <td className="py-3 px-4 font-bold text-[#F5F5F5]">
                       {a.userId?.name || a.clientProfileId?.name || a.employeeId?.fullName || 'Unmapped Biometric User'}

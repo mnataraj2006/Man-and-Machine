@@ -70,10 +70,28 @@ const attendanceSchema = new mongoose.Schema(
       default: null,
       index: true,
     },
+    devicePurpose: {
+      type: String,
+      enum: ['CHECK_IN', 'CHECK_OUT', 'N/A'],
+      default: 'N/A',
+      index: true,
+    },
+    deviceSerialNumber: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: '',
+    },
+    eventTime: {
+      type: Date,
+      default: null,
+      index: true,
+    },
     eventType: {
       type: String,
       enum: ['CHECK_IN', 'CHECK_OUT', 'UNKNOWN'],
       default: 'CHECK_IN',
+      index: true,
     },
     verificationMethod: {
       type: String,
@@ -139,8 +157,11 @@ const attendanceSchema = new mongoose.Schema(
 
 // Compound index to quickly fetch user and branch attendance by date
 attendanceSchema.index({ userId: 1, date: -1 });
+attendanceSchema.index({ clientProfileId: 1, date: -1 });
 attendanceSchema.index({ employeeId: 1, date: -1 });
 attendanceSchema.index({ branchId: 1, date: -1 });
+attendanceSchema.index({ branchId: 1, eventType: 1, checkInTime: -1 });
+attendanceSchema.index({ deviceId: 1, checkInTime: -1 });
 attendanceSchema.index(
   { deviceId: 1, rawEventReference: 1 },
   { unique: true, partialFilterExpression: { rawEventReference: { $type: 'string' } } }

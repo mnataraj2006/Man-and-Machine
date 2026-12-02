@@ -22,8 +22,8 @@ const formatKolkataTime = (dateVal) => {
 const getTitleForEvent = (eventType, subjectType = 'EMPLOYEE', attendanceStatus = 'SUCCESS') => {
   if (subjectType === 'CLIENT') {
     if (String(attendanceStatus || '').startsWith('FLAGGED_')) return 'Client Access Alert';
-    if (eventType === 'CHECK_OUT') return 'Client Check-out';
-    return 'Client Check-in';
+    if (eventType === 'CHECK_OUT') return 'MEMBER CHECKED OUT';
+    return 'MEMBER CHECKED IN';
   }
   if (eventType === 'CHECK_OUT') return 'Employee Check-out';
   if (eventType === 'CHECK_IN') return 'New Employee Check-in';
@@ -169,17 +169,21 @@ const createAndEmitForClientAttendance = async ({ attendance, client, device }) 
 
   const branchName = await resolveBranchName(device?.branchId || attendance.branchId);
   const eventType = attendance.eventType || 'CHECK_IN';
+  const eventTime = attendance.eventTime || attendance.checkInTime || new Date();
+  const formattedTime = formatKolkataTime(eventTime);
   const title = getTitleForEvent(eventType, 'CLIENT', attendance.attendanceStatus);
-  const locationLabel = [branchName, device?.deviceName || device?.model || 'Main Entrance']
+  const locationLabel = [branchName, device?.deviceName || device?.model || (eventType === 'CHECK_OUT' ? 'Exit' : 'Main Entrance')]
     .filter(Boolean)
-    .join(' ');
+    .join(' — ');
   const isFlagged =
     String(attendance.attendanceStatus || '').startsWith('FLAGGED_') ||
     attendance.accessDecision === 'DENIED';
   const denialDetail = attendance.accessDenialReason || attendance.attendanceStatus;
+  const memberIdPart = client.clientId ? ` (${client.clientId})` : '';
+  const eventLabel = eventType === 'CHECK_OUT' ? 'Checked out' : 'Checked in';
   const message = isFlagged
-    ? `${client.name} access denied (${denialDetail}) at ${locationLabel}.`
-    : `${client.name} successfully verified at ${locationLabel}.`;
+    ? `${client.name}${memberIdPart} access denied (${denialDetail}) at ${locationLabel} (${formattedTime}).`
+    : `${client.name}${memberIdPart} — ${eventLabel} at ${formattedTime}${branchName ? ` • ${branchName}` : ''}.`;
 
   const payload = await persistNotification({
     attendance,

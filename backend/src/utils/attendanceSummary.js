@@ -65,12 +65,16 @@ const summarizeDailyPunches = (records = []) => {
     let unknownCount = 0;
     let unmatchedInCount = 0;
     let unmatchedOutCount = 0;
+    let firstCheckIn = null;
+    let lastCheckOut = null;
 
     for (const punch of chronological) {
       const dir = punch.eventType || 'CHECK_IN';
+      const punchTs = punch.eventTime || punch.checkInTime;
 
       if (dir === 'CHECK_IN') {
         entriesCount += 1;
+        if (!firstCheckIn) firstCheckIn = punchTs;
         if (openCheckIn) {
           // Previous CHECK_IN had no matching CHECK_OUT before another CHECK_IN
           unmatchedInCount += 1;
@@ -79,6 +83,7 @@ const summarizeDailyPunches = (records = []) => {
         openCheckIn = punch;
       } else if (dir === 'CHECK_OUT') {
         exitsCount += 1;
+        lastCheckOut = punchTs;
         if (openCheckIn) {
           const inMs = new Date(openCheckIn.checkInTime).getTime();
           const outMs = new Date(punch.checkInTime).getTime();
@@ -116,6 +121,8 @@ const summarizeDailyPunches = (records = []) => {
       entriesCount,
       exitsCount,
       unknownCount,
+      firstCheckIn,
+      lastCheckOut,
       sessions,
       totalWorkedMinutes,
       formattedTotalWorked: formatDuration(totalWorkedMinutes),

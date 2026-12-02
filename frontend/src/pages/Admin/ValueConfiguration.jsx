@@ -253,7 +253,7 @@ export default function ValueConfiguration({ onNavigate }) {
               <SlidersHorizontal className="w-3.5 h-3.5" />
               Settings / Value Configuration
             </span>
-            <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-[#222222] border border-[#353535] text-[#D4D4D4]">
+            <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-[#202020] border border-[#303030] text-[#F5F5F5]">
               <Building2 className="w-3 h-3 text-[#EB3E2E]" />
               {activeScopeLabel}
               {isBranchRestricted ? ' (Locked)' : ''}
@@ -271,16 +271,16 @@ export default function ValueConfiguration({ onNavigate }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="px-3 py-1.5 rounded-xl bg-[#111111] border border-[#2C2C2C] text-[11px] font-mono text-[#B8B8B8]">
+          <div className="px-3 py-1.5 rounded-xl bg-[#111111] border border-[#303030] text-[11px] font-mono text-[#B8B8B8]">
             <span className="text-[#F5F5F5] font-bold">{enabledKpiCount}</span>/{DASHBOARD_WIDGET_DEFINITIONS.length} KPIs
-            <span className="mx-2 text-[#3A3A3A]">|</span>
+            <span className="mx-2 text-[#858585]">|</span>
             <span className="text-[#F5F5F5] font-bold">{enabledReminderCount}</span>/{REMINDER_LIST_DEFINITIONS.length} Lists
           </div>
           {onNavigate && (
             <button
               type="button"
               onClick={() => onNavigate('/admin/dashboard')}
-              className="px-3.5 py-2 rounded-xl bg-[#202020] hover:bg-[#2A2A2A] border border-[#353535] text-xs font-bold uppercase tracking-wider text-[#E5E5E5] cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] cursor-pointer"
             >
               View Dashboard
             </button>
@@ -374,14 +374,14 @@ export default function ValueConfiguration({ onNavigate }) {
                           <button
                             type="button"
                             onClick={() => handleCategoryBulkToggle(cat.id, true)}
-                            className="px-2.5 py-1 rounded-lg bg-[#222222] hover:bg-[#2B2B2B] border border-[#333333] text-[11px] font-bold text-[#E5E5E5] cursor-pointer"
+                            className="px-2.5 py-1 rounded-lg bg-[#202020] hover:bg-[#303030] border border-[#303030] text-[11px] font-bold text-[#F5F5F5] cursor-pointer"
                           >
                             Enable All
                           </button>
                           <button
                             type="button"
                             onClick={() => handleCategoryBulkToggle(cat.id, false)}
-                            className="px-2.5 py-1 rounded-lg bg-[#141414] hover:bg-[#222222] border border-[#2C2C2C] text-[11px] font-bold text-[#9A9A9A] cursor-pointer"
+                            className="px-2.5 py-1 rounded-lg bg-[#111111] hover:bg-[#202020] border border-[#303030] text-[11px] font-bold text-[#B8B8B8] cursor-pointer"
                           >
                             Clear
                           </button>
@@ -397,7 +397,7 @@ export default function ValueConfiguration({ onNavigate }) {
                               className={`flex items-start gap-3 p-3.5 rounded-xl border transition-all cursor-pointer select-none ${
                                 checked
                                   ? 'bg-[#EB3E2E]/10 border-[#EB3E2E]/50 text-[#F5F5F5]'
-                                  : 'bg-[#121212] border-[#2C2C2C] text-[#B8B8B8] hover:border-[#404040]'
+                                  : 'bg-[#111111] border-[#303030] text-[#B8B8B8] hover:border-[#EB3E2E]/40'
                               }`}
                             >
                               <input
@@ -410,7 +410,7 @@ export default function ValueConfiguration({ onNavigate }) {
                                 <div className="text-xs font-bold text-[#F5F5F5] leading-snug">
                                   {item.label}
                                 </div>
-                                <div className="text-[11px] text-[#8A8A8A] mt-0.5 leading-snug">
+                                <div className="text-[11px] text-[#858585] mt-0.5 leading-snug">
                                   {item.description}
                                 </div>
                               </div>
@@ -464,8 +464,8 @@ export default function ValueConfiguration({ onNavigate }) {
                       key={def.key}
                       className={`p-4 rounded-xl border transition-all space-y-3 ${
                         cfg.enabled
-                          ? 'bg-[#141414] border-[#EB3E2E]/45'
-                          : 'bg-[#111111] border-[#2A2A2A]'
+                          ? 'bg-[#EB3E2E]/10 border-[#EB3E2E]/50'
+                          : 'bg-[#111111] border-[#303030]'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-3">
@@ -473,7 +473,7 @@ export default function ValueConfiguration({ onNavigate }) {
                           <h4 className="text-xs sm:text-sm font-bold text-[#F5F5F5]">
                             {def.label}
                           </h4>
-                          <p className="text-[11px] text-[#8A8A8A] mt-0.5">{def.description}</p>
+                          <p className="text-[11px] text-[#858585] mt-0.5">{def.description}</p>
                         </div>
 
                         <button
@@ -484,7 +484,7 @@ export default function ValueConfiguration({ onNavigate }) {
                           className={`px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-wider border shrink-0 cursor-pointer transition-colors ${
                             cfg.enabled
                               ? 'bg-[#EB3E2E] border-[#EB3E2E] text-white'
-                              : 'bg-[#1F1F1F] border-[#353535] text-[#9A9A9A]'
+                              : 'bg-[#202020] border-[#303030] text-[#B8B8B8]'
                           }`}
                         >
                           {cfg.enabled ? 'ON' : 'OFF'}
@@ -493,7 +493,7 @@ export default function ValueConfiguration({ onNavigate }) {
 
                       <div className="grid grid-cols-2 gap-3 pt-1">
                         <div>
-                          <label className="block text-[10px] font-mono uppercase text-[#9A9A9A] mb-1">
+                          <label className="block text-[10px] font-mono uppercase text-[#B8B8B8] mb-1">
                             {def.windowLabel} (0–365)
                           </label>
                           <input
@@ -505,7 +505,7 @@ export default function ValueConfiguration({ onNavigate }) {
                             onChange={(e) =>
                               handleReminderNumberChange(def.key, def.windowField, e.target.value)
                             }
-                            className={`w-full bg-[#0C0C0C] border rounded-lg px-3 py-1.5 text-xs text-[#F5F5F5] focus:outline-none ${
+                            className={`w-full bg-[#181818] border rounded-lg px-3 py-1.5 text-xs text-[#F5F5F5] focus:outline-none ${
                               winErr
                                 ? 'border-red-500 focus:border-red-400'
                                 : 'border-[#303030] focus:border-[#EB3E2E]'
@@ -515,7 +515,7 @@ export default function ValueConfiguration({ onNavigate }) {
                         </div>
 
                         <div>
-                          <label className="block text-[10px] font-mono uppercase text-[#9A9A9A] mb-1">
+                          <label className="block text-[10px] font-mono uppercase text-[#B8B8B8] mb-1">
                             Item Limit (1–100)
                           </label>
                           <input
@@ -527,7 +527,7 @@ export default function ValueConfiguration({ onNavigate }) {
                             onChange={(e) =>
                               handleReminderNumberChange(def.key, 'limit', e.target.value)
                             }
-                            className={`w-full bg-[#0C0C0C] border rounded-lg px-3 py-1.5 text-xs text-[#F5F5F5] focus:outline-none ${
+                            className={`w-full bg-[#181818] border rounded-lg px-3 py-1.5 text-xs text-[#F5F5F5] focus:outline-none ${
                               limitErr
                                 ? 'border-red-500 focus:border-red-400'
                                 : 'border-[#303030] focus:border-[#EB3E2E]'
@@ -549,7 +549,7 @@ export default function ValueConfiguration({ onNavigate }) {
               type="button"
               disabled={saving || resetting}
               onClick={() => setConfirmResetOpen(true)}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#181818] hover:bg-[#222222] border border-[#353535] text-xs font-bold uppercase tracking-wider text-[#D4D4D4] cursor-pointer disabled:opacity-50"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] cursor-pointer disabled:opacity-50"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Reset to Default</span>
@@ -588,7 +588,7 @@ export default function ValueConfiguration({ onNavigate }) {
                 type="button"
                 disabled={resetting}
                 onClick={() => setConfirmResetOpen(false)}
-                className="px-4 py-2 rounded-xl bg-[#202020] hover:bg-[#2B2B2B] border border-[#353535] text-xs font-bold uppercase text-[#D4D4D4] cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase text-[#F5F5F5] cursor-pointer"
               >
                 Cancel
               </button>

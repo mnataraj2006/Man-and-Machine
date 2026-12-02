@@ -102,6 +102,7 @@ export default function BiometricDevices() {
   const [deviceForm, setDeviceForm] = useState({
     branchId: '',
     deviceName: '',
+    devicePurpose: 'CHECK_IN',
     manufacturer: 'eSSL',
     model: 'X2008',
     serialNumber: '',
@@ -335,6 +336,7 @@ export default function BiometricDevices() {
     setDeviceForm({
       branchId: branches[0]?._id || '',
       deviceName: '',
+      devicePurpose: 'CHECK_IN',
       manufacturer: 'eSSL',
       model: 'X2008',
       serialNumber: '',
@@ -359,6 +361,7 @@ export default function BiometricDevices() {
     setDeviceForm({
       branchId: d.branchId?._id || d.branchId || '',
       deviceName: d.deviceName || '',
+      devicePurpose: d.devicePurpose || 'CHECK_IN',
       manufacturer: d.manufacturer || 'eSSL',
       model: d.model || 'X2008',
       serialNumber: d.serialNumber || '',
@@ -422,6 +425,20 @@ export default function BiometricDevices() {
           title: 'Confirm Physical Device Replacement',
           description: `Changing the serial number from ${oldSn} to ${newSn} will mark ${oldSn} as REPLACED, register ${newSn} as a new active device, and migrate compatible PIN mappings while preserving attendance history. Physical face enrollment on the new hardware may still be required.`,
           confirmLabel: 'Replace Device',
+          onConfirm: () => {
+            setConfirmDialog(null);
+            executeSaveDevice();
+          },
+        });
+        return;
+      }
+      const oldPurpose = editingDevice.devicePurpose || 'CHECK_IN';
+      const newPurpose = deviceForm.devicePurpose || 'CHECK_IN';
+      if (oldPurpose !== newPurpose) {
+        setConfirmDialog({
+          title: 'Confirm Device Purpose Change',
+          description: `Change ${editingDevice.deviceName} purpose from ${oldPurpose === 'CHECK_OUT' ? 'Check-out' : 'Check-in'} to ${newPurpose === 'CHECK_OUT' ? 'Check-out' : 'Check-in'}? Existing historical attendance records will remain unchanged, and all future scans from this device will be recorded as ${newPurpose}.`,
+          confirmLabel: 'Change Purpose',
           onConfirm: () => {
             setConfirmDialog(null);
             executeSaveDevice();
@@ -1000,9 +1017,20 @@ export default function BiometricDevices() {
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <span className="text-[10px] font-mono uppercase text-[#F03B2E] font-bold block">
-                          {d.branchId?.city || 'Branch'} • ID #{d.deviceId}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
+                          <span className="text-[10px] font-mono uppercase text-[#F03B2E] font-bold">
+                            {d.branchId?.city || 'Branch'} • ID #{d.deviceId}
+                          </span>
+                          <span
+                            className={`text-[10px] font-mono uppercase font-bold px-2 py-0.5 rounded-full border ${
+                              d.devicePurpose === 'CHECK_OUT'
+                                ? 'bg-amber-500/15 text-amber-300 border-amber-500/35'
+                                : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+                            }`}
+                          >
+                            {d.devicePurpose === 'CHECK_OUT' ? 'CHECK-OUT' : 'CHECK-IN'}
+                          </span>
+                        </div>
                         <h3 className="font-display text-lg font-bold uppercase text-[#F5F5F5]">
                           {d.deviceName}
                         </h3>
@@ -2527,6 +2555,21 @@ export default function BiometricDevices() {
                     ))}
                   </select>
                 </div>
+                <div>
+                  <label className="block text-[10px] font-mono uppercase text-[#B8B8B8] mb-1">Device Purpose *</label>
+                  <select
+                    required
+                    value={deviceForm.devicePurpose}
+                    onChange={(e) => setDeviceForm({ ...deviceForm, devicePurpose: e.target.value })}
+                    className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3 text-[#F5F5F5]"
+                  >
+                    <option value="CHECK_IN">Check-in</option>
+                    <option value="CHECK_OUT">Check-out</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[10px] font-mono uppercase text-[#B8B8B8] mb-1">Device Name *</label>
                   <input

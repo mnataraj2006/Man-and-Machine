@@ -38,9 +38,9 @@ const REMINDER_TONE_CLASSES = {
     badge: 'text-emerald-400',
   },
   neutral: {
-    box: 'bg-[#141414] border-[#303030]',
+    box: 'bg-[#111111] border-[#303030]',
     title: 'text-[#F5F5F5]',
-    itemBorder: 'border-[#2B2B2B]',
+    itemBorder: 'border-[#303030]',
     badge: 'text-[#B8B8B8]',
   },
 };

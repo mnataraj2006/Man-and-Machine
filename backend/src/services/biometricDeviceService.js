@@ -73,6 +73,46 @@ const parseAdmsEventType = (statusVal) => {
   return 'CHECK_IN';
 };
 
+const VALID_DEVICE_PURPOSES = ['CHECK_IN', 'CHECK_OUT'];
+
+const normalizeDevicePurpose = (value, fallback = 'CHECK_IN') => {
+  if (value === undefined || value === null || value === '') return fallback;
+  const clean = String(value).trim().toUpperCase();
+  if (!VALID_DEVICE_PURPOSES.includes(clean)) {
+    const err = new Error('Invalid device purpose. Must be CHECK_IN or CHECK_OUT.');
+    err.statusCode = 400;
+    throw err;
+  }
+  return clean;
+};
+
+const assertUniqueActiveBranchPurpose = async ({
+  branchId,
+  devicePurpose,
+  excludeDeviceId = null,
+  session = null,
+}) => {
+  const filter = {
+    branchId,
+    devicePurpose,
+    isActive: true,
+    status: { $ne: 'REPLACED' },
+  };
+  if (excludeDeviceId) {
+    filter._id = { $ne: excludeDeviceId };
+  }
+  const opts = session ? { session } : {};
+  const conflict = await BiometricDevice.findOne(filter, 'deviceName serialNumber', opts).lean();
+  if (conflict) {
+    const label = devicePurpose === 'CHECK_OUT' ? 'Check-out' : 'Check-in';
+    const err = new Error(
+      `This branch already has an active ${label} device (${conflict.deviceName}, SN: ${conflict.serialNumber}). Disable or replace it before assigning another.`
+    );
+    err.statusCode = 409;
+    throw err;
+  }
+};
+
 const logDeviceEvent = async ({
   deviceId = null,
   branchId = null,
@@ -125,6 +165,7 @@ const registerDevice = async (data, adminUser) => {
   const {
     branchId,
     deviceName,
+    devicePurpose: rawDevicePurpose,
     manufacturer = 'eSSL',
     model = 'X2008',
     serialNumber,
@@ -168,9 +209,17 @@ const registerDevice = async (data, adminUser) => {
     throw err;
   }
 
+  const devicePurpose = normalizeDevicePurpose(rawDevicePurpose, 'CHECK_IN');
+  const activeFlag = Boolean(isActive);
+
+  if (activeFlag) {
+    await assertUniqueActiveBranchPurpose({ branchId, devicePurpose });
+  }
+
   const device = await BiometricDevice.create({
     branchId,
     deviceName: deviceName.trim(),
+    devicePurpose,
     manufacturer: manufacturer.trim(),
     model: model.trim(),
     serialNumber: cleanSN,
@@ -243,6 +292,38 @@ const updateDevice = async (id, data, adminUser) => {
 
   // Scenario A & B: Serial number unchanged -> update network metadata or config on same record
   if (incomingSn === device.serialNumber) {
+    const nextBranchId = data.branchId !== undefined ? data.branchId : device.branchId;
+    const currentPurpose = device.devicePurpose || 'CHECK_IN';
+    const nextPurpose =
+      data.devicePurpose !== undefined
+        ? normalizeDevicePurpose(data.devicePurpose, currentPurpose)
+        : currentPurpose;
+
+    if (nextPurpose !== currentPurpose) {
+      const pendingCommands = await BiometricDeviceCommand.countDocuments({
+        deviceId: device._id,
+        status: { $in: ['PENDING', 'SENT'] },
+      });
+      if (pendingCommands > 0) {
+        const err = new Error(
+          'Cannot change device purpose while commands are pending for this device. Cancel or complete pending commands first.'
+        );
+        err.statusCode = 409;
+        throw err;
+      }
+    }
+
+    if (
+      device.isActive &&
+      (nextPurpose !== currentPurpose || String(nextBranchId) !== String(device.branchId))
+    ) {
+      await assertUniqueActiveBranchPurpose({
+        branchId: nextBranchId,
+        devicePurpose: nextPurpose,
+        excludeDeviceId: device._id,
+      });
+    }
+
     const allowed = [
       'branchId',
       'deviceName',
@@ -270,6 +351,7 @@ const updateDevice = async (id, data, adminUser) => {
         device[field] = data[field];
       }
     }
+    device.devicePurpose = nextPurpose;
     await device.save();
 
     await logDeviceEvent({
@@ -316,6 +398,10 @@ const updateDevice = async (id, data, adminUser) => {
     const newDevicePayload = {
       branchId: targetBranchId,
       deviceName: String(data.deviceName ?? device.deviceName).trim(),
+      devicePurpose:
+        data.devicePurpose !== undefined
+          ? normalizeDevicePurpose(data.devicePurpose, device.devicePurpose || 'CHECK_IN')
+          : (device.devicePurpose || 'CHECK_IN'),
       manufacturer: String(data.manufacturer ?? device.manufacturer ?? 'eSSL').trim(),
       model: String(data.model ?? device.model ?? 'X2008').trim(),
       serialNumber: incomingSn,
@@ -336,7 +422,7 @@ const updateDevice = async (id, data, adminUser) => {
         data.supportsRemoteEnrollment !== undefined
           ? Boolean(data.supportsRemoteEnrollment)
           : Boolean(device.supportsRemoteEnrollment),
-      isActive: true,
+      isActive: false,
       status: 'OFFLINE',
       replacesDeviceId: device._id,
     };
@@ -401,11 +487,17 @@ const updateDevice = async (id, data, adminUser) => {
             errorMessage: `Replaced by ${newDevice.serialNumber} on ${now.toISOString()}`,
           },
         },
-        { ...opts, new: true }
+        { ...opts, returnDocument: 'after' }
+      );
+
+      const activatedNewDevice = await BiometricDevice.findByIdAndUpdate(
+        newDevice._id,
+        { $set: { isActive: true } },
+        { ...opts, returnDocument: 'after' }
       );
 
       return {
-        newDevice,
+        newDevice: activatedNewDevice || newDevice,
         previousDevice: oldDeviceUpdated,
         migrationSummary: {
           totalSourceMappings: activeMappings.length,
@@ -472,6 +564,14 @@ const toggleDeviceStatus = async (id, enable, adminUser) => {
     throw err;
   }
   assertAdminBranchAccess(adminUser, device.branchId);
+
+  if (enable) {
+    await assertUniqueActiveBranchPurpose({
+      branchId: device.branchId,
+      devicePurpose: device.devicePurpose || 'CHECK_IN',
+      excludeDeviceId: device._id,
+    });
+  }
 
   device.isActive = Boolean(enable);
   device.status = enable ? computeEffectiveStatus({ ...device.toObject(), isActive: true, status: 'OFFLINE' }) : 'DISABLED';
@@ -937,20 +1037,28 @@ const processAttendanceEvent = async ({
     throw err;
   }
 
+  // Authoritative event type comes from the registered device's configured purpose
+  const authoritativeEventType =
+    device.devicePurpose === 'CHECK_OUT'
+      ? 'CHECK_OUT'
+      : device.devicePurpose === 'CHECK_IN'
+      ? 'CHECK_IN'
+      : eventType;
+
   const dedupKey = rawEventReference || `${device._id}:${cleanBioId}:${eventTime.toISOString()}`;
 
-  // Idempotency check (exact timestamp)
+  // Idempotency check (exact timestamp / rawEventReference)
   const existing = await Attendance.findOne({ deviceId: device._id, rawEventReference: dedupKey }).lean();
   if (existing) {
     return { duplicate: true, record: existing };
   }
 
-  // Camera/sensor bounce deduplication: ignore repeat punches of the same eventType within 30 seconds
+  // Camera/sensor bounce deduplication: ignore repeat punches of the same eventType on the same device within 30 seconds
   const bounceWindowMs = 30 * 1000;
   const recentBounce = await Attendance.findOne({
     deviceId: device._id,
     biometricUserId: cleanBioId,
-    eventType,
+    eventType: authoritativeEventType,
     checkInTime: {
       $gte: new Date(eventTime.getTime() - bounceWindowMs),
       $lte: new Date(eventTime.getTime() + bounceWindowMs),
@@ -960,7 +1068,7 @@ const processAttendanceEvent = async ({
     return { duplicate: true, record: recentBounce };
   }
 
-  // Lookup BiometricUserMapping (supports Clients, Employees, and Trainers)
+  // Lookup BiometricUserMapping (device-specific first, then branch-level fallback for Check-in/Check-out pair)
   let mapping = await BiometricUserMapping.findOne({
     deviceId: device._id,
     biometricUserId: cleanBioId,
@@ -969,6 +1077,17 @@ const processAttendanceEvent = async ({
     .populate('clientProfileId')
     .populate('employeeId')
     .populate({ path: 'trainerProfileId', populate: { path: 'userId', select: 'name email status' } });
+
+  if (!mapping && device.branchId) {
+    mapping = await BiometricUserMapping.findOne({
+      branchId: device.branchId,
+      biometricUserId: cleanBioId,
+      status: 'ACTIVE',
+    })
+      .populate('clientProfileId')
+      .populate('employeeId')
+      .populate({ path: 'trainerProfileId', populate: { path: 'userId', select: 'name email status' } });
+  }
 
   // Self-heal if an ENROLLED + GRANTED BiometricEnrollment exists for this device & PIN but mapping was missing
   let fallbackProfile = null;
@@ -1079,10 +1198,13 @@ const processAttendanceEvent = async ({
           branchId: device.branchId,
           date: dayStart,
           checkInTime: eventTime,
+          eventTime,
           method: 'BIOMETRIC',
           biometricUserId: cleanBioId,
           deviceId: device._id,
-          eventType,
+          devicePurpose: device.devicePurpose || 'CHECK_IN',
+          deviceSerialNumber: device.serialNumber || '',
+          eventType: authoritativeEventType,
           verificationMethod,
           source: 'BIOMETRIC_ADMS',
           membershipStatusAtEvent: 'N/A',
@@ -1188,10 +1310,13 @@ const processAttendanceEvent = async ({
           branchId: device.branchId,
           date: dayStart,
           checkInTime: eventTime,
+          eventTime,
           method: 'BIOMETRIC',
           biometricUserId: cleanBioId,
           deviceId: device._id,
-          eventType,
+          devicePurpose: device.devicePurpose || 'CHECK_IN',
+          deviceSerialNumber: device.serialNumber || '',
+          eventType: authoritativeEventType,
           verificationMethod,
           source: 'BIOMETRIC_ADMS',
           membershipStatusAtEvent: 'N/A',
@@ -1264,17 +1389,36 @@ const processAttendanceEvent = async ({
       status: 'WARNING',
       action: 'UNMAPPED_BIOMETRIC_PUNCH',
       message: `Unmapped biometric punch received for Biometric ID ${cleanBioId} on ${device.deviceName} (${device.serialNumber}).`,
-      metadata: { biometricUserId: cleanBioId, eventTime, verificationMethod, eventType },
+      metadata: {
+        biometricUserId: cleanBioId,
+        eventTime,
+        verificationMethod,
+        eventType: authoritativeEventType,
+      },
     });
   }
 
-  const eligibility = await validateMembershipForProfile(profile, { branchId: device.branchId });
-  const { membershipStatus, attendanceStatus, accessDecision, reason: accessReason } = eligibility;
+  const isCheckOut = authoritativeEventType === 'CHECK_OUT';
   const faceAuthStatus = verificationMethod === 'FACE' ? 'SUCCESS' : 'N/A';
 
-  if (profile && !eligibility.eligible) {
-    const { syncBiometricAccessForClient } = require('./membershipEligibilityService');
-    syncBiometricAccessForClient(profile).catch(() => {});
+  let membershipStatus = 'N/A';
+  let attendanceStatus = 'SUCCESS';
+  let accessDecision = 'N/A';
+  let accessReason = '';
+
+  // Membership eligibility & access-control grant/revoke apply ONLY to CHECK_IN devices.
+  // CHECK_OUT devices record exit independently without triggering entry/door-unlock workflows.
+  if (!isCheckOut) {
+    const eligibility = await validateMembershipForProfile(profile, { branchId: device.branchId });
+    membershipStatus = eligibility.membershipStatus;
+    attendanceStatus = eligibility.attendanceStatus;
+    accessDecision = eligibility.accessDecision;
+    accessReason = eligibility.reason;
+
+    if (profile && !eligibility.eligible) {
+      const { syncBiometricAccessForClient } = require('./membershipEligibilityService');
+      syncBiometricAccessForClient(profile).catch(() => {});
+    }
   }
 
   try {
@@ -1286,17 +1430,20 @@ const processAttendanceEvent = async ({
       branchId: device.branchId,
       date: dayStart,
       checkInTime: eventTime,
+      eventTime,
       method: 'BIOMETRIC',
       biometricUserId: cleanBioId,
       deviceId: device._id,
-      eventType,
+      devicePurpose: device.devicePurpose || 'CHECK_IN',
+      deviceSerialNumber: device.serialNumber || '',
+      eventType: authoritativeEventType,
       verificationMethod,
       source: 'BIOMETRIC_ADMS',
       membershipStatusAtEvent: membershipStatus,
       attendanceStatus,
       faceAuthStatus,
-      accessDecision: profile ? accessDecision : 'DENIED',
-      accessDenialReason: profile ? (accessDecision === 'DENIED' ? accessReason : '') : 'UNMAPPED_USER',
+      accessDecision: profile ? (isCheckOut ? 'N/A' : accessDecision) : (isCheckOut ? 'N/A' : 'DENIED'),
+      accessDenialReason: profile ? (accessDecision === 'DENIED' ? accessReason : '') : (isCheckOut ? '' : 'UNMAPPED_USER'),
       rawEventReference: dedupKey,
     });
 
@@ -1322,7 +1469,9 @@ const processAttendanceEvent = async ({
       clientCode: profile?.clientId || '',
       subjectName: profile?.name || `Bio ID ${cleanBioId}`,
       eventType: record.eventType,
+      devicePurpose: record.devicePurpose || device.devicePurpose || 'CHECK_IN',
       checkInTime: record.checkInTime,
+      eventTime: record.eventTime || record.checkInTime,
       attendanceStatus: record.attendanceStatus,
       accessDecision: record.accessDecision,
       accessDenialReason: record.accessDenialReason || '',
@@ -1551,12 +1700,15 @@ const handleAdmsAttLog = async (
       continue;
     }
 
+    const authoritativeEventType =
+      device.devicePurpose === 'CHECK_OUT' ? 'CHECK_OUT' : 'CHECK_IN';
+
     const res = await processAttendanceEvent({
       device,
       biometricUserId,
       timestamp: eventTime,
       verificationMethod: parseAdmsVerifyCode(verifyCode),
-      eventType: parseAdmsEventType(statusCode),
+      eventType: authoritativeEventType,
       rawEventReference: `${device._id}:${biometricUserId}:${rawTs}`,
     });
 
@@ -1901,6 +2053,7 @@ const getDevicesOverview = async (query = {}) => {
 
     return {
       ...d,
+      devicePurpose: d.devicePurpose || 'CHECK_IN',
       userCount: computedUserCount,
       faceCount: computedFaceCount,
       fingerprintCount: computedFingerCount,
@@ -1922,6 +2075,29 @@ const getDevicesOverview = async (query = {}) => {
   const bridgeConnected =
     bridgeHeartbeatMs !== null && bridgeHeartbeatMs >= -60000 && bridgeHeartbeatMs <= 180_000;
 
+  const branchAvailabilityMap = {};
+  for (const d of enrichedDevices) {
+    const bId = String(d.branchId?._id || d.branchId || '');
+    if (!bId) continue;
+    if (!branchAvailabilityMap[bId]) {
+      branchAvailabilityMap[bId] = {
+        branchId: bId,
+        branchName: d.branchId?.city || d.branchId?.name || '',
+        checkIn: { configured: false, deviceId: null, deviceName: '', status: 'NOT_CONFIGURED' },
+        checkOut: { configured: false, deviceId: null, deviceName: '', status: 'NOT_CONFIGURED' },
+      };
+    }
+    const slot = d.devicePurpose === 'CHECK_OUT' ? 'checkOut' : 'checkIn';
+    if (d.isActive && d.status !== 'REPLACED') {
+      branchAvailabilityMap[bId][slot] = {
+        configured: true,
+        deviceId: String(d._id),
+        deviceName: d.deviceName,
+        status: d.effectiveStatus,
+      };
+    }
+  }
+
   return {
     summary: {
       totalDevices: devices.length,
@@ -1930,6 +2106,7 @@ const getDevicesOverview = async (query = {}) => {
       syncing,
       attendanceToday: todayBioAttendance.length,
     },
+    branchAvailability: Object.values(branchAvailabilityMap),
     bridge: {
       status: bridgeConnected ? 'BRIDGE_CONNECTED' : 'BRIDGE_DISCONNECTED',
       connected: bridgeConnected,
