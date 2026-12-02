@@ -22,6 +22,12 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
+import ConfiguredKpiGrid from '../../components/Admin/ConfiguredKpiGrid.jsx';
+import ConfiguredRemindersPanel from '../../components/Admin/ConfiguredRemindersPanel.jsx';
+import {
+  DEFAULT_DASHBOARD_VALUES_CLIENT,
+  DEFAULT_REMINDER_LISTS_CLIENT,
+} from '../../config/dashboardWidgetRegistry.js';
 import adminService from '../../services/adminService.js';
 import whatsappService from '../../services/whatsappService.js';
 
@@ -32,6 +38,7 @@ export default function DashboardHome({ onNavigate }) {
   const [loading, setLoading] = useState(true);
   const [range, setRange] = useState('thisMonth');
   const [data, setData] = useState(null);
+  const [configuredSummary, setConfiguredSummary] = useState(null);
   const [error, setError] = useState(null);
   const [whatsappSummary, setWhatsappSummary] = useState(null);
 
@@ -88,11 +95,13 @@ export default function DashboardHome({ onNavigate }) {
     setLoading(true);
     setError(null);
     try {
-      const [res, waRes] = await Promise.all([
+      const [res, summaryRes, waRes] = await Promise.all([
         adminService.getDashboardOverview(selectedBranch, range),
+        adminService.getConfiguredDashboardSummary(selectedBranch).catch(() => null),
         whatsappService.summary().catch(() => ({ summary: null })),
       ]);
       setData(res);
+      setConfiguredSummary(summaryRes);
       setWhatsappSummary(waRes?.summary || null);
     } catch (err) {
       setError(err.message || 'Failed to load dashboard metrics');
@@ -375,68 +384,26 @@ export default function DashboardHome({ onNavigate }) {
         </div>
       </div>
 
-      {/* ── 8 KPI CARDS ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
-        {/* 1. Total Clients */}
-        <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4 sm:p-5 flex flex-col justify-between hover:border-[#EB3E2E]/40 transition-colors">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono uppercase text-[#B8B8B8]">TOTAL CLIENTS</span>
-            <div className="w-8 h-8 rounded-lg bg-[#202020] border border-[#303030] flex items-center justify-center text-[#F5F5F5]">
-              <Users className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="mt-3 flex flex-col">
-            <span
-              className="text-2xl sm:text-3xl font-bold text-[#F5F5F5]"
-              style={{ fontFamily: "'Oswald', sans-serif" }}
-            >
-              {data?.kpis?.totalClients ?? 0}
-            </span>
-            <span className="text-[11px] text-[#B8B8B8] mt-0.5">
-              {data?.kpis?.activeClients !== undefined ? `${data.kpis.activeClients} Active Athletes` : 'Registered Athletes'}
-            </span>
-          </div>
-        </div>
+      {/* ── CONFIGURABLE KPI CARDS ── */}
+      <ConfiguredKpiGrid
+        dashboardValues={configuredSummary?.configuration?.dashboardValues || DEFAULT_DASHBOARD_VALUES_CLIENT}
+        values={
+          configuredSummary?.values || {
+            totalMemberCount: data?.kpis?.totalClients ?? 0,
+            activeMemberCount: data?.kpis?.activeMembers ?? 0,
+            membershipExpiryCount: data?.kpis?.expiredMemberships ?? 0,
+            presentMemberCount: data?.kpis?.todayAttendance ?? 0,
+            monthCollection: data?.kpis?.monthlyRevenue ?? 0,
+            pendingBalance: data?.kpis?.pendingPaymentsTotal ?? 0,
+            activeStaffCount: data?.kpis?.activeTrainers ?? 0,
+          }
+        }
+        onNavigate={onNavigate}
+      />
 
-        {/* 2. Active Members */}
-        <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4 sm:p-5 flex flex-col justify-between hover:border-[#EB3E2E]/40 transition-colors">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono uppercase text-[#B8B8B8]">ACTIVE MEMBERS</span>
-            <div className="w-8 h-8 rounded-lg bg-green-500/10 border border-green-500/20 flex items-center justify-center text-green-400">
-              <CheckCircle2 className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="mt-3 flex flex-col">
-            <span
-              className="text-2xl sm:text-3xl font-bold text-[#F5F5F5]"
-              style={{ fontFamily: "'Oswald', sans-serif" }}
-            >
-              {data?.kpis?.activeMembers ?? 0}
-            </span>
-            <span className="text-[11px] text-green-400/90 mt-0.5">Valid membership pass</span>
-          </div>
-        </div>
-
-        {/* 3. Expired Memberships */}
-        <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4 sm:p-5 flex flex-col justify-between hover:border-[#EB3E2E]/40 transition-colors">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono uppercase text-[#B8B8B8]">EXPIRED MEMBERS</span>
-            <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
-              <AlertTriangle className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="mt-3 flex flex-col">
-            <span
-              className="text-2xl sm:text-3xl font-bold text-[#F5F5F5]"
-              style={{ fontFamily: "'Oswald', sans-serif" }}
-            >
-              {data?.kpis?.expiredMemberships ?? 0}
-            </span>
-            <span className="text-[11px] text-amber-400/90 mt-0.5">Renewal required</span>
-          </div>
-        </div>
-
-        {/* 4. Total Trainers */}
+      {/* ── CORE OPERATIONAL SUMMARY STRIP ── */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+        {/* Total Trainers */}
         <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4 sm:p-5 flex flex-col justify-between hover:border-[#EB3E2E]/40 transition-colors">
           <div className="flex items-center justify-between">
             <span className="text-xs font-mono uppercase text-[#B8B8B8]">TOTAL TRAINERS</span>
@@ -457,74 +424,7 @@ export default function DashboardHome({ onNavigate }) {
           </div>
         </div>
 
-        {/* 5. Today's Attendance */}
-        <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4 sm:p-5 flex flex-col justify-between hover:border-[#EB3E2E]/40 transition-colors">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono uppercase text-[#B8B8B8]">TODAY'S ATTENDANCE</span>
-            <div className="w-8 h-8 rounded-lg bg-[#EB3E2E]/10 border border-[#EB3E2E]/20 flex items-center justify-center text-[#EB3E2E]">
-              <CalendarCheck className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="mt-3 flex flex-col">
-            <span
-              className="text-2xl sm:text-3xl font-bold text-[#F5F5F5]"
-              style={{ fontFamily: "'Oswald', sans-serif" }}
-            >
-              {data?.kpis?.todayAttendance ?? 0}
-            </span>
-            <span className="text-[11px] text-[#B8B8B8] mt-0.5">Check-ins recorded today</span>
-          </div>
-        </div>
-
-        {/* 6. Monthly Revenue */}
-        <div
-          onClick={() => onNavigate && onNavigate('/admin/finance/collections/monthly')}
-          className="bg-[#181818] border border-[#303030] rounded-2xl p-4 sm:p-5 flex flex-col justify-between hover:border-[#EB3E2E]/60 transition-all cursor-pointer"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono uppercase text-[#B8B8B8]">MONTHLY REVENUE</span>
-            <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
-              <TrendingUp className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="mt-3 flex flex-col">
-            <span
-              className="text-2xl sm:text-3xl font-bold text-[#F5F5F5]"
-              style={{ fontFamily: "'Oswald', sans-serif" }}
-            >
-              ₹{(data?.kpis?.monthlyRevenue ?? 0).toLocaleString()}
-            </span>
-            <span className="text-[11px] text-[#B8B8B8] mt-0.5">
-              Prev month: ₹{(data?.kpis?.prevMonthlyRevenue ?? 0).toLocaleString()} &rarr;
-            </span>
-          </div>
-        </div>
-
-        {/* 7. Pending Balance (Invoices) */}
-        <div
-          onClick={() => onNavigate && onNavigate('/admin/finance/summary')}
-          className="bg-[#181818] border border-[#303030] rounded-2xl p-4 sm:p-5 flex flex-col justify-between hover:border-[#EB3E2E]/60 transition-all cursor-pointer"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono uppercase text-[#B8B8B8]">PENDING BALANCE</span>
-            <div className="w-8 h-8 rounded-lg bg-[#EB3E2E]/10 border border-[#EB3E2E]/30 flex items-center justify-center text-[#EB3E2E]">
-              <Clock className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="mt-3 flex flex-col">
-            <span
-              className="text-2xl sm:text-3xl font-bold text-[#F5F5F5]"
-              style={{ fontFamily: "'Oswald', sans-serif" }}
-            >
-              ₹{(data?.kpis?.pendingPaymentsTotal ?? 0).toLocaleString()}
-            </span>
-            <span className="text-[11px] text-[#EB3E2E] mt-0.5">
-              {data?.kpis?.pendingPayments ?? 0} outstanding invoices &rarr;
-            </span>
-          </div>
-        </div>
-
-        {/* 8. Monthly Expenses */}
+        {/* Monthly Expenses */}
         <div
           onClick={() => onNavigate && onNavigate('/admin/finance/expenses')}
           className="bg-[#181818] border border-[#303030] rounded-2xl p-4 sm:p-5 flex flex-col justify-between hover:border-[#EB3E2E]/60 transition-all cursor-pointer"
@@ -779,93 +679,16 @@ export default function DashboardHome({ onNavigate }) {
 
       {/* ── ALERTS & RECENT ACTIVITY DUAL GRID ── */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left: Alerts & Action Reminders (2 cols) */}
-        <div className="lg:col-span-2 bg-[#181818] border border-[#303030] rounded-2xl p-5">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-amber-400" />
-              <h3
-                className="text-sm font-bold uppercase tracking-wider text-[#F5F5F5]"
-                style={{ fontFamily: "'Oswald', sans-serif" }}
-              >
-                Critical Action Alerts &amp; Expirations
-              </h3>
-            </div>
-            <span className="text-xs text-[#B8B8B8] font-mono">Real-time DB Monitor</span>
-          </div>
-
-          <div className="space-y-3">
-            {/* 1. Expiring in 7 Days */}
-            {data?.alerts?.expiringIn7Days?.length > 0 && (
-              <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-col gap-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5" />
-                    {data.alerts.expiringIn7Days.length} Memberships Expiring in &le; 7 Days
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate && onNavigate('/admin/memberships')}
-                    className="text-[11px] font-bold text-amber-300 hover:underline cursor-pointer"
-                  >
-                    View All &rarr;
-                  </button>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-1">
-                  {data.alerts.expiringIn7Days.slice(0, 4).map((m, i) => (
-                    <div key={i} className="text-xs bg-[#111111] p-2 rounded-lg border border-amber-500/20 flex justify-between">
-                      <span className="font-semibold text-[#F5F5F5] truncate">{m.userId?.name || 'Athlete'}</span>
-                      <span className="text-amber-400 font-mono text-[11px]">
-                        {new Date(m.expiryDate).toLocaleDateString()}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* 2. Pending Payments */}
-            {data?.alerts?.pendingPayments?.length > 0 && (
-              <div className="p-3.5 rounded-xl bg-[#EB3E2E]/10 border border-[#EB3E2E]/30 flex flex-col gap-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#EB3E2E] uppercase tracking-wider flex items-center gap-1.5">
-                    <AlertTriangle className="w-3.5 h-3.5" />
-                    {data.alerts.pendingPayments.length} Pending Payments Awaiting Clearance
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate && onNavigate('/admin/payments')}
-                    className="text-[11px] font-bold text-[#EB3E2E] hover:underline cursor-pointer"
-                  >
-                    Resolve &rarr;
-                  </button>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-1">
-                  {data.alerts.pendingPayments.slice(0, 4).map((p, i) => (
-                    <div key={i} className="text-xs bg-[#111111] p-2 rounded-lg border border-[#EB3E2E]/30 flex justify-between">
-                      <span className="font-semibold text-[#F5F5F5] truncate">{p.userId?.name || 'Client'}</span>
-                      <span className="text-[#EB3E2E] font-mono font-bold">₹{p.amount.toLocaleString()}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Zero Alerts Clean State */}
-            {(!data?.alerts?.expiringIn7Days?.length &&
-              !data?.alerts?.pendingPayments?.length) && (
-              <div className="py-8 text-center flex flex-col items-center justify-center gap-2">
-                <CheckCircle2 className="w-8 h-8 text-green-400/80" />
-                <span className="text-xs font-bold uppercase tracking-wider text-[#F5F5F5]">
-                  All Operational Records Current
-                </span>
-                <span className="text-[11px] text-[#B8B8B8]">
-                  No urgent expirations or pending payments require attention right now.
-                </span>
-              </div>
-            )}
-          </div>
-        </div>
+        {/* Left: Configured Reminders & Action Lists (2 cols) */}
+        <ConfiguredRemindersPanel
+          reminderConfig={configuredSummary?.configuration?.reminderLists || DEFAULT_REMINDER_LISTS_CLIENT}
+          reminders={
+            configuredSummary?.reminders || {
+              membershipExpiry7: data?.alerts?.expiringIn7Days || [],
+            }
+          }
+          onNavigate={onNavigate}
+        />
 
         {/* Right: Recent Activity Timeline (1 col) */}
         <div className="bg-[#181818] border border-[#303030] rounded-2xl p-5">

@@ -96,6 +96,7 @@ export default function AdminLayout({ children, currentPath, onNavigate, onLogou
     { label: 'Website Content', path: '/admin/website/content', icon: Globe },
     { label: 'WhatsApp', path: '/admin/settings/whatsapp', icon: MessageCircle },
     { label: 'Communication Settings', path: '/admin/settings/sms', icon: MessageSquare },
+    { label: 'Value Configuration', path: '/admin/settings/value-configuration', icon: SlidersHorizontal },
     { label: 'Settings', path: '/admin/settings', icon: Settings },
   ];
 

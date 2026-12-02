@@ -501,6 +501,45 @@ class AdminService {
     });
   }
 
+  // 13. Value Configuration & Configured Dashboard Summary
+  async getValueConfiguration(branchId = 'ALL') {
+    const query = branchId && branchId !== 'ALL' ? `?branchId=${encodeURIComponent(branchId)}` : '';
+    return this.request(`/settings/value-configuration${query}`);
+  }
+
+  async updateValueConfiguration(payload, branchId = 'ALL') {
+    const query = branchId && branchId !== 'ALL' ? `?branchId=${encodeURIComponent(branchId)}` : '';
+    const res = await this.request(`/settings/value-configuration${query}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    invalidateRequestCachePrefix('admin:/settings/value-configuration');
+    invalidateRequestCachePrefix('admin:/dashboard');
+    return res;
+  }
+
+  async resetValueConfiguration(branchId = 'ALL') {
+    const query = branchId && branchId !== 'ALL' ? `?branchId=${encodeURIComponent(branchId)}` : '';
+    const res = await this.request(`/settings/value-configuration/reset${query}`, {
+      method: 'POST',
+    });
+    invalidateRequestCachePrefix('admin:/settings/value-configuration');
+    invalidateRequestCachePrefix('admin:/dashboard');
+    return res;
+  }
+
+  async getConfiguredDashboardSummary(branchId = 'ALL', widgets = []) {
+    const params = new URLSearchParams();
+    if (branchId && branchId !== 'ALL') {
+      params.set('branchId', branchId);
+    }
+    if (Array.isArray(widgets) && widgets.length > 0) {
+      params.set('widgets', widgets.join(','));
+    }
+    const qs = params.toString();
+    return this.request(`/dashboard/summary${qs ? `?${qs}` : ''}`);
+  }
+
   // CSV Export utility
   exportToCSV(data, filename = 'export.csv') {
     if (!data || !data.length) {

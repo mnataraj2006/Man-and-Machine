@@ -11,12 +11,14 @@ import {
   Database,
   Smartphone,
   Bell,
+  SlidersHorizontal,
+  ArrowRight,
 } from 'lucide-react';
 import adminService from '../../services/adminService.js';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
 import { useAttendanceNotifications } from '../../context/AttendanceNotificationContext.jsx';
 
-export default function Settings() {
+export default function Settings({ onNavigate }) {
   const { branches } = useAdmin();
   const {
     permissionState,
@@ -99,6 +101,29 @@ export default function Settings() {
 
       {/* ── APPEARANCE & THEME SECTION ── */}
       <AppearanceSettings />
+
+      {/* ── VALUE CONFIGURATION LINK CARD ── */}
+      <div className="bg-[#181818] border border-[#303030] rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-[#EB3E2E]/10 border border-[#EB3E2E]/30 flex items-center justify-center text-[#EB3E2E]">
+            <SlidersHorizontal className="w-5 h-5" />
+          </div>
+          <div>
+            <h3 className="text-sm font-bold uppercase text-[#F5F5F5]">Dashboard Value Configuration</h3>
+            <p className="text-xs text-[#B8B8B8]">
+              Control which KPI cards, reminder lists, limits, and date windows appear on the Dashboard per branch.
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => onNavigate && onNavigate('/admin/settings/value-configuration')}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#EB3E2E] hover:bg-[#FF493B] text-white text-xs font-bold uppercase tracking-wider cursor-pointer shrink-0"
+        >
+          <span>Configure Values</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </button>
+      </div>
 
       {/* ── DESKTOP ATTENDANCE NOTIFICATIONS SECTION ── */}
       <div className="bg-[#181818] border border-[#303030] rounded-2xl p-6 space-y-5">

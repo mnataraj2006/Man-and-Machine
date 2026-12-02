@@ -45,6 +45,7 @@ const AdminAttendance = lazy(() => import('./pages/Admin/Attendance.jsx'));
 const AdminPayments = lazy(() => import('./pages/Admin/Payments.jsx'));
 const AdminNotifications = lazy(() => import('./pages/Admin/Notifications.jsx'));
 const AdminSettings = lazy(() => import('./pages/Admin/Settings.jsx'));
+const AdminValueConfiguration = lazy(() => import('./pages/Admin/ValueConfiguration.jsx'));
 const WhatsAppSettings = lazy(() => import('./pages/Admin/WhatsApp.jsx'));
 const AdminSmsSettings = lazy(() => import('./pages/Admin/SmsSettings.jsx'));
 const AdminFinanceSummary = lazy(() => import('./pages/Admin/Finance/FinanceSummary.jsx'));
@@ -113,9 +114,16 @@ export default function App() {
     const role = authService.getRole();
 
     // Protected routes requiring authentication
-    if (path.startsWith('/client') || path.startsWith('/admin') || path.startsWith('/trainer') || path === '/account') {
+    if (path.startsWith('/client') || path.startsWith('/admin') || path.startsWith('/trainer') || path === '/account' || path === '/settings/value-configuration') {
       if (!isAuthed) {
         return '/login';
+      }
+
+      if (path === '/settings/value-configuration') {
+        if (role !== 'ADMIN') {
+          return authService.getDashboardRoute(role);
+        }
+        return '/admin/settings/value-configuration';
       }
 
       // Role authorization enforcement
@@ -291,6 +299,8 @@ export default function App() {
       adminContent = <AdminWebsiteContent onNavigate={navigate} />;
     } else if (currentPath === '/admin/settings') {
       adminContent = <AdminSettings onNavigate={navigate} onLogout={() => navigate('/login')} />;
+    } else if (currentPath === '/admin/settings/value-configuration') {
+      adminContent = <AdminValueConfiguration onNavigate={navigate} />;
     } else if (currentPath === '/admin/settings/sms' || currentPath === '/admin/settings/communications') {
       adminContent = <AdminSmsSettings onNavigate={navigate} />;
     } else if (currentPath === '/admin/settings/whatsapp') {

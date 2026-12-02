@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { protect, authorize } = require('../middleware/authMiddleware');
 const adminController = require('../controllers/adminController');
+const valueConfigController = require('../controllers/valueConfigController');
 const financeRoutes = require('./financeRoutes');
 const websiteAdminRoutes = require('./websiteAdminRoutes');
 const employeeRoutes = require('./employeeRoutes');
@@ -34,6 +35,7 @@ router.delete('/attendance-notifications/clear', employeeController.clearAttenda
 
 // 1. Dashboard & KPIs
 router.get('/dashboard', adminController.getDashboardOverview);
+router.get('/dashboard/summary', valueConfigController.getConfiguredDashboardSummary);
 
 // 2. Branch Management
 router.get('/branches', adminController.getBranches);
@@ -119,5 +121,8 @@ router.post('/enquiries/:id/convert', adminController.convertEnquiryToClient);
 // 12. Settings
 router.get('/settings', adminController.getSettings);
 router.put('/settings/password', adminController.changeAdminPassword);
+router.get('/settings/value-configuration', valueConfigController.getValueConfiguration);
+router.put('/settings/value-configuration', valueConfigController.updateValueConfiguration);
+router.post('/settings/value-configuration/reset', valueConfigController.resetValueConfiguration);
 
 module.exports = router;
