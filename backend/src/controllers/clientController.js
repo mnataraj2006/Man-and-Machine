@@ -20,6 +20,12 @@ const financeService = require('../services/financeService');
 const dashboardCache = require('../utils/dashboardCache');
 const { serializeTrainerPhoto } = require('../services/trainerPhotoService');
 const {
+  getTenantId,
+  getTenantFilter,
+  assertSameTenant,
+  assertBranchBelongsToTenant,
+} = require('../utils/tenantContext');
+const {
   acquireUserPurchaseLock,
   releaseUserPurchaseLock,
   syncClientProfileMembership,
@@ -55,7 +61,7 @@ const getDaysRemaining = (expiryDate) => {
 const getDashboardSummary = async (req, res, next) => {
   try {
     const userId = req.user._id;
-    const cacheKey = `client:dashboard:${userId}`;
+    const cacheKey = `client:dashboard:${getTenantId(req) || 'GLOBAL'}:${userId}`;
     const cachedPayload = dashboardCache.getCached(cacheKey);
     if (cachedPayload) {
       return res.status(200).json(cachedPayload);
@@ -731,11 +737,11 @@ const getAvailableMembershipPlans = async (req, res, next) => {
     const user = await User.findById(req.user._id);
     let branchId = user?.branchId;
     if (!branchId) {
-      const defaultBranch = (await Branch.findOne({ city: 'Kovilpatti' })) || (await Branch.findOne());
+      const defaultBranch = (await Branch.findOne({ ...getTenantFilter(req), isActive: true }));
       branchId = defaultBranch ? defaultBranch._id : null;
     }
 
-    const plans = await MembershipPlan.find({ isActive: true })
+    const plans = await MembershipPlan.find({ ...getTenantFilter(req), isActive: true })
       .sort({ displayOrder: 1, createdAt: -1 })
       .populate('branchPricing.branchId', 'name city code');
 
@@ -860,6 +866,7 @@ const checkoutMembership = async (req, res, next) => {
     if (!plan || !plan.isActive) {
       return res.status(404).json({ success: false, message: 'Selected membership plan is inactive or no longer available.' });
     }
+    assertSameTenant(req, plan.tenantId, 'MembershipPlan');
 
     const branchId = user.branchId;
     let branchConfig = (plan.branchPricing || []).find(
@@ -1029,6 +1036,10 @@ const purchaseMembership = async (req, res, next) => {
 
     const branchId = clientUser.branchId || clientProfile.branchId;
     const plan = await MembershipPlan.findById(planId);
+    if (!plan || !plan.isActive) {
+      return res.status(404).json({ success: false, message: 'Selected membership plan is inactive or no longer available.' });
+    }
+    assertSameTenant(req, plan.tenantId, 'MembershipPlan');
     const pricing = resolveMembershipPlanPricing({ plan, branchId, allowCustomAmount: false });
     const {
       basePrice,
@@ -1445,7 +1456,11 @@ const getAvailableTrainers = async (req, res, next) => {
     const clientUser = await User.findById(req.user._id);
     const clientBranchId = branchId || clientUser?.branchId;
 
-    const query = { role: 'TRAINER', status: 'ACTIVE' };
+    if (branchId && branchId !== 'ALL' && getTenantId(req)) {
+      await assertBranchBelongsToTenant(branchId, req);
+    }
+
+    const query = { ...getTenantFilter(req), role: 'TRAINER', status: 'ACTIVE' };
     if (clientBranchId && clientBranchId !== 'ALL') {
       query.branchId = clientBranchId;
     }

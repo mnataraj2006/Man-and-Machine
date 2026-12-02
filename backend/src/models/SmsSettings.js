@@ -1,3 +1,4 @@
+const tenantPlugin = require('./plugins/tenantPlugin');
 const mongoose = require('mongoose');
 const { MEMBER_NOTIFICATIONS, STAFF_NOTIFICATIONS, defaultToggleMap } = require('../utils/smsCatalog');
 
@@ -6,7 +7,6 @@ const smsSettingsSchema = new mongoose.Schema(
     scopeKey: {
       type: String,
       required: true,
-      unique: true,
       default: 'GLOBAL',
       trim: true,
     },
@@ -109,6 +109,9 @@ const smsSettingsSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+smsSettingsSchema.plugin(tenantPlugin, { compoundDateIndex: true });
+smsSettingsSchema.index({ tenantId: 1, scopeKey: 1 }, { unique: true });
 
 const SmsSettings = mongoose.model('SmsSettings', smsSettingsSchema);
 

@@ -1,4 +1,6 @@
 const authService = require('../services/authService');
+const onboardingService = require('../services/onboardingService');
+const tenantConfigService = require('../services/tenantConfigService');
 
 /**
  * Validate Indian phone numbers: 10 digits starting with 6, 7, 8, or 9
@@ -37,6 +39,7 @@ const register = async (req, res, next) => {
       password,
       confirmPassword,
       branchId,
+      tenantSlug,
       fitnessGoal,
       experienceLevel,
     } = req.body;
@@ -119,6 +122,7 @@ const register = async (req, res, next) => {
       phone,
       password,
       branchId,
+      tenantSlug,
       fitnessGoal,
       experienceLevel,
     });
@@ -141,7 +145,7 @@ const register = async (req, res, next) => {
  */
 const login = async (req, res, next) => {
   try {
-    const { email, password } = req.body;
+    const { email, password, tenantSlug } = req.body;
 
     if (!email || !password) {
       return res.status(400).json({
@@ -150,7 +154,7 @@ const login = async (req, res, next) => {
       });
     }
 
-    const result = await authService.loginUser({ email, password });
+    const result = await authService.loginUser({ email, password, tenantSlug });
 
     return res.status(200).json({
       success: true,
@@ -328,8 +332,106 @@ const resetPassword = async (req, res, next) => {
   }
 };
 
+/**
+ * @route   POST /api/auth/register-gym
+ * @desc    Public SaaS gym organization registration (creates Tenant + ADMIN owner + defaults)
+ * @access  Public
+ */
+const registerGym = async (req, res, next) => {
+  try {
+    const {
+      gymName,
+      ownerName,
+      email,
+      phone,
+      password,
+      confirmPassword,
+      country,
+      state,
+      city,
+      slug,
+    } = req.body || {};
+
+    if (!gymName || String(gymName).trim().length < 2) {
+      return res.status(400).json({ success: false, message: 'Gym / business name is required (min 2 characters).' });
+    }
+    if (!ownerName || String(ownerName).trim().length < 2) {
+      return res.status(400).json({ success: false, message: 'Owner full name is required (min 2 characters).' });
+    }
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!email || !emailRegex.test(String(email).trim())) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid email address.' });
+    }
+    const phoneDigits = String(phone || '').replace(/\D/g, '');
+    if (phoneDigits.length < 7 || phoneDigits.length > 15) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid phone number.' });
+    }
+    if (!password || !isStrongPassword(password)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password must be at least 8 characters and include at least one letter and one number.',
+      });
+    }
+    if (confirmPassword !== undefined && password !== confirmPassword) {
+      return res.status(400).json({ success: false, message: 'Passwords do not match.' });
+    }
+    if (!country || !String(country).trim() || !state || !String(state).trim() || !city || !String(city).trim()) {
+      return res.status(400).json({ success: false, message: 'Country, state, and city are required.' });
+    }
+
+    const result = await onboardingService.registerGymTenant({
+      gymName,
+      ownerName,
+      email,
+      phone,
+      password,
+      country,
+      state,
+      city,
+      slug,
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: 'Gym organization registered successfully.',
+      token: result.token,
+      user: result.user,
+      tenant: result.tenant,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * @route   GET /api/auth/tenant/:slug
+ * @desc    Resolve public gym branding metadata by slug for /login/:slug & /signup/:slug
+ * @access  Public
+ */
+const getTenantBySlug = async (req, res, next) => {
+  try {
+    const tenant = await onboardingService.getPublicTenantBySlug(req.params.slug);
+    return res.status(200).json({ success: true, tenant });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const getTenantAsset = async (req, res, next) => {
+  try {
+    const filePath = await tenantConfigService.resolveTenantAssetPath(req.params.slug, req.params.filename);
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    return res.sendFile(filePath);
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   register,
+  registerGym,
+  getTenantBySlug,
+  getTenantAsset,
   login,
   getMe,
   logout,

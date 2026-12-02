@@ -1,3 +1,4 @@
+const tenantPlugin = require('./plugins/tenantPlugin');
 const mongoose = require('mongoose');
 
 const biometricDeviceCommandSchema = new mongoose.Schema(
@@ -108,6 +109,8 @@ biometricDeviceCommandSchema.index(
     },
   }
 );
+
+biometricDeviceCommandSchema.plugin(tenantPlugin, { compoundDateIndex: true });
 
 const BiometricDeviceCommand = mongoose.model('BiometricDeviceCommand', biometricDeviceCommandSchema);
 

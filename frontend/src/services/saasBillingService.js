@@ -1,0 +1,124 @@
+import authService from './auth.js';
+
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+
+class SaasBillingService {
+  getAuthHeaders() {
+    const token =
+      (authService && typeof authService.getToken === 'function' ? authService.getToken() : null) ||
+      localStorage.getItem('mm_auth_token') ||
+      '';
+    return {
+      'Content-Type': 'application/json',
+      Authorization: token ? `Bearer ${token}` : '',
+    };
+  }
+
+  async request(endpoint, options = {}) {
+    const response = await fetch(`${API_BASE_URL}/billing${endpoint}`, {
+      ...options,
+      headers: { ...this.getAuthHeaders(), ...options.headers },
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      if (response.status === 401) {
+        authService.logout();
+        window.location.href = '/login';
+      }
+      throw new Error(data.message || `Request failed (${response.status})`);
+    }
+    return data;
+  }
+
+  // Tenant Billing Portal
+  getOverview() {
+    return this.request('/overview');
+  }
+
+  getPlans() {
+    return this.request('/plans');
+  }
+
+  startTrial(payload = {}) {
+    return this.request('/trial/start', { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  createCheckoutOrder(payload) {
+    return this.request('/checkout/order', { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  verifyCheckoutPayment(payload) {
+    return this.request('/checkout/verify', { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  requestPlanChange(payload) {
+    return this.request('/plan-change', { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  cancelSubscription(payload) {
+    return this.request('/cancel', { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  getInvoiceDownloadUrl(invoiceId) {
+    return `${API_BASE_URL}/billing/invoices/${invoiceId}/download`;
+  }
+
+  // Platform Admin
+  getPlatformAnalytics() {
+    return this.request('/platform/analytics');
+  }
+
+  listPlatformTenants() {
+    return this.request('/platform/tenants');
+  }
+
+  listAllPlans() {
+    return this.request('/platform/plans');
+  }
+
+  createPlan(payload) {
+    return this.request('/platform/plans', { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  updatePlan(id, payload) {
+    return this.request(`/platform/plans/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+  }
+
+  assignPlan(tenantId, payload) {
+    return this.request(`/platform/tenants/${tenantId}/assign-plan`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  extendTrial(subscriptionId, payload) {
+    return this.request(`/platform/subscriptions/${subscriptionId}/extend-trial`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  suspendSubscription(subscriptionId, payload) {
+    return this.request(`/platform/subscriptions/${subscriptionId}/suspend`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  reactivateSubscription(subscriptionId, payload) {
+    return this.request(`/platform/subscriptions/${subscriptionId}/reactivate`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  getPlatformConfig() {
+    return this.request('/platform/config');
+  }
+
+  updatePlatformConfig(payload) {
+    return this.request('/platform/config', { method: 'PUT', body: JSON.stringify(payload) });
+  }
+}
+
+export default new SaasBillingService();

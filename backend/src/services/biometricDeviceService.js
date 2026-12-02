@@ -16,7 +16,13 @@ const {
   getKolkataMonthRange,
 } = require('./financeService');
 const { runWithOptionalTransaction } = require('../utils/membershipSync');
+const { assertSameTenant, assertBranchBelongsToTenant, getTenantId } = require('../utils/tenantContext');
 const dashboardCache = require('../utils/dashboardCache');
+const {
+  getDeviceCapabilities,
+  generateDeviceConfigurationGuide,
+  SUPPORTED_DEVICE_MODELS,
+} = require('./biometricAdapters/deviceCatalog');
 
 /**
  * Compute real device status from isActive + lastSeenAt heartbeat window.
@@ -55,6 +61,44 @@ const computeHealthIndicator = (effectiveStatus) => {
     default:
       return { color: 'RED', label: 'Offline / Not Connected' };
   }
+};
+
+/**
+ * Compute Phase 5 granular operational status for UI & monitoring.
+ * Never marks a device CONNECTED merely because a bridge is online.
+ */
+const computeOperationalStatus = (
+  device,
+  { pendingCommands = 0, failedCommands = 0, enrollmentRequiredCount = 0 } = {},
+  nowMs = Date.now()
+) => {
+  if (!device) return 'DISCONNECTED';
+  if (device.onboarding?.isDraft) return 'CONFIGURATION_REQUIRED';
+  if (!device.isActive || device.status === 'DISABLED' || device.status === 'REPLACED') {
+    return 'DISCONNECTED';
+  }
+
+  const effective = computeEffectiveStatus(device, nowMs);
+  if (effective !== 'ONLINE') {
+    if (!device.lastSeenAt && !device.lastDeviceHeartbeatAt) {
+      return 'CONFIGURATION_REQUIRED';
+    }
+    return 'DISCONNECTED';
+  }
+
+  if (failedCommands > 0 || device.status === 'ERROR' || Boolean(device.lastAdmsError)) {
+    return 'SYNC_FAILED';
+  }
+  if (pendingCommands > 0 || effective === 'SYNCING') {
+    return 'SYNC_PENDING';
+  }
+  if (device.accessControlSyncEnabled && !device.hardwareRelayVerified) {
+    return 'ACCESS_CONTROL_NOT_VERIFIED';
+  }
+  if (enrollmentRequiredCount > 0) {
+    return 'ENROLLMENT_REQUIRED';
+  }
+  return 'CONNECTED';
 };
 
 const parseAdmsVerifyCode = (code) => {
@@ -169,11 +213,13 @@ const registerDevice = async (data, adminUser) => {
     manufacturer = 'eSSL',
     model = 'X2008',
     serialNumber,
-    deviceId,
+    deviceId: rawDeviceId,
     macAddress = '',
     localIp = '',
     tcpPort = 4370,
     communicationProtocol = 'ADMS',
+    connectionType = 'BRIDGE_ADMS',
+    deviceTimezone = 'Asia/Kolkata',
     admsServerAddress = '',
     admsServerPort = 8081,
     firmwareVersion = '',
@@ -181,6 +227,8 @@ const registerDevice = async (data, adminUser) => {
     fingerprintCapacity = 5000,
     faceCapacity = 1500,
     isActive = true,
+    isDraft = false,
+    onboardingStep = 8,
   } = data;
 
   if (!branchId || !mongoose.Types.ObjectId.isValid(branchId)) {
@@ -188,21 +236,44 @@ const registerDevice = async (data, adminUser) => {
     err.statusCode = 400;
     throw err;
   }
-  if (!deviceName?.trim() || !serialNumber?.trim() || !deviceId) {
-    const err = new Error('Device name, serial number, and device ID are required.');
+  if (!deviceName?.trim() || !serialNumber?.trim()) {
+    const err = new Error('Device name and serial number are required.');
     err.statusCode = 400;
     throw err;
   }
 
+  const branchDoc = await assertBranchBelongsToTenant(branchId, adminUser);
+  const resolvedTenantId = branchDoc.tenantId || getTenantId(adminUser) || null;
   const cleanSN = serialNumber.trim().toUpperCase();
-  const existingSN = await BiometricDevice.findOne({ serialNumber: cleanSN });
-  if (existingSN) {
+
+  // Check if same tenant already has this serial
+  const existingSameTenant = await BiometricDevice.findOne({
+    tenantId: resolvedTenantId,
+    serialNumber: cleanSN,
+  });
+  if (existingSameTenant) {
     const err = new Error(`A biometric device with serial number ${cleanSN} is already registered.`);
     err.statusCode = 409;
     throw err;
   }
 
-  const existingBranchDeviceId = await BiometricDevice.findOne({ branchId, deviceId: Number(deviceId) });
+  // Prevent another tenant from claiming an active physical device serial without explicit reassignment
+  const existingOtherTenant = await BiometricDevice.findOne({
+    serialNumber: cleanSN,
+    tenantId: { $ne: resolvedTenantId },
+    isActive: true,
+    status: { $nin: ['DISABLED', 'REPLACED'] },
+  }).lean();
+  if (existingOtherTenant) {
+    const err = new Error(
+      `Serial number ${cleanSN} is currently active under another gym tenant. Use an authorized device reassignment workflow to transfer it.`
+    );
+    err.statusCode = 409;
+    throw err;
+  }
+
+  const deviceId = rawDeviceId ? Number(rawDeviceId) : await resolveReplacementDeviceId(branchId, null);
+  const existingBranchDeviceId = await BiometricDevice.findOne({ branchId, deviceId });
   if (existingBranchDeviceId) {
     const err = new Error(`Device ID ${deviceId} already exists in this branch.`);
     err.statusCode = 409;
@@ -210,33 +281,57 @@ const registerDevice = async (data, adminUser) => {
   }
 
   const devicePurpose = normalizeDevicePurpose(rawDevicePurpose, 'CHECK_IN');
-  const activeFlag = Boolean(isActive);
+  const activeFlag = isDraft ? false : Boolean(isActive);
 
   if (activeFlag) {
     await assertUniqueActiveBranchPurpose({ branchId, devicePurpose });
   }
 
-  const device = await BiometricDevice.create({
+  const catalogInfo = getDeviceCapabilities(manufacturer, model);
+  const { assertWithinPlanLimit, releaseReservedSlot } = require('./saasUsageEntitlementService');
+
+  if (resolvedTenantId) {
+    await assertWithinPlanLimit(resolvedTenantId, 'biometricDevices', { increment: true });
+  }
+
+  let device;
+  try {
+    device = await BiometricDevice.create({
+    tenantId: resolvedTenantId,
     branchId,
     deviceName: deviceName.trim(),
     devicePurpose,
     manufacturer: manufacturer.trim(),
     model: model.trim(),
     serialNumber: cleanSN,
-    deviceId: Number(deviceId),
+    deviceId,
     macAddress: macAddress.trim().toLowerCase(),
     localIp: localIp.trim(),
     tcpPort: Number(tcpPort) || 4370,
     communicationProtocol,
+    connectionType,
+    deviceTimezone: String(deviceTimezone || 'Asia/Kolkata').trim(),
     admsServerAddress: admsServerAddress.trim(),
     admsServerPort: Number(admsServerPort) || 8081,
     firmwareVersion: firmwareVersion.trim(),
     userCapacity: Number(userCapacity) || 1000,
     fingerprintCapacity: Number(fingerprintCapacity) || 5000,
     faceCapacity: Number(faceCapacity) || 1500,
-    isActive: Boolean(isActive),
-    status: isActive ? 'OFFLINE' : 'DISABLED',
-  });
+    capabilities: catalogInfo.capabilities,
+    onboarding: {
+      currentStep: Math.min(8, Math.max(1, Number(onboardingStep) || (isDraft ? 2 : 8))),
+      isDraft: Boolean(isDraft),
+      activatedAt: activeFlag ? new Date() : null,
+    },
+    isActive: activeFlag,
+    status: activeFlag ? 'OFFLINE' : 'DISABLED',
+    });
+  } catch (createErr) {
+    if (resolvedTenantId) {
+      await releaseReservedSlot(resolvedTenantId, 'biometricDevices');
+    }
+    throw createErr;
+  }
 
   await logDeviceEvent({
     deviceId: device._id,
@@ -275,8 +370,10 @@ const updateDevice = async (id, data, adminUser) => {
     throw err;
   }
   assertAdminBranchAccess(adminUser, device.branchId);
+  assertSameTenant(adminUser, device.tenantId, 'Biometric device');
   if (data.branchId !== undefined) {
     assertAdminBranchAccess(adminUser, data.branchId);
+    await assertBranchBelongsToTenant(data.branchId, adminUser);
   }
 
   const incomingSn =
@@ -564,6 +661,7 @@ const toggleDeviceStatus = async (id, enable, adminUser) => {
     throw err;
   }
   assertAdminBranchAccess(adminUser, device.branchId);
+  assertSameTenant(adminUser, device.tenantId, 'Biometric device');
 
   if (enable) {
     await assertUniqueActiveBranchPurpose({
@@ -599,6 +697,7 @@ const testDeviceConnection = async (id, adminUser) => {
     throw err;
   }
   assertAdminBranchAccess(adminUser, device.branchId);
+  assertSameTenant(adminUser, device.tenantId, 'Biometric device');
 
   if (!device.isActive || device.status === 'DISABLED') {
     return {
@@ -704,6 +803,7 @@ const syncDevice = async (id, adminUser) => {
     throw err;
   }
   assertAdminBranchAccess(adminUser, device.branchId);
+  assertSameTenant(adminUser, device.tenantId, 'Biometric device');
 
   if (!device.isActive || device.status === 'DISABLED') {
     const err = new Error('Cannot sync a disabled device. Enable it first.');
@@ -785,6 +885,8 @@ const mapBiometricUser = async ({ deviceId, biometricUserId, clientProfileId }, 
 
   assertAdminBranchAccess(adminUser, device.branchId);
   assertAdminBranchAccess(adminUser, profile.branchId);
+  assertSameTenant(adminUser, device.tenantId, 'Biometric device');
+  assertSameTenant(adminUser, profile.tenantId, 'Client profile');
 
   if (String(profile.branchId) !== String(device.branchId)) {
     const err = new Error('Branch mismatch: client belongs to a different branch than the selected biometric device.');
@@ -957,6 +1059,7 @@ const unmapBiometricUser = async (mappingId, adminUser) => {
     throw err;
   }
   assertAdminBranchAccess(adminUser, mapping.branchId);
+  assertSameTenant(adminUser, mapping.tenantId, 'Biometric mapping');
 
   await BiometricUserMapping.deleteOne({ _id: mapping._id });
 
@@ -1191,6 +1294,7 @@ const processAttendanceEvent = async ({
 
       try {
         const record = await Attendance.create({
+          tenantId: device.tenantId || null,
           userId: null,
           clientProfileId: null,
           employeeId: employee._id,
@@ -1222,6 +1326,7 @@ const processAttendanceEvent = async ({
         const { emitAttendanceUpdated } = require('./socketService');
         emitAttendanceUpdated({
           attendanceId: String(record._id),
+          tenantId: record.tenantId ? String(record.tenantId) : null,
           branchId: String(record.branchId),
           subjectType: 'EMPLOYEE',
           employeeId: String(employee._id),
@@ -1302,6 +1407,7 @@ const processAttendanceEvent = async ({
 
       try {
         const record = await Attendance.create({
+          tenantId: device.tenantId || null,
           userId: trainerUser?._id || trainer.userId || null,
           clientProfileId: null,
           employeeId: null,
@@ -1326,6 +1432,7 @@ const processAttendanceEvent = async ({
         const { emitAttendanceUpdated } = require('./socketService');
         emitAttendanceUpdated({
           attendanceId: String(record._id),
+          tenantId: record.tenantId ? String(record.tenantId) : null,
           branchId: String(record.branchId),
           subjectType: 'TRAINER',
           trainerProfileId: String(trainer._id),
@@ -1423,6 +1530,7 @@ const processAttendanceEvent = async ({
 
   try {
     const record = await Attendance.create({
+      tenantId: device.tenantId || null,
       userId: profile?.userId || null,
       clientProfileId: profile?._id || null,
       employeeId: null,
@@ -1463,6 +1571,7 @@ const processAttendanceEvent = async ({
     const { emitAttendanceUpdated } = require('./socketService');
     emitAttendanceUpdated({
       attendanceId: String(record._id),
+      tenantId: record.tenantId ? String(record.tenantId) : null,
       branchId: String(record.branchId),
       subjectType: record.subjectType,
       clientProfileId: profile ? String(profile._id) : null,
@@ -1498,17 +1607,22 @@ const findActiveDeviceBySN = async (sn) => {
   return BiometricDevice.findOne({ serialNumber: String(sn).trim().toUpperCase() });
 };
 
-const getAuthorizedAdmsDevices = async () => {
-  const devices = await BiometricDevice.find({
+const getAuthorizedAdmsDevices = async (tenantId = null) => {
+  const filter = {
     isActive: true,
     status: { $nin: ['DISABLED', 'REPLACED'] },
-  })
-    .select('serialNumber branchId deviceName model communicationProtocol lastSeenAt lastKnownNetworkAddress')
+  };
+  if (tenantId && mongoose.Types.ObjectId.isValid(tenantId)) {
+    filter.tenantId = new mongoose.Types.ObjectId(tenantId);
+  }
+  const devices = await BiometricDevice.find(filter)
+    .select('serialNumber tenantId branchId deviceName model communicationProtocol lastSeenAt lastKnownNetworkAddress')
     .sort({ createdAt: 1 })
     .lean();
 
   return devices.map((d) => ({
     serialNumber: String(d.serialNumber || '').trim().toUpperCase(),
+    tenantId: d.tenantId ? String(d.tenantId) : null,
     branchId: d.branchId ? String(d.branchId) : null,
     deviceName: d.deviceName,
     model: d.model,
@@ -1519,6 +1633,7 @@ const getAuthorizedAdmsDevices = async () => {
 };
 
 const recordBridgeHeartbeat = async ({
+  tenantId = null,
   bridgeId = 'default',
   backendUrl = '',
   bridgeHost = '',
@@ -1529,7 +1644,9 @@ const recordBridgeHeartbeat = async ({
 } = {}) => {
   if (mongoose.connection.readyState !== 1) return null;
   const now = new Date();
+  const cleanTenantId = tenantId && mongoose.Types.ObjectId.isValid(tenantId) ? new mongoose.Types.ObjectId(tenantId) : null;
   const update = {
+    tenantId: cleanTenantId,
     lastBridgeHeartbeatAt: now,
     ...(backendUrl ? { backendUrl: String(backendUrl).trim() } : {}),
     ...(bridgeHost ? { bridgeHost: String(bridgeHost).trim() } : {}),
@@ -1539,13 +1656,14 @@ const recordBridgeHeartbeat = async ({
     lastError: String(lastError || '').trim(),
   };
   return AdmsBridgeState.findOneAndUpdate(
-    { bridgeId: String(bridgeId || 'default').trim() },
+    { tenantId: cleanTenantId, bridgeId: String(bridgeId || 'default').trim() },
     { $set: update },
     { upsert: true, new: true }
   );
 };
 
 const recordUnregisteredAdmsAttempt = async ({
+  tenantId = null,
   serialNumber = '',
   networkAddress = '',
   requestPath = '',
@@ -1554,10 +1672,12 @@ const recordUnregisteredAdmsAttempt = async ({
   const cleanSn = String(serialNumber || '').trim().toUpperCase();
   if (!cleanSn) return null;
   const now = new Date();
+  const cleanTenantId = tenantId && mongoose.Types.ObjectId.isValid(tenantId) ? new mongoose.Types.ObjectId(tenantId) : null;
   return AdmsBridgeState.findOneAndUpdate(
-    { bridgeId: 'default' },
+    { tenantId: cleanTenantId, bridgeId: 'default' },
     {
       $set: {
+        tenantId: cleanTenantId,
         lastUnregisteredSerial: cleanSn,
         lastUnregisteredAt: now,
         lastUnregisteredIp: String(networkAddress || '').trim(),
@@ -1963,6 +2083,9 @@ const handleAdmsOperLog = async (
 
 const getDevicesOverview = async (query = {}) => {
   const filter = {};
+  if (query.tenantId && mongoose.Types.ObjectId.isValid(query.tenantId)) {
+    filter.tenantId = query.tenantId;
+  }
   if (query.branchId && query.branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(query.branchId)) {
     filter.branchId = query.branchId;
   }
@@ -1972,8 +2095,13 @@ const getDevicesOverview = async (query = {}) => {
   const devices = await BiometricDevice.find(filter).populate('branchId', 'name city code').sort({ createdAt: 1 }).lean();
   const deviceIds = devices.map((d) => d._id);
 
-  const [todayBioAttendance, activeMappings, deviceEnrollments, bridgeState] = await Promise.all([
+  const bridgeStateFilter = filter.tenantId
+    ? { tenantId: filter.tenantId, bridgeId: 'default' }
+    : { tenantId: null, bridgeId: 'default' };
+
+  const [todayBioAttendance, activeMappings, deviceEnrollments, bridgeState, commandCounts] = await Promise.all([
     Attendance.find({
+      ...(filter.tenantId ? { tenantId: filter.tenantId } : {}),
       ...(filter.branchId ? { branchId: filter.branchId } : {}),
       source: 'BIOMETRIC_ADMS',
       checkInTime: { $gte: todayRange.start, $lte: todayRange.end },
@@ -1993,7 +2121,19 @@ const getDevicesOverview = async (query = {}) => {
           .select('assignedDeviceId biometricUserId status faceEnrollmentStatus fingerprintEnrollmentStatus')
           .lean()
       : Promise.resolve([]),
-    AdmsBridgeState.findOne({ bridgeId: 'default' }).lean().catch(() => null),
+    AdmsBridgeState.findOne(bridgeStateFilter).lean().catch(() => null),
+    deviceIds.length > 0
+      ? BiometricDeviceCommand.aggregate([
+          { $match: { deviceId: { $in: deviceIds }, status: { $in: ['PENDING', 'SENT', 'FAILED'] } } },
+          {
+            $group: {
+              _id: '$deviceId',
+              pending: { $sum: { $cond: [{ $in: ['$status', ['PENDING', 'SENT']] }, 1, 0] } },
+              failed: { $sum: { $cond: [{ $eq: ['$status', 'FAILED'] }, 1, 0] } },
+            },
+          },
+        ])
+      : Promise.resolve([]),
   ]);
 
   const countByDevice = {};
@@ -2029,10 +2169,22 @@ const getDevicesOverview = async (query = {}) => {
   let offline = 0;
   let syncing = 0;
 
+  const cmdStatsByDevice = {};
+  for (const row of commandCounts || []) {
+    cmdStatsByDevice[String(row._id)] = { pending: row.pending || 0, failed: row.failed || 0 };
+  }
+
   const nowMs = Date.now();
   const enrichedDevices = devices.map((d) => {
+    const dId = String(d._id);
+    const cmdStats = cmdStatsByDevice[dId] || { pending: 0, failed: 0 };
     const effectiveStatus = computeEffectiveStatus(d, nowMs);
     const health = computeHealthIndicator(effectiveStatus);
+    const operationalStatus = computeOperationalStatus(
+      d,
+      { pendingCommands: cmdStats.pending, failedCommands: cmdStats.failed },
+      nowMs
+    );
     if (effectiveStatus === 'ONLINE') online += 1;
     else if (effectiveStatus === 'SYNCING') syncing += 1;
     else if (effectiveStatus === 'OFFLINE' || effectiveStatus === 'ERROR') offline += 1;
@@ -2040,8 +2192,6 @@ const getDevicesOverview = async (query = {}) => {
     const lastSeenSecondsAgo = d.lastSeenAt
       ? Math.max(0, Math.floor((nowMs - new Date(d.lastSeenAt).getTime()) / 1000))
       : null;
-
-    const dId = String(d._id);
     const computedUserCount = Math.max(
       d.userCount || 0,
       (d.discoveredUsers || []).length,
@@ -2058,6 +2208,9 @@ const getDevicesOverview = async (query = {}) => {
       faceCount: computedFaceCount,
       fingerprintCount: computedFingerCount,
       effectiveStatus,
+      operationalStatus,
+      pendingCommandCount: cmdStats.pending,
+      failedCommandCount: cmdStats.failed,
       deviceStatus: effectiveStatus === 'ONLINE' ? 'DEVICE_ONLINE' : effectiveStatus,
       lastDeviceHeartbeatAt: d.lastDeviceHeartbeatAt || d.lastSeenAt || null,
       lastAdmsRequest: d.lastAdmsRequest || '',
@@ -2192,6 +2345,7 @@ const getDeviceDetails = async (id) => {
 
 const getBiometricAttendance = async (query = {}) => {
   const {
+    tenantId,
     branchId,
     date,
     deviceId,
@@ -2204,6 +2358,9 @@ const getBiometricAttendance = async (query = {}) => {
   } = query;
 
   const filter = { source: 'BIOMETRIC_ADMS' };
+  if (tenantId && mongoose.Types.ObjectId.isValid(tenantId)) {
+    filter.tenantId = tenantId;
+  }
   if (branchId && branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(branchId)) {
     filter.branchId = branchId;
   }
@@ -2497,9 +2654,12 @@ const queueDeviceCommand = async (
   }
 
   assertAdminBranchAccess(adminUser, device.branchId);
+  if (adminUser) {
+    assertSameTenant(adminUser, device.tenantId, 'Biometric device');
+  }
 
-  if (!device.isActive || device.status === 'DISABLED') {
-    const err = new Error('Cannot queue command for a disabled device.');
+  if (!device.isActive || device.status === 'DISABLED' || device.status === 'REPLACED') {
+    const err = new Error('Cannot queue command for a disabled or replaced device.');
     err.statusCode = 400;
     throw err;
   }
@@ -2511,6 +2671,7 @@ const queueDeviceCommand = async (
   }
 
   const cmd = await BiometricDeviceCommand.create({
+    tenantId: device.tenantId || null,
     deviceId: device._id,
     branchId: device.branchId,
     commandId: generateUniqueCommandId(),
@@ -2582,13 +2743,14 @@ const queueTestDeviceUserCommand = async (
 };
 
 const getDeviceCommands = async (deviceId, query = {}, adminUser = null) => {
-  const device = await BiometricDevice.findById(deviceId).select('_id branchId').lean();
+  const device = await BiometricDevice.findById(deviceId).select('_id branchId tenantId').lean();
   if (!device) {
     const err = new Error('Biometric device not found.');
     err.statusCode = 404;
     throw err;
   }
   assertAdminBranchAccess(adminUser, device.branchId);
+  assertSameTenant(adminUser, device.tenantId, 'Biometric device');
 
   const filter = { deviceId: device._id };
   if (query.status && query.status !== 'ALL') {
@@ -2623,6 +2785,7 @@ const cancelDeviceCommand = async (commandDocId, adminUser = null) => {
     throw err;
   }
   assertAdminBranchAccess(adminUser, cmd.branchId);
+  assertSameTenant(adminUser, cmd.tenantId, 'Device command');
 
   if (['COMPLETED', 'CANCELLED', 'EXPIRED'].includes(cmd.status)) {
     const err = new Error(`Command is already ${cmd.status} and cannot be cancelled.`);
@@ -2913,8 +3076,217 @@ const handleAdmsDeviceCmdResponse = async (sn, rawBody) => {
   return { found: true, processed };
 };
 
+const getSupportedDeviceCatalog = () => ({
+  models: SUPPORTED_DEVICE_MODELS,
+});
+
+const getDeviceSetupGuide = (params = {}) => generateDeviceConfigurationGuide(params);
+
+const saveDeviceOnboardingStep = async (deviceId, payload = {}, adminUser = null) => {
+  const device = await BiometricDevice.findById(deviceId);
+  if (!device) {
+    const err = new Error('Biometric device not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  assertAdminBranchAccess(adminUser, device.branchId);
+  assertSameTenant(adminUser, device.tenantId, 'Biometric device');
+
+  const step = Math.min(8, Math.max(1, Number(payload.onboardingStep || device.onboarding?.currentStep || 1)));
+  const nextOnboarding = {
+    ...(device.onboarding?.toObject ? device.onboarding.toObject() : device.onboarding || {}),
+    currentStep: step,
+    isDraft: payload.isDraft !== undefined ? Boolean(payload.isDraft) : true,
+  };
+  if (payload.communicationVerified) nextOnboarding.communicationVerifiedAt = new Date();
+  if (payload.usersSynced) nextOnboarding.usersSyncedAt = new Date();
+  if (payload.functionalityTested) nextOnboarding.functionalityTestedAt = new Date();
+
+  const updateFields = { onboarding: nextOnboarding };
+  if (payload.connectionType) updateFields.connectionType = payload.connectionType;
+  if (payload.admsServerAddress !== undefined) updateFields.admsServerAddress = String(payload.admsServerAddress).trim();
+  if (payload.admsServerPort !== undefined) updateFields.admsServerPort = Number(payload.admsServerPort) || 8081;
+  if (payload.localIp !== undefined) updateFields.localIp = String(payload.localIp).trim();
+  if (payload.deviceTimezone !== undefined) updateFields.deviceTimezone = String(payload.deviceTimezone).trim();
+  if (payload.manufacturer || payload.model) {
+    const mfg = payload.manufacturer || device.manufacturer;
+    const mdl = payload.model || device.model;
+    updateFields.manufacturer = mfg;
+    updateFields.model = mdl;
+    updateFields.capabilities = getDeviceCapabilities(mfg, mdl).capabilities;
+  }
+
+  const updated = await BiometricDevice.findByIdAndUpdate(
+    device._id,
+    { $set: updateFields },
+    { returnDocument: 'after' }
+  ).lean();
+
+  return updated;
+};
+
+const activateDevice = async (deviceId, adminUser = null) => {
+  const device = await BiometricDevice.findById(deviceId);
+  if (!device) {
+    const err = new Error('Biometric device not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  assertAdminBranchAccess(adminUser, device.branchId);
+  assertSameTenant(adminUser, device.tenantId, 'Biometric device');
+
+  await assertUniqueActiveBranchPurpose({
+    branchId: device.branchId,
+    devicePurpose: device.devicePurpose || 'CHECK_IN',
+    excludeDeviceId: device._id,
+  });
+
+  device.isActive = true;
+  device.status = computeEffectiveStatus({ ...device.toObject(), isActive: true, status: 'OFFLINE' });
+  device.onboarding = {
+    ...(device.onboarding?.toObject ? device.onboarding.toObject() : device.onboarding || {}),
+    currentStep: 8,
+    isDraft: false,
+    activatedAt: new Date(),
+  };
+  await device.save();
+
+  await logDeviceEvent({
+    deviceId: device._id,
+    branchId: device.branchId,
+    category: 'ADMIN_ACTION',
+    status: 'SUCCESS',
+    action: 'ACTIVATE_DEVICE',
+    message: `Device ${device.deviceName} (${device.serialNumber}) activated via onboarding wizard.`,
+    actorUserId: adminUser?._id || null,
+  });
+
+  return device;
+};
+
+const getDeviceHealthAndDiagnostics = async (deviceId, adminUser = null) => {
+  const device = await BiometricDevice.findById(deviceId).populate('branchId', 'name code city').lean();
+  if (!device) {
+    const err = new Error('Biometric device not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (adminUser) {
+    assertAdminBranchAccess(adminUser, device.branchId?._id || device.branchId);
+    assertSameTenant(adminUser, device.tenantId, 'Biometric device');
+  }
+
+  const nowMs = Date.now();
+  const [pendingCommandCount, failedCommandCount, lastCompletedCmd, bridgeState, enrollmentRequiredCount] = await Promise.all([
+    BiometricDeviceCommand.countDocuments({ deviceId: device._id, status: { $in: ['PENDING', 'SENT'] } }),
+    BiometricDeviceCommand.countDocuments({ deviceId: device._id, status: 'FAILED' }),
+    BiometricDeviceCommand.findOne({ deviceId: device._id, status: 'COMPLETED' }).sort({ completedAt: -1 }).lean(),
+    AdmsBridgeState.findOne({ tenantId: device.tenantId || null, bridgeId: 'default' }).lean().catch(() => null),
+    BiometricEnrollment.countDocuments({
+      assignedDeviceId: device._id,
+      status: { $in: ['DEVICE_USER_READY', 'FACE_ENROLLMENT_PENDING', 'AWAITING_PHYSICAL_ENROLLMENT'] },
+    }),
+  ]);
+
+  const effectiveStatus = computeEffectiveStatus(device, nowMs);
+  const operationalStatus = computeOperationalStatus(
+    device,
+    { pendingCommands: pendingCommandCount, failedCommands: failedCommandCount, enrollmentRequiredCount },
+    nowMs
+  );
+
+  const bridgeHeartbeatMs = bridgeState?.lastBridgeHeartbeatAt
+    ? nowMs - new Date(bridgeState.lastBridgeHeartbeatAt).getTime()
+    : null;
+  const bridgeAvailable =
+    bridgeHeartbeatMs !== null && bridgeHeartbeatMs >= -60000 && bridgeHeartbeatMs <= 180_000;
+
+  const troubleshooting = [];
+  if (device.onboarding?.isDraft) {
+    troubleshooting.push({
+      code: 'CONFIGURATION_REQUIRED',
+      severity: 'WARNING',
+      message: `Device setup is incomplete (step ${device.onboarding.currentStep || 1} of 8). Resume onboarding to activate.`,
+    });
+  } else if (!device.isActive || device.status === 'DISABLED') {
+    troubleshooting.push({
+      code: 'DEVICE_DISABLED',
+      severity: 'INFO',
+      message: 'Device is currently disabled. Enable it to resume ADMS communication.',
+    });
+  } else if (effectiveStatus !== 'ONLINE') {
+    if (device.connectionType === 'BRIDGE_ADMS' && !bridgeAvailable) {
+      troubleshooting.push({
+        code: 'BRIDGE_NOT_RUNNING',
+        severity: 'ERROR',
+        message: 'ADMS Bridge is not running or cannot reach the cloud backend. Verify the Windows Bridge service.',
+      });
+    } else if (!device.lastSeenAt) {
+      troubleshooting.push({
+        code: 'INCORRECT_ADMS_CONFIG',
+        severity: 'WARNING',
+        message: 'Device has never contacted the server. Check ADMS Server Address, Port, and Realtime Push settings on the terminal.',
+      });
+    } else {
+      troubleshooting.push({
+        code: 'DEVICE_CANNOT_REACH_SERVER',
+        severity: 'ERROR',
+        message: 'Device cannot reach server within the heartbeat window. Check LAN power, Ethernet/Wi-Fi, and firewall.',
+      });
+    }
+  }
+
+  if (failedCommandCount > 0) {
+    troubleshooting.push({
+      code: 'COMMAND_FAILURES',
+      severity: 'ERROR',
+      message: `${failedCommandCount} device command(s) failed after retries. Inspect command queue and device connectivity.`,
+    });
+  }
+  if (pendingCommandCount > 0) {
+    troubleshooting.push({
+      code: 'SYNC_PENDING',
+      severity: 'INFO',
+      message: `${pendingCommandCount} command(s) are queued and awaiting next device poll.`,
+    });
+  }
+  if (device.accessControlSyncEnabled && !device.hardwareRelayVerified) {
+    troubleshooting.push({
+      code: 'ACCESS_CONTROL_NOT_VERIFIED',
+      severity: 'WARNING',
+      message: 'Access control sync is enabled but hardware relay verification has not been completed.',
+    });
+  }
+  if (device.capabilities && device.capabilities.supportsAccessControl === false && device.accessControlSyncEnabled) {
+    troubleshooting.push({
+      code: 'UNSUPPORTED_OPERATION',
+      severity: 'ERROR',
+      message: 'Device model does not support relay access control commands.',
+    });
+  }
+
+  return {
+    deviceId: String(device._id),
+    serialNumber: device.serialNumber,
+    operationalStatus,
+    effectiveStatus,
+    bridgeAvailable,
+    deviceAvailable: effectiveStatus === 'ONLINE',
+    lastHeartbeatAt: device.lastDeviceHeartbeatAt || device.lastSeenAt || null,
+    lastSuccessfulCommandAt: lastCompletedCmd?.completedAt || device.lastCommandSuccessAt || null,
+    lastUserSyncAt: device.lastSyncSuccessAt || device.lastSyncAt || null,
+    lastAttendanceEventAt: device.lastEventAt || null,
+    pendingCommandCount,
+    failedCommandCount,
+    enrollmentRequiredCount,
+    lastAdmsError: device.lastAdmsError || device.errorMessage || '',
+    troubleshooting,
+  };
+};
+
 module.exports = {
   computeEffectiveStatus,
+  computeOperationalStatus,
   computeHealthIndicator,
   parseAdmsVerifyCode,
   registerDevice,
@@ -2934,6 +3306,11 @@ module.exports = {
   getDevicesOverview,
   getDeviceDetails,
   getBiometricAttendance,
+  getSupportedDeviceCatalog,
+  getDeviceSetupGuide,
+  saveDeviceOnboardingStep,
+  activateDevice,
+  getDeviceHealthAndDiagnostics,
   ALLOWED_READ_ONLY_COMMANDS,
   ALLOWED_REMOTE_USER_COMMAND,
   RESERVED_TEST_PIN,
@@ -2949,4 +3326,5 @@ module.exports = {
   cancelDeviceCommand,
   dispatchPendingCommandsForDevice,
   handleAdmsDeviceCmdResponse,
+  findActiveDeviceBySN,
 };

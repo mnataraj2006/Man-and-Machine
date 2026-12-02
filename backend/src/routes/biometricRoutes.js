@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const biometricController = require('../controllers/biometricController');
 const accessControllerController = require('../controllers/accessControllerController');
+const bridgeController = require('../controllers/bridgeController');
 const { protect, authorize } = require('../middleware/authMiddleware');
 const { createRateLimiter } = require('../middleware/rateLimitMiddleware');
 
@@ -13,11 +14,30 @@ router.use(
     message: 'Too many biometric management requests. Please slow down.',
   })
 );
+
+// Platform-level fleet health (no biometric templates or credentials exposed)
+router.get('/platform/fleet', protect, authorize('PLATFORM_ADMIN'), bridgeController.getPlatformFleet);
+
 router.use(protect, authorize('ADMIN'));
+
+// Supported device catalog & setup guides
+router.get('/supported-models', biometricController.getSupportedModels);
+router.get('/setup-guide', biometricController.getSetupGuide);
+
+// Bridge Registration & Management
+router.get('/bridges', bridgeController.listBridges);
+router.post('/bridges', bridgeController.registerBridge);
+router.post('/bridges/:id/rotate', bridgeController.rotateCredential);
+router.post('/bridges/:id/revoke', bridgeController.revokeBridge);
+router.put('/bridges/:id/reassign', bridgeController.reassignBridge);
+router.get('/bridges/:id/installer-bundle', bridgeController.getInstallerBundle);
 
 router.get('/devices', biometricController.getDevices);
 router.post('/devices', biometricController.registerDevice);
 router.get('/devices/:id', biometricController.getDeviceDetails);
+router.get('/devices/:id/health', biometricController.getDeviceHealth);
+router.patch('/devices/:id/onboarding', biometricController.saveOnboardingStep);
+router.post('/devices/:id/activate', biometricController.activateDevice);
 router.put('/devices/:id', biometricController.updateDevice);
 router.patch('/devices/:id/toggle', biometricController.toggleDevice);
 router.post('/devices/:id/test-connection', biometricController.testConnection);

@@ -9,6 +9,7 @@ const Membership = require('../models/Membership');
 const ClientProfile = require('../models/ClientProfile');
 const TrainerBooking = require('../models/TrainerBooking');
 const Notification = require('../models/Notification');
+const { assertSameTenant } = require('../utils/tenantContext');
 
 const IST_TIMEZONE = 'Asia/Kolkata';
 
@@ -124,8 +125,14 @@ const resolveBranchCode = async (branchId) => {
   return city.replace(/[^a-z0-9]/g, '').toUpperCase().slice(0, 3) || 'GEN';
 };
 
-const generateSequentialNumber = async ({ kind = 'INVOICE', branchId, date = new Date() }) => {
-  const config = await FinanceConfig.getOrCreateConfig();
+const generateSequentialNumber = async ({ kind = 'INVOICE', branchId, tenantId = null, date = new Date() }) => {
+  let resolvedTenantId = tenantId || null;
+  if (!resolvedTenantId && branchId && mongoose.Types.ObjectId.isValid(branchId)) {
+    const br = await Branch.findById(branchId).select('tenantId').lean();
+    resolvedTenantId = br?.tenantId || null;
+  }
+
+  const config = await FinanceConfig.getOrCreateConfig(resolvedTenantId);
   const branchCode = await resolveBranchCode(branchId);
   const { year } = getKolkataParts(date);
 
@@ -136,19 +143,20 @@ const generateSequentialNumber = async ({ kind = 'INVOICE', branchId, date = new
 
   const counterKey = `${kind}:${prefix}:${branchCode}:${year}`;
   const startSeed = Math.max(1, Number(config.invoiceSettings?.sequenceStart) || 1);
+  const counterFilter = { tenantId: resolvedTenantId, key: counterKey };
 
   let counter = await FinanceCounter.findOneAndUpdate(
-    { key: counterKey },
+    counterFilter,
     { $inc: { seq: 1 } },
     { new: true }
   );
 
   if (!counter) {
     try {
-      counter = await FinanceCounter.create({ key: counterKey, seq: startSeed });
+      counter = await FinanceCounter.create({ tenantId: resolvedTenantId, key: counterKey, seq: startSeed });
     } catch {
       counter = await FinanceCounter.findOneAndUpdate(
-        { key: counterKey },
+        counterFilter,
         { $inc: { seq: 1 } },
         { new: true }
       );
@@ -259,6 +267,7 @@ const recalculateInvoiceFromPayments = async (invoiceId, actorId = null, reason 
  * Reuses `existingPayment` if already created by existing client/admin flows so no duplicate Payments occur.
  */
 const createInvoiceAndOptionalPayment = async ({
+  tenantId = null,
   clientId,
   clientProfileId = null,
   branchId,
@@ -390,7 +399,10 @@ const createInvoiceAndOptionalPayment = async ({
             : []),
         ];
 
+  const resolvedTenantId = tenantId || (branchId ? (await Branch.findById(branchId).select('tenantId').lean())?.tenantId || null : null);
+
   const invoice = await Invoice.create({
+    tenantId: resolvedTenantId,
     invoiceNumber,
     clientId,
     clientProfileId,
@@ -725,10 +737,13 @@ const buildBranchFilter = (branchId) => {
   return {};
 };
 
-const computeFinanceSummary = async ({ branchId = 'ALL', startDate = null, endDate = null } = {}) => {
+const computeFinanceSummary = async ({ tenantId = null, branchId = 'ALL', startDate = null, endDate = null } = {}) => {
   await ensureLegacyInvoicesSynced();
 
-  const branchFilter = buildBranchFilter(branchId);
+  const branchFilter = {
+    ...(tenantId && mongoose.Types.ObjectId.isValid(tenantId) ? { tenantId: new mongoose.Types.ObjectId(tenantId) } : {}),
+    ...buildBranchFilter(branchId),
+  };
   const { dateStr: todayStr, year: currentYear, month: currentMonth } = getKolkataParts();
   const todayRange = getKolkataDayRange(todayStr);
   const monthRange = getKolkataMonthRange(currentYear, currentMonth);
@@ -938,6 +953,7 @@ const approveCashPayment = async (paymentId, adminUser, { notes = '' } = {}) => 
   }
 
   enforceCashPaymentBranchAccess(adminUser, existing.branchId);
+  assertSameTenant(adminUser, existing.tenantId, 'Payment');
 
   if (existing.status !== 'PENDING_APPROVAL') {
     const err = new Error(`Cash payment has already been processed (current status: ${existing.status}).`);
@@ -1080,6 +1096,7 @@ const rejectCashPayment = async (paymentId, adminUser, { reason = '' } = {}) => 
   }
 
   enforceCashPaymentBranchAccess(adminUser, existing.branchId);
+  assertSameTenant(adminUser, existing.tenantId, 'Payment');
 
   if (existing.status !== 'PENDING_APPROVAL') {
     const err = new Error(`Cash payment has already been processed (current status: ${existing.status}).`);

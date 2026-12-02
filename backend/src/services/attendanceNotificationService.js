@@ -45,6 +45,7 @@ const resolveBranchName = async (branchId) => {
 const buildNotificationPayload = (doc, isRead = false) => ({
   id: String(doc._id),
   attendanceId: String(doc.attendanceId),
+  tenantId: doc.tenantId ? String(doc.tenantId) : null,
   subjectType: doc.subjectType || 'EMPLOYEE',
   employeeId: doc.employeeId ? String(doc.employeeId) : null,
   clientProfileId: doc.clientProfileId ? String(doc.clientProfileId) : null,
@@ -91,6 +92,7 @@ const persistNotification = async ({
 
   try {
     const doc = await AttendanceNotification.create({
+      tenantId: attendance.tenantId || device?.tenantId || null,
       attendanceId: attendance._id,
       rawEventReference: attendance.rawEventReference || undefined,
       subjectType,
@@ -206,10 +208,14 @@ const createAndEmitForClientAttendance = async ({ attendance, client, device }) 
 const listAdminNotifications = async (adminUser, { limit = 30, branchId = 'ALL', since = null } = {}) => {
   const adminId = adminUser._id;
   const adminBranch = adminUser?.branchId?._id || adminUser?.branchId;
+  const adminTenant = adminUser?.tenantId?._id || adminUser?.tenantId;
 
   const filter = {
     clearedBy: { $ne: adminId },
   };
+  if (adminTenant) {
+    filter.tenantId = new mongoose.Types.ObjectId(adminTenant);
+  }
 
   if (adminBranch) {
     filter.branchId = new mongoose.Types.ObjectId(adminBranch);
@@ -257,7 +263,9 @@ const markAsRead = async (notificationId, adminUser) => {
   }
 
   const adminBranch = adminUser?.branchId?._id || adminUser?.branchId;
+  const adminTenant = adminUser?.tenantId?._id || adminUser?.tenantId;
   const filter = { _id: notificationId };
+  if (adminTenant) filter.tenantId = adminTenant;
   if (adminBranch) filter.branchId = adminBranch;
 
   const updated = await AttendanceNotification.findOneAndUpdate(
@@ -277,10 +285,12 @@ const markAsRead = async (notificationId, adminUser) => {
 
 const markAllAsRead = async (adminUser) => {
   const adminBranch = adminUser?.branchId?._id || adminUser?.branchId;
+  const adminTenant = adminUser?.tenantId?._id || adminUser?.tenantId;
   const filter = {
     clearedBy: { $ne: adminUser._id },
     readBy: { $ne: adminUser._id },
   };
+  if (adminTenant) filter.tenantId = adminTenant;
   if (adminBranch) filter.branchId = adminBranch;
 
   const res = await AttendanceNotification.updateMany(filter, {
@@ -292,7 +302,9 @@ const markAllAsRead = async (adminUser) => {
 
 const clearHistory = async (adminUser) => {
   const adminBranch = adminUser?.branchId?._id || adminUser?.branchId;
+  const adminTenant = adminUser?.tenantId?._id || adminUser?.tenantId;
   const filter = { clearedBy: { $ne: adminUser._id } };
+  if (adminTenant) filter.tenantId = adminTenant;
   if (adminBranch) filter.branchId = adminBranch;
 
   const res = await AttendanceNotification.updateMany(filter, {

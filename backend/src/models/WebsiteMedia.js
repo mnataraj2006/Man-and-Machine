@@ -1,3 +1,4 @@
+const tenantPlugin = require('./plugins/tenantPlugin');
 const mongoose = require('mongoose');
 
 const GALLERY_CATEGORIES = ['GYM', 'EQUIPMENT', 'TRAINING', 'TRAINERS', 'EVENTS', 'CLASSES', 'OTHER'];
@@ -113,6 +114,8 @@ const websiteMediaSchema = new mongoose.Schema(
 );
 
 websiteMediaSchema.index({ active: 1, isDeleted: 1, displayOrder: 1, createdAt: -1 });
+
+websiteMediaSchema.plugin(tenantPlugin, { compoundDateIndex: true });
 
 const WebsiteMedia = mongoose.model('WebsiteMedia', websiteMediaSchema);
 

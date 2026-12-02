@@ -1,3 +1,4 @@
+const tenantPlugin = require('./plugins/tenantPlugin');
 const mongoose = require('mongoose');
 
 const invoiceItemSchema = new mongoose.Schema(
@@ -34,9 +35,7 @@ const invoiceSchema = new mongoose.Schema(
     invoiceNumber: {
       type: String,
       default: null,
-      unique: true,
       trim: true,
-      index: true,
     },
     clientProfileId: { type: mongoose.Schema.Types.ObjectId, ref: 'ClientProfile', default: null, index: true },
     clientId: {
@@ -199,6 +198,12 @@ const invoiceSchema = new mongoose.Schema(
 invoiceSchema.index({ branchId: 1, invoiceDate: -1 });
 invoiceSchema.index({ status: 1, balanceAmount: -1 });
 invoiceSchema.index({ clientId: 1, invoiceDate: -1 });
+
+invoiceSchema.plugin(tenantPlugin, { compoundDateIndex: true });
+invoiceSchema.index(
+  { tenantId: 1, invoiceNumber: 1 },
+  { unique: true, partialFilterExpression: { invoiceNumber: { $type: 'string' } } }
+);
 
 const Invoice = mongoose.model('Invoice', invoiceSchema);
 

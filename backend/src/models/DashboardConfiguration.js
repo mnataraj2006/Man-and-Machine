@@ -104,6 +104,12 @@ const dashboardValuesSchemaFields = Object.keys(DEFAULT_DASHBOARD_VALUES).reduce
 
 const dashboardConfigurationSchema = new mongoose.Schema(
   {
+    tenantId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Tenant',
+      default: null,
+      index: true,
+    },
     branchId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Branch',

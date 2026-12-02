@@ -46,8 +46,27 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ['ADMIN', 'TRAINER', 'CLIENT'],
+      enum: [
+        'PLATFORM_OWNER',
+        'PLATFORM_ADMIN',
+        'PLATFORM_SUPPORT',
+        'PLATFORM_FINANCE',
+        'PLATFORM_TECHNICAL_SUPPORT',
+        'ADMIN',
+        'TRAINER',
+        'CLIENT',
+      ],
       default: 'CLIENT',
+      index: true,
+    },
+    lastLoginAt: {
+      type: Date,
+      default: null,
+    },
+    tenantId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Tenant',
+      default: null,
       index: true,
     },
     branchId: {

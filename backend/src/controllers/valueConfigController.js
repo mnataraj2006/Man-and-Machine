@@ -143,6 +143,7 @@ const getConfiguredDashboardSummary = async (req, res, next) => {
     }
 
     const { values, reminders } = await dashboardMetricsService.computeConfiguredMetrics({
+      tenantId: req.tenantId || null,
       branchId: config.branchId,
       enabledKpis,
       reminderConfig: config.reminderLists,

@@ -12,6 +12,7 @@ const TrainerBooking = require('../models/TrainerBooking');
 const TrainingAppointment = require('../models/TrainingAppointment');
 const Enquiry = require('../models/Enquiry');
 const Branch = require('../models/Branch');
+const { getTenantFilter, assertBranchBelongsToTenant } = require('../utils/tenantContext');
 const {
   IST_TIMEZONE,
   getKolkataParts,
@@ -107,13 +108,17 @@ const toObjectId = (id) => {
   return new mongoose.Types.ObjectId(id);
 };
 
-const resolveBranchFilter = (reqUser, requestedBranchId) => {
+const resolveBranchFilter = async (reqUser, requestedBranchId) => {
   // Enforce branch scope if user is not ADMIN and has a branchId
   if (reqUser && reqUser.role !== 'ADMIN' && reqUser.branchId) {
     const scopedId = reqUser.branchId._id || reqUser.branchId;
     return toObjectId(scopedId);
   }
-  return toObjectId(requestedBranchId);
+  const branchObjId = toObjectId(requestedBranchId);
+  if (branchObjId && getTenantFilter(reqUser).tenantId) {
+    await assertBranchBelongsToTenant(branchObjId, reqUser);
+  }
+  return branchObjId;
 };
 
 const parsePagination = (query) => {
@@ -127,8 +132,8 @@ const parsePagination = (query) => {
 // DASHBOARD SUMMARY (8 KPIs)
 // ==========================================
 const getReportsSummary = async (query, reqUser) => {
-  const branchObjId = resolveBranchFilter(reqUser, query.branchId);
-  const branchCond = branchObjId ? { branchId: branchObjId } : {};
+  const branchObjId = await resolveBranchFilter(reqUser, query.branchId);
+  const branchCond = { ...getTenantFilter(reqUser), ...(branchObjId ? { branchId: branchObjId } : {}) };
 
   const nowParts = getKolkataParts();
   const todayRange = getKolkataDayRange(nowParts.dateStr);
@@ -223,11 +228,12 @@ const getReportsSummary = async (query, reqUser) => {
 // ==========================================
 const getMemberReport = async (query, reqUser) => {
   const dateRange = resolveReportDateRange(query);
-  const branchObjId = resolveBranchFilter(reqUser, query.branchId);
+  const branchObjId = await resolveBranchFilter(reqUser, query.branchId);
+  const tenantCond = getTenantFilter(reqUser);
   const trainerObjId = toObjectId(query.trainerId);
   const { page, limit, skip } = parsePagination(query);
 
-  const baseMatch = {};
+  const baseMatch = { ...tenantCond };
   if (branchObjId) baseMatch.branchId = branchObjId;
   if (trainerObjId) baseMatch.trainerId = trainerObjId;
 
@@ -239,7 +245,7 @@ const getMemberReport = async (query, reqUser) => {
     .lean();
 
   // Fetch latest membership per client (by userId or clientProfileId)
-  const memberships = await Membership.find(branchObjId ? { branchId: branchObjId } : {})
+  const memberships = await Membership.find({ ...tenantCond, ...(branchObjId ? { branchId: branchObjId } : {}) })
     .sort({ expiryDate: -1 })
     .lean();
 
@@ -357,11 +363,12 @@ const getMemberReport = async (query, reqUser) => {
 // ==========================================
 const getMembershipReport = async (query, reqUser) => {
   const dateRange = resolveReportDateRange(query);
-  const branchObjId = resolveBranchFilter(reqUser, query.branchId);
+  const branchObjId = await resolveBranchFilter(reqUser, query.branchId);
+  const tenantCond = getTenantFilter(reqUser);
   const planObjId = toObjectId(query.planId);
   const { page, limit, skip } = parsePagination(query);
 
-  const matchAll = {};
+  const matchAll = { ...tenantCond };
   if (branchObjId) matchAll.branchId = branchObjId;
   if (planObjId) matchAll.planId = planObjId;
   if (query.status && query.status !== 'ALL') matchAll.status = query.status;
@@ -418,12 +425,14 @@ const getMembershipReport = async (query, reqUser) => {
   // New vs Renewed (from Invoices in range or renewal flag)
   const [newCount, renewalCount] = await Promise.all([
     Invoice.countDocuments({
+      ...tenantCond,
       ...(branchObjId ? { branchId: branchObjId } : {}),
       category: 'MEMBERSHIP_PURCHASE',
       status: { $ne: 'CANCELLED' },
       invoiceDate: { $gte: dateRange.start, $lte: dateRange.end },
     }),
     Invoice.countDocuments({
+      ...tenantCond,
       ...(branchObjId ? { branchId: branchObjId } : {}),
       category: 'MEMBERSHIP_RENEWAL',
       status: { $ne: 'CANCELLED' },
@@ -493,7 +502,8 @@ const getMembershipReport = async (query, reqUser) => {
 // ==========================================
 const getAttendanceReport = async (query, reqUser) => {
   const dateRange = resolveReportDateRange(query);
-  const branchObjId = resolveBranchFilter(reqUser, query.branchId);
+  const branchObjId = await resolveBranchFilter(reqUser, query.branchId);
+  const tenantCond = getTenantFilter(reqUser);
   const clientObjId = toObjectId(query.clientId);
   const trainerObjId = toObjectId(query.trainerId);
   const { page, limit, skip } = parsePagination(query);
@@ -505,12 +515,13 @@ const getAttendanceReport = async (query, reqUser) => {
   let trainerClientUserIds = null;
   let trainerClientProfileIds = null;
   if (trainerObjId) {
-    const tProfiles = await ClientProfile.find({ trainerId: trainerObjId }).select('_id userId').lean();
+    const tProfiles = await ClientProfile.find({ ...tenantCond, trainerId: trainerObjId }).select('_id userId').lean();
     trainerClientProfileIds = tProfiles.map((p) => p._id);
     trainerClientUserIds = tProfiles.map((p) => p.userId).filter(Boolean);
   }
 
   const attMatch = {
+    ...tenantCond,
     date: { $gte: dateRange.start, $lte: dateRange.end },
   };
   if (branchObjId) attMatch.branchId = branchObjId;
@@ -531,14 +542,17 @@ const getAttendanceReport = async (query, reqUser) => {
       .sort({ checkInTime: -1 })
       .lean(),
     Attendance.countDocuments({
+      ...tenantCond,
       ...(branchObjId ? { branchId: branchObjId } : {}),
       date: { $gte: todayRange.start, $lte: todayRange.end },
     }),
     Attendance.countDocuments({
+      ...tenantCond,
       ...(branchObjId ? { branchId: branchObjId } : {}),
       date: { $gte: monthRange.start, $lte: monthRange.end },
     }),
     Membership.countDocuments({
+      ...tenantCond,
       ...(branchObjId ? { branchId: branchObjId } : {}),
       status: 'ACTIVE',
       expiryDate: { $gte: new Date() },
@@ -621,11 +635,12 @@ const getAttendanceReport = async (query, reqUser) => {
 // ==========================================
 const getRevenueReport = async (query, reqUser) => {
   const dateRange = resolveReportDateRange(query);
-  const branchObjId = resolveBranchFilter(reqUser, query.branchId);
+  const branchObjId = await resolveBranchFilter(reqUser, query.branchId);
+  const tenantCond = getTenantFilter(reqUser);
   const planObjId = toObjectId(query.planId);
   const { page, limit, skip } = parsePagination(query);
 
-  const branchCond = branchObjId ? { branchId: branchObjId } : {};
+  const branchCond = { ...tenantCond, ...(branchObjId ? { branchId: branchObjId } : {}) };
 
   const nowParts = getKolkataParts();
   const todayRange = getKolkataDayRange(nowParts.dateStr);
@@ -682,7 +697,7 @@ const getRevenueReport = async (query, reqUser) => {
       { $match: { ...branchCond, status: 'PAID', date: { $gte: monthRange.start, $lte: monthRange.end } } },
       { $group: { _id: null, total: { $sum: '$amount' } } },
     ]),
-    Branch.find({ isActive: true }).lean(),
+    Branch.find({ ...tenantCond, isActive: true }).lean(),
   ]);
 
   const filteredInvoices = planObjId
@@ -772,11 +787,13 @@ const getRevenueReport = async (query, reqUser) => {
 // ==========================================
 const getPaymentReport = async (query, reqUser) => {
   const dateRange = resolveReportDateRange(query);
-  const branchObjId = resolveBranchFilter(reqUser, query.branchId);
+  const branchObjId = await resolveBranchFilter(reqUser, query.branchId);
+  const tenantCond = getTenantFilter(reqUser);
   const clientObjId = toObjectId(query.clientId);
   const { page, limit, skip } = parsePagination(query);
 
   const match = {
+    ...tenantCond,
     date: { $gte: dateRange.start, $lte: dateRange.end },
   };
   if (branchObjId) match.branchId = branchObjId;
@@ -797,6 +814,7 @@ const getPaymentReport = async (query, reqUser) => {
       .sort({ date: -1 })
       .lean(),
     Invoice.countDocuments({
+      ...tenantCond,
       ...(branchObjId ? { branchId: branchObjId } : {}),
       status: 'PARTIALLY_PAID',
       invoiceDate: { $gte: dateRange.start, $lte: dateRange.end },
@@ -804,6 +822,7 @@ const getPaymentReport = async (query, reqUser) => {
     Invoice.aggregate([
       {
         $match: {
+          ...tenantCond,
           ...(branchObjId ? { branchId: branchObjId } : {}),
           status: { $in: ['PENDING', 'PARTIALLY_PAID'] },
           balanceAmount: { $gt: 0 },
@@ -879,10 +898,12 @@ const getPaymentReport = async (query, reqUser) => {
 // ==========================================
 const getExpenseReport = async (query, reqUser) => {
   const dateRange = resolveReportDateRange(query);
-  const branchObjId = resolveBranchFilter(reqUser, query.branchId);
+  const branchObjId = await resolveBranchFilter(reqUser, query.branchId);
+  const tenantCond = getTenantFilter(reqUser);
   const { page, limit, skip } = parsePagination(query);
 
   const match = {
+    ...tenantCond,
     status: 'ACTIVE',
     expenseDate: { $gte: dateRange.start, $lte: dateRange.end },
   };
@@ -895,7 +916,7 @@ const getExpenseReport = async (query, reqUser) => {
   const nowParts = getKolkataParts();
   const todayRange = getKolkataDayRange(nowParts.dateStr);
   const monthRange = getKolkataMonthRange(nowParts.year, nowParts.month);
-  const branchCond = branchObjId ? { branchId: branchObjId } : {};
+  const branchCond = { ...tenantCond, ...(branchObjId ? { branchId: branchObjId } : {}) };
 
   const [expenses, dailyAgg, monthlyAgg] = await Promise.all([
     Expense.find(match).populate('branchId', 'name city').sort({ expenseDate: -1 }).lean(),
@@ -988,7 +1009,8 @@ const getExpenseReport = async (query, reqUser) => {
 // ==========================================
 const getTrainerReport = async (query, reqUser) => {
   const dateRange = resolveReportDateRange(query);
-  const branchObjId = resolveBranchFilter(reqUser, query.branchId);
+  const branchObjId = await resolveBranchFilter(reqUser, query.branchId);
+  const tenantCond = getTenantFilter(reqUser);
   const requestedTrainerId = toObjectId(query.trainerId);
   const { page, limit, skip } = parsePagination(query);
 
@@ -996,7 +1018,7 @@ const getTrainerReport = async (query, reqUser) => {
   const scopedTrainerId =
     reqUser && reqUser.role === 'TRAINER' ? reqUser._id : requestedTrainerId;
 
-  const userMatch = { role: 'TRAINER' };
+  const userMatch = { ...tenantCond, role: 'TRAINER' };
   if (branchObjId) userMatch.branchId = branchObjId;
   if (scopedTrainerId) userMatch._id = scopedTrainerId;
   if (query.status && query.status !== 'ALL') userMatch.status = query.status;
@@ -1091,10 +1113,12 @@ const getTrainerReport = async (query, reqUser) => {
 // ==========================================
 const getLeadReport = async (query, reqUser) => {
   const dateRange = resolveReportDateRange(query);
-  const branchObjId = resolveBranchFilter(reqUser, query.branchId);
+  const branchObjId = await resolveBranchFilter(reqUser, query.branchId);
+  const tenantCond = getTenantFilter(reqUser);
   const { page, limit, skip } = parsePagination(query);
 
   const match = {
+    ...tenantCond,
     createdAt: { $gte: dateRange.start, $lte: dateRange.end },
   };
   if (branchObjId) match.branchId = branchObjId;
@@ -1176,9 +1200,10 @@ const getLeadReport = async (query, reqUser) => {
 // ==========================================
 const getBranchReport = async (query, reqUser) => {
   const dateRange = resolveReportDateRange(query);
-  const scopedBranchId = resolveBranchFilter(reqUser, query.branchId);
+  const scopedBranchId = await resolveBranchFilter(reqUser, query.branchId);
+  const tenantCond = getTenantFilter(reqUser);
 
-  const branchQuery = { isActive: true };
+  const branchQuery = { ...tenantCond, isActive: true };
   if (scopedBranchId) branchQuery._id = scopedBranchId;
   const branches = await Branch.find(branchQuery).sort({ city: 1 }).lean();
 

@@ -6,12 +6,15 @@ const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '../.env') });
 
 const connectDB = require('./config/db');
+const { validateEnvironment, getReleaseMetadata } = require('./config/envValidator');
+const { monitoringMiddleware } = require('./services/monitoringService');
 const seedBranches = require('./config/seedBranches');
 const seedAdmin = require('./scripts/seedAdmin');
 const { initSocketServer } = require('./services/socketService');
 const { startSmsScheduler } = require('./services/smsSchedulerService');
 const { startBiometricRetryScheduler } = require('./services/biometricDeviceSyncService');
 const { startMembershipExpiryScheduler } = require('./services/membershipEligibilityService');
+const { startSaasRenewalScheduler } = require('./services/saasRenewalSchedulerService');
 const authRoutes = require('./routes/authRoutes');
 const branchRoutes = require('./routes/branchRoutes');
 const clientRoutes = require('./routes/clientRoutes');
@@ -24,6 +27,9 @@ const webhookRoutes = require('./routes/webhookRoutes');
 const reportRoutes = require('./routes/reportRoutes');
 const biometricRoutes = require('./routes/biometricRoutes');
 const admsRoutes = require('./routes/admsRoutes');
+const saasBillingRoutes = require('./routes/saasBillingRoutes');
+const platformRoutes = require('./routes/platformRoutes');
+const supportRoutes = require('./routes/supportRoutes');
 const dashboardCache = require('./utils/dashboardCache');
 
 const app = express();
@@ -70,6 +76,20 @@ const corsOptions = {
   allowedHeaders: ['Content-Type', 'Authorization'],
 };
 
+// Security headers & request latency monitoring
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
+  if (process.env.NODE_ENV === 'production') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  next();
+});
+app.use(monitoringMiddleware);
+
 // Middlewares
 app.use(cors(corsOptions));
 app.use(
@@ -95,8 +115,8 @@ app.use(
     },
   })
 );
-// Preserve the exact bytes used to validate signed WhatsApp & communication webhook callbacks.
-app.use(express.json({ verify: (req, res, buffer) => { if (req.originalUrl === '/api/whatsapp/webhook' || req.originalUrl.startsWith('/api/webhooks/communications')) req.rawBody = Buffer.from(buffer); } }));
+// Preserve the exact bytes used to validate signed WhatsApp, communication & SaaS billing webhook callbacks.
+app.use(express.json({ verify: (req, res, buffer) => { if (req.originalUrl === '/api/whatsapp/webhook' || req.originalUrl.startsWith('/api/webhooks/communications') || req.originalUrl.startsWith('/api/billing/webhook')) req.rawBody = Buffer.from(buffer); } }));
 app.use(express.urlencoded({ extended: true }));
 
 // Serve uploaded media files with browser caching & nosniff security header
@@ -112,11 +132,22 @@ app.use(
   })
 );
 
-// Health Check Endpoint
+// Health Check Endpoints
 app.get('/api/health', (req, res) => {
   res.status(200).json({
     success: true,
     message: 'Man & Machine API is running',
+    release: getReleaseMetadata(),
+  });
+});
+
+app.get('/api/health/ready', (req, res) => {
+  const mongoose = require('mongoose');
+  const dbReady = mongoose.connection.readyState === 1;
+  res.status(dbReady ? 200 : 503).json({
+    success: dbReady,
+    database: dbReady ? 'CONNECTED' : 'DISCONNECTED',
+    release: getReleaseMetadata(),
   });
 });
 
@@ -297,6 +328,9 @@ app.use('/api/trainer', trainerRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/biometric', biometricRoutes);
+app.use('/api/billing', saasBillingRoutes);
+app.use('/api/platform', platformRoutes);
+app.use('/api/support', supportRoutes);
 // eSSL / ZKTeco ADMS push protocol endpoints
 app.use('/iclock', admsRoutes);
 // Public only for Meta's signed webhook verification/callback; all management routes are ADMIN-only.
@@ -357,19 +391,56 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Start server only after connecting to MongoDB and seeding branches
+// Start server only after validating environment, connecting to MongoDB, and seeding branches
 const startServer = async () => {
   try {
+    const envCheck = validateEnvironment(process.env);
+    for (const w of envCheck.warnings) {
+      console.warn(`⚠️ [ENV] ${w}`);
+    }
+    if (!envCheck.ok) {
+      for (const e of envCheck.errors) {
+        console.error(`❌ [ENV] ${e}`);
+      }
+      process.exit(1);
+    }
+
     await connectDB();
     await seedBranches();
     await seedAdmin();
     const httpServer = http.createServer(app);
+    httpServer.requestTimeout = 30000;
     initSocketServer(httpServer, corsOptions);
     httpServer.listen(PORT, () => {
-      console.log(`Server running on port ${PORT}`);
+      console.log(`Server running on port ${PORT} (${envCheck.environment})`);
       startSmsScheduler();
       startBiometricRetryScheduler();
       startMembershipExpiryScheduler();
+      startSaasRenewalScheduler();
+    });
+
+    const shutdown = (signal) => {
+      console.log(`Received ${signal}. Starting graceful shutdown...`);
+      httpServer.close(async () => {
+        try {
+          const mongoose = require('mongoose');
+          await mongoose.disconnect();
+        } catch {
+          // ignore
+        }
+        process.exit(0);
+      });
+      setTimeout(() => process.exit(1), 10000).unref();
+    };
+
+    process.on('SIGTERM', () => shutdown('SIGTERM'));
+    process.on('SIGINT', () => shutdown('SIGINT'));
+    process.on('unhandledRejection', (reason) => {
+      console.error('Unhandled Promise Rejection:', reason?.message || reason);
+    });
+    process.on('uncaughtException', (err) => {
+      console.error('Uncaught Exception:', err?.message || err);
+      shutdown('uncaughtException');
     });
     const admsPort = Number(process.env.ADMS_PORT);
     if (admsPort && admsPort !== Number(PORT)) {

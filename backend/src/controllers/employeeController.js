@@ -3,7 +3,7 @@ const attendanceNotificationService = require('../services/attendanceNotificatio
 
 const getNextEmployeeId = async (req, res, next) => {
   try {
-    const nextEmployeeId = await employeeService.previewNextEmployeeId();
+    const nextEmployeeId = await employeeService.previewNextEmployeeId(req.user);
     res.status(200).json({ success: true, nextEmployeeId });
   } catch (err) {
     next(err);

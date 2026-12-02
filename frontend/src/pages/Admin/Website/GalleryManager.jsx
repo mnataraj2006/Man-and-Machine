@@ -19,7 +19,20 @@ import {
 } from 'lucide-react';
 import websiteService from '../../../services/websiteService.js';
 import { resolveMediaUrl } from '../../../components/UI/TrainerAvatar.jsx';
-import { getVideoEmbedInfo } from '../../../components/Editorial/GymGallerySection.jsx';
+
+function getVideoEmbedInfo(url) {
+  const raw = String(url || '').trim();
+  if (!raw) return { kind: 'video', src: '' };
+  const ytMatch = raw.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+  if (ytMatch) {
+    return { kind: 'iframe', src: `https://www.youtube.com/embed/${ytMatch[1]}` };
+  }
+  const vimeoMatch = raw.match(/vimeo\.com\/(\d+)/);
+  if (vimeoMatch) {
+    return { kind: 'iframe', src: `https://player.vimeo.com/video/${vimeoMatch[1]}` };
+  }
+  return { kind: 'video', src: resolveMediaUrl(raw) || raw };
+}
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];

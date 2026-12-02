@@ -53,6 +53,7 @@ const initSocketServer = (httpServer, corsOptions = {}) => {
       socket.user = {
         id: String(user._id),
         role: user.role,
+        tenantId: user.tenantId ? String(user.tenantId) : null,
         branchId: user.branchId ? String(user.branchId) : null,
         name: user.name,
       };
@@ -63,8 +64,14 @@ const initSocketServer = (httpServer, corsOptions = {}) => {
   });
 
   io.on('connection', (socket) => {
-    const { branchId } = socket.user;
-    if (branchId) {
+    const { tenantId, branchId } = socket.user;
+    if (tenantId) {
+      if (branchId) {
+        socket.join(`admin:tenant:${tenantId}:branch:${branchId}`);
+      } else {
+        socket.join(`admin:tenant:${tenantId}:all`);
+      }
+    } else if (branchId) {
       socket.join(`admin:branch:${branchId}`);
     } else {
       socket.join('admin:all');
@@ -72,6 +79,7 @@ const initSocketServer = (httpServer, corsOptions = {}) => {
 
     socket.emit('socket:ready', {
       connected: true,
+      tenantId,
       scope: branchId ? `branch:${branchId}` : 'all',
     });
   });
@@ -90,9 +98,18 @@ const closeSocketServer = async () => {
 
 const emitToAuthorizedBranchRooms = (eventName, payload) => {
   if (!io || !payload) return false;
-  const rooms = ['admin:all'];
-  if (payload.branchId) {
-    rooms.push(`admin:branch:${String(payload.branchId)}`);
+  const rooms = [];
+  if (payload.tenantId) {
+    const tId = String(payload.tenantId);
+    rooms.push(`admin:tenant:${tId}:all`);
+    if (payload.branchId) {
+      rooms.push(`admin:tenant:${tId}:branch:${String(payload.branchId)}`);
+    }
+  } else {
+    rooms.push('admin:all');
+    if (payload.branchId) {
+      rooms.push(`admin:branch:${String(payload.branchId)}`);
+    }
   }
   io.to(rooms).emit(eventName, payload);
   return true;

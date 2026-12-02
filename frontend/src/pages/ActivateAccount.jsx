@@ -112,12 +112,12 @@ export default function ActivateAccount({ token, onNavigate }) {
   return (
     <div className="min-h-screen bg-[#090909] text-[#F5F5F5] flex flex-col justify-between selection:bg-[#EB3E2E] selection:text-white">
       <header className="h-16 px-6 sm:px-10 border-b border-[#252525] bg-[#111111] flex items-center justify-between">
-        <a href="/" onClick={(e) => { e.preventDefault(); onNavigate ? onNavigate('/') : (window.location.href = '/'); }} className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded bg-white p-1 border border-[#303030] flex items-center justify-center">
-            <img src="/logo.jpg" alt="Man & Machine" className="w-full h-full object-contain" />
+        <a href="/login" onClick={goToLogin} className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded bg-[#EB3E2E]/15 border border-[#EB3E2E]/40 flex items-center justify-center text-[#EB3E2E] font-bold text-xs">
+            G
           </div>
           <span className="font-display font-bold text-sm uppercase tracking-tight text-[#F5F5F5]">
-            MAN &amp; MACHINE
+            GymOS
           </span>
         </a>
 

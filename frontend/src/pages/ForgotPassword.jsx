@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Mail, ArrowLeft, ArrowRight, CheckCircle2, AlertCircle } from 'lucide-react';
 import authService from '../services/auth.js';
 
@@ -7,6 +7,16 @@ export default function ForgotPassword({ onNavigate }) {
   const [submitting, setSubmitting] = useState(false);
   const [submittedMessage, setSubmittedMessage] = useState(null);
   const [error, setError] = useState(null);
+  const [tenantBrand, setTenantBrand] = useState(null);
+
+  const tenantSlug = new URLSearchParams(window.location.search).get('tenantSlug') || '';
+
+  useEffect(() => {
+    if (!tenantSlug) return;
+    authService.getTenantBySlug(tenantSlug).then((t) => {
+      if (t) setTenantBrand(t);
+    });
+  }, [tenantSlug]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -40,12 +50,16 @@ export default function ForgotPassword({ onNavigate }) {
   return (
     <div className="min-h-screen bg-[#090909] text-[#F5F5F5] flex flex-col justify-between selection:bg-[#EB3E2E] selection:text-white">
       <header className="h-16 px-6 sm:px-10 border-b border-[#252525] bg-[#111111] flex items-center justify-between">
-        <a href="/" onClick={(e) => { e.preventDefault(); onNavigate ? onNavigate('/') : (window.location.href = '/'); }} className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded bg-white p-1 border border-[#303030] flex items-center justify-center">
-            <img src="/logo.jpg" alt="Man & Machine" className="w-full h-full object-contain" />
-          </div>
+        <a href="/login" onClick={goToLogin} className="flex items-center gap-3">
+          {tenantBrand?.logoUrl ? (
+            <img src={tenantBrand.logoUrl} alt={tenantBrand.name} className="w-8 h-8 rounded object-cover" />
+          ) : (
+            <div className="w-8 h-8 rounded bg-[#EB3E2E]/15 border border-[#EB3E2E]/40 flex items-center justify-center text-[#EB3E2E] font-bold text-xs">
+              {(tenantBrand?.name || 'G').charAt(0).toUpperCase()}
+            </div>
+          )}
           <span className="font-display font-bold text-sm uppercase tracking-tight text-[#F5F5F5]">
-            MAN &amp; MACHINE
+            {tenantBrand?.name || 'GymOS'}
           </span>
         </a>
 

@@ -58,12 +58,15 @@ function getDateWindows() {
   };
 }
 
-function buildBranchMatch(branchId) {
-  if (!branchId || branchId === 'ALL' || branchId === 'all') return {};
-  if (mongoose.Types.ObjectId.isValid(branchId)) {
-    return { branchId: new mongoose.Types.ObjectId(branchId) };
+function buildScopeMatch(tenantId, branchId) {
+  const match = {};
+  if (tenantId && mongoose.Types.ObjectId.isValid(tenantId)) {
+    match.tenantId = new mongoose.Types.ObjectId(tenantId);
   }
-  return {};
+  if (branchId && branchId !== 'ALL' && branchId !== 'all' && mongoose.Types.ObjectId.isValid(branchId)) {
+    match.branchId = new mongoose.Types.ObjectId(branchId);
+  }
+  return match;
 }
 
 function getMonthDayWindowSet(daysBefore) {
@@ -82,9 +85,9 @@ function getMonthDayWindowSet(daysBefore) {
  * Computes ONLY the requested/enabled KPIs and reminder lists using grouped
  * MongoDB aggregations so disabled widgets incur zero database overhead.
  */
-async function computeConfiguredMetrics({ branchId = null, enabledKpis = [], reminderConfig = {} }) {
+async function computeConfiguredMetrics({ tenantId = null, branchId = null, enabledKpis = [], reminderConfig = {} }) {
   const kpiSet = new Set(enabledKpis);
-  const branchMatch = buildBranchMatch(branchId);
+  const branchMatch = buildScopeMatch(tenantId, branchId);
   const w = getDateWindows();
 
   const needsMembershipAgg = [

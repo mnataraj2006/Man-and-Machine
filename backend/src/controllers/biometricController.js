@@ -3,8 +3,10 @@ const biometricEnrollmentService = require('../services/biometricEnrollmentServi
 
 const getScopedQuery = (req) => {
   const adminBranch = req.user?.branchId?._id || req.user?.branchId;
-  if (!adminBranch) return req.query;
-  return { ...req.query, branchId: String(adminBranch) };
+  const scoped = { ...req.query };
+  if (req.tenantId) scoped.tenantId = String(req.tenantId);
+  if (adminBranch) scoped.branchId = String(adminBranch);
+  return scoped;
 };
 
 const getDevices = async (req, res, next) => {
@@ -33,6 +35,9 @@ const registerDevice = async (req, res, next) => {
 const getDeviceDetails = async (req, res, next) => {
   try {
     const data = await biometricDeviceService.getDeviceDetails(req.params.id);
+    if (req.tenantId && String(data.device?.tenantId || '') !== String(req.tenantId)) {
+      return res.status(403).json({ success: false, message: 'Forbidden: device belongs to a different gym tenant.' });
+    }
     biometricDeviceService.assertAdminBranchAccess(req.user, data.device?.branchId?._id || data.device?.branchId);
     res.status(200).json({ success: true, ...data });
   } catch (err) {
@@ -473,7 +478,61 @@ const getStaffBiometricStatus = async (req, res, next) => {
   }
 };
 
+const getSupportedModels = async (req, res, next) => {
+  try {
+    const data = biometricDeviceService.getSupportedDeviceCatalog();
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getSetupGuide = async (req, res, next) => {
+  try {
+    const guide = biometricDeviceService.getDeviceSetupGuide(req.query || {});
+    res.status(200).json({ success: true, guide });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const saveOnboardingStep = async (req, res, next) => {
+  try {
+    const device = await biometricDeviceService.saveDeviceOnboardingStep(req.params.id, req.body || {}, req.user);
+    res.status(200).json({ success: true, device });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const activateDevice = async (req, res, next) => {
+  try {
+    const device = await biometricDeviceService.activateDevice(req.params.id, req.user);
+    res.status(200).json({
+      success: true,
+      message: `${device.deviceName} activated successfully.`,
+      device,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getDeviceHealth = async (req, res, next) => {
+  try {
+    const health = await biometricDeviceService.getDeviceHealthAndDiagnostics(req.params.id, req.user);
+    res.status(200).json({ success: true, health });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
+  getSupportedModels,
+  getSetupGuide,
+  saveOnboardingStep,
+  activateDevice,
+  getDeviceHealth,
   getDevices,
   registerDevice,
   getDeviceDetails,

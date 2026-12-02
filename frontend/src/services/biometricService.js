@@ -218,6 +218,55 @@ class BiometricService {
       body: JSON.stringify({ verified: Boolean(verified) }),
     });
   }
+
+  getSupportedModels() {
+    return this.request('/supported-models');
+  }
+
+  getSetupGuide(params = {}) {
+    const qs = new URLSearchParams(params).toString();
+    return this.request(`/setup-guide${qs ? `?${qs}` : ''}`);
+  }
+
+  saveOnboardingStep(id, payload) {
+    return this.request(`/devices/${id}/onboarding`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  activateDevice(id) {
+    return this.request(`/devices/${id}/activate`, { method: 'POST' });
+  }
+
+  getDeviceHealth(id) {
+    return this.request(`/devices/${id}/health`);
+  }
+
+  listBridges(params = {}) {
+    const qs = new URLSearchParams(params).toString();
+    return this.request(`/bridges${qs ? `?${qs}` : ''}`);
+  }
+
+  registerBridge(payload) {
+    return this.request('/bridges', { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  rotateBridgeCredential(id) {
+    return this.request(`/bridges/${id}/rotate`, { method: 'POST' });
+  }
+
+  revokeBridge(id) {
+    return this.request(`/bridges/${id}/revoke`, { method: 'POST' });
+  }
+
+  reassignBridge(id, payload) {
+    return this.request(`/bridges/${id}/reassign`, { method: 'PUT', body: JSON.stringify(payload) });
+  }
+
+  getBridgeInstallerBundle(id) {
+    return this.request(`/bridges/${id}/installer-bundle`);
+  }
 }
 
 export default new BiometricService();

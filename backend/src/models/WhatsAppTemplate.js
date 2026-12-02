@@ -1,3 +1,4 @@
+const tenantPlugin = require('./plugins/tenantPlugin');
 const mongoose = require('mongoose');
 
 const whatsappTemplateSchema = new mongoose.Schema({
@@ -13,5 +14,6 @@ const whatsappTemplateSchema = new mongoose.Schema({
   updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
 }, { timestamps: true });
 
-whatsappTemplateSchema.index({ name: 1, language: 1 }, { unique: true });
+whatsappTemplateSchema.plugin(tenantPlugin, { compoundDateIndex: true });
+whatsappTemplateSchema.index({ tenantId: 1, name: 1, language: 1 }, { unique: true });
 module.exports = mongoose.model('WhatsAppTemplate', whatsappTemplateSchema);

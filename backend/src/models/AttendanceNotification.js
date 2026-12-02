@@ -1,3 +1,4 @@
+const tenantPlugin = require('./plugins/tenantPlugin');
 const mongoose = require('mongoose');
 
 const attendanceNotificationSchema = new mongoose.Schema(
@@ -127,6 +128,8 @@ attendanceNotificationSchema.index(
   { rawEventReference: 1 },
   { unique: true, partialFilterExpression: { rawEventReference: { $type: 'string' } } }
 );
+
+attendanceNotificationSchema.plugin(tenantPlugin, { compoundDateIndex: true });
 
 const AttendanceNotification = mongoose.model('AttendanceNotification', attendanceNotificationSchema);
 

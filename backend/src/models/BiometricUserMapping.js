@@ -1,3 +1,4 @@
+const tenantPlugin = require('./plugins/tenantPlugin');
 const mongoose = require('mongoose');
 
 const biometricUserMappingSchema = new mongoose.Schema(
@@ -62,6 +63,8 @@ const biometricUserMappingSchema = new mongoose.Schema(
 );
 
 biometricUserMappingSchema.index({ deviceId: 1, biometricUserId: 1 }, { unique: true });
+
+biometricUserMappingSchema.plugin(tenantPlugin, { compoundDateIndex: true });
 
 const BiometricUserMapping = mongoose.model('BiometricUserMapping', biometricUserMappingSchema);
 

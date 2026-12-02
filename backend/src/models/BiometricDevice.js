@@ -7,6 +7,12 @@ const biometricDeviceSchema = new mongoose.Schema(
       required: [true, 'Device ID is required'],
       min: 1,
     },
+    tenantId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Tenant',
+      default: null,
+      index: true,
+    },
     branchId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Branch',
@@ -37,7 +43,6 @@ const biometricDeviceSchema = new mongoose.Schema(
     serialNumber: {
       type: String,
       required: [true, 'Serial number is required'],
-      unique: true,
       trim: true,
       uppercase: true,
       index: true,
@@ -66,6 +71,16 @@ const biometricDeviceSchema = new mongoose.Schema(
       type: String,
       enum: ['ADMS', 'TCP'],
       default: 'ADMS',
+    },
+    connectionType: {
+      type: String,
+      enum: ['BRIDGE_ADMS', 'DIRECT_ADMS', 'TCP_LOCAL'],
+      default: 'BRIDGE_ADMS',
+    },
+    deviceTimezone: {
+      type: String,
+      trim: true,
+      default: 'Asia/Kolkata',
     },
     admsServerAddress: {
       type: String,
@@ -211,12 +226,39 @@ const biometricDeviceSchema = new mongoose.Schema(
       select: false,
       default: '',
     },
+    capabilities: {
+      supportsAdms: { type: Boolean, default: true },
+      supportsFace: { type: Boolean, default: true },
+      supportsFingerprint: { type: Boolean, default: true },
+      supportsCard: { type: Boolean, default: true },
+      supportsAccessControl: { type: Boolean, default: false },
+      supportsRelayControl: { type: Boolean, default: false },
+      supportsRemoteUserSync: { type: Boolean, default: true },
+      supportsRemoteEnrollment: { type: Boolean, default: false },
+    },
+    onboarding: {
+      currentStep: { type: Number, default: 8, min: 1, max: 8 },
+      isDraft: { type: Boolean, default: false },
+      communicationVerifiedAt: { type: Date, default: null },
+      usersSyncedAt: { type: Date, default: null },
+      functionalityTestedAt: { type: Date, default: null },
+      activatedAt: { type: Date, default: null },
+    },
+    lastCommandSuccessAt: {
+      type: Date,
+      default: null,
+    },
+    lastSyncSuccessAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,
   }
 );
 
+biometricDeviceSchema.index({ tenantId: 1, serialNumber: 1 }, { unique: true });
 biometricDeviceSchema.index({ branchId: 1, deviceId: 1 }, { unique: true });
 biometricDeviceSchema.index(
   { branchId: 1, devicePurpose: 1 },

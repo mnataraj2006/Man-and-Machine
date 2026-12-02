@@ -1,3 +1,4 @@
+const tenantPlugin = require('./plugins/tenantPlugin');
 const mongoose = require('mongoose');
 
 const paymentAuditSchema = new mongoose.Schema(
@@ -160,7 +161,11 @@ const paymentSchema = new mongoose.Schema(
 paymentSchema.index({ userId: 1, date: -1 });
 paymentSchema.index({ clientProfileId: 1, date: -1 });
 paymentSchema.index({ branchId: 1, status: 1, date: -1 });
-paymentSchema.index({ receiptNumber: 1 }, { unique: true, sparse: true });
+paymentSchema.plugin(tenantPlugin, { compoundDateIndex: true });
+paymentSchema.index(
+  { tenantId: 1, receiptNumber: 1 },
+  { unique: true, partialFilterExpression: { receiptNumber: { $type: 'string' } } }
+);
 
 const Payment = mongoose.model('Payment', paymentSchema);
 

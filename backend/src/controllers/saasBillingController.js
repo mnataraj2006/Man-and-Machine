@@ -1,0 +1,323 @@
+const saasSubscriptionService = require('../services/saasSubscriptionService');
+const SaasBillingConfig = require('../models/SaasBillingConfig');
+
+const getTenantIdFromReq = (req) => req.tenantId || req.user?.tenantId?._id || req.user?.tenantId || null;
+
+// ─── Tenant Owner Billing Portal ─────────────────────────────────────────────
+
+const getBillingOverview = async (req, res, next) => {
+  try {
+    const tenantId = getTenantIdFromReq(req);
+    const data = await saasSubscriptionService.getTenantBillingOverview(tenantId);
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getPublicPlans = async (req, res, next) => {
+  try {
+    const plans = await saasSubscriptionService.listPlans({ publicOnly: true });
+    res.status(200).json({ success: true, plans });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const startTrial = async (req, res, next) => {
+  try {
+    const tenantId = getTenantIdFromReq(req);
+    const subscription = await saasSubscriptionService.startTrialForTenant(
+      tenantId,
+      req.body?.planId || req.body?.planCode || null,
+      { actorUserId: req.user?._id || null }
+    );
+    res.status(201).json({ success: true, subscription });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const createCheckoutOrder = async (req, res, next) => {
+  try {
+    const tenantId = getTenantIdFromReq(req);
+    const result = await saasSubscriptionService.createBillingCheckoutOrder(
+      tenantId,
+      { planId: req.body?.planId, billingInterval: req.body?.billingInterval },
+      req.user
+    );
+    res.status(201).json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const verifyCheckoutPayment = async (req, res, next) => {
+  try {
+    const tenantId = getTenantIdFromReq(req);
+    const result = await saasSubscriptionService.verifyAndCapturePayment(
+      tenantId,
+      {
+        orderId: req.body?.orderId,
+        paymentId: req.body?.paymentId,
+        signature: req.body?.signature,
+      },
+      req.user
+    );
+    res.status(200).json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const requestPlanChange = async (req, res, next) => {
+  try {
+    const tenantId = getTenantIdFromReq(req);
+    const result = await saasSubscriptionService.requestPlanChange(
+      tenantId,
+      {
+        targetPlanId: req.body?.targetPlanId,
+        billingInterval: req.body?.billingInterval,
+        mode: req.body?.mode,
+      },
+      req.user
+    );
+    res.status(200).json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const cancelMySubscription = async (req, res, next) => {
+  try {
+    const tenantId = getTenantIdFromReq(req);
+    const subscription = await saasSubscriptionService.cancelSubscription(
+      tenantId,
+      { immediate: Boolean(req.body?.immediate), reason: req.body?.reason || '' },
+      req.user
+    );
+    res.status(200).json({ success: true, subscription });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getInvoice = async (req, res, next) => {
+  try {
+    const tenantId = getTenantIdFromReq(req);
+    const invoice = await saasSubscriptionService.getTenantInvoiceById(tenantId, req.params.id);
+    res.status(200).json({ success: true, invoice });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const downloadInvoice = async (req, res, next) => {
+  try {
+    const tenantId = getTenantIdFromReq(req);
+    const inv = await saasSubscriptionService.getTenantInvoiceById(tenantId, req.params.id);
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${inv.invoiceNumber}</title>
+<style>body{font-family:sans-serif;max-width:760px;margin:40px auto;color:#111}h1{margin:0}table{width:100%;border-collapse:collapse;margin-top:24px}th,td{border-bottom:1px solid #ddd;padding:10px;text-align:left}.right{text-align:right}</style></head>
+<body><h1>${inv.sellerInfo?.legalName || 'Man & Machine Fitness SaaS'}</h1>
+<p>Invoice: <strong>${inv.invoiceNumber}</strong> | Status: <strong>${inv.status}</strong> | Date: ${new Date(inv.issuedAt).toDateString()}</p>
+<p>Billed To: <strong>${inv.customerInfo?.name || ''}</strong> (${inv.customerInfo?.email || ''}) ${inv.customerInfo?.gstin ? `| GSTIN: ${inv.customerInfo.gstin}` : ''}</p>
+<table><thead><tr><th>Description</th><th>Interval</th><th class="right">Amount</th></tr></thead>
+<tbody><tr><td>${inv.planName} SaaS Subscription</td><td>${inv.billingInterval}</td><td class="right">${inv.currency} ${inv.subtotal}</td></tr>
+<tr><td colspan="2">Discount</td><td class="right">-${inv.currency} ${inv.discountAmount}</td></tr>
+<tr><td colspan="2">GST (${inv.taxConfig?.gstEnabled ? `${inv.taxConfig.gstRatePercent}%` : 'Exempt'})</td><td class="right">${inv.currency} ${(inv.taxConfig?.cgstAmount || 0) + (inv.taxConfig?.sgstAmount || 0) + (inv.taxConfig?.igstAmount || 0)}</td></tr>
+<tr><td colspan="2"><strong>Total</strong></td><td class="right"><strong>${inv.currency} ${inv.totalAmount}</strong></td></tr></tbody></table>
+</body></html>`;
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${inv.invoiceNumber}.html"`);
+    res.status(200).send(html);
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ─── Public Payment Webhook ──────────────────────────────────────────────────
+
+const handlePaymentWebhook = async (req, res, next) => {
+  try {
+    const signature = req.headers['x-razorpay-signature'] || req.headers['x-saas-webhook-signature'] || '';
+    const rawBody = req.rawBody || JSON.stringify(req.body || {});
+    const result = await saasSubscriptionService.processWebhook({
+      rawBody,
+      signature,
+      payload: req.body,
+      provider: req.headers['x-razorpay-signature'] ? 'RAZORPAY' : 'SANDBOX',
+    });
+    res.status(200).json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ─── Platform Administration ─────────────────────────────────────────────────
+
+const getPlatformAnalytics = async (req, res, next) => {
+  try {
+    const analytics = await saasSubscriptionService.getPlatformAnalytics();
+    res.status(200).json({ success: true, ...analytics });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const listPlatformTenants = async (req, res, next) => {
+  try {
+    const tenants = await saasSubscriptionService.listPlatformTenantsWithSubscriptions();
+    res.status(200).json({ success: true, tenants });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const listAllPlans = async (req, res, next) => {
+  try {
+    const plans = await saasSubscriptionService.listPlans({ publicOnly: false });
+    res.status(200).json({ success: true, plans });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const createPlan = async (req, res, next) => {
+  try {
+    const plan = await saasSubscriptionService.createPlan(req.body || {}, req.user);
+    res.status(201).json({ success: true, plan });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const updatePlan = async (req, res, next) => {
+  try {
+    const plan = await saasSubscriptionService.updatePlan(req.params.id, req.body || {}, req.user);
+    res.status(200).json({ success: true, plan });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const assignPlan = async (req, res, next) => {
+  try {
+    const subscription = await saasSubscriptionService.assignPlanToTenant(
+      req.params.tenantId,
+      req.body || {},
+      req.user
+    );
+    res.status(200).json({ success: true, subscription });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const extendTrial = async (req, res, next) => {
+  try {
+    const subscription = await saasSubscriptionService.extendTrial(
+      req.params.id,
+      req.body?.extraDays,
+      req.body?.reason,
+      req.user
+    );
+    res.status(200).json({ success: true, subscription });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const suspendSubscription = async (req, res, next) => {
+  try {
+    const subscription = await saasSubscriptionService.suspendSubscription(
+      req.params.id,
+      req.body?.reason || 'Suspended by platform admin',
+      req.user
+    );
+    res.status(200).json({ success: true, subscription });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const reactivateSubscription = async (req, res, next) => {
+  try {
+    const subscription = await saasSubscriptionService.reactivateSubscription(
+      req.params.id,
+      req.body?.reason || 'Reactivated by platform admin',
+      req.user
+    );
+    res.status(200).json({ success: true, subscription });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const refundPayment = async (req, res, next) => {
+  try {
+    const payment = await saasSubscriptionService.processRefund(
+      req.params.id,
+      { amount: req.body?.amount, reason: req.body?.reason },
+      req.user
+    );
+    res.status(200).json({ success: true, payment });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getPlatformBillingConfig = async (req, res, next) => {
+  try {
+    const config = await SaasBillingConfig.getConfig();
+    res.status(200).json({ success: true, config });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const updatePlatformBillingConfig = async (req, res, next) => {
+  try {
+    const config = await SaasBillingConfig.getConfig();
+    const allowed = [
+      'defaultTrialDays',
+      'defaultGracePeriodDays',
+      'retentionDaysAfterCancel',
+      'billingTimezone',
+      'billingEmail',
+      'sellerInfo',
+      'taxConfig',
+    ];
+    for (const k of allowed) {
+      if (req.body?.[k] !== undefined) config[k] = req.body[k];
+    }
+    await config.save();
+    res.status(200).json({ success: true, config });
+  } catch (err) {
+    next(err);
+  }
+};
+
+module.exports = {
+  getBillingOverview,
+  getPublicPlans,
+  startTrial,
+  createCheckoutOrder,
+  verifyCheckoutPayment,
+  requestPlanChange,
+  cancelMySubscription,
+  getInvoice,
+  downloadInvoice,
+  handlePaymentWebhook,
+  getPlatformAnalytics,
+  listPlatformTenants,
+  listAllPlans,
+  createPlan,
+  updatePlan,
+  assignPlan,
+  extendTrial,
+  suspendSubscription,
+  reactivateSubscription,
+  refundPayment,
+  getPlatformBillingConfig,
+  updatePlatformBillingConfig,
+};

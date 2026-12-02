@@ -1,3 +1,4 @@
+const tenantPlugin = require('./plugins/tenantPlugin');
 const mongoose = require('mongoose');
 
 const branchPricingSchema = new mongoose.Schema(
@@ -149,6 +150,8 @@ membershipPlanSchema.pre('save', function () {
     this.durationMonths = Math.max(1, Math.round(this.durationDays / 30));
   }
 });
+
+membershipPlanSchema.plugin(tenantPlugin, { compoundDateIndex: true });
 
 const MembershipPlan = mongoose.model('MembershipPlan', membershipPlanSchema);
 

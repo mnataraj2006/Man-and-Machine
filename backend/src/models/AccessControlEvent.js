@@ -1,3 +1,4 @@
+const tenantPlugin = require('./plugins/tenantPlugin');
 const mongoose = require('mongoose');
 
 const accessControlEventSchema = new mongoose.Schema(
@@ -88,6 +89,8 @@ accessControlEventSchema.index(
   { commandId: 1, eventStage: 1 },
   { unique: true, partialFilterExpression: { commandId: { $type: 'string' } } }
 );
+
+accessControlEventSchema.plugin(tenantPlugin, { compoundDateIndex: true });
 
 const AccessControlEvent = mongoose.model('AccessControlEvent', accessControlEventSchema);
 

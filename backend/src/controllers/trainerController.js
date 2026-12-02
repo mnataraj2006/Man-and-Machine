@@ -15,15 +15,24 @@ const TrainerBooking = require('../models/TrainerBooking');
 const bcrypt = require('bcryptjs');
 const dashboardCache = require('../utils/dashboardCache');
 const { serializeTrainerPhoto } = require('../services/trainerPhotoService');
+const { getTenantId, getTenantFilter, assertSameTenant } = require('../utils/tenantContext');
 
 /**
- * Helper to verify that a client is assigned to this trainer
- * Returns true if assigned or if user is ADMIN; throws/returns false otherwise
+ * Helper to verify that a client is assigned to this trainer (and belongs to the same tenant)
+ * Returns true if assigned or if user is same-tenant ADMIN; returns false otherwise
  */
-const verifyClientAssigned = async (trainerId, clientId, userRole = 'TRAINER') => {
+const verifyClientAssigned = async (trainerId, clientId, userRole = 'TRAINER', actorUser = null) => {
+  const clientProfile = await ClientProfile.findOne({ userId: clientId }).select('tenantId trainerId').lean();
+  if (!clientProfile) return false;
+  const actorTenantId = getTenantId(actorUser);
+  if (actorTenantId) {
+    const targetTenantId = clientProfile.tenantId ? String(clientProfile.tenantId) : null;
+    if (!targetTenantId || actorTenantId !== targetTenantId) {
+      return false;
+    }
+  }
   if (userRole === 'ADMIN') return true;
-  const clientProfile = await ClientProfile.findOne({ userId: clientId });
-  if (!clientProfile || !clientProfile.trainerId) return false;
+  if (!clientProfile.trainerId) return false;
   return clientProfile.trainerId.toString() === trainerId.toString();
 };
 
@@ -35,7 +44,7 @@ const verifyClientAssigned = async (trainerId, clientId, userRole = 'TRAINER') =
 const getDashboardOverview = async (req, res, next) => {
   try {
     const trainerId = req.user._id;
-    const cacheKey = `trainer:dashboard:${trainerId}`;
+    const cacheKey = `trainer:dashboard:${getTenantId(req) || 'GLOBAL'}:${trainerId}`;
     const cachedPayload = dashboardCache.getCached(cacheKey);
     if (cachedPayload) {
       return res.status(200).json(cachedPayload);
@@ -275,7 +284,7 @@ const getClientDetails = async (req, res, next) => {
     const { clientId } = req.params;
 
     // Strict security check: Client must be assigned to this trainer
-    const isAssigned = await verifyClientAssigned(trainerId, clientId, req.user.role);
+    const isAssigned = await verifyClientAssigned(trainerId, clientId, req.user.role, req.user);
     if (!isAssigned) {
       return res.status(403).json({
         success: false,
@@ -358,7 +367,7 @@ const getClientProgress = async (req, res, next) => {
     const trainerId = req.user._id;
     const { clientId } = req.params;
 
-    const isAssigned = await verifyClientAssigned(trainerId, clientId, req.user.role);
+    const isAssigned = await verifyClientAssigned(trainerId, clientId, req.user.role, req.user);
     if (!isAssigned) {
       return res.status(403).json({
         success: false,
@@ -403,7 +412,7 @@ const addClientProgressAssessment = async (req, res, next) => {
       date,
     } = req.body;
 
-    const isAssigned = await verifyClientAssigned(trainerId, clientId, req.user.role);
+    const isAssigned = await verifyClientAssigned(trainerId, clientId, req.user.role, req.user);
     if (!isAssigned) {
       return res.status(403).json({
         success: false,
@@ -458,7 +467,7 @@ const getClientWorkouts = async (req, res, next) => {
     const trainerId = req.user._id;
     const { clientId } = req.params;
 
-    const isAssigned = await verifyClientAssigned(trainerId, clientId, req.user.role);
+    const isAssigned = await verifyClientAssigned(trainerId, clientId, req.user.role, req.user);
     if (!isAssigned) {
       return res.status(403).json({
         success: false,
@@ -489,7 +498,7 @@ const getClientAttendance = async (req, res, next) => {
     const trainerId = req.user._id;
     const { clientId } = req.params;
 
-    const isAssigned = await verifyClientAssigned(trainerId, clientId, req.user.role);
+    const isAssigned = await verifyClientAssigned(trainerId, clientId, req.user.role, req.user);
     if (!isAssigned) {
       return res.status(403).json({
         success: false,
@@ -522,7 +531,7 @@ const getClientNotes = async (req, res, next) => {
     const trainerId = req.user._id;
     const { clientId } = req.params;
 
-    const isAssigned = await verifyClientAssigned(trainerId, clientId, req.user.role);
+    const isAssigned = await verifyClientAssigned(trainerId, clientId, req.user.role, req.user);
     if (!isAssigned) {
       return res.status(403).json({
         success: false,
@@ -560,7 +569,7 @@ const createClientNote = async (req, res, next) => {
       });
     }
 
-    const isAssigned = await verifyClientAssigned(trainerId, clientId, req.user.role);
+    const isAssigned = await verifyClientAssigned(trainerId, clientId, req.user.role, req.user);
     if (!isAssigned) {
       return res.status(403).json({
         success: false,
@@ -673,6 +682,7 @@ const getWorkoutPlans = async (req, res, next) => {
     const { status, goal, search } = req.query;
 
     const query = {
+      ...getTenantFilter(req),
       $or: [{ trainerId }, { isTemplate: true }],
     };
 
@@ -726,6 +736,7 @@ const getWorkoutPlanById = async (req, res, next) => {
         message: 'Workout plan not found.',
       });
     }
+    assertSameTenant(req, plan.tenantId, 'WorkoutPlan');
 
     if (
       req.user.role !== 'ADMIN' &&
@@ -780,7 +791,7 @@ const createWorkoutPlan = async (req, res, next) => {
 
     // If assigned to a client, verify client is assigned to this trainer
     if (assignedTo) {
-      const isAssigned = await verifyClientAssigned(trainerId, assignedTo, req.user.role);
+      const isAssigned = await verifyClientAssigned(trainerId, assignedTo, req.user.role, req.user);
       if (!isAssigned) {
         return res.status(403).json({
           success: false,
@@ -855,6 +866,7 @@ const updateWorkoutPlan = async (req, res, next) => {
         message: 'Workout plan not found.',
       });
     }
+    assertSameTenant(req, plan.tenantId, 'WorkoutPlan');
 
     // Permission check
     if (req.user.role !== 'ADMIN' && plan.trainerId && plan.trainerId.toString() !== trainerId.toString()) {
@@ -866,7 +878,7 @@ const updateWorkoutPlan = async (req, res, next) => {
 
     // If assignedTo is being updated, verify assignment
     if (updateData.assignedTo && updateData.assignedTo !== plan.assignedTo?.toString()) {
-      const isAssigned = await verifyClientAssigned(trainerId, updateData.assignedTo, req.user.role);
+      const isAssigned = await verifyClientAssigned(trainerId, updateData.assignedTo, req.user.role, req.user);
       if (!isAssigned) {
         return res.status(403).json({
           success: false,
@@ -922,6 +934,7 @@ const publishWorkoutPlan = async (req, res, next) => {
         message: 'Workout plan not found.',
       });
     }
+    assertSameTenant(req, plan.tenantId, 'WorkoutPlan');
 
     if (!plan.assignedTo) {
       return res.status(400).json({
@@ -931,7 +944,7 @@ const publishWorkoutPlan = async (req, res, next) => {
     }
 
     // Verify client is assigned to trainer
-    const isAssigned = await verifyClientAssigned(trainerId, plan.assignedTo, req.user.role);
+    const isAssigned = await verifyClientAssigned(trainerId, plan.assignedTo, req.user.role, req.user);
     if (!isAssigned) {
       return res.status(403).json({
         success: false,
@@ -1020,7 +1033,7 @@ const duplicateWorkoutPlan = async (req, res, next) => {
  */
 const getExercises = async (req, res, next) => {
   try {
-    const exercises = await Exercise.find({ isActive: true }).sort({ name: 1 });
+    const exercises = await Exercise.find({ ...getTenantFilter(req), isActive: true }).sort({ name: 1 });
     res.status(200).json({
       success: true,
       count: exercises.length,
@@ -1047,6 +1060,7 @@ const createExercise = async (req, res, next) => {
     }
 
     const exercise = await Exercise.create({
+      tenantId: getTenantId(req) || null,
       name: name.trim(),
       category: category || 'Strength',
       primaryMuscle,
@@ -1119,7 +1133,7 @@ const scheduleSession = async (req, res, next) => {
     }
 
     // 1. Verify client is assigned to this trainer
-    const isAssigned = await verifyClientAssigned(trainerId, clientId, req.user.role);
+    const isAssigned = await verifyClientAssigned(trainerId, clientId, req.user.role, req.user);
     if (!isAssigned) {
       return res.status(403).json({
         success: false,
@@ -1326,7 +1340,7 @@ const completeSession = async (req, res, next) => {
       });
     }
 
-    const isAssigned = await verifyClientAssigned(trainerId, clientId, req.user.role);
+    const isAssigned = await verifyClientAssigned(trainerId, clientId, req.user.role, req.user);
     if (!isAssigned) {
       return res.status(403).json({
         success: false,
@@ -1538,7 +1552,7 @@ const sendClientNotification = async (req, res, next) => {
 
     if (targetClientId && targetClientId !== 'ALL') {
       // Verify client assignment
-      const isAssigned = await verifyClientAssigned(trainerId, targetClientId, req.user.role);
+      const isAssigned = await verifyClientAssigned(trainerId, targetClientId, req.user.role, req.user);
       if (!isAssigned) {
         return res.status(403).json({
           success: false,

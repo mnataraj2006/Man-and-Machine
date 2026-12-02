@@ -1,3 +1,4 @@
+const tenantPlugin = require('./plugins/tenantPlugin');
 const mongoose = require('mongoose');
 
 const biometricDeviceSyncJobSchema = new mongoose.Schema(
@@ -128,6 +129,8 @@ const biometricDeviceSyncJobSchema = new mongoose.Schema(
 
 biometricDeviceSyncJobSchema.index({ enrollmentId: 1, deviceId: 1, biometricUserId: 1 });
 biometricDeviceSyncJobSchema.index({ deviceId: 1, status: 1, createdAt: -1 });
+
+biometricDeviceSyncJobSchema.plugin(tenantPlugin, { compoundDateIndex: true });
 
 const BiometricDeviceSyncJob = mongoose.model('BiometricDeviceSyncJob', biometricDeviceSyncJobSchema);
 

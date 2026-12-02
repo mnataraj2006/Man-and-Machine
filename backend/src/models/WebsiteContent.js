@@ -1,3 +1,4 @@
+const tenantPlugin = require('./plugins/tenantPlugin');
 const mongoose = require('mongoose');
 
 const DEFAULT_CONTENT = {
@@ -182,6 +183,8 @@ websiteContentSchema.statics.getOrCreateMain = async function () {
   }
   return doc;
 };
+
+websiteContentSchema.plugin(tenantPlugin, { compoundDateIndex: true });
 
 const WebsiteContent = mongoose.model('WebsiteContent', websiteContentSchema);
 

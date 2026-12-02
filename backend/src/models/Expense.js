@@ -1,3 +1,4 @@
+const tenantPlugin = require('./plugins/tenantPlugin');
 const mongoose = require('mongoose');
 
 const expenseAuditSchema = new mongoose.Schema(
@@ -18,8 +19,6 @@ const expenseSchema = new mongoose.Schema(
   {
     expenseNumber: {
       type: String,
-      unique: true,
-      sparse: true,
       trim: true,
     },
     branchId: {
@@ -118,6 +117,12 @@ const expenseSchema = new mongoose.Schema(
 
 expenseSchema.index({ branchId: 1, status: 1, expenseDate: -1 });
 expenseSchema.index({ category: 1, status: 1 });
+
+expenseSchema.plugin(tenantPlugin, { compoundDateIndex: true });
+expenseSchema.index(
+  { tenantId: 1, expenseNumber: 1 },
+  { unique: true, partialFilterExpression: { expenseNumber: { $type: 'string' } } }
+);
 
 const Expense = mongoose.model('Expense', expenseSchema);
 

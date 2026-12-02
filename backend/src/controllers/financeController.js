@@ -8,13 +8,23 @@ const Branch = require('../models/Branch');
 const Notification = require('../models/Notification');
 const financeService = require('../services/financeService');
 const notificationService = require('../services/notificationService');
+const {
+  getTenantId,
+  getTenantFilter,
+  assertSameTenant,
+  assertBranchBelongsToTenant,
+} = require('../utils/tenantContext');
 
-const buildBranchQuery = (branchId) => {
-  if (!branchId || branchId === 'ALL' || branchId === 'all') return {};
+const buildScopedFinanceQuery = async (req, branchId) => {
+  const base = { ...getTenantFilter(req) };
+  if (!branchId || branchId === 'ALL' || branchId === 'all') return base;
   if (mongoose.Types.ObjectId.isValid(branchId)) {
-    return { branchId: new mongoose.Types.ObjectId(branchId) };
+    if (getTenantId(req)) {
+      await assertBranchBelongsToTenant(branchId, req);
+    }
+    return { ...base, branchId: new mongoose.Types.ObjectId(branchId) };
   }
-  return {};
+  return base;
 };
 
 // ==========================================
@@ -24,7 +34,11 @@ const buildBranchQuery = (branchId) => {
 const getSummary = async (req, res, next) => {
   try {
     const { branchId = 'ALL', startDate, endDate } = req.query;
+    if (branchId && branchId !== 'ALL' && branchId !== 'all' && getTenantId(req)) {
+      await assertBranchBelongsToTenant(branchId, req);
+    }
     const summary = await financeService.computeFinanceSummary({
+      tenantId: getTenantId(req),
       branchId,
       startDate,
       endDate,
@@ -44,6 +58,7 @@ const getSummary = async (req, res, next) => {
 // ==========================================
 
 const buildInvoiceFilterQuery = async ({
+  req,
   branchId,
   status,
   paymentMethod,
@@ -53,7 +68,7 @@ const buildInvoiceFilterQuery = async ({
   clientId,
   outstandingOnly,
 }) => {
-  const query = { ...buildBranchQuery(branchId) };
+  const query = await buildScopedFinanceQuery(req, branchId);
 
   if (status && status !== 'ALL') {
     query.status = status;
@@ -77,6 +92,7 @@ const buildInvoiceFilterQuery = async ({
   if (search && search.trim()) {
     const term = search.trim();
     const matchingUsers = await User.find({
+      ...getTenantFilter(req),
       $or: [
         { name: { $regex: term, $options: 'i' } },
         { phone: { $regex: term, $options: 'i' } },
@@ -115,6 +131,7 @@ const getInvoices = async (req, res, next) => {
     } = req.query;
 
     const query = await buildInvoiceFilterQuery({
+      req,
       branchId,
       status,
       paymentMethod,
@@ -176,6 +193,7 @@ const getTodayInvoices = async (req, res, next) => {
     const { dateStr, start, end } = financeService.getKolkataDayRange();
 
     const baseTodayQuery = await buildInvoiceFilterQuery({
+      req,
       branchId,
       status,
       paymentMethod,
@@ -184,8 +202,9 @@ const getTodayInvoices = async (req, res, next) => {
       endDate: dateStr,
     });
 
+    const scopedBranchQ = await buildScopedFinanceQuery(req, branchId);
     const allTodayForStats = await Invoice.find({
-      ...buildBranchQuery(branchId),
+      ...scopedBranchQ,
       invoiceDate: { $gte: start, $lte: end },
       status: { $ne: 'CANCELLED' },
     }).lean();
@@ -199,7 +218,7 @@ const getTodayInvoices = async (req, res, next) => {
 
     // Actual money collected today in IST
     const todayPaidPayments = await Payment.find({
-      ...buildBranchQuery(branchId),
+      ...scopedBranchQ,
       status: 'PAID',
       date: { $gte: start, $lte: end },
     }).lean();
@@ -252,18 +271,41 @@ const getInvoiceById = async (req, res, next) => {
         .sort({ date: -1, createdAt: -1 })
         .populate('createdBy', 'name email role')
         .lean(),
-      FinanceConfig.getOrCreateConfig(),
+      FinanceConfig.getOrCreateConfig(getTenantId(req)),
     ]);
 
     if (!invoice) {
       return res.status(404).json({ success: false, message: 'Invoice not found' });
     }
+    assertSameTenant(req, invoice.tenantId, 'Invoice');
+
+    const Tenant = require('../models/Tenant');
+    const tenantDoc = invoice.tenantId
+      ? await Tenant.findById(invoice.tenantId)
+          .select('name logoUrl address contactEmail contactPhone branding config.currency config.currencySymbol documentBranding')
+          .lean()
+      : null;
 
     res.status(200).json({
       success: true,
       invoice,
       payments,
       receiptSettings: config.invoiceSettings,
+      documentBranding: tenantDoc
+        ? {
+            gymName: tenantDoc.name,
+            logoUrl: tenantDoc.documentBranding?.showLogoOnInvoices !== false ? tenantDoc.logoUrl || '' : '',
+            address: tenantDoc.address || '',
+            contactEmail: tenantDoc.contactEmail || '',
+            contactPhone: tenantDoc.contactPhone || '',
+            primaryColor: tenantDoc.branding?.primaryColor || '#EB3E2E',
+            currency: tenantDoc.config?.currency || 'INR',
+            currencySymbol: tenantDoc.config?.currencySymbol || '₹',
+            headerTagline: tenantDoc.documentBranding?.headerTagline || '',
+            invoiceFooter: tenantDoc.documentBranding?.invoiceFooter || config.invoiceSettings?.receiptFooter || '',
+            receiptFooter: tenantDoc.documentBranding?.receiptFooter || config.invoiceSettings?.receiptFooter || '',
+          }
+        : null,
     });
   } catch (err) {
     next(err);
@@ -302,10 +344,14 @@ const createInvoice = async (req, res, next) => {
     if (!client) {
       return res.status(404).json({ success: false, message: 'Member not found' });
     }
+    assertSameTenant(req, client.tenantId, 'Member');
 
     const resolvedBranchId = branchId && mongoose.Types.ObjectId.isValid(branchId) ? branchId : client.branchId;
     if (!resolvedBranchId) {
       return res.status(400).json({ success: false, message: 'Branch is required for invoice numbering' });
+    }
+    if (getTenantId(req)) {
+      await assertBranchBelongsToTenant(resolvedBranchId, req);
     }
 
     const baseSub = financeService.roundMoney(subtotal);
@@ -318,7 +364,7 @@ const createInvoice = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Invoice net total must be greater than zero' });
     }
 
-    const config = await FinanceConfig.getOrCreateConfig();
+    const config = await FinanceConfig.getOrCreateConfig(getTenantId(req));
     const gstEnabled = Boolean(applyTax) && Boolean(config.invoiceSettings?.gstEnabled);
     const taxRate = gstEnabled ? Number(config.invoiceSettings?.gstRate) || 0 : 0;
     const taxAmount = taxRate > 0 ? financeService.roundMoney((taxableBase * taxRate) / 100) : 0;
@@ -333,6 +379,7 @@ const createInvoice = async (req, res, next) => {
     }
 
     const result = await financeService.createInvoiceAndOptionalPayment({
+      tenantId: getTenantId(req),
       clientId,
       branchId: resolvedBranchId,
       membershipId,
@@ -380,6 +427,12 @@ const recordInvoicePayment = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Invalid invoice ID' });
     }
 
+    const existingInvoice = await Invoice.findById(id).select('tenantId').lean();
+    if (!existingInvoice) {
+      return res.status(404).json({ success: false, message: 'Invoice not found' });
+    }
+    assertSameTenant(req, existingInvoice.tenantId, 'Invoice');
+
     const { invoice, payment } = await financeService.recordPaymentOnInvoice(id, {
       amount,
       paymentMethod,
@@ -399,7 +452,7 @@ const recordInvoicePayment = async (req, res, next) => {
         .populate('branchId', 'name city code address phone')
         .populate('createdBy', 'name email role')
         .lean(),
-      FinanceConfig.getOrCreateConfig(),
+      FinanceConfig.getOrCreateConfig(getTenantId(req)),
     ]);
 
     // This is intentionally detached from the paid transaction: a provider outage cannot undo payment.
@@ -452,6 +505,7 @@ const cancelInvoice = async (req, res, next) => {
     if (!invoice) {
       return res.status(404).json({ success: false, message: 'Invoice not found' });
     }
+    assertSameTenant(req, invoice.tenantId, 'Invoice');
     if (invoice.status === 'CANCELLED') {
       return res.status(400).json({ success: false, message: 'Invoice is already cancelled' });
     }
@@ -521,6 +575,7 @@ const refundInvoice = async (req, res, next) => {
 
     const invoice = await Invoice.findById(id);
     if (!invoice) return res.status(404).json({ success: false, message: 'Invoice not found' });
+    assertSameTenant(req, invoice.tenantId, 'Invoice');
 
     const paidPayments = await Payment.find({ invoiceId: id, status: 'PAID' });
     if (paidPayments.length === 0) {
@@ -568,12 +623,14 @@ const sendInvoiceReminder = async (req, res, next) => {
     const { id } = req.params;
     const invoice = await Invoice.findById(id).populate('branchId', 'city name').lean();
     if (!invoice) return res.status(404).json({ success: false, message: 'Invoice not found' });
+    assertSameTenant(req, invoice.tenantId, 'Invoice');
 
     if (invoice.balanceAmount <= 0 || !['PENDING', 'PARTIALLY_PAID'].includes(invoice.status)) {
       return res.status(400).json({ success: false, message: 'No outstanding balance on this invoice' });
     }
 
     await Notification.create({
+      tenantId: invoice.tenantId || getTenantId(req) || null,
       userId: invoice.clientId,
       title: `Payment Reminder: ${invoice.invoiceNumber}`,
       message: `Friendly reminder: ₹${invoice.balanceAmount.toLocaleString('en-IN')} is outstanding on invoice ${invoice.invoiceNumber} (${invoice.description}) at ${invoice.branchId?.city || 'Gym'} branch.`,
@@ -603,10 +660,11 @@ const getPaymentReceipt = async (req, res, next) => {
         .populate('invoiceId')
         .populate('createdBy', 'name role')
         .lean(),
-      FinanceConfig.getOrCreateConfig(),
+      FinanceConfig.getOrCreateConfig(getTenantId(req)),
     ]);
 
     if (!payment) return res.status(404).json({ success: false, message: 'Payment record not found' });
+    assertSameTenant(req, payment.tenantId, 'Payment');
 
     if (payment.status === 'PENDING_APPROVAL') {
       return res.status(400).json({
@@ -672,7 +730,7 @@ const getDailyCollections = async (req, res, next) => {
       endDate
     );
 
-    const branchQ = buildBranchQuery(branchId);
+    const branchQ = await buildScopedFinanceQuery(req, branchId);
     const methodQ = paymentMethod && paymentMethod !== 'ALL' ? { paymentMethod: paymentMethod.toUpperCase() } : {};
     const statusInvoiceQ = status && status !== 'ALL' ? { status } : { status: { $ne: 'CANCELLED' } };
 
@@ -784,7 +842,7 @@ const getMonthlyCollections = async (req, res, next) => {
     const { branchId = 'ALL', paymentMethod = 'ALL' } = req.query;
 
     const { start, end } = financeService.getKolkataYearRange(year);
-    const branchQ = buildBranchQuery(branchId);
+    const branchQ = await buildScopedFinanceQuery(req, branchId);
     const methodQ = paymentMethod && paymentMethod !== 'ALL' ? { paymentMethod: paymentMethod.toUpperCase() } : {};
 
     const [paidPayments, refundedPayments, invoices, expenses, branches] = await Promise.all([
@@ -792,7 +850,7 @@ const getMonthlyCollections = async (req, res, next) => {
       Payment.find({ ...branchQ, ...methodQ, status: 'REFUNDED', date: { $gte: start, $lte: end } }).lean(),
       Invoice.find({ ...branchQ, ...methodQ, status: { $ne: 'CANCELLED' }, invoiceDate: { $gte: start, $lte: end } }).lean(),
       Expense.find({ ...branchQ, status: 'ACTIVE', expenseDate: { $gte: start, $lte: end } }).lean(),
-      Branch.find({ isActive: true }).lean(),
+      Branch.find({ ...getTenantFilter(req), isActive: true }).lean(),
     ]);
 
     const months = MONTH_NAMES.map((name, idx) => ({
@@ -915,7 +973,7 @@ const getExpenses = async (req, res, next) => {
       limit = 20,
     } = req.query;
 
-    const branchQ = buildBranchQuery(branchId);
+    const branchQ = await buildScopedFinanceQuery(req, branchId);
     const query = { ...branchQ };
     if (status && status !== 'ALL') query.status = status;
     if (category && category !== 'ALL') query.category = category;
@@ -963,7 +1021,7 @@ const getExpenses = async (req, res, next) => {
         status: 'ACTIVE',
         expenseDate: { $gte: yearRange.start, $lte: yearRange.end },
       }).lean(),
-      Branch.find({ isActive: true }).lean(),
+      Branch.find({ ...getTenantFilter(req), isActive: true }).lean(),
     ]);
 
     const todayExpenses = financeService.roundMoney(
@@ -1066,6 +1124,9 @@ const createExpense = async (req, res, next) => {
     if (!branchId || !mongoose.Types.ObjectId.isValid(branchId)) {
       return res.status(400).json({ success: false, message: 'Valid branch is required' });
     }
+    if (getTenantId(req)) {
+      await assertBranchBelongsToTenant(branchId, req);
+    }
     if (!category || !String(category).trim()) {
       return res.status(400).json({ success: false, message: 'Expense category is required' });
     }
@@ -1086,6 +1147,7 @@ const createExpense = async (req, res, next) => {
     });
 
     const expense = await Expense.create({
+      tenantId: getTenantId(req) || null,
       expenseNumber,
       branchId,
       expenseDate: safeDate,
@@ -1137,6 +1199,7 @@ const updateExpense = async (req, res, next) => {
 
     const expense = await Expense.findById(id);
     if (!expense) return res.status(404).json({ success: false, message: 'Expense not found' });
+    assertSameTenant(req, expense.tenantId, 'Expense');
     if (expense.status === 'CANCELLED') {
       return res.status(400).json({ success: false, message: 'Cannot edit a cancelled expense record' });
     }
@@ -1164,7 +1227,12 @@ const updateExpense = async (req, res, next) => {
       expense.amount = parsedAmount;
     }
 
-    if (branchId && mongoose.Types.ObjectId.isValid(branchId)) expense.branchId = branchId;
+    if (branchId && mongoose.Types.ObjectId.isValid(branchId)) {
+      if (getTenantId(req)) {
+        await assertBranchBelongsToTenant(branchId, req);
+      }
+      expense.branchId = branchId;
+    }
     if (expenseDate) expense.expenseDate = new Date(`${String(expenseDate).slice(0, 10)}T12:00:00+05:30`);
     if (category) expense.category = String(category).trim();
     if (description) expense.description = String(description).trim();
@@ -1215,6 +1283,7 @@ const cancelExpense = async (req, res, next) => {
 
     const expense = await Expense.findById(id);
     if (!expense) return res.status(404).json({ success: false, message: 'Expense not found' });
+    assertSameTenant(req, expense.tenantId, 'Expense');
     if (expense.status === 'CANCELLED') {
       return res.status(400).json({ success: false, message: 'Expense is already cancelled' });
     }
@@ -1253,7 +1322,7 @@ const cancelExpense = async (req, res, next) => {
 
 const getConfig = async (req, res, next) => {
   try {
-    const config = await FinanceConfig.getOrCreateConfig();
+    const config = await FinanceConfig.getOrCreateConfig(getTenantId(req));
     res.status(200).json({
       success: true,
       config,
@@ -1265,7 +1334,7 @@ const getConfig = async (req, res, next) => {
 
 const updateConfig = async (req, res, next) => {
   try {
-    const config = await FinanceConfig.getOrCreateConfig();
+    const config = await FinanceConfig.getOrCreateConfig(getTenantId(req));
     const { paymentMethods, expenseCategories, invoiceSettings } = req.body;
 
     if (Array.isArray(paymentMethods)) {
@@ -1371,8 +1440,8 @@ const getCashApprovals = async (req, res, next) => {
     }
 
     const effectiveBranchFilter = adminBranchId
-      ? { branchId: new mongoose.Types.ObjectId(adminBranchId) }
-      : buildBranchQuery(branchId);
+      ? { ...getTenantFilter(req), branchId: new mongoose.Types.ObjectId(adminBranchId) }
+      : await buildScopedFinanceQuery(req, branchId);
 
     const query = {
       ...effectiveBranchFilter,

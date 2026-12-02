@@ -1,3 +1,4 @@
+const tenantPlugin = require('./plugins/tenantPlugin');
 const mongoose = require('mongoose');
 
 const enquirySchema = new mongoose.Schema(
@@ -61,6 +62,8 @@ const enquirySchema = new mongoose.Schema(
 );
 
 enquirySchema.index({ branchId: 1, status: 1, createdAt: -1 });
+
+enquirySchema.plugin(tenantPlugin, { compoundDateIndex: true });
 
 const Enquiry = mongoose.model('Enquiry', enquirySchema);
 

@@ -1,3 +1,4 @@
+const tenantPlugin = require('./plugins/tenantPlugin');
 const mongoose = require('mongoose');
 
 const progressRecordSchema = new mongoose.Schema(
@@ -82,6 +83,8 @@ const progressRecordSchema = new mongoose.Schema(
 );
 
 progressRecordSchema.index({ userId: 1, type: 1, date: -1 });
+
+progressRecordSchema.plugin(tenantPlugin, { compoundDateIndex: true });
 
 const ProgressRecord = mongoose.model('ProgressRecord', progressRecordSchema);
 

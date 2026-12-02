@@ -10,6 +10,12 @@ const BiometricDeviceLog = require('../models/BiometricDeviceLog');
 const Attendance = require('../models/Attendance');
 const ClientSequence = require('../models/ClientSequence');
 const { assertAdminBranchAccess } = require('./biometricDeviceService');
+const {
+  getTenantId,
+  getTenantFilter,
+  assertSameTenant,
+  assertBranchBelongsToTenant,
+} = require('../utils/tenantContext');
 const { processTrainerPhotoBuffer, UPLOAD_ROOT } = require('./trainerPhotoService');
 
 const EMPLOYEE_UPLOAD_DIR = path.join(UPLOAD_ROOT, 'employees');
@@ -48,7 +54,7 @@ const deleteEmployeePhotoIfLocal = async (photoUrl) => {
   }
 };
 
-const resolveScopedBranchFilter = (requestedBranchId, adminUser) => {
+const resolveScopedBranchFilter = async (requestedBranchId, adminUser) => {
   const adminBranch = adminUser?.branchId?._id || adminUser?.branchId;
   if (adminBranch) {
     if (requestedBranchId && requestedBranchId !== 'ALL' && String(requestedBranchId) !== String(adminBranch)) {
@@ -59,6 +65,9 @@ const resolveScopedBranchFilter = (requestedBranchId, adminUser) => {
     return new mongoose.Types.ObjectId(adminBranch);
   }
   if (requestedBranchId && requestedBranchId !== 'ALL' && mongoose.Types.ObjectId.isValid(requestedBranchId)) {
+    if (getTenantId(adminUser)) {
+      await assertBranchBelongsToTenant(requestedBranchId, adminUser);
+    }
     return new mongoose.Types.ObjectId(requestedBranchId);
   }
   return null;
@@ -229,22 +238,24 @@ const syncEmployeeBiometricMapping = async ({
   return employee;
 };
 
-const getNextEmployeeId = async () => {
+const getNextEmployeeId = async (adminUser = null) => {
+  const tenantFilter = getTenantFilter(adminUser);
   for (let i = 0; i < 20; i += 1) {
     const candidate = await ClientSequence.getNextEmployeeId();
-    const exists = await Employee.exists({ employeeId: candidate });
+    const exists = await Employee.exists({ ...tenantFilter, employeeId: candidate });
     if (!exists) return candidate;
   }
-  const count = await Employee.countDocuments();
+  const count = await Employee.countDocuments(tenantFilter);
   return `EMP${String(count + 100).padStart(3, '0')}`;
 };
 
-const previewNextEmployeeId = async () => {
+const previewNextEmployeeId = async (adminUser = null) => {
+  const tenantFilter = getTenantFilter(adminUser);
   const seqDoc = await ClientSequence.findById('employee').lean();
   let nextNum = (seqDoc?.sequence || 0) + 1;
   for (let i = 0; i < 50; i += 1) {
     const candidate = `EMP${String(nextNum).padStart(3, '0')}`;
-    const exists = await Employee.exists({ employeeId: candidate });
+    const exists = await Employee.exists({ ...tenantFilter, employeeId: candidate });
     if (!exists) return candidate;
     nextNum += 1;
   }
@@ -252,8 +263,8 @@ const previewNextEmployeeId = async () => {
 };
 
 const getEmployeeOverview = async (query = {}, adminUser = null) => {
-  const branchObjectId = resolveScopedBranchFilter(query.branchId, adminUser);
-  const filter = branchObjectId ? { branchId: branchObjectId } : {};
+  const branchObjectId = await resolveScopedBranchFilter(query.branchId, adminUser);
+  const filter = { ...getTenantFilter(adminUser), ...(branchObjectId ? { branchId: branchObjectId } : {}) };
 
   const [totalEmployees, activeEmployees, inactiveEmployees, withoutBiometricId, departments] = await Promise.all([
     Employee.countDocuments(filter),
@@ -277,8 +288,8 @@ const getEmployeeOverview = async (query = {}, adminUser = null) => {
 };
 
 const listEmployees = async (query = {}, adminUser = null) => {
-  const branchObjectId = resolveScopedBranchFilter(query.branchId, adminUser);
-  const filter = {};
+  const branchObjectId = await resolveScopedBranchFilter(query.branchId, adminUser);
+  const filter = { ...getTenantFilter(adminUser) };
   if (branchObjectId) filter.branchId = branchObjectId;
 
   if (query.department && query.department !== 'ALL') {
@@ -348,6 +359,7 @@ const getEmployeeById = async (id, adminUser = null) => {
     throw err;
   }
 
+  assertSameTenant(adminUser, employee.tenantId, 'Employee');
   assertAdminBranchAccess(adminUser, employee.branchId?._id || employee.branchId);
 
   const now = new Date();
@@ -389,12 +401,13 @@ const getEmployeeAttendance = async (id, query = {}, adminUser = null) => {
     throw err;
   }
 
-  const employee = await Employee.findById(id).select('branchId fullName employeeId').lean();
+  const employee = await Employee.findById(id).select('tenantId branchId fullName employeeId').lean();
   if (!employee) {
     const err = new Error('Employee not found.');
     err.statusCode = 404;
     throw err;
   }
+  assertSameTenant(adminUser, employee.tenantId, 'Employee');
   assertAdminBranchAccess(adminUser, employee.branchId);
 
   const filter = { employeeId: employee._id };
@@ -453,13 +466,14 @@ const createEmployee = async (payload = {}, photoFile = null, adminUser = null) 
     err.statusCode = 404;
     throw err;
   }
+  assertSameTenant(adminUser, branch.tenantId, 'Branch');
   assertAdminBranchAccess(adminUser, branch._id);
 
   let employeeId = String(payload.employeeId || '').trim().toUpperCase();
   if (!employeeId) {
-    employeeId = await getNextEmployeeId();
+    employeeId = await getNextEmployeeId(adminUser);
   } else {
-    const dup = await Employee.exists({ employeeId });
+    const dup = await Employee.exists({ ...getTenantFilter(adminUser), employeeId });
     if (dup) {
       const err = new Error(`Employee ID "${employeeId}" is already in use.`);
       err.statusCode = 409;
@@ -469,6 +483,7 @@ const createEmployee = async (payload = {}, photoFile = null, adminUser = null) 
 
   const employmentStatus = payload.employmentStatus === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE';
   const employee = new Employee({
+    tenantId: getTenantId(adminUser) || branch.tenantId || null,
     employeeId,
     fullName,
     gender: payload.gender || '',
@@ -544,6 +559,7 @@ const updateEmployee = async (id, payload = {}, photoFile = null, adminUser = nu
     throw err;
   }
 
+  assertSameTenant(adminUser, employee.tenantId, 'Employee');
   assertAdminBranchAccess(adminUser, employee.branchId);
 
   if (payload.branchId && String(payload.branchId) !== String(employee.branchId)) {
@@ -558,6 +574,7 @@ const updateEmployee = async (id, payload = {}, photoFile = null, adminUser = nu
       err.statusCode = 404;
       throw err;
     }
+    assertSameTenant(adminUser, branch.tenantId, 'Branch');
     assertAdminBranchAccess(adminUser, branch._id);
     employee.branchId = branch._id;
   }
@@ -651,6 +668,7 @@ const updateEmployeeBiometric = async (id, payload = {}, adminUser = null) => {
     err.statusCode = 404;
     throw err;
   }
+  assertSameTenant(adminUser, employee.tenantId, 'Employee');
   assertAdminBranchAccess(adminUser, employee.branchId);
 
   await syncEmployeeBiometricMapping({
@@ -694,6 +712,7 @@ const deactivateEmployee = async (id, { reason = '', exitDate = null } = {}, adm
     err.statusCode = 404;
     throw err;
   }
+  assertSameTenant(adminUser, employee.tenantId, 'Employee');
   assertAdminBranchAccess(adminUser, employee.branchId);
 
   if (employee.employmentStatus === 'INACTIVE') {
@@ -763,6 +782,7 @@ const reactivateEmployee = async (id, { reason = '' } = {}, adminUser = null) =>
     err.statusCode = 404;
     throw err;
   }
+  assertSameTenant(adminUser, employee.tenantId, 'Employee');
   assertAdminBranchAccess(adminUser, employee.branchId);
 
   if (employee.employmentStatus === 'ACTIVE') {

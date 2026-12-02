@@ -1,3 +1,4 @@
+const tenantPlugin = require('./plugins/tenantPlugin');
 const mongoose = require('mongoose');
 
 const exerciseSchema = new mongoose.Schema(
@@ -6,7 +7,6 @@ const exerciseSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Exercise name is required'],
       trim: true,
-      unique: true,
     },
     category: {
       type: String,
@@ -62,6 +62,9 @@ const exerciseSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+exerciseSchema.plugin(tenantPlugin, { compoundDateIndex: true });
+exerciseSchema.index({ tenantId: 1, name: 1 }, { unique: true });
 
 const Exercise = mongoose.model('Exercise', exerciseSchema);
 

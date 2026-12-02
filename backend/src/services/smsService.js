@@ -12,6 +12,7 @@ const {
 const { normalizeIndianPhone } = require('../utils/phone');
 const smsProviderService = require('./smsProviderService');
 const emailProviderService = require('./emailProviderService');
+const { getTenantId, getTenantFilter, assertBranchBelongsToTenant } = require('../utils/tenantContext');
 
 const serializeMap = (val) => {
   if (!val) return {};
@@ -19,10 +20,13 @@ const serializeMap = (val) => {
   return { ...val };
 };
 
-const ensureTemplatesSeeded = async () => {
-  const existing = await SmsTemplate.find({}).select('key').lean();
+const ensureTemplatesSeeded = async (actorUser = null) => {
+  const tenantFilter = getTenantFilter(actorUser);
+  const tenantId = getTenantId(actorUser) || null;
+  const existing = await SmsTemplate.find(tenantFilter).select('key').lean();
   const existingKeys = new Set(existing.map((t) => t.key));
   const missing = ALL_SMS_NOTIFICATIONS.filter((item) => !existingKeys.has(item.key)).map((item) => ({
+    tenantId,
     key: item.key,
     audience: item.audience,
     label: item.label,
@@ -35,16 +39,19 @@ const ensureTemplatesSeeded = async () => {
   }
 };
 
-const getOrCreateSettings = async () => {
-  let doc = await SmsSettings.findOne({ scopeKey: 'GLOBAL' });
+const getOrCreateSettings = async (actorUser = null) => {
+  const tenantFilter = getTenantFilter(actorUser);
+  const tenantId = getTenantId(actorUser) || null;
+  let doc = await SmsSettings.findOne({ ...tenantFilter, scopeKey: 'GLOBAL' });
   if (!doc) {
     doc = await SmsSettings.create({
+      tenantId,
       scopeKey: 'GLOBAL',
       memberNotifications: defaultToggleMap(MEMBER_NOTIFICATIONS),
       staffNotifications: defaultToggleMap(STAFF_NOTIFICATIONS),
     });
   }
-  await ensureTemplatesSeeded();
+  await ensureTemplatesSeeded(actorUser);
 
   const memberMap = { ...defaultToggleMap(MEMBER_NOTIFICATIONS), ...serializeMap(doc.memberNotifications) };
   const staffMap = { ...defaultToggleMap(STAFF_NOTIFICATIONS), ...serializeMap(doc.staffNotifications) };
@@ -56,7 +63,7 @@ const getOrCreateSettings = async () => {
     ...defaultToggleMap(STAFF_NOTIFICATIONS),
     ...serializeMap(doc.emailStaffNotifications),
   };
-  const rawWithSecret = await SmsSettings.findOne({ scopeKey: 'GLOBAL' }).select('+smtpConfig.passwordEncrypted').lean();
+  const rawWithSecret = await SmsSettings.findOne({ ...tenantFilter, scopeKey: 'GLOBAL' }).select('+smtpConfig.passwordEncrypted').lean();
   const dbSmtp = rawWithSecret?.smtpConfig || doc.smtpConfig || {};
 
   return {
@@ -115,16 +122,16 @@ const getOrCreateSettings = async () => {
   };
 };
 
-const getInternalSmtpConfig = async () => {
-  const doc = await SmsSettings.findOne({ scopeKey: 'GLOBAL' })
+const getInternalSmtpConfig = async (actorUser = null) => {
+  const doc = await SmsSettings.findOne({ ...getTenantFilter(actorUser), scopeKey: 'GLOBAL' })
     .select('+smtpConfig.passwordEncrypted')
     .lean();
   return doc?.smtpConfig || {};
 };
 
 const updateSettings = async (payload = {}, adminUser = null) => {
-  const { settings: current } = await getOrCreateSettings();
-  const doc = await SmsSettings.findOne({ scopeKey: 'GLOBAL' }).select('+smtpConfig.passwordEncrypted');
+  const { settings: current } = await getOrCreateSettings(adminUser);
+  const doc = await SmsSettings.findOne({ ...getTenantFilter(adminUser), scopeKey: 'GLOBAL' }).select('+smtpConfig.passwordEncrypted');
 
   if (payload.smsEnabled !== undefined) {
     doc.smsEnabled = Boolean(payload.smsEnabled);
@@ -298,14 +305,14 @@ const updateSettings = async (payload = {}, adminUser = null) => {
   return getOrCreateSettings();
 };
 
-const listTemplates = async () => {
-  await ensureTemplatesSeeded();
-  return SmsTemplate.find({}).sort({ audience: 1, label: 1 }).lean();
+const listTemplates = async (actorUser = null) => {
+  await ensureTemplatesSeeded(actorUser);
+  return SmsTemplate.find(getTenantFilter(actorUser)).sort({ audience: 1, label: 1 }).lean();
 };
 
 const updateTemplate = async (key, payload = {}, adminUser = null) => {
-  await ensureTemplatesSeeded();
-  const template = await SmsTemplate.findOne({ key });
+  await ensureTemplatesSeeded(adminUser);
+  const template = await SmsTemplate.findOne({ ...getTenantFilter(adminUser), key });
   if (!template) {
     const err = new Error(`SMS template "${key}" not found.`);
     err.statusCode = 404;
@@ -331,12 +338,15 @@ const updateTemplate = async (key, payload = {}, adminUser = null) => {
   return template.toObject();
 };
 
-const listSmsLogs = async (query = {}) => {
-  const filter = {};
+const listSmsLogs = async (query = {}, actorUser = null) => {
+  const filter = { ...getTenantFilter(actorUser) };
   if (query.audience && query.audience !== 'ALL') filter.audience = query.audience;
   if (query.notificationKey && query.notificationKey !== 'ALL') filter.notificationKey = query.notificationKey;
   if (query.status && query.status !== 'ALL') filter.status = query.status;
   if (query.branchId && query.branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(query.branchId)) {
+    if (getTenantId(actorUser)) {
+      await assertBranchBelongsToTenant(query.branchId, actorUser);
+    }
     filter.branchId = query.branchId;
   }
   if (query.from || query.to) {
@@ -399,6 +409,7 @@ const isNotificationEnabled = (settings, notificationKey) => {
 };
 
 const sendNotification = async ({
+  tenantId = null,
   notificationKey,
   recipientPhone,
   recipientName = '',
@@ -413,7 +424,15 @@ const sendNotification = async ({
   if (!meta) return { ok: false, skipped: true, reason: 'UNKNOWN_KEY' };
   if (meta.supported === false) return { ok: false, skipped: true, reason: 'UNSUPPORTED_NOTIFICATION' };
 
-  const { settings } = await getOrCreateSettings();
+  let resolvedTenantId = tenantId || null;
+  if (!resolvedTenantId && branchId && mongoose.Types.ObjectId.isValid(branchId)) {
+    const Branch = require('../models/Branch');
+    const br = await Branch.findById(branchId).select('tenantId').lean();
+    resolvedTenantId = br?.tenantId || null;
+  }
+  const tenantActor = resolvedTenantId ? { tenantId: resolvedTenantId } : null;
+
+  const { settings } = await getOrCreateSettings(tenantActor);
   if (settings.smsEnabled === false) {
     return { ok: false, skipped: true, reason: 'GLOBAL_SMS_DISABLED' };
   }
@@ -422,7 +441,7 @@ const sendNotification = async ({
   }
 
   const normalizedPhone = normalizeIndianPhone(recipientPhone);
-  const template = await SmsTemplate.findOne({ key: notificationKey }).lean();
+  const template = await SmsTemplate.findOne({ ...getTenantFilter(tenantActor), key: notificationKey }).lean();
   const templateBody = template?.body || meta.defaultBody;
   const effectiveSenderId = template?.senderId || settings.dltConfig?.senderId || '';
   const effectiveDltTemplateId = template?.dltTemplateId || '';
@@ -435,6 +454,7 @@ const sendNotification = async ({
   if (!normalizedPhone) {
     try {
       const log = await SmsLog.create({
+        tenantId: resolvedTenantId,
         eventKey,
         notificationKey,
         notificationLabel: meta.label,
@@ -465,6 +485,7 @@ const sendNotification = async ({
   } catch (renderErr) {
     try {
       const log = await SmsLog.create({
+        tenantId: resolvedTenantId,
         eventKey,
         notificationKey,
         notificationLabel: meta.label,
@@ -489,6 +510,7 @@ const sendNotification = async ({
   let logDoc;
   try {
     logDoc = await SmsLog.create({
+      tenantId: resolvedTenantId,
       eventKey,
       notificationKey,
       notificationLabel: meta.label,
@@ -538,8 +560,8 @@ const sendNotification = async ({
   return { ok: providerRes.ok, log: logDoc.toObject() };
 };
 
-const getOwnerRecipient = async () => {
-  const { settings } = await getOrCreateSettings();
+const getOwnerRecipient = async (actorUser = null) => {
+  const { settings } = await getOrCreateSettings(actorUser);
   return {
     ownerName: settings.ownerName || 'Owner',
     ownerPhone: settings.ownerPhone || process.env.OWNER_PHONE || '',

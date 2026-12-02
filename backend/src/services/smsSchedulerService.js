@@ -8,6 +8,8 @@ const Payment = require('../models/Payment');
 const TrainerBooking = require('../models/TrainerBooking');
 const TrainerProfile = require('../models/TrainerProfile');
 const SchedulerLock = require('../models/SchedulerLock');
+const Tenant = require('../models/Tenant');
+const { getTenantId } = require('../utils/tenantContext');
 const smsService = require('./smsService');
 const emailService = require('./emailService');
 const communicationService = require('./communicationService');
@@ -51,75 +53,32 @@ const isAnyChannelEnabled = (settings, audience, key) => {
   return Boolean(smsOn || emailOn);
 };
 
-const runScheduledSmsPass = async (now = new Date()) => {
-  if (isRunningPass) return { skipped: true, reason: 'IN_PROCESS_LOCK' };
-  isRunningPass = true;
-  const summary = { executedAt: now.toISOString(), checksRun: [], errors: [], instanceId: INSTANCE_ID };
-  let lockAcquired = false;
-  let fencingToken = null;
-  let renewTimer = null;
-  let lockLost = false;
-  let passError = '';
+const runTenantSmsPass = async ({ tenant = null, now, assertLockStillHeld, summary }) => {
+  const tenantId = tenant?._id || null;
+  const tenantFilter = tenantId ? { tenantId } : { tenantId: null };
+  const tenantActor = tenantId ? { tenantId } : null;
+  const tenantKeyPrefix = tenantId ? `${tenantId}:` : '';
 
-  const assertLockStillHeld = async () => {
-    if (lockLost) {
-      throw new Error('Distributed scheduler lock was lost/expired during execution.');
-    }
-    const active = await SchedulerLock.findOne({
-      lockKey: SCHEDULER_LOCK_KEY,
-      ownerId: INSTANCE_ID,
-      fencingToken,
-      lockedUntil: { $gt: new Date() },
+  const { settings } = await smsService.getOrCreateSettings(tenantActor);
+  const { dateStr, monthStr, year, month, day, minutesOfDay } = getKolkataParts(now);
+  const { ownerName, ownerPhone } = await smsService.getOwnerRecipient(tenantActor);
+  const { ownerEmail } = await emailService.getOwnerEmailRecipient(tenantActor);
+
+  // 1. Membership Expiry & Owner Expiry Alert
+  if (
+    isAnyChannelEnabled(settings, 'MEMBER', 'MEMBER_MEMBERSHIP_EXPIRY') ||
+    isAnyChannelEnabled(settings, 'STAFF', 'STAFF_MEMBERSHIP_EXPIRY_OWNER')
+  ) {
+    summary.checksRun.push('MEMBERSHIP_EXPIRY');
+    const daysAhead = settings.membershipExpiryNotificationDays || 7;
+    const targetStart = new Date(`${dateStr}T00:00:00+05:30`);
+    const targetEnd = new Date(targetStart.getTime() + daysAhead * 86400000 + 86399999);
+
+    const expiring = await Membership.find({
+      ...tenantFilter,
+      status: 'ACTIVE',
+      expiryDate: { $gte: targetStart, $lte: targetEnd },
     })
-      .select('_id')
-      .lean();
-    if (!active) {
-      lockLost = true;
-      throw new Error('Distributed scheduler lock ownership lost (fencing token superseded or expired).');
-    }
-  };
-
-  try {
-    const lock = await SchedulerLock.acquireLock(SCHEDULER_LOCK_KEY, INSTANCE_ID, 120000);
-    if (!lock) {
-      return { skipped: true, reason: 'DISTRIBUTED_LOCK_HELD' };
-    }
-    lockAcquired = true;
-    fencingToken = lock.fencingToken;
-    summary.fencingToken = fencingToken;
-
-    renewTimer = setInterval(() => {
-      SchedulerLock.renewLock(SCHEDULER_LOCK_KEY, INSTANCE_ID, fencingToken, 120000)
-        .then((renewed) => {
-          if (!renewed) lockLost = true;
-        })
-        .catch(() => {
-          lockLost = true;
-        });
-    }, 40000);
-    if (typeof renewTimer.unref === 'function') renewTimer.unref();
-
-    await assertLockStillHeld();
-
-    const { settings } = await smsService.getOrCreateSettings();
-    const { dateStr, monthStr, year, month, day, minutesOfDay } = getKolkataParts(now);
-    const { ownerName, ownerPhone } = await smsService.getOwnerRecipient();
-    const { ownerEmail } = await emailService.getOwnerEmailRecipient();
-
-    // 1. Membership Expiry & Owner Expiry Alert
-    if (
-      isAnyChannelEnabled(settings, 'MEMBER', 'MEMBER_MEMBERSHIP_EXPIRY') ||
-      isAnyChannelEnabled(settings, 'STAFF', 'STAFF_MEMBERSHIP_EXPIRY_OWNER')
-    ) {
-      summary.checksRun.push('MEMBERSHIP_EXPIRY');
-      const daysAhead = settings.membershipExpiryNotificationDays || 7;
-      const targetStart = new Date(`${dateStr}T00:00:00+05:30`);
-      const targetEnd = new Date(targetStart.getTime() + daysAhead * 86400000 + 86399999);
-
-      const expiring = await Membership.find({
-        status: 'ACTIVE',
-        expiryDate: { $gte: targetStart, $lte: targetEnd },
-      })
         .populate('clientProfileId')
         .populate('branchId', 'name city')
         .lean();
@@ -195,6 +154,7 @@ const runScheduledSmsPass = async (now = new Date()) => {
     ) {
       summary.checksRun.push('MEMBERSHIP_OVERDUE');
       const overdue = await Membership.find({
+        ...tenantFilter,
         status: { $in: ['ACTIVE', 'EXPIRED'] },
         expiryDate: { $lt: new Date(`${dateStr}T00:00:00+05:30`) },
       })
@@ -276,6 +236,7 @@ const runScheduledSmsPass = async (now = new Date()) => {
       const todayStart = new Date(`${dateStr}T00:00:00+05:30`);
       const preEnd = new Date(todayStart.getTime() + (settings.balancePreNotifyDays || 3) * 86400000);
       const dueInvoices = await Invoice.find({
+        ...tenantFilter,
         balanceDue: { $gt: 0 },
         paymentStatus: { $in: ['UNPAID', 'PARTIAL'] },
       })
@@ -359,6 +320,7 @@ const runScheduledSmsPass = async (now = new Date()) => {
     if (needsBirthday || needsAnniversary) {
       summary.checksRun.push('BIRTHDAY_ANNIVERSARY');
       const clients = await ClientProfile.find({
+        ...tenantFilter,
         $or: [{ dateOfBirth: { $ne: null } }, { joiningDate: { $ne: null } }],
       })
         .populate('branchId', 'name city')
@@ -542,7 +504,7 @@ const runScheduledSmsPass = async (now = new Date()) => {
       summary.checksRun.push('ABSENT_ALERT');
       const absentDays = settings.absentAlertDays || 7;
       const cutoff = new Date(now.getTime() - absentDays * 86400000);
-      const activeMemberships = await Membership.find({ status: 'ACTIVE', expiryDate: { $gte: now } })
+      const activeMemberships = await Membership.find({ ...tenantFilter, status: 'ACTIVE', expiryDate: { $gte: now } })
         .populate('clientProfileId')
         .populate('branchId', 'name city')
         .limit(100)
@@ -602,6 +564,7 @@ const runScheduledSmsPass = async (now = new Date()) => {
       const todayStart = new Date(`${dateStr}T00:00:00+05:30`);
       const tomorrowEnd = new Date(todayStart.getTime() + 2 * 86400000);
       const bookings = await TrainerBooking.find({
+        ...tenantFilter,
         bookingStatus: 'CONFIRMED',
         date: { $gte: todayStart, $lte: tomorrowEnd },
       })
@@ -689,11 +652,11 @@ const runScheduledSmsPass = async (now = new Date()) => {
       if (isAnyChannelEnabled(settings, 'STAFF', 'STAFF_DAILY_SUMMARY')) {
         summary.checksRun.push('DAILY_SUMMARY');
         const [payments, newMembers, checkIns] = await Promise.all([
-          Payment.find({ status: 'PAID', createdAt: { $gte: todayStart, $lte: todayEnd } })
+          Payment.find({ ...tenantFilter, status: 'PAID', createdAt: { $gte: todayStart, $lte: todayEnd } })
             .select('amount')
             .lean(),
-          ClientProfile.countDocuments({ createdAt: { $gte: todayStart, $lte: todayEnd } }),
-          Attendance.countDocuments({ date: { $gte: todayStart, $lte: todayEnd } }),
+          ClientProfile.countDocuments({ ...tenantFilter, createdAt: { $gte: todayStart, $lte: todayEnd } }),
+          Attendance.countDocuments({ ...tenantFilter, date: { $gte: todayStart, $lte: todayEnd } }),
         ]);
         const totalAmt = payments.reduce((s, p) => s + Number(p.amount || 0), 0);
         const vars = {
@@ -710,23 +673,25 @@ const runScheduledSmsPass = async (now = new Date()) => {
         await communicationService.dispatchBothChannels({
           smsPayload: ownerPhone
             ? {
+                tenantId,
                 notificationKey: 'STAFF_DAILY_SUMMARY',
                 recipientPhone: ownerPhone,
                 recipientName: ownerName,
                 recipientType: 'OWNER',
                 variables: vars,
-                eventKey: `sched-daily-summary:${dateStr}`,
+                eventKey: `${tenantKeyPrefix}sched-daily-summary:${dateStr}`,
               }
             : null,
           emailPayload: ownerEmail
             ? {
+                tenantId,
                 notificationKey: 'STAFF_DAILY_SUMMARY',
                 recipientEmail: ownerEmail,
                 recipientName: ownerName,
                 recipientType: 'OWNER',
                 variables: vars,
                 attachments: [{ filename: `daily-summary-${dateStr}.txt`, content: reportBuffer, contentType: 'text/plain' }],
-                eventKey: `email-sched-daily-summary:${dateStr}`,
+                eventKey: `${tenantKeyPrefix}email-sched-daily-summary:${dateStr}`,
               }
             : null,
         });
@@ -734,7 +699,7 @@ const runScheduledSmsPass = async (now = new Date()) => {
 
       if (isAnyChannelEnabled(settings, 'STAFF', 'STAFF_DAILY_EXPECTED_BUSINESS')) {
         summary.checksRun.push('DAILY_EXPECTED_BUSINESS');
-        const openInvoices = await Invoice.find({ balanceDue: { $gt: 0 } }).select('balanceDue').lean();
+        const openInvoices = await Invoice.find({ ...tenantFilter, balanceDue: { $gt: 0 } }).select('balanceDue').lean();
         const totalDue = openInvoices.reduce((s, i) => s + Number(i.balanceDue || 0), 0);
         const vars = {
           sessionDate: dateStr,
@@ -744,22 +709,24 @@ const runScheduledSmsPass = async (now = new Date()) => {
         await communicationService.dispatchBothChannels({
           smsPayload: ownerPhone
             ? {
+                tenantId,
                 notificationKey: 'STAFF_DAILY_EXPECTED_BUSINESS',
                 recipientPhone: ownerPhone,
                 recipientName: ownerName,
                 recipientType: 'OWNER',
                 variables: vars,
-                eventKey: `sched-daily-expected:${dateStr}`,
+                eventKey: `${tenantKeyPrefix}sched-daily-expected:${dateStr}`,
               }
             : null,
           emailPayload: ownerEmail
             ? {
+                tenantId,
                 notificationKey: 'STAFF_DAILY_EXPECTED_BUSINESS',
                 recipientEmail: ownerEmail,
                 recipientName: ownerName,
                 recipientType: 'OWNER',
                 variables: vars,
-                eventKey: `email-sched-daily-expected:${dateStr}`,
+                eventKey: `${tenantKeyPrefix}email-sched-daily-expected:${dateStr}`,
               }
             : null,
         });
@@ -775,10 +742,10 @@ const runScheduledSmsPass = async (now = new Date()) => {
         const nextMonthStart = new Date(`${year}-${pad(month)}-01T00:00:00+05:30`);
         const prevMonthEnd = new Date(nextMonthStart.getTime() - 1);
         const [payments, newMembers] = await Promise.all([
-          Payment.find({ status: 'PAID', createdAt: { $gte: prevMonthStart, $lte: prevMonthEnd } })
+          Payment.find({ ...tenantFilter, status: 'PAID', createdAt: { $gte: prevMonthStart, $lte: prevMonthEnd } })
             .select('amount')
             .lean(),
-          ClientProfile.countDocuments({ createdAt: { $gte: prevMonthStart, $lte: prevMonthEnd } }),
+          ClientProfile.countDocuments({ ...tenantFilter, createdAt: { $gte: prevMonthStart, $lte: prevMonthEnd } }),
         ]);
         const totalAmt = payments.reduce((s, p) => s + Number(p.amount || 0), 0);
         const vars = {
@@ -794,26 +761,106 @@ const runScheduledSmsPass = async (now = new Date()) => {
         await communicationService.dispatchBothChannels({
           smsPayload: ownerPhone
             ? {
+                tenantId,
                 notificationKey: 'STAFF_MONTHLY_SUMMARY',
                 recipientPhone: ownerPhone,
                 recipientName: ownerName,
                 recipientType: 'OWNER',
                 variables: vars,
-                eventKey: `sched-monthly-summary:${prevMonthStr}`,
+                eventKey: `${tenantKeyPrefix}sched-monthly-summary:${prevMonthStr}`,
               }
             : null,
           emailPayload: ownerEmail
             ? {
+                tenantId,
                 notificationKey: 'STAFF_MONTHLY_SUMMARY',
                 recipientEmail: ownerEmail,
                 recipientName: ownerName,
                 recipientType: 'OWNER',
                 variables: vars,
                 attachments: [{ filename: `monthly-summary-${prevMonthStr}.txt`, content: monthlyReport, contentType: 'text/plain' }],
-                eventKey: `email-sched-monthly-summary:${prevMonthStr}`,
+                eventKey: `${tenantKeyPrefix}email-sched-monthly-summary:${prevMonthStr}`,
               }
             : null,
         });
+      }
+    }
+};
+
+const runScheduledSmsPass = async (now = new Date(), actorUser = null) => {
+  if (isRunningPass) return { skipped: true, reason: 'IN_PROCESS_LOCK' };
+  isRunningPass = true;
+  const safeNow = now instanceof Date ? now : new Date();
+  const summary = { executedAt: safeNow.toISOString(), checksRun: [], tenantsProcessed: 0, errors: [], instanceId: INSTANCE_ID };
+  let lockAcquired = false;
+  let fencingToken = null;
+  let renewTimer = null;
+  let lockLost = false;
+  let passError = '';
+
+  const assertLockStillHeld = async () => {
+    if (lockLost) {
+      throw new Error('Distributed scheduler lock was lost/expired during execution.');
+    }
+    const active = await SchedulerLock.findOne({
+      lockKey: SCHEDULER_LOCK_KEY,
+      ownerId: INSTANCE_ID,
+      fencingToken,
+      lockedUntil: { $gt: new Date() },
+    })
+      .select('_id')
+      .lean();
+    if (!active) {
+      lockLost = true;
+      throw new Error('Distributed scheduler lock ownership lost (fencing token superseded or expired).');
+    }
+  };
+
+  try {
+    const lock = await SchedulerLock.acquireLock(SCHEDULER_LOCK_KEY, INSTANCE_ID, 120000);
+    if (!lock) {
+      return { skipped: true, reason: 'DISTRIBUTED_LOCK_HELD' };
+    }
+    lockAcquired = true;
+    fencingToken = lock.fencingToken;
+    summary.fencingToken = fencingToken;
+
+    renewTimer = setInterval(() => {
+      SchedulerLock.renewLock(SCHEDULER_LOCK_KEY, INSTANCE_ID, fencingToken, 120000)
+        .then((renewed) => {
+          if (!renewed) lockLost = true;
+        })
+        .catch(() => {
+          lockLost = true;
+        });
+    }, 40000);
+    if (typeof renewTimer.unref === 'function') renewTimer.unref();
+
+    await assertLockStillHeld();
+
+    const scopedTenantId = getTenantId(actorUser);
+    if (scopedTenantId) {
+      const tenant = await Tenant.findOne({ _id: scopedTenantId, status: 'ACTIVE' }).select('_id name slug').lean();
+      if (tenant) {
+        await runTenantSmsPass({ tenant, now: safeNow, assertLockStillHeld, summary });
+        summary.tenantsProcessed += 1;
+      }
+    } else {
+      const activeTenants = await Tenant.find({ status: 'ACTIVE' }).select('_id name slug').lean();
+      if (activeTenants.length > 0) {
+        for (const tenant of activeTenants) {
+          try {
+            await runTenantSmsPass({ tenant, now: safeNow, assertLockStillHeld, summary });
+            summary.tenantsProcessed += 1;
+          } catch (tenantErr) {
+            if (lockLost) throw tenantErr;
+            summary.errors.push(`[tenant:${tenant.slug || tenant._id}] ${tenantErr.message}`);
+          }
+        }
+      } else {
+        // Legacy pre-migration fallback (0 tenants configured)
+        await runTenantSmsPass({ tenant: null, now: safeNow, assertLockStillHeld, summary });
+        summary.tenantsProcessed += 1;
       }
     }
   } catch (err) {

@@ -1,3 +1,4 @@
+const tenantPlugin = require('./plugins/tenantPlugin');
 const mongoose = require('mongoose');
 
 const biometricConsentSchema = new mongoose.Schema(
@@ -56,6 +57,8 @@ const biometricConsentSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+biometricConsentSchema.plugin(tenantPlugin, { compoundDateIndex: true });
 
 const BiometricConsent = mongoose.model('BiometricConsent', biometricConsentSchema);
 

@@ -6,7 +6,7 @@ const emailProviderService = require('../services/emailProviderService');
 
 const getSmsSettings = async (req, res, next) => {
   try {
-    const data = await smsService.getOrCreateSettings();
+    const data = await smsService.getOrCreateSettings(req.user);
     res.status(200).json({ success: true, ...data });
   } catch (err) {
     next(err);
@@ -28,7 +28,7 @@ const updateSmsSettings = async (req, res, next) => {
 
 const listSmsTemplates = async (req, res, next) => {
   try {
-    const templates = await smsService.listTemplates();
+    const templates = await smsService.listTemplates(req.user);
     res.status(200).json({ success: true, templates });
   } catch (err) {
     next(err);
@@ -50,7 +50,7 @@ const updateSmsTemplate = async (req, res, next) => {
 
 const listSmsLogs = async (req, res, next) => {
   try {
-    const data = await smsService.listSmsLogs(req.query);
+    const data = await smsService.listSmsLogs(req.query, req.user);
     res.status(200).json({ success: true, ...data });
   } catch (err) {
     next(err);
@@ -59,7 +59,7 @@ const listSmsLogs = async (req, res, next) => {
 
 const runScheduledPassNow = async (req, res, next) => {
   try {
-    const summary = await smsSchedulerService.runScheduledSmsPass();
+    const summary = await smsSchedulerService.runScheduledSmsPass(new Date(), req.user);
     res.status(200).json({ success: true, summary });
   } catch (err) {
     next(err);
@@ -77,7 +77,7 @@ const handleDeliveryReceipt = async (req, res, next) => {
 
 const listEmailTemplates = async (req, res, next) => {
   try {
-    const templates = await emailService.listEmailTemplates();
+    const templates = await emailService.listEmailTemplates(req.user);
     res.status(200).json({ success: true, templates });
   } catch (err) {
     next(err);
@@ -99,7 +99,7 @@ const updateEmailTemplate = async (req, res, next) => {
 
 const previewEmailTemplate = async (req, res, next) => {
   try {
-    const preview = await emailService.previewEmailTemplate(req.params.key, req.body || {});
+    const preview = await emailService.previewEmailTemplate(req.params.key, req.body || {}, req.user);
     res.status(200).json({ success: true, preview });
   } catch (err) {
     next(err);
@@ -108,7 +108,7 @@ const previewEmailTemplate = async (req, res, next) => {
 
 const listEmailLogs = async (req, res, next) => {
   try {
-    const data = await emailService.listEmailLogs(req.query);
+    const data = await emailService.listEmailLogs(req.query, req.user);
     res.status(200).json({ success: true, ...data });
   } catch (err) {
     next(err);
@@ -117,7 +117,7 @@ const listEmailLogs = async (req, res, next) => {
 
 const getEmailLogById = async (req, res, next) => {
   try {
-    const log = await emailService.getEmailLogById(req.params.id);
+    const log = await emailService.getEmailLogById(req.params.id, req.user);
     if (!log) {
       return res.status(404).json({ success: false, message: 'Email log not found.' });
     }
@@ -129,7 +129,7 @@ const getEmailLogById = async (req, res, next) => {
 
 const testSmtpConnection = async (req, res, next) => {
   try {
-    const dbSmtp = await smsService.getInternalSmtpConfig();
+    const dbSmtp = await smsService.getInternalSmtpConfig(req.user);
     const result = await emailProviderService.testSmtpConnection(dbSmtp);
     res.status(result.ok ? 200 : 400).json({ success: result.ok, ...result });
   } catch (err) {
@@ -143,7 +143,7 @@ const sendTestEmail = async (req, res, next) => {
     if (!emailProviderService.isValidEmail(toEmail)) {
       return res.status(400).json({ success: false, message: 'Please provide a valid recipient email address.' });
     }
-    const dbSmtp = await smsService.getInternalSmtpConfig();
+    const dbSmtp = await smsService.getInternalSmtpConfig(req.user);
     const html = emailService.wrapInBrandedHtml({
       subject: 'Man & Machine SMTP Test Email',
       bodyText: 'This is a test email from Man & Machine HRMS Communication Settings.\nIf you received this message, your SMTP settings are working.',
@@ -191,7 +191,7 @@ const sendTestSms = async (req, res, next) => {
         message: 'Please provide a valid 10-digit Indian mobile number.',
       });
     }
-    const { settings } = await smsService.getOrCreateSettings();
+    const { settings } = await smsService.getOrCreateSettings(req.user);
     const result = await smsProviderService.sendSms({
       to: normalizedPhone,
       message: 'Man & Machine HRMS: Test SMS from Communication Settings.',

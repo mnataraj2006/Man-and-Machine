@@ -1,3 +1,4 @@
+const tenantPlugin = require('./plugins/tenantPlugin');
 const mongoose = require('mongoose');
 
 const trainerNoteSchema = new mongoose.Schema(
@@ -46,6 +47,8 @@ const trainerNoteSchema = new mongoose.Schema(
 );
 
 trainerNoteSchema.index({ trainerId: 1, clientId: 1, createdAt: -1 });
+
+trainerNoteSchema.plugin(tenantPlugin, { compoundDateIndex: true });
 
 const TrainerNote = mongoose.model('TrainerNote', trainerNoteSchema);
 

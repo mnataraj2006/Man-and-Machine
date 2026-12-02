@@ -1,0 +1,49 @@
+const express = require('express');
+const router = express.Router();
+const saasBillingController = require('../controllers/saasBillingController');
+const { protect, authorize } = require('../middleware/authMiddleware');
+const { requirePlatformPermission } = require('../utils/platformPermissions');
+const { createRateLimiter } = require('../middleware/rateLimitMiddleware');
+
+// Public SaaS Payment Webhook (authenticated via HMAC signature on rawBody)
+router.post('/webhook', saasBillingController.handlePaymentWebhook);
+
+// Publicly viewable SaaS plans
+router.get('/plans', saasBillingController.getPublicPlans);
+
+// Authenticated routes
+router.use(protect);
+router.use(
+  createRateLimiter({
+    windowMs: 60 * 1000,
+    max: 120,
+    keyPrefix: 'saas-billing',
+    message: 'Too many billing requests. Please slow down.',
+  })
+);
+
+// Tenant Owner Billing Portal (ADMIN only)
+router.get('/overview', authorize('ADMIN'), saasBillingController.getBillingOverview);
+router.post('/trial/start', authorize('ADMIN'), saasBillingController.startTrial);
+router.post('/checkout/order', authorize('ADMIN'), saasBillingController.createCheckoutOrder);
+router.post('/checkout/verify', authorize('ADMIN'), saasBillingController.verifyCheckoutPayment);
+router.post('/plan-change', authorize('ADMIN'), saasBillingController.requestPlanChange);
+router.post('/cancel', authorize('ADMIN'), saasBillingController.cancelMySubscription);
+router.get('/invoices/:id', authorize('ADMIN'), saasBillingController.getInvoice);
+router.get('/invoices/:id/download', authorize('ADMIN'), saasBillingController.downloadInvoice);
+
+// Platform Administration (Platform RBAC)
+router.get('/platform/analytics', requirePlatformPermission('VIEW_BILLING'), saasBillingController.getPlatformAnalytics);
+router.get('/platform/tenants', requirePlatformPermission('MANAGE_TENANTS'), saasBillingController.listPlatformTenants);
+router.get('/platform/plans', requirePlatformPermission('MANAGE_PLANS'), saasBillingController.listAllPlans);
+router.post('/platform/plans', requirePlatformPermission('MANAGE_PLANS'), saasBillingController.createPlan);
+router.put('/platform/plans/:id', requirePlatformPermission('MANAGE_PLANS'), saasBillingController.updatePlan);
+router.post('/platform/tenants/:tenantId/assign-plan', requirePlatformPermission('MANAGE_SUBSCRIPTIONS'), saasBillingController.assignPlan);
+router.post('/platform/subscriptions/:id/extend-trial', requirePlatformPermission('MANAGE_SUBSCRIPTIONS'), saasBillingController.extendTrial);
+router.post('/platform/subscriptions/:id/suspend', requirePlatformPermission('MANAGE_SUBSCRIPTIONS'), saasBillingController.suspendSubscription);
+router.post('/platform/subscriptions/:id/reactivate', requirePlatformPermission('MANAGE_SUBSCRIPTIONS'), saasBillingController.reactivateSubscription);
+router.post('/platform/payments/:id/refund', requirePlatformPermission('MANAGE_REFUNDS'), saasBillingController.refundPayment);
+router.get('/platform/config', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), saasBillingController.getPlatformBillingConfig);
+router.put('/platform/config', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), saasBillingController.updatePlatformBillingConfig);
+
+module.exports = router;

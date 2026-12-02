@@ -1,21 +1,10 @@
 import React, { useState, useEffect, Suspense, lazy, startTransition } from 'react';
-import Header from './components/Navbar/Header.jsx';
-import Hero from './components/Hero/Hero.jsx';
-import BrandStatement from './components/Editorial/BrandStatement.jsx';
-import WhyManAndMachine from './components/Editorial/WhyManAndMachine.jsx';
-import ExperienceSection from './components/Editorial/ExperienceSection.jsx';
-import Facilities from './components/Facilities/Facilities.jsx';
-import MembershipPlansPreview from './components/Membership/MembershipPlansPreview.jsx';
-import TrainersSection from './components/Trainer/TrainersSection.jsx';
-import CommunitySection from './components/Stats/CommunitySection.jsx';
-import GymGallerySection from './components/Editorial/GymGallerySection.jsx';
-import FinalCTA from './components/CTA/FinalCTA.jsx';
-import Footer from './components/Footer/Footer.jsx';
-import JoinModal from './components/Navbar/JoinModal.jsx';
-import { WebsiteContentProvider } from './context/WebsiteContentContext.jsx';
 
 const Login = lazy(() => import('./pages/Login.jsx'));
 const Signup = lazy(() => import('./pages/Signup.jsx'));
+const RegisterGym = lazy(() => import('./pages/RegisterGym.jsx'));
+const AdminOnboarding = lazy(() => import('./pages/Admin/Onboarding.jsx'));
+const AdminTenantConfiguration = lazy(() => import('./pages/Admin/TenantConfiguration.jsx'));
 const ActivateAccount = lazy(() => import('./pages/ActivateAccount.jsx'));
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword.jsx'));
 const ResetPassword = lazy(() => import('./pages/ResetPassword.jsx'));
@@ -45,6 +34,11 @@ const AdminAttendance = lazy(() => import('./pages/Admin/Attendance.jsx'));
 const AdminPayments = lazy(() => import('./pages/Admin/Payments.jsx'));
 const AdminNotifications = lazy(() => import('./pages/Admin/Notifications.jsx'));
 const AdminSettings = lazy(() => import('./pages/Admin/Settings.jsx'));
+const AdminSubscriptionBilling = lazy(() => import('./pages/Admin/SubscriptionBilling.jsx'));
+const PlatformBillingAdmin = lazy(() => import('./pages/Admin/PlatformBillingAdmin.jsx'));
+const AdminSupportTickets = lazy(() => import('./pages/Admin/SupportTickets.jsx'));
+const PlatformLogin = lazy(() => import('./pages/Platform/PlatformLogin.jsx'));
+const PlatformControlCenter = lazy(() => import('./pages/Platform/PlatformControlCenter.jsx'));
 const AdminValueConfiguration = lazy(() => import('./pages/Admin/ValueConfiguration.jsx'));
 const WhatsAppSettings = lazy(() => import('./pages/Admin/WhatsApp.jsx'));
 const AdminSmsSettings = lazy(() => import('./pages/Admin/SmsSettings.jsx'));
@@ -100,7 +94,6 @@ const AdminContentFallback = () => (
 );
 
 export default function App() {
-  const [joinModalOpen, setJoinModalOpen] = useState(false);
   const [currentPath, setCurrentPath] = useState(window.location.pathname);
   const { setRoutePath } = useTheme();
 
@@ -127,8 +120,18 @@ export default function App() {
       }
 
       // Role authorization enforcement
+      if (path === '/platform/login') {
+        return isAuthed && authService.isPlatformRole(role) ? '/platform/dashboard' : path;
+      }
+
+      if (path.startsWith('/platform')) {
+        if (!authService.isPlatformRole(role)) {
+          return authService.getDashboardRoute(role);
+        }
+      }
+
       if (path.startsWith('/admin')) {
-        if (role !== 'ADMIN') {
+        if (role !== 'ADMIN' && !authService.isPlatformRole(role)) {
           return authService.getDashboardRoute(role);
         }
       }
@@ -148,7 +151,28 @@ export default function App() {
       if (isAuthed && role === 'CLIENT') {
         return '/client/membership';
       }
-      return '/';
+      return isAuthed ? authService.getDashboardRoute(role) : '/login';
+    }
+
+    if (path === '/' || path === '') {
+      return isAuthed ? authService.getDashboardRoute(role) : '/login';
+    }
+
+    const isKnownPublicAuthRoute =
+      path === '/login' ||
+      path === '/platform/login' ||
+      path.startsWith('/login/') ||
+      path === '/register-gym' ||
+      path === '/signup' ||
+      path === '/register' ||
+      path.startsWith('/signup/') ||
+      path.startsWith('/register/') ||
+      path === '/forgot-password' ||
+      path.startsWith('/activate-account/') ||
+      path.startsWith('/reset-password/');
+
+    if (!isKnownPublicAuthRoute && !path.startsWith('/client') && !path.startsWith('/admin') && !path.startsWith('/trainer') && !path.startsWith('/platform') && path !== '/account') {
+      return isAuthed ? authService.getDashboardRoute(role) : '/login';
     }
     return path;
   };
@@ -187,9 +211,6 @@ export default function App() {
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-
-  const handleOpenJoin = () => navigate('/signup');
-  const handleCloseJoin = () => setJoinModalOpen(false);
 
   // ── ROUTE MATCHERS ──
 
@@ -245,12 +266,38 @@ export default function App() {
     );
   }
 
+  // Platform Control Center Routes
+  if (currentPath === '/platform/login') {
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <PlatformLogin onNavigate={navigate} />
+      </Suspense>
+    );
+  }
+  if (currentPath.startsWith('/platform')) {
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <PlatformControlCenter onNavigate={navigate} />
+      </Suspense>
+    );
+  }
+
   // Admin Application Area: Unified Multi-Branch Admin Suite
   if (currentPath.startsWith('/admin')) {
     let adminContent = null;
 
     if (currentPath === '/admin/dashboard' || currentPath === '/admin') {
       adminContent = <AdminDashboardHome onNavigate={navigate} />;
+    } else if (currentPath === '/admin/onboarding') {
+      adminContent = <AdminOnboarding onNavigate={navigate} />;
+    } else if (currentPath === '/admin/settings/tenant') {
+      adminContent = <AdminTenantConfiguration onNavigate={navigate} />;
+    } else if (currentPath === '/admin/settings/billing') {
+      adminContent = <AdminSubscriptionBilling onNavigate={navigate} />;
+    } else if (currentPath === '/admin/platform-billing') {
+      adminContent = <PlatformBillingAdmin onNavigate={navigate} />;
+    } else if (currentPath === '/admin/support') {
+      adminContent = <AdminSupportTickets onNavigate={navigate} />;
     } else if (currentPath === '/admin/branches') {
       adminContent = <AdminBranches onNavigate={navigate} />;
     } else if (currentPath === '/admin/clients' || currentPath.startsWith('/admin/clients/')) {
@@ -385,8 +432,31 @@ export default function App() {
     );
   }
 
-  // Dedicated Signup & Register routes
-  if (currentPath === '/signup' || currentPath === '/register') {
+  // Dedicated Gym Organization Registration (/register-gym)
+  if (currentPath === '/register-gym') {
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <RegisterGym onNavigate={navigate} />
+      </Suspense>
+    );
+  }
+
+  // Dedicated Tenant Login (/login/:tenantSlug)
+  if (currentPath.startsWith('/login/')) {
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <Login onNavigate={navigate} />
+      </Suspense>
+    );
+  }
+
+  // Dedicated Signup & Register routes (supports /signup?tenantSlug=... and /signup/:tenantSlug)
+  if (
+    currentPath === '/signup' ||
+    currentPath === '/register' ||
+    currentPath.startsWith('/signup/') ||
+    currentPath.startsWith('/register/')
+  ) {
     return (
       <Suspense fallback={<RouteFallback />}>
         <Signup onNavigate={navigate} />
@@ -422,69 +492,10 @@ export default function App() {
     );
   }
 
-  // Dedicated Login page
-  if (currentPath === '/login') {
-    return (
-      <Suspense fallback={<RouteFallback />}>
-        <Login onNavigate={navigate} />
-      </Suspense>
-    );
-  }
-
+  // Dedicated Login page & safe fallback
   return (
-    <WebsiteContentProvider>
-      <div className="min-h-screen bg-[#090909] text-[#F5F5F5] antialiased selection:bg-[#EB3E2E] selection:text-[#F5F5F5] w-full">
-        {/* 01 — Navigation */}
-        <Header 
-          onOpenJoinModal={handleOpenJoin} 
-          onNavigate={navigate}
-          currentPath={currentPath}
-        />
-
-        {/* Main Content Sections */}
-        <main className="w-full bg-[#090909] min-h-screen">
-          <div className="flex flex-col w-full text-[#F5F5F5]">
-            {/* 02 — Hero */}
-            <Hero 
-              onOpenJoinModal={handleOpenJoin} 
-              onNavigate={navigate}
-            />
-
-            {/* 03 — Brand Statement (01 / THE STANDARD) */}
-            <BrandStatement />
-
-            {/* 04 — Why Man & Machine (02 / NO SHORTCUTS) */}
-            <WhyManAndMachine />
-
-            {/* 05 — Man & Machine Experience (03 / FIND YOUR EDGE) */}
-            <ExperienceSection />
-
-            {/* 06 — Training Ground (04 / THE TRAINING GROUND) */}
-            <Facilities />
-
-            {/* 07 — Memberships (05 / MAKE THE COMMITMENT) */}
-            <MembershipPlansPreview onNavigate={navigate} onOpenJoinModal={handleOpenJoin} />
-
-            {/* 08 — Trainers (06 / IN YOUR CORNER) */}
-            <TrainersSection onNavigate={navigate} />
-
-            {/* 09 — Community (07 / OUR PEOPLE) */}
-            <CommunitySection />
-
-            {/* 10 — Gym Gallery (08 / INSIDE THE GYM) */}
-            <GymGallerySection />
-
-            {/* 11 — Final CTA */}
-            <FinalCTA onOpenJoinModal={handleOpenJoin} onNavigate={navigate} />
-          </div>
-        </main>
-
-        {/* 12 — Footer */}
-        <Footer onOpenJoinModal={handleOpenJoin} onNavigate={navigate} />
-
-        {/* Interactive Registration / Join Modal */}
-        <JoinModal isOpen={joinModalOpen} onClose={handleCloseJoin} />
-      </div>
-    </WebsiteContentProvider>
+    <Suspense fallback={<RouteFallback />}>
+      <Login onNavigate={navigate} />
+    </Suspense>
   );
 }

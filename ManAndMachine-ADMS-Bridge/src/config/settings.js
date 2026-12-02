@@ -91,6 +91,8 @@ function loadSettings(options = {}) {
   const logDir = path.resolve(cwd, logDirRaw);
 
   return {
+    bridgeId: (process.env.BRIDGE_ID || 'default').trim(),
+    softwareVersion: '2.0.0',
     bridgeHost,
     bridgePort,
     renderBackendUrl: renderBackendUrlRaw,

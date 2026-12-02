@@ -1,3 +1,4 @@
+const tenantPlugin = require('./plugins/tenantPlugin');
 const mongoose = require('mongoose');
 
 const membershipSchema = new mongoose.Schema(
@@ -133,6 +134,8 @@ membershipSchema.index({ userId: 1, createdAt: -1 });
 membershipSchema.index({ clientProfileId: 1, status: 1, expiryDate: -1 });
 membershipSchema.index({ clientProfileId: 1, createdAt: -1 });
 membershipSchema.index({ startDate: -1, createdAt: -1 });
+
+membershipSchema.plugin(tenantPlugin, { compoundDateIndex: true });
 
 const Membership = mongoose.model('Membership', membershipSchema);
 

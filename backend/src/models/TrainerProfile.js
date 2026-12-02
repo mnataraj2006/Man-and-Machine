@@ -1,3 +1,4 @@
+const tenantPlugin = require('./plugins/tenantPlugin');
 const mongoose = require('mongoose');
 
 const trainerProfileSchema = new mongoose.Schema(
@@ -176,6 +177,8 @@ trainerProfileSchema.index(
     },
   }
 );
+
+trainerProfileSchema.plugin(tenantPlugin, { compoundDateIndex: true });
 
 const TrainerProfile = mongoose.model('TrainerProfile', trainerProfileSchema);
 

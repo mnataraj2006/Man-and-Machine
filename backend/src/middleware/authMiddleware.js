@@ -31,7 +31,8 @@ const protect = async (req, res, next) => {
     const decoded = jwt.verify(token, secret);
     const user = await User.findById(decoded.id)
       .select('-password')
-      .populate('branchId', 'name city address phone');
+      .populate('branchId', 'name city address phone tenantId')
+      .populate('tenantId', 'name slug logoUrl faviconUrl branding config.timezone config.currency config.currencySymbol config.dateFormat config.timeFormat config.language documentBranding status');
 
     if (!user) {
       return res.status(401).json({
@@ -50,6 +51,34 @@ const protect = async (req, res, next) => {
       });
     }
 
+    const resolvedTenantId = user.tenantId?._id || user.tenantId || user.branchId?.tenantId || null;
+    if (decoded.tenantId && resolvedTenantId && String(decoded.tenantId) !== String(resolvedTenantId)) {
+      return res.status(401).json({
+        success: false,
+        message: 'Tenant context mismatch. Please log in again.',
+      });
+    }
+    if (decoded.tenantId && !resolvedTenantId && user.role !== 'PLATFORM_ADMIN') {
+      return res.status(401).json({
+        success: false,
+        message: 'Tenant context mismatch. Please log in again.',
+      });
+    }
+
+    if (user.tenantId && typeof user.tenantId === 'object' && ['SUSPENDED', 'INACTIVE'].includes(user.tenantId.status)) {
+      const reqUrl = String(req.originalUrl || '');
+      const isBillingOrMe =
+        user.role === 'ADMIN' &&
+        (reqUrl.startsWith('/api/billing') || reqUrl.startsWith('/api/auth/me'));
+      if (!isBillingOrMe) {
+        return res.status(403).json({
+          success: false,
+          code: 'TENANT_SUSPENDED',
+          message: 'Gym account is suspended or inactive. Please settle SaaS billing or contact platform support.',
+        });
+      }
+    }
+
     if (user.status === 'PENDING_ACTIVATION' || user.status === 'PENDING') {
       return res.status(403).json({
         success: false,
@@ -65,6 +94,8 @@ const protect = async (req, res, next) => {
     }
 
     req.user = user;
+    req.tenantId = resolvedTenantId;
+    req.tenant = user.tenantId && typeof user.tenantId === 'object' ? user.tenantId : null;
     next();
   } catch (error) {
     return res.status(401).json({

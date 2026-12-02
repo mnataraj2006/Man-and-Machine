@@ -42,9 +42,14 @@ const expenseCategoryConfigSchema = new mongoose.Schema(
 
 const financeConfigSchema = new mongoose.Schema(
   {
+    tenantId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Tenant',
+      default: null,
+      index: true,
+    },
     key: {
       type: String,
-      unique: true,
       default: 'default',
     },
     paymentMethods: {
@@ -85,10 +90,13 @@ const financeConfigSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-financeConfigSchema.statics.getOrCreateConfig = async function () {
-  let config = await this.findOne({ key: 'default' });
+financeConfigSchema.index({ tenantId: 1, key: 1 }, { unique: true });
+
+financeConfigSchema.statics.getOrCreateConfig = async function (tenantId = null) {
+  const filter = tenantId ? { tenantId, key: 'default' } : { key: 'default' };
+  let config = await this.findOne(filter);
   if (!config) {
-    config = await this.create({ key: 'default' });
+    config = await this.create({ tenantId: tenantId || null, key: 'default' });
   }
   return config;
 };

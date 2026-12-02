@@ -1,3 +1,4 @@
+const tenantPlugin = require('./plugins/tenantPlugin');
 const mongoose = require('mongoose');
 
 const trainingAppointmentSchema = new mongoose.Schema(
@@ -90,6 +91,8 @@ trainingAppointmentSchema.index({ trainerId: 1, scheduledAt: 1 });
 trainingAppointmentSchema.index({ trainerId: 1, status: 1, updatedAt: -1 });
 trainingAppointmentSchema.index({ trainerId: 1, status: 1, scheduledAt: 1 });
 trainingAppointmentSchema.index({ clientId: 1, scheduledAt: 1 });
+
+trainingAppointmentSchema.plugin(tenantPlugin, { compoundDateIndex: true });
 
 const TrainingAppointment = mongoose.model(
   'TrainingAppointment',

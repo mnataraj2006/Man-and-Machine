@@ -1,3 +1,4 @@
+const tenantPlugin = require('./plugins/tenantPlugin');
 const mongoose = require('mongoose');
 
 const smsLogSchema = new mongoose.Schema(
@@ -115,6 +116,8 @@ smsLogSchema.index(
   { eventKey: 1 },
   { unique: true, partialFilterExpression: { eventKey: { $type: 'string' } } }
 );
+
+smsLogSchema.plugin(tenantPlugin, { compoundDateIndex: true });
 
 const SmsLog = mongoose.model('SmsLog', smsLogSchema);
 

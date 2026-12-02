@@ -1,5 +1,6 @@
 const User = require('../models/User');
 const Branch = require('../models/Branch');
+const Tenant = require('../models/Tenant');
 const ClientProfile = require('../models/ClientProfile');
 const TrainerProfile = require('../models/TrainerProfile');
 const Membership = require('../models/Membership');
@@ -34,6 +35,7 @@ const registerClient = async ({
   phone,
   password,
   branchId,
+  tenantSlug,
   fitnessGoal,
   experienceLevel,
 }) => {
@@ -47,18 +49,44 @@ const registerClient = async ({
     throw error;
   }
 
-  // 2. Validate that branch exists and is active
+  // 2. Validate tenantSlug (if provided) and that branch exists and is active
+  let resolvedTenant = null;
+  const cleanSlug = typeof tenantSlug === 'string' ? tenantSlug.trim().toLowerCase() : '';
+  if (cleanSlug) {
+    resolvedTenant = await Tenant.findOne({ slug: cleanSlug, status: 'ACTIVE' }).select('_id name slug').lean();
+    if (!resolvedTenant) {
+      const error = new Error('Gym not found for the provided signup link.');
+      error.statusCode = 404;
+      throw error;
+    }
+  }
+
   let verifiedBranch = null;
   if (branchId) {
     verifiedBranch = await Branch.findOne({ _id: branchId, isActive: true });
-  }
-
-  // Fallback to default Kovilpatti branch if invalid or not specified
-  if (!verifiedBranch) {
-    verifiedBranch = await Branch.findOne({ city: 'Kovilpatti', isActive: true });
     if (!verifiedBranch) {
-      // If no branch found, grab first active branch
-      verifiedBranch = await Branch.findOne({ isActive: true });
+      const error = new Error('The selected training branch is currently unavailable. Please choose another location.');
+      error.statusCode = 400;
+      throw error;
+    }
+    if (resolvedTenant && String(verifiedBranch.tenantId) !== String(resolvedTenant._id)) {
+      const error = new Error('Selected branch does not belong to this gym.');
+      error.statusCode = 403;
+      throw error;
+    }
+  } else if (resolvedTenant) {
+    verifiedBranch = await Branch.findOne({ tenantId: resolvedTenant._id, isActive: true });
+  } else {
+    // Legacy / single-tenant fallback only when <= 1 active tenant exists
+    const activeTenantCount = await Tenant.countDocuments({ status: 'ACTIVE' });
+    if (activeTenantCount <= 1) {
+      verifiedBranch =
+        (await Branch.findOne({ city: 'Kovilpatti', isActive: true })) ||
+        (await Branch.findOne({ isActive: true }));
+    } else {
+      const error = new Error('Please select a branch from your gym onboarding link.');
+      error.statusCode = 400;
+      throw error;
     }
   }
 
@@ -71,12 +99,14 @@ const registerClient = async ({
   const formattedPhone = normalizeIndianPhone(phone);
 
   // 3. Create User record with role strictly locked to CLIENT
+  const resolvedTenantId = verifiedBranch.tenantId || null;
   const user = new User({
     name: name.trim(),
     email: normalizedEmail,
     phone: formattedPhone,
     password,
     role: 'CLIENT', // HARD ENFORCED: Never allow role escalation from public signup
+    tenantId: resolvedTenantId,
     branchId: verifiedBranch._id,
     status: 'ACTIVE',
   });
@@ -88,6 +118,7 @@ const registerClient = async ({
   try {
     profile = await ClientProfile.create({
       userId: user._id,
+      tenantId: resolvedTenantId,
       branchId: verifiedBranch._id,
       name: user.name,
       phone: user.phone,
@@ -104,7 +135,8 @@ const registerClient = async ({
     throw profileErr;
   }
 
-  const token = generateToken(user._id, user.tokenVersion || 0);
+  const loginTenantId = user.tenantId?._id || user.tenantId || user.branchId?.tenantId || null;
+  const token = generateToken(user._id, user.tokenVersion || 0, loginTenantId);
 
   return {
     token,
@@ -133,14 +165,42 @@ const registerClient = async ({
 /**
  * Authenticate member by credentials.
  */
-const loginUser = async ({ email, password }) => {
+const loginUser = async ({ email, password, tenantSlug = '' }) => {
   const normalizedEmail = email.toLowerCase().trim();
+  const cleanSlug = typeof tenantSlug === 'string' ? tenantSlug.trim().toLowerCase() : '';
 
-  // Find user by email and populate branch
-  const user = await User.findOne({ email: normalizedEmail }).populate('branchId', 'name city address');
+  let requestedTenant = null;
+  if (cleanSlug) {
+    requestedTenant = await Tenant.findOne({ slug: cleanSlug, status: 'ACTIVE' }).select('_id name slug').lean();
+    if (!requestedTenant) {
+      const error = new Error('Gym not found for this login link.');
+      error.statusCode = 404;
+      throw error;
+    }
+  }
+
+  // Find user by email and populate branch & tenant
+  const user = await User.findOne({ email: normalizedEmail })
+    .populate('branchId', 'name city address tenantId')
+    .populate('tenantId', 'name slug logoUrl faviconUrl branding config.timezone config.currency config.currencySymbol config.dateFormat config.timeFormat config.language documentBranding status');
   if (!user) {
     const error = new Error('Invalid email or password.');
     error.statusCode = 401;
+    throw error;
+  }
+
+  if (requestedTenant) {
+    const userTenantId = user.tenantId?._id || user.tenantId || user.branchId?.tenantId || null;
+    if (!userTenantId || String(userTenantId) !== String(requestedTenant._id)) {
+      const error = new Error('Invalid email or password for this gym.');
+      error.statusCode = 401;
+      throw error;
+    }
+  }
+
+  if (user.tenantId && typeof user.tenantId === 'object' && ['SUSPENDED', 'INACTIVE'].includes(user.tenantId.status)) {
+    const error = new Error('Your gym account has been suspended or deactivated. Please contact platform support.');
+    error.statusCode = 403;
     throw error;
   }
 
@@ -171,7 +231,8 @@ const loginUser = async ({ email, password }) => {
     throw error;
   }
 
-  const token = generateToken(user._id, user.tokenVersion || 0);
+  const loginTenantId = user.tenantId?._id || user.tenantId || user.branchId?.tenantId || null;
+  const token = generateToken(user._id, user.tokenVersion || 0, loginTenantId);
 
   let trainerProfileData = null;
   if (user.role === 'TRAINER') {
@@ -227,6 +288,25 @@ const loginUser = async ({ email, password }) => {
     token,
     user: {
       ...user.toSafeObject(),
+      tenantId: loginTenantId ? String(loginTenantId) : null,
+      tenant: user.tenantId && typeof user.tenantId === 'object' ? {
+        id: user.tenantId._id,
+        name: user.tenantId.name,
+        slug: user.tenantId.slug,
+        logoUrl: user.tenantId.logoUrl || '',
+        faviconUrl: user.tenantId.faviconUrl || '',
+        branding: user.tenantId.branding || { primaryColor: '#EB3E2E', secondaryColor: '#181818', accentColor: '#F59E0B' },
+        config: {
+          timezone: user.tenantId.config?.timezone || 'Asia/Kolkata',
+          currency: user.tenantId.config?.currency || 'INR',
+          currencySymbol: user.tenantId.config?.currencySymbol || '₹',
+          dateFormat: user.tenantId.config?.dateFormat || 'DD/MM/YYYY',
+          timeFormat: user.tenantId.config?.timeFormat || '12h',
+          language: user.tenantId.config?.language || 'en',
+        },
+        documentBranding: user.tenantId.documentBranding || {},
+        status: user.tenantId.status,
+      } : null,
       clientId: clientProfileData?.clientId || '',
       branch: user.branchId ? {
         id: user.branchId._id,
@@ -248,7 +328,8 @@ const loginUser = async ({ email, password }) => {
 const getMemberDetails = async (userId) => {
   const user = await User.findById(userId)
     .select('-password')
-    .populate('branchId', 'name city address phone openingHours');
+    .populate('branchId', 'name city address phone openingHours tenantId')
+    .populate('tenantId', 'name slug logoUrl faviconUrl branding config.timezone config.currency config.currencySymbol config.dateFormat config.timeFormat config.language documentBranding status');
 
   if (!user) return null;
 
@@ -299,6 +380,14 @@ const getMemberDetails = async (userId) => {
 
   return {
     ...user.toSafeObject(),
+    tenantId: user.tenantId?._id ? String(user.tenantId._id) : (user.tenantId ? String(user.tenantId) : null),
+    tenant: user.tenantId && typeof user.tenantId === 'object' ? {
+      id: user.tenantId._id,
+      name: user.tenantId.name,
+      slug: user.tenantId.slug,
+      logoUrl: user.tenantId.logoUrl || '',
+      status: user.tenantId.status,
+    } : null,
     clientId: clientProfileData?.clientId || '',
     branch: user.branchId,
     trainerAssigned,

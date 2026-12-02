@@ -40,7 +40,8 @@ function createBridgeServer(customSettings = null, customOptions = {}) {
     const stats = queue.getQueueStats();
     return renderClient
       .sendBridgeHeartbeat({
-        bridgeId: 'default',
+        bridgeId: settings.bridgeId || 'default',
+        softwareVersion: settings.softwareVersion || '2.0.0',
         backendUrl: settings.renderBackendUrl,
         bridgeHost: settings.bridgeHost,
         bridgePort: settings.bridgePort,
@@ -54,7 +55,9 @@ function createBridgeServer(customSettings = null, customOptions = {}) {
   async function start() {
     deviceRegistry.start();
     retryManager.start();
-    emitBridgeHeartbeat();
+    if (!customOptions.disableFileLogs) {
+      emitBridgeHeartbeat();
+    }
     bridgeHeartbeatTimer = setInterval(emitBridgeHeartbeat, 60_000);
     if (typeof bridgeHeartbeatTimer.unref === 'function') {
       bridgeHeartbeatTimer.unref();

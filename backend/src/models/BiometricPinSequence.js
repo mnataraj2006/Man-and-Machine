@@ -1,3 +1,4 @@
+const tenantPlugin = require('./plugins/tenantPlugin');
 const mongoose = require('mongoose');
 
 const biometricPinSequenceSchema = new mongoose.Schema(
@@ -52,6 +53,8 @@ biometricPinSequenceSchema.statics.allocateNextPin = async function (deviceId, s
 
   return String(doc.sequence);
 };
+
+biometricPinSequenceSchema.plugin(tenantPlugin, { compoundDateIndex: true });
 
 const BiometricPinSequence = mongoose.model('BiometricPinSequence', biometricPinSequenceSchema);
 

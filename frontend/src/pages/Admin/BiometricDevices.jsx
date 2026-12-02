@@ -24,6 +24,8 @@ import biometricService from '../../services/biometricService.js';
 import adminService from '../../services/adminService.js';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
 import AccessControllersPanel from '../../components/Admin/AccessControllersPanel.jsx';
+import BiometricOnboardingWizard from '../../components/Admin/BiometricOnboardingWizard.jsx';
+import BridgeManagerPanel from '../../components/Admin/BridgeManagerPanel.jsx';
 
 const formatLastSeen = (lastSeenAt, lastSeenSecondsAgo = null) => {
   if (!lastSeenAt) return 'Not Connected (Never seen)';
@@ -96,8 +98,10 @@ export default function BiometricDevices() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailTab, setDetailTab] = useState('overview'); // 'overview' | 'mappings' | 'logs'
 
-  // Add/Edit Device Modal
+  // Add/Edit Device Modal & Guided Onboarding Wizard
   const [isDeviceModalOpen, setIsDeviceModalOpen] = useState(false);
+  const [isWizardOpen, setIsWizardOpen] = useState(false);
+  const [wizardDraftDevice, setWizardDraftDevice] = useState(null);
   const [editingDevice, setEditingDevice] = useState(null);
   const [deviceForm, setDeviceForm] = useState({
     branchId: '',
@@ -801,6 +805,17 @@ export default function BiometricDevices() {
 
           <button
             type="button"
+            onClick={() => {
+              setWizardDraftDevice(null);
+              setIsWizardOpen(true);
+            }}
+            className="min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#202020] hover:bg-[#2A2A2A] border border-[#383838] text-[#F5F5F5] inline-flex items-center gap-2 cursor-pointer"
+          >
+            <Cpu className="w-4 h-4 text-[#EB3E2E]" /> Guided Setup Wizard
+          </button>
+
+          <button
+            type="button"
             onClick={openAddModal}
             className="min-h-[44px] px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#F03B2E] hover:bg-[#FF493B] text-white inline-flex items-center gap-2 cursor-pointer"
           >
@@ -940,6 +955,7 @@ export default function BiometricDevices() {
         <div className="flex items-center gap-2 flex-wrap">
           {[
             { key: 'devices', label: `Branch Devices (${devices.length})` },
+            { key: 'bridges', label: 'ADMS Bridge Manager' },
             { key: 'controllers', label: 'Access Controllers' },
             { key: 'enrollments', label: 'Enrollment Requests' },
             { key: 'manual', label: 'Member Enrollment' },
@@ -980,6 +996,14 @@ export default function BiometricDevices() {
       </div>
 
       {/* ── DEVICES GRID ── */}
+      {activeTab === 'bridges' && (
+        <BridgeManagerPanel
+          branches={branches}
+          devices={devices}
+          showToast={showToast}
+        />
+      )}
+
       {activeTab === 'controllers' && (
         <AccessControllersPanel branches={branches} branchFilter={branchFilter} />
       )}
@@ -2682,6 +2706,18 @@ export default function BiometricDevices() {
           </div>
         </div>
       )}
+      {/* ── GUIDED 8-STEP BIOMETRIC ONBOARDING WIZARD ── */}
+      <BiometricOnboardingWizard
+        isOpen={isWizardOpen}
+        onClose={() => {
+          setIsWizardOpen(false);
+          setWizardDraftDevice(null);
+        }}
+        branches={branches}
+        initialDevice={wizardDraftDevice}
+        onCompleted={fetchDevices}
+        showToast={showToast}
+      />
     </div>
   );
 }

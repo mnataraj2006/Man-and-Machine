@@ -33,6 +33,7 @@ export default function Signup({ onNavigate }) {
   });
 
   const [branches, setBranches] = useState([]);
+  const [branchError, setBranchError] = useState(null);
   const [loadingBranches, setLoadingBranches] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -41,27 +42,39 @@ export default function Signup({ onNavigate }) {
   const [serverError, setServerError] = useState(null);
   const [successMessage, setSuccessMessage] = useState(null);
 
-  const heroImageSrc = '/images/hero/Man & Machine_ Train Hard, Stay Strong.png';
+  const resolvedTenantSlug = (() => {
+    const querySlug = new URLSearchParams(window.location.search).get('tenantSlug');
+    if (querySlug && querySlug.trim()) return querySlug.trim().toLowerCase();
+    const pathMatch = window.location.pathname.match(/^\/(?:signup|register)\/([a-z0-9-]+)\/?$/i);
+    return pathMatch ? pathMatch[1].toLowerCase() : '';
+  })();
 
-  // Load active branches
+  // Load active branches scoped by tenantSlug
   useEffect(() => {
     let isMounted = true;
     const fetchBranches = async () => {
       try {
-        const list = await branchService.getBranches();
-        if (isMounted && list.length > 0) {
+        const { branches: list, error } = await branchService.getTenantBranches(resolvedTenantSlug);
+        if (!isMounted) return;
+        if (error) {
+          setBranchError(error);
+          setBranches([]);
+        } else {
+          setBranchError(null);
           setBranches(list);
-          // Set default selected branch (prefer saved branch, Kovilpatti or first)
-          const savedBranchId = sessionStorage.getItem('mm_selected_branch_id');
-          const matchedSaved = savedBranchId ? list.find((b) => (b.id || b._id) === savedBranchId) : null;
-          const defaultBranch = matchedSaved || list.find((b) => b.city?.toLowerCase() === 'kovilpatti') || list[0];
-          setFormData((prev) => ({
-            ...prev,
-            branchId: defaultBranch.id || defaultBranch._id,
-          }));
+          if (list.length > 0) {
+            const savedBranchId = sessionStorage.getItem('mm_selected_branch_id');
+            const matchedSaved = savedBranchId ? list.find((b) => (b.id || b._id) === savedBranchId) : null;
+            const defaultBranch = matchedSaved || list[0];
+            setFormData((prev) => ({
+              ...prev,
+              branchId: prev.branchId || defaultBranch.id || defaultBranch._id,
+            }));
+          }
         }
       } catch (err) {
         console.error('Failed to load branches', err);
+        if (isMounted) setBranchError('Failed to load branches.');
       } finally {
         if (isMounted) setLoadingBranches(false);
       }
@@ -70,7 +83,7 @@ export default function Signup({ onNavigate }) {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [resolvedTenantSlug]);
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -177,6 +190,7 @@ export default function Signup({ onNavigate }) {
         email: formData.email.trim(),
         phone: formData.phone.trim(),
         branchId: formData.branchId,
+        ...(resolvedTenantSlug ? { tenantSlug: resolvedTenantSlug } : {}),
         fitnessGoal: formData.fitnessGoal,
         experienceLevel: formData.experienceLevel,
         password: formData.password,
@@ -231,31 +245,31 @@ export default function Signup({ onNavigate }) {
     <div className="min-h-screen bg-[#090909] text-[#F5F5F5] flex flex-col justify-between selection:bg-[#EB3E2E] selection:text-white">
       {/* ── MOBILE COMPACT HEADER (< 1024px) ── */}
       <header className="lg:hidden h-14 sm:h-16 px-4 sm:px-6 bg-[#090909]/95 backdrop-blur-md border-b border-[#303030] flex items-center justify-between sticky top-0 z-30">
-        <a href="/" onClick={handleBackToWebsite} className="flex items-center gap-2.5 group min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-white p-1 flex items-center justify-center shrink-0 border border-[#303030]">
-            <img src="/logo.jpg" alt="Man & Machine Logo" className="w-full h-full object-contain" />
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-lg bg-[#EB3E2E]/15 border border-[#EB3E2E]/40 flex items-center justify-center shrink-0 text-[#EB3E2E] font-bold text-xs">
+            G
           </div>
           <div className="flex flex-col min-w-0">
             <span
-              className="font-bold text-[13px] text-[#F5F5F5] uppercase tracking-tight truncate leading-tight group-hover:text-[#EB3E2E] transition-colors"
+              className="font-bold text-[13px] text-[#F5F5F5] uppercase tracking-tight truncate leading-tight"
               style={{ fontFamily: "'Oswald', sans-serif" }}
             >
-              MAN &amp; MACHINE
+              GymOS
             </span>
             <span className="text-[8px] uppercase tracking-widest text-[#B8B8B8] truncate">
-              FITNESS CENTRE
+              Gym Management Platform
             </span>
           </div>
-        </a>
+        </div>
 
-        <a
-          href="/"
-          onClick={handleBackToWebsite}
-          className="inline-flex items-center gap-1.5 text-xs text-[#B8B8B8] hover:text-[#EB3E2E] font-semibold transition-colors py-1.5 px-2.5 rounded-lg border border-[#303030] hover:border-[#EB3E2E]/60"
+        <button
+          type="button"
+          onClick={handleBackToLogin}
+          className="inline-flex items-center gap-1.5 text-xs text-[#B8B8B8] hover:text-[#EB3E2E] font-semibold transition-colors py-1.5 px-2.5 rounded-lg border border-[#303030] hover:border-[#EB3E2E]/60 cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>BACK</span>
-        </a>
+          <span>SIGN IN</span>
+        </button>
       </header>
 
       {/* ── MAIN CONTENT (Split-screen on desktop, single-col on mobile) ── */}
@@ -264,31 +278,27 @@ export default function Signup({ onNavigate }) {
             LEFT: BRAND & VISUAL SIDE (~42% on desktop)
         ════════════════════════════════════════════════ */}
         <section className="relative w-full lg:w-[42%] bg-[#090909] border-b lg:border-b-0 lg:border-r border-[#303030] p-6 sm:p-10 lg:p-12 xl:p-16 flex flex-col justify-between overflow-hidden">
-          {/* Gym atmospheric background overlay */}
+          {/* Atmospheric gradient overlay */}
           <div className="absolute inset-0 pointer-events-none overflow-hidden">
-            <img
-              src={heroImageSrc}
-              alt="Man & Machine High Performance Training"
-              className="w-full h-full object-cover object-center opacity-20 filter grayscale contrast-125 scale-105"
-            />
+            <div className="absolute -top-24 -left-24 w-96 h-96 rounded-full bg-[#EB3E2E]/10 blur-3xl" />
+            <div className="absolute bottom-0 right-0 w-80 h-80 rounded-full bg-[#EB3E2E]/5 blur-3xl" />
             <div className="absolute inset-0 bg-gradient-to-t from-[#090909] via-[#090909]/85 to-[#090909]/90" />
-            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-[#090909]/60 to-[#090909]" />
           </div>
 
           {/* Desktop Top Brand Emblem */}
           <div className="relative z-10 hidden lg:flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-white p-1.5 flex items-center justify-center shrink-0 border border-[#303030] shadow-[0_0_15px_rgba(235,62,46,0.20)]">
-              <img src="/logo.jpg" alt="Man & Machine Logo" className="w-full h-full object-contain" />
+            <div className="w-11 h-11 rounded-xl bg-[#EB3E2E]/15 border border-[#EB3E2E]/40 flex items-center justify-center shrink-0 text-[#EB3E2E] font-bold text-lg shadow-[0_0_15px_rgba(235,62,46,0.20)]">
+              G
             </div>
             <div className="flex flex-col">
               <span
                 className="font-bold text-lg text-[#F5F5F5] uppercase tracking-tight leading-tight"
                 style={{ fontFamily: "'Oswald', sans-serif" }}
               >
-                MAN &amp; MACHINE
+                GymOS
               </span>
               <span className="text-[10px] uppercase tracking-widest text-[#EB3E2E] font-semibold">
-                FITNESS CENTRE
+                Gym Management Platform
               </span>
             </div>
           </div>
@@ -576,6 +586,10 @@ export default function Signup({ onNavigate }) {
                       <div className="col-span-3 py-4 text-center text-xs text-[#B8B8B8] flex items-center justify-center gap-2">
                         <span className="w-3.5 h-3.5 border-2 border-white/20 border-t-[#EB3E2E] rounded-full animate-spin" />
                         <span>Loading branches...</span>
+                      </div>
+                    ) : branchError ? (
+                      <div className="col-span-3 py-3 px-3 rounded-xl bg-[#EB3E2E]/10 border border-[#EB3E2E]/30 text-xs text-[#EB3E2E]">
+                        {branchError}
                       </div>
                     ) : (
                       branches.map((b) => {

@@ -31,6 +31,12 @@ const { sendTrainerInvitation, sendClientInvitation, sendPasswordResetEmail, sen
 const { normalizeIndianPhone } = require('../utils/phone');
 const dashboardCache = require('../utils/dashboardCache');
 const {
+  getTenantId,
+  getTenantFilter,
+  assertSameTenant,
+  assertBranchBelongsToTenant,
+} = require('../utils/tenantContext');
+const {
   acquireUserPurchaseLock,
   releaseUserPurchaseLock,
   runWithOptionalTransaction,
@@ -159,16 +165,24 @@ const getDateRangeFilter = (range, startDate, endDate, dateField = 'createdAt') 
 const getDashboardOverview = async (req, res, next) => {
   try {
     const { branchId, range } = req.query;
-    const cacheKey = `admin:dashboard:${branchId || 'ALL'}:${range || 'thisMonth'}`;
+    const tenantId = getTenantId(req);
+    const tenantFilter = getTenantFilter(req);
+    const cacheKey = `admin:dashboard:${tenantId || 'GLOBAL'}:${branchId || 'ALL'}:${range || 'thisMonth'}`;
     const cachedPayload = dashboardCache.getCached(cacheKey);
     if (cachedPayload) {
       return res.status(200).json(cachedPayload);
     }
 
-    const branchFilter = getBranchFilter(branchId);
-    const aggBranchFilter = branchFilter.branchId
-      ? { branchId: new mongoose.Types.ObjectId(branchFilter.branchId) }
-      : {};
+    if (branchId && branchId !== 'ALL' && branchId !== 'all' && mongoose.Types.ObjectId.isValid(branchId) && tenantId) {
+      await assertBranchBelongsToTenant(branchId, tenantId);
+    }
+
+    const rawBranchFilter = getBranchFilter(branchId);
+    const branchFilter = { ...tenantFilter, ...rawBranchFilter };
+    const aggBranchFilter = {
+      ...tenantFilter,
+      ...(rawBranchFilter.branchId ? { branchId: new mongoose.Types.ObjectId(rawBranchFilter.branchId) } : {}),
+    };
     const now = new Date();
     const startOfToday = getKolkataStartOfToday();
     const endOfToday = getKolkataEndOfToday();
@@ -199,7 +213,7 @@ const getDashboardOverview = async (req, res, next) => {
       newEnquiriesAlerts,
     ] = await Promise.all([
       User.aggregate([
-        { $match: { role: { $in: ['CLIENT', 'TRAINER'] } } },
+        { $match: { ...tenantFilter, role: { $in: ['CLIENT', 'TRAINER'] } } },
         { $project: { role: 1, status: 1, branchId: 1, createdAt: 1 } },
         {
           $facet: {
@@ -224,6 +238,7 @@ const getDashboardOverview = async (req, res, next) => {
         },
       ]),
       Membership.aggregate([
+        { $match: tenantFilter },
         { $project: { userId: 1, branchId: 1, status: 1, startDate: 1, expiryDate: 1 } },
         {
           $facet: {
@@ -261,6 +276,7 @@ const getDashboardOverview = async (req, res, next) => {
         },
       ]),
       Payment.aggregate([
+        { $match: tenantFilter },
         { $project: { branchId: 1, status: 1, date: 1, amount: 1 } },
         {
           $facet: {
@@ -305,9 +321,9 @@ const getDashboardOverview = async (req, res, next) => {
           },
         },
       ]),
-      financeService.computeFinanceSummary({ branchId }),
+      financeService.computeFinanceSummary({ tenantId, branchId }),
       Enquiry.countDocuments({ ...branchFilter, status: 'NEW' }),
-      Branch.find({ isActive: true }).select('name city').lean(),
+      Branch.find({ ...tenantFilter, isActive: true }).select('name city').lean(),
       User.find({ role: 'CLIENT', ...branchFilter })
         .sort({ createdAt: -1 })
         .limit(4)
@@ -552,7 +568,9 @@ const getDashboardOverview = async (req, res, next) => {
 
 const getBranches = async (req, res, next) => {
   try {
-    const cacheKey = 'admin:dashboard:branches';
+    const tenantId = getTenantId(req);
+    const tenantFilter = getTenantFilter(req);
+    const cacheKey = `admin:dashboard:branches:${tenantId || 'GLOBAL'}`;
     const cached = dashboardCache.getCached(cacheKey);
     if (cached) {
       return res.status(200).json(cached);
@@ -569,25 +587,25 @@ const getBranches = async (req, res, next) => {
       revenueAgg,
       attendanceAgg,
     ] = await Promise.all([
-      Branch.find().sort({ createdAt: 1 }).lean(),
+      Branch.find(tenantFilter).sort({ createdAt: 1 }).lean(),
       User.aggregate([
-        { $match: { role: 'CLIENT' } },
+        { $match: { ...tenantFilter, role: 'CLIENT' } },
         { $group: { _id: '$branchId', count: { $sum: 1 } } },
       ]),
       User.aggregate([
-        { $match: { role: 'TRAINER' } },
+        { $match: { ...tenantFilter, role: 'TRAINER' } },
         { $group: { _id: '$branchId', count: { $sum: 1 } } },
       ]),
       Membership.aggregate([
-        { $match: { status: 'ACTIVE', expiryDate: { $gte: now } } },
+        { $match: { ...tenantFilter, status: 'ACTIVE', expiryDate: { $gte: now } } },
         { $group: { _id: '$branchId', count: { $sum: 1 } } },
       ]),
       Payment.aggregate([
-        { $match: { status: 'PAID' } },
+        { $match: { ...tenantFilter, status: 'PAID' } },
         { $group: { _id: '$branchId', total: { $sum: { $ifNull: ['$amount', 0] } } } },
       ]),
       Attendance.aggregate([
-        { $match: { date: { $gte: todayStart } } },
+        { $match: { ...tenantFilter, date: { $gte: todayStart } } },
         { $group: { _id: '$branchId', count: { $sum: 1 } } },
       ]),
     ]);
@@ -633,12 +651,15 @@ const createBranch = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Branch name and city are required' });
     }
 
-    const existing = await Branch.findOne({ city: { $regex: new RegExp(`^${city}$`, 'i') } });
+    const tenantId = getTenantId(req);
+    const tenantFilter = getTenantFilter(req);
+    const existing = await Branch.findOne({ ...tenantFilter, city: { $regex: new RegExp(`^${city}$`, 'i') } });
     if (existing) {
       return res.status(400).json({ success: false, message: `Branch in ${city} already exists` });
     }
 
     const branch = await Branch.create({
+      tenantId: tenantId || null,
       name: name.trim(),
       city: city.trim(),
       code: code ? code.trim().toUpperCase() : city.slice(0, 3).toUpperCase(),
@@ -665,6 +686,7 @@ const updateBranch = async (req, res, next) => {
     if (!branch) {
       return res.status(404).json({ success: false, message: 'Branch not found' });
     }
+    assertSameTenant(req, branch.tenantId, 'Branch');
 
     if (name) branch.name = name.trim();
     if (city) branch.city = city.trim();
@@ -690,6 +712,7 @@ const toggleBranchStatus = async (req, res, next) => {
     if (!branch) {
       return res.status(404).json({ success: false, message: 'Branch not found' });
     }
+    assertSameTenant(req, branch.tenantId, 'Branch');
 
     if (branch.isActive) {
       const otherActiveCount = await Branch.countDocuments({ _id: { $ne: branch._id }, isActive: true });
@@ -726,6 +749,7 @@ const deleteBranch = async (req, res, next) => {
     if (!branch) {
       return res.status(404).json({ success: false, message: 'Branch not found' });
     }
+    assertSameTenant(req, branch.tenantId, 'Branch');
 
     const totalBranches = await Branch.countDocuments();
     if (totalBranches <= 1) {
@@ -803,6 +827,7 @@ const getBranchDetails = async (req, res, next) => {
     if (!branch) {
       return res.status(404).json({ success: false, message: 'Branch not found' });
     }
+    assertSameTenant(req, branch.tenantId, 'Branch');
 
     const now = new Date();
     const clients = await User.find({ role: 'CLIENT', branchId: id }).sort({ createdAt: -1 }).limit(10);
@@ -858,7 +883,7 @@ const getClients = async (req, res, next) => {
       order = 'desc',
     } = req.query;
 
-    const query = { role: 'CLIENT' };
+    const query = { role: 'CLIENT', ...getTenantFilter(req) };
 
     if (branchId && branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(branchId)) {
       query.branchId = branchId;
@@ -1172,6 +1197,7 @@ const getClientDetails = async (req, res, next) => {
     if (!client && !profileOnly) {
       return res.status(404).json({ success: false, message: 'Client not found' });
     }
+    assertSameTenant(req, (client || profileOnly).tenantId, 'Client');
 
     const profile = profileOnly || await ClientProfile.findOne({ userId: id }).populate('trainerId', 'name email phone');
     let assignedTrainerPhoto = null;
@@ -1282,10 +1308,10 @@ const createClient = async (req, res, next) => {
     let rawActivationToken = null;
     if (createLoginAccess) {
       rawActivationToken = generateSecureToken();
-      user = await User.create({ name: name.trim(), email: cleanEmail, phone: normalizedPhone || '', branchId: targetBranchId, role: 'CLIENT', status: 'PENDING_ACTIVATION', activationTokenHash: hashToken(rawActivationToken), activationTokenExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000), activationSentAt: new Date() });
+      user = await User.create({ tenantId: req.tenantId || null, name: name.trim(), email: cleanEmail, phone: normalizedPhone || '', branchId: targetBranchId, role: 'CLIENT', status: 'PENDING_ACTIVATION', activationTokenHash: hashToken(rawActivationToken), activationTokenExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000), activationSentAt: new Date() });
     }
     const parsedAge = age !== undefined && age !== '' && age !== null ? Number(age) : null;
-    const profile = await ClientProfile.create({ userId: user?._id || null, name: name.trim(), email: cleanEmail, phone: normalizedPhone || '', branchId: targetBranchId, gender, age: Number.isFinite(parsedAge) ? parsedAge : null, dateOfBirth: dateOfBirth || null, address, emergencyContact, notes, fitnessGoal: fitnessGoal || 'General Fitness', experienceLevel: experienceLevel || 'Beginner', trainerId: trainerId && mongoose.Types.ObjectId.isValid(trainerId) ? trainerId : null, joiningDate: registrationDate ? new Date(registrationDate) : new Date(), registrationSource: 'ADMIN_REGISTERED', accountAccessStatus: user ? 'INVITATION_PENDING' : 'NOT_CREATED' });
+    const profile = await ClientProfile.create({ tenantId: req.tenantId || null, userId: user?._id || null, name: name.trim(), email: cleanEmail, phone: normalizedPhone || '', branchId: targetBranchId, gender, age: Number.isFinite(parsedAge) ? parsedAge : null, dateOfBirth: dateOfBirth || null, address, emergencyContact, notes, fitnessGoal: fitnessGoal || 'General Fitness', experienceLevel: experienceLevel || 'Beginner', trainerId: trainerId && mongoose.Types.ObjectId.isValid(trainerId) ? trainerId : null, joiningDate: registrationDate ? new Date(registrationDate) : new Date(), registrationSource: 'ADMIN_REGISTERED', accountAccessStatus: user ? 'INVITATION_PENDING' : 'NOT_CREATED' });
 
     let biometricEnrollment = null;
     let biometricEnrollmentError = null;
@@ -1769,9 +1795,12 @@ const resetClientPassword = async (req, res, next) => {
 const getTrainers = async (req, res, next) => {
   try {
     const { branchId, search, page, limit } = req.query;
-    const query = { role: 'TRAINER' };
+    const query = { ...getTenantFilter(req), role: 'TRAINER' };
 
     if (branchId && branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(branchId)) {
+      if (getTenantId(req)) {
+        await assertBranchBelongsToTenant(branchId, req);
+      }
       query.branchId = branchId;
     }
 
@@ -1850,6 +1879,7 @@ const getTrainerDetails = async (req, res, next) => {
     if (!trainer) {
       return res.status(404).json({ success: false, message: 'Trainer not found' });
     }
+    assertSameTenant(req, trainer.tenantId, 'Trainer');
 
     const profile = await TrainerProfile.findOne({ userId: id });
     const now = new Date();
@@ -1990,6 +2020,7 @@ const createTrainer = async (req, res, next) => {
         message: 'Selected branch was not found or is inactive.',
       });
     }
+    assertSameTenant(req, branch.tenantId, 'Branch');
 
     enforceAdminBranchAccess(req.user, branch._id);
 
@@ -2014,6 +2045,7 @@ const createTrainer = async (req, res, next) => {
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
     const user = await User.create({
+      tenantId: getTenantId(req) || branch.tenantId || null,
       name: name.trim(),
       email: normalizedEmail,
       phone: formattedPhone,
@@ -2038,6 +2070,7 @@ const createTrainer = async (req, res, next) => {
       const existingProfile = await TrainerProfile.findOne({ userId: user._id });
       if (!existingProfile) {
         createdProfile = await TrainerProfile.create({
+          tenantId: getTenantId(req) || branch.tenantId || null,
           userId: user._id,
           branchId: branch._id,
           specialization: specialization?.trim() || 'Strength & Conditioning',
@@ -2106,6 +2139,7 @@ const updateTrainer = async (req, res, next) => {
 
     const user = await User.findOne({ _id: id, role: 'TRAINER' });
     if (!user) return res.status(404).json({ success: false, message: 'Trainer not found' });
+    assertSameTenant(req, user.tenantId, 'Trainer');
 
     enforceAdminBranchAccess(req.user, user.branchId);
 
@@ -2208,6 +2242,7 @@ const updateTrainerStatus = async (req, res, next) => {
 
     const user = await User.findOne({ _id: id, role: 'TRAINER' });
     if (!user) return res.status(404).json({ success: false, message: 'Trainer not found' });
+    assertSameTenant(req, user.tenantId, 'Trainer');
 
     if (status === 'ACTIVE' && !user.password) {
       return res.status(400).json({
@@ -2260,6 +2295,7 @@ const deleteTrainer = async (req, res, next) => {
     if (!user) {
       return res.status(404).json({ success: false, message: 'Trainer not found.' });
     }
+    assertSameTenant(req, user.tenantId, 'Trainer');
 
     enforceAdminBranchAccess(req.user, user.branchId);
 
@@ -2304,6 +2340,7 @@ const uploadTrainerPhoto = async (req, res, next) => {
     if (!user) {
       return res.status(404).json({ success: false, message: 'Trainer not found.' });
     }
+    assertSameTenant(req, user.tenantId, 'Trainer');
 
     enforceAdminBranchAccess(req.user, user.branchId, req.query.branchId || req.body?.branchId);
 
@@ -2360,6 +2397,7 @@ const deleteTrainerPhoto = async (req, res, next) => {
     if (!user) {
       return res.status(404).json({ success: false, message: 'Trainer not found.' });
     }
+    assertSameTenant(req, user.tenantId, 'Trainer');
 
     enforceAdminBranchAccess(req.user, user.branchId, req.query.branchId || req.body?.branchId);
 
@@ -2397,6 +2435,7 @@ const resendTrainerInvitation = async (req, res, next) => {
     const { id } = req.params;
     const user = await User.findOne({ _id: id, role: 'TRAINER' }).populate('branchId', 'name city');
     if (!user) return res.status(404).json({ success: false, message: 'Trainer not found' });
+    assertSameTenant(req, user.tenantId, 'Trainer');
 
     if (user.status !== 'PENDING_ACTIVATION') {
       return res.status(400).json({
@@ -2445,6 +2484,7 @@ const resetTrainerPassword = async (req, res, next) => {
     const { id } = req.params;
     const user = await User.findOne({ _id: id, role: 'TRAINER' });
     if (!user) return res.status(404).json({ success: false, message: 'Trainer not found' });
+    assertSameTenant(req, user.tenantId, 'Trainer');
 
     if (user.status === 'PENDING_ACTIVATION') {
       return res.status(400).json({
@@ -2703,6 +2743,10 @@ const getMembershipPlans = async (req, res, next) => {
   try {
     const { search, branchId, planType, status, durationDays, page = 1, limit = 50 } = req.query;
     const andConditions = [];
+    const tenantId = getTenantId(req);
+    if (tenantId) {
+      andConditions.push({ tenantId: new mongoose.Types.ObjectId(tenantId) });
+    }
 
     if (search && search.trim()) {
       const term = search.trim();
@@ -2794,6 +2838,7 @@ const getMembershipPlanById = async (req, res, next) => {
     if (!plan) {
       return res.status(404).json({ success: false, message: 'Membership plan not found.' });
     }
+    assertSameTenant(req, plan.tenantId, 'Membership plan');
 
     const now = new Date();
     const activeMembershipsCount = await Membership.countDocuments({
@@ -2865,6 +2910,7 @@ const createMembershipPlan = async (req, res, next) => {
     const benefitsList = Array.isArray(benefits) && benefits.length > 0 ? benefits : (Array.isArray(features) ? features : []);
 
     const plan = await MembershipPlan.create({
+      tenantId: getTenantId(req) || null,
       name: name.trim(),
       code: planCode,
       description: description ? description.trim() : '',
@@ -2909,6 +2955,7 @@ const updateMembershipPlan = async (req, res, next) => {
 
     const plan = await MembershipPlan.findById(id);
     if (!plan) return res.status(404).json({ success: false, message: 'Membership plan not found.' });
+    assertSameTenant(req, plan.tenantId, 'Membership plan');
 
     if (name) plan.name = name.trim();
     if (code) plan.code = code.trim().toUpperCase();
@@ -2969,6 +3016,7 @@ const toggleMembershipPlanStatus = async (req, res, next) => {
     const { id } = req.params;
     const plan = await MembershipPlan.findById(id);
     if (!plan) return res.status(404).json({ success: false, message: 'Plan not found.' });
+    assertSameTenant(req, plan.tenantId, 'Membership plan');
 
     if (req.body.isActive !== undefined) {
       plan.isActive = Boolean(req.body.isActive);
@@ -2993,6 +3041,7 @@ const duplicateMembershipPlan = async (req, res, next) => {
     const { id } = req.params;
     const original = await MembershipPlan.findById(id);
     if (!original) return res.status(404).json({ success: false, message: 'Plan not found.' });
+    assertSameTenant(req, original.tenantId, 'Membership plan');
 
     const copyName = `${original.name} (Copy)`;
     const copyCode = original.code ? `${original.code}-COPY` : 'MM-COPY';
@@ -3037,9 +3086,11 @@ const deleteMembershipPlan = async (req, res, next) => {
     const { id } = req.params;
     const plan = await MembershipPlan.findById(id);
     if (!plan) return res.status(404).json({ success: false, message: 'Plan not found.' });
+    assertSameTenant(req, plan.tenantId, 'Membership plan');
 
     // Safety check: is plan referenced by any Membership?
     const hasMemberships = await Membership.exists({
+      ...getTenantFilter(req),
       $or: [{ planId: id }, { planName: plan.name }],
     });
 
@@ -3104,7 +3155,7 @@ const resolveMembershipClientSummary = (m) => {
 const getClientMemberships = async (req, res, next) => {
   try {
     const { branchId, status, expiringSoon } = req.query;
-    const query = {};
+    const query = { ...getTenantFilter(req) };
 
     if (branchId && branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(branchId)) {
       query.branchId = branchId;
@@ -3541,7 +3592,7 @@ const getAttendanceOverview = async (req, res, next) => {
 
     const effectiveBranchId = adminBranch ? String(adminBranch) : requestedBranchId;
     const { date, month, year, memberId, eventType } = req.query;
-    const query = {};
+    const query = { ...getTenantFilter(req) };
 
     if (effectiveBranchId && effectiveBranchId !== 'ALL' && mongoose.Types.ObjectId.isValid(effectiveBranchId)) {
       query.branchId = effectiveBranchId;
@@ -3645,7 +3696,7 @@ const getAttendanceEvents = async (req, res, next) => {
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const limit = Math.min(200, Math.max(1, parseInt(req.query.limit, 10) || 50));
 
-    const query = {};
+    const query = { ...getTenantFilter(req) };
     if (effectiveBranchId && effectiveBranchId !== 'ALL' && mongoose.Types.ObjectId.isValid(effectiveBranchId)) {
       query.branchId = effectiveBranchId;
     }
@@ -4068,7 +4119,7 @@ const getFinancialOverview = async (req, res, next) => {
 const getPayments = async (req, res, next) => {
   try {
     const { branchId, status, search, startDate, endDate, page = 1, limit = 25 } = req.query;
-    const query = {};
+    const query = { ...getTenantFilter(req) };
 
     if (branchId && branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(branchId)) {
       query.branchId = branchId;
@@ -4132,18 +4183,24 @@ const recordOfflinePayment = async (req, res, next) => {
 
     const user = await User.findById(userId);
     if (!user) return res.status(404).json({ success: false, message: 'Client not found' });
+    assertSameTenant(req, user.tenantId, 'Client');
+    const resolvedBranchId = branchId || user.branchId;
+    if (getTenantId(req)) {
+      await assertBranchBelongsToTenant(resolvedBranchId, req);
+    }
 
     const txId = `MM-TXN-${Date.now().toString(36).toUpperCase()}-${Math.floor(Math.random() * 1000)}`;
 
     const receiptNumber = await financeService.generateSequentialNumber({
       kind: 'RECEIPT',
-      branchId: branchId || user.branchId,
+      branchId: resolvedBranchId,
       date: date ? new Date(date) : new Date(),
     });
 
     const payment = await Payment.create({
+      tenantId: getTenantId(req) || user.tenantId || null,
       userId,
-      branchId: branchId || user.branchId,
+      branchId: resolvedBranchId,
       transactionId: txId,
       receiptNumber,
       amount: Number(amount),
@@ -4598,6 +4655,7 @@ const convertEnquiryToClient = async (req, res, next) => {
       });
 
       await ClientProfile.create({
+        tenantId: enquiry.tenantId || req.tenantId || null,
         userId: clientUser._id,
         branchId: enquiry.branchId,
         fitnessGoal: enquiry.fitnessGoal || 'General Fitness',

@@ -2,6 +2,8 @@ const express = require('express');
 const crypto = require('crypto');
 const router = express.Router();
 const biometricDeviceService = require('../services/biometricDeviceService');
+const bridgeService = require('../services/bridgeService');
+const Tenant = require('../models/Tenant');
 const { createRateLimiter } = require('../middleware/rateLimitMiddleware');
 
 // ADMS devices send text/plain tab-separated payloads (strict 256KB limit)
@@ -31,7 +33,7 @@ const timingSafeMatches = (provided, expected) => {
  * requests cannot spoof device punches. In local development (NODE_ENV !== 'production'),
  * unconfigured ADMS_SHARED_SECRET is allowed unless ADMS_REQUIRE_SECRET=true.
  */
-const verifyAdmsAuth = (req, res, next) => {
+const verifyAdmsAuth = async (req, res, next) => {
   const allowedIps = (process.env.ADMS_ALLOWED_IPS || '')
     .split(',')
     .map((ip) => ip.trim())
@@ -48,23 +50,43 @@ const verifyAdmsAuth = (req, res, next) => {
     }
   }
 
+  req.admsTenantId = null;
+  req.admsBridge = null;
   const secret = String(process.env.ADMS_SHARED_SECRET || '').trim();
   const isProd = process.env.NODE_ENV === 'production';
   const requireSecretInDev = process.env.ADMS_REQUIRE_SECRET === 'true';
+  const provided = String(req.headers['x-adms-secret'] || '').trim();
+
+  if (provided) {
+    if (secret && timingSafeMatches(provided, secret)) {
+      return next();
+    }
+    // Check registered ADMS Bridge credential
+    const bridge = await bridgeService.resolveBridgeByCredential(provided);
+    if (bridge?._id) {
+      req.admsTenantId = bridge.tenantId;
+      req.admsBridge = bridge;
+      return next();
+    }
+    // Check tenant-scoped bridge key
+    const tenant = await Tenant.findOne({ 'config.admsBridgeKey': provided, status: 'ACTIVE' })
+      .select('_id')
+      .lean();
+    if (tenant?._id) {
+      req.admsTenantId = tenant._id;
+      return next();
+    }
+    return res.status(401).type('text/plain').send('ERROR: Unauthorized');
+  }
 
   if (!secret) {
     if (isProd || requireSecretInDev) {
       return res.status(503).type('text/plain').send('ERROR: ADMS authentication not configured');
     }
-  } else {
-    // Prefer x-adms-secret header (sent by ManAndMachine-ADMS-Bridge); do not accept query-string secrets
-    const provided = String(req.headers['x-adms-secret'] || '').trim();
-    if (!timingSafeMatches(provided, secret)) {
-      return res.status(401).type('text/plain').send('ERROR: Unauthorized');
-    }
+    return next();
   }
 
-  return next();
+  return res.status(401).type('text/plain').send('ERROR: Unauthorized');
 };
 
 const requireDeviceSn = (req, res, next) => {
@@ -82,6 +104,20 @@ const extractDeviceNetworkAddress = (req) => {
   return raw.startsWith('::ffff:') ? raw.slice(7) : raw;
 };
 
+const isBridgeAuthorizedForDevice = (req, device) => {
+  if (!device) return false;
+  if (req.admsTenantId && String(device.tenantId || '') !== String(req.admsTenantId)) {
+    return false;
+  }
+  if (req.admsBridge && Array.isArray(req.admsBridge.assignedDeviceIds) && req.admsBridge.assignedDeviceIds.length > 0) {
+    const allowedSet = new Set(req.admsBridge.assignedDeviceIds.map((id) => String(id)));
+    if (!allowedSet.has(String(device._id))) {
+      return false;
+    }
+  }
+  return true;
+};
+
 router.use(verifyAdmsAuth);
 
 /**
@@ -91,11 +127,28 @@ router.use(verifyAdmsAuth);
 router.get('/devices/allowed', async (req, res) => {
   try {
     if (req.headers['x-forwarded-by'] === 'ManAndMachine-ADMS-Bridge') {
+      if (req.admsBridge?._id) {
+        await bridgeService.recordRegisteredBridgeHeartbeat(req.admsBridge._id, {}).catch(() => {});
+      }
       await biometricDeviceService.recordBridgeHeartbeat({
-        bridgeId: 'default',
+        tenantId: req.admsTenantId || null,
+        bridgeId: req.admsBridge?.bridgeId || 'default',
       }).catch(() => {});
     }
-    const devices = await biometricDeviceService.getAuthorizedAdmsDevices();
+    let devices = await biometricDeviceService.getAuthorizedAdmsDevices(req.admsTenantId || null);
+    if (req.admsBridge && Array.isArray(req.admsBridge.assignedDeviceIds) && req.admsBridge.assignedDeviceIds.length > 0) {
+      // Filter to only devices explicitly assigned to this bridge
+      const BiometricDevice = require('../models/BiometricDevice');
+      const assignedDocs = await BiometricDevice.find({
+        _id: { $in: req.admsBridge.assignedDeviceIds },
+        tenantId: req.admsBridge.tenantId,
+        isActive: true,
+      })
+        .select('serialNumber')
+        .lean();
+      const allowedSerials = new Set(assignedDocs.map((d) => String(d.serialNumber || '').toUpperCase()));
+      devices = devices.filter((d) => allowedSerials.has(d.serialNumber));
+    }
     return res.status(200).json({
       success: true,
       serials: devices.map((d) => d.serialNumber),
@@ -110,7 +163,7 @@ router.get('/devices/allowed', async (req, res) => {
 
 /**
  * POST /iclock/bridge/heartbeat
- * Bridge-level heartbeat (tracks BRIDGE_CONNECTED independently of physical X2008 DEVICE_ONLINE).
+ * Bridge-level heartbeat (tracks BRIDGE_CONNECTED independently of physical device status).
  */
 router.post('/bridge/heartbeat', async (req, res) => {
   try {
@@ -125,7 +178,14 @@ router.post('/bridge/heartbeat', async (req, res) => {
       payload = req.body;
     }
 
-    const state = await biometricDeviceService.recordBridgeHeartbeat(payload);
+    if (req.admsBridge?._id) {
+      await bridgeService.recordRegisteredBridgeHeartbeat(req.admsBridge._id, payload).catch(() => {});
+    }
+    const state = await biometricDeviceService.recordBridgeHeartbeat({
+      ...payload,
+      tenantId: req.admsTenantId || null,
+      bridgeId: req.admsBridge?.bridgeId || payload.bridgeId || 'default',
+    });
     return res.status(200).json({
       success: true,
       bridgeStatus: 'BRIDGE_CONNECTED',
@@ -156,11 +216,15 @@ router.get(['/cdata', '/cdata.aspx'], async (req, res) => {
 
     if (!device) {
       await biometricDeviceService.recordUnregisteredAdmsAttempt({
+        tenantId: req.admsTenantId || null,
         serialNumber: sn,
         networkAddress,
         requestPath,
       }).catch(() => {});
       return res.status(404).type('text/plain').send('ERROR: Device not registered');
+    }
+    if (!isBridgeAuthorizedForDevice(req, device)) {
+      return res.status(403).type('text/plain').send('ERROR: Device belongs to another tenant or bridge');
     }
     if (!device.isActive || device.status === 'DISABLED' || device.status === 'REPLACED') {
       return res.status(403).type('text/plain').send('ERROR: Device disabled');
@@ -225,13 +289,17 @@ router.post(['/cdata', '/cdata.aspx'], async (req, res) => {
     const isQueuedReplay = req.headers['x-adms-queued'] === 'true';
 
     if (table === 'ATTLOG') {
+      const targetDev = await biometricDeviceService.findActiveDeviceBySN(sn);
+      if (targetDev && !isBridgeAuthorizedForDevice(req, targetDev)) {
+        return res.status(403).type('text/plain').send('ERROR: Device belongs to another tenant or bridge');
+      }
       const result = await biometricDeviceService.handleAdmsAttLog(sn, bodyText, {
         networkAddress,
         requestPath,
         isQueuedReplay,
       });
       if (!result.found) {
-        await biometricDeviceService.recordUnregisteredAdmsAttempt({ serialNumber: sn, networkAddress, requestPath }).catch(() => {});
+        await biometricDeviceService.recordUnregisteredAdmsAttempt({ tenantId: req.admsTenantId || null, serialNumber: sn, networkAddress, requestPath }).catch(() => {});
         return res.status(404).type('text/plain').send('ERROR: Device not registered');
       }
       if (result.disabled) return res.status(403).type('text/plain').send('ERROR: Device disabled');
@@ -243,13 +311,17 @@ router.post(['/cdata', '/cdata.aspx'], async (req, res) => {
     }
 
     if (table === 'OPERLOG') {
+      const targetDev = await biometricDeviceService.findActiveDeviceBySN(sn);
+      if (targetDev && !isBridgeAuthorizedForDevice(req, targetDev)) {
+        return res.status(403).type('text/plain').send('ERROR: Device belongs to another tenant or bridge');
+      }
       const device = await biometricDeviceService.handleAdmsOperLog(sn, bodyText, {
         networkAddress,
         requestPath,
         isQueuedReplay,
       });
       if (!device) {
-        await biometricDeviceService.recordUnregisteredAdmsAttempt({ serialNumber: sn, networkAddress, requestPath }).catch(() => {});
+        await biometricDeviceService.recordUnregisteredAdmsAttempt({ tenantId: req.admsTenantId || null, serialNumber: sn, networkAddress, requestPath }).catch(() => {});
         return res.status(404).type('text/plain').send('ERROR: Device not registered');
       }
       console.info(`[ADMS] SN=${cleanSn} table=OPERLOG processed=0 rejected=0 duplicates=0`);
@@ -283,8 +355,11 @@ router.get(['/getrequest', '/getrequest.aspx'], async (req, res) => {
       requestPath,
     });
     if (!device) {
-      await biometricDeviceService.recordUnregisteredAdmsAttempt({ serialNumber: sn, networkAddress, requestPath }).catch(() => {});
+      await biometricDeviceService.recordUnregisteredAdmsAttempt({ tenantId: req.admsTenantId || null, serialNumber: sn, networkAddress, requestPath }).catch(() => {});
       return res.status(404).type('text/plain').send('ERROR: Device not registered');
+    }
+    if (!isBridgeAuthorizedForDevice(req, device)) {
+      return res.status(403).type('text/plain').send('ERROR: Device belongs to another tenant or bridge');
     }
     if (!device.isActive || device.status === 'DISABLED' || device.status === 'REPLACED') {
       return res.status(403).type('text/plain').send('ERROR: Device disabled');
@@ -313,8 +388,11 @@ router.post(['/devicecmd', '/devicecmd.aspx'], async (req, res) => {
       requestPath,
     });
     if (!device) {
-      await biometricDeviceService.recordUnregisteredAdmsAttempt({ serialNumber: sn, networkAddress, requestPath }).catch(() => {});
+      await biometricDeviceService.recordUnregisteredAdmsAttempt({ tenantId: req.admsTenantId || null, serialNumber: sn, networkAddress, requestPath }).catch(() => {});
       return res.status(404).type('text/plain').send('ERROR: Device not registered');
+    }
+    if (!isBridgeAuthorizedForDevice(req, device)) {
+      return res.status(403).type('text/plain').send('ERROR: Device belongs to another tenant or bridge');
     }
     if (!device.isActive || device.status === 'DISABLED' || device.status === 'REPLACED') {
       return res.status(403).type('text/plain').send('ERROR: Device disabled');
@@ -322,6 +400,40 @@ router.post(['/devicecmd', '/devicecmd.aspx'], async (req, res) => {
     const rawBody = typeof req.body === 'string' ? req.body : '';
     await biometricDeviceService.handleAdmsDeviceCmdResponse(sn, rawBody);
     return res.status(200).type('text/plain').send('OK');
+  } catch (err) {
+    return res.status(500).type('text/plain').send('ERROR');
+  }
+});
+
+/**
+ * POST /iclock/registry & POST /iclock/push
+ * ADMS protocol compatibility endpoints for ZKTeco/eSSL terminals.
+ */
+router.post(['/registry', '/push'], async (req, res) => {
+  try {
+    const sn = req.query.SN || req.query.sn;
+    const networkAddress = extractDeviceNetworkAddress(req);
+    const requestPath = `${req.method} ${req.path}`;
+    const device = await biometricDeviceService.handleAdmsHeartbeat(sn, {
+      networkAddress,
+      requestPath,
+    });
+    if (!device) {
+      await biometricDeviceService.recordUnregisteredAdmsAttempt({
+        tenantId: req.admsTenantId || null,
+        serialNumber: sn,
+        networkAddress,
+        requestPath,
+      }).catch(() => {});
+      return res.status(404).type('text/plain').send('ERROR: Device not registered');
+    }
+    if (!isBridgeAuthorizedForDevice(req, device)) {
+      return res.status(403).type('text/plain').send('ERROR: Device belongs to another tenant or bridge');
+    }
+    if (!device.isActive || device.status === 'DISABLED' || device.status === 'REPLACED') {
+      return res.status(403).type('text/plain').send('ERROR: Device disabled');
+    }
+    return res.status(200).type('text/plain').send(`RegistryCode=${device.serialNumber}`);
   } catch (err) {
     return res.status(500).type('text/plain').send('ERROR');
   }

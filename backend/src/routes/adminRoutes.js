@@ -8,11 +8,27 @@ const websiteAdminRoutes = require('./websiteAdminRoutes');
 const employeeRoutes = require('./employeeRoutes');
 const smsRoutes = require('./smsRoutes');
 const employeeController = require('../controllers/employeeController');
+const onboardingController = require('../controllers/onboardingController');
+const tenantConfigController = require('../controllers/tenantConfigController');
 const { handleTrainerPhotoUpload } = require('../services/trainerPhotoService');
 
 // All admin routes require valid token and ADMIN role
 router.use(protect);
 router.use(authorize('ADMIN'));
+
+// SaaS Gym Onboarding Dashboard & Setup Wizard (/api/admin/onboarding/*)
+router.get('/onboarding', onboardingController.getOnboardingStatus);
+router.put('/onboarding/step/:stepKey', onboardingController.saveOnboardingStep);
+
+// Tenant White-Label Configuration (/api/admin/tenant-config/*)
+router.get('/tenant-config', tenantConfigController.getConfiguration);
+router.put('/tenant-config/branches/:branchId', tenantConfigController.updateBranchConfig);
+router.post(
+  '/tenant-config/assets/:assetType',
+  tenantConfigController.handleBrandAssetUpload,
+  tenantConfigController.uploadAsset
+);
+router.put('/tenant-config/:section', tenantConfigController.updateSection);
 
 // Finance Module Routes (/api/admin/finance/*)
 router.use('/finance', financeRoutes);

@@ -9,6 +9,7 @@ const {
 } = require('../utils/smsCatalog');
 const smsService = require('./smsService');
 const emailProviderService = require('./emailProviderService');
+const { getTenantId, getTenantFilter, assertBranchBelongsToTenant } = require('../utils/tenantContext');
 
 const escapeHtml = (str) =>
   String(str || '')
@@ -45,12 +46,15 @@ const validateSafeEmailHtml = (html) => {
   return raw;
 };
 
-const ensureEmailTemplatesSeeded = async () => {
-  const existing = await EmailTemplate.find({}).select('key').lean();
+const ensureEmailTemplatesSeeded = async (actorUser = null) => {
+  const tenantFilter = getTenantFilter(actorUser);
+  const tenantId = getTenantId(actorUser) || null;
+  const existing = await EmailTemplate.find(tenantFilter).select('key').lean();
   const existingKeys = new Set(existing.map((t) => t.key));
   const missing = ALL_SMS_NOTIFICATIONS.filter((item) => !existingKeys.has(item.key)).map((item) => {
     const defaults = getEmailTemplateDefaults(item);
     return {
+      tenantId,
       key: item.key,
       audience: item.audience,
       label: item.label,
@@ -65,9 +69,9 @@ const ensureEmailTemplatesSeeded = async () => {
   }
 };
 
-const listEmailTemplates = async () => {
-  await ensureEmailTemplatesSeeded();
-  return EmailTemplate.find({}).sort({ audience: 1, label: 1 }).lean();
+const listEmailTemplates = async (actorUser = null) => {
+  await ensureEmailTemplatesSeeded(actorUser);
+  return EmailTemplate.find(getTenantFilter(actorUser)).sort({ audience: 1, label: 1 }).lean();
 };
 
 const renderEmailString = (str, variables = {}) => {
@@ -147,8 +151,8 @@ const buildSamplePreviewVariables = () => ({
 });
 
 const updateEmailTemplate = async (key, payload = {}, adminUser = null) => {
-  await ensureEmailTemplatesSeeded();
-  const template = await EmailTemplate.findOne({ key });
+  await ensureEmailTemplatesSeeded(adminUser);
+  const template = await EmailTemplate.findOne({ ...getTenantFilter(adminUser), key });
   if (!template) {
     const err = new Error(`Email template "${key}" not found.`);
     err.statusCode = 404;
@@ -183,9 +187,9 @@ const updateEmailTemplate = async (key, payload = {}, adminUser = null) => {
   return template.toObject();
 };
 
-const previewEmailTemplate = async (key, payload = {}) => {
-  await ensureEmailTemplatesSeeded();
-  const template = await EmailTemplate.findOne({ key }).lean();
+const previewEmailTemplate = async (key, payload = {}, actorUser = null) => {
+  await ensureEmailTemplatesSeeded(actorUser);
+  const template = await EmailTemplate.findOne({ ...getTenantFilter(actorUser), key }).lean();
   if (!template) {
     const err = new Error(`Email template "${key}" not found.`);
     err.statusCode = 404;
@@ -219,12 +223,12 @@ const isEmailNotificationEnabled = (settings, notificationKey) => {
   return settings.emailStaffNotifications?.[notificationKey] === true;
 };
 
-const getOwnerEmailRecipient = async () => {
-  const { settings } = await smsService.getOrCreateSettings();
+const getOwnerEmailRecipient = async (actorUser = null) => {
+  const { settings } = await smsService.getOrCreateSettings(actorUser);
   let ownerEmail = settings.ownerEmail || '';
   let ownerName = settings.ownerName || 'Owner';
   if (!ownerEmail) {
-    const admin = await User.findOne({ role: 'ADMIN', status: 'ACTIVE' })
+    const admin = await User.findOne({ ...getTenantFilter(actorUser), role: 'ADMIN', status: 'ACTIVE' })
       .sort({ createdAt: 1 })
       .select('name email')
       .lean();
@@ -237,6 +241,7 @@ const getOwnerEmailRecipient = async () => {
 };
 
 const sendEmailNotification = async ({
+  tenantId = null,
   notificationKey,
   recipientEmail,
   recipientName = '',
@@ -252,7 +257,15 @@ const sendEmailNotification = async ({
   if (!meta) return { ok: false, skipped: true, reason: 'UNKNOWN_KEY' };
   if (meta.supported === false) return { ok: false, skipped: true, reason: 'UNSUPPORTED_NOTIFICATION' };
 
-  const { settings } = await smsService.getOrCreateSettings();
+  let resolvedTenantId = tenantId || null;
+  if (!resolvedTenantId && branchId && mongoose.Types.ObjectId.isValid(branchId)) {
+    const Branch = require('../models/Branch');
+    const br = await Branch.findById(branchId).select('tenantId').lean();
+    resolvedTenantId = br?.tenantId || null;
+  }
+  const tenantActor = resolvedTenantId ? { tenantId: resolvedTenantId } : null;
+
+  const { settings } = await smsService.getOrCreateSettings(tenantActor);
   if (settings.emailEnabled !== true) {
     return { ok: false, skipped: true, reason: 'GLOBAL_EMAIL_DISABLED' };
   }
@@ -260,8 +273,8 @@ const sendEmailNotification = async ({
     return { ok: false, skipped: true, reason: 'DISABLED' };
   }
 
-  await ensureEmailTemplatesSeeded();
-  const template = await EmailTemplate.findOne({ key: notificationKey }).lean();
+  await ensureEmailTemplatesSeeded(tenantActor);
+  const template = await EmailTemplate.findOne({ ...getTenantFilter(tenantActor), key: notificationKey }).lean();
   if (template && template.isActive === false) {
     return { ok: false, skipped: true, reason: 'TEMPLATE_INACTIVE' };
   }
@@ -275,6 +288,7 @@ const sendEmailNotification = async ({
   if (!emailProviderService.isValidEmail(normalizedEmail)) {
     try {
       const log = await EmailLog.create({
+        tenantId: resolvedTenantId,
         eventKey,
         notificationKey,
         audience: meta.audience,
@@ -312,6 +326,7 @@ const sendEmailNotification = async ({
   } catch (renderErr) {
     try {
       const log = await EmailLog.create({
+        tenantId: resolvedTenantId,
         eventKey,
         notificationKey,
         audience: meta.audience,
@@ -346,6 +361,7 @@ const sendEmailNotification = async ({
   let logDoc = null;
   try {
     logDoc = await EmailLog.create({
+      tenantId: resolvedTenantId,
       eventKey,
       notificationKey,
       audience: meta.audience,
@@ -400,12 +416,15 @@ const sendEmailNotification = async ({
   };
 };
 
-const listEmailLogs = async (query = {}) => {
-  const filter = {};
+const listEmailLogs = async (query = {}, actorUser = null) => {
+  const filter = { ...getTenantFilter(actorUser) };
   if (query.audience && query.audience !== 'ALL') filter.audience = query.audience;
   if (query.notificationKey && query.notificationKey !== 'ALL') filter.notificationKey = query.notificationKey;
   if (query.status && query.status !== 'ALL') filter.status = query.status;
   if (query.branchId && query.branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(query.branchId)) {
+    if (getTenantId(actorUser)) {
+      await assertBranchBelongsToTenant(query.branchId, actorUser);
+    }
     filter.branchId = query.branchId;
   }
   if (query.recipientType && query.recipientType !== 'ALL') {
@@ -450,9 +469,9 @@ const listEmailLogs = async (query = {}) => {
   };
 };
 
-const getEmailLogById = async (id) => {
+const getEmailLogById = async (id, actorUser = null) => {
   if (!mongoose.Types.ObjectId.isValid(id)) return null;
-  return EmailLog.findById(id).populate('branchId', 'name city').lean();
+  return EmailLog.findOne({ _id: id, ...getTenantFilter(actorUser) }).populate('branchId', 'name city').lean();
 };
 
 module.exports = {

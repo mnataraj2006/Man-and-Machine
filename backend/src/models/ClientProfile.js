@@ -14,6 +14,12 @@ const clientProfileSchema = new mongoose.Schema(
       ref: 'User',
       default: null,
     },
+    tenantId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Tenant',
+      default: null,
+      index: true,
+    },
     branchId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Branch',
@@ -92,9 +98,10 @@ clientProfileSchema.index(
   { unique: true, partialFilterExpression: { userId: { $type: 'objectId' } } }
 );
 clientProfileSchema.index(
-  { clientId: 1 },
+  { tenantId: 1, clientId: 1 },
   { unique: true, partialFilterExpression: { clientId: { $type: 'string' } } }
 );
+clientProfileSchema.index({ tenantId: 1, branchId: 1, createdAt: -1 });
 clientProfileSchema.index({ branchId: 1, trainerId: 1, createdAt: -1 });
 clientProfileSchema.index({ trainerId: 1 });
 

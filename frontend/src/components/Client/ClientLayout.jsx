@@ -19,6 +19,7 @@ import {
   Fingerprint,
 } from 'lucide-react';
 import authService from '../../services/auth.js';
+import { getTenantBrand } from '../../config/branding.js';
 import clientService from '../../services/clientService.js';
 import DashboardMobileDrawer from '../UI/DashboardMobileDrawer.jsx';
 
@@ -122,10 +123,11 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
     }
   };
 
+  const tenantBrand = getTenantBrand(user);
   const branchCity =
     user?.branch?.city ||
     (user?.branchId?.city ? user.branchId.city : null) ||
-    'Kovilpatti';
+    tenantBrand.branchLabel;
 
   return (
     <div data-theme={resolvedTheme} className="mm-dashboard-theme min-h-screen bg-[#090909] text-[#F5F5F5] flex selection:bg-[#EB3E2E] selection:text-white">
@@ -137,19 +139,19 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
         <div className="flex flex-col">
           <div className="p-5 xl:p-6 border-b border-[#252525] flex items-center justify-between">
             <a
-              href="/"
+              href="/client/dashboard"
               onClick={(e) => {
                 e.preventDefault();
-                handleNav('/');
+                handleNav('/client/dashboard');
               }}
               className="flex items-center gap-3 group"
             >
-              <div className="w-9 h-9 rounded-lg bg-white p-1.5 flex items-center justify-center shrink-0 border border-[#303030]">
-                <img src="/logo.jpg" alt="Man & Machine Logo" className="w-full h-full object-contain" />
+              <div className="w-9 h-9 rounded-lg bg-[#EB3E2E]/15 border border-[#EB3E2E]/40 flex items-center justify-center shrink-0 text-[#EB3E2E]">
+                <Dumbbell className="w-5 h-5" />
               </div>
               <div className="flex flex-col">
                 <span className="font-display font-bold text-base xl:text-lg text-[#F5F5F5] uppercase tracking-tight group-hover:text-[#EB3E2E] transition-colors leading-tight">
-                  MAN &amp; MACHINE
+                  {tenantBrand.appName}
                 </span>
                 <span className="text-[9px] uppercase tracking-widest text-[#EB3E2E] font-semibold">
                   ATHLETE PORTAL
@@ -241,12 +243,12 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
 
             {/* Mobile Logo (< 1024px) */}
             <div className="lg:hidden flex items-center gap-2 sm:gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-white p-1 flex items-center justify-center shrink-0 border border-[#303030]">
-                <img src="/logo.jpg" alt="Man & Machine Logo" className="w-full h-full object-contain" />
+              <div className="w-8 h-8 rounded-lg bg-[#EB3E2E]/15 border border-[#EB3E2E]/40 flex items-center justify-center shrink-0 text-[#EB3E2E]">
+                <Dumbbell className="w-4 h-4" />
               </div>
               <div className="flex flex-col min-w-0">
                 <span className="font-display font-bold text-sm text-[#F5F5F5] uppercase tracking-tight truncate leading-tight">
-                  MAN &amp; MACHINE
+                  {tenantBrand.appName}
                 </span>
                 <span className="text-[8px] uppercase tracking-widest text-[#F03B2E] font-semibold truncate">
                   ATHLETE PORTAL

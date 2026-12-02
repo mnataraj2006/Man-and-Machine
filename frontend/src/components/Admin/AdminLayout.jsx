@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import authService from '../../services/auth.js';
 import adminService from '../../services/adminService.js';
+import { getTenantBrand } from '../../config/branding.js';
 import DashboardMobileDrawer from '../UI/DashboardMobileDrawer.jsx';
 import { AttendanceNotificationProvider } from '../../context/AttendanceNotificationContext.jsx';
 import NotificationBell from './NotificationBell.jsx';
@@ -75,6 +76,7 @@ export default function AdminLayout({ children, currentPath, onNavigate, onLogou
 
   const navItems = [
     { label: 'Dashboard', path: '/admin/dashboard', icon: LayoutDashboard },
+    { label: 'Setup & Onboarding', path: '/admin/onboarding', icon: SlidersHorizontal },
     { label: 'Branches', path: '/admin/branches', icon: Building2 },
     { label: 'Clients', path: '/admin/clients', icon: Users },
     { label: 'Trainers', path: '/admin/trainers', icon: Dumbbell },
@@ -96,6 +98,9 @@ export default function AdminLayout({ children, currentPath, onNavigate, onLogou
     { label: 'Website Content', path: '/admin/website/content', icon: Globe },
     { label: 'WhatsApp', path: '/admin/settings/whatsapp', icon: MessageCircle },
     { label: 'Communication Settings', path: '/admin/settings/sms', icon: MessageSquare },
+    { label: 'Gym Configuration', path: '/admin/settings/tenant', icon: SlidersHorizontal },
+    { label: 'Subscription & Billing', path: '/admin/settings/billing', icon: CreditCard },
+    { label: 'Platform Support', path: '/admin/support', icon: MessageSquare },
     { label: 'Value Configuration', path: '/admin/settings/value-configuration', icon: SlidersHorizontal },
     { label: 'Settings', path: '/admin/settings', icon: Settings },
   ];
@@ -176,12 +181,12 @@ export default function AdminLayout({ children, currentPath, onNavigate, onLogou
         <aside className="hidden lg:flex flex-col w-64 bg-[#111111] border-r border-[#303030] shrink-0 sticky top-0 h-screen z-30">
           {/* Logo & Header */}
           <div className="p-5 border-b border-[#252525] flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-white p-1.5 flex items-center justify-center shrink-0 border border-[#303030]">
-              <img src="/logo.jpg" alt="Man & Machine" className="w-full h-full object-contain" />
+            <div className="w-9 h-9 rounded-lg bg-[#EB3E2E]/15 border border-[#EB3E2E]/40 flex items-center justify-center shrink-0 text-[#EB3E2E]">
+              <Dumbbell className="w-5 h-5" />
             </div>
             <div className="flex flex-col overflow-hidden">
               <span className="font-display font-bold text-base text-[#F5F5F5] uppercase tracking-tight truncate">
-                MAN &amp; MACHINE
+                {getTenantBrand(user).appName}
               </span>
               <span className="text-[10px] font-semibold text-[#EB3E2E] uppercase tracking-widest">
                 ADMIN PORTAL

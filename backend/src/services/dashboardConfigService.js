@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const DashboardConfiguration = require('../models/DashboardConfiguration');
 const Branch = require('../models/Branch');
 const dashboardCache = require('../utils/dashboardCache');
+const { getTenantId, assertSameTenant } = require('../utils/tenantContext');
 
 const { DEFAULT_DASHBOARD_VALUES, DEFAULT_REMINDER_LISTS } = DashboardConfiguration;
 
@@ -50,6 +51,12 @@ async function resolveAuthorizedBranchScope(reqUser, requestedBranchId = null) {
     throw createHttpError('Forbidden: Only authorized administrators can access Value Configuration.', 403);
   }
 
+  const tenantIdStr = getTenantId(reqUser);
+  const tenantObjectId = tenantIdStr && mongoose.Types.ObjectId.isValid(tenantIdStr)
+    ? new mongoose.Types.ObjectId(tenantIdStr)
+    : null;
+  const scopePrefix = tenantIdStr ? `${tenantIdStr}:` : '';
+
   const adminBranchRaw = reqUser.branchId?._id || reqUser.branchId || null;
   const adminBranchStr = adminBranchRaw ? String(adminBranchRaw) : null;
 
@@ -68,8 +75,9 @@ async function resolveAuthorizedBranchScope(reqUser, requestedBranchId = null) {
       );
     }
     return {
+      tenantId: tenantObjectId,
       branchId: new mongoose.Types.ObjectId(adminBranchStr),
-      scopeKey: adminBranchStr,
+      scopeKey: `${scopePrefix}${adminBranchStr}`,
       isBranchRestricted: true,
     };
   }
@@ -77,8 +85,9 @@ async function resolveAuthorizedBranchScope(reqUser, requestedBranchId = null) {
   // HQ / multi-branch admin
   if (!hasExplicitRequest) {
     return {
+      tenantId: tenantObjectId,
       branchId: null,
-      scopeKey: 'GLOBAL',
+      scopeKey: `${scopePrefix}GLOBAL`,
       isBranchRestricted: false,
     };
   }
@@ -87,15 +96,19 @@ async function resolveAuthorizedBranchScope(reqUser, requestedBranchId = null) {
     throw createHttpError('Invalid branchId parameter.', 400);
   }
 
-  const branchExists = await Branch.exists({ _id: requestedBranchId });
-  if (!branchExists) {
+  const branchDoc = await Branch.findById(requestedBranchId).select('tenantId').lean();
+  if (!branchDoc) {
     throw createHttpError('Branch not found.', 404);
+  }
+  if (tenantIdStr) {
+    assertSameTenant(tenantIdStr, branchDoc.tenantId, 'Branch');
   }
 
   const branchStr = String(requestedBranchId);
   return {
+    tenantId: tenantObjectId,
     branchId: new mongoose.Types.ObjectId(branchStr),
-    scopeKey: branchStr,
+    scopeKey: `${scopePrefix}${branchStr}`,
     isBranchRestricted: false,
   };
 }
@@ -261,7 +274,7 @@ function serializeConfig(doc) {
 }
 
 async function getOrCreateConfiguration({ reqUser, requestedBranchId = null }) {
-  const { branchId, scopeKey, isBranchRestricted } = await resolveAuthorizedBranchScope(
+  const { tenantId, branchId, scopeKey, isBranchRestricted } = await resolveAuthorizedBranchScope(
     reqUser,
     requestedBranchId
   );
@@ -278,6 +291,7 @@ async function getOrCreateConfiguration({ reqUser, requestedBranchId = null }) {
       { scopeKey },
       {
         $setOnInsert: {
+          tenantId,
           branchId,
           scopeKey,
           dashboardValues: { ...DEFAULT_DASHBOARD_VALUES },
@@ -303,7 +317,7 @@ async function getOrCreateConfiguration({ reqUser, requestedBranchId = null }) {
 }
 
 async function updateConfiguration({ reqUser, requestedBranchId = null, payload }) {
-  const { branchId, scopeKey, isBranchRestricted } = await resolveAuthorizedBranchScope(
+  const { tenantId, branchId, scopeKey, isBranchRestricted } = await resolveAuthorizedBranchScope(
     reqUser,
     requestedBranchId
   );
@@ -325,6 +339,7 @@ async function updateConfiguration({ reqUser, requestedBranchId = null, payload 
     { scopeKey },
     {
       $set: {
+        tenantId,
         branchId,
         scopeKey,
         dashboardValues,
@@ -349,7 +364,7 @@ async function updateConfiguration({ reqUser, requestedBranchId = null, payload 
 }
 
 async function resetConfiguration({ reqUser, requestedBranchId = null }) {
-  const { branchId, scopeKey, isBranchRestricted } = await resolveAuthorizedBranchScope(
+  const { tenantId, branchId, scopeKey, isBranchRestricted } = await resolveAuthorizedBranchScope(
     reqUser,
     requestedBranchId
   );
@@ -365,6 +380,7 @@ async function resetConfiguration({ reqUser, requestedBranchId = null }) {
     { scopeKey },
     {
       $set: {
+        tenantId,
         branchId,
         scopeKey,
         dashboardValues: { ...DEFAULT_DASHBOARD_VALUES },

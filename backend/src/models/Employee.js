@@ -35,11 +35,16 @@ const statusHistorySchema = new mongoose.Schema(
 
 const employeeSchema = new mongoose.Schema(
   {
+    tenantId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Tenant',
+      default: null,
+      index: true,
+    },
     // Company Employee ID (e.g. EMP001) — separate from MongoDB _id and physical Biometric User ID
     employeeId: {
       type: String,
       required: [true, 'Employee ID is required'],
-      unique: true,
       trim: true,
       uppercase: true,
       index: true,
@@ -201,6 +206,8 @@ const employeeSchema = new mongoose.Schema(
 );
 
 // Compound indexes for filtering and device-scoped active biometric uniqueness
+employeeSchema.index({ tenantId: 1, employeeId: 1 }, { unique: true });
+employeeSchema.index({ tenantId: 1, branchId: 1, employmentStatus: 1, department: 1 });
 employeeSchema.index({ branchId: 1, employmentStatus: 1, department: 1 });
 employeeSchema.index(
   { assignedDeviceId: 1, biometricUserId: 1 },

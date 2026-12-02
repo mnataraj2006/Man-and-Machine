@@ -17,6 +17,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import authService from '../../services/auth.js';
+import { getTenantBrand } from '../../config/branding.js';
 import trainerService from '../../services/trainerService.js';
 import DashboardMobileDrawer from '../UI/DashboardMobileDrawer.jsx';
 import TrainerAvatar from '../UI/TrainerAvatar.jsx';
@@ -105,12 +106,12 @@ export default function TrainerLayout({ children, currentPath, onNavigate, onLog
       <aside className="hidden lg:flex flex-col w-64 lg:w-72 bg-[#111111] border-r border-[#303030] shrink-0 sticky top-0 h-screen z-30 select-none">
         {/* Brand Header */}
         <div className="p-5 border-b border-[#252525] flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-white p-1.5 flex items-center justify-center shrink-0 border border-[#303030]">
-            <img src="/logo.jpg" alt="Man & Machine" className="w-full h-full object-contain" />
+          <div className="w-9 h-9 rounded-lg bg-[#EB3E2E]/15 border border-[#EB3E2E]/40 flex items-center justify-center shrink-0 text-[#EB3E2E]">
+            <Dumbbell className="w-5 h-5" />
           </div>
           <div className="flex flex-col min-w-0">
             <span className="font-display text-base font-bold tracking-tight text-[#F5F5F5] uppercase truncate">
-              MAN &amp; MACHINE
+              {getTenantBrand(user).appName}
             </span>
             <span className="text-[10px] font-semibold uppercase tracking-widest text-[#EB3E2E] flex items-center gap-1">
               <ShieldCheck className="w-3 h-3 text-[#EB3E2E]" />
@@ -192,12 +193,12 @@ export default function TrainerLayout({ children, currentPath, onNavigate, onLog
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
-          <div className="w-8 h-8 rounded-lg bg-white p-1 flex items-center justify-center shrink-0 border border-[#303030]">
-            <img src="/logo.jpg" alt="Man & Machine" className="w-full h-full object-contain" />
+          <div className="w-8 h-8 rounded-lg bg-[#EB3E2E]/15 border border-[#EB3E2E]/40 flex items-center justify-center shrink-0 text-[#EB3E2E]">
+            <Dumbbell className="w-4 h-4" />
           </div>
           <div className="flex flex-col min-w-0">
             <span className="font-display text-sm font-bold uppercase text-[#F5F5F5] tracking-tight leading-tight truncate">
-              MAN &amp; MACHINE
+              {getTenantBrand(user).appName}
             </span>
             <span className="text-[9px] font-semibold tracking-widest text-[#F03B2E] uppercase truncate">
               TRAINER PORTAL

@@ -1,3 +1,4 @@
+const tenantPlugin = require('./plugins/tenantPlugin');
 const mongoose = require('mongoose');
 
 const workoutPlanSchema = new mongoose.Schema(
@@ -145,6 +146,8 @@ const workoutPlanSchema = new mongoose.Schema(
 
 workoutPlanSchema.index({ assignedTo: 1, isActive: 1 });
 workoutPlanSchema.index({ trainerId: 1, status: 1 });
+
+workoutPlanSchema.plugin(tenantPlugin, { compoundDateIndex: true });
 
 const WorkoutPlan = mongoose.model('WorkoutPlan', workoutPlanSchema);
 

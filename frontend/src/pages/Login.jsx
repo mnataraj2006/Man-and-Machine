@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Eye, EyeOff, ArrowLeft, ArrowRight, Lock, Mail, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Eye, EyeOff, ArrowRight, Lock, Mail, AlertCircle, CheckCircle2, Dumbbell } from 'lucide-react';
 import authService from '../services/auth.js';
+import { DEFAULT_SAAS_BRAND } from '../config/branding.js';
 
 export default function Login({ onNavigate, onOpenRegister }) {
   const [email, setEmail] = useState('');
@@ -10,6 +11,14 @@ export default function Login({ onNavigate, onOpenRegister }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [serverNotice, setServerNotice] = useState(null);
   const [statusBanner, setStatusBanner] = useState(null);
+  const [tenantBrand, setTenantBrand] = useState(null);
+
+  const resolvedTenantSlug = (() => {
+    const querySlug = new URLSearchParams(window.location.search).get('tenantSlug');
+    if (querySlug && querySlug.trim()) return querySlug.trim().toLowerCase();
+    const pathMatch = window.location.pathname.match(/^\/login\/([a-z0-9-]+)\/?$/i);
+    return pathMatch ? pathMatch[1].toLowerCase() : '';
+  })();
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -20,7 +29,12 @@ export default function Login({ onNavigate, onOpenRegister }) {
     }
   }, []);
 
-  const heroImageSrc = '/images/hero/Man & Machine_ Train Hard, Stay Strong.png';
+  useEffect(() => {
+    if (!resolvedTenantSlug) return;
+    authService.getTenantBySlug(resolvedTenantSlug).then((t) => {
+      if (t) setTenantBrand(t);
+    });
+  }, [resolvedTenantSlug]);
 
   const validate = () => {
     const errs = {};
@@ -52,7 +66,11 @@ export default function Login({ onNavigate, onOpenRegister }) {
     setIsSubmitting(true);
 
     try {
-      const result = await authService.login({ email: email.trim(), password });
+      const result = await authService.login({
+        email: email.trim(),
+        password,
+        ...(resolvedTenantSlug ? { tenantSlug: resolvedTenantSlug } : {}),
+      });
       let targetRoute = authService.getDashboardRoute(result.user?.role);
       const pendingPlanId = sessionStorage.getItem('mm_selected_plan_id');
       if (result.user?.role === 'CLIENT' && pendingPlanId) {
@@ -98,35 +116,22 @@ export default function Login({ onNavigate, onOpenRegister }) {
     <div className="min-h-screen bg-[#090909] text-[#F5F5F5] flex flex-col justify-between selection:bg-[#EB3E2E] selection:text-white">
       {/* ── MOBILE COMPACT AUTH HEADER (< 1024px) ── */}
       <header className="lg:hidden h-14 sm:h-16 px-4 sm:px-6 bg-[#090909]/95 backdrop-blur-md border-b border-[#303030] flex items-center justify-between sticky top-0 z-30">
-        <a 
-          href="/" 
-          onClick={handleBackToWebsite}
-          className="flex items-center gap-2 group min-w-0"
-        >
-          <div className="w-8 h-8 rounded-lg bg-white p-1 flex items-center justify-center shrink-0 border border-[#303030]">
-            <img src="/logo.jpg" alt="Man & Machine Logo" className="w-full h-full object-contain" />
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="w-8 h-8 rounded-lg bg-[#EB3E2E]/15 border border-[#EB3E2E]/40 flex items-center justify-center shrink-0 text-[#EB3E2E]">
+            <Dumbbell className="w-4 h-4" />
           </div>
           <div className="flex flex-col min-w-0">
             <span 
-              className="font-bold text-[13px] text-[#F5F5F5] uppercase tracking-tight truncate leading-tight group-hover:text-[#EB3E2E] transition-colors"
+              className="font-bold text-[13px] text-[#F5F5F5] uppercase tracking-tight truncate leading-tight"
               style={{ fontFamily: "'Oswald', sans-serif" }}
             >
-              MAN &amp; MACHINE
+              {DEFAULT_SAAS_BRAND.appName}
             </span>
             <span className="text-[8px] uppercase tracking-widest text-[#B8B8B8] truncate">
-              FITNESS CENTRE
+              {DEFAULT_SAAS_BRAND.subtitle}
             </span>
           </div>
-        </a>
-
-        <a
-          href="/"
-          onClick={handleBackToWebsite}
-          className="inline-flex items-center gap-1.5 text-xs text-[#B8B8B8] hover:text-[#EB3E2E] font-semibold transition-colors py-1.5 px-2.5 rounded-lg border border-[#303030] hover:border-[#EB3E2E]/60"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>BACK</span>
-        </a>
+        </div>
       </header>
 
       {/* ── MAIN CONTENT (Split-screen on desktop, single-col on mobile) ── */}
@@ -136,32 +141,27 @@ export default function Login({ onNavigate, onOpenRegister }) {
             LEFT: BRAND & VISUAL SIDE (~45% on desktop)
         ════════════════════════════════════════════════ */}
         <section className="relative w-full lg:w-[45%] bg-[#090909] border-b lg:border-b-0 lg:border-r border-[#303030] p-6 sm:p-10 lg:p-14 xl:p-16 flex flex-col justify-between overflow-hidden">
-          {/* Subtle gym visual atmospheric overlay */}
+          {/* Subtle atmospheric gradient overlay */}
           <div className="absolute inset-0 pointer-events-none overflow-hidden">
-            <img
-              src={heroImageSrc}
-              alt="Man & Machine High Performance Training"
-              className="w-full h-full object-cover object-center opacity-20 filter grayscale contrast-125 scale-105"
-            />
-            {/* Vignette gradients to preserve pure brand darkness */}
+            <div className="absolute -top-24 -left-24 w-96 h-96 rounded-full bg-[#EB3E2E]/10 blur-3xl" />
+            <div className="absolute bottom-0 right-0 w-80 h-80 rounded-full bg-[#EB3E2E]/5 blur-3xl" />
             <div className="absolute inset-0 bg-gradient-to-t from-[#090909] via-[#090909]/85 to-[#090909]/90" />
-            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-[#090909]/60 to-[#090909]" />
           </div>
 
           {/* Desktop Top Brand Emblem */}
           <div className="relative z-10 hidden lg:flex items-center gap-3 animate-fadeInUp">
-            <div className="w-11 h-11 rounded-xl bg-white p-1.5 flex items-center justify-center shrink-0 border border-[#303030] shadow-[0_0_15px_rgba(235,62,46,0.20)]">
-              <img src="/logo.jpg" alt="Man & Machine Logo" className="w-full h-full object-contain" />
+            <div className="w-11 h-11 rounded-xl bg-[#EB3E2E]/15 border border-[#EB3E2E]/40 flex items-center justify-center shrink-0 text-[#EB3E2E] shadow-[0_0_15px_rgba(235,62,46,0.20)]">
+              <Dumbbell className="w-6 h-6" />
             </div>
             <div className="flex flex-col">
               <span 
                 className="font-bold text-lg text-[#F5F5F5] uppercase tracking-tight leading-tight"
                 style={{ fontFamily: "'Oswald', sans-serif" }}
               >
-                MAN &amp; MACHINE
+                {DEFAULT_SAAS_BRAND.appName}
               </span>
               <span className="text-[10px] uppercase tracking-widest text-[#EB3E2E] font-semibold">
-                FITNESS CENTRE
+                {DEFAULT_SAAS_BRAND.subtitle}
               </span>
             </div>
           </div>
@@ -172,7 +172,7 @@ export default function Login({ onNavigate, onOpenRegister }) {
               className="inline-flex items-center px-3 py-1 rounded-full bg-[#111111] border border-[#303030] text-[9.5px] sm:text-[10.5px] uppercase font-bold tracking-widest text-[#EB3E2E] w-fit animate-fadeInUp"
               style={{ fontFamily: "'Oswald', sans-serif" }}
             >
-              THREE CITIES • ONE FITNESS CULTURE
+              MULTI-BRANCH GYM WORKSPACE
             </div>
 
             <h1 

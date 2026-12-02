@@ -1,3 +1,4 @@
+const tenantPlugin = require('./plugins/tenantPlugin');
 const mongoose = require('mongoose');
 
 const emailTemplateSchema = new mongoose.Schema(
@@ -5,7 +6,6 @@ const emailTemplateSchema = new mongoose.Schema(
     key: {
       type: String,
       required: true,
-      unique: true,
       trim: true,
       index: true,
     },
@@ -51,6 +51,9 @@ const emailTemplateSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+emailTemplateSchema.plugin(tenantPlugin, { compoundDateIndex: true });
+emailTemplateSchema.index({ tenantId: 1, key: 1 }, { unique: true });
 
 const EmailTemplate = mongoose.model('EmailTemplate', emailTemplateSchema);
 

@@ -1,3 +1,4 @@
+const tenantPlugin = require('./plugins/tenantPlugin');
 const mongoose = require('mongoose');
 
 const emailLogSchema = new mongoose.Schema(
@@ -118,6 +119,8 @@ emailLogSchema.index(
   { unique: true, partialFilterExpression: { eventKey: { $type: 'string' } } }
 );
 emailLogSchema.index({ createdAt: -1 });
+
+emailLogSchema.plugin(tenantPlugin, { compoundDateIndex: true });
 
 const EmailLog = mongoose.model('EmailLog', emailLogSchema);
 

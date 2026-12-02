@@ -1,0 +1,112 @@
+const mongoose = require('mongoose');
+
+const planChangeEntrySchema = new mongoose.Schema(
+  {
+    fromPlanId: { type: mongoose.Schema.Types.ObjectId, ref: 'SaasPlan', default: null },
+    toPlanId: { type: mongoose.Schema.Types.ObjectId, ref: 'SaasPlan', required: true },
+    action: {
+      type: String,
+      enum: ['INITIAL', 'UPGRADE', 'DOWNGRADE', 'SCHEDULED_DOWNGRADE', 'ADMIN_ASSIGN', 'CUSTOM_ASSIGN'],
+      required: true,
+    },
+    reason: { type: String, trim: true, default: '' },
+    actorUserId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    effectiveAt: { type: Date, default: Date.now },
+    timestamp: { type: Date, default: Date.now },
+  },
+  { _id: false }
+);
+
+const subscriptionAuditSchema = new mongoose.Schema(
+  {
+    action: { type: String, required: true, trim: true },
+    previousStatus: { type: String, default: '' },
+    newStatus: { type: String, default: '' },
+    reason: { type: String, trim: true, default: '' },
+    actorUserId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    timestamp: { type: Date, default: Date.now },
+  },
+  { _id: false }
+);
+
+const saasSubscriptionSchema = new mongoose.Schema(
+  {
+    subscriptionNumber: {
+      type: String,
+      required: true,
+      unique: true,
+      trim: true,
+    },
+    tenantId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Tenant',
+      required: true,
+    },
+    planId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'SaasPlan',
+      required: true,
+      index: true,
+    },
+    scheduledPlanId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'SaasPlan',
+      default: null,
+    },
+    scheduledBillingInterval: {
+      type: String,
+      enum: ['MONTHLY', 'QUARTERLY', 'ANNUAL', null],
+      default: null,
+    },
+    status: {
+      type: String,
+      enum: ['TRIALING', 'ACTIVE', 'PAST_DUE', 'GRACE_PERIOD', 'SUSPENDED', 'CANCELLED', 'EXPIRED'],
+      default: 'TRIALING',
+      index: true,
+    },
+    billingInterval: {
+      type: String,
+      enum: ['MONTHLY', 'QUARTERLY', 'ANNUAL'],
+      default: 'MONTHLY',
+    },
+    startDate: { type: Date, default: Date.now },
+    trialStartDate: { type: Date, default: null },
+    trialEndDate: { type: Date, default: null },
+    currentPeriodStart: { type: Date, default: Date.now },
+    currentPeriodEnd: { type: Date, default: null },
+    nextBillingDate: { type: Date, default: null },
+    gracePeriodEnd: { type: Date, default: null },
+    cancelledAt: { type: Date, default: null },
+    cancelAtPeriodEnd: { type: Boolean, default: false },
+    cancellationReason: { type: String, trim: true, default: '' },
+    autoRenew: { type: Boolean, default: false },
+    discountPercent: { type: Number, default: 0, min: 0, max: 100 },
+    customPriceOverride: { type: Number, default: null, min: 0 },
+    isLegacyArrangement: { type: Boolean, default: false },
+    internalNotes: { type: String, trim: true, default: '' },
+    lastRenewalAttemptAt: { type: Date, default: null },
+    renewalRetryCount: { type: Number, default: 0, min: 0 },
+    planChangeHistory: { type: [planChangeEntrySchema], default: [] },
+    auditLogs: { type: [subscriptionAuditSchema], default: [] },
+  },
+  { timestamps: true }
+);
+
+// Only one active/in-flight subscription per tenant
+saasSubscriptionSchema.index(
+  { tenantId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      status: { $in: ['TRIALING', 'ACTIVE', 'PAST_DUE', 'GRACE_PERIOD', 'SUSPENDED'] },
+    },
+  }
+);
+saasSubscriptionSchema.index({ tenantId: 1, createdAt: -1 });
+saasSubscriptionSchema.index({ status: 1, nextBillingDate: 1 });
+saasSubscriptionSchema.index({ status: 1, trialEndDate: 1 });
+saasSubscriptionSchema.index({ status: 1, gracePeriodEnd: 1 });
+
+const SaasSubscription = mongoose.model('SaasSubscription', saasSubscriptionSchema);
+
+module.exports = SaasSubscription;

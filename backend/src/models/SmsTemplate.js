@@ -1,3 +1,4 @@
+const tenantPlugin = require('./plugins/tenantPlugin');
 const mongoose = require('mongoose');
 
 const smsTemplateSchema = new mongoose.Schema(
@@ -5,7 +6,6 @@ const smsTemplateSchema = new mongoose.Schema(
     key: {
       type: String,
       required: true,
-      unique: true,
       trim: true,
       index: true,
     },
@@ -56,6 +56,9 @@ const smsTemplateSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+smsTemplateSchema.plugin(tenantPlugin, { compoundDateIndex: true });
+smsTemplateSchema.index({ tenantId: 1, key: 1 }, { unique: true });
 
 const SmsTemplate = mongoose.model('SmsTemplate', smsTemplateSchema);
 

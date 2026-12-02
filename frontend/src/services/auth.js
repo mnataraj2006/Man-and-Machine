@@ -5,6 +5,8 @@
  * Communicates directly with the Express + MongoDB backend.
  */
 
+import { clearRequestCache } from '../utils/requestCache.js';
+
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 const TOKEN_KEY = 'mm_auth_token';
@@ -16,14 +18,14 @@ export const authService = {
    * @param {Object} credentials - { email, password }
    * @returns {Promise<Object>} API response { success, token, user }
    */
-  login: async ({ email, password }) => {
+  login: async ({ email, password, tenantSlug = '' }) => {
     try {
       const response = await fetch(`${BASE_URL}/auth/login`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, ...(tenantSlug ? { tenantSlug } : {}) }),
       });
 
       const data = await response.json().catch(() => ({}));
@@ -33,6 +35,7 @@ export const authService = {
       }
 
       if (data.token && data.user) {
+        clearRequestCache();
         localStorage.setItem(TOKEN_KEY, data.token);
         localStorage.setItem(USER_KEY, JSON.stringify(data.user));
         window.dispatchEvent(new CustomEvent('mm-auth-changed', { detail: { user: data.user } }));
@@ -68,6 +71,7 @@ export const authService = {
       }
 
       if (data.token && data.user) {
+        clearRequestCache();
         localStorage.setItem(TOKEN_KEY, data.token);
         localStorage.setItem(USER_KEY, JSON.stringify(data.user));
         window.dispatchEvent(new CustomEvent('mm-auth-changed', { detail: { user: data.user } }));
@@ -87,6 +91,34 @@ export const authService = {
    */
   signup: async (formData) => {
     return authService.register(formData);
+  },
+
+  registerGym: async (formData) => {
+    const response = await fetch(`${BASE_URL}/auth/register-gym`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(formData),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.message || 'Gym registration failed.');
+    }
+    if (data.token && data.user) {
+      clearRequestCache();
+      localStorage.setItem(TOKEN_KEY, data.token);
+      localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+      window.dispatchEvent(new CustomEvent('mm-auth-changed', { detail: { user: data.user } }));
+    }
+    return data;
+  },
+
+  getTenantBySlug: async (slug) => {
+    const clean = typeof slug === 'string' ? slug.trim().toLowerCase() : '';
+    if (!clean) return null;
+    const response = await fetch(`${BASE_URL}/auth/tenant/${encodeURIComponent(clean)}`);
+    if (!response.ok) return null;
+    const data = await response.json().catch(() => ({}));
+    return data.tenant || null;
   },
 
   /**
@@ -223,8 +255,17 @@ export const authService = {
   /**
    * Determine the appropriate dashboard route for a user role.
    */
+  isPlatformRole: (role) =>
+    ['PLATFORM_OWNER', 'PLATFORM_ADMIN', 'PLATFORM_SUPPORT', 'PLATFORM_FINANCE', 'PLATFORM_TECHNICAL_SUPPORT'].includes(role),
+
   getDashboardRoute: (role) => {
     switch (role) {
+      case 'PLATFORM_OWNER':
+      case 'PLATFORM_ADMIN':
+      case 'PLATFORM_SUPPORT':
+      case 'PLATFORM_FINANCE':
+      case 'PLATFORM_TECHNICAL_SUPPORT':
+        return '/platform/dashboard';
       case 'ADMIN':
         return '/admin/dashboard';
       case 'TRAINER':
@@ -249,8 +290,12 @@ export const authService = {
     try {
       await fetch(`${BASE_URL}/auth/logout`, { method: 'POST' }).catch(() => {});
     } catch {}
+    clearRequestCache();
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
+    try {
+      sessionStorage.removeItem('mm_selected_branch_id');
+    } catch {}
     window.dispatchEvent(new CustomEvent('mm-auth-changed', { detail: { user: null } }));
   },
 };

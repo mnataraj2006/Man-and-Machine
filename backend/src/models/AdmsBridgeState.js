@@ -2,10 +2,15 @@ const mongoose = require('mongoose');
 
 const admsBridgeStateSchema = new mongoose.Schema(
   {
+    tenantId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Tenant',
+      default: null,
+      index: true,
+    },
     bridgeId: {
       type: String,
       required: true,
-      unique: true,
       trim: true,
       default: 'default',
     },
@@ -60,6 +65,8 @@ const admsBridgeStateSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+admsBridgeStateSchema.index({ tenantId: 1, bridgeId: 1 }, { unique: true });
 
 const AdmsBridgeState = mongoose.model('AdmsBridgeState', admsBridgeStateSchema);
 

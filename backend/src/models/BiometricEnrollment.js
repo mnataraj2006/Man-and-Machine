@@ -1,3 +1,4 @@
+const tenantPlugin = require('./plugins/tenantPlugin');
 const mongoose = require('mongoose');
 
 const enrollmentHistorySchema = new mongoose.Schema(
@@ -276,6 +277,8 @@ biometricEnrollmentSchema.index(
 biometricEnrollmentSchema.index({ status: 1, branchId: 1, createdAt: -1 });
 biometricEnrollmentSchema.index({ assignedDeviceId: 1, status: 1, accessSyncStatus: 1 });
 biometricEnrollmentSchema.index({ status: 1, desiredAccessState: 1, accessSyncStatus: 1 });
+
+biometricEnrollmentSchema.plugin(tenantPlugin, { compoundDateIndex: true });
 
 const BiometricEnrollment = mongoose.model('BiometricEnrollment', biometricEnrollmentSchema);
 

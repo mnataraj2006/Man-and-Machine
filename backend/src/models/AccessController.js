@@ -1,3 +1,4 @@
+const tenantPlugin = require('./plugins/tenantPlugin');
 const mongoose = require('mongoose');
 
 const accessControllerSchema = new mongoose.Schema(
@@ -116,6 +117,8 @@ const accessControllerSchema = new mongoose.Schema(
 );
 
 accessControllerSchema.index({ branchId: 1, isEnabled: 1 });
+
+accessControllerSchema.plugin(tenantPlugin, { compoundDateIndex: true });
 
 const AccessController = mongoose.model('AccessController', accessControllerSchema);
 

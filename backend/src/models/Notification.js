@@ -1,3 +1,4 @@
+const tenantPlugin = require('./plugins/tenantPlugin');
 const mongoose = require('mongoose');
 
 const notificationSchema = new mongoose.Schema(
@@ -46,6 +47,8 @@ const notificationSchema = new mongoose.Schema(
 
 notificationSchema.index({ userId: 1, isRead: 1, createdAt: -1 });
 notificationSchema.index({ category: 1, createdAt: -1 });
+
+notificationSchema.plugin(tenantPlugin, { compoundDateIndex: true });
 
 const Notification = mongoose.model('Notification', notificationSchema);
 
