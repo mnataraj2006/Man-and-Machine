@@ -4,6 +4,7 @@ const biometricController = require('../controllers/biometricController');
 const accessControllerController = require('../controllers/accessControllerController');
 const bridgeController = require('../controllers/bridgeController');
 const { protect, authorize } = require('../middleware/authMiddleware');
+const { requirePlatformPermission } = require('../utils/platformPermissions');
 const { createRateLimiter } = require('../middleware/rateLimitMiddleware');
 
 router.use(
@@ -16,7 +17,7 @@ router.use(
 );
 
 // Platform-level fleet health (no biometric templates or credentials exposed)
-router.get('/platform/fleet', protect, authorize('PLATFORM_ADMIN'), bridgeController.getPlatformFleet);
+router.get('/platform/fleet', protect, requirePlatformPermission('VIEW_DEVICE_FLEET'), bridgeController.getPlatformFleet);
 
 router.use(protect, authorize('ADMIN'));
 

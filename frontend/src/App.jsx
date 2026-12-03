@@ -101,10 +101,32 @@ export default function App() {
     setRoutePath(currentPath);
   }, [currentPath, setRoutePath]);
 
+  const splitPathAndSearch = (rawPath) => {
+    const str = String(rawPath || '/');
+    const qIdx = str.indexOf('?');
+    if (qIdx === -1) return { pathname: str || '/', search: '' };
+    return { pathname: str.slice(0, qIdx) || '/', search: str.slice(qIdx) };
+  };
+
   // Route Guard: verify authentication and role permissions
-  const checkRoutePermission = (path) => {
+  const checkRoutePermission = (rawPath) => {
+    const { pathname: path } = splitPathAndSearch(rawPath);
     const isAuthed = authService.isAuthenticated();
     const role = authService.getRole();
+
+    if (path === '/platform/login') {
+      return isAuthed && authService.isPlatformRole(role) ? '/platform/dashboard' : path;
+    }
+
+    if (path.startsWith('/platform')) {
+      if (!isAuthed) {
+        return '/platform/login';
+      }
+      if (!authService.isPlatformRole(role)) {
+        return authService.getDashboardRoute(role);
+      }
+      return path;
+    }
 
     // Protected routes requiring authentication
     if (path.startsWith('/client') || path.startsWith('/admin') || path.startsWith('/trainer') || path === '/account' || path === '/settings/value-configuration') {
@@ -119,15 +141,11 @@ export default function App() {
         return '/admin/settings/value-configuration';
       }
 
-      // Role authorization enforcement
-      if (path === '/platform/login') {
-        return isAuthed && authService.isPlatformRole(role) ? '/platform/dashboard' : path;
-      }
-
-      if (path.startsWith('/platform')) {
+      if (path === '/admin/platform-billing') {
         if (!authService.isPlatformRole(role)) {
           return authService.getDashboardRoute(role);
         }
+        return path;
       }
 
       if (path.startsWith('/admin')) {
@@ -182,7 +200,7 @@ export default function App() {
       const path = window.location.pathname;
       const validPath = checkRoutePermission(path);
       if (validPath !== path) {
-        window.history.replaceState({}, '', validPath);
+        window.history.replaceState({}, '', `${validPath}${window.location.search || ''}`);
       }
       startTransition(() => {
         setCurrentPath(validPath);
@@ -193,7 +211,7 @@ export default function App() {
     const initialPath = window.location.pathname;
     const initialValid = checkRoutePermission(initialPath);
     if (initialValid !== initialPath) {
-      window.history.replaceState({}, '', initialValid);
+      window.history.replaceState({}, '', `${initialValid}${window.location.search || ''}`);
       setCurrentPath(initialValid);
     }
 
@@ -201,10 +219,12 @@ export default function App() {
     return () => window.removeEventListener('popstate', handleLocationChange);
   }, []);
 
-  const navigate = (path) => {
-    const validPath = checkRoutePermission(path);
-    if (window.location.pathname !== validPath) {
-      window.history.pushState({}, '', validPath);
+  const navigate = (rawPath) => {
+    const { pathname, search } = splitPathAndSearch(rawPath);
+    const validPath = checkRoutePermission(pathname);
+    const nextUrl = validPath === pathname ? `${validPath}${search}` : validPath;
+    if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
+      window.history.pushState({}, '', nextUrl);
       startTransition(() => {
         setCurrentPath(validPath);
       });
@@ -245,7 +265,15 @@ export default function App() {
     } else if (currentPath === '/client/profile') {
       clientContent = <Profile onNavigate={navigate} />;
     } else if (currentPath === '/client/settings') {
-      clientContent = <Settings onNavigate={navigate} onLogout={() => navigate('/login')} />;
+      clientContent = (
+        <Settings
+          onNavigate={navigate}
+          onLogout={() => {
+            authService.logout();
+            navigate('/login');
+          }}
+        />
+      );
     } else {
       clientContent = <DashboardHome onNavigate={navigate} />;
     }
@@ -277,7 +305,7 @@ export default function App() {
   if (currentPath.startsWith('/platform')) {
     return (
       <Suspense fallback={<RouteFallback />}>
-        <PlatformControlCenter onNavigate={navigate} />
+        <PlatformControlCenter currentPath={currentPath} onNavigate={navigate} />
       </Suspense>
     );
   }
@@ -345,7 +373,15 @@ export default function App() {
     } else if (currentPath === '/admin/website/content') {
       adminContent = <AdminWebsiteContent onNavigate={navigate} />;
     } else if (currentPath === '/admin/settings') {
-      adminContent = <AdminSettings onNavigate={navigate} onLogout={() => navigate('/login')} />;
+      adminContent = (
+        <AdminSettings
+          onNavigate={navigate}
+          onLogout={() => {
+            authService.logout();
+            navigate('/login');
+          }}
+        />
+      );
     } else if (currentPath === '/admin/settings/value-configuration') {
       adminContent = <AdminValueConfiguration onNavigate={navigate} />;
     } else if (currentPath === '/admin/settings/sms' || currentPath === '/admin/settings/communications') {
@@ -411,7 +447,15 @@ export default function App() {
     } else if (currentPath === '/trainer/profile') {
       trainerContent = <TrainerProfile onNavigate={navigate} />;
     } else if (currentPath === '/trainer/settings') {
-      trainerContent = <TrainerSettings onNavigate={navigate} onLogout={() => navigate('/login')} />;
+      trainerContent = (
+        <TrainerSettings
+          onNavigate={navigate}
+          onLogout={() => {
+            authService.logout();
+            navigate('/login');
+          }}
+        />
+      );
     } else {
       trainerContent = <TrainerDashboardHome onNavigate={navigate} />;
     }

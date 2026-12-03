@@ -85,6 +85,29 @@ class PlatformService {
     return `${API_BASE_URL}/platform/billing/export-csv`;
   }
 
+  async exportRevenueCsv(filename = 'saas-revenue-report.csv') {
+    const response = await fetch(`${API_BASE_URL}/platform/billing/export-csv`, {
+      headers: { Authorization: this.getAuthHeaders().Authorization },
+    });
+    if (!response.ok) {
+      if (response.status === 401) {
+        authService.logout();
+        window.location.href = '/platform/login';
+      }
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.message || `Export failed (${response.status})`);
+    }
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', filename);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  }
+
   listDeviceFleet(params = {}) {
     const qs = new URLSearchParams(params).toString();
     return this.request(`/devices${qs ? `?${qs}` : ''}`);

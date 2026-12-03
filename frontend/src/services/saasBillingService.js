@@ -63,6 +63,29 @@ class SaasBillingService {
     return `${API_BASE_URL}/billing/invoices/${invoiceId}/download`;
   }
 
+  async downloadInvoice(invoiceId, filename = 'saas-invoice.html') {
+    const response = await fetch(`${API_BASE_URL}/billing/invoices/${invoiceId}/download`, {
+      headers: { Authorization: this.getAuthHeaders().Authorization },
+    });
+    if (!response.ok) {
+      if (response.status === 401) {
+        authService.logout();
+        window.location.href = '/login';
+      }
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.message || `Failed to download invoice (${response.status})`);
+    }
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', filename);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  }
+
   // Platform Admin
   getPlatformAnalytics() {
     return this.request('/platform/analytics');

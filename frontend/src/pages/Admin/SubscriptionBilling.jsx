@@ -354,14 +354,22 @@ export default function SubscriptionBilling() {
                     <td className="py-2 font-mono">{inv.currency} {inv.totalAmount}</td>
                     <td className="py-2">{inv.status}</td>
                     <td className="py-2 text-right">
-                      <a
-                        href={saasBillingService.getInvoiceDownloadUrl(inv._id)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-[#EB3E2E] hover:underline"
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await saasBillingService.downloadInvoice(
+                              inv._id,
+                              `${inv.invoiceNumber || 'saas-invoice'}.html`
+                            );
+                          } catch (err) {
+                            showNotice('error', err.message || 'Failed to download invoice');
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 text-[#EB3E2E] hover:underline cursor-pointer"
                       >
                         <Download className="h-3.5 w-3.5" /> Download
-                      </a>
+                      </button>
                     </td>
                   </tr>
                 ))}

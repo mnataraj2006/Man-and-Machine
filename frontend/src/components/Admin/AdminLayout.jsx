@@ -118,6 +118,11 @@ export default function AdminLayout({ children, currentPath, onNavigate, onLogou
 
   useEffect(() => {
     fetchBranches();
+    const handleAuthChanged = (e) => {
+      setUser(e?.detail?.user || authService.getUser());
+    };
+    window.addEventListener('mm-auth-changed', handleAuthChanged);
+    return () => window.removeEventListener('mm-auth-changed', handleAuthChanged);
   }, []);
 
   const closeMobileMenu = useCallback(() => {

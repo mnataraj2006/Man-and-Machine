@@ -4,8 +4,40 @@ import PlatformLayout from '../../components/Platform/PlatformLayout';
 import platformService from '../../services/platformService';
 import PlatformBillingAdmin from '../Admin/PlatformBillingAdmin';
 
-export default function PlatformControlCenter({ onNavigate }) {
-  const [section, setSection] = useState('dashboard');
+const VALID_SECTIONS = new Set([
+  'dashboard',
+  'tenants',
+  'plans',
+  'devices',
+  'support',
+  'users',
+  'announcements',
+  'audit',
+  'health',
+  'settings',
+]);
+
+const resolveSectionFromPath = (path) => {
+  if (!path) return 'dashboard';
+  const sub = path.replace(/^\/platform\/?/, '').split('/')[0];
+  if (sub === 'billing') return 'plans';
+  return VALID_SECTIONS.has(sub) ? sub : 'dashboard';
+};
+
+export default function PlatformControlCenter({ currentPath, onNavigate }) {
+  const [section, setSection] = useState(() => resolveSectionFromPath(currentPath || window.location.pathname));
+
+  useEffect(() => {
+    const next = resolveSectionFromPath(currentPath || window.location.pathname);
+    setSection(next);
+  }, [currentPath]);
+
+  const handleSelectSection = (nextSection) => {
+    setSection(nextSection);
+    if (onNavigate) {
+      onNavigate(`/platform/${nextSection}`);
+    }
+  };
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState(null);
 
@@ -110,7 +142,7 @@ export default function PlatformControlCenter({ onNavigate }) {
   };
 
   return (
-    <PlatformLayout activeSection={section} onSelectSection={setSection} onNavigate={onNavigate}>
+    <PlatformLayout activeSection={section} onSelectSection={handleSelectSection} onNavigate={onNavigate}>
       <div className="space-y-6">
         {toast && (
           <div
@@ -129,12 +161,19 @@ export default function PlatformControlCenter({ onNavigate }) {
             <div className="flex items-center justify-between">
               <h1 className="text-2xl font-bold uppercase tracking-wider">Platform Overview</h1>
               <div className="flex gap-2">
-                <a
-                  href={platformService.getExportCsvUrl()}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#303030] bg-[#181818] px-3.5 py-2 text-xs font-semibold text-[#D0D0D0]"
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await platformService.exportRevenueCsv();
+                    } catch (err) {
+                      showNotice('error', err.message || 'Failed to export SaaS CSV');
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#303030] bg-[#181818] px-3.5 py-2 text-xs font-semibold text-[#D0D0D0] cursor-pointer hover:border-[#EB3E2E]"
                 >
                   <Download className="h-3.5 w-3.5" /> Export SaaS CSV
-                </a>
+                </button>
                 <button
                   type="button"
                   onClick={loadSection}
@@ -229,8 +268,12 @@ export default function PlatformControlCenter({ onNavigate }) {
                         <button
                           type="button"
                           onClick={async () => {
-                            const detail = await platformService.getTenantDetails(t._id);
-                            setSelectedTenantDetail(detail);
+                            try {
+                              const detail = await platformService.getTenantDetails(t._id);
+                              setSelectedTenantDetail(detail);
+                            } catch (err) {
+                              showNotice('error', err.message || 'Failed to load tenant details');
+                            }
                           }}
                           className="rounded-lg border border-[#343434] px-2.5 py-1 text-[11px]"
                         >

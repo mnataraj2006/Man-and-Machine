@@ -233,10 +233,11 @@ export default function Signup({ onNavigate }) {
 
   const handleGoToLogin = (e) => {
     if (e) e.preventDefault();
+    const target = resolvedTenantSlug ? `/login/${resolvedTenantSlug}` : '/login';
     if (onNavigate) {
-      onNavigate('/login');
+      onNavigate(target);
     } else {
-      window.history.pushState({}, '', '/login');
+      window.history.pushState({}, '', target);
       window.dispatchEvent(new PopStateEvent('popstate'));
     }
   };
@@ -264,7 +265,7 @@ export default function Signup({ onNavigate }) {
 
         <button
           type="button"
-          onClick={handleBackToLogin}
+          onClick={handleGoToLogin}
           className="inline-flex items-center gap-1.5 text-xs text-[#B8B8B8] hover:text-[#EB3E2E] font-semibold transition-colors py-1.5 px-2.5 rounded-lg border border-[#303030] hover:border-[#EB3E2E]/60 cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />

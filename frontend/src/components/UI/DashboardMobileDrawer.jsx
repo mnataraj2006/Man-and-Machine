@@ -73,8 +73,8 @@ export default function DashboardMobileDrawer({
         {/* Drawer Brand Header & Close Button */}
         <div className="px-4 py-3.5 border-b border-[#252525] flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-white p-1 flex items-center justify-center shrink-0 border border-[#303030]">
-              <img src="/logo.jpg" alt="Man & Machine" className="w-full h-full object-contain" />
+            <div className="w-8 h-8 rounded-lg bg-[#181818] p-1 flex items-center justify-center shrink-0 border border-[#303030]">
+              <img src="/favicon.png" alt="Man & Machine" className="w-full h-full object-contain" />
             </div>
             <div className="flex flex-col min-w-0">
               <span className="font-display font-bold text-sm text-[#F5F5F5] uppercase tracking-tight truncate leading-tight">

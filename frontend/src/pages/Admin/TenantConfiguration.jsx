@@ -147,8 +147,18 @@ export default function TenantConfiguration() {
       hydrate(json);
       const user = authService.getUser();
       if (user) {
-        const updatedUser = { ...user, tenant: { ...user.tenant, ...json.tenant } };
-        localStorage.setItem('mm_user', JSON.stringify(updatedUser));
+        const mergedTenant = {
+          ...(typeof user.tenantId === 'object' ? user.tenantId : {}),
+          ...(user.tenant || {}),
+          ...json.tenant,
+        };
+        const updatedUser = {
+          ...user,
+          tenant: mergedTenant,
+          ...(typeof user.tenantId === 'object' ? { tenantId: mergedTenant } : {}),
+        };
+        localStorage.setItem('mm_auth_user', JSON.stringify(updatedUser));
+        window.dispatchEvent(new CustomEvent('mm-auth-changed', { detail: { user: updatedUser } }));
         applyTenantTheme(getTenantBrand(updatedUser));
       }
       setMsg('Settings saved successfully.');

@@ -406,10 +406,11 @@ export default function Login({ onNavigate, onOpenRegister }) {
               <button
                 type="button"
                 onClick={() => {
+                  const target = resolvedTenantSlug ? `/signup/${resolvedTenantSlug}` : '/signup';
                   if (onNavigate) {
-                    onNavigate('/signup');
+                    onNavigate(target);
                   } else {
-                    window.history.pushState({}, '', '/signup');
+                    window.history.pushState({}, '', target);
                     window.dispatchEvent(new PopStateEvent('popstate'));
                   }
                 }}

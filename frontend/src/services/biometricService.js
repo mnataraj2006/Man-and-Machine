@@ -205,15 +205,15 @@ class BiometricService {
   }
 
   getDeviceAccessSyncStatus(id) {
-    return this.request(`/biometric/devices/${id}/access-sync`);
+    return this.request(`/devices/${id}/access-sync`);
   }
 
   reconcileDeviceAccess(id) {
-    return this.request(`/biometric/devices/${id}/access-sync/reconcile`, { method: 'POST' });
+    return this.request(`/devices/${id}/access-sync/reconcile`, { method: 'POST' });
   }
 
   verifyHardwareRelay(id, verified) {
-    return this.request(`/biometric/devices/${id}/verify-hardware-relay`, {
+    return this.request(`/devices/${id}/verify-hardware-relay`, {
       method: 'POST',
       body: JSON.stringify({ verified: Boolean(verified) }),
     });

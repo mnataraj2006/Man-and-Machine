@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const { isPlatformRole } = require('../utils/platformPermissions');
 
 /**
  * Middleware to protect private endpoints.
@@ -58,7 +59,7 @@ const protect = async (req, res, next) => {
         message: 'Tenant context mismatch. Please log in again.',
       });
     }
-    if (decoded.tenantId && !resolvedTenantId && user.role !== 'PLATFORM_ADMIN') {
+    if (decoded.tenantId && !resolvedTenantId && !isPlatformRole(user.role)) {
       return res.status(401).json({
         success: false,
         message: 'Tenant context mismatch. Please log in again.',
