@@ -18,7 +18,9 @@ import authService from '../../services/auth';
 const NAV_ITEMS = [
   { key: 'dashboard', label: 'Overview & Revenue', icon: LayoutDashboard },
   { key: 'tenants', label: 'Tenants & Onboarding', icon: Building2 },
-  { key: 'plans', label: 'Plans & Billing', icon: CreditCard },
+  { key: 'plans', label: 'Plans & Subscriptions', icon: CreditCard },
+  { key: 'features', label: 'Feature Catalog', icon: ShieldCheck },
+  { key: 'revenue', label: 'Revenue & Invoices', icon: CreditCard },
   { key: 'devices', label: 'Biometric Fleet', icon: Cpu },
   { key: 'support', label: 'Support Tickets', icon: LifeBuoy },
   { key: 'users', label: 'Platform Users', icon: Users },

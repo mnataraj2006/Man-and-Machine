@@ -2,8 +2,10 @@ const express = require('express');
 const router = express.Router();
 const employeeController = require('../controllers/employeeController');
 const { handleTrainerPhotoUpload } = require('../services/trainerPhotoService');
+const { requireFeature } = require('../services/saasUsageEntitlementService');
 
 // All routes here are already protected by protect + authorize('ADMIN') in adminRoutes.js
+router.use(requireFeature('EMPLOYEE_MANAGEMENT'));
 router.get('/next-id', employeeController.getNextEmployeeId);
 router.get('/overview', employeeController.getOverview);
 router.get('/', employeeController.listEmployees);

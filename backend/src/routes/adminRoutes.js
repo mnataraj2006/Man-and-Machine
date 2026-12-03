@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { protect, authorize } = require('../middleware/authMiddleware');
+const { requireFeature } = require('../services/saasUsageEntitlementService');
 const adminController = require('../controllers/adminController');
 const valueConfigController = require('../controllers/valueConfigController');
 const financeRoutes = require('./financeRoutes');
@@ -74,6 +75,8 @@ router.put('/clients/:id/change-branch', adminController.changeClientBranch);
 router.put('/clients/:id/reset-password', adminController.resetClientPassword);
 
 // 4. Trainer Management
+router.use('/trainers', requireFeature('TRAINER_MANAGEMENT'));
+router.use('/trainer-bookings', requireFeature('TRAINER_MANAGEMENT'));
 router.get('/trainers', adminController.getTrainers);
 router.post('/trainers', handleTrainerPhotoUpload, adminController.createTrainer);
 router.get('/trainers/:id', adminController.getTrainerDetails);

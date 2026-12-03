@@ -8,6 +8,8 @@ const VALID_SECTIONS = new Set([
   'dashboard',
   'tenants',
   'plans',
+  'features',
+  'revenue',
   'devices',
   'support',
   'users',
@@ -20,8 +22,14 @@ const VALID_SECTIONS = new Set([
 const resolveSectionFromPath = (path) => {
   if (!path) return 'dashboard';
   const sub = path.replace(/^\/platform\/?/, '').split('/')[0];
-  if (sub === 'billing') return 'plans';
+  if (sub === 'billing' || sub === 'subscriptions') return 'plans';
+  if (sub === 'system-health') return 'health';
   return VALID_SECTIONS.has(sub) ? sub : 'dashboard';
+};
+
+const resolveTenantIdFromPath = (path) => {
+  const m = String(path || '').match(/^\/platform\/tenants\/([a-f0-9]{24})/i);
+  return m ? m[1] : null;
 };
 
 export default function PlatformControlCenter({ currentPath, onNavigate }) {
@@ -52,6 +60,8 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
   const [auditLogs, setAuditLogs] = useState({ items: [] });
   const [health, setHealth] = useState(null);
   const [settings, setSettings] = useState(null);
+  const [featuresCatalog, setFeaturesCatalog] = useState([]);
+  const [revenueData, setRevenueData] = useState({ report: null, payments: [], invoices: [] });
   const [annForm, setAnnForm] = useState({ title: '', message: '', targetScope: 'ALL_ACTIVE' });
   const [userForm, setUserForm] = useState({ name: '', email: '', password: '', role: 'PLATFORM_SUPPORT' });
 
@@ -69,6 +79,25 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
       } else if (section === 'tenants') {
         const res = await platformService.listTenants({ search: tenantSearch, limit: 25 });
         setTenantsData(res);
+        const deepTenantId = resolveTenantIdFromPath(currentPath || window.location.pathname);
+        if (deepTenantId) {
+          const detail = await platformService.getTenantDetails(deepTenantId).catch(() => null);
+          if (detail) setSelectedTenantDetail(detail);
+        }
+      } else if (section === 'features') {
+        const res = await platformService.getFeatureCatalog();
+        setFeaturesCatalog(res.features || []);
+      } else if (section === 'revenue') {
+        const [rep, pay, inv] = await Promise.all([
+          platformService.getRevenueReport(),
+          platformService.listPayments({ limit: 25 }),
+          platformService.listInvoices({ limit: 25 }),
+        ]);
+        setRevenueData({
+          report: rep,
+          payments: pay.items || [],
+          invoices: inv.items || [],
+        });
       } else if (section === 'devices') {
         const res = await platformService.listDeviceFleet({ limit: 30 });
         setDevicesData(res);
@@ -330,6 +359,68 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
 
         {section === 'plans' && <PlatformBillingAdmin />}
 
+        {section === 'features' && (
+          <div className="rounded-2xl border border-[#282828] bg-[#141414] p-5 space-y-4">
+            <h1 className="text-xl font-bold uppercase">Platform Feature Catalog</h1>
+            <p className="text-xs text-[#9A9A9A]">
+              Centralized capability keys enforced by the backend entitlement service across all plans.
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              {featuresCatalog.map((f) => (
+                <div key={f.key} className="rounded-xl border border-[#2A2A2A] bg-[#181818] p-4 space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-white">{f.displayName}</span>
+                    <span className="font-mono text-[10px] text-[#EB3E2E]">{f.category}</span>
+                  </div>
+                  <div className="font-mono text-[11px] text-[#888]">{f.key}</div>
+                  <p className="text-[#A5A5A5]">{f.description}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {section === 'revenue' && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h1 className="text-xl font-bold uppercase">SaaS Revenue, Payments &amp; Invoices</h1>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await platformService.exportRevenueCsv();
+                  } catch (err) {
+                    showNotice('error', err.message || 'Failed to export CSV');
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#EB3E2E] px-3.5 py-2 text-xs font-bold uppercase text-white cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5" /> Export CSV
+              </button>
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+              <div className="rounded-2xl border border-[#282828] bg-[#141414] p-5 space-y-2">
+                <h2 className="font-bold uppercase text-[#B8B8B8]">Recent SaaS Payments ({revenueData.payments.length})</h2>
+                {revenueData.payments.map((p) => (
+                  <div key={p._id} className="flex justify-between border-b border-[#222] py-2">
+                    <span>{p.tenantId?.name || 'Tenant'} • {p.provider}</span>
+                    <span className="font-mono text-white">{p.currency} {p.amount} ({p.status})</span>
+                  </div>
+                ))}
+              </div>
+              <div className="rounded-2xl border border-[#282828] bg-[#141414] p-5 space-y-2">
+                <h2 className="font-bold uppercase text-[#B8B8B8]">Recent SaaS Invoices ({revenueData.invoices.length})</h2>
+                {revenueData.invoices.map((inv) => (
+                  <div key={inv._id} className="flex justify-between border-b border-[#222] py-2">
+                    <span className="font-mono">{inv.invoiceNumber} • {inv.planName}</span>
+                    <span className="font-mono text-white">{inv.currency} {inv.totalAmount} ({inv.status})</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
         {section === 'devices' && (
           <div className="rounded-2xl border border-[#282828] bg-[#141414] p-5 space-y-3">
             <h1 className="text-xl font-bold uppercase">Global Biometric Device Fleet</h1>
@@ -510,13 +601,53 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
         )}
 
         {section === 'settings' && settings && (
-          <div className="rounded-2xl border border-[#282828] bg-[#141414] p-5 space-y-3 text-xs">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              try {
+                const res = await platformService.updateSettings({
+                  businessName: settings.businessName,
+                  supportEmail: settings.supportEmail,
+                  defaultCurrency: settings.defaultCurrency,
+                });
+                setSettings(res.settings);
+                showNotice('success', 'Platform settings updated.');
+              } catch (err) {
+                showNotice('error', err.message || 'Failed to update settings');
+              }
+            }}
+            className="rounded-2xl border border-[#282828] bg-[#141414] p-5 space-y-4 text-xs max-w-xl"
+          >
             <h1 className="text-xl font-bold uppercase">Platform Settings</h1>
-            <div>Business: <strong>{settings.businessName}</strong></div>
-            <div>Support Email: <strong>{settings.supportEmail}</strong></div>
-            <div>Default Currency: <strong>{settings.defaultCurrency}</strong></div>
+            <div>
+              <label className="block text-[#888] uppercase text-[10px] mb-1">Platform Business Name</label>
+              <input
+                value={settings.businessName || ''}
+                onChange={(e) => setSettings((s) => ({ ...s, businessName: e.target.value }))}
+                className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2 text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-[#888] uppercase text-[10px] mb-1">Support Email</label>
+              <input
+                value={settings.supportEmail || ''}
+                onChange={(e) => setSettings((s) => ({ ...s, supportEmail: e.target.value }))}
+                className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2 text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-[#888] uppercase text-[10px] mb-1">Default Currency</label>
+              <input
+                value={settings.defaultCurrency || 'INR'}
+                onChange={(e) => setSettings((s) => ({ ...s, defaultCurrency: e.target.value }))}
+                className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2 text-white"
+              />
+            </div>
             <div>Maintenance Mode: <strong>{settings.maintenanceMode?.enabled ? 'ENABLED' : 'OFF'}</strong></div>
-          </div>
+            <button type="submit" className="rounded-xl bg-[#EB3E2E] px-5 py-2.5 text-xs font-bold uppercase text-white cursor-pointer">
+              Save Platform Settings
+            </button>
+          </form>
         )}
       </div>
     </PlatformLayout>

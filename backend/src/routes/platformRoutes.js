@@ -28,6 +28,7 @@ router.use(
 
 router.get('/auth/me', requirePlatformPermission(null), platformController.getMe);
 router.get('/dashboard', requirePlatformPermission('VIEW_DASHBOARD'), platformController.getDashboard);
+router.get('/features', requirePlatformPermission('VIEW_DASHBOARD'), platformController.getFeatureCatalog);
 
 // Tenant Management
 router.get('/tenants', requirePlatformPermission('MANAGE_TENANTS'), platformController.listTenants);

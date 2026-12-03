@@ -658,18 +658,35 @@ const createBranch = async (req, res, next) => {
       return res.status(400).json({ success: false, message: `Branch in ${city} already exists` });
     }
 
-    const branch = await Branch.create({
-      tenantId: tenantId || null,
-      name: name.trim(),
-      city: city.trim(),
-      code: code ? code.trim().toUpperCase() : city.slice(0, 3).toUpperCase(),
-      address: address ? address.trim() : '',
-      phone: phone ? phone.trim() : '',
-      email: email ? email.trim() : '',
-      openingHours: openingHours ? openingHours.trim() : 'Mon-Sat: 5:30 AM - 9:30 PM',
-      facilities: Array.isArray(facilities) ? facilities : ['Fully Air-Conditioned Gym', 'Steam Bath', 'Clean Atmosphere', 'Bike Parking'],
-      isActive: true,
-    });
+    const { assertWithinPlanLimit, assertFeatureEntitled, releaseReservedSlot } = require('../services/saasUsageEntitlementService');
+    let reservedBranchSlot = false;
+    if (tenantId) {
+      const branchCount = await Branch.countDocuments({ tenantId, isActive: true });
+      if (branchCount >= 1) {
+        await assertFeatureEntitled(tenantId, 'MULTI_BRANCH');
+      }
+      await assertWithinPlanLimit(tenantId, 'branches', { increment: true });
+      reservedBranchSlot = true;
+    }
+
+    let branch;
+    try {
+      branch = await Branch.create({
+        tenantId: tenantId || null,
+        name: name.trim(),
+        city: city.trim(),
+        code: code ? code.trim().toUpperCase() : city.slice(0, 3).toUpperCase(),
+        address: address ? address.trim() : '',
+        phone: phone ? phone.trim() : '',
+        email: email ? email.trim() : '',
+        openingHours: openingHours ? openingHours.trim() : 'Mon-Sat: 5:30 AM - 9:30 PM',
+        facilities: Array.isArray(facilities) ? facilities : ['Fully Air-Conditioned Gym', 'Steam Bath', 'Clean Atmosphere', 'Bike Parking'],
+        isActive: true,
+      });
+    } catch (createErr) {
+      if (reservedBranchSlot) await releaseReservedSlot(tenantId, 'branches');
+      throw createErr;
+    }
 
     res.status(201).json({ success: true, message: 'Branch created successfully', branch });
   } catch (err) {
@@ -1304,14 +1321,28 @@ const createClient = async (req, res, next) => {
     if (duplicate) return res.status(409).json({ success: false, message: 'A matching client profile already exists. Verify the existing client before registering again.', existingClient: { id: duplicate._id, name: duplicate.name || duplicate.userId?.name, phone: duplicate.phone || duplicate.userId?.phone, email: duplicate.email || duplicate.userId?.email } });
     if (existingUser) return res.status(409).json({ success: false, message: 'This email is already linked to an account.' });
 
+    const clientTenantId = req.tenantId || null;
+    const { assertWithinPlanLimit, releaseReservedSlot } = require('../services/saasUsageEntitlementService');
+    let reservedMemberSlot = false;
+    if (clientTenantId) {
+      await assertWithinPlanLimit(clientTenantId, 'activeMembers', { increment: true });
+      reservedMemberSlot = true;
+    }
+
     let user = null;
     let rawActivationToken = null;
-    if (createLoginAccess) {
-      rawActivationToken = generateSecureToken();
-      user = await User.create({ tenantId: req.tenantId || null, name: name.trim(), email: cleanEmail, phone: normalizedPhone || '', branchId: targetBranchId, role: 'CLIENT', status: 'PENDING_ACTIVATION', activationTokenHash: hashToken(rawActivationToken), activationTokenExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000), activationSentAt: new Date() });
+    let profile = null;
+    try {
+      if (createLoginAccess) {
+        rawActivationToken = generateSecureToken();
+        user = await User.create({ tenantId: clientTenantId, name: name.trim(), email: cleanEmail, phone: normalizedPhone || '', branchId: targetBranchId, role: 'CLIENT', status: 'PENDING_ACTIVATION', activationTokenHash: hashToken(rawActivationToken), activationTokenExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000), activationSentAt: new Date() });
+      }
+      const parsedAge = age !== undefined && age !== '' && age !== null ? Number(age) : null;
+      profile = await ClientProfile.create({ tenantId: clientTenantId, userId: user?._id || null, name: name.trim(), email: cleanEmail, phone: normalizedPhone || '', branchId: targetBranchId, gender, age: Number.isFinite(parsedAge) ? parsedAge : null, dateOfBirth: dateOfBirth || null, address, emergencyContact, notes, fitnessGoal: fitnessGoal || 'General Fitness', experienceLevel: experienceLevel || 'Beginner', trainerId: trainerId && mongoose.Types.ObjectId.isValid(trainerId) ? trainerId : null, joiningDate: registrationDate ? new Date(registrationDate) : new Date(), registrationSource: 'ADMIN_REGISTERED', accountAccessStatus: user ? 'INVITATION_PENDING' : 'NOT_CREATED' });
+    } catch (createErr) {
+      if (reservedMemberSlot) await releaseReservedSlot(clientTenantId, 'activeMembers');
+      throw createErr;
     }
-    const parsedAge = age !== undefined && age !== '' && age !== null ? Number(age) : null;
-    const profile = await ClientProfile.create({ tenantId: req.tenantId || null, userId: user?._id || null, name: name.trim(), email: cleanEmail, phone: normalizedPhone || '', branchId: targetBranchId, gender, age: Number.isFinite(parsedAge) ? parsedAge : null, dateOfBirth: dateOfBirth || null, address, emergencyContact, notes, fitnessGoal: fitnessGoal || 'General Fitness', experienceLevel: experienceLevel || 'Beginner', trainerId: trainerId && mongoose.Types.ObjectId.isValid(trainerId) ? trainerId : null, joiningDate: registrationDate ? new Date(registrationDate) : new Date(), registrationSource: 'ADMIN_REGISTERED', accountAccessStatus: user ? 'INVITATION_PENDING' : 'NOT_CREATED' });
 
     let biometricEnrollment = null;
     let biometricEnrollmentError = null;

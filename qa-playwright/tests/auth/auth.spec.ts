@@ -1,11 +1,14 @@
 import { test, expect, attachTelemetry, assertRouteHealthy, TEST_USERS } from '../../fixtures/auth.fixture';
 
 test.describe('Authentication & Public Pages', () => {
-  test('Public landing page loads with key sections and zero JS/API errors', async ({ page }) => {
+  test('Public landing page loads with key sections, pricing, CTAs and zero JS/API errors', async ({ page }) => {
     const telemetry = attachTelemetry(page);
     await assertRouteHealthy(page, '/', telemetry);
     await expect(page.locator('header')).toBeVisible();
     await expect(page.locator('footer')).toBeVisible();
+    await expect(page.getByRole('button', { name: /start your gym/i }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /sign in/i }).first()).toBeVisible();
+    await expect(page.locator('#pricing')).toBeVisible();
     expect(telemetry.consoleErrors).toEqual([]);
   });
 

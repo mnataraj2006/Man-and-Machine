@@ -22,6 +22,20 @@ const ALL_SAAS_FEATURES = [
   'API_ACCESS',
 ];
 
+const FEATURE_CATALOG = [
+  { key: 'MULTI_BRANCH', displayName: 'Multi-Branch Management', description: 'Operate multiple gym branches under one tenant.', category: 'Organization', entitlementType: 'BOOLEAN', isActive: true },
+  { key: 'BIOMETRIC_INTEGRATION', displayName: 'Biometric ADMS & Access Control', description: 'eSSL/ZKTeco ADMS device sync, enrollment, and door relay gating.', category: 'Hardware', entitlementType: 'BOOLEAN', isActive: true },
+  { key: 'ADVANCED_REPORTS', displayName: 'Advanced Analytics & Reports', description: 'Cross-branch member, attendance, trainer, and revenue reports.', category: 'Analytics', entitlementType: 'BOOLEAN', isActive: true },
+  { key: 'FINANCIAL_ANALYTICS', displayName: 'Finance, Invoices & Expenses', description: 'GST invoicing, cash approvals, collections, and expense tracking.', category: 'Finance', entitlementType: 'BOOLEAN', isActive: true },
+  { key: 'WHATSAPP_NOTIFICATIONS', displayName: 'WhatsApp Business Alerts', description: 'Automated WhatsApp renewal, payment, and attendance alerts.', category: 'Communications', entitlementType: 'BOOLEAN', isActive: true },
+  { key: 'EMAIL_NOTIFICATIONS', displayName: 'Email Notifications', description: 'Transactional email notifications and invitations.', category: 'Communications', entitlementType: 'BOOLEAN', isActive: true },
+  { key: 'EMPLOYEE_MANAGEMENT', displayName: 'Employee & Staff Directory', description: 'Manage non-trainer gym staff, roles, and attendance.', category: 'Operations', entitlementType: 'BOOLEAN', isActive: true },
+  { key: 'TRAINER_MANAGEMENT', displayName: 'Trainer & Workout Coaching', description: 'Trainer assignments, schedules, sessions, and workout plans.', category: 'Operations', entitlementType: 'BOOLEAN', isActive: true },
+  { key: 'DATA_EXPORTS', displayName: 'CSV, Excel & PDF Exports', description: 'Export member, attendance, and financial reports.', category: 'Analytics', entitlementType: 'BOOLEAN', isActive: true },
+  { key: 'CUSTOM_BRANDING', displayName: 'White-Label Gym Branding', description: 'Custom logo, favicon, theme colors, and branded documents.', category: 'Branding', entitlementType: 'BOOLEAN', isActive: true },
+  { key: 'API_ACCESS', displayName: 'Platform API & Bridge Access', description: 'Programmatic bridge and integration API access.', category: 'Developer', entitlementType: 'BOOLEAN', isActive: true },
+];
+
 const ENTITLED_STATUSES = new Set(['TRIALING', 'ACTIVE', 'PAST_DUE', 'GRACE_PERIOD']);
 
 const RESOURCE_LIMIT_MAP = {
@@ -71,11 +85,19 @@ async function getTenantEntitlements(tenantId) {
   if (!tenantId) {
     return {
       hasSubscription: false,
-      isEntitled: false,
-      status: 'NONE',
-      features: [],
-      limits: {},
-      usage: {},
+      isLegacyUnassigned: true,
+      isEntitled: true,
+      status: 'LEGACY_ACTIVE',
+      plan: null,
+      features: [...ALL_SAAS_FEATURES],
+      limits: {
+        maxBranches: -1,
+        maxActiveMembers: -1,
+        maxEmployees: -1,
+        maxBiometricDevices: -1,
+        maxStorageMb: -1,
+      },
+      usage: { activeMembers: 0, branches: 0, employees: 0, biometricDevices: 0, storageMb: 0 },
       warnings: [],
     };
   }
@@ -260,8 +282,30 @@ async function releaseReservedSlot(tenantId, resourceKey) {
   ).catch(() => {});
 }
 
+function requireFeature(featureCode) {
+  return async (req, res, next) => {
+    try {
+      const { isPlatformRole } = require('../utils/platformPermissions');
+      if (isPlatformRole(req.user?.role)) {
+        return next();
+      }
+      const tenantId = req.tenantId || req.user?.tenantId?._id || req.user?.tenantId || null;
+      await assertFeatureEntitled(tenantId, featureCode);
+      return next();
+    } catch (err) {
+      return res.status(err.statusCode || 403).json({
+        success: false,
+        code: err.code || 'FEATURE_NOT_ENTITLED',
+        feature: featureCode,
+        message: err.message || 'This feature is not included in your current subscription plan.',
+      });
+    }
+  };
+}
+
 module.exports = {
   ALL_SAAS_FEATURES,
+  FEATURE_CATALOG,
   ENTITLED_STATUSES,
   reconcileTenantUsage,
   getOrReconcileUsage,
@@ -269,4 +313,5 @@ module.exports = {
   assertFeatureEntitled,
   assertWithinPlanLimit,
   releaseReservedSlot,
+  requireFeature,
 };

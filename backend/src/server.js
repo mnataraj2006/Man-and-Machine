@@ -10,6 +10,7 @@ const { validateEnvironment, getReleaseMetadata } = require('./config/envValidat
 const { monitoringMiddleware } = require('./services/monitoringService');
 const seedBranches = require('./config/seedBranches');
 const seedAdmin = require('./scripts/seedAdmin');
+const bootstrapPlatformOwner = require('./scripts/bootstrapPlatformOwner');
 const { initSocketServer } = require('./services/socketService');
 const { startSmsScheduler } = require('./services/smsSchedulerService');
 const { startBiometricRetryScheduler } = require('./services/biometricDeviceSyncService');
@@ -408,6 +409,7 @@ const startServer = async () => {
     await connectDB();
     await seedBranches();
     await seedAdmin();
+    await bootstrapPlatformOwner();
     const httpServer = http.createServer(app);
     httpServer.requestTimeout = 30000;
     initSocketServer(httpServer, corsOptions);

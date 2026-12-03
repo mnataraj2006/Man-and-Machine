@@ -47,7 +47,14 @@ const getEmployeeAttendance = async (req, res, next) => {
 };
 
 const createEmployee = async (req, res, next) => {
+  const tenantId = req.tenantId || req.user?.tenantId?._id || req.user?.tenantId || null;
+  const { assertWithinPlanLimit, releaseReservedSlot } = require('../services/saasUsageEntitlementService');
+  let reserved = false;
   try {
+    if (tenantId) {
+      await assertWithinPlanLimit(tenantId, 'employees', { increment: true });
+      reserved = true;
+    }
     const employee = await employeeService.createEmployee(req.body, req.file || null, req.user);
     res.status(201).json({
       success: true,
@@ -55,6 +62,7 @@ const createEmployee = async (req, res, next) => {
       employee,
     });
   } catch (err) {
+    if (reserved) await releaseReservedSlot(tenantId, 'employees');
     next(err);
   }
 };

@@ -1,26 +1,36 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { BarChart3, Building2, Plus, RefreshCw, ShieldCheck, Users } from 'lucide-react';
+import { BarChart3, Building2, Check, Edit3, Plus, RefreshCw, ShieldCheck, Users } from 'lucide-react';
 import saasBillingService from '../../services/saasBillingService';
+import platformService from '../../services/platformService';
+
+const EMPTY_PLAN_FORM = {
+  _id: null,
+  code: '',
+  name: '',
+  description: '',
+  monthly: 2999,
+  quarterly: 7999,
+  annual: 29999,
+  trialDays: 14,
+  maxBranches: 2,
+  maxActiveMembers: 500,
+  maxEmployees: 25,
+  maxBiometricDevices: 4,
+  maxStorageMb: 5120,
+  status: 'PUBLISHED',
+  isPublic: true,
+  enabledFeatures: ['EMAIL_NOTIFICATIONS', 'EMPLOYEE_MANAGEMENT', 'TRAINER_MANAGEMENT'],
+};
 
 export default function PlatformBillingAdmin() {
   const [analytics, setAnalytics] = useState(null);
   const [tenants, setTenants] = useState([]);
   const [plans, setPlans] = useState([]);
+  const [featureCatalog, setFeatureCatalog] = useState([]);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState(null);
-  const [showNewPlan, setShowNewPlan] = useState(false);
-  const [planForm, setPlanForm] = useState({
-    code: '',
-    name: '',
-    description: '',
-    monthly: 2999,
-    quarterly: 7999,
-    annual: 29999,
-    trialDays: 14,
-    maxBranches: 2,
-    maxActiveMembers: 500,
-    maxBiometricDevices: 4,
-  });
+  const [showPlanModal, setShowPlanModal] = useState(false);
+  const [planForm, setPlanForm] = useState(EMPTY_PLAN_FORM);
 
   const showNotice = useCallback((type, msg) => {
     setToast({ type, msg });
@@ -30,14 +40,16 @@ export default function PlatformBillingAdmin() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [aRes, tRes, pRes] = await Promise.all([
+      const [aRes, tRes, pRes, fRes] = await Promise.all([
         saasBillingService.getPlatformAnalytics(),
         saasBillingService.listPlatformTenants(),
         saasBillingService.listAllPlans(),
+        platformService.getFeatureCatalog().catch(() => ({ features: [] })),
       ]);
       setAnalytics(aRes);
       setTenants(tRes.tenants || []);
       setPlans(pRes.plans || []);
+      setFeatureCatalog(fRes.features || []);
     } catch (err) {
       showNotice('error', err.message || 'Failed to load platform SaaS admin');
     } finally {
@@ -49,10 +61,49 @@ export default function PlatformBillingAdmin() {
     loadAll();
   }, [loadAll]);
 
-  const handleCreatePlan = async (e) => {
+  const openCreatePlan = () => {
+    setPlanForm({ ...EMPTY_PLAN_FORM });
+    setShowPlanModal(true);
+  };
+
+  const openEditPlan = (p) => {
+    setPlanForm({
+      _id: p._id,
+      code: p.code || '',
+      name: p.name || '',
+      description: p.description || '',
+      monthly: p.pricing?.monthly ?? 0,
+      quarterly: p.pricing?.quarterly ?? 0,
+      annual: p.pricing?.annual ?? 0,
+      trialDays: p.trialDays ?? 14,
+      maxBranches: p.limits?.maxBranches ?? 1,
+      maxActiveMembers: p.limits?.maxActiveMembers ?? 250,
+      maxEmployees: p.limits?.maxEmployees ?? 10,
+      maxBiometricDevices: p.limits?.maxBiometricDevices ?? 2,
+      maxStorageMb: p.limits?.maxStorageMb ?? 1024,
+      status: p.status || 'PUBLISHED',
+      isPublic: p.isPublic !== false,
+      enabledFeatures: Array.isArray(p.enabledFeatures) ? [...p.enabledFeatures] : [],
+    });
+    setShowPlanModal(true);
+  };
+
+  const toggleFeature = (key) => {
+    setPlanForm((f) => {
+      const exists = f.enabledFeatures.includes(key);
+      return {
+        ...f,
+        enabledFeatures: exists
+          ? f.enabledFeatures.filter((k) => k !== key)
+          : [...f.enabledFeatures, key],
+      };
+    });
+  };
+
+  const handleSavePlan = async (e) => {
     e.preventDefault();
     try {
-      await saasBillingService.createPlan({
+      const payload = {
         code: planForm.code,
         name: planForm.name,
         description: planForm.description,
@@ -66,18 +117,26 @@ export default function PlatformBillingAdmin() {
         limits: {
           maxBranches: Number(planForm.maxBranches),
           maxActiveMembers: Number(planForm.maxActiveMembers),
-          maxEmployees: 25,
+          maxEmployees: Number(planForm.maxEmployees),
           maxBiometricDevices: Number(planForm.maxBiometricDevices),
-          maxStorageMb: 5120,
+          maxStorageMb: Number(planForm.maxStorageMb),
         },
-        status: 'PUBLISHED',
-        isPublic: true,
-      });
-      setShowNewPlan(false);
-      showNotice('success', 'SaaS plan created and published.');
+        enabledFeatures: planForm.enabledFeatures,
+        status: planForm.status,
+        isPublic: Boolean(planForm.isPublic),
+      };
+
+      if (planForm._id) {
+        await saasBillingService.updatePlan(planForm._id, payload);
+        showNotice('success', `Plan "${planForm.name}" updated.`);
+      } else {
+        await saasBillingService.createPlan(payload);
+        showNotice('success', `Plan "${planForm.name}" created.`);
+      }
+      setShowPlanModal(false);
       loadAll();
     } catch (err) {
-      showNotice('error', err.message || 'Failed to create plan');
+      showNotice('error', err.message || 'Failed to save plan');
     }
   };
 
@@ -115,23 +174,23 @@ export default function PlatformBillingAdmin() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="mm-page-title text-2xl sm:text-3xl">PLATFORM SAAS ADMINISTRATION</h2>
+          <h2 className="mm-page-title text-2xl sm:text-3xl">PLANS, FEATURES &amp; SUBSCRIPTIONS</h2>
           <p className="text-xs sm:text-sm text-[#B8B8B8] mt-1">
-            Platform-owner console for SaaS revenue analytics, dynamic plans, and tenant lifecycle control.
+            Configure SaaS plans, pricing, feature entitlements, and tenant subscription lifecycles.
           </p>
         </div>
         <div className="flex gap-2">
           <button
             type="button"
             onClick={loadAll}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#303030] bg-[#181818] px-3.5 py-2 text-xs font-bold uppercase text-[#D0D0D0]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#303030] bg-[#181818] px-3.5 py-2 text-xs font-bold uppercase text-[#D0D0D0] cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
           </button>
           <button
             type="button"
-            onClick={() => setShowNewPlan((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#EB3E2E] px-4 py-2 text-xs font-bold uppercase text-white"
+            onClick={openCreatePlan}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#EB3E2E] px-4 py-2 text-xs font-bold uppercase text-white cursor-pointer"
           >
             <Plus className="h-4 w-4" /> Create Plan
           </button>
@@ -190,46 +249,194 @@ export default function PlatformBillingAdmin() {
         </div>
       )}
 
-      {showNewPlan && (
-        <form onSubmit={handleCreatePlan} className="rounded-2xl border border-[#2B2B2B] bg-[#141414] p-5 space-y-4">
-          <h3 className="text-sm font-bold uppercase text-white">Create SaaS Plan</h3>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-            <input
-              required
-              placeholder="Code (e.g. GROWTH)"
-              value={planForm.code}
-              onChange={(e) => setPlanForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))}
-              className="rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2 text-white"
-            />
-            <input
-              required
-              placeholder="Plan Name"
-              value={planForm.name}
-              onChange={(e) => setPlanForm((f) => ({ ...f, name: e.target.value }))}
-              className="rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2 text-white"
-            />
-            <input
-              type="number"
-              placeholder="Monthly Price (INR)"
-              value={planForm.monthly}
-              onChange={(e) => setPlanForm((f) => ({ ...f, monthly: e.target.value }))}
-              className="rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2 text-white"
-            />
+      {/* Plans Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {plans.map((p) => (
+          <div key={p._id} className="rounded-2xl border border-[#282828] bg-[#141414] p-5 space-y-3 text-xs">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="text-sm font-bold text-white">{p.name}</div>
+                <div className="font-mono text-[10px] text-[#888]">
+                  {p.code} • {p.status} {p.isPublic ? '• PUBLIC' : '• HIDDEN'}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => openEditPlan(p)}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#343434] px-2.5 py-1 text-[11px] text-white hover:border-[#EB3E2E] cursor-pointer"
+              >
+                <Edit3 className="h-3 w-3" /> Edit
+              </button>
+            </div>
+            <div className="font-mono text-base font-bold text-emerald-400">
+              ₹{p.pricing?.monthly}/mo <span className="text-[11px] text-[#888]">• ₹{p.pricing?.annual}/yr</span>
+            </div>
+            <div className="text-[#A5A5A5]">
+              Limits: {p.limits?.maxBranches < 0 ? '∞' : p.limits?.maxBranches} branches •{' '}
+              {p.limits?.maxActiveMembers < 0 ? '∞' : p.limits?.maxActiveMembers} members •{' '}
+              {p.limits?.maxBiometricDevices < 0 ? '∞' : p.limits?.maxBiometricDevices} devices
+            </div>
+            <div className="text-[11px] text-[#888]">
+              Features ({p.enabledFeatures?.length || 0}): {(p.enabledFeatures || []).join(', ') || 'Core only'}
+            </div>
           </div>
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setShowNewPlan(false)} className="rounded-xl border border-[#303030] px-4 py-2 text-xs text-[#B8B8B8]">
-              Cancel
-            </button>
-            <button type="submit" className="rounded-xl bg-[#EB3E2E] px-4 py-2 text-xs font-bold uppercase text-white">
-              Publish Plan
-            </button>
-          </div>
-        </form>
+        ))}
+      </div>
+
+      {/* Create / Edit Plan Modal */}
+      {showPlanModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 overflow-y-auto">
+          <form
+            onSubmit={handleSavePlan}
+            className="w-full max-w-3xl rounded-2xl border border-[#2B2B2B] bg-[#141414] p-6 space-y-5 text-xs my-8"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold uppercase text-white">
+                {planForm._id ? `Edit Plan: ${planForm.name}` : 'Create SaaS Plan'}
+              </h3>
+              <button type="button" onClick={() => setShowPlanModal(false)} className="text-[#9A9A9A] hover:text-white">
+                Close
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-[#888] uppercase text-[10px] mb-1">Code</label>
+                <input
+                  required
+                  disabled={Boolean(planForm._id)}
+                  placeholder="GROWTH"
+                  value={planForm.code}
+                  onChange={(e) => setPlanForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))}
+                  className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2 text-white disabled:opacity-60"
+                />
+              </div>
+              <div>
+                <label className="block text-[#888] uppercase text-[10px] mb-1">Plan Name</label>
+                <input
+                  required
+                  value={planForm.name}
+                  onChange={(e) => setPlanForm((f) => ({ ...f, name: e.target.value }))}
+                  className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2 text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[#888] uppercase text-[10px] mb-1">Status</label>
+                <select
+                  value={planForm.status}
+                  onChange={(e) => setPlanForm((f) => ({ ...f, status: e.target.value }))}
+                  className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2 text-white"
+                >
+                  <option value="PUBLISHED">PUBLISHED</option>
+                  <option value="DRAFT">DRAFT</option>
+                  <option value="INACTIVE">INACTIVE</option>
+                  <option value="ARCHIVED">ARCHIVED</option>
+                </select>
+              </div>
+            </div>
+
+            <input
+              placeholder="Description"
+              value={planForm.description}
+              onChange={(e) => setPlanForm((f) => ({ ...f, description: e.target.value }))}
+              className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2 text-white"
+            />
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              {[
+                ['monthly', 'Monthly (INR)'],
+                ['quarterly', 'Quarterly (INR)'],
+                ['annual', 'Annual (INR)'],
+                ['trialDays', 'Trial Days'],
+              ].map(([k, lbl]) => (
+                <div key={k}>
+                  <label className="block text-[#888] uppercase text-[10px] mb-1">{lbl}</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={planForm[k]}
+                    onChange={(e) => setPlanForm((f) => ({ ...f, [k]: e.target.value }))}
+                    className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2 text-white"
+                  />
+                </div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+              {[
+                ['maxBranches', 'Max Branches (-1=∞)'],
+                ['maxActiveMembers', 'Max Members (-1=∞)'],
+                ['maxEmployees', 'Max Staff (-1=∞)'],
+                ['maxBiometricDevices', 'Max Devices (-1=∞)'],
+                ['maxStorageMb', 'Storage MB (-1=∞)'],
+              ].map(([k, lbl]) => (
+                <div key={k}>
+                  <label className="block text-[#888] uppercase text-[10px] mb-1">{lbl}</label>
+                  <input
+                    type="number"
+                    min="-1"
+                    value={planForm[k]}
+                    onChange={(e) => setPlanForm((f) => ({ ...f, [k]: e.target.value }))}
+                    className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2 text-white"
+                  />
+                </div>
+              ))}
+            </div>
+
+            <div>
+              <label className="block text-[#888] uppercase text-[10px] mb-2">Feature Entitlement Matrix</label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
+                {featureCatalog.map((feat) => {
+                  const checked = planForm.enabledFeatures.includes(feat.key);
+                  return (
+                    <button
+                      key={feat.key}
+                      type="button"
+                      onClick={() => toggleFeature(feat.key)}
+                      className={`flex items-center justify-between rounded-xl border px-3 py-2 text-left cursor-pointer ${
+                        checked
+                          ? 'border-emerald-500/40 bg-emerald-500/10 text-white'
+                          : 'border-[#2E2E2E] bg-[#191919] text-[#888]'
+                      }`}
+                    >
+                      <span>{feat.displayName}</span>
+                      {checked && <Check className="h-3.5 w-3.5 text-emerald-400 shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between pt-2">
+              <label className="inline-flex items-center gap-2 text-[#D0D0D0] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={planForm.isPublic}
+                  onChange={(e) => setPlanForm((f) => ({ ...f, isPublic: e.target.checked }))}
+                />
+                <span>Show on Public Landing Page</span>
+              </label>
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowPlanModal(false)}
+                  className="rounded-xl border border-[#303030] px-4 py-2 text-xs text-[#B8B8B8]"
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="rounded-xl bg-[#EB3E2E] px-5 py-2 text-xs font-bold uppercase text-white cursor-pointer">
+                  Save Plan
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
       )}
 
-      {/* Tenants Table */}
+      {/* Tenants & Subscriptions Table */}
       <div className="rounded-2xl border border-[#282828] bg-[#141414] p-5 space-y-3">
-        <h3 className="text-sm font-bold uppercase text-white">Gym Tenants &amp; Subscriptions ({plans.length} Plans)</h3>
+        <h3 className="text-sm font-bold uppercase text-white">Gym Tenants &amp; Subscriptions</h3>
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead>
@@ -258,7 +465,7 @@ export default function PlatformBillingAdmin() {
                       <button
                         type="button"
                         onClick={() => handleExtendTrial(t.subscription._id)}
-                        className="rounded-lg border border-[#343434] px-2.5 py-1 text-[11px] text-amber-300"
+                        className="rounded-lg border border-[#343434] px-2.5 py-1 text-[11px] text-amber-300 cursor-pointer"
                       >
                         +7d Trial
                       </button>
@@ -267,7 +474,7 @@ export default function PlatformBillingAdmin() {
                       <button
                         type="button"
                         onClick={() => handleSuspend(t.subscription._id)}
-                        className="rounded-lg border border-rose-500/30 px-2.5 py-1 text-[11px] text-rose-400"
+                        className="rounded-lg border border-rose-500/30 px-2.5 py-1 text-[11px] text-rose-400 cursor-pointer"
                       >
                         Suspend
                       </button>
@@ -276,7 +483,7 @@ export default function PlatformBillingAdmin() {
                       <button
                         type="button"
                         onClick={() => handleReactivate(t.subscription._id)}
-                        className="rounded-lg border border-emerald-500/30 px-2.5 py-1 text-[11px] text-emerald-400"
+                        className="rounded-lg border border-emerald-500/30 px-2.5 py-1 text-[11px] text-emerald-400 cursor-pointer"
                       >
                         Reactivate
                       </button>

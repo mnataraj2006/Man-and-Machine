@@ -2,8 +2,10 @@ const express = require('express');
 const router = express.Router();
 const reportController = require('../controllers/reportController');
 const { protect, authorize } = require('../middleware/authMiddleware');
+const { requireFeature } = require('../services/saasUsageEntitlementService');
 
 router.use(protect);
+router.use(requireFeature('ADVANCED_REPORTS'));
 
 // Admin-only report endpoints
 router.get('/summary', authorize('ADMIN'), reportController.getSummary);

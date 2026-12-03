@@ -155,12 +155,21 @@ const login = async (req, res, next) => {
     }
 
     const result = await authService.loginUser({ email, password, tenantSlug });
+    const tenantId = result.user?.tenantId?._id || result.user?.tenantId || null;
+    let entitlements = null;
+    if (tenantId) {
+      const { getTenantEntitlements } = require('../services/saasUsageEntitlementService');
+      entitlements = await getTenantEntitlements(tenantId).catch(() => null);
+    }
 
     return res.status(200).json({
       success: true,
       message: 'Login successful',
       token: result.token,
-      user: result.user,
+      user: {
+        ...result.user,
+        ...(entitlements ? { entitlements } : {}),
+      },
     });
   } catch (error) {
     next(error);
@@ -182,9 +191,19 @@ const getMe = async (req, res, next) => {
       });
     }
 
+    const tenantId = details?.tenantId?._id || details?.tenantId || req.tenantId || null;
+    let entitlements = null;
+    if (tenantId) {
+      const { getTenantEntitlements } = require('../services/saasUsageEntitlementService');
+      entitlements = await getTenantEntitlements(tenantId).catch(() => null);
+    }
+
     return res.status(200).json({
       success: true,
-      user: details,
+      user: {
+        ...details,
+        ...(entitlements ? { entitlements } : {}),
+      },
     });
   } catch (error) {
     next(error);

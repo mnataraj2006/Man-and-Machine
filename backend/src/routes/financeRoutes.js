@@ -1,11 +1,13 @@
 const express = require('express');
 const router = express.Router();
 const { protect, authorize } = require('../middleware/authMiddleware');
+const { requireFeature } = require('../services/saasUsageEntitlementService');
 const financeController = require('../controllers/financeController');
 
-// Strict defense-in-depth: every Finance endpoint requires authenticated ADMIN role
+// Strict defense-in-depth: every Finance endpoint requires authenticated ADMIN role + entitlement
 router.use(protect);
 router.use(authorize('ADMIN'));
+router.use(requireFeature('FINANCIAL_ANALYTICS'));
 
 // Summary
 router.get('/summary', financeController.getSummary);

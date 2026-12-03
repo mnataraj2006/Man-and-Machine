@@ -39,6 +39,77 @@ class SaasBillingService {
     return this.request('/plans');
   }
 
+  async getPublicPlans() {
+    const response = await fetch(`${API_BASE_URL}/billing/plans`);
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.message || 'Failed to load subscription plans.');
+    }
+    return data;
+  }
+
+  async getRegistrationQuote(payload) {
+    const response = await fetch(`${API_BASE_URL}/billing/public/register/quote`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.message || 'Failed to calculate plan quote.');
+    }
+    return data;
+  }
+
+  async initiatePublicRegistration(payload) {
+    const response = await fetch(`${API_BASE_URL}/billing/public/register/initiate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.message || 'Failed to initiate gym registration.');
+    }
+    return data;
+  }
+
+  async verifyPublicRegistrationPayment(payload) {
+    const response = await fetch(`${API_BASE_URL}/billing/public/register/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.message || 'Payment verification failed.');
+    }
+    return data;
+  }
+
+  async completeSandboxRegistration(payload) {
+    const response = await fetch(`${API_BASE_URL}/billing/public/register/sandbox-complete`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.message || 'Sandbox payment completion failed.');
+    }
+    return data;
+  }
+
+  async cancelPublicRegistrationPayment(payload) {
+    const response = await fetch(`${API_BASE_URL}/billing/public/register/cancel`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json().catch(() => ({}));
+    return data;
+  }
+
   startTrial(payload = {}) {
     return this.request('/trial/start', { method: 'POST', body: JSON.stringify(payload) });
   }

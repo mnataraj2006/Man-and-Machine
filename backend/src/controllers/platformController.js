@@ -328,7 +328,13 @@ const runBackupNow = async (req, res, next) => {
   }
 };
 
+const getFeatureCatalog = async (req, res) => {
+  const { FEATURE_CATALOG } = require('../services/saasUsageEntitlementService');
+  res.status(200).json({ success: true, features: FEATURE_CATALOG });
+};
+
 module.exports = {
+  getFeatureCatalog,
   getBackupStatus,
   runBackupNow,
   login,

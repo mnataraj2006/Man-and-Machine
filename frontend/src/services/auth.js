@@ -283,6 +283,14 @@ export const authService = {
     return !!localStorage.getItem(TOKEN_KEY);
   },
 
+  setSession: ({ token, user }) => {
+    if (!token || !user) return;
+    clearRequestCache();
+    localStorage.setItem(TOKEN_KEY, token);
+    localStorage.setItem(USER_KEY, JSON.stringify(user));
+    window.dispatchEvent(new CustomEvent('mm-auth-changed', { detail: { user } }));
+  },
+
   /**
    * Remove auth session and log out.
    */

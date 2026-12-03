@@ -51,6 +51,10 @@ class PlatformService {
     return this.request('/dashboard');
   }
 
+  getFeatureCatalog() {
+    return this.request('/features');
+  }
+
   listTenants(params = {}) {
     const qs = new URLSearchParams(params).toString();
     return this.request(`/tenants${qs ? `?${qs}` : ''}`);

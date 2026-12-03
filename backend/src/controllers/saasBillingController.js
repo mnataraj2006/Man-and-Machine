@@ -1,4 +1,5 @@
 const saasSubscriptionService = require('../services/saasSubscriptionService');
+const publicGymRegistrationService = require('../services/publicGymRegistrationService');
 const SaasBillingConfig = require('../models/SaasBillingConfig');
 
 const getTenantIdFromReq = (req) => req.tenantId || req.user?.tenantId?._id || req.user?.tenantId || null;
@@ -297,9 +298,75 @@ const updatePlatformBillingConfig = async (req, res, next) => {
   }
 };
 
+// ─── Public Paid Gym Registration Flow ───────────────────────────────────────
+
+const getPublicRegistrationQuote = async (req, res, next) => {
+  try {
+    const quote = await publicGymRegistrationService.calculateRegistrationQuote({
+      planId: req.body?.planId || req.query?.planId,
+      planCode: req.body?.planCode || req.query?.planCode,
+      billingInterval: req.body?.billingInterval || req.query?.billingInterval || 'MONTHLY',
+    });
+    res.status(200).json({ success: true, ...quote });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const initiatePublicRegistration = async (req, res, next) => {
+  try {
+    const result = await publicGymRegistrationService.initiatePublicRegistration(req.body || {});
+    res.status(result.alreadyCompleted ? 200 : 201).json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const verifyPublicRegistrationPayment = async (req, res, next) => {
+  try {
+    const result = await publicGymRegistrationService.verifyAndCompleteRegistration({
+      orderId: req.body?.orderId,
+      paymentId: req.body?.paymentId,
+      signature: req.body?.signature,
+    });
+    res.status(200).json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const completeSandboxPublicRegistration = async (req, res, next) => {
+  try {
+    const result = await publicGymRegistrationService.completeSandboxRegistration({
+      orderId: req.body?.orderId,
+    });
+    res.status(200).json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const cancelPublicRegistrationPayment = async (req, res, next) => {
+  try {
+    const reg = await publicGymRegistrationService.markRegistrationPaymentStatus({
+      orderId: req.body?.orderId,
+      status: req.body?.status === 'FAILED' ? 'FAILED' : 'CANCELLED',
+      reason: req.body?.reason || '',
+    });
+    res.status(200).json({ success: true, status: reg?.status || 'CANCELLED' });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   getBillingOverview,
   getPublicPlans,
+  getPublicRegistrationQuote,
+  initiatePublicRegistration,
+  verifyPublicRegistrationPayment,
+  completeSandboxPublicRegistration,
+  cancelPublicRegistrationPayment,
   startTrial,
   createCheckoutOrder,
   verifyCheckoutPayment,

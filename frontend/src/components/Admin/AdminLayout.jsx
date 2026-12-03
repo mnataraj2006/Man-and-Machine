@@ -74,29 +74,37 @@ export default function AdminLayout({ children, currentPath, onNavigate, onLogou
     { label: 'Finance Config', path: '/admin/finance/config', icon: SlidersHorizontal },
   ];
 
-  const navItems = [
+  const entitlements = user?.entitlements || null;
+  const hasFeature = (featureKey) => {
+    if (!featureKey) return true;
+    if (!entitlements || entitlements.isLegacyUnassigned) return true;
+    return Array.isArray(entitlements.features) && entitlements.features.includes(featureKey);
+  };
+
+  const allNavItems = [
     { label: 'Dashboard', path: '/admin/dashboard', icon: LayoutDashboard },
     { label: 'Setup & Onboarding', path: '/admin/onboarding', icon: SlidersHorizontal },
     { label: 'Branches', path: '/admin/branches', icon: Building2 },
     { label: 'Clients', path: '/admin/clients', icon: Users },
-    { label: 'Trainers', path: '/admin/trainers', icon: Dumbbell },
-    { label: 'Employees', path: '/admin/employees', icon: Briefcase },
+    { label: 'Trainers', path: '/admin/trainers', icon: Dumbbell, featureKey: 'TRAINER_MANAGEMENT' },
+    { label: 'Employees', path: '/admin/employees', icon: Briefcase, featureKey: 'EMPLOYEE_MANAGEMENT' },
     { label: 'Membership Plans', path: '/admin/membership-plans', icon: ClipboardList },
     { label: 'Memberships', path: '/admin/memberships', icon: CreditCard },
     { label: 'Attendance', path: '/admin/attendance', icon: CalendarCheck },
-    { label: 'Biometric Devices', path: '/admin/biometric', icon: Fingerprint },
+    { label: 'Biometric Devices', path: '/admin/biometric', icon: Fingerprint, featureKey: 'BIOMETRIC_INTEGRATION' },
     { label: 'Payments', path: '/admin/payments', icon: Receipt },
     {
       label: 'Finance',
       path: '/admin/finance',
       icon: Wallet,
+      featureKey: 'FINANCIAL_ANALYTICS',
       children: financeSubItems,
     },
-    { label: 'Reports', path: '/admin/reports', icon: BarChart3 },
+    { label: 'Reports', path: '/admin/reports', icon: BarChart3, featureKey: 'ADVANCED_REPORTS' },
     { label: 'Announcements', path: '/admin/notifications', icon: Megaphone },
     { label: 'Gym Gallery', path: '/admin/website/gallery', icon: ImageIcon },
     { label: 'Website Content', path: '/admin/website/content', icon: Globe },
-    { label: 'WhatsApp', path: '/admin/settings/whatsapp', icon: MessageCircle },
+    { label: 'WhatsApp', path: '/admin/settings/whatsapp', icon: MessageCircle, featureKey: 'WHATSAPP_NOTIFICATIONS' },
     { label: 'Communication Settings', path: '/admin/settings/sms', icon: MessageSquare },
     { label: 'Gym Configuration', path: '/admin/settings/tenant', icon: SlidersHorizontal },
     { label: 'Subscription & Billing', path: '/admin/settings/billing', icon: CreditCard },
@@ -104,6 +112,8 @@ export default function AdminLayout({ children, currentPath, onNavigate, onLogou
     { label: 'Value Configuration', path: '/admin/settings/value-configuration', icon: SlidersHorizontal },
     { label: 'Settings', path: '/admin/settings', icon: Settings },
   ];
+
+  const navItems = allNavItems.filter((item) => hasFeature(item.featureKey));
 
   const fetchBranches = async () => {
     try {
@@ -118,6 +128,7 @@ export default function AdminLayout({ children, currentPath, onNavigate, onLogou
 
   useEffect(() => {
     fetchBranches();
+    authService.getMe().catch(() => null);
     const handleAuthChanged = (e) => {
       setUser(e?.detail?.user || authService.getUser());
     };

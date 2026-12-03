@@ -169,7 +169,11 @@ async function ensureDefaultPlans() {
     },
   ];
 
-  await SaasPlan.insertMany(defaults);
+  for (const d of defaults) {
+    await SaasPlan.updateOne({ code: d.code }, { $setOnInsert: d }, { upsert: true }).catch((err) => {
+      if (err?.code !== 11000) throw err;
+    });
+  }
 }
 
 async function listPlans({ publicOnly = false } = {}) {
@@ -714,6 +718,41 @@ async function processWebhook({ rawBody, signature, payload, provider = 'SANDBOX
     }
 
     if (!payment) {
+      const PendingGymRegistration = require('../models/PendingGymRegistration');
+      const pendingReg = orderId
+        ? await PendingGymRegistration.findOne({ 'payment.orderId': orderId })
+        : null;
+      if (pendingReg) {
+        webhookDoc.providerOrderId = orderId;
+        webhookDoc.providerPaymentId = paymentId || '';
+        if (eventType === 'payment.captured' || eventType === 'order.paid') {
+          const pubRegService = require('./publicGymRegistrationService');
+          const res = await pubRegService.finalizePendingRegistration({
+            pendingReg,
+            paymentId: paymentId || `wh_${eventId}`,
+            signature,
+            source: 'WEBHOOK',
+          });
+          webhookDoc.tenantId = res.tenant?._id || pendingReg.activatedTenantId || null;
+          webhookDoc.status = 'PROCESSED';
+          webhookDoc.processedAt = new Date();
+          await webhookDoc.save();
+          return { duplicate: false, eventId, status: 'PROCESSED', registrationRef: pendingReg.registrationRef };
+        }
+        if (eventType === 'payment.failed' && pendingReg.status !== 'COMPLETED') {
+          const pubRegService = require('./publicGymRegistrationService');
+          await pubRegService.markRegistrationPaymentStatus({
+            orderId,
+            status: 'FAILED',
+            reason: entity.error_description || 'Payment failed at gateway',
+          });
+          webhookDoc.status = 'PROCESSED';
+          webhookDoc.processedAt = new Date();
+          await webhookDoc.save();
+          return { duplicate: false, eventId, status: 'PROCESSED' };
+        }
+      }
+
       webhookDoc.status = 'IGNORED';
       webhookDoc.errorMessage = 'No matching server-created payment order found.';
       webhookDoc.processedAt = new Date();
@@ -1192,4 +1231,5 @@ module.exports = {
   getPlatformAnalytics,
   listPlatformTenantsWithSubscriptions,
   notifyTenantOwners,
+  syncTenantSubscriptionSnapshot,
 };

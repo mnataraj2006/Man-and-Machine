@@ -1,5 +1,8 @@
 import React, { useState, useEffect, Suspense, lazy, startTransition } from 'react';
 
+const LandingPage = lazy(() => import('./pages/LandingPage.jsx'));
+const LegalPage = lazy(() => import('./pages/LegalPage.jsx'));
+const FeatureUpgradeGate = lazy(() => import('./components/Admin/FeatureUpgradeGate.jsx'));
 const Login = lazy(() => import('./pages/Login.jsx'));
 const Signup = lazy(() => import('./pages/Signup.jsx'));
 const RegisterGym = lazy(() => import('./pages/RegisterGym.jsx'));
@@ -172,11 +175,15 @@ export default function App() {
       return isAuthed ? authService.getDashboardRoute(role) : '/login';
     }
 
-    if (path === '/' || path === '') {
-      return isAuthed ? authService.getDashboardRoute(role) : '/login';
+    if (path === '/' || path === '' || path === '/pricing' || path === '/terms' || path === '/privacy') {
+      return path === '' ? '/' : path;
     }
 
     const isKnownPublicAuthRoute =
+      path === '/' ||
+      path === '/pricing' ||
+      path === '/terms' ||
+      path === '/privacy' ||
       path === '/login' ||
       path === '/platform/login' ||
       path.startsWith('/login/') ||
@@ -190,7 +197,7 @@ export default function App() {
       path.startsWith('/reset-password/');
 
     if (!isKnownPublicAuthRoute && !path.startsWith('/client') && !path.startsWith('/admin') && !path.startsWith('/trainer') && !path.startsWith('/platform') && path !== '/account') {
-      return isAuthed ? authService.getDashboardRoute(role) : '/login';
+      return isAuthed ? authService.getDashboardRoute(role) : '/';
     }
     return path;
   };
@@ -312,6 +319,26 @@ export default function App() {
 
   // Admin Application Area: Unified Multi-Branch Admin Suite
   if (currentPath.startsWith('/admin')) {
+    const currentUser = authService.getUser();
+    const userEnt = currentUser?.entitlements || null;
+    const gateIfMissing = (featureCode, featureLabel, node) => {
+      if (
+        userEnt &&
+        !userEnt.isLegacyUnassigned &&
+        (!Array.isArray(userEnt.features) || !userEnt.features.includes(featureCode))
+      ) {
+        return (
+          <FeatureUpgradeGate
+            featureCode={featureCode}
+            featureLabel={featureLabel}
+            entitlements={userEnt}
+            onNavigate={navigate}
+          />
+        );
+      }
+      return node;
+    };
+
     let adminContent = null;
 
     if (currentPath === '/admin/dashboard' || currentPath === '/admin') {
@@ -331,12 +358,12 @@ export default function App() {
     } else if (currentPath === '/admin/clients' || currentPath.startsWith('/admin/clients/')) {
       adminContent = <AdminClients onNavigate={navigate} />;
     } else if (currentPath === '/admin/trainers' || currentPath.startsWith('/admin/trainers/')) {
-      adminContent = <AdminTrainers onNavigate={navigate} />;
+      adminContent = gateIfMissing('TRAINER_MANAGEMENT', 'Trainer Management', <AdminTrainers onNavigate={navigate} />);
     } else if (currentPath === '/admin/employees') {
-      adminContent = <AdminEmployees onNavigate={navigate} />;
+      adminContent = gateIfMissing('EMPLOYEE_MANAGEMENT', 'Employee Management', <AdminEmployees onNavigate={navigate} />);
     } else if (currentPath.startsWith('/admin/employees/')) {
       const empId = currentPath.replace('/admin/employees/', '').split('/')[0];
-      adminContent = <AdminEmployeeProfile employeeId={empId} onNavigate={navigate} />;
+      adminContent = gateIfMissing('EMPLOYEE_MANAGEMENT', 'Employee Management', <AdminEmployeeProfile employeeId={empId} onNavigate={navigate} />);
     } else if (currentPath === '/admin/membership-plans' || currentPath.startsWith('/admin/membership-plans/')) {
       adminContent = <AdminMembershipPlans onNavigate={navigate} />;
     } else if (currentPath === '/admin/memberships') {
@@ -344,28 +371,28 @@ export default function App() {
     } else if (currentPath === '/admin/attendance') {
       adminContent = <AdminAttendance onNavigate={navigate} />;
     } else if (currentPath === '/admin/biometric' || currentPath.startsWith('/admin/biometric/')) {
-      adminContent = <AdminBiometricDevices onNavigate={navigate} />;
+      adminContent = gateIfMissing('BIOMETRIC_INTEGRATION', 'Biometric Devices & Access', <AdminBiometricDevices onNavigate={navigate} />);
     } else if (currentPath === '/admin/payments') {
       adminContent = <AdminPayments onNavigate={navigate} />;
     } else if (currentPath === '/admin/finance' || currentPath === '/admin/finance/summary') {
-      adminContent = <AdminFinanceSummary onNavigate={navigate} />;
+      adminContent = gateIfMissing('FINANCIAL_ANALYTICS', 'Finance & Invoices', <AdminFinanceSummary onNavigate={navigate} />);
     } else if (currentPath === '/admin/finance/cash-approvals') {
-      adminContent = <AdminCashApprovals onNavigate={navigate} />;
+      adminContent = gateIfMissing('FINANCIAL_ANALYTICS', 'Finance & Invoices', <AdminCashApprovals onNavigate={navigate} />);
     } else if (currentPath === '/admin/finance/invoices/today') {
-      adminContent = <AdminTodayInvoices onNavigate={navigate} />;
+      adminContent = gateIfMissing('FINANCIAL_ANALYTICS', 'Finance & Invoices', <AdminTodayInvoices onNavigate={navigate} />);
     } else if (currentPath === '/admin/finance/invoices') {
-      adminContent = <AdminAllInvoices onNavigate={navigate} />;
+      adminContent = gateIfMissing('FINANCIAL_ANALYTICS', 'Finance & Invoices', <AdminAllInvoices onNavigate={navigate} />);
     } else if (currentPath === '/admin/finance/collections/daily') {
-      adminContent = <AdminDailyCollections onNavigate={navigate} />;
+      adminContent = gateIfMissing('FINANCIAL_ANALYTICS', 'Finance & Invoices', <AdminDailyCollections onNavigate={navigate} />);
     } else if (currentPath === '/admin/finance/collections/monthly') {
-      adminContent = <AdminMonthlyCollections onNavigate={navigate} />;
+      adminContent = gateIfMissing('FINANCIAL_ANALYTICS', 'Finance & Invoices', <AdminMonthlyCollections onNavigate={navigate} />);
     } else if (currentPath === '/admin/finance/expenses') {
-      adminContent = <AdminExpenses onNavigate={navigate} />;
+      adminContent = gateIfMissing('FINANCIAL_ANALYTICS', 'Finance & Invoices', <AdminExpenses onNavigate={navigate} />);
     } else if (currentPath === '/admin/finance/config') {
-      adminContent = <AdminFinanceConfig onNavigate={navigate} />;
+      adminContent = gateIfMissing('FINANCIAL_ANALYTICS', 'Finance & Invoices', <AdminFinanceConfig onNavigate={navigate} />);
     } else if (currentPath === '/admin/reports' || currentPath.startsWith('/admin/reports/')) {
       const cat = currentPath.startsWith('/admin/reports/') ? currentPath.replace('/admin/reports/', '').split('/')[0] : null;
-      adminContent = <AdminReports initialCategory={cat || null} onNavigate={navigate} />;
+      adminContent = gateIfMissing('ADVANCED_REPORTS', 'Advanced Reports', <AdminReports initialCategory={cat || null} onNavigate={navigate} />);
     } else if (currentPath === '/admin/notifications') {
       adminContent = <AdminNotifications onNavigate={navigate} />;
     } else if (currentPath === '/admin/website/gallery') {
@@ -387,13 +414,13 @@ export default function App() {
     } else if (currentPath === '/admin/settings/sms' || currentPath === '/admin/settings/communications') {
       adminContent = <AdminSmsSettings onNavigate={navigate} />;
     } else if (currentPath === '/admin/settings/whatsapp') {
-      adminContent = <WhatsAppSettings initialTab="connection" />;
+      adminContent = gateIfMissing('WHATSAPP_NOTIFICATIONS', 'WhatsApp Business', <WhatsAppSettings initialTab="connection" />);
     } else if (currentPath === '/admin/settings/whatsapp/templates') {
-      adminContent = <WhatsAppSettings initialTab="templates" />;
+      adminContent = gateIfMissing('WHATSAPP_NOTIFICATIONS', 'WhatsApp Business', <WhatsAppSettings initialTab="templates" />);
     } else if (currentPath === '/admin/settings/whatsapp/automation') {
-      adminContent = <WhatsAppSettings initialTab="automation" />;
+      adminContent = gateIfMissing('WHATSAPP_NOTIFICATIONS', 'WhatsApp Business', <WhatsAppSettings initialTab="automation" />);
     } else if (currentPath === '/admin/settings/whatsapp/logs' || currentPath === '/admin/whatsapp/logs') {
-      adminContent = <WhatsAppSettings initialTab="logs" />;
+      adminContent = gateIfMissing('WHATSAPP_NOTIFICATIONS', 'WhatsApp Business', <WhatsAppSettings initialTab="logs" />);
     } else {
       adminContent = <AdminDashboardHome onNavigate={navigate} />;
     }
@@ -476,8 +503,37 @@ export default function App() {
     );
   }
 
-  // Dedicated Gym Organization Registration (/register-gym)
-  if (currentPath === '/register-gym') {
+  // Public Landing Page (/ and /pricing)
+  if (currentPath === '/' || currentPath === '/pricing') {
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <LandingPage onNavigate={navigate} />
+      </Suspense>
+    );
+  }
+
+  // Legal Pages (/terms and /privacy)
+  if (currentPath === '/terms' || currentPath === '/privacy') {
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <LegalPage type={currentPath === '/privacy' ? 'privacy' : 'terms'} onNavigate={navigate} />
+      </Suspense>
+    );
+  }
+
+  // Dedicated Gym Organization Registration (/register-gym, /register, /register/plan|business|owner|review|payment|success)
+  const isGymRegSubpath = [
+    '/register-gym',
+    '/register',
+    '/register/plan',
+    '/register/business',
+    '/register/owner',
+    '/register/review',
+    '/register/payment',
+    '/register/success',
+  ].includes(currentPath);
+
+  if (isGymRegSubpath) {
     return (
       <Suspense fallback={<RouteFallback />}>
         <RegisterGym onNavigate={navigate} />
@@ -486,7 +542,7 @@ export default function App() {
   }
 
   // Dedicated Tenant Login (/login/:tenantSlug)
-  if (currentPath.startsWith('/login/')) {
+  if (currentPath === '/login' || currentPath.startsWith('/login/')) {
     return (
       <Suspense fallback={<RouteFallback />}>
         <Login onNavigate={navigate} />
@@ -494,10 +550,9 @@ export default function App() {
     );
   }
 
-  // Dedicated Signup & Register routes (supports /signup?tenantSlug=... and /signup/:tenantSlug)
+  // Dedicated Member Signup routes (/signup, /signup/:tenantSlug, /register/:tenantSlug)
   if (
     currentPath === '/signup' ||
-    currentPath === '/register' ||
     currentPath.startsWith('/signup/') ||
     currentPath.startsWith('/register/')
   ) {

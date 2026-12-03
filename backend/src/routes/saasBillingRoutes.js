@@ -8,8 +8,20 @@ const { createRateLimiter } = require('../middleware/rateLimitMiddleware');
 // Public SaaS Payment Webhook (authenticated via HMAC signature on rawBody)
 router.post('/webhook', saasBillingController.handlePaymentWebhook);
 
-// Publicly viewable SaaS plans
+// Publicly viewable SaaS plans & paid gym registration flow
+const publicRegLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  keyPrefix: 'public-gym-reg',
+  message: 'Too many registration requests. Please try again shortly.',
+});
+
 router.get('/plans', saasBillingController.getPublicPlans);
+router.post('/public/register/quote', publicRegLimiter, saasBillingController.getPublicRegistrationQuote);
+router.post('/public/register/initiate', publicRegLimiter, saasBillingController.initiatePublicRegistration);
+router.post('/public/register/verify', publicRegLimiter, saasBillingController.verifyPublicRegistrationPayment);
+router.post('/public/register/sandbox-complete', publicRegLimiter, saasBillingController.completeSandboxPublicRegistration);
+router.post('/public/register/cancel', publicRegLimiter, saasBillingController.cancelPublicRegistrationPayment);
 
 // Authenticated routes
 router.use(protect);
