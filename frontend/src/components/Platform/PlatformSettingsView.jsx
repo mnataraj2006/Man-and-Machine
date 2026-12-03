@@ -9,6 +9,8 @@ import {
   ExternalLink,
   History,
   Lock,
+  Monitor,
+  Moon,
   Palette,
   Plug,
   RefreshCw,
@@ -18,10 +20,12 @@ import {
   Shield,
   Sliders,
   Sparkles,
+  Sun,
   Wrench,
   X,
 } from 'lucide-react';
 import platformService from '../../services/platformService';
+import { useTheme } from '../../context/ThemeContext';
 
 const CATEGORIES = [
   { id: 'general', label: 'General', icon: Settings },
@@ -150,6 +154,7 @@ export default function PlatformSettingsView({
   onSaveSettings,
   onNotify,
 }) {
+  const { theme, resolvedTheme, setTheme, isSaving: isThemeSaving } = useTheme();
   const [activeTab, setActiveTab] = useState('general');
   const [draft, setDraft] = useState(() => normalizeDraft(settings));
   const [baselineJson, setBaselineJson] = useState(() => JSON.stringify(normalizeDraft(settings)));
@@ -482,6 +487,46 @@ export default function PlatformSettingsView({
                 <p className="text-[#8E8E8E] mt-0.5">
                   Global SaaS identity and regional defaults. Existing tenants retain their own branch currency, timezone, and locale overrides.
                 </p>
+              </div>
+
+              {/* Appearance (Light / Dark / System Theme) */}
+              <div className="rounded-xl border border-[#262626] bg-[#181818] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                  <div className="font-bold text-white">Control Center Appearance</div>
+                  <div className="text-[11px] text-[#8E8E8E]">
+                    Switch between Dark, Light, or System theme for your Platform Control Center (saved per user).
+                    Active: <strong className="uppercase text-[#D0D0D0]">{resolvedTheme}</strong>
+                  </div>
+                </div>
+                <div className="inline-flex rounded-xl border border-[#303030] bg-[#141414] p-1 gap-1 shrink-0">
+                  {[
+                    { id: 'dark', label: 'Dark', icon: Moon },
+                    { id: 'light', label: 'Light', icon: Sun },
+                    { id: 'system', label: 'System', icon: Monitor },
+                  ].map((opt) => {
+                    const TIcon = opt.icon;
+                    const active = theme === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        disabled={isThemeSaving}
+                        onClick={() => {
+                          setTheme(opt.id);
+                          onNotify?.('success', `Platform theme switched to ${opt.label}.`);
+                        }}
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#EB3E2E] text-white'
+                            : 'text-[#B8B8B8] hover:bg-[#1E1E1E] hover:text-white'
+                        }`}
+                      >
+                        <TIcon className="h-3.5 w-3.5" />
+                        <span>{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>

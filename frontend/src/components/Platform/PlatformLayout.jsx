@@ -14,6 +14,7 @@ import {
   Users,
 } from 'lucide-react';
 import authService from '../../services/auth';
+import { useTheme } from '../../context/ThemeContext';
 
 const NAV_ITEMS = [
   { key: 'dashboard', label: 'Overview & Revenue', icon: LayoutDashboard },
@@ -32,6 +33,7 @@ const NAV_ITEMS = [
 
 export default function PlatformLayout({ activeSection, onSelectSection, onNavigate, children }) {
   const user = authService.getUser();
+  const { resolvedTheme } = useTheme();
 
   const handleLogout = async () => {
     await authService.logout();
@@ -40,7 +42,10 @@ export default function PlatformLayout({ activeSection, onSelectSection, onNavig
   };
 
   return (
-    <div className="min-h-screen bg-[#0D0D0D] text-[#F5F5F5] flex flex-col md:flex-row">
+    <div
+      data-theme={resolvedTheme}
+      className="mm-dashboard-theme min-h-screen bg-[#0D0D0D] text-[#F5F5F5] flex flex-col md:flex-row"
+    >
       {/* Sidebar */}
       <aside className="w-full md:w-64 shrink-0 border-b md:border-b-0 md:border-r border-[#242424] bg-[#121212] p-4 flex flex-col justify-between">
         <div className="space-y-5">

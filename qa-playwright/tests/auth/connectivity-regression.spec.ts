@@ -305,6 +305,11 @@ test.describe('Page Connectivity, Role Protection & 404 Regressions', () => {
     await expect(page.locator('body')).toContainText(/General Platform Settings/i);
     await expect(page.locator('body')).toContainText(/Config v1/i);
 
+    await page.getByRole('button', { name: /^Light$/i }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await page.getByRole('button', { name: /^Dark$/i }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
     const phoneInput = page.getByPlaceholder('+91 98765 43210');
     await phoneInput.fill('+91 98765 00001');
     await expect(page.locator('body')).toContainText(/Unsaved Changes/i);

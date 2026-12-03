@@ -109,11 +109,12 @@ export function ThemeProvider({ children }) {
     return () => mediaQuery.removeListener(handleChange);
   }, []);
 
-  // Keep DOM attribute synchronized: public/auth pages stay light, platform stays dark, dashboards apply resolvedTheme
+  // Keep DOM attribute synchronized: public/auth pages stay light, platform auth stays dark, dashboards & platform portal apply resolvedTheme
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const root = document.documentElement;
-    const effective = isDashboardRoute ? resolvedTheme : isPlatformPath(routePath) ? 'dark' : 'light';
+    const isPlatformPortal = isPlatformPath(routePath) && !routePath.startsWith('/platform/auth/');
+    const effective = isDashboardRoute || isPlatformPortal ? resolvedTheme : isPlatformPath(routePath) ? 'dark' : 'light';
     root.dataset.theme = effective;
     root.classList.toggle('dark', effective === 'dark');
   }, [isDashboardRoute, routePath, resolvedTheme]);
