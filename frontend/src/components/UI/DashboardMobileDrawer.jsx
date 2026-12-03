@@ -66,21 +66,21 @@ export default function DashboardMobileDrawer({
 
       {/* Slide-out Sidebar Panel */}
       <aside
-        className={`relative z-10 w-[min(300px,84vw)] max-w-full h-full bg-[#111111] border-r border-[#303030] shadow-2xl flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`relative z-10 w-[min(300px,84vw)] max-w-full h-full bg-[#111114] border-r border-[#2A2A32] shadow-2xl flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         {/* Drawer Brand Header & Close Button */}
-        <div className="px-4 py-3.5 border-b border-[#252525] flex items-center justify-between gap-2 shrink-0">
+        <div className="px-4 py-3.5 border-b border-[#202027] flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-[#181818] p-1 flex items-center justify-center shrink-0 border border-[#303030]">
+            <div className="w-8 h-8 rounded-lg bg-[#16161A] p-1 flex items-center justify-center shrink-0 border border-[#2A2A32]">
               <img src="/favicon.png" alt="Man & Machine" className="w-full h-full object-contain" />
             </div>
             <div className="flex flex-col min-w-0">
-              <span className="font-display font-bold text-sm text-[#F5F5F5] uppercase tracking-tight truncate leading-tight">
+              <span className="font-display font-bold text-sm text-[#F5F5F7] uppercase tracking-tight truncate leading-tight">
                 MAN &amp; MACHINE
               </span>
-              <span className="text-[9px] font-semibold uppercase tracking-widest text-[#F03B2E] truncate">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#F24B3D] truncate">
                 {portalLabel}
               </span>
             </div>
@@ -90,7 +90,7 @@ export default function DashboardMobileDrawer({
             type="button"
             onClick={onClose}
             aria-label="Close navigation menu"
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#181818] hover:bg-[#202020] text-[#F5F5F5] border border-[#303030] hover:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F03B2E] transition-colors cursor-pointer shrink-0"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#16161A] hover:bg-[#1E1E24] text-[#F5F5F7] border border-[#2A2A32] hover:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] transition-colors cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>

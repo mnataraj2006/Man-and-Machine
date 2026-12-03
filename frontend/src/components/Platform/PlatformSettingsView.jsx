@@ -41,7 +41,7 @@ const CATEGORIES = [
 ];
 
 const DEFAULT_BRANDING = {
-  primaryColor: '#EB3E2E',
+  primaryColor: '#F24B3D',
   accentColor: '#F97316',
   logoUrl: '',
   faviconUrl: '',
@@ -66,7 +66,7 @@ function normalizeDraft(s) {
       defaultTimeFormat: s.general?.defaultTimeFormat || '12h',
     },
     platformBranding: {
-      primaryColor: s.platformBranding?.primaryColor || '#EB3E2E',
+      primaryColor: s.platformBranding?.primaryColor || '#F24B3D',
       accentColor: s.platformBranding?.accentColor || '#F97316',
       logoUrl: s.platformBranding?.logoUrl || '',
       faviconUrl: s.platformBranding?.faviconUrl || '',
@@ -139,7 +139,7 @@ function StatusPill({ status }) {
       ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
       : 'bg-rose-500/15 text-rose-300 border-rose-500/30';
   return (
-    <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${cls}`}>
+    <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-bold uppercase ${cls}`}>
       {s.replace(/_/g, ' ')}
     </span>
   );
@@ -212,7 +212,7 @@ export default function PlatformSettingsView({
       }
     }
     if (!/^#[0-9A-Fa-f]{6}$/.test(d.platformBranding.primaryColor.trim())) {
-      return 'Primary brand color must be a valid 6-digit hex color (e.g. #EB3E2E).';
+      return 'Primary brand color must be a valid 6-digit hex color (e.g. #F24B3D).';
     }
     if (!/^#[0-9A-Fa-f]{6}$/.test(d.platformBranding.accentColor.trim())) {
       return 'Accent color must be a valid 6-digit hex color (e.g. #F97316).';
@@ -338,8 +338,8 @@ export default function PlatformSettingsView({
   if (loading && !draft) {
     return (
       <div className="space-y-4">
-        <div className="h-24 rounded-2xl bg-[#141414] border border-[#242424] animate-pulse" />
-        <div className="h-96 rounded-2xl bg-[#141414] border border-[#242424] animate-pulse" />
+        <div className="h-24 rounded-2xl bg-[#16161A] border border-[#202027] animate-pulse" />
+        <div className="h-96 rounded-2xl bg-[#16161A] border border-[#202027] animate-pulse" />
       </div>
     );
   }
@@ -354,7 +354,7 @@ export default function PlatformSettingsView({
         <button
           type="button"
           onClick={onRefresh}
-          className="rounded-xl bg-[#EB3E2E] px-4 py-2 font-bold uppercase text-white cursor-pointer"
+          className="rounded-xl bg-[#D62E1F] px-4 py-2 font-bold uppercase text-white cursor-pointer"
         >
           Retry
         </button>
@@ -373,22 +373,22 @@ export default function PlatformSettingsView({
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="rounded-2xl border border-[#282828] bg-[#141414] p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-2xl font-bold uppercase tracking-tight text-white">Platform Settings</h1>
             {isDirty && (
-              <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-bold uppercase text-amber-300">
+              <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold uppercase text-amber-300">
                 Unsaved Changes
               </span>
             )}
             {draft.maintenanceMode.enabled && (
-              <span className="rounded-full border border-rose-500/40 bg-rose-500/15 px-2.5 py-0.5 text-[10px] font-bold uppercase text-rose-300">
+              <span className="rounded-full border border-rose-500/40 bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-bold uppercase text-rose-300">
                 Maintenance Active
               </span>
             )}
           </div>
-          <p className="text-xs text-[#9A9A9A] mt-1">
+          <p className="text-xs text-[#9CA0A8] mt-1">
             Configure global platform behavior, security, integrations, and operational preferences.
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-4 text-[11px] text-[#7E7E7E]">
@@ -404,7 +404,7 @@ export default function PlatformSettingsView({
                 {settings?.updatedBy?.name || settings?.updatedBy?.email || 'System Default'}
               </strong>
             </span>
-            <span className="font-mono text-[#888]">Config v{settings?.configVersion || 1}</span>
+            <span className="font-mono text-[#9CA0A8]">Config v{settings?.configVersion || 1}</span>
           </div>
         </div>
 
@@ -412,14 +412,14 @@ export default function PlatformSettingsView({
           <button
             type="button"
             onClick={onRefresh}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#303030] bg-[#1A1A1A] px-3 py-2 font-semibold text-[#D0D0D0] hover:border-[#EB3E2E] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#2A2A32] bg-[#1E1E24] px-3 py-2 font-semibold text-[#D0D0D0] hover:border-[#F24B3D] cursor-pointer"
           >
             <RefreshCw className="h-3.5 w-3.5" /> Refresh Settings
           </button>
           <button
             type="button"
             onClick={openHistoryModal}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#303030] bg-[#1A1A1A] px-3 py-2 font-semibold text-[#D0D0D0] hover:border-[#EB3E2E] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#2A2A32] bg-[#1E1E24] px-3 py-2 font-semibold text-[#D0D0D0] hover:border-[#F24B3D] cursor-pointer"
           >
             <History className="h-3.5 w-3.5" /> Configuration History
           </button>
@@ -436,7 +436,7 @@ export default function PlatformSettingsView({
             type="button"
             disabled={!isDirty || saving}
             onClick={handleSaveClick}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#EB3E2E] px-4 py-2 font-bold uppercase text-white disabled:opacity-40 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#D62E1F] px-4 py-2 font-bold uppercase text-white disabled:opacity-40 cursor-pointer"
           >
             <Save className="h-3.5 w-3.5" /> {saving ? 'Saving...' : 'Save Changes'}
           </button>
@@ -455,7 +455,7 @@ export default function PlatformSettingsView({
       {/* Main Layout: Sidebar on Desktop, Scrollable Tabs on Mobile */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <nav aria-label="Platform settings categories" className="lg:col-span-3">
-          <div className="flex lg:flex-col gap-1.5 overflow-x-auto pb-1 lg:pb-0 rounded-2xl border border-[#282828] bg-[#141414] p-2">
+          <div className="flex lg:flex-col gap-1.5 overflow-x-auto pb-1 lg:pb-0 rounded-2xl border border-[#2A2A32] bg-[#16161A] p-2">
             {CATEGORIES.map((cat) => {
               const Icon = cat.icon;
               const active = activeTab === cat.id;
@@ -466,8 +466,8 @@ export default function PlatformSettingsView({
                   onClick={() => setActiveTab(cat.id)}
                   className={`flex items-center gap-2.5 whitespace-nowrap rounded-xl px-3 py-2.5 text-xs font-semibold transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[#EB3E2E] text-white'
-                      : 'text-[#B8B8B8] hover:bg-[#1E1E1E] hover:text-white'
+                      ? 'bg-[#D62E1F] text-white'
+                      : 'text-[#C2C5CC] hover:bg-[#1E1E1E] hover:text-white'
                   }`}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
@@ -478,7 +478,7 @@ export default function PlatformSettingsView({
           </div>
         </nav>
 
-        <div className="lg:col-span-9 rounded-2xl border border-[#282828] bg-[#141414] p-5 space-y-5 text-xs">
+        <div className="lg:col-span-9 rounded-2xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-5 text-xs">
           {/* 1. GENERAL */}
           {activeTab === 'general' && (
             <div className="space-y-4">
@@ -490,7 +490,7 @@ export default function PlatformSettingsView({
               </div>
 
               {/* Appearance (Light / Dark / System Theme) */}
-              <div className="rounded-xl border border-[#262626] bg-[#181818] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
                   <div className="font-bold text-white">Control Center Appearance</div>
                   <div className="text-[11px] text-[#8E8E8E]">
@@ -498,7 +498,7 @@ export default function PlatformSettingsView({
                     Active: <strong className="uppercase text-[#D0D0D0]">{resolvedTheme}</strong>
                   </div>
                 </div>
-                <div className="inline-flex rounded-xl border border-[#303030] bg-[#141414] p-1 gap-1 shrink-0">
+                <div className="inline-flex rounded-xl border border-[#2A2A32] bg-[#16161A] p-1 gap-1 shrink-0">
                   {[
                     { id: 'dark', label: 'Dark', icon: Moon },
                     { id: 'light', label: 'Light', icon: Sun },
@@ -517,8 +517,8 @@ export default function PlatformSettingsView({
                         }}
                         className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#EB3E2E] text-white'
-                            : 'text-[#B8B8B8] hover:bg-[#1E1E1E] hover:text-white'
+                            ? 'bg-[#D62E1F] text-white'
+                            : 'text-[#C2C5CC] hover:bg-[#1E1E1E] hover:text-white'
                         }`}
                       >
                         <TIcon className="h-3.5 w-3.5" />
@@ -530,59 +530,59 @@ export default function PlatformSettingsView({
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[#9A9A9A] uppercase text-[10px] mb-1">Platform Display Name *</label>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Platform Display Name *</label>
                   <input
                     value={draft.businessName}
                     onChange={(e) => setDraft((d) => ({ ...d, businessName: e.target.value }))}
-                    className="w-full rounded-xl border border-[#303030] bg-[#181818] px-3 py-2 text-white"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-[#9A9A9A] uppercase text-[10px] mb-1">Support Email *</label>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Support Email *</label>
                   <input
                     type="email"
                     value={draft.supportEmail}
                     onChange={(e) => setDraft((d) => ({ ...d, supportEmail: e.target.value }))}
-                    className="w-full rounded-xl border border-[#303030] bg-[#181818] px-3 py-2 text-white"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-[#9A9A9A] uppercase text-[10px] mb-1">Support Phone Number</label>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Support Phone Number</label>
                   <input
                     value={draft.supportPhone}
                     onChange={(e) => setDraft((d) => ({ ...d, supportPhone: e.target.value }))}
                     placeholder="+91 98765 43210"
-                    className="w-full rounded-xl border border-[#303030] bg-[#181818] px-3 py-2 text-white"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-[#9A9A9A] uppercase text-[10px] mb-1">Official Website URL</label>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Official Website URL</label>
                   <input
                     value={draft.general.websiteUrl}
                     onChange={(e) =>
                       setDraft((d) => ({ ...d, general: { ...d.general, websiteUrl: e.target.value } }))
                     }
                     placeholder="https://manandmachine.in"
-                    className="w-full rounded-xl border border-[#303030] bg-[#181818] px-3 py-2 text-white"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block text-[#9A9A9A] uppercase text-[10px] mb-1">Platform Description</label>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Platform Description</label>
                   <textarea
                     rows={2}
                     value={draft.general.description}
                     onChange={(e) =>
                       setDraft((d) => ({ ...d, general: { ...d.general, description: e.target.value } }))
                     }
-                    className="w-full rounded-xl border border-[#303030] bg-[#181818] p-3 text-white"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] p-3 text-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-[#9A9A9A] uppercase text-[10px] mb-1">Default Currency (Global / New Tenants)</label>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Default Currency (Global / New Tenants)</label>
                   <select
                     value={draft.defaultCurrency}
                     onChange={(e) => setDraft((d) => ({ ...d, defaultCurrency: e.target.value }))}
-                    className="w-full rounded-xl border border-[#303030] bg-[#181818] px-3 py-2 text-white"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                   >
                     {['INR', 'USD', 'AED', 'GBP', 'EUR', 'SGD'].map((c) => (
                       <option key={c} value={c}>{c}</option>
@@ -590,13 +590,13 @@ export default function PlatformSettingsView({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[#9A9A9A] uppercase text-[10px] mb-1">Default Timezone</label>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Default Timezone</label>
                   <select
                     value={draft.general.defaultTimezone}
                     onChange={(e) =>
                       setDraft((d) => ({ ...d, general: { ...d.general, defaultTimezone: e.target.value } }))
                     }
-                    className="w-full rounded-xl border border-[#303030] bg-[#181818] px-3 py-2 text-white"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                   >
                     {['Asia/Kolkata', 'UTC', 'Asia/Dubai', 'Europe/London', 'America/New_York', 'Asia/Singapore'].map((tz) => (
                       <option key={tz} value={tz}>{tz}</option>
@@ -604,13 +604,13 @@ export default function PlatformSettingsView({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[#9A9A9A] uppercase text-[10px] mb-1">Default Locale</label>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Default Locale</label>
                   <select
                     value={draft.general.defaultLocale}
                     onChange={(e) =>
                       setDraft((d) => ({ ...d, general: { ...d.general, defaultLocale: e.target.value } }))
                     }
-                    className="w-full rounded-xl border border-[#303030] bg-[#181818] px-3 py-2 text-white"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                   >
                     <option value="en-IN">en-IN (India)</option>
                     <option value="en-US">en-US (United States)</option>
@@ -620,13 +620,13 @@ export default function PlatformSettingsView({
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[#9A9A9A] uppercase text-[10px] mb-1">Date Format</label>
+                    <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Date Format</label>
                     <select
                       value={draft.general.defaultDateFormat}
                       onChange={(e) =>
                         setDraft((d) => ({ ...d, general: { ...d.general, defaultDateFormat: e.target.value } }))
                       }
-                      className="w-full rounded-xl border border-[#303030] bg-[#181818] px-3 py-2 text-white"
+                      className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                     >
                       <option value="DD/MM/YYYY">DD/MM/YYYY</option>
                       <option value="MM/DD/YYYY">MM/DD/YYYY</option>
@@ -634,13 +634,13 @@ export default function PlatformSettingsView({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[#9A9A9A] uppercase text-[10px] mb-1">Time Format</label>
+                    <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Time Format</label>
                     <select
                       value={draft.general.defaultTimeFormat}
                       onChange={(e) =>
                         setDraft((d) => ({ ...d, general: { ...d.general, defaultTimeFormat: e.target.value } }))
                       }
-                      className="w-full rounded-xl border border-[#303030] bg-[#181818] px-3 py-2 text-white"
+                      className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                     >
                       <option value="12h">12-hour</option>
                       <option value="24h">24-hour</option>
@@ -664,7 +664,7 @@ export default function PlatformSettingsView({
                 <button
                   type="button"
                   onClick={() => setDraft((d) => ({ ...d, platformBranding: { ...DEFAULT_BRANDING } }))}
-                  className="rounded-xl border border-[#303030] bg-[#181818] px-3 py-1.5 text-[11px] font-semibold text-[#D0D0D0] hover:border-[#EB3E2E] cursor-pointer"
+                  className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-1.5 text-[11px] font-semibold text-[#D0D0D0] hover:border-[#F24B3D] cursor-pointer"
                 >
                   Reset to Default
                 </button>
@@ -672,27 +672,27 @@ export default function PlatformSettingsView({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[#9A9A9A] uppercase text-[10px] mb-1">Primary Brand Color</label>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Primary Brand Color</label>
                   <div className="flex items-center gap-2">
                     <input
                       type="color"
-                      value={/^#[0-9A-Fa-f]{6}$/.test(draft.platformBranding.primaryColor) ? draft.platformBranding.primaryColor : '#EB3E2E'}
+                      value={/^#[0-9A-Fa-f]{6}$/.test(draft.platformBranding.primaryColor) ? draft.platformBranding.primaryColor : '#F24B3D'}
                       onChange={(e) =>
                         setDraft((d) => ({ ...d, platformBranding: { ...d.platformBranding, primaryColor: e.target.value } }))
                       }
-                      className="h-9 w-12 rounded border border-[#303030] bg-[#181818] cursor-pointer"
+                      className="h-9 w-12 rounded border border-[#2A2A32] bg-[#16161A] cursor-pointer"
                     />
                     <input
                       value={draft.platformBranding.primaryColor}
                       onChange={(e) =>
                         setDraft((d) => ({ ...d, platformBranding: { ...d.platformBranding, primaryColor: e.target.value } }))
                       }
-                      className="flex-1 rounded-xl border border-[#303030] bg-[#181818] px-3 py-2 font-mono text-white"
+                      className="flex-1 rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 font-mono text-white"
                     />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-[#9A9A9A] uppercase text-[10px] mb-1">Accent Color</label>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Accent Color</label>
                   <div className="flex items-center gap-2">
                     <input
                       type="color"
@@ -700,74 +700,74 @@ export default function PlatformSettingsView({
                       onChange={(e) =>
                         setDraft((d) => ({ ...d, platformBranding: { ...d.platformBranding, accentColor: e.target.value } }))
                       }
-                      className="h-9 w-12 rounded border border-[#303030] bg-[#181818] cursor-pointer"
+                      className="h-9 w-12 rounded border border-[#2A2A32] bg-[#16161A] cursor-pointer"
                     />
                     <input
                       value={draft.platformBranding.accentColor}
                       onChange={(e) =>
                         setDraft((d) => ({ ...d, platformBranding: { ...d.platformBranding, accentColor: e.target.value } }))
                       }
-                      className="flex-1 rounded-xl border border-[#303030] bg-[#181818] px-3 py-2 font-mono text-white"
+                      className="flex-1 rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 font-mono text-white"
                     />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-[#9A9A9A] uppercase text-[10px] mb-1">Logo URL (https:// or /path)</label>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Logo URL (https:// or /path)</label>
                   <input
                     value={draft.platformBranding.logoUrl}
                     onChange={(e) =>
                       setDraft((d) => ({ ...d, platformBranding: { ...d.platformBranding, logoUrl: e.target.value } }))
                     }
                     placeholder="/logo.png"
-                    className="w-full rounded-xl border border-[#303030] bg-[#181818] px-3 py-2 text-white"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-[#9A9A9A] uppercase text-[10px] mb-1">Favicon URL</label>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Favicon URL</label>
                   <input
                     value={draft.platformBranding.faviconUrl}
                     onChange={(e) =>
                       setDraft((d) => ({ ...d, platformBranding: { ...d.platformBranding, faviconUrl: e.target.value } }))
                     }
                     placeholder="/favicon.ico"
-                    className="w-full rounded-xl border border-[#303030] bg-[#181818] px-3 py-2 text-white"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-[#9A9A9A] uppercase text-[10px] mb-1">Login Screen Subtitle</label>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Login Screen Subtitle</label>
                   <input
                     value={draft.platformBranding.loginSubtitle}
                     onChange={(e) =>
                       setDraft((d) => ({ ...d, platformBranding: { ...d.platformBranding, loginSubtitle: e.target.value } }))
                     }
-                    className="w-full rounded-xl border border-[#303030] bg-[#181818] px-3 py-2 text-white"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-[#9A9A9A] uppercase text-[10px] mb-1">Email Header Name</label>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Email Header Name</label>
                   <input
                     value={draft.platformBranding.emailHeaderName}
                     onChange={(e) =>
                       setDraft((d) => ({ ...d, platformBranding: { ...d.platformBranding, emailHeaderName: e.target.value } }))
                     }
-                    className="w-full rounded-xl border border-[#303030] bg-[#181818] px-3 py-2 text-white"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                   />
                 </div>
               </div>
 
-              <div className="rounded-xl border border-[#282828] bg-[#181818] p-4 space-y-2">
-                <div className="text-[10px] uppercase text-[#888]">Live Branding Preview</div>
-                <div className="flex items-center justify-between rounded-xl border border-[#2C2C2C] bg-[#121212] p-4">
+              <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-2">
+                <div className="text-[11px] uppercase text-[#9CA0A8]">Live Branding Preview</div>
+                <div className="flex items-center justify-between rounded-xl border border-[#2C2C2C] bg-[#111114] p-4">
                   <div className="flex items-center gap-3">
                     <div
                       className="h-9 w-9 rounded-lg flex items-center justify-center font-black text-white text-xs"
-                      style={{ backgroundColor: draft.platformBranding.primaryColor || '#EB3E2E' }}
+                      style={{ backgroundColor: draft.platformBranding.primaryColor || '#F24B3D' }}
                     >
                       {(draft.businessName || 'MM').slice(0, 2).toUpperCase()}
                     </div>
                     <div>
                       <div className="font-bold text-white">{draft.businessName}</div>
-                      <div className="text-[11px] text-[#888]">{draft.platformBranding.loginSubtitle}</div>
+                      <div className="text-[11px] text-[#9CA0A8]">{draft.platformBranding.loginSubtitle}</div>
                     </div>
                   </div>
                   <span
@@ -792,10 +792,10 @@ export default function PlatformSettingsView({
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="rounded-xl border border-[#262626] bg-[#181818] p-4 space-y-3">
-                  <div className="font-bold uppercase text-[#EB3E2E] text-[11px]">Password & Login Policy</div>
+                <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-3">
+                  <div className="font-bold uppercase text-[#F24B3D] text-[11px]">Password & Login Policy</div>
                   <div>
-                    <label className="block text-[#9A9A9A] text-[10px] uppercase mb-1">Minimum Password Length (min 8)</label>
+                    <label className="block text-[#9CA0A8] text-[11px] uppercase mb-1">Minimum Password Length (min 8)</label>
                     <input
                       type="number"
                       min={8}
@@ -807,12 +807,12 @@ export default function PlatformSettingsView({
                           securityPolicy: { ...d.securityPolicy, minPasswordLength: Number(e.target.value) },
                         }))
                       }
-                      className="w-full rounded-xl border border-[#303030] bg-[#141414] px-3 py-2 text-white"
+                      className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[#9A9A9A] text-[10px] uppercase mb-1">Max Login Attempts</label>
+                      <label className="block text-[#9CA0A8] text-[11px] uppercase mb-1">Max Login Attempts</label>
                       <input
                         type="number"
                         min={3}
@@ -824,11 +824,11 @@ export default function PlatformSettingsView({
                             securityPolicy: { ...d.securityPolicy, maxLoginAttempts: Number(e.target.value) },
                           }))
                         }
-                        className="w-full rounded-xl border border-[#303030] bg-[#141414] px-3 py-2 text-white"
+                        className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                       />
                     </div>
                     <div>
-                      <label className="block text-[#9A9A9A] text-[10px] uppercase mb-1">Lockout (Minutes)</label>
+                      <label className="block text-[#9CA0A8] text-[11px] uppercase mb-1">Lockout (Minutes)</label>
                       <input
                         type="number"
                         min={5}
@@ -840,7 +840,7 @@ export default function PlatformSettingsView({
                             securityPolicy: { ...d.securityPolicy, lockoutDurationMinutes: Number(e.target.value) },
                           }))
                         }
-                        className="w-full rounded-xl border border-[#303030] bg-[#141414] px-3 py-2 text-white"
+                        className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                       />
                     </div>
                   </div>
@@ -885,19 +885,19 @@ export default function PlatformSettingsView({
                   </label>
                 </div>
 
-                <div className="rounded-xl border border-[#262626] bg-[#181818] p-4 space-y-3">
-                  <div className="font-bold uppercase text-[#EB3E2E] text-[11px]">Session & Access Enforcement</div>
-                  <div className="space-y-1.5 text-[11px] text-[#B8B8B8]">
+                <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-3">
+                  <div className="font-bold uppercase text-[#F24B3D] text-[11px]">Session & Access Enforcement</div>
+                  <div className="space-y-1.5 text-[11px] text-[#C2C5CC]">
                     <div>JWT Lifetime (Env): <strong className="text-white">{securityOverview.jwtExpiresIn || '7d'}</strong></div>
                     <div>Password Hashing: <strong className="text-white">{securityOverview.passwordHashing || 'bcrypt'}</strong></div>
                     <div>Token Revocation (tokenVersion): <strong className="text-emerald-400">ACTIVE</strong></div>
                     <div>Auth Rate Limiting: <strong className="text-emerald-400">ACTIVE</strong></div>
                     <div>Platform RBAC Roles: <strong className="text-white">{securityOverview.platformRolesCount ?? 0}</strong></div>
-                    <div className="rounded-lg border border-[#2D2D2D] bg-[#141414] p-2.5 text-[#9A9A9A]">
+                    <div className="rounded-lg border border-[#2D2D2D] bg-[#16161A] p-2.5 text-[#9CA0A8]">
                       Two-Factor Auth (2FA): <strong className="text-amber-300">Unavailable (Not Implemented)</strong>
                     </div>
                   </div>
-                  <div className="pt-2 border-t border-[#262626] space-y-2">
+                  <div className="pt-2 border-t border-[#2A2A32] space-y-2">
                     <label className="flex items-center gap-2 text-[#D0D0D0] cursor-pointer">
                       <input
                         type="checkbox"
@@ -912,7 +912,7 @@ export default function PlatformSettingsView({
                       Allow audited read-only Support Access sessions
                     </label>
                     <div>
-                      <label className="block text-[#9A9A9A] text-[10px] uppercase mb-1">Max Support Session (Minutes)</label>
+                      <label className="block text-[#9CA0A8] text-[11px] uppercase mb-1">Max Support Session (Minutes)</label>
                       <input
                         type="number"
                         min={15}
@@ -924,7 +924,7 @@ export default function PlatformSettingsView({
                             securityPolicy: { ...d.securityPolicy, maxSupportSessionMinutes: Number(e.target.value) },
                           }))
                         }
-                        className="w-full rounded-xl border border-[#303030] bg-[#141414] px-3 py-2 text-white"
+                        className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                       />
                     </div>
                   </div>
@@ -956,7 +956,7 @@ export default function PlatformSettingsView({
                     status: integrations.find((i) => i.key === 'WHATSAPP')?.configurationStatus || 'NOT_CONFIGURED',
                   },
                 ].map((ch) => (
-                  <div key={ch.key} className="rounded-xl border border-[#262626] bg-[#181818] p-3.5 space-y-2">
+                  <div key={ch.key} className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-3.5 space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-white">{ch.label}</span>
                       <StatusPill status={ch.status} />
@@ -979,7 +979,7 @@ export default function PlatformSettingsView({
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-[#9A9A9A] uppercase text-[10px] mb-1">Sender Display Name</label>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Sender Display Name</label>
                   <input
                     value={draft.notificationDefaults.senderDisplayName}
                     onChange={(e) =>
@@ -988,11 +988,11 @@ export default function PlatformSettingsView({
                         notificationDefaults: { ...d.notificationDefaults, senderDisplayName: e.target.value },
                       }))
                     }
-                    className="w-full rounded-xl border border-[#303030] bg-[#181818] px-3 py-2 text-white"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-[#9A9A9A] uppercase text-[10px] mb-1">Default Sender Email</label>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Default Sender Email</label>
                   <input
                     type="email"
                     value={draft.notificationDefaults.senderEmail}
@@ -1003,11 +1003,11 @@ export default function PlatformSettingsView({
                       }))
                     }
                     placeholder="noreply@manandmachine.in"
-                    className="w-full rounded-xl border border-[#303030] bg-[#181818] px-3 py-2 text-white"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-[#9A9A9A] uppercase text-[10px] mb-1">Retry Attempts</label>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Retry Attempts</label>
                   <input
                     type="number"
                     min={1}
@@ -1019,7 +1019,7 @@ export default function PlatformSettingsView({
                         notificationDefaults: { ...d.notificationDefaults, retryAttempts: Number(e.target.value) },
                       }))
                     }
-                    className="w-full rounded-xl border border-[#303030] bg-[#181818] px-3 py-2 text-white"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                   />
                 </div>
               </div>
@@ -1039,15 +1039,15 @@ export default function PlatformSettingsView({
                 {integrations.map((intg) => {
                   const testRes = testResults[intg.key];
                   return (
-                    <div key={intg.key} className="rounded-xl border border-[#262626] bg-[#181818] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div key={intg.key} className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-bold text-white text-sm">{intg.name}</span>
                           <StatusPill status={intg.configurationStatus} />
                           <StatusPill status={testRes?.status || intg.connectionStatus} />
                         </div>
-                        <p className="text-[#9A9A9A]">{intg.purpose}</p>
-                        <div className="text-[11px] text-[#777]">Source: {intg.configurationSource}</div>
+                        <p className="text-[#9CA0A8]">{intg.purpose}</p>
+                        <div className="text-[11px] text-[#9CA0A8]">Source: {intg.configurationSource}</div>
                         {intg.lastError && <div className="text-[11px] text-rose-400">Note: {intg.lastError}</div>}
                         {testRes?.message && (
                           <div className="text-[11px] text-sky-300">Last check: {testRes.message}</div>
@@ -1059,7 +1059,7 @@ export default function PlatformSettingsView({
                             type="button"
                             disabled={testingKey === intg.key}
                             onClick={() => handleTestIntegration(intg.key)}
-                            className="rounded-xl border border-[#343434] bg-[#141414] px-3 py-2 text-[11px] font-semibold text-white hover:border-[#EB3E2E] disabled:opacity-50 cursor-pointer"
+                            className="rounded-xl border border-[#343434] bg-[#16161A] px-3 py-2 text-[11px] font-semibold text-white hover:border-[#F24B3D] disabled:opacity-50 cursor-pointer"
                           >
                             {testingKey === intg.key ? 'Testing...' : 'Test Connection'}
                           </button>
@@ -1083,7 +1083,7 @@ export default function PlatformSettingsView({
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[#9A9A9A] uppercase text-[10px] mb-1">Default Trial Period (Days)</label>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Default Trial Period (Days)</label>
                   <input
                     type="number"
                     min={0}
@@ -1095,11 +1095,11 @@ export default function PlatformSettingsView({
                         platformDefaults: { ...d.platformDefaults, defaultTrialDays: Number(e.target.value) },
                       }))
                     }
-                    className="w-full rounded-xl border border-[#303030] bg-[#181818] px-3 py-2 text-white"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-[#9A9A9A] uppercase text-[10px] mb-1">Default Grace Period (Days)</label>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Default Grace Period (Days)</label>
                   <input
                     type="number"
                     min={0}
@@ -1111,11 +1111,11 @@ export default function PlatformSettingsView({
                         platformDefaults: { ...d.platformDefaults, defaultGracePeriodDays: Number(e.target.value) },
                       }))
                     }
-                    className="w-full rounded-xl border border-[#303030] bg-[#181818] px-3 py-2 text-white"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-[#9A9A9A] uppercase text-[10px] mb-1">Default Branch Currency</label>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Default Branch Currency</label>
                   <select
                     value={draft.platformDefaults.defaultBranchCurrency}
                     onChange={(e) =>
@@ -1124,7 +1124,7 @@ export default function PlatformSettingsView({
                         platformDefaults: { ...d.platformDefaults, defaultBranchCurrency: e.target.value },
                       }))
                     }
-                    className="w-full rounded-xl border border-[#303030] bg-[#181818] px-3 py-2 text-white"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                   >
                     {['INR', 'USD', 'AED', 'GBP', 'EUR', 'SGD'].map((c) => (
                       <option key={c} value={c}>{c}</option>
@@ -1132,7 +1132,7 @@ export default function PlatformSettingsView({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[#9A9A9A] uppercase text-[10px] mb-1">Default Tenant Timezone</label>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Default Tenant Timezone</label>
                   <select
                     value={draft.platformDefaults.defaultTimezone}
                     onChange={(e) =>
@@ -1141,7 +1141,7 @@ export default function PlatformSettingsView({
                         platformDefaults: { ...d.platformDefaults, defaultTimezone: e.target.value },
                       }))
                     }
-                    className="w-full rounded-xl border border-[#303030] bg-[#181818] px-3 py-2 text-white"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                   >
                     {['Asia/Kolkata', 'UTC', 'Asia/Dubai', 'Europe/London', 'America/New_York', 'Asia/Singapore'].map((tz) => (
                       <option key={tz} value={tz}>{tz}</option>
@@ -1177,28 +1177,28 @@ export default function PlatformSettingsView({
                 </div>
                 <a
                   href="/platform/features"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#EB3E2E] px-4 py-2 text-xs font-bold uppercase text-white"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#D62E1F] px-4 py-2 text-xs font-bold uppercase text-white"
                 >
                   Open Feature Catalog <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="rounded-xl border border-[#262626] bg-[#181818] p-4">
-                  <div className="text-[10px] uppercase text-[#888]">Catalog Features</div>
+                <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4">
+                  <div className="text-[11px] uppercase text-[#9CA0A8]">Catalog Features</div>
                   <div className="text-2xl font-bold font-mono text-white mt-1">{featuresSummary.totalCatalogFeatures ?? 0}</div>
                 </div>
-                <div className="rounded-xl border border-[#262626] bg-[#181818] p-4">
-                  <div className="text-[10px] uppercase text-[#888]">Globally Disabled</div>
+                <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4">
+                  <div className="text-[11px] uppercase text-[#9CA0A8]">Globally Disabled</div>
                   <div className="text-2xl font-bold font-mono text-amber-300 mt-1">{featuresSummary.globallyDisabledCount ?? 0}</div>
                 </div>
-                <div className="rounded-xl border border-[#262626] bg-[#181818] p-4">
-                  <div className="text-[10px] uppercase text-[#888]">Public Registration</div>
+                <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4">
+                  <div className="text-[11px] uppercase text-[#9CA0A8]">Public Registration</div>
                   <div className="text-sm font-bold text-emerald-400 mt-2">
                     {draft.featureFlags.publicGymRegistration ? 'ENABLED' : 'DISABLED'}
                   </div>
                 </div>
               </div>
-              <div className="rounded-xl border border-[#262626] bg-[#181818] p-4 space-y-2.5">
+              <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-2.5">
                 <label className="flex items-center gap-2 text-[#D0D0D0] cursor-pointer">
                   <input
                     type="checkbox"
@@ -1238,11 +1238,11 @@ export default function PlatformSettingsView({
                   Control platform maintenance mode and view live operational readiness. Platform administrators always retain access.
                 </p>
               </div>
-              <div className="rounded-xl border border-[#262626] bg-[#181818] p-4 space-y-4">
+              <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-4">
                 <label className="flex items-center justify-between gap-3 cursor-pointer">
                   <div>
                     <div className="font-bold text-white">Enable Maintenance Mode</div>
-                    <div className="text-[11px] text-[#888]">Displays maintenance banner and restricts non-platform portals.</div>
+                    <div className="text-[11px] text-[#9CA0A8]">Displays maintenance banner and restricts non-platform portals.</div>
                   </div>
                   <input
                     type="checkbox"
@@ -1253,11 +1253,11 @@ export default function PlatformSettingsView({
                         maintenanceMode: { ...d.maintenanceMode, enabled: e.target.checked },
                       }))
                     }
-                    className="h-4 w-4 accent-[#EB3E2E]"
+                    className="h-4 w-4 accent-[#F24B3D]"
                   />
                 </label>
                 <div>
-                  <label className="block text-[#9A9A9A] uppercase text-[10px] mb-1">Maintenance Message</label>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Maintenance Message</label>
                   <input
                     value={draft.maintenanceMode.message}
                     onChange={(e) =>
@@ -1266,12 +1266,12 @@ export default function PlatformSettingsView({
                         maintenanceMode: { ...d.maintenanceMode, message: e.target.value },
                       }))
                     }
-                    className="w-full rounded-xl border border-[#303030] bg-[#141414] px-3 py-2 text-white"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                   />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[#9A9A9A] uppercase text-[10px] mb-1">Scheduled Start (Optional)</label>
+                    <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Scheduled Start (Optional)</label>
                     <input
                       type="datetime-local"
                       value={draft.maintenanceMode.scheduledStart}
@@ -1281,11 +1281,11 @@ export default function PlatformSettingsView({
                           maintenanceMode: { ...d.maintenanceMode, scheduledStart: e.target.value },
                         }))
                       }
-                      className="w-full rounded-xl border border-[#303030] bg-[#141414] px-3 py-2 text-white"
+                      className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                     />
                   </div>
                   <div>
-                    <label className="block text-[#9A9A9A] uppercase text-[10px] mb-1">Scheduled End (Optional)</label>
+                    <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Scheduled End (Optional)</label>
                     <input
                       type="datetime-local"
                       value={draft.maintenanceMode.scheduledEnd}
@@ -1295,7 +1295,7 @@ export default function PlatformSettingsView({
                           maintenanceMode: { ...d.maintenanceMode, scheduledEnd: e.target.value },
                         }))
                       }
-                      className="w-full rounded-xl border border-[#303030] bg-[#141414] px-3 py-2 text-white"
+                      className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                     />
                   </div>
                 </div>
@@ -1305,22 +1305,22 @@ export default function PlatformSettingsView({
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="rounded-xl border border-[#262626] bg-[#181818] p-3">
-                  <div className="text-[10px] uppercase text-[#888]">Backend API</div>
+                <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-3">
+                  <div className="text-[11px] uppercase text-[#9CA0A8]">Backend API</div>
                   <div className="font-bold text-emerald-400 mt-1">{operationalHealth.apiStatus || 'HEALTHY'}</div>
                 </div>
-                <div className="rounded-xl border border-[#262626] bg-[#181818] p-3">
-                  <div className="text-[10px] uppercase text-[#888]">MongoDB</div>
+                <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-3">
+                  <div className="text-[11px] uppercase text-[#9CA0A8]">MongoDB</div>
                   <div className="font-bold text-emerald-400 mt-1">
                     {operationalHealth.databaseConnected ? 'CONNECTED' : 'DISCONNECTED'}
                   </div>
                 </div>
-                <div className="rounded-xl border border-[#262626] bg-[#181818] p-3">
-                  <div className="text-[10px] uppercase text-[#888]">Active Bridges</div>
+                <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-3">
+                  <div className="text-[11px] uppercase text-[#9CA0A8]">Active Bridges</div>
                   <div className="font-bold text-white mt-1">{operationalHealth.activeBridges ?? 0}</div>
                 </div>
-                <div className="rounded-xl border border-[#262626] bg-[#181818] p-3">
-                  <div className="text-[10px] uppercase text-[#888]">Failed Webhooks</div>
+                <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-3">
+                  <div className="text-[11px] uppercase text-[#9CA0A8]">Failed Webhooks</div>
                   <div className="font-bold text-white mt-1">{operationalHealth.failedWebhooks ?? 0}</div>
                 </div>
               </div>
@@ -1341,14 +1341,14 @@ export default function PlatformSettingsView({
                   type="button"
                   disabled={runningBackup}
                   onClick={handleRunBackup}
-                  className="rounded-xl bg-[#EB3E2E] px-4 py-2 text-xs font-bold uppercase text-white disabled:opacity-50 cursor-pointer"
+                  className="rounded-xl bg-[#D62E1F] px-4 py-2 text-xs font-bold uppercase text-white disabled:opacity-50 cursor-pointer"
                 >
                   {runningBackup ? 'Running Backup...' : 'Run Encrypted Backup'}
                 </button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[#9A9A9A] uppercase text-[10px] mb-1">Audit Log Retention (Days)</label>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Audit Log Retention (Days)</label>
                   <input
                     type="number"
                     min={30}
@@ -1360,11 +1360,11 @@ export default function PlatformSettingsView({
                         retentionPolicy: { ...d.retentionPolicy, auditLogRetentionDays: Number(e.target.value) },
                       }))
                     }
-                    className="w-full rounded-xl border border-[#303030] bg-[#181818] px-3 py-2 text-white"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-[#9A9A9A] uppercase text-[10px] mb-1">Notification History Retention (Days)</label>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Notification History Retention (Days)</label>
                   <input
                     type="number"
                     min={7}
@@ -1376,11 +1376,11 @@ export default function PlatformSettingsView({
                         retentionPolicy: { ...d.retentionPolicy, notificationHistoryRetentionDays: Number(e.target.value) },
                       }))
                     }
-                    className="w-full rounded-xl border border-[#303030] bg-[#181818] px-3 py-2 text-white"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-[#9A9A9A] uppercase text-[10px] mb-1">Archived Announcement Retention (Days)</label>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Archived Announcement Retention (Days)</label>
                   <input
                     type="number"
                     min={30}
@@ -1392,11 +1392,11 @@ export default function PlatformSettingsView({
                         retentionPolicy: { ...d.retentionPolicy, archivedAnnouncementRetentionDays: Number(e.target.value) },
                       }))
                     }
-                    className="w-full rounded-xl border border-[#303030] bg-[#181818] px-3 py-2 text-white"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-[#9A9A9A] uppercase text-[10px] mb-1">Backup Archive Retention (Days)</label>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Backup Archive Retention (Days)</label>
                   <input
                     type="number"
                     min={7}
@@ -1408,20 +1408,20 @@ export default function PlatformSettingsView({
                         retentionPolicy: { ...d.retentionPolicy, backupRetentionDays: Number(e.target.value) },
                       }))
                     }
-                    className="w-full rounded-xl border border-[#303030] bg-[#181818] px-3 py-2 text-white"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                   />
                 </div>
               </div>
-              <div className="rounded-xl border border-[#262626] bg-[#181818] p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <div className="font-bold text-white">Latest Encrypted Backup</div>
-                  <div className="text-[11px] text-[#888]">
+                  <div className="text-[11px] text-[#9CA0A8]">
                     {operationalHealth.backupSummary?.lastBackup
                       ? `${operationalHealth.backupSummary.lastBackup.backupId} • ${operationalHealth.backupSummary.lastBackup.status} • ${new Date(operationalHealth.backupSummary.lastBackup.createdAt).toLocaleString()}`
                       : 'No verified backup runs recorded yet.'}
                   </div>
                 </div>
-                <a href="/platform/health" className="text-[#EB3E2E] font-semibold hover:underline">
+                <a href="/platform/health" className="text-[#F24B3D] font-semibold hover:underline">
                   View System Health →
                 </a>
               </div>
@@ -1438,33 +1438,33 @@ export default function PlatformSettingsView({
                 </p>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="rounded-xl border border-[#262626] bg-[#181818] p-3">
-                  <div className="text-[10px] uppercase text-[#888]">App Version</div>
+                <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-3">
+                  <div className="text-[11px] uppercase text-[#9CA0A8]">App Version</div>
                   <div className="font-mono font-bold text-white mt-1">{advancedInfo.appVersion || '1.0.0'}</div>
                 </div>
-                <div className="rounded-xl border border-[#262626] bg-[#181818] p-3">
-                  <div className="text-[10px] uppercase text-[#888]">Environment</div>
+                <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-3">
+                  <div className="text-[11px] uppercase text-[#9CA0A8]">Environment</div>
                   <div className="font-mono font-bold text-white mt-1">{advancedInfo.nodeEnv || 'development'}</div>
                 </div>
-                <div className="rounded-xl border border-[#262626] bg-[#181818] p-3">
-                  <div className="text-[10px] uppercase text-[#888]">Config Version</div>
+                <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-3">
+                  <div className="text-[11px] uppercase text-[#9CA0A8]">Config Version</div>
                   <div className="font-mono font-bold text-white mt-1">v{advancedInfo.configVersion || 1}</div>
                 </div>
-                <div className="rounded-xl border border-[#262626] bg-[#181818] p-3">
-                  <div className="text-[10px] uppercase text-[#888]">Background Schedulers</div>
+                <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-3">
+                  <div className="text-[11px] uppercase text-[#9CA0A8]">Background Schedulers</div>
                   <div className="font-bold text-emerald-400 mt-1">4 ACTIVE</div>
                 </div>
               </div>
-              <div className="rounded-xl border border-[#262626] bg-[#181818] p-4 space-y-2">
+              <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-2">
                 <div className="flex items-center gap-2 font-bold uppercase text-[#D0D0D0] text-[11px]">
-                  <Lock className="h-3.5 w-3.5 text-[#EB3E2E]" /> Environment-Managed Secrets (Read-Only Presence)
+                  <Lock className="h-3.5 w-3.5 text-[#F24B3D]" /> Environment-Managed Secrets (Read-Only Presence)
                 </div>
                 <div className="divide-y divide-[#242424]">
                   {(advancedInfo.envManagedSecrets || []).map((item) => (
                     <div key={item.key} className="py-2 flex items-center justify-between gap-2">
                       <div>
                         <span className="font-mono text-white">{item.key}</span>
-                        <span className="ml-2 text-[#777]">({item.category})</span>
+                        <span className="ml-2 text-[#9CA0A8]">({item.category})</span>
                       </div>
                       <StatusPill status={item.configured ? 'CONFIGURED' : 'NOT_CONFIGURED'} />
                     </div>
@@ -1479,12 +1479,12 @@ export default function PlatformSettingsView({
       {/* Confirmation Modal */}
       {confirmSaveModal && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl border border-[#2E2E2E] bg-[#141414] p-5 space-y-4 text-xs">
+          <div className="w-full max-w-md rounded-2xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-4 text-xs">
             <div className="flex items-start gap-2.5">
               <AlertTriangle className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" />
               <div>
                 <h3 className="text-sm font-bold uppercase text-white">{confirmSaveModal.title}</h3>
-                <ul className="mt-2 space-y-1.5 text-[#B8B8B8] list-disc pl-4">
+                <ul className="mt-2 space-y-1.5 text-[#C2C5CC] list-disc pl-4">
                   {confirmSaveModal.impacts.map((imp) => (
                     <li key={imp}>{imp}</li>
                   ))}
@@ -1503,7 +1503,7 @@ export default function PlatformSettingsView({
                 type="button"
                 disabled={saving}
                 onClick={executeSave}
-                className="rounded-xl bg-[#EB3E2E] px-4 py-2 font-bold uppercase text-white cursor-pointer"
+                className="rounded-xl bg-[#D62E1F] px-4 py-2 font-bold uppercase text-white cursor-pointer"
               >
                 {saving ? 'Applying...' : 'Confirm & Save'}
               </button>
@@ -1515,11 +1515,11 @@ export default function PlatformSettingsView({
       {/* Configuration History Modal */}
       {historyOpen && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="w-full max-w-3xl max-h-[85vh] overflow-y-auto rounded-2xl border border-[#2E2E2E] bg-[#141414] p-5 space-y-4 text-xs">
+          <div className="w-full max-w-3xl max-h-[85vh] overflow-y-auto rounded-2xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-4 text-xs">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h3 className="text-base font-bold uppercase text-white">Configuration History</h3>
-                <p className="text-[#888]">Audited platform settings updates and integration checks (secrets redacted).</p>
+                <p className="text-[#9CA0A8]">Audited platform settings updates and integration checks (secrets redacted).</p>
               </div>
               <button type="button" onClick={() => setHistoryOpen(false)} className="text-[#999] hover:text-white cursor-pointer">
                 <X className="h-5 w-5" />
@@ -1532,7 +1532,7 @@ export default function PlatformSettingsView({
                   setHistoryCategory(e.target.value);
                   loadHistory(e.target.value);
                 }}
-                className="rounded-xl border border-[#303030] bg-[#181818] px-3 py-2 text-white"
+                className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
               >
                 <option value="ALL">All Categories</option>
                 <option value="general">General</option>
@@ -1545,21 +1545,21 @@ export default function PlatformSettingsView({
               </select>
             </div>
             {historyLoading ? (
-              <div className="py-8 text-center text-[#888]">Loading configuration history...</div>
+              <div className="py-8 text-center text-[#9CA0A8]">Loading configuration history...</div>
             ) : historyItems.length === 0 ? (
-              <div className="py-8 text-center text-[#888]">No configuration changes recorded yet.</div>
+              <div className="py-8 text-center text-[#9CA0A8]">No configuration changes recorded yet.</div>
             ) : (
               <div className="divide-y divide-[#222]">
                 {historyItems.map((h) => (
                   <div key={h._id} className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                     <div>
-                      <span className="font-mono text-[#EB3E2E]">{h.action}</span>
+                      <span className="font-mono text-[#F24B3D]">{h.action}</span>
                       {h.reason && <span className="ml-2 text-white">— {h.reason}</span>}
-                      <div className="text-[11px] text-[#777]">
+                      <div className="text-[11px] text-[#9CA0A8]">
                         By {h.actorUserId?.name || h.actorUserId?.email || h.actorRole}
                       </div>
                     </div>
-                    <div className="font-mono text-[11px] text-[#888]">
+                    <div className="font-mono text-[11px] text-[#9CA0A8]">
                       {new Date(h.createdAt).toLocaleString()}
                     </div>
                   </div>

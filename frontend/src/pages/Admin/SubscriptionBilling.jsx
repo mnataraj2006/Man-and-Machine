@@ -99,7 +99,7 @@ export default function SubscriptionBilling() {
 
   if (loading && !overview) {
     return (
-      <div className="p-6 text-sm text-[#B8B8B8]">Loading SaaS subscription &amp; billing...</div>
+      <div className="p-6 text-sm text-[#9CA0A8]">Loading SaaS subscription &amp; billing...</div>
     );
   }
 
@@ -122,14 +122,14 @@ export default function SubscriptionBilling() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="mm-page-title text-2xl sm:text-3xl">SUBSCRIPTION &amp; SAAS BILLING</h2>
-          <p className="text-xs sm:text-sm text-[#B8B8B8] mt-1">
+          <p className="text-xs sm:text-sm text-[#9CA0A8] mt-1">
             Manage your Man &amp; Machine platform plan, usage limits, invoices, and renewals.
           </p>
         </div>
         <button
           type="button"
           onClick={loadData}
-          className="inline-flex items-center gap-2 rounded-xl border border-[#303030] bg-[#181818] px-4 py-2 text-xs font-bold uppercase text-[#D0D0D0] hover:border-[#EB3E2E]"
+          className="inline-flex items-center gap-2 rounded-xl border border-[#2A2A32] bg-[#16161A] px-4 py-2 text-xs font-bold uppercase text-[#D0D0D0] hover:border-[#F24B3D]"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
         </button>
@@ -169,7 +169,7 @@ export default function SubscriptionBilling() {
               <span className="text-[11px] uppercase tracking-wider text-[#8C8C8C]">Current Plan</span>
               <h3 className="text-xl font-bold text-white flex items-center gap-2 mt-0.5">
                 {plan?.name || (ent.isLegacyUnassigned ? 'Legacy Gym Arrangement' : 'No Plan Assigned')}
-                <span className="rounded-full border border-[#343434] bg-[#202020] px-2.5 py-0.5 text-[10px] font-mono uppercase text-[#EB3E2E]">
+                <span className="rounded-full border border-[#343434] bg-[#1E1E24] px-2.5 py-0.5 text-[11px] font-mono uppercase text-[#F24B3D]">
                   {ent.status}
                 </span>
               </h3>
@@ -183,23 +183,23 @@ export default function SubscriptionBilling() {
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
             <div className="rounded-xl bg-[#1A1A1A] p-3">
-              <span className="text-[#888] block uppercase text-[10px]">Interval</span>
+              <span className="text-[#888] block uppercase text-[11px]">Interval</span>
               <span className="font-mono text-white">{sub?.billingInterval || '—'}</span>
             </div>
             <div className="rounded-xl bg-[#1A1A1A] p-3">
-              <span className="text-[#888] block uppercase text-[10px]">Period Start</span>
+              <span className="text-[#888] block uppercase text-[11px]">Period Start</span>
               <span className="font-mono text-white">
                 {sub?.currentPeriodStart ? new Date(sub.currentPeriodStart).toLocaleDateString() : '—'}
               </span>
             </div>
             <div className="rounded-xl bg-[#1A1A1A] p-3">
-              <span className="text-[#888] block uppercase text-[10px]">Next Billing / End</span>
+              <span className="text-[#888] block uppercase text-[11px]">Next Billing / End</span>
               <span className="font-mono text-white">
                 {sub?.nextBillingDate ? new Date(sub.nextBillingDate).toLocaleDateString() : '—'}
               </span>
             </div>
             <div className="rounded-xl bg-[#1A1A1A] p-3">
-              <span className="text-[#888] block uppercase text-[10px]">Outstanding</span>
+              <span className="text-[#888] block uppercase text-[11px]">Outstanding</span>
               <span className="font-mono text-white">{overview?.outstandingInvoices?.length || 0} invoice(s)</span>
             </div>
           </div>
@@ -211,7 +211,7 @@ export default function SubscriptionBilling() {
                   type="button"
                   disabled={busy}
                   onClick={() => handleCheckout(plan._id)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#EB3E2E] px-4 py-2 text-xs font-bold uppercase text-white hover:bg-[#d63425]"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#D62E1F] px-4 py-2 text-xs font-bold uppercase text-white hover:bg-[#d63425]"
                 >
                   <CreditCard className="h-3.5 w-3.5" /> Renew / Pay Now
                 </button>
@@ -219,7 +219,7 @@ export default function SubscriptionBilling() {
               <button
                 type="button"
                 onClick={() => setShowCancelModal(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#343434] bg-[#1D1D1D] px-4 py-2 text-xs font-semibold text-[#B8B8B8] hover:border-rose-500/40 hover:text-rose-300"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#343434] bg-[#1D1D1D] px-4 py-2 text-xs font-semibold text-[#9CA0A8] hover:border-rose-500/40 hover:text-rose-300"
               >
                 <XCircle className="h-3.5 w-3.5" /> Cancel Subscription
               </button>
@@ -229,7 +229,7 @@ export default function SubscriptionBilling() {
 
         {/* Usage vs Limits */}
         <div className="rounded-2xl border border-[#282828] bg-[#141414] p-5 space-y-3">
-          <h4 className="text-xs font-bold uppercase tracking-wider text-[#B8B8B8]">Usage &amp; Plan Limits</h4>
+          <h4 className="text-xs font-bold uppercase tracking-wider text-[#9CA0A8]">Usage &amp; Plan Limits</h4>
           {usageRows.map((row) => {
             const pct = row.max > 0 ? Math.min(100, Math.round((row.current / row.max) * 100)) : 0;
             return (
@@ -265,16 +265,16 @@ export default function SubscriptionBilling() {
       <div className="rounded-2xl border border-[#282828] bg-[#141414] p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-sm font-bold uppercase tracking-wider text-white flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-[#EB3E2E]" /> Available SaaS Plans
+            <Sparkles className="h-4 w-4 text-[#F24B3D]" /> Available SaaS Plans
           </h3>
-          <div className="inline-flex rounded-xl border border-[#303030] bg-[#1B1B1B] p-1 text-xs">
+          <div className="inline-flex rounded-xl border border-[#2A2A32] bg-[#1B1B1B] p-1 text-xs">
             {['MONTHLY', 'QUARTERLY', 'ANNUAL'].map((intv) => (
               <button
                 key={intv}
                 type="button"
                 onClick={() => setInterval(intv)}
                 className={`rounded-lg px-3 py-1 font-bold uppercase ${
-                  interval === intv ? 'bg-[#EB3E2E] text-white' : 'text-[#9A9A9A]'
+                  interval === intv ? 'bg-[#D62E1F] text-white' : 'text-[#9A9A9A]'
                 }`}
               >
                 {intv}
@@ -296,14 +296,14 @@ export default function SubscriptionBilling() {
               <div
                 key={p._id}
                 className={`rounded-2xl border p-4 flex flex-col justify-between gap-4 ${
-                  isCurrent ? 'border-[#EB3E2E] bg-[#EB3E2E]/5' : 'border-[#2B2B2B] bg-[#181818]'
+                  isCurrent ? 'border-[#F24B3D] bg-[#D62E1F]/5' : 'border-[#2B2B2B] bg-[#16161A]'
                 }`}
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-bold text-white">{p.name}</span>
                     {isCurrent && (
-                      <span className="text-[10px] font-bold uppercase text-[#EB3E2E]">Current</span>
+                      <span className="text-[11px] font-bold uppercase text-[#F24B3D]">Current</span>
                     )}
                   </div>
                   <div className="text-2xl font-bold font-mono text-white">
@@ -311,7 +311,7 @@ export default function SubscriptionBilling() {
                     <span className="text-xs font-normal text-[#888]"> / {interval.toLowerCase()}</span>
                   </div>
                   <p className="text-xs text-[#9A9A9A]">{p.description}</p>
-                  <div className="text-[11px] text-[#CFCFCF] space-y-1 pt-2 border-t border-[#262626]">
+                  <div className="text-[11px] text-[#CFCFCF] space-y-1 pt-2 border-t border-[#2A2A32]">
                     <div>Branches: {p.limits?.maxBranches < 0 ? 'Unlimited' : p.limits?.maxBranches}</div>
                     <div>Members: {p.limits?.maxActiveMembers < 0 ? 'Unlimited' : p.limits?.maxActiveMembers}</div>
                     <div>Devices: {p.limits?.maxBiometricDevices < 0 ? 'Unlimited' : p.limits?.maxBiometricDevices}</div>
@@ -321,7 +321,7 @@ export default function SubscriptionBilling() {
                   type="button"
                   disabled={busy}
                   onClick={() => handleCheckout(p._id)}
-                  className="w-full rounded-xl bg-[#EB3E2E] py-2 text-xs font-bold uppercase text-white hover:bg-[#d63425] disabled:opacity-50"
+                  className="w-full rounded-xl bg-[#D62E1F] py-2 text-xs font-bold uppercase text-white hover:bg-[#d63425] disabled:opacity-50"
                 >
                   {isCurrent ? 'Renew Plan' : 'Select / Upgrade'}
                 </button>
@@ -334,11 +334,11 @@ export default function SubscriptionBilling() {
       {/* Invoices & Payments */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="rounded-2xl border border-[#282828] bg-[#141414] p-5 space-y-3">
-          <h4 className="text-xs font-bold uppercase tracking-wider text-[#B8B8B8]">SaaS Invoices</h4>
+          <h4 className="text-xs font-bold uppercase tracking-wider text-[#9CA0A8]">SaaS Invoices</h4>
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="border-b border-[#262626] text-left text-[#888]">
+                <tr className="border-b border-[#2A2A32] text-left text-[#888]">
                   <th className="py-2">Invoice #</th>
                   <th className="py-2">Plan</th>
                   <th className="py-2">Amount</th>
@@ -348,7 +348,7 @@ export default function SubscriptionBilling() {
               </thead>
               <tbody>
                 {(overview?.invoices || []).map((inv) => (
-                  <tr key={inv._id} className="border-b border-[#202020]">
+                  <tr key={inv._id} className="border-b border-[#1E1E24]">
                     <td className="py-2 font-mono">{inv.invoiceNumber}</td>
                     <td className="py-2">{inv.planName}</td>
                     <td className="py-2 font-mono">{inv.currency} {inv.totalAmount}</td>
@@ -366,7 +366,7 @@ export default function SubscriptionBilling() {
                             showNotice('error', err.message || 'Failed to download invoice');
                           }
                         }}
-                        className="inline-flex items-center gap-1 text-[#EB3E2E] hover:underline cursor-pointer"
+                        className="inline-flex items-center gap-1 text-[#F24B3D] hover:underline cursor-pointer"
                       >
                         <Download className="h-3.5 w-3.5" /> Download
                       </button>
@@ -384,11 +384,11 @@ export default function SubscriptionBilling() {
         </div>
 
         <div className="rounded-2xl border border-[#282828] bg-[#141414] p-5 space-y-3">
-          <h4 className="text-xs font-bold uppercase tracking-wider text-[#B8B8B8]">SaaS Payment History</h4>
+          <h4 className="text-xs font-bold uppercase tracking-wider text-[#9CA0A8]">SaaS Payment History</h4>
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="border-b border-[#262626] text-left text-[#888]">
+                <tr className="border-b border-[#2A2A32] text-left text-[#888]">
                   <th className="py-2">Order ID</th>
                   <th className="py-2">Amount</th>
                   <th className="py-2">Provider</th>
@@ -397,7 +397,7 @@ export default function SubscriptionBilling() {
               </thead>
               <tbody>
                 {(overview?.payments || []).map((pay) => (
-                  <tr key={pay._id} className="border-b border-[#202020]">
+                  <tr key={pay._id} className="border-b border-[#1E1E24]">
                     <td className="py-2 font-mono">{pay.providerOrderId || pay._id}</td>
                     <td className="py-2 font-mono">{pay.currency} {pay.amount}</td>
                     <td className="py-2">{pay.provider}</td>
@@ -432,13 +432,13 @@ export default function SubscriptionBilling() {
               value={cancelReason}
               onChange={(e) => setCancelReason(e.target.value)}
               placeholder="Reason for cancellation (optional)"
-              className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] p-3 text-xs text-white"
+              className="w-full rounded-xl border border-[#2A2A32] bg-[#1C1C1C] p-3 text-xs text-white"
             />
             <div className="flex flex-wrap justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowCancelModal(false)}
-                className="rounded-xl border border-[#343434] px-3.5 py-2 text-xs text-[#B8B8B8]"
+                className="rounded-xl border border-[#343434] px-3.5 py-2 text-xs text-[#9CA0A8]"
               >
                 Keep Plan
               </button>

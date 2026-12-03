@@ -79,7 +79,7 @@ export default function ClientBiometricAccess({ onNavigate }) {
 
   if (loading) {
     return (
-      <div className="bg-[#181818] border border-[#303030] rounded-2xl p-8 text-center text-xs text-[#B8B8B8]">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-8 text-center text-xs text-[#9CA0A8]">
         Loading biometric access profile...
       </div>
     );
@@ -93,7 +93,7 @@ export default function ClientBiometricAccess({ onNavigate }) {
     <div className="space-y-6 min-w-0">
       <div>
         <h2 className="mm-page-title text-2xl sm:text-3xl">MY BIOMETRIC ACCESS</h2>
-        <p className="text-xs sm:text-sm text-[#B8B8B8] mt-1">
+        <p className="text-xs sm:text-sm text-[#9CA0A8] mt-1">
           Request face recognition check-in access and track your branch biometric terminal registration.
         </p>
       </div>
@@ -122,12 +122,12 @@ export default function ClientBiometricAccess({ onNavigate }) {
 
       {/* Eligibility gate */}
       {!data?.eligible ? (
-        <div className="bg-[#181818] border border-[#303030] rounded-2xl p-6 space-y-4">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-6 space-y-4">
           <div className="flex items-center gap-3 text-amber-400">
             <AlertTriangle className="w-5 h-5 shrink-0" />
             <h3 className="font-display text-base font-bold uppercase">Active Membership Required</h3>
           </div>
-          <p className="text-xs text-[#B8B8B8] leading-relaxed">
+          <p className="text-xs text-[#9CA0A8] leading-relaxed">
             Biometric face registration becomes available automatically once your first gym membership is purchased and activated.
           </p>
           <button
@@ -142,17 +142,17 @@ export default function ClientBiometricAccess({ onNavigate }) {
         <>
           {/* STATUS SUMMARY CARD */}
           {step === 'status' && (
-            <div className="bg-[#181818] border border-[#303030] rounded-2xl p-5 space-y-5">
+            <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div className="w-11 h-11 rounded-xl bg-[#F03B2E]/15 border border-[#F03B2E]/35 flex items-center justify-center text-[#F03B2E] shrink-0">
                     <Fingerprint className="w-6 h-6" />
                   </div>
                   <div>
-                    <span className="text-[10px] font-mono uppercase text-[#858585] block">
+                    <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">
                       Client ID: <strong className="text-[#F03B2E]">{data.clientId || '—'}</strong>
                     </span>
-                    <h3 className="font-display text-lg font-bold uppercase text-[#F5F5F5]">
+                    <h3 className="font-display text-lg font-bold uppercase text-[#F5F5F7]">
                       Status: {status.replace(/_/g, ' ')}
                     </h3>
                   </div>
@@ -175,39 +175,39 @@ export default function ClientBiometricAccess({ onNavigate }) {
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-                <div className="p-3 rounded-xl bg-[#111111] border border-[#252525]">
-                  <span className="text-[10px] font-mono uppercase text-[#858585] block">Device User Status</span>
-                  <span className="font-bold text-[#F5F5F5] mt-0.5 block">
+                <div className="p-3 rounded-xl bg-[#111114] border border-[#1E1E24]">
+                  <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Device User Status</span>
+                  <span className="font-bold text-[#F5F5F7] mt-0.5 block">
                     {(enr.deviceEnrollmentStatus || 'NOT_STARTED').replace(/_/g, ' ')}
                   </span>
                 </div>
-                <div className="p-3 rounded-xl bg-[#111111] border border-[#252525]">
-                  <span className="text-[10px] font-mono uppercase text-[#858585] block">Face Registration</span>
-                  <span className="font-bold text-[#F5F5F5] mt-0.5 block">
+                <div className="p-3 rounded-xl bg-[#111114] border border-[#1E1E24]">
+                  <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Face Registration</span>
+                  <span className="font-bold text-[#F5F5F7] mt-0.5 block">
                     {(enr.faceEnrollmentStatus || 'NOT_ENROLLED').replace(/_/g, ' ')}
                   </span>
                 </div>
-                <div className="p-3 rounded-xl bg-[#111111] border border-[#252525]">
-                  <span className="text-[10px] font-mono uppercase text-[#858585] block">Verified Device Sync</span>
-                  <span className="font-mono text-[#F5F5F5] mt-0.5 block">
+                <div className="p-3 rounded-xl bg-[#111114] border border-[#1E1E24]">
+                  <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Verified Device Sync</span>
+                  <span className="font-mono text-[#F5F5F7] mt-0.5 block">
                     {enr.deviceUserSyncJobId?.verifiedAt
                       ? new Date(enr.deviceUserSyncJobId.verifiedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
                       : 'Not verified yet'}
                   </span>
                 </div>
-                <div className="p-3 rounded-xl bg-[#111111] border border-[#252525]">
-                  <span className="text-[10px] font-mono uppercase text-[#858585] block">Assigned Branch</span>
-                  <span className="font-bold text-[#F5F5F5] mt-0.5 block">{data.branch?.city || data.branch?.name || '—'}</span>
+                <div className="p-3 rounded-xl bg-[#111114] border border-[#1E1E24]">
+                  <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Assigned Branch</span>
+                  <span className="font-bold text-[#F5F5F7] mt-0.5 block">{data.branch?.city || data.branch?.name || '—'}</span>
                 </div>
-                <div className="p-3 rounded-xl bg-[#111111] border border-[#252525]">
-                  <span className="text-[10px] font-mono uppercase text-[#858585] block">Assigned Device</span>
-                  <span className="font-bold text-[#F5F5F5] mt-0.5 block">
+                <div className="p-3 rounded-xl bg-[#111114] border border-[#1E1E24]">
+                  <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Assigned Device</span>
+                  <span className="font-bold text-[#F5F5F7] mt-0.5 block">
                     {data.assignedDevice ? `${data.assignedDevice.model} (${data.assignedDevice.deviceName})` : 'Branch Terminal'}
                   </span>
                 </div>
-                <div className="p-3 rounded-xl bg-[#111111] border border-[#252525]">
-                  <span className="text-[10px] font-mono uppercase text-[#858585] block">Last Check-in</span>
-                  <span className="font-mono text-[#F5F5F5] mt-0.5 block">
+                <div className="p-3 rounded-xl bg-[#111114] border border-[#1E1E24]">
+                  <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Last Check-in</span>
+                  <span className="font-mono text-[#F5F5F7] mt-0.5 block">
                     {data.lastSuccessfulCheckIn
                       ? new Date(data.lastSuccessfulCheckIn).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
                       : 'No check-ins yet'}
@@ -216,7 +216,7 @@ export default function ClientBiometricAccess({ onNavigate }) {
               </div>
 
               {status === 'NOT_STARTED' || status === 'INVITED' ? (
-                <div className="p-3.5 rounded-xl bg-[#111111] border border-[#252525] text-xs text-[#B8B8B8]">
+                <div className="p-3.5 rounded-xl bg-[#111114] border border-[#1E1E24] text-xs text-[#9CA0A8]">
                   <strong>Not Enrolled Yet:</strong> Click <em>Request Biometric Enrollment</em> to submit your request with authorization. Once approved by an admin, you will receive your Biometric ID to enroll your face physically at the branch terminal.
                 </div>
               ) : status === 'CAPTURE_SUBMITTED' || status === 'PENDING_REVIEW' ? (
@@ -233,9 +233,9 @@ export default function ClientBiometricAccess({ onNavigate }) {
                         : 'Your biometric enrollment request has been approved.'}
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 text-[11px]">
-                    <div>Your Biometric ID: <strong className="font-mono text-[#F5F5F5]">{enr.biometricUserId || 'Assigned at branch'}</strong></div>
-                    <div>Branch: <strong className="text-[#F5F5F5]">{data.branch?.city || data.branch?.name || '—'}</strong></div>
-                    <div>Device: <strong className="text-[#F5F5F5]">{data.assignedDevice?.deviceName || 'Branch Terminal'}</strong></div>
+                    <div>Your Biometric ID: <strong className="font-mono text-[#F5F5F7]">{enr.biometricUserId || 'Assigned at branch'}</strong></div>
+                    <div>Branch: <strong className="text-[#F5F5F7]">{data.branch?.city || data.branch?.name || '—'}</strong></div>
+                    <div>Device: <strong className="text-[#F5F5F7]">{data.assignedDevice?.deviceName || 'Branch Terminal'}</strong></div>
                   </div>
                   <p className="pt-1">
                     At the physical machine, enter your Biometric ID (<strong>{enr.biometricUserId || 'assigned PIN'}</strong>), select <strong>Edit</strong>, and complete your face registration.
@@ -250,12 +250,12 @@ export default function ClientBiometricAccess({ onNavigate }) {
                   <strong>Needs Attention ({status}):</strong> {enr.failureReason || 'Please resubmit your enrollment request or visit branch reception.'}
                 </div>
               ) : status === 'REVOKED' ? (
-                <div className="p-3.5 rounded-xl bg-[#202020] border border-[#303030] text-xs text-[#B8B8B8]">
+                <div className="p-3.5 rounded-xl bg-[#1E1E24] border border-[#2A2A32] text-xs text-[#9CA0A8]">
                   <strong>Biometric Consent Withdrawn (Revoked):</strong> Your biometric access is disabled. You can re-enroll anytime or continue checking in with your Client ID at reception.
                 </div>
               ) : null}
 
-              <div className="pt-3 border-t border-[#252525] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#858585]">
+              <div className="pt-3 border-t border-[#1E1E24] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#9CA0A8]">
                 <span>Alternative check-in: Provide your Client ID ({data.clientId}) or phone number at reception anytime.</span>
                 {data.consent?.status === 'GRANTED' && status !== 'REVOKED' && (
                   <button
@@ -272,29 +272,29 @@ export default function ClientBiometricAccess({ onNavigate }) {
 
           {/* STEP 2: ENROLLMENT REQUEST & AUTHORIZATION */}
           {step === 'request' && (
-            <form onSubmit={handleSubmitRequest} className="bg-[#181818] border border-[#303030] rounded-2xl p-5 space-y-4">
+            <form onSubmit={handleSubmitRequest} className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="font-display text-lg font-bold uppercase text-[#F5F5F5]">
+                <h3 className="font-display text-lg font-bold uppercase text-[#F5F5F7]">
                   Submit Biometric Enrollment Request
                 </h3>
                 <button
                   type="button"
                   onClick={() => setStep('status')}
-                  className="text-xs text-[#858585] hover:text-[#F5F5F5] cursor-pointer"
+                  className="text-xs text-[#9CA0A8] hover:text-[#F5F5F7] cursor-pointer"
                 >
                   Cancel
                 </button>
               </div>
 
-              <div className="p-4 rounded-xl bg-[#111111] border border-[#252525] text-xs text-[#B8B8B8] space-y-2 leading-relaxed">
-                <div className="flex items-center gap-2 text-[#F5F5F5] font-semibold">
+              <div className="p-4 rounded-xl bg-[#111114] border border-[#1E1E24] text-xs text-[#9CA0A8] space-y-2 leading-relaxed">
+                <div className="flex items-center gap-2 text-[#F5F5F7] font-semibold">
                   <ShieldCheck className="w-4 h-4 text-[#F03B2E]" />
                   <span>Biometric Attendance &amp; Facial Data Notice</span>
                 </div>
                 <p>
                   Submitting this request authorizes Man &amp; Machine to verify your identity, assign a branch biometric terminal ID, and process facial attendance check-ins at your branch while your membership is active.
                 </p>
-                <p className="text-[#858585]">
+                <p className="text-[#9CA0A8]">
                   Physical face enrollment is completed directly on the branch eSSL X2008 terminal after admin approval. You may withdraw authorization anytime from this page.
                 </p>
               </div>
@@ -317,7 +317,7 @@ export default function ClientBiometricAccess({ onNavigate }) {
                 <button
                   type="button"
                   onClick={() => setStep('status')}
-                  className="min-h-[44px] px-4 py-2 rounded-xl border border-[#303030] text-xs text-[#B8B8B8] hover:text-[#F5F5F5] cursor-pointer"
+                  className="min-h-[44px] px-4 py-2 rounded-xl border border-[#2A2A32] text-xs text-[#9CA0A8] hover:text-[#F5F5F7] cursor-pointer"
                 >
                   Back
                 </button>

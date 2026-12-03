@@ -51,7 +51,7 @@ export default function TrainerLayout({ children, currentPath, onNavigate, onLog
           const unread = res.notifications.filter((n) => !n.isRead).length;
           setUnreadNotifs(unread);
         }
-      } catch (err) {
+      } catch {
         // Silent fail on badge load
       }
     };
@@ -84,11 +84,11 @@ export default function TrainerLayout({ children, currentPath, onNavigate, onLog
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     if (onLogout) {
-      onLogout();
+      await onLogout();
     } else {
-      authService.logout();
+      await authService.logout();
       window.location.href = '/login';
     }
   };
@@ -100,28 +100,28 @@ export default function TrainerLayout({ children, currentPath, onNavigate, onLog
     return currentPath?.startsWith(itemPath);
   };
 
+  const tenantBrand = getTenantBrand(user);
+
   return (
-    <div data-theme={resolvedTheme} className="mm-dashboard-theme min-h-screen bg-[#090909] text-[#F5F5F5] flex flex-col lg:flex-row antialiased selection:bg-[#EB3E2E] selection:text-white">
-      {/* ── DESKTOP SIDEBAR (>= 1024px) ── */}
-      <aside className="hidden lg:flex flex-col w-64 lg:w-72 bg-[#111111] border-r border-[#303030] shrink-0 sticky top-0 h-screen z-30 select-none">
-        {/* Brand Header */}
-        <div className="p-5 border-b border-[#252525] flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-[#EB3E2E]/15 border border-[#EB3E2E]/40 flex items-center justify-center shrink-0 text-[#EB3E2E]">
-            <Dumbbell className="w-5 h-5" />
+    <div data-theme={resolvedTheme} className="mm-dashboard-theme min-h-screen bg-[#09090B] text-[#F5F5F7] flex flex-col lg:flex-row antialiased selection:bg-[#D62E1F] selection:text-white">
+      {/* Desktop Persistent Sidebar */}
+      <aside className="hidden lg:flex flex-col w-64 bg-[#111114] border-r border-[#2A2A32] shrink-0 sticky top-0 h-screen z-30 select-none">
+        <div className="px-5 py-4 border-b border-[#202027] flex items-center gap-3">
+          <div className="w-9 h-9 rounded-lg bg-[#D62E1F]/15 border border-[#F24B3D]/40 flex items-center justify-center shrink-0 text-[#F24B3D]">
+            <Dumbbell className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
           </div>
           <div className="flex flex-col min-w-0">
-            <span className="font-display text-base font-bold tracking-tight text-[#F5F5F5] uppercase truncate">
-              {getTenantBrand(user).appName}
+            <span className="font-display text-base font-bold tracking-tight text-[#F5F5F7] uppercase truncate">
+              {tenantBrand.appName}
             </span>
-            <span className="text-[10px] font-semibold uppercase tracking-widest text-[#EB3E2E] flex items-center gap-1">
-              <ShieldCheck className="w-3 h-3 text-[#EB3E2E]" />
-              TRAINER PORTAL
+            <span className="text-[11px] font-semibold text-[#F24B3D] flex items-center gap-1">
+              <ShieldCheck className="w-3 h-3 text-[#F24B3D]" aria-hidden="true" />
+              Trainer Portal
             </span>
           </div>
         </div>
 
-        {/* Navigation Items */}
-        <nav className="flex-1 overflow-y-auto px-4 py-5 flex flex-col gap-1.5" aria-label="Trainer navigation">
+        <nav className="flex-1 overflow-y-auto px-3 py-4 flex flex-col gap-1" aria-label="Trainer navigation">
           {navItems.map((item) => {
             const active = isActive(item.path);
             const Icon = item.icon;
@@ -131,24 +131,24 @@ export default function TrainerLayout({ children, currentPath, onNavigate, onLog
                 type="button"
                 onClick={() => handleNav(item.path)}
                 aria-current={active ? 'page' : undefined}
-                className={`flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-all duration-200 group cursor-pointer ${
+                className={`flex items-center justify-between px-3 py-2 rounded-lg text-[13px] font-medium transition-colors cursor-pointer ${
                   active
-                    ? 'bg-[#EB3E2E] text-white font-bold shadow-sm'
-                    : 'text-[#B8B8B8] hover:text-[#F5F5F5] hover:bg-[#181818]'
+                    ? 'bg-[#D62E1F] text-white font-semibold shadow-sm'
+                    : 'text-[#C2C5CC] hover:text-[#F5F5F7] hover:bg-[#1E1E24]'
                 }`}
               >
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2.5">
                   <Icon
-                    className={`w-4 h-4 transition-transform group-hover:scale-105 ${
-                      active ? 'text-white' : 'text-[#858585] group-hover:text-[#EB3E2E]'
-                    }`}
+                    className={`w-4 h-4 ${active ? 'text-white' : 'text-[#9CA0A8]'}`}
+                    strokeWidth={1.75}
+                    aria-hidden="true"
                   />
                   <span>{item.label}</span>
                 </div>
                 {item.badge > 0 && (
                   <span
-                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold ${
-                      active ? 'bg-white text-[#EB3E2E]' : 'bg-[#EB3E2E] text-white'
+                    className={`px-1.5 py-0.5 rounded-md text-[11px] font-mono font-bold ${
+                      active ? 'bg-white text-[#D62E1F]' : 'bg-[#D62E1F] text-white'
                     }`}
                   >
                     {item.badge}
@@ -159,50 +159,47 @@ export default function TrainerLayout({ children, currentPath, onNavigate, onLog
           })}
         </nav>
 
-        {/* Trainer Profile Card & Logout */}
-        <div className="p-4 border-t border-[#252525] bg-[#111111] flex flex-col gap-3">
+        <div className="p-4 border-t border-[#202027] bg-[#111114] flex flex-col gap-3">
           <div className="flex items-center gap-3">
             <TrainerAvatar src={trainerPhoto} name={user?.name || 'Coach'} size="sm" rounded="rounded-lg" />
             <div className="flex flex-col min-w-0">
-              <span className="text-xs font-bold text-[#F5F5F5] truncate">{user?.name || 'Coach'}</span>
-              <span className="text-[10px] text-[#858585] truncate">{user?.email}</span>
+              <span className="text-xs font-semibold text-[#F5F5F7] truncate">{user?.name || 'Coach'}</span>
+              <span className="text-[11px] text-[#9CA0A8] truncate">{user?.email}</span>
             </div>
           </div>
 
           <button
             type="button"
             onClick={handleLogout}
-            className="flex items-center justify-center gap-2 w-full py-2 rounded-lg bg-[#181818] hover:bg-[#EB3E2E]/15 hover:text-[#FF493B] border border-[#303030] text-xs font-semibold uppercase tracking-wider text-[#B8B8B8] transition-colors cursor-pointer"
+            className="flex items-center justify-center gap-2 w-full min-h-[38px] py-2 rounded-lg bg-[#16161A] hover:bg-[#D62E1F]/15 hover:text-[#F5F5F7] border border-[#2A2A32] text-xs font-semibold text-[#C2C5CC] transition-colors cursor-pointer"
           >
-            <LogOut className="w-3.5 h-3.5" />
+            <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Sign Out</span>
           </button>
         </div>
       </aside>
 
-      {/* ── MOBILE & TABLET TOP BAR (< 1024px) ── */}
-      <header className="lg:hidden sticky top-0 z-30 bg-[#111111]/95 backdrop-blur-md border-b border-[#252525] px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
+      {/* Mobile & Tablet Top Bar */}
+      <header className="lg:hidden sticky top-0 z-30 bg-[#111114]/95 backdrop-blur-md border-b border-[#202027] px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#181818] border border-[#303030] text-[#F5F5F5] hover:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F03B2E] cursor-pointer shrink-0 transition-colors"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#16161A] border border-[#2A2A32] text-[#F5F5F7] hover:border-[#F24B3D] cursor-pointer shrink-0"
             aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileMenuOpen}
             aria-controls="trainer-mobile-drawer"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
-          <div className="w-8 h-8 rounded-lg bg-[#EB3E2E]/15 border border-[#EB3E2E]/40 flex items-center justify-center shrink-0 text-[#EB3E2E]">
-            <Dumbbell className="w-4 h-4" />
+          <div className="w-8 h-8 rounded-lg bg-[#D62E1F]/15 border border-[#F24B3D]/40 flex items-center justify-center shrink-0 text-[#F24B3D]">
+            <Dumbbell className="w-4 h-4" aria-hidden="true" />
           </div>
           <div className="flex flex-col min-w-0">
-            <span className="font-display text-sm font-bold uppercase text-[#F5F5F5] tracking-tight leading-tight truncate">
-              {getTenantBrand(user).appName}
+            <span className="font-display text-sm font-bold uppercase text-[#F5F5F7] tracking-tight leading-tight truncate">
+              {tenantBrand.appName}
             </span>
-            <span className="text-[9px] font-semibold tracking-widest text-[#F03B2E] uppercase truncate">
-              TRAINER PORTAL
-            </span>
+            <span className="text-[11px] font-semibold text-[#F24B3D] truncate">Trainer Portal</span>
           </div>
         </div>
 
@@ -211,11 +208,11 @@ export default function TrainerLayout({ children, currentPath, onNavigate, onLog
             type="button"
             onClick={() => handleNav('/trainer/notifications')}
             aria-label="Notifications"
-            className="relative min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#181818] border border-[#303030] text-[#B8B8B8] hover:text-[#F5F5F5] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F03B2E] cursor-pointer"
+            className="relative min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#16161A] border border-[#2A2A32] text-[#C2C5CC] hover:text-[#F5F5F7] cursor-pointer"
           >
-            <Bell className="w-4 h-4" />
+            <Bell className="w-4 h-4" aria-hidden="true" />
             {unreadNotifs > 0 && (
-              <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-[#F03B2E] text-white text-[9px] font-bold flex items-center justify-center">
+              <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-[#D62E1F] text-white text-[11px] font-bold flex items-center justify-center">
                 {unreadNotifs}
               </span>
             )}
@@ -224,14 +221,13 @@ export default function TrainerLayout({ children, currentPath, onNavigate, onLog
             type="button"
             onClick={() => handleNav('/trainer/profile')}
             aria-label="Coach Profile"
-            className="min-w-[44px] min-h-[44px] rounded-lg bg-[#202020] border border-[#303030] hover:border-[#F03B2E] flex items-center justify-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F03B2E] p-0.5"
+            className="min-w-[44px] min-h-[44px] rounded-lg bg-[#1E1E24] border border-[#2A2A32] hover:border-[#F24B3D] flex items-center justify-center cursor-pointer p-0.5"
           >
             <TrainerAvatar src={trainerPhoto} name={user?.name || 'Coach'} size="sm" rounded="rounded-md" />
           </button>
         </div>
       </header>
 
-      {/* Mobile & Tablet Slide-out Drawer */}
       <DashboardMobileDrawer
         id="trainer-mobile-drawer"
         isOpen={mobileMenuOpen}
@@ -246,19 +242,18 @@ export default function TrainerLayout({ children, currentPath, onNavigate, onLog
         currentPath={currentPath}
         userSummary={
           <div className="flex items-center gap-3 pb-1 overflow-hidden">
-            <div className="w-9 h-9 rounded-lg bg-[#202020] border border-[#303030] flex items-center justify-center text-[#F03B2E] font-bold text-sm shrink-0">
+            <div className="w-9 h-9 rounded-lg bg-[#1E1E24] border border-[#2A2A32] flex items-center justify-center text-[#F24B3D] font-bold text-sm shrink-0">
               {user?.name ? user.name.charAt(0).toUpperCase() : 'T'}
             </div>
             <div className="flex flex-col min-w-0">
-              <span className="text-xs font-bold text-[#F5F5F5] truncate">{user?.name || 'Coach'}</span>
-              <span className="text-[10px] text-[#858585] truncate">{user?.email || 'Trainer Account'}</span>
+              <span className="text-xs font-semibold text-[#F5F5F7] truncate">{user?.name || 'Coach'}</span>
+              <span className="text-[11px] text-[#9CA0A8] truncate">{user?.email || 'Trainer Account'}</span>
             </div>
           </div>
         }
       />
 
-      {/* ── MAIN CONTENT WORKSPACE ── */}
-      <main className="flex-1 flex flex-col min-w-0 overflow-y-auto overflow-x-hidden mm-page-enter">
+      <main className="flex-1 flex flex-col min-w-0 overflow-y-auto overflow-x-hidden">
         <div className="p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">{children}</div>
       </main>
     </div>

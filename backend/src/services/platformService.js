@@ -2493,13 +2493,16 @@ async function listAuditLogs({ page = 1, limit = 30, action = '', tenantId = '' 
 async function getSystemHealth() {
   const monitoringService = require('./monitoringService');
   const backupService = require('./backupService');
+  const OutboxEvent = require('../models/OutboxEvent');
   const dbConnected = mongoose.connection.readyState === 1;
-  const [failedWebhooks, pendingCommands, failedCommands, activeBridges, backupSummary] = await Promise.all([
+  const [failedWebhooks, pendingCommands, failedCommands, activeBridges, backupSummary, outboxPending, outboxDeadLetter] = await Promise.all([
     SaasWebhookEvent.countDocuments({ status: 'FAILED' }),
     BiometricDeviceCommand.countDocuments({ status: { $in: ['PENDING', 'SENT'] } }),
     BiometricDeviceCommand.countDocuments({ status: 'FAILED' }),
     BridgeRegistration.countDocuments({ status: 'ACTIVE' }),
     backupService.getBackupStatusSummary().catch(() => null),
+    OutboxEvent.countDocuments({ status: { $in: ['PENDING', 'PROCESSING'] } }),
+    OutboxEvent.countDocuments({ status: 'DEAD_LETTER' }),
   ]);
 
   return {
@@ -2509,6 +2512,7 @@ async function getSystemHealth() {
     monitoring: monitoringService.collectProductionHealthSnapshot(),
     backups: backupSummary,
     webhooks: { failedEvents: failedWebhooks },
+    outbox: { pendingCount: outboxPending, deadLetterCount: outboxDeadLetter },
     biometric: {
       activeBridges,
       pendingCommands,
@@ -2519,6 +2523,7 @@ async function getSystemHealth() {
       biometricRetryScheduler: 'ACTIVE',
       membershipExpiryScheduler: 'ACTIVE',
       saasRenewalScheduler: 'ACTIVE',
+      outboxWorker: 'ACTIVE',
     },
   };
 }

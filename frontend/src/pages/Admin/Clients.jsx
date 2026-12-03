@@ -210,6 +210,24 @@ export default function Clients() {
     }
   }, [branches]);
 
+  useEffect(() => {
+    if (!isAddModalOpen || branches.length === 0 || addForm.branchId) return;
+    const defaultBranchId = branches[0]?._id || '';
+    if (!defaultBranchId) return;
+    const branchPlans = getActivePlansForBranch(defaultBranchId);
+    const firstPlan = branchPlans[0] || null;
+    const firstPrice = firstPlan ? getPlanPricingForBranch(firstPlan, defaultBranchId).finalPrice : '';
+    const firstDays = firstPlan ? firstPlan.durationDays || (firstPlan.durationMonths || 1) * 30 : 30;
+    setAddForm((prev) => ({
+      ...prev,
+      branchId: defaultBranchId,
+      planId: prev.planId || firstPlan?._id || '',
+      amount: prev.amount === '' ? firstPrice : prev.amount,
+      paidAmount: prev.paidAmount === '' ? firstPrice : prev.paidAmount,
+      durationDays: prev.durationDays || firstDays,
+    }));
+  }, [isAddModalOpen, branches, plans, addForm.branchId]);
+
   const anyOverlayOpen = Boolean(
     selectedClientId ||
       actionSheetClient ||
@@ -393,12 +411,12 @@ export default function Clients() {
       case 'REVOKED':
         return 'bg-rose-500/15 text-rose-400 border-rose-500/30';
       case 'DISABLED':
-        return 'bg-[#202020] text-[#858585] border-[#303030]';
+        return 'bg-[#1E1E24] text-[#9CA0A8] border-[#2A2A32]';
       case 'UNKNOWN':
         return 'bg-purple-500/15 text-purple-300 border-purple-500/30';
       case 'NOT_ENROLLED':
       default:
-        return 'bg-[#202020] text-[#B8B8B8] border-[#303030]';
+        return 'bg-[#1E1E24] text-[#9CA0A8] border-[#2A2A32]';
     }
   };
 
@@ -1137,7 +1155,7 @@ export default function Clients() {
       return {
         hasRecord: false,
         label: 'NO MEMBERSHIP',
-        badgeClass: 'bg-[#202020] text-[#B8B8B8] border-[#303030]',
+        badgeClass: 'bg-[#1E1E24] text-[#9CA0A8] border-[#2A2A32]',
         state: 'NONE',
       };
     }
@@ -1162,7 +1180,7 @@ export default function Clients() {
       return {
         hasRecord: true,
         label: 'CANCELLED',
-        badgeClass: 'bg-[#202020] text-[#B8B8B8] border-[#303030]',
+        badgeClass: 'bg-[#1E1E24] text-[#9CA0A8] border-[#2A2A32]',
         state: 'CANCELLED',
       };
     }
@@ -1177,20 +1195,20 @@ export default function Clients() {
   const renderAccountBadge = (status) => {
     if (status === 'ACTIVE') {
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">
           ACTIVE
         </span>
       );
     }
     if (status === 'SUSPENDED') {
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#F03B2E]/15 text-[#FF493B] border border-[#F03B2E]/35 whitespace-nowrap">
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-[#F03B2E]/15 text-[#FF493B] border border-[#F03B2E]/35 whitespace-nowrap">
           SUSPENDED
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#202020] text-[#858585] border border-[#303030] whitespace-nowrap">
+      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-[#1E1E24] text-[#9CA0A8] border border-[#2A2A32] whitespace-nowrap">
         {status || 'INACTIVE'}
       </span>
     );
@@ -1207,8 +1225,8 @@ export default function Clients() {
           <h2 className="mm-page-title text-2xl sm:text-3xl">
             CLIENT MANAGEMENT DIRECTORY
           </h2>
-          <p className="text-xs sm:text-sm text-[#B8B8B8] mt-1">
-            Total {totalCount} registered athletes across Kovilpatti, Karur and Sivakasi.
+          <p className="text-xs sm:text-sm text-[#9CA0A8] mt-1">
+            Total {totalCount} registered members across active gym branches.
           </p>
         </div>
 
@@ -1216,7 +1234,7 @@ export default function Clients() {
           <button
             type="button"
             onClick={handleExportCSV}
-            className="min-h-[44px] flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#202020] hover:bg-[#252525] text-[#F5F5F5] border border-[#303030] hover:border-[#F03B2E] transition-colors cursor-pointer w-full sm:w-auto"
+            className="min-h-[44px] flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#1E1E24] hover:bg-[#1E1E24] text-[#F5F5F7] border border-[#2A2A32] hover:border-[#F03B2E] transition-colors cursor-pointer w-full sm:w-auto"
           >
             <Download className="w-4 h-4 text-[#F03B2E] shrink-0" />
             <span>Export CSV</span>
@@ -1256,24 +1274,24 @@ export default function Clients() {
       )}
 
       {/* ── SEARCH & FILTERS BAR ── */}
-      <div className="bg-[#111111] border border-[#303030] rounded-2xl p-3.5 sm:p-4 space-y-3">
+      <div className="bg-[#111114] border border-[#2A2A32] rounded-2xl p-3.5 sm:p-4 space-y-3">
         <form onSubmit={handleSearchSubmit} className="flex items-center gap-2 min-w-0">
           <div className="relative flex-1 min-w-0">
-            <Search className="w-4 h-4 text-[#858585] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-[#9CA0A8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by Client ID (MM...), name, phone, or email..."
               aria-label="Search clients by Client ID, name, phone, or email"
-              className="w-full min-h-[44px] pl-10 pr-10 py-2 bg-[#181818] border border-[#303030] rounded-xl text-xs text-[#F5F5F5] placeholder-[#858585] focus:border-[#F03B2E] focus:outline-none transition-colors"
+              className="w-full min-h-[44px] pl-10 pr-10 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] placeholder-[#9CA0A8] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] transition-colors"
             />
             {search && (
               <button
                 type="button"
                 onClick={handleClearSearch}
                 aria-label="Clear search"
-                className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-[#858585] hover:text-[#F5F5F5] cursor-pointer"
+                className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-[#9CA0A8] hover:text-[#F5F5F7] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1281,7 +1299,7 @@ export default function Clients() {
           </div>
           <button
             type="submit"
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] cursor-pointer shrink-0"
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#F5F5F7] cursor-pointer shrink-0"
           >
             Search
           </button>
@@ -1296,7 +1314,7 @@ export default function Clients() {
               setBranchFilter(e.target.value);
               setPage(1);
             }}
-            className="w-full min-h-[44px] px-3 py-2 bg-[#181818] border border-[#303030] rounded-xl text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none cursor-pointer"
+            className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
           >
             <option value="ALL">All Branches</option>
             {branches.map((b) => (
@@ -1314,7 +1332,7 @@ export default function Clients() {
               setMembershipStatus(e.target.value);
               setPage(1);
             }}
-            className="w-full min-h-[44px] px-3 py-2 bg-[#181818] border border-[#303030] rounded-xl text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none cursor-pointer"
+            className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
           >
             <option value="ALL">All Memberships</option>
             <option value="ACTIVE">Active Membership</option>
@@ -1332,7 +1350,7 @@ export default function Clients() {
               setAccountStatus(e.target.value);
               setPage(1);
             }}
-            className="w-full min-h-[44px] px-3 py-2 bg-[#181818] border border-[#303030] rounded-xl text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none cursor-pointer"
+            className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
           >
             <option value="ALL">All Account Status</option>
             <option value="ACTIVE">Active Accounts</option>
@@ -1348,7 +1366,7 @@ export default function Clients() {
               setTrainerFilter(e.target.value);
               setPage(1);
             }}
-            className="w-full min-h-[44px] px-3 py-2 bg-[#181818] border border-[#303030] rounded-xl text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none cursor-pointer"
+            className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
           >
             <option value="ALL">All Trainers</option>
             <option value="UNASSIGNED">No Trainer Assigned</option>
@@ -1365,7 +1383,7 @@ export default function Clients() {
             <button
               type="button"
               onClick={handleResetFilters}
-              className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#181818] hover:bg-[#202020] border border-[#303030] text-[11px] font-bold uppercase tracking-wider text-[#B8B8B8] hover:text-[#F5F5F5] inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#16161A] hover:bg-[#1E1E24] border border-[#2A2A32] text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] hover:text-[#F5F5F7] inline-flex items-center gap-1.5 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5 text-[#F03B2E]" />
               <span>Clear Filters</span>
@@ -1381,13 +1399,13 @@ export default function Clients() {
             <AlertTriangle className="w-5 h-5 shrink-0" />
             <div className="min-w-0">
               <p className="text-xs font-bold uppercase tracking-wider">Client Database Sync Error</p>
-              <p className="text-xs text-[#B8B8B8] break-words">{error}</p>
+              <p className="text-xs text-[#9CA0A8] break-words">{error}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={fetchClients}
-            className="min-h-[44px] px-4 py-2 rounded-lg bg-[#F03B2E]/20 hover:bg-[#F03B2E]/30 text-xs font-bold uppercase text-[#F5F5F5] transition-colors cursor-pointer w-full sm:w-auto"
+            className="min-h-[44px] px-4 py-2 rounded-lg bg-[#F03B2E]/20 hover:bg-[#F03B2E]/30 text-xs font-bold uppercase text-[#F5F5F7] transition-colors cursor-pointer w-full sm:w-auto"
           >
             Retry
           </button>
@@ -1396,20 +1414,20 @@ export default function Clients() {
 
       {/* ── CLIENTS LIST: DESKTOP TABLE (>= 1024px) & MOBILE/TABLET CARDS (< 1024px) ── */}
       {loading ? (
-        <div className="bg-[#181818] border border-[#303030] rounded-2xl py-12 text-center text-xs text-[#B8B8B8]">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl py-12 text-center text-xs text-[#9CA0A8]">
           Loading athletes database...
         </div>
       ) : clients.length === 0 ? (
-        <div className="bg-[#181818] border border-[#303030] rounded-2xl py-12 px-4 text-center space-y-3">
-          <p className="text-sm font-bold text-[#F5F5F5]">No clients found</p>
-          <p className="text-xs text-[#858585]">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl py-12 px-4 text-center space-y-3">
+          <p className="text-sm font-bold text-[#F5F5F7]">No clients found</p>
+          <p className="text-xs text-[#9CA0A8]">
             No clients match the specified search or filter criteria.
           </p>
           {hasActiveFilters && (
             <button
               type="button"
               onClick={handleResetFilters}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#202020] border border-[#303030] text-xs font-bold uppercase text-[#F5F5F5] cursor-pointer"
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1E1E24] border border-[#2A2A32] text-xs font-bold uppercase text-[#F5F5F7] cursor-pointer"
             >
               Reset Filters
             </button>
@@ -1418,11 +1436,11 @@ export default function Clients() {
       ) : (
         <>
           {/* ── DESKTOP TABLE (>= 1024px, Preserved Design) ── */}
-          <div className="hidden lg:block bg-[#181818] border border-[#303030] rounded-2xl overflow-hidden shadow-xl">
+          <div className="hidden lg:block bg-[#16161A] border border-[#2A2A32] rounded-2xl overflow-hidden shadow-xl">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-[#303030] bg-[#111111] text-[11px] font-mono uppercase tracking-wider text-[#B8B8B8]">
+                  <tr className="border-b border-[#2A2A32] bg-[#111114] text-[11px] font-mono uppercase tracking-wider text-[#9CA0A8]">
                     <th className="py-3.5 px-4 font-semibold">Athlete</th>
                     <th className="py-3.5 px-4 font-semibold">Contact</th>
                     <th className="py-3.5 px-4 font-semibold">Branch</th>
@@ -1432,11 +1450,11 @@ export default function Clients() {
                     <th className="py-3.5 px-4 font-semibold text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#202020] text-xs">
+                <tbody className="divide-y divide-[#1E1E24] text-xs">
                   {clients.map((c) => {
                     const mDisplay = getMembershipDisplay(c.membership);
                     return (
-                      <tr key={c.id || c._id} className="hover:bg-[#202020] transition-colors">
+                      <tr key={c.id || c._id} className="hover:bg-[#1E1E24] transition-colors">
                         {/* Athlete info */}
                         <td className="py-3 px-4">
                           <div className="flex items-center gap-3">
@@ -1445,14 +1463,14 @@ export default function Clients() {
                             </div>
                             <div className="flex flex-col">
                               <div className="flex items-center gap-1.5">
-                                <span className="font-bold text-[#F5F5F5]">{c.name}</span>
+                                <span className="font-bold text-[#F5F5F7]">{c.name}</span>
                                 {(c.accountAccessStatus === 'NOT_CREATED' || c.status === 'NOT_CREATED') && (
-                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-[#303030] text-[#B8B8B8] border border-[#404040]">
+                                  <span className="px-1.5 py-0.5 rounded text-[11px] font-mono font-bold bg-[#2A2A32] text-[#9CA0A8] border border-[#404040]">
                                     WALK-IN
                                   </span>
                                 )}
                               </div>
-                              <span className="text-[10px] text-[#B8B8B8] font-mono">
+                              <span className="text-[11px] text-[#9CA0A8] font-mono">
                                 <strong className="text-[#F03B2E]">{c.clientId || '—'}</strong> • Joined{' '}
                                 {c.createdAt ? new Date(c.createdAt).toLocaleDateString() : '—'}
                               </span>
@@ -1463,14 +1481,14 @@ export default function Clients() {
                         {/* Contact */}
                         <td className="py-3 px-4">
                           <div className="flex flex-col">
-                            <span className="text-[#F5F5F5] font-mono">{c.phone || '—'}</span>
-                            <span className="text-[10px] text-[#B8B8B8]">{c.email || 'No email'}</span>
+                            <span className="text-[#F5F5F7] font-mono">{c.phone || '—'}</span>
+                            <span className="text-[11px] text-[#9CA0A8]">{c.email || 'No email'}</span>
                           </div>
                         </td>
 
                         {/* Branch */}
                         <td className="py-3 px-4">
-                          <span className="px-2 py-0.5 rounded-md bg-[#252525] text-[#F03B2E] font-bold text-[10px] font-mono">
+                          <span className="px-2 py-0.5 rounded-md bg-[#1E1E24] text-[#F03B2E] font-bold text-[11px] font-mono">
                             {c.branch?.city || 'HQ'}
                           </span>
                         </td>
@@ -1479,11 +1497,11 @@ export default function Clients() {
                         <td className="py-3 px-4">
                           {c.membership ? (
                             <div className="flex flex-col">
-                              <span className="font-semibold text-[#F5F5F5] truncate max-w-[140px]">
+                              <span className="font-semibold text-[#F5F5F7] truncate max-w-[140px]">
                                 {c.membership.planName}
                               </span>
                               <span
-                                className={`text-[10px] font-mono ${
+                                className={`text-[11px] font-mono ${
                                   mDisplay.state === 'ACTIVE'
                                     ? 'text-emerald-400 font-semibold'
                                     : mDisplay.state === 'PENDING'
@@ -1498,7 +1516,7 @@ export default function Clients() {
                               </span>
                             </div>
                           ) : (
-                            <span className="text-[10px] font-mono font-bold uppercase text-[#858585]">
+                            <span className="text-[11px] font-mono font-bold uppercase text-[#9CA0A8]">
                               NO ACTIVE MEMBERSHIP
                             </span>
                           )}
@@ -1507,9 +1525,9 @@ export default function Clients() {
                         {/* Assigned Trainer */}
                         <td className="py-3 px-4">
                           {c.trainer ? (
-                            <span className="text-xs font-medium text-[#F5F5F5]">{c.trainer.name}</span>
+                            <span className="text-xs font-medium text-[#F5F5F7]">{c.trainer.name}</span>
                           ) : (
-                            <span className="text-[11px] text-[#B8B8B8]">No Trainer Assigned</span>
+                            <span className="text-[11px] text-[#9CA0A8]">No Trainer Assigned</span>
                           )}
                         </td>
 
@@ -1522,7 +1540,7 @@ export default function Clients() {
                             <button
                               type="button"
                               onClick={() => handleOpenClientDetails(c.id || c._id)}
-                              className="px-2.5 py-1 rounded-lg bg-[#252525] hover:bg-[#F03B2E] hover:text-white text-[#F5F5F5] font-semibold text-[11px] transition-colors cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg bg-[#1E1E24] hover:bg-[#F03B2E] hover:text-white text-[#F5F5F7] font-semibold text-[11px] transition-colors cursor-pointer"
                             >
                               Dossier
                             </button>
@@ -1532,7 +1550,7 @@ export default function Clients() {
                               onClick={() => requestToggleStatus(c)}
                               className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                                 c.status === 'ACTIVE'
-                                  ? 'text-[#B8B8B8] hover:text-[#FF493B]'
+                                  ? 'text-[#9CA0A8] hover:text-[#FF493B]'
                                   : 'text-emerald-400 hover:text-emerald-300'
                               }`}
                               title={c.status === 'ACTIVE' ? 'Suspend Account' : 'Reactivate Account'}
@@ -1560,7 +1578,7 @@ export default function Clients() {
               return (
                 <article
                   key={clientId}
-                  className="bg-[#181818] border border-[#303030] rounded-xl p-4 flex flex-col justify-between gap-3.5 min-w-0"
+                  className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-4 flex flex-col justify-between gap-3.5 min-w-0"
                 >
                   {/* Card Header: Avatar + Name + Account Status + 3-dot Menu */}
                   <div className="flex items-start justify-between gap-2 min-w-0">
@@ -1569,16 +1587,16 @@ export default function Clients() {
                         {c.name ? c.name[0].toUpperCase() : 'U'}
                       </div>
                       <div className="min-w-0 flex-1 space-y-1">
-                        <h3 className="font-display text-base sm:text-lg font-bold uppercase text-[#F5F5F5] leading-tight truncate">
+                        <h3 className="font-display text-base sm:text-lg font-bold uppercase text-[#F5F5F7] leading-tight truncate">
                           {c.name}
                         </h3>
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-[#F03B2E]/15 text-[#F03B2E] border border-[#F03B2E]/30">
+                          <span className="px-1.5 py-0.5 rounded text-[11px] font-mono font-bold bg-[#F03B2E]/15 text-[#F03B2E] border border-[#F03B2E]/30">
                             {c.clientId || '—'}
                           </span>
                           {renderAccountBadge(c.status)}
                           {(c.accountAccessStatus === 'NOT_CREATED' || c.status === 'NOT_CREATED') && (
-                            <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-[#303030] text-[#B8B8B8] border border-[#404040]">
+                            <span className="px-1.5 py-0.5 rounded text-[11px] font-mono font-bold bg-[#2A2A32] text-[#9CA0A8] border border-[#404040]">
                               WALK-IN
                             </span>
                           )}
@@ -1592,24 +1610,24 @@ export default function Clients() {
                       onClick={() => setActionSheetClient(c)}
                       aria-label={`Open actions for ${c.name}`}
                       aria-haspopup="dialog"
-                      className="min-w-[44px] min-h-[44px] -mr-1.5 -mt-1 flex items-center justify-center rounded-lg bg-[#202020] hover:bg-[#303030] text-[#F5F5F5] border border-[#303030] hover:border-[#F03B2E] cursor-pointer shrink-0 transition-colors"
+                      className="min-w-[44px] min-h-[44px] -mr-1.5 -mt-1 flex items-center justify-center rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] text-[#F5F5F7] border border-[#2A2A32] hover:border-[#F03B2E] cursor-pointer shrink-0 transition-colors"
                     >
                       <MoreVertical className="w-4 h-4" />
                     </button>
                   </div>
 
                   {/* Client Contact & Registration Details */}
-                  <div className="space-y-1.5 text-xs text-[#B8B8B8] border-t border-[#252525] pt-3 min-w-0">
+                  <div className="space-y-1.5 text-xs text-[#9CA0A8] border-t border-[#1E1E24] pt-3 min-w-0">
                     <div className="flex items-start gap-2 min-w-0">
                       <Mail className="w-3.5 h-3.5 text-[#F03B2E] shrink-0 mt-0.5" />
-                      <span className="break-all min-w-0 text-[#F5F5F5]">{c.email || <span className="text-[#858585] italic">No email</span>}</span>
+                      <span className="break-all min-w-0 text-[#F5F5F7]">{c.email || <span className="text-[#9CA0A8] italic">No email</span>}</span>
                     </div>
                     <div className="flex items-center gap-2 min-w-0">
                       <Phone className="w-3.5 h-3.5 text-[#F03B2E] shrink-0" />
-                      <span className="font-mono text-[#F5F5F5]">{c.phone || <span className="text-[#858585] italic">No phone</span>}</span>
+                      <span className="font-mono text-[#F5F5F7]">{c.phone || <span className="text-[#9CA0A8] italic">No phone</span>}</span>
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-[#858585]">
-                      <span className="inline-flex items-center gap-1 font-semibold text-[#F5F5F5]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-[#9CA0A8]">
+                      <span className="inline-flex items-center gap-1 font-semibold text-[#F5F5F7]">
                         <Building className="w-3 h-3 text-[#F03B2E]" />
                         {c.branch?.city || 'HQ'} Branch
                       </span>
@@ -1621,14 +1639,14 @@ export default function Clients() {
                   </div>
 
                   {/* Real Membership Box */}
-                  <div className="rounded-lg bg-[#111111] border border-[#252525] p-3 space-y-2">
+                  <div className="rounded-lg bg-[#111114] border border-[#1E1E24] p-3 space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-mono uppercase tracking-wider text-[#858585] inline-flex items-center gap-1">
+                      <span className="text-[11px] font-mono uppercase tracking-wider text-[#9CA0A8] inline-flex items-center gap-1">
                         <CreditCard className="w-3 h-3 text-[#F03B2E]" />
                         Membership
                       </span>
                       <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase border whitespace-nowrap ${mDisplay.badgeClass}`}
+                        className={`px-2 py-0.5 rounded text-[11px] font-mono font-bold uppercase border whitespace-nowrap ${mDisplay.badgeClass}`}
                       >
                         {mDisplay.label}
                       </span>
@@ -1636,8 +1654,8 @@ export default function Clients() {
 
                     {mDisplay.hasRecord ? (
                       <div className="space-y-1 text-xs">
-                        <div className="font-bold text-[#F5F5F5] truncate">{c.membership.planName}</div>
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#858585]">
+                        <div className="font-bold text-[#F5F5F7] truncate">{c.membership.planName}</div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#9CA0A8]">
                           <span>
                             Start:{' '}
                             {c.membership.startDate
@@ -1654,7 +1672,7 @@ export default function Clients() {
                       </div>
                     ) : (
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-mono font-semibold text-[#B8B8B8]">
+                        <span className="text-[11px] font-mono font-semibold text-[#9CA0A8]">
                           NO ACTIVE MEMBERSHIP
                         </span>
                         <button
@@ -1669,10 +1687,10 @@ export default function Clients() {
                   </div>
 
                   {/* Assigned Trainer Row */}
-                  <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#111111] border border-[#252525] text-xs">
+                  <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#111114] border border-[#1E1E24] text-xs">
                     <div className="flex items-center gap-2 min-w-0">
                       <Dumbbell className="w-3.5 h-3.5 text-[#F03B2E] shrink-0" />
-                      <span className="truncate text-[#F5F5F5] font-medium">
+                      <span className="truncate text-[#F5F5F7] font-medium">
                         {c.trainer ? c.trainer.name : 'No Trainer Assigned'}
                       </span>
                     </div>
@@ -1686,13 +1704,13 @@ export default function Clients() {
                   </div>
 
                   {/* Card Footer */}
-                  <div className="flex items-center gap-2 pt-1 border-t border-[#252525]">
+                  <div className="flex items-center gap-2 pt-1 border-t border-[#1E1E24]">
                     <button
                       type="button"
                       onClick={() => handleOpenClientDetails(clientId)}
-                      className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#F5F5F7] inline-flex items-center justify-center gap-1.5 cursor-pointer"
                     >
-                      <Eye className="w-3.5 h-3.5 text-[#B8B8B8]" />
+                      <Eye className="w-3.5 h-3.5 text-[#9CA0A8]" />
                       <span>View Client</span>
                     </button>
 
@@ -1700,7 +1718,7 @@ export default function Clients() {
                       type="button"
                       disabled={busy}
                       onClick={() => setActionSheetClient(c)}
-                      className="flex-1 min-h-[44px] px-3.5 py-2 rounded-lg bg-[#F03B2E]/15 hover:bg-[#F03B2E]/25 border border-[#F03B2E]/40 text-xs font-bold uppercase tracking-wider text-[#F5F5F5] inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                      className="flex-1 min-h-[44px] px-3.5 py-2 rounded-lg bg-[#F03B2E]/15 hover:bg-[#F03B2E]/25 border border-[#F03B2E]/40 text-xs font-bold uppercase tracking-wider text-[#F5F5F7] inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                     >
                       <SlidersHorizontal className="w-3.5 h-3.5 text-[#F03B2E]" />
                       <span>{busy ? 'Working...' : 'Manage Client'}</span>
@@ -1712,14 +1730,14 @@ export default function Clients() {
           </div>
 
           {/* ── PAGINATION BAR ── */}
-          <div className="bg-[#181818] border border-[#303030] rounded-xl px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#B8B8B8]">
+          <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#9CA0A8]">
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3">
               <span>
-                Showing <strong className="text-[#F5F5F5]">{startIndex}–{endIndex}</strong> of{' '}
-                <strong className="text-[#F5F5F5]">{totalCount}</strong> athletes
+                Showing <strong className="text-[#F5F5F7]">{startIndex}–{endIndex}</strong> of{' '}
+                <strong className="text-[#F5F5F7]">{totalCount}</strong> athletes
               </span>
               <label className="inline-flex items-center gap-2">
-                <span className="text-[11px] uppercase tracking-wider text-[#858585]">Per page</span>
+                <span className="text-[11px] uppercase tracking-wider text-[#9CA0A8]">Per page</span>
                 <select
                   aria-label="Clients per page"
                   value={pageSize}
@@ -1727,7 +1745,7 @@ export default function Clients() {
                     setPageSize(Number(e.target.value));
                     setPage(1);
                   }}
-                  className="bg-[#111111] border border-[#303030] rounded-lg px-2.5 py-1.5 min-h-[36px] text-xs text-[#F5F5F5] cursor-pointer"
+                  className="bg-[#111114] border border-[#2A2A32] rounded-lg px-2.5 py-1.5 min-h-[36px] text-xs text-[#F5F5F7] cursor-pointer"
                 >
                   <option value={10}>10</option>
                   <option value={15}>15</option>
@@ -1741,13 +1759,13 @@ export default function Clients() {
                 type="button"
                 disabled={page <= 1 || loading}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] inline-flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#F5F5F7] inline-flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
                 <span>Previous</span>
               </button>
 
-              <span className="font-mono text-xs text-[#F5F5F5] px-2 whitespace-nowrap">
+              <span className="font-mono text-xs text-[#F5F5F7] px-2 whitespace-nowrap">
                 Page {page} / {totalPages}
               </span>
 
@@ -1755,7 +1773,7 @@ export default function Clients() {
                 type="button"
                 disabled={page >= totalPages || loading}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] inline-flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#F5F5F7] inline-flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
                 <span>Next</span>
                 <ChevronRight className="w-4 h-4" />
@@ -1779,11 +1797,11 @@ export default function Clients() {
             onClick={() => setActionSheetClient(null)}
           >
             <div
-              className="bg-[#181818] border-t sm:border border-[#303030] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md max-h-[88dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
+              className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md max-h-[88dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="pt-2.5 sm:pt-4 px-5 pb-4 border-b border-[#252525] shrink-0">
-                <div className="w-10 h-1 bg-[#303030] rounded-full mx-auto mb-3 sm:hidden" />
+              <div className="pt-2.5 sm:pt-4 px-5 pb-4 border-b border-[#1E1E24] shrink-0">
+                <div className="w-10 h-1 bg-[#2A2A32] rounded-full mx-auto mb-3 sm:hidden" />
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <span className="font-label text-[#F03B2E] block mb-0.5">CLIENT ACTIONS</span>
@@ -1793,7 +1811,7 @@ export default function Clients() {
                     <div className="flex flex-wrap items-center gap-2 mt-1.5">
                       {renderAccountBadge(actionSheetClient.status)}
                       <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase border ${mInfo.badgeClass}`}
+                        className={`px-2 py-0.5 rounded text-[11px] font-mono font-bold uppercase border ${mInfo.badgeClass}`}
                       >
                         {mInfo.label}
                       </span>
@@ -1803,7 +1821,7 @@ export default function Clients() {
                     type="button"
                     onClick={() => setActionSheetClient(null)}
                     aria-label="Close action menu"
-                    className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#202020] text-[#B8B8B8] hover:text-white border border-[#303030] cursor-pointer shrink-0"
+                    className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#1E1E24] text-[#9CA0A8] hover:text-white border border-[#2A2A32] cursor-pointer shrink-0"
                   >
                     <X className="w-5 h-5" />
                   </button>
@@ -1815,7 +1833,7 @@ export default function Clients() {
                   <button
                     type="button"
                     onClick={() => handleOpenClientDetails(sheetId)}
-                    className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] flex items-center gap-2 cursor-pointer"
+                    className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#F5F5F7] flex items-center gap-2 cursor-pointer"
                   >
                     <Eye className="w-4 h-4 text-[#F03B2E] shrink-0" />
                     <span className="truncate">View Profile</span>
@@ -1824,7 +1842,7 @@ export default function Clients() {
                   <button
                     type="button"
                     onClick={() => handleOpenEdit(actionSheetClient)}
-                    className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] flex items-center gap-2 cursor-pointer"
+                    className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#F5F5F7] flex items-center gap-2 cursor-pointer"
                   >
                     <Edit className="w-4 h-4 text-[#F03B2E] shrink-0" />
                     <span className="truncate">Edit Details</span>
@@ -1833,7 +1851,7 @@ export default function Clients() {
                   <button
                     type="button"
                     onClick={() => handleOpenTrainerModal(actionSheetClient)}
-                    className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] flex items-center gap-2 cursor-pointer"
+                    className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#F5F5F7] flex items-center gap-2 cursor-pointer"
                   >
                     <UserPlus className="w-4 h-4 text-[#F03B2E] shrink-0" />
                     <span className="truncate">
@@ -1845,7 +1863,7 @@ export default function Clients() {
                     <button
                       type="button"
                       onClick={() => handleOpenClientDetails(sheetId, 'membership')}
-                      className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] flex items-center gap-2 cursor-pointer"
+                      className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#F5F5F7] flex items-center gap-2 cursor-pointer"
                     >
                       <CreditCard className="w-4 h-4 text-[#F03B2E] shrink-0" />
                       <span className="truncate">View Membership</span>
@@ -1854,7 +1872,7 @@ export default function Clients() {
                     <button
                       type="button"
                       onClick={() => handleOpenAssignMembershipModal(actionSheetClient)}
-                      className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#F03B2E]/15 hover:bg-[#F03B2E]/25 border border-[#F03B2E]/40 text-xs font-bold uppercase tracking-wider text-[#F5F5F5] flex items-center gap-2 cursor-pointer"
+                      className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#F03B2E]/15 hover:bg-[#F03B2E]/25 border border-[#F03B2E]/40 text-xs font-bold uppercase tracking-wider text-[#F5F5F7] flex items-center gap-2 cursor-pointer"
                     >
                       <CreditCard className="w-4 h-4 text-[#F03B2E] shrink-0" />
                       <span className="truncate">
@@ -1868,7 +1886,7 @@ export default function Clients() {
                   <button
                     type="button"
                     onClick={() => handleOpenClientDetails(sheetId, 'attendance')}
-                    className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] flex items-center gap-2 cursor-pointer"
+                    className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#F5F5F7] flex items-center gap-2 cursor-pointer"
                   >
                     <CalendarCheck className="w-4 h-4 text-[#F03B2E] shrink-0" />
                     <span className="truncate">Attendance</span>
@@ -1877,7 +1895,7 @@ export default function Clients() {
                   <button
                     type="button"
                     onClick={() => handleOpenClientDetails(sheetId, 'payments')}
-                    className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] flex items-center gap-2 cursor-pointer"
+                    className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#F5F5F7] flex items-center gap-2 cursor-pointer"
                   >
                     <Receipt className="w-4 h-4 text-[#F03B2E] shrink-0" />
                     <span className="truncate">Payments</span>
@@ -1886,7 +1904,7 @@ export default function Clients() {
                   <button
                     type="button"
                     onClick={() => handleOpenPasswordModal(actionSheetClient)}
-                    className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] flex items-center gap-2 cursor-pointer"
+                    className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#F5F5F7] flex items-center gap-2 cursor-pointer"
                   >
                     <KeyRound className="w-4 h-4 text-[#F03B2E] shrink-0" />
                     <span className="truncate">Reset Password</span>
@@ -1928,7 +1946,7 @@ export default function Clients() {
           onClick={() => setConfirmDialog(null)}
         >
           <div
-            className="bg-[#181818] border-t sm:border border-[#303030] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md p-5 sm:p-6 space-y-4 shadow-2xl pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
+            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md p-5 sm:p-6 space-y-4 shadow-2xl pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -1940,13 +1958,13 @@ export default function Clients() {
                 type="button"
                 onClick={() => setConfirmDialog(null)}
                 aria-label="Close confirmation dialog"
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#202020] text-[#B8B8B8] hover:text-white border border-[#303030] cursor-pointer shrink-0"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#1E1E24] text-[#9CA0A8] hover:text-white border border-[#2A2A32] cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <p className="text-xs sm:text-sm text-[#B8B8B8] leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#9CA0A8] leading-relaxed">
               {confirmDialog.description}
             </p>
 
@@ -1954,7 +1972,7 @@ export default function Clients() {
               <button
                 type="button"
                 onClick={() => setConfirmDialog(null)}
-                className="min-h-[44px] px-4 py-2 rounded-lg bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase text-[#B8B8B8] cursor-pointer w-full sm:w-auto"
+                className="min-h-[44px] px-4 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase text-[#9CA0A8] cursor-pointer w-full sm:w-auto"
               >
                 Cancel
               </button>
@@ -1987,28 +2005,28 @@ export default function Clients() {
           }}
         >
           <div
-            className="w-full sm:max-w-2xl bg-[#111111] border-t sm:border-t-0 sm:border-l border-[#303030] rounded-t-2xl sm:rounded-none h-[92dvh] sm:h-full flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
+            className="w-full sm:max-w-2xl bg-[#111114] border-t sm:border-t-0 sm:border-l border-[#2A2A32] rounded-t-2xl sm:rounded-none h-[92dvh] sm:h-full flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Sticky Header */}
-            <div className="px-5 py-4 border-b border-[#303030] bg-[#111111] flex items-start justify-between gap-3 shrink-0">
+            <div className="px-5 py-4 border-b border-[#2A2A32] bg-[#111114] flex items-start justify-between gap-3 shrink-0">
               {clientDetailData ? (
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-11 h-11 rounded-full bg-[#F03B2E]/20 border border-[#F03B2E]/40 flex items-center justify-center text-[#F03B2E] font-bold text-base shrink-0">
                     {clientDetailData.client.name ? clientDetailData.client.name[0].toUpperCase() : 'U'}
                   </div>
                   <div className="flex flex-col min-w-0">
-                    <h3 className="font-display text-lg sm:text-xl font-bold uppercase text-[#F5F5F5] truncate">
+                    <h3 className="font-display text-lg sm:text-xl font-bold uppercase text-[#F5F5F7] truncate">
                       {clientDetailData.client.name}
                     </h3>
-                    <span className="text-[11px] text-[#B8B8B8] font-mono truncate">
+                    <span className="text-[11px] text-[#9CA0A8] font-mono truncate">
                       <strong className="text-[#F03B2E]">{clientDetailData.client.clientId || clientDetailData.profile?.clientId || '—'}</strong> • Joined{' '}
                       {new Date(clientDetailData.client.createdAt).toLocaleDateString()}
                     </span>
                   </div>
                 </div>
               ) : (
-                <div className="text-sm font-bold uppercase text-[#F5F5F5]">Loading Client Dossier...</div>
+                <div className="text-sm font-bold uppercase text-[#F5F5F7]">Loading Client Dossier...</div>
               )}
 
               <button
@@ -2018,7 +2036,7 @@ export default function Clients() {
                   setClientDetailData(null);
                 }}
                 aria-label="Close client dossier"
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#202020] text-[#B8B8B8] hover:text-white border border-[#303030] cursor-pointer shrink-0"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#1E1E24] text-[#9CA0A8] hover:text-white border border-[#2A2A32] cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2027,90 +2045,90 @@ export default function Clients() {
             {/* Independently Scrollable 6 Sections */}
             <div className="flex-1 overflow-y-auto overscroll-contain p-5 space-y-5">
               {detailLoading || !clientDetailData ? (
-                <div className="py-12 text-center text-xs text-[#B8B8B8]">Loading athlete profile...</div>
+                <div className="py-12 text-center text-xs text-[#9CA0A8]">Loading athlete profile...</div>
               ) : (
                 <>
                   {/* 1. Personal Information */}
-                  <section className="bg-[#181818] border border-[#303030] rounded-xl p-4 space-y-3">
+                  <section className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-4 space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-mono uppercase text-[#F03B2E] font-bold block">
                         1. Personal Information
                       </span>
                       {clientDetailData.client.accountAccessStatus === 'NOT_CREATED' && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#303030] text-[#B8B8B8] border border-[#404040]">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-[#2A2A32] text-[#9CA0A8] border border-[#404040]">
                           WALK-IN
                         </span>
                       )}
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                       <div>
-                        <span className="text-[10px] font-mono uppercase text-[#858585] block">Full Name</span>
-                        <p className="font-bold text-[#F5F5F5] mt-0.5">{clientDetailData.client.name}</p>
+                        <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Full Name</span>
+                        <p className="font-bold text-[#F5F5F7] mt-0.5">{clientDetailData.client.name}</p>
                       </div>
                       <div className="min-w-0">
-                        <span className="text-[10px] font-mono uppercase text-[#858585] block">Email</span>
-                        <p className="font-bold text-[#F5F5F5] mt-0.5 break-all">
-                          {clientDetailData.client.email || <span className="text-[#858585] italic">Not provided</span>}
+                        <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Email</span>
+                        <p className="font-bold text-[#F5F5F7] mt-0.5 break-all">
+                          {clientDetailData.client.email || <span className="text-[#9CA0A8] italic">Not provided</span>}
                         </p>
                       </div>
                       <div>
-                        <span className="text-[10px] font-mono uppercase text-[#858585] block">Mobile</span>
-                        <p className="font-mono font-bold text-[#F5F5F5] mt-0.5">
-                          {clientDetailData.client.phone || <span className="text-[#858585] italic">Not provided</span>}
+                        <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Mobile</span>
+                        <p className="font-mono font-bold text-[#F5F5F7] mt-0.5">
+                          {clientDetailData.client.phone || <span className="text-[#9CA0A8] italic">Not provided</span>}
                         </p>
                       </div>
                       <div>
-                        <span className="text-[10px] font-mono uppercase text-[#858585] block">Goal &amp; Level</span>
-                        <p className="font-bold text-[#F5F5F5] mt-0.5">
+                        <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Goal &amp; Level</span>
+                        <p className="font-bold text-[#F5F5F7] mt-0.5">
                           {clientDetailData.profile?.fitnessGoal || 'General Fitness'} •{' '}
                           {clientDetailData.profile?.experienceLevel || 'Beginner'}
                         </p>
                       </div>
                       {clientDetailData.profile?.gender && (
                         <div>
-                          <span className="text-[10px] font-mono uppercase text-[#858585] block">Gender</span>
-                          <p className="font-bold text-[#F5F5F5] mt-0.5">{clientDetailData.profile.gender}</p>
+                          <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Gender</span>
+                          <p className="font-bold text-[#F5F5F7] mt-0.5">{clientDetailData.profile.gender}</p>
                         </div>
                       )}
                       {clientDetailData.profile?.dateOfBirth && (
                         <div>
-                          <span className="text-[10px] font-mono uppercase text-[#858585] block">Date of Birth</span>
-                          <p className="font-mono font-bold text-[#F5F5F5] mt-0.5">
+                          <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Date of Birth</span>
+                          <p className="font-mono font-bold text-[#F5F5F7] mt-0.5">
                             {new Date(clientDetailData.profile.dateOfBirth).toLocaleDateString()}
                           </p>
                         </div>
                       )}
                       {clientDetailData.profile?.address && (
                         <div className="sm:col-span-2">
-                          <span className="text-[10px] font-mono uppercase text-[#858585] block">Address</span>
-                          <p className="font-bold text-[#F5F5F5] mt-0.5">{clientDetailData.profile.address}</p>
+                          <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Address</span>
+                          <p className="font-bold text-[#F5F5F7] mt-0.5">{clientDetailData.profile.address}</p>
                         </div>
                       )}
                       {clientDetailData.profile?.emergencyContact && (
                         <div>
-                          <span className="text-[10px] font-mono uppercase text-[#858585] block">Emergency Contact</span>
-                          <p className="font-bold text-[#F5F5F5] mt-0.5">{clientDetailData.profile.emergencyContact}</p>
+                          <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Emergency Contact</span>
+                          <p className="font-bold text-[#F5F5F7] mt-0.5">{clientDetailData.profile.emergencyContact}</p>
                         </div>
                       )}
                       {clientDetailData.profile?.registrationSource && (
                         <div>
-                          <span className="text-[10px] font-mono uppercase text-[#858585] block">Registration</span>
-                          <p className="font-bold text-[#F5F5F5] mt-0.5">
+                          <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Registration</span>
+                          <p className="font-bold text-[#F5F5F7] mt-0.5">
                             {clientDetailData.profile.registrationSource === 'ADMIN_REGISTERED' ? 'Admin Registered' : 'Self Registered'}
                           </p>
                         </div>
                       )}
                       {clientDetailData.profile?.notes && (
                         <div className="sm:col-span-2">
-                          <span className="text-[10px] font-mono uppercase text-[#858585] block">Notes</span>
-                          <p className="text-[#B8B8B8] mt-0.5 italic">{clientDetailData.profile.notes}</p>
+                          <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Notes</span>
+                          <p className="text-[#9CA0A8] mt-0.5 italic">{clientDetailData.profile.notes}</p>
                         </div>
                       )}
-                      <div className="sm:col-span-2 pt-2 border-t border-[#252525] flex flex-wrap gap-2">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-mono border ${clientDetailData.client.phone ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25' : 'bg-[#202020] text-[#858585] border-[#303030]'}`}>
+                      <div className="sm:col-span-2 pt-2 border-t border-[#1E1E24] flex flex-wrap gap-2">
+                        <span className={`px-2 py-0.5 rounded text-[11px] font-mono border ${clientDetailData.client.phone ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25' : 'bg-[#1E1E24] text-[#9CA0A8] border-[#2A2A32]'}`}>
                           WhatsApp: {clientDetailData.client.phone ? (clientDetailData.profile?.whatsappOptIn === false ? 'Opted Out' : 'Available') : 'Unavailable'}
                         </span>
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-mono border ${clientDetailData.client.email ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25' : 'bg-[#202020] text-[#858585] border-[#303030]'}`}>
+                        <span className={`px-2 py-0.5 rounded text-[11px] font-mono border ${clientDetailData.client.email ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25' : 'bg-[#1E1E24] text-[#9CA0A8] border-[#2A2A32]'}`}>
                           Email: {clientDetailData.client.email ? 'Available' : 'Unavailable'}
                         </span>
                       </div>
@@ -2118,7 +2136,7 @@ export default function Clients() {
                   </section>
 
                   {/* 2. Account Information */}
-                  <section className="bg-[#181818] border border-[#303030] rounded-xl p-4 space-y-3">
+                  <section className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-4 space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-mono uppercase text-[#F03B2E] font-bold">
                         2. Account Information
@@ -2127,22 +2145,22 @@ export default function Clients() {
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
                       <div>
-                        <span className="text-[10px] font-mono uppercase text-[#858585] block">Home Branch</span>
-                        <p className="font-bold text-[#F5F5F5] mt-0.5">
-                          {clientDetailData.client.branch?.city || 'Kovilpatti HQ'}
+                        <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Home Branch</span>
+                        <p className="font-bold text-[#F5F5F7] mt-0.5">
+                          {clientDetailData.client.branch?.city || clientDetailData.client.branch?.name || 'Primary Branch'}
                         </p>
                       </div>
                       <div>
-                        <span className="text-[10px] font-mono uppercase text-[#858585] block">Registered</span>
-                        <p className="font-mono text-[#F5F5F5] mt-0.5">
+                        <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Registered</span>
+                        <p className="font-mono text-[#F5F5F7] mt-0.5">
                           {new Date(clientDetailData.client.createdAt).toLocaleDateString()}
                         </p>
                       </div>
                       <div>
-                        <span className="text-[10px] font-mono uppercase text-[#858585] block">Portal Access</span>
+                        <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Portal Access</span>
                         <p className="font-bold mt-0.5">
                           {clientDetailData.client.accountAccessStatus === 'NOT_CREATED'
-                            ? <span className="text-[#858585]">NOT_CREATED</span>
+                            ? <span className="text-[#9CA0A8]">NOT_CREATED</span>
                             : clientDetailData.client.accountAccessStatus === 'INVITATION_PENDING'
                             ? <span className="text-amber-400">INVITATION_PENDING</span>
                             : <span className="text-emerald-400">ACTIVE</span>
@@ -2155,18 +2173,18 @@ export default function Clients() {
                       <div className={`p-3 rounded-lg border text-xs ${loginAccessResult.success ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200' : 'bg-[#F03B2E]/10 border-[#F03B2E]/30 text-[#FF6A5E]'}`}>
                         <p>{loginAccessResult.message}</p>
                         {loginAccessResult.url && (
-                          <p className="font-mono mt-1 break-all text-[10px] text-[#B8B8B8]">
+                          <p className="font-mono mt-1 break-all text-[11px] text-[#9CA0A8]">
                             Activation URL: {loginAccessResult.url}
                           </p>
                         )}
                       </div>
                     )}
 
-                    <div className="flex flex-wrap gap-2 pt-2 border-t border-[#252525]">
+                    <div className="flex flex-wrap gap-2 pt-2 border-t border-[#1E1E24]">
                       <button
                         type="button"
                         onClick={() => handleOpenEdit(clientDetailData.client)}
-                        className="min-h-[40px] flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#202020] hover:bg-[#303030] text-xs font-semibold text-[#F5F5F5] border border-[#303030] cursor-pointer"
+                        className="min-h-[40px] flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] text-xs font-semibold text-[#F5F5F7] border border-[#2A2A32] cursor-pointer"
                       >
                         <Edit className="w-3.5 h-3.5" />
                         <span>Edit Profile</span>
@@ -2189,7 +2207,7 @@ export default function Clients() {
                           <button
                             type="button"
                             onClick={() => handleOpenPasswordModal(clientDetailData.client)}
-                            className="min-h-[40px] flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#202020] hover:bg-[#303030] text-xs font-semibold text-[#F5F5F5] border border-[#303030] cursor-pointer"
+                            className="min-h-[40px] flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] text-xs font-semibold text-[#F5F5F7] border border-[#2A2A32] cursor-pointer"
                           >
                             <KeyRound className="w-3.5 h-3.5" />
                             <span>Reset Password</span>
@@ -2226,17 +2244,17 @@ export default function Clients() {
                   {/* 3. Membership Information */}
                   <section
                     ref={membershipSectionRef}
-                    className="bg-[#181818] border border-[#303030] rounded-xl p-4 flex flex-col gap-3"
+                    className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-4 flex flex-col gap-3"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-mono uppercase text-[#F03B2E] font-bold">
                         3. Membership Information
                       </span>
                       <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
+                        className={`text-[11px] font-bold px-2 py-0.5 rounded border ${
                           clientDetailData.activeMembership
                             ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                            : 'bg-[#252525] text-[#B8B8B8] border-[#303030]'
+                            : 'bg-[#1E1E24] text-[#9CA0A8] border-[#2A2A32]'
                         }`}
                       >
                         {clientDetailData.activeMembership ? 'ACTIVE' : 'NO ACTIVE MEMBERSHIP'}
@@ -2246,23 +2264,23 @@ export default function Clients() {
                     {clientDetailData.activeMembership ? (
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                         <div>
-                          <span className="text-[10px] text-[#B8B8B8] block uppercase">Plan</span>
-                          <p className="font-bold text-[#F5F5F5]">{clientDetailData.activeMembership.planName}</p>
+                          <span className="text-[11px] text-[#9CA0A8] block uppercase">Plan</span>
+                          <p className="font-bold text-[#F5F5F7]">{clientDetailData.activeMembership.planName}</p>
                         </div>
                         <div>
-                          <span className="text-[10px] text-[#B8B8B8] block uppercase">Start Date</span>
-                          <p className="font-mono text-[#F5F5F5]">
+                          <span className="text-[11px] text-[#9CA0A8] block uppercase">Start Date</span>
+                          <p className="font-mono text-[#F5F5F7]">
                             {new Date(clientDetailData.activeMembership.startDate).toLocaleDateString()}
                           </p>
                         </div>
                         <div>
-                          <span className="text-[10px] text-[#B8B8B8] block uppercase">Expiry Date</span>
+                          <span className="text-[11px] text-[#9CA0A8] block uppercase">Expiry Date</span>
                           <p className="font-mono text-emerald-400 font-bold">
                             {new Date(clientDetailData.activeMembership.expiryDate).toLocaleDateString()}
                           </p>
                         </div>
                         <div>
-                          <span className="text-[10px] text-[#B8B8B8] block uppercase">Price</span>
+                          <span className="text-[11px] text-[#9CA0A8] block uppercase">Price</span>
                           <p className="font-bold text-[#F03B2E]">
                             ₹{clientDetailData.activeMembership.finalAmount || clientDetailData.activeMembership.amount || 0}
                           </p>
@@ -2270,14 +2288,14 @@ export default function Clients() {
                       </div>
                     ) : (
                       <div className="flex flex-col gap-3">
-                        <p className="text-xs font-mono font-bold text-[#B8B8B8]">
+                        <p className="text-xs font-mono font-bold text-[#9CA0A8]">
                           NO ACTIVE MEMBERSHIP
                           {clientDetailData.latestMembership
                             ? ` (Latest record: ${clientDetailData.latestMembership.planName} — ${clientDetailData.latestMembership.status})`
                             : ''}
                         </p>
-                        <div className="pt-2 border-t border-[#252525] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                          <p className="text-xs text-[#858585]">
+                        <div className="pt-2 border-t border-[#1E1E24] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <p className="text-xs text-[#9CA0A8]">
                             Assign a verified plan pass directly from Admin.
                           </p>
                           <button
@@ -2293,7 +2311,7 @@ export default function Clients() {
                   </section>
 
                   {/* 4. Trainer Information */}
-                  <section className="bg-[#181818] border border-[#303030] rounded-xl p-4 space-y-3">
+                  <section className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-4 space-y-3">
                     <span className="text-[11px] font-mono uppercase text-[#F03B2E] font-bold block">
                       4. Trainer Information
                     </span>
@@ -2303,10 +2321,10 @@ export default function Clients() {
                           <TrainerAvatar trainer={clientDetailData.profile.trainerId} size="sm" rounded="rounded-lg" />
                         )}
                         <div>
-                          <span className="text-[10px] font-mono uppercase text-[#858585] block">
+                          <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">
                             Assigned Coach
                           </span>
-                          <p className="font-bold text-[#F5F5F5] mt-0.5">
+                          <p className="font-bold text-[#F5F5F7] mt-0.5">
                             {clientDetailData.profile?.trainerId?.name || 'No Trainer Assigned'}
                           </p>
                         </div>
@@ -2315,7 +2333,7 @@ export default function Clients() {
                         aria-label="Assign active trainer"
                         value={clientDetailData.profile?.trainerId?._id || ''}
                         onChange={(e) => handleAssignTrainerInline(e.target.value)}
-                        className="min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl text-xs text-[#F5F5F5] px-3 py-2 focus:border-[#F03B2E] focus:outline-none w-full sm:w-auto"
+                        className="min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] px-3 py-2 focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] w-full sm:w-auto"
                       >
                         <option value="">No Trainer Assigned</option>
                         {activeTrainers.map((t) => (
@@ -2328,7 +2346,7 @@ export default function Clients() {
                   </section>
 
                   {/* 5. Biometric Information */}
-                  <section className="bg-[#181818] border border-[#303030] rounded-xl p-4 space-y-3">
+                  <section className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-4 space-y-3">
                     {(() => {
                       const bio = clientDetailData.biometricSummary || {};
                       const uiState = mapBiometricUiState(bio);
@@ -2340,7 +2358,7 @@ export default function Clients() {
                               <Fingerprint className="w-3.5 h-3.5" />
                               5. Biometric Information
                             </span>
-                            <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase border ${uiState.badgeClass}`}>
+                            <span className={`px-2 py-0.5 rounded text-[11px] font-mono font-bold uppercase border ${uiState.badgeClass}`}>
                               {uiState.label}
                             </span>
                           </div>
@@ -2363,69 +2381,69 @@ export default function Clients() {
 
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                             <div>
-                              <span className="text-[10px] font-mono uppercase text-[#858585] block">Biometric User ID / PIN</span>
-                              <p className="font-mono font-bold text-[#F5F5F5] mt-0.5">{bio.biometricUserId || 'Not Assigned'}</p>
+                              <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Biometric User ID / PIN</span>
+                              <p className="font-mono font-bold text-[#F5F5F7] mt-0.5">{bio.biometricUserId || 'Not Assigned'}</p>
                             </div>
                             <div>
-                              <span className="text-[10px] font-mono uppercase text-[#858585] block">Gym Access Status</span>
-                              <p className="font-mono font-bold text-[#F5F5F5] mt-0.5">{(bio.gymAccessStatus || 'NOT_ENROLLED').replace(/_/g, ' ')}</p>
+                              <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Gym Access Status</span>
+                              <p className="font-mono font-bold text-[#F5F5F7] mt-0.5">{(bio.gymAccessStatus || 'NOT_ENROLLED').replace(/_/g, ' ')}</p>
                             </div>
                             <div>
-                              <span className="text-[10px] font-mono uppercase text-[#858585] block">Device User Status</span>
-                              <p className="font-mono text-[#F5F5F5] mt-0.5">{(bio.deviceEnrollmentStatus || 'NOT_STARTED').replace(/_/g, ' ')}</p>
+                              <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Device User Status</span>
+                              <p className="font-mono text-[#F5F5F7] mt-0.5">{(bio.deviceEnrollmentStatus || 'NOT_STARTED').replace(/_/g, ' ')}</p>
                             </div>
                             <div>
-                              <span className="text-[10px] font-mono uppercase text-[#858585] block">Face Enrollment Status</span>
-                              <p className="font-mono text-[#F5F5F5] mt-0.5">{(bio.faceEnrollmentStatus || 'NOT_ENROLLED').replace(/_/g, ' ')}</p>
+                              <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Face Enrollment Status</span>
+                              <p className="font-mono text-[#F5F5F7] mt-0.5">{(bio.faceEnrollmentStatus || 'NOT_ENROLLED').replace(/_/g, ' ')}</p>
                             </div>
                             <div>
-                              <span className="text-[10px] font-mono uppercase text-[#858585] block">Registered Device</span>
-                              <p className="text-[#F5F5F5] mt-0.5">{bio.deviceName || 'Not Assigned'}</p>
+                              <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Registered Device</span>
+                              <p className="text-[#F5F5F7] mt-0.5">{bio.deviceName || 'Not Assigned'}</p>
                             </div>
                             <div>
-                              <span className="text-[10px] font-mono uppercase text-[#858585] block">Device Serial Number</span>
-                              <p className="font-mono text-[#F5F5F5] mt-0.5">{bio.serialNumber || 'Not Assigned'}</p>
+                              <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Device Serial Number</span>
+                              <p className="font-mono text-[#F5F5F7] mt-0.5">{bio.serialNumber || 'Not Assigned'}</p>
                             </div>
                             <div>
-                              <span className="text-[10px] font-mono uppercase text-[#858585] block">Assigned Branch</span>
-                              <p className="text-[#F5F5F5] mt-0.5">{bio.branchName || clientDetailData.client?.branch?.city || 'Not Assigned'}</p>
+                              <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Assigned Branch</span>
+                              <p className="text-[#F5F5F7] mt-0.5">{bio.branchName || clientDetailData.client?.branch?.city || 'Not Assigned'}</p>
                             </div>
                             <div>
-                              <span className="text-[10px] font-mono uppercase text-[#858585] block">Enrollment Date</span>
-                              <p className="font-mono text-[#F5F5F5] mt-0.5">
+                              <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Enrollment Date</span>
+                              <p className="font-mono text-[#F5F5F7] mt-0.5">
                                 {bio.enrollmentDate ? new Date(bio.enrollmentDate).toLocaleDateString() : 'Not Enrolled'}
                               </p>
                             </div>
                             <div>
-                              <span className="text-[10px] font-mono uppercase text-[#858585] block">Verified Device Sync</span>
-                              <p className="font-mono text-[#F5F5F5] mt-0.5">
+                              <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Verified Device Sync</span>
+                              <p className="font-mono text-[#F5F5F7] mt-0.5">
                                 {bio.lastSyncAt ? new Date(bio.lastSyncAt).toLocaleString() : 'Not verified yet'}
                               </p>
                             </div>
                             {bio.lastAcknowledgedAt && !bio.lastSyncAt && (
                               <div>
-                                <span className="text-[10px] font-mono uppercase text-[#858585] block">Device Command Acknowledged</span>
-                                <p className="font-mono text-[#B8B8B8] mt-0.5">
+                                <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Device Command Acknowledged</span>
+                                <p className="font-mono text-[#9CA0A8] mt-0.5">
                                   {new Date(bio.lastAcknowledgedAt).toLocaleString()} (unverified)
                                 </p>
                               </div>
                             )}
                             <div>
-                              <span className="text-[10px] font-mono uppercase text-[#858585] block">Last Attendance Punch</span>
-                              <p className="font-mono text-[#F5F5F5] mt-0.5">
+                              <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Last Attendance Punch</span>
+                              <p className="font-mono text-[#F5F5F7] mt-0.5">
                                 {bio.lastPunchAt ? new Date(bio.lastPunchAt).toLocaleString() : 'No Records'}
                               </p>
                             </div>
                             <div>
-                              <span className="text-[10px] font-mono uppercase text-[#858585] block">Last Punch Result</span>
-                              <p className="font-mono text-[#F5F5F5] mt-0.5">
+                              <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Last Punch Result</span>
+                              <p className="font-mono text-[#F5F5F7] mt-0.5">
                                 {bio.lastPunchResult ? bio.lastPunchResult.replace(/_/g, ' ') : 'No Records'}
                               </p>
                             </div>
                           </div>
 
                           {/* Unified Single Primary Biometric Action */}
-                          <div className="flex flex-wrap gap-2 pt-2 border-t border-[#252525]">
+                          <div className="flex flex-wrap gap-2 pt-2 border-t border-[#1E1E24]">
                             {(uiState.actionType !== 'SETUP' || bio.eligibleToEnroll) && (
                               <button
                                 type="button"
@@ -2440,7 +2458,7 @@ export default function Clients() {
                                     ? 'bg-[#F03B2E] hover:bg-[#FF493B] text-white'
                                     : uiState.actionType === 'RETRY'
                                       ? 'bg-amber-600 hover:bg-amber-500 text-white'
-                                      : 'bg-[#202020] hover:bg-[#303030] border border-[#303030] text-[#F5F5F5]'
+                                      : 'bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[#F5F5F7]'
                                 }`}
                               >
                                 {uiState.actionLabel}
@@ -2449,7 +2467,7 @@ export default function Clients() {
                             <button
                               type="button"
                               onClick={handleToggleBiometricLogs}
-                              className="px-3 py-1.5 rounded-lg bg-[#202020] hover:bg-[#303030] border border-[#303030] text-[#F5F5F5] text-[11px] font-bold uppercase tracking-wider cursor-pointer"
+                              className="px-3 py-1.5 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[#F5F5F7] text-[11px] font-bold uppercase tracking-wider cursor-pointer"
                             >
                               {bioLogsOpen ? 'Hide Biometric Logs' : 'View Biometric Logs'}
                             </button>
@@ -2467,24 +2485,24 @@ export default function Clients() {
 
                           {/* On-Demand Biometric Logs Drawer */}
                           {bioLogsOpen && (
-                            <div className="mt-2 p-3 rounded-lg bg-[#111111] border border-[#252525] space-y-2 text-xs">
+                            <div className="mt-2 p-3 rounded-lg bg-[#111114] border border-[#1E1E24] space-y-2 text-xs">
                               {bioLogsLoading ? (
-                                <p className="text-[#858585] font-mono">Loading biometric logs...</p>
+                                <p className="text-[#9CA0A8] font-mono">Loading biometric logs...</p>
                               ) : bioLogsError ? (
                                 <p className="text-rose-400">{bioLogsError}</p>
                               ) : (
                                 <>
                                   {(!bioLogsData?.enrollmentHistory?.length && !bioLogsData?.deviceLogs?.length && !bioLogsData?.biometricAttendances?.length) ? (
-                                    <p className="text-[#858585]">No biometric logs recorded for this member.</p>
+                                    <p className="text-[#9CA0A8]">No biometric logs recorded for this member.</p>
                                   ) : (
                                     <div className="space-y-1.5 max-h-48 overflow-y-auto">
                                       {(bioLogsData?.enrollmentHistory || []).map((ev, idx) => (
                                         <div key={`eh-${idx}`} className="flex items-start justify-between gap-2 border-b border-[#1E1E1E] pb-1">
                                           <div>
-                                            <span className="font-mono text-[10px] text-[#F03B2E] uppercase">{ev.action}</span>
-                                            {ev.note && <p className="text-[11px] text-[#B8B8B8]">{ev.note}</p>}
+                                            <span className="font-mono text-[11px] text-[#F03B2E] uppercase">{ev.action}</span>
+                                            {ev.note && <p className="text-[11px] text-[#9CA0A8]">{ev.note}</p>}
                                           </div>
-                                          <span className="font-mono text-[10px] text-[#858585] shrink-0">
+                                          <span className="font-mono text-[11px] text-[#9CA0A8] shrink-0">
                                             {ev.timestamp ? new Date(ev.timestamp).toLocaleString() : ''}
                                           </span>
                                         </div>
@@ -2492,10 +2510,10 @@ export default function Clients() {
                                       {(bioLogsData?.deviceLogs || []).map((dl) => (
                                         <div key={dl._id} className="flex items-start justify-between gap-2 border-b border-[#1E1E1E] pb-1">
                                           <div>
-                                            <span className="font-mono text-[10px] text-amber-400 uppercase">{dl.action || dl.category}</span>
-                                            <p className="text-[11px] text-[#B8B8B8]">{dl.message}</p>
+                                            <span className="font-mono text-[11px] text-amber-400 uppercase">{dl.action || dl.category}</span>
+                                            <p className="text-[11px] text-[#9CA0A8]">{dl.message}</p>
                                           </div>
-                                          <span className="font-mono text-[10px] text-[#858585] shrink-0">
+                                          <span className="font-mono text-[11px] text-[#9CA0A8] shrink-0">
                                             {new Date(dl.createdAt).toLocaleString()}
                                           </span>
                                         </div>
@@ -2503,10 +2521,10 @@ export default function Clients() {
                                       {(bioLogsData?.biometricAttendances || []).map((att) => (
                                         <div key={att._id} className="flex items-start justify-between gap-2 border-b border-[#1E1E1E] pb-1">
                                           <div>
-                                            <span className="font-mono text-[10px] text-emerald-400 uppercase">BIOMETRIC PUNCH ({att.attendanceStatus})</span>
-                                            <p className="text-[11px] text-[#B8B8B8]">PIN {att.biometricUserId || '—'}</p>
+                                            <span className="font-mono text-[11px] text-emerald-400 uppercase">BIOMETRIC PUNCH ({att.attendanceStatus})</span>
+                                            <p className="text-[11px] text-[#9CA0A8]">PIN {att.biometricUserId || '—'}</p>
                                           </div>
-                                          <span className="font-mono text-[10px] text-[#858585] shrink-0">
+                                          <span className="font-mono text-[11px] text-[#9CA0A8] shrink-0">
                                             {new Date(att.checkInTime || att.date).toLocaleString()}
                                           </span>
                                         </div>
@@ -2525,7 +2543,7 @@ export default function Clients() {
                   {/* 6. Attendance History */}
                   <section
                     ref={attendanceSectionRef}
-                    className="bg-[#181818] border border-[#303030] rounded-xl p-4 space-y-2.5"
+                    className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-4 space-y-2.5"
                   >
                     <span className="text-[11px] font-mono uppercase text-[#F03B2E] font-bold block">
                       6. Attendance History
@@ -2535,14 +2553,14 @@ export default function Clients() {
                         clientDetailData.attendances.map((a) => (
                           <span
                             key={a._id}
-                            className="px-2.5 py-1 bg-[#111111] border border-[#303030] rounded text-[11px] font-mono text-[#F5F5F5]"
+                            className="px-2.5 py-1 bg-[#111114] border border-[#2A2A32] rounded text-[11px] font-mono text-[#F5F5F7]"
                           >
                             {new Date(a.date).toLocaleDateString()} •{' '}
                             {new Date(a.checkInTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </span>
                         ))
                       ) : (
-                        <span className="text-xs text-[#B8B8B8] italic">No attendance visits recorded.</span>
+                        <span className="text-xs text-[#9CA0A8] italic">No attendance visits recorded.</span>
                       )}
                     </div>
                   </section>
@@ -2550,7 +2568,7 @@ export default function Clients() {
                   {/* 6. Invoices & Payment History */}
                   <section
                     ref={paymentSectionRef}
-                    className="bg-[#181818] border border-[#303030] rounded-xl p-4 space-y-3"
+                    className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-4 space-y-3"
                   >
                     <span className="text-[11px] font-mono uppercase text-[#F03B2E] font-bold block">
                       6. Invoices &amp; Payment History
@@ -2558,23 +2576,23 @@ export default function Clients() {
 
                     {/* Outstanding & Past Invoices */}
                     {invoicesLoading ? (
-                      <p className="text-xs text-[#858585]">Loading invoices...</p>
+                      <p className="text-xs text-[#9CA0A8]">Loading invoices...</p>
                     ) : clientInvoices.length > 0 && (
                       <div className="space-y-2">
-                        <span className="text-[10px] font-mono uppercase text-[#858585] block">Invoices</span>
+                        <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Invoices</span>
                         <div className="space-y-2 max-h-48 overflow-y-auto">
                           {clientInvoices.map((inv) => {
                             const hasBalance = (inv.balanceAmount || 0) > 0 && inv.status !== 'PAID' && inv.status !== 'CANCELLED';
                             return (
                               <div
                                 key={inv._id}
-                                className="p-2.5 rounded-lg bg-[#111111] border border-[#252525] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                                className="p-2.5 rounded-lg bg-[#111114] border border-[#1E1E24] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
                               >
                                 <div className="min-w-0">
                                   <div className="flex items-center gap-2 flex-wrap">
-                                    <span className="font-mono font-bold text-[#F5F5F5]">{inv.invoiceNumber}</span>
+                                    <span className="font-mono font-bold text-[#F5F5F7]">{inv.invoiceNumber}</span>
                                     <span
-                                      className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold border ${
+                                      className={`px-1.5 py-0.5 rounded text-[11px] font-mono font-bold border ${
                                         inv.status === 'PAID'
                                           ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
                                           : inv.status === 'PARTIALLY_PAID'
@@ -2585,7 +2603,7 @@ export default function Clients() {
                                       {inv.status}
                                     </span>
                                   </div>
-                                  <span className="text-[10px] text-[#858585] font-mono block mt-0.5">
+                                  <span className="text-[11px] text-[#9CA0A8] font-mono block mt-0.5">
                                     Total: ₹{inv.totalAmount} • Paid: ₹{inv.paidAmount || 0}
                                     {hasBalance && <strong className="text-amber-400"> • Balance: ₹{inv.balanceAmount}</strong>}
                                   </span>
@@ -2606,28 +2624,28 @@ export default function Clients() {
                       </div>
                     )}
 
-                    <span className="text-[10px] font-mono uppercase text-[#858585] block pt-1">Payment Ledger</span>
+                    <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block pt-1">Payment Ledger</span>
                     {clientDetailData.payments?.length > 0 ? (
                       <>
                         {/* Desktop Ledger Table */}
-                        <div className="hidden sm:block bg-[#111111] border border-[#252525] rounded-lg overflow-x-auto max-h-44 overflow-y-auto">
+                        <div className="hidden sm:block bg-[#111114] border border-[#1E1E24] rounded-lg overflow-x-auto max-h-44 overflow-y-auto">
                           <table className="w-full text-left text-xs">
                             <thead>
-                              <tr className="border-b border-[#303030] bg-[#181818] text-[10px] text-[#B8B8B8]">
+                              <tr className="border-b border-[#2A2A32] bg-[#16161A] text-[11px] text-[#9CA0A8]">
                                 <th className="p-2 font-mono">Date</th>
                                 <th className="p-2 font-mono">Tx ID</th>
                                 <th className="p-2 font-mono">Amount</th>
                                 <th className="p-2 font-mono">Status</th>
                               </tr>
                             </thead>
-                            <tbody className="divide-y divide-[#202020]">
+                            <tbody className="divide-y divide-[#1E1E24]">
                               {clientDetailData.payments.map((p) => (
                                 <tr key={p._id}>
                                   <td className="p-2 font-mono">{new Date(p.date).toLocaleDateString()}</td>
                                   <td className="p-2 font-mono truncate max-w-[120px]">{p.transactionId}</td>
                                   <td className="p-2 font-bold text-[#F03B2E]">₹{p.amount}</td>
                                   <td className="p-2">
-                                    <span className="text-[10px] font-bold text-emerald-400">{p.status}</span>
+                                    <span className="text-[11px] font-bold text-emerald-400">{p.status}</span>
                                   </td>
                                 </tr>
                               ))}
@@ -2639,26 +2657,26 @@ export default function Clients() {
                           {clientDetailData.payments.map((p) => (
                             <div
                               key={p._id}
-                              className="p-2.5 rounded-lg bg-[#111111] border border-[#252525] flex items-center justify-between gap-2 text-xs"
+                              className="p-2.5 rounded-lg bg-[#111114] border border-[#1E1E24] flex items-center justify-between gap-2 text-xs"
                             >
                               <div className="min-w-0">
-                                <span className="font-mono text-[#F5F5F5] block">
+                                <span className="font-mono text-[#F5F5F7] block">
                                   {new Date(p.date).toLocaleDateString()}
                                 </span>
-                                <span className="text-[10px] font-mono text-[#858585] truncate block">
+                                <span className="text-[11px] font-mono text-[#9CA0A8] truncate block">
                                   {p.transactionId}
                                 </span>
                               </div>
                               <div className="text-right shrink-0">
                                 <span className="font-bold text-[#F03B2E] block">₹{p.amount}</span>
-                                <span className="text-[10px] font-bold text-emerald-400">{p.status}</span>
+                                <span className="text-[11px] font-bold text-emerald-400">{p.status}</span>
                               </div>
                             </div>
                           ))}
                         </div>
                       </>
                     ) : (
-                      <p className="text-xs text-[#B8B8B8] italic">No payment transactions recorded.</p>
+                      <p className="text-xs text-[#9CA0A8] italic">No payment transactions recorded.</p>
                     )}
                   </section>
                 </>
@@ -2666,14 +2684,14 @@ export default function Clients() {
             </div>
 
             {/* Sticky Footer */}
-            <div className="px-5 py-3.5 border-t border-[#252525] bg-[#111111] flex items-center justify-end gap-2 shrink-0">
+            <div className="px-5 py-3.5 border-t border-[#1E1E24] bg-[#111114] flex items-center justify-end gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => {
                   setSelectedClientId(null);
                   setClientDetailData(null);
                 }}
-                className="min-h-[44px] px-4 py-2 rounded-lg bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase text-[#F5F5F5] cursor-pointer w-full sm:w-auto"
+                className="min-h-[44px] px-4 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase text-[#F5F5F7] cursor-pointer w-full sm:w-auto"
               >
                 Close Dossier
               </button>
@@ -2692,10 +2710,10 @@ export default function Clients() {
           onClick={() => setIsTrainerModalOpen(false)}
         >
           <div
-            className="bg-[#181818] border-t sm:border border-[#303030] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
+            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-4 border-b border-[#252525] flex items-center justify-between shrink-0">
+            <div className="px-5 py-4 border-b border-[#1E1E24] flex items-center justify-between shrink-0">
               <div className="min-w-0">
                 <span className="font-label text-[#F03B2E] block">COACH ASSIGNMENT</span>
                 <h3 className="mm-page-title text-lg sm:text-xl truncate">{trainerModalClient.name}</h3>
@@ -2704,7 +2722,7 @@ export default function Clients() {
                 type="button"
                 onClick={() => setIsTrainerModalOpen(false)}
                 aria-label="Close modal"
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#202020] text-[#B8B8B8] hover:text-white border border-[#303030] cursor-pointer shrink-0"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#1E1E24] text-[#9CA0A8] hover:text-white border border-[#2A2A32] cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2713,31 +2731,31 @@ export default function Clients() {
             <form onSubmit={handleConfirmTrainerModal} className="flex flex-col flex-1 min-h-0">
               <div className="p-5 overflow-y-auto overscroll-contain space-y-4">
                 {trainerAssignError && (
-                  <div className="p-3 rounded-lg bg-[#F03B2E]/10 border border-[#F03B2E] text-xs text-[#F5F5F5]">
+                  <div className="p-3 rounded-lg bg-[#F03B2E]/10 border border-[#F03B2E] text-xs text-[#F5F5F7]">
                     {trainerAssignError}
                   </div>
                 )}
 
-                <div className="p-3 rounded-lg bg-[#111111] border border-[#252525] text-xs flex items-center gap-3">
+                <div className="p-3 rounded-lg bg-[#111114] border border-[#1E1E24] text-xs flex items-center gap-3">
                   {trainerModalClient.trainer && (
                     <TrainerAvatar trainer={trainerModalClient.trainer} size="sm" rounded="rounded-lg" />
                   )}
                   <div>
-                    <span className="text-[10px] font-mono uppercase text-[#858585] block">Current Trainer</span>
-                    <span className="font-bold text-[#F5F5F5] mt-0.5 block">
+                    <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Current Trainer</span>
+                    <span className="font-bold text-[#F5F5F7] mt-0.5 block">
                       {trainerModalClient.trainer?.name || 'No Trainer Assigned'}
                     </span>
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">
+                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">
                     Select Active Trainer ({trainerModalClient.branch?.city || 'Branch'})
                   </label>
                   <select
                     value={selectedTrainerId}
                     onChange={(e) => setSelectedTrainerId(e.target.value)}
-                    className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                    className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                   >
                     <option value="">No Trainer Assigned (Self-Managed)</option>
                     {activeTrainers.map((t) => (
@@ -2749,11 +2767,11 @@ export default function Clients() {
                 </div>
               </div>
 
-              <div className="px-5 py-4 border-t border-[#252525] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 shrink-0">
+              <div className="px-5 py-4 border-t border-[#1E1E24] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsTrainerModalOpen(false)}
-                  className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold uppercase bg-[#202020] text-[#B8B8B8] cursor-pointer w-full sm:w-auto"
+                  className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold uppercase bg-[#1E1E24] text-[#9CA0A8] cursor-pointer w-full sm:w-auto"
                 >
                   Cancel
                 </button>
@@ -2780,10 +2798,10 @@ export default function Clients() {
           onClick={() => setIsEditModalOpen(false)}
         >
           <div
-            className="bg-[#181818] border-t sm:border border-[#303030] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
+            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-4 border-b border-[#252525] flex items-center justify-between shrink-0">
+            <div className="px-5 py-4 border-b border-[#1E1E24] flex items-center justify-between shrink-0">
               <div>
                 <span className="font-label text-[#F03B2E] block">UPDATE ATHLETE</span>
                 <h3 className="mm-page-title text-lg sm:text-xl">EDIT CLIENT DETAILS</h3>
@@ -2792,7 +2810,7 @@ export default function Clients() {
                 type="button"
                 onClick={() => setIsEditModalOpen(false)}
                 aria-label="Close edit modal"
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#202020] text-[#B8B8B8] hover:text-white border border-[#303030] cursor-pointer shrink-0"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#1E1E24] text-[#9CA0A8] hover:text-white border border-[#2A2A32] cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2801,51 +2819,51 @@ export default function Clients() {
             <form onSubmit={handleSaveEdit} className="flex flex-col flex-1 min-h-0">
               <div className="p-5 overflow-y-auto overscroll-contain space-y-3 flex-1">
                 {editError && (
-                  <div className="p-3 rounded-lg bg-[#F03B2E]/10 border border-[#F03B2E] text-xs text-[#F5F5F5]">
+                  <div className="p-3 rounded-lg bg-[#F03B2E]/10 border border-[#F03B2E] text-xs text-[#F5F5F7]">
                     {editError}
                   </div>
                 )}
 
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Full Name</label>
+                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Full Name</label>
                   <input
                     type="text"
                     required
                     value={editForm.name}
                     onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-                    className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                    className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Email (Optional)</label>
+                    <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Email (Optional)</label>
                     <input
                       type="email"
                       value={editForm.email}
                       onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
-                      className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                      className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Phone (Optional)</label>
+                    <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Phone (Optional)</label>
                     <input
                       type="tel"
                       inputMode="tel"
                       value={editForm.phone}
                       onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
-                      className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                      className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Gender</label>
+                    <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Gender</label>
                     <select
                       value={editForm.gender}
                       onChange={(e) => setEditForm({ ...editForm, gender: e.target.value })}
-                      className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                      className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                     >
                       <option value="">Not specified</option>
                       <option value="Male">Male</option>
@@ -2854,54 +2872,54 @@ export default function Clients() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Age (Optional)</label>
+                    <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Age (Optional)</label>
                     <input
                       type="number"
                       min="1"
                       max="120"
                       value={editForm.age}
                       onChange={(e) => setEditForm({ ...editForm, age: e.target.value })}
-                      className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none font-mono"
+                      className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] font-mono"
                       placeholder="e.g. 26"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Date of Birth</label>
+                    <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Date of Birth</label>
                     <input
                       type="date"
                       value={editForm.dateOfBirth}
                       onChange={(e) => setEditForm({ ...editForm, dateOfBirth: e.target.value })}
-                      className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none font-mono"
+                      className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] font-mono"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Address</label>
+                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Address</label>
                   <input
                     type="text"
                     value={editForm.address}
                     onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
-                    className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                    className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Emergency Contact</label>
+                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Emergency Contact</label>
                   <input
                     type="text"
                     value={editForm.emergencyContact}
                     onChange={(e) => setEditForm({ ...editForm, emergencyContact: e.target.value })}
-                    className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                    className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Branch</label>
+                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Branch</label>
                   <select
                     value={editForm.branchId}
                     onChange={(e) => setEditForm({ ...editForm, branchId: e.target.value })}
-                    className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                    className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                   >
                     {branches.map((b) => (
                       <option key={b._id} value={b._id}>
@@ -2913,11 +2931,11 @@ export default function Clients() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Fitness Goal</label>
+                    <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Fitness Goal</label>
                     <select
                       value={editForm.fitnessGoal}
                       onChange={(e) => setEditForm({ ...editForm, fitnessGoal: e.target.value })}
-                      className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5]"
+                      className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]"
                     >
                       <option value="Muscle Building">Muscle Building</option>
                       <option value="Weight Loss">Weight Loss</option>
@@ -2926,11 +2944,11 @@ export default function Clients() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Experience</label>
+                    <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Experience</label>
                     <select
                       value={editForm.experienceLevel}
                       onChange={(e) => setEditForm({ ...editForm, experienceLevel: e.target.value })}
-                      className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5]"
+                      className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]"
                     >
                       <option value="Beginner">Beginner</option>
                       <option value="Intermediate">Intermediate</option>
@@ -2940,22 +2958,22 @@ export default function Clients() {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Notes</label>
+                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Notes</label>
                   <textarea
                     rows={2}
                     value={editForm.notes}
                     onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
-                    className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                    className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                     placeholder="Medical notes, walk-in remarks..."
                   />
                 </div>
               </div>
 
-              <div className="px-5 py-4 border-t border-[#252525] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 shrink-0">
+              <div className="px-5 py-4 border-t border-[#1E1E24] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsEditModalOpen(false)}
-                  className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold uppercase bg-[#202020] text-[#B8B8B8] cursor-pointer w-full sm:w-auto"
+                  className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold uppercase bg-[#1E1E24] text-[#9CA0A8] cursor-pointer w-full sm:w-auto"
                 >
                   Cancel
                 </button>
@@ -2982,10 +3000,10 @@ export default function Clients() {
           onClick={() => setIsAddModalOpen(false)}
         >
           <div
-            className="bg-[#181818] border-t sm:border border-[#303030] rounded-t-2xl sm:rounded-2xl w-full sm:max-w-lg max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
+            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-2xl w-full sm:max-w-lg max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-4 border-b border-[#252525] flex items-center justify-between shrink-0">
+            <div className="px-5 py-4 border-b border-[#1E1E24] flex items-center justify-between shrink-0">
               <div>
                 <span className="font-label text-[#F03B2E] block">NEW REGISTRATION</span>
                 <h3 className="mm-page-title text-lg sm:text-xl">
@@ -2996,7 +3014,7 @@ export default function Clients() {
                 type="button"
                 onClick={() => setIsAddModalOpen(false)}
                 aria-label="Close modal"
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#202020] text-[#B8B8B8] hover:text-white border border-[#303030] cursor-pointer shrink-0"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#1E1E24] text-[#9CA0A8] hover:text-white border border-[#2A2A32] cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -3011,13 +3029,13 @@ export default function Clients() {
                       <span>Registration Complete</span>
                     </div>
                     {newlyCreatedClient.clientId && (
-                      <span className="px-2.5 py-0.5 rounded bg-[#111111] border border-emerald-500/30 font-mono text-xs font-bold text-emerald-300">
+                      <span className="px-2.5 py-0.5 rounded bg-[#111114] border border-emerald-500/30 font-mono text-xs font-bold text-emerald-300">
                         {newlyCreatedClient.clientId}
                       </span>
                     )}
                   </div>
-                  <p className="text-sm font-bold text-[#F5F5F5]">{newlyCreatedClient.name}</p>
-                  <p className="text-xs text-[#B8B8B8]">
+                  <p className="text-sm font-bold text-[#F5F5F7]">{newlyCreatedClient.name}</p>
+                  <p className="text-xs text-[#9CA0A8]">
                     Branch: {newlyCreatedClient.branch?.city || 'Selected Branch'} •{' '}
                     Access: {newlyCreatedClient.accountAccessStatus === 'NOT_CREATED' ? 'Walk-in (No Login)' : 'Invitation Pending'}
                   </p>
@@ -3029,7 +3047,7 @@ export default function Clients() {
                           : newlyCreatedClient.emailNotice || 'Email delivery not configured — share this activation link manually:'}
                       </p>
                       {newlyCreatedClient.manualActivationUrl && (
-                        <p className="font-mono break-all text-[11px] bg-[#111111] p-2 rounded border border-[#303030] text-[#F5F5F5]">
+                        <p className="font-mono break-all text-[11px] bg-[#111114] p-2 rounded border border-[#2A2A32] text-[#F5F5F7]">
                           {newlyCreatedClient.manualActivationUrl}
                         </p>
                       )}
@@ -3038,14 +3056,14 @@ export default function Clients() {
                 </div>
 
                 {newlyCreatedClient.membership ? (
-                  <div className="p-4 rounded-xl bg-[#111111] border border-[#303030] space-y-2 text-xs">
+                  <div className="p-4 rounded-xl bg-[#111114] border border-[#2A2A32] space-y-2 text-xs">
                     <div className="flex items-center justify-between">
-                      <span className="font-mono uppercase text-[#858585]">Membership Plan</span>
-                      <span className="font-bold text-[#F5F5F5]">{newlyCreatedClient.membership.planName}</span>
+                      <span className="font-mono uppercase text-[#9CA0A8]">Membership Plan</span>
+                      <span className="font-bold text-[#F5F5F7]">{newlyCreatedClient.membership.planName}</span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="font-mono uppercase text-[#858585]">Validity</span>
-                      <span className="font-mono text-[#B8B8B8]">
+                      <span className="font-mono uppercase text-[#9CA0A8]">Validity</span>
+                      <span className="font-mono text-[#9CA0A8]">
                         {new Date(newlyCreatedClient.membership.startDate).toLocaleDateString()} →{' '}
                         {new Date(newlyCreatedClient.membership.expiryDate).toLocaleDateString()}
                       </span>
@@ -3053,17 +3071,17 @@ export default function Clients() {
                     {newlyCreatedClient.invoice && (
                       <>
                         <div className="flex items-center justify-between">
-                          <span className="font-mono uppercase text-[#858585]">Invoice / Status</span>
-                          <span className="font-mono text-[#F5F5F5]">
+                          <span className="font-mono uppercase text-[#9CA0A8]">Invoice / Status</span>
+                          <span className="font-mono text-[#F5F5F7]">
                             {newlyCreatedClient.invoice.invoiceNumber} ({newlyCreatedClient.invoice.status})
                           </span>
                         </div>
                         <div className="flex items-center justify-between">
-                          <span className="font-mono uppercase text-[#858585]">Paid / Balance</span>
+                          <span className="font-mono uppercase text-[#9CA0A8]">Paid / Balance</span>
                           <span className="font-mono">
                             <span className="text-emerald-400">₹{newlyCreatedClient.invoice.paidAmount || 0}</span>
                             {' / '}
-                            <span className={(newlyCreatedClient.invoice.balanceAmount || 0) > 0 ? 'text-amber-400' : 'text-[#858585]'}>
+                            <span className={(newlyCreatedClient.invoice.balanceAmount || 0) > 0 ? 'text-amber-400' : 'text-[#9CA0A8]'}>
                               ₹{newlyCreatedClient.invoice.balanceAmount || 0}
                             </span>
                           </span>
@@ -3071,14 +3089,14 @@ export default function Clients() {
                       </>
                     )}
                     {newlyCreatedClient.payment?.receiptNumber && (
-                      <div className="flex items-center justify-between pt-1 border-t border-[#252525]">
-                        <span className="font-mono uppercase text-[#858585]">Receipt No.</span>
+                      <div className="flex items-center justify-between pt-1 border-t border-[#1E1E24]">
+                        <span className="font-mono uppercase text-[#9CA0A8]">Receipt No.</span>
                         <span className="font-mono font-bold text-emerald-400">{newlyCreatedClient.payment.receiptNumber}</span>
                       </div>
                     )}
                   </div>
                 ) : (
-                  <p className="text-xs text-[#B8B8B8]">
+                  <p className="text-xs text-[#9CA0A8]">
                     Would you like to assign a membership plan and record payment now, or finish without a membership?
                   </p>
                 )}
@@ -3092,7 +3110,7 @@ export default function Clients() {
                         setIsAddModalOpen(false);
                         handleOpenClientDetails(target.id);
                       }}
-                      className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#202020] hover:bg-[#303030] border border-[#303030] text-[#F5F5F5] cursor-pointer w-full sm:w-auto"
+                      className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[#F5F5F7] cursor-pointer w-full sm:w-auto"
                     >
                       View Client & Receipt
                     </button>
@@ -3100,7 +3118,7 @@ export default function Clients() {
                   <button
                     type="button"
                     onClick={() => setIsAddModalOpen(false)}
-                    className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#202020] hover:bg-[#303030] text-[#B8B8B8] cursor-pointer w-full sm:w-auto"
+                    className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#1E1E24] hover:bg-[#2A2A32] text-[#9CA0A8] cursor-pointer w-full sm:w-auto"
                   >
                     {newlyCreatedClient.membership ? 'Done' : 'Done (No Membership Yet)'}
                   </button>
@@ -3123,13 +3141,13 @@ export default function Clients() {
               <form onSubmit={handleCreateClientSubmit} className="flex flex-col flex-1 min-h-0">
                 <div className="p-5 overflow-y-auto overscroll-contain space-y-3.5 flex-1">
                   {addError && (
-                    <div className="p-3 rounded-lg bg-[#F03B2E]/10 border border-[#F03B2E] text-xs text-[#F5F5F5] space-y-2">
+                    <div className="p-3 rounded-lg bg-[#F03B2E]/10 border border-[#F03B2E] text-xs text-[#F5F5F7] space-y-2">
                       <p>{addError}</p>
                       {addDuplicateClient && (
-                        <div className="p-2.5 rounded-lg bg-[#111111] border border-[#303030] flex items-center justify-between gap-2">
+                        <div className="p-2.5 rounded-lg bg-[#111114] border border-[#2A2A32] flex items-center justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="font-bold text-[#F5F5F5] truncate">{addDuplicateClient.name}</p>
-                            <p className="text-[11px] font-mono text-[#B8B8B8] truncate">
+                            <p className="font-bold text-[#F5F5F7] truncate">{addDuplicateClient.name}</p>
+                            <p className="text-[11px] font-mono text-[#9CA0A8] truncate">
                               {addDuplicateClient.phone || 'No phone'} • {addDuplicateClient.email || 'No email'}
                             </p>
                           </div>
@@ -3140,7 +3158,7 @@ export default function Clients() {
                               setIsAddModalOpen(false);
                               handleOpenClientDetails(existingId);
                             }}
-                            className="px-2.5 py-1.5 rounded-lg bg-[#202020] hover:bg-[#303030] border border-[#303030] text-[11px] font-bold uppercase text-[#F5F5F5] cursor-pointer shrink-0"
+                            className="px-2.5 py-1.5 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[11px] font-bold uppercase text-[#F5F5F7] cursor-pointer shrink-0"
                           >
                             View Existing
                           </button>
@@ -3150,31 +3168,31 @@ export default function Clients() {
                   )}
 
                   <div>
-                    <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Full Name *</label>
+                    <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Full Name *</label>
                     <input
                       type="text"
                       required
                       value={addForm.name}
                       onChange={(e) => setAddForm({ ...addForm, name: e.target.value })}
-                      className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                      className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                       placeholder="e.g. S. Karthik"
                     />
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Phone (Optional)</label>
+                      <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Phone (Optional)</label>
                       <input
                         type="tel"
                         inputMode="tel"
                         value={addForm.phone}
                         onChange={(e) => setAddForm({ ...addForm, phone: e.target.value })}
-                        className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                        className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                         placeholder="9876543210"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">
+                      <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">
                         Email {addForm.createLoginAccess ? '*' : '(Optional)'}
                       </label>
                       <input
@@ -3182,7 +3200,7 @@ export default function Clients() {
                         required={addForm.createLoginAccess}
                         value={addForm.email}
                         onChange={(e) => setAddForm({ ...addForm, email: e.target.value })}
-                        className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                        className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                         placeholder="karthik@domain.com"
                       />
                     </div>
@@ -3190,12 +3208,12 @@ export default function Clients() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Branch *</label>
+                      <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Branch *</label>
                       <select
                         required
                         value={addForm.branchId}
                         onChange={(e) => setAddForm({ ...addForm, branchId: e.target.value })}
-                        className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                        className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                       >
                         {branches.map((b) => (
                           <option key={b._id} value={b._id}>
@@ -3205,23 +3223,23 @@ export default function Clients() {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Registration Date</label>
+                      <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Registration Date</label>
                       <input
                         type="date"
                         value={addForm.registrationDate}
                         onChange={(e) => setAddForm({ ...addForm, registrationDate: e.target.value })}
-                        className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none font-mono"
+                        className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] font-mono"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Gender (Optional)</label>
+                      <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Gender (Optional)</label>
                       <select
                         value={addForm.gender}
                         onChange={(e) => setAddForm({ ...addForm, gender: e.target.value })}
-                        className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                        className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                       >
                         <option value="">Prefer not to say</option>
                         <option value="Male">Male</option>
@@ -3230,56 +3248,56 @@ export default function Clients() {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Age (Optional)</label>
+                      <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Age (Optional)</label>
                       <input
                         type="number"
                         min="1"
                         max="120"
                         value={addForm.age}
                         onChange={(e) => setAddForm({ ...addForm, age: e.target.value })}
-                        className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none font-mono"
+                        className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] font-mono"
                         placeholder="e.g. 26"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Date of Birth (Optional)</label>
+                      <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Date of Birth (Optional)</label>
                       <input
                         type="date"
                         value={addForm.dateOfBirth}
                         onChange={(e) => setAddForm({ ...addForm, dateOfBirth: e.target.value })}
-                        className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none font-mono"
+                        className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] font-mono"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Address (Optional)</label>
+                    <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Address (Optional)</label>
                     <input
                       type="text"
                       value={addForm.address}
                       onChange={(e) => setAddForm({ ...addForm, address: e.target.value })}
-                      className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                      className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                       placeholder="Street, area, city"
                     />
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Emergency Contact (Optional)</label>
+                      <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Emergency Contact (Optional)</label>
                       <input
                         type="text"
                         value={addForm.emergencyContact}
                         onChange={(e) => setAddForm({ ...addForm, emergencyContact: e.target.value })}
-                        className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                        className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                         placeholder="Name / Phone"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Fitness Goal</label>
+                      <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Fitness Goal</label>
                       <select
                         value={addForm.fitnessGoal}
                         onChange={(e) => setAddForm({ ...addForm, fitnessGoal: e.target.value })}
-                        className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                        className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                       >
                         <option value="General Fitness">General Fitness</option>
                         <option value="Muscle Building">Muscle Building</option>
@@ -3291,13 +3309,13 @@ export default function Clients() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">
+                      <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">
                         Assign Coach (Optional)
                       </label>
                       <select
                         value={addForm.trainerId}
                         onChange={(e) => setAddForm({ ...addForm, trainerId: e.target.value })}
-                        className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                        className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                       >
                         <option value="">None (No Trainer Assigned)</option>
                         {activeTrainers.map((t) => (
@@ -3307,7 +3325,7 @@ export default function Clients() {
                         ))}
                       </select>
                     </div>
-                    <label className="flex items-center gap-2 min-h-[44px] px-3 rounded-xl bg-[#111111] border border-[#303030] text-xs text-[#F5F5F5] cursor-pointer self-end">
+                    <label className="flex items-center gap-2 min-h-[44px] px-3 rounded-xl bg-[#111114] border border-[#2A2A32] text-xs text-[#F5F5F7] cursor-pointer self-end">
                       <input
                         type="checkbox"
                         checked={addForm.createLoginAccess}
@@ -3318,20 +3336,20 @@ export default function Clients() {
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Notes (Optional)</label>
+                    <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Notes (Optional)</label>
                     <textarea
                       rows={2}
                       value={addForm.notes}
                       onChange={(e) => setAddForm({ ...addForm, notes: e.target.value })}
-                      className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                      className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                       placeholder="Walk-in remarks, medical notes, preferences..."
                     />
                   </div>
 
                   {/* Integrated Membership & Payment Workflow */}
-                  <div className="p-3.5 rounded-xl bg-[#111111] border border-[#303030] space-y-3">
+                  <div className="p-3.5 rounded-xl bg-[#111114] border border-[#2A2A32] space-y-3">
                     <label className="flex items-center justify-between cursor-pointer">
-                      <span className="text-xs font-bold uppercase tracking-wider text-[#F5F5F5]">
+                      <span className="text-xs font-bold uppercase tracking-wider text-[#F5F5F7]">
                         Assign Membership & Record Payment Now
                       </span>
                       <input
@@ -3342,10 +3360,10 @@ export default function Clients() {
                     </label>
 
                     {addForm.assignMembershipNow && (
-                      <div className="space-y-3 pt-2 border-t border-[#252525]">
+                      <div className="space-y-3 pt-2 border-t border-[#1E1E24]">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
-                            <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Membership Plan *</label>
+                            <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Membership Plan *</label>
                             <select
                               required={addForm.assignMembershipNow}
                               value={addForm.planId}
@@ -3361,7 +3379,7 @@ export default function Clients() {
                                   paidAmount: addForm.paymentStatus === 'PAID' ? price : addForm.paidAmount,
                                 });
                               }}
-                              className="w-full min-h-[44px] bg-[#181818] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                              className="w-full min-h-[44px] bg-[#16161A] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                             >
                               <option value="">Select Plan</option>
                               {getActivePlansForBranch(addForm.branchId).map((p) => (
@@ -3372,29 +3390,29 @@ export default function Clients() {
                             </select>
                           </div>
                           <div>
-                            <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Start Date</label>
+                            <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Start Date</label>
                             <input
                               type="date"
                               value={addForm.startDate}
                               onChange={(e) => setAddForm({ ...addForm, startDate: e.target.value })}
-                              className="w-full min-h-[44px] bg-[#181818] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none font-mono"
+                              className="w-full min-h-[44px] bg-[#16161A] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] font-mono"
                             />
                           </div>
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
-                            <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Duration (Days)</label>
+                            <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Duration (Days)</label>
                             <input
                               type="number"
                               min="1"
                               value={addForm.durationDays}
                               onChange={(e) => setAddForm({ ...addForm, durationDays: e.target.value })}
-                              className="w-full min-h-[44px] bg-[#181818] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none font-mono"
+                              className="w-full min-h-[44px] bg-[#16161A] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] font-mono"
                             />
                           </div>
                           <div>
-                            <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Membership Fee (₹)</label>
+                            <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Membership Fee (₹)</label>
                             <input
                               type="number"
                               min="0"
@@ -3407,25 +3425,25 @@ export default function Clients() {
                                   paidAmount: addForm.paymentStatus === 'PAID' ? fee : addForm.paidAmount,
                                 });
                               }}
-                              className="w-full min-h-[44px] bg-[#181818] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none font-mono"
+                              className="w-full min-h-[44px] bg-[#16161A] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] font-mono"
                             />
                           </div>
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
-                            <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Payment Method</label>
+                            <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Payment Method</label>
                             <select
                               value={addForm.paymentMethod}
                               onChange={(e) => setAddForm({ ...addForm, paymentMethod: e.target.value })}
-                              className="w-full min-h-[44px] bg-[#181818] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                              className="w-full min-h-[44px] bg-[#16161A] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                             >
                               <option value="CASH">Cash</option>
                               <option value="UPI">UPI</option>
                             </select>
                           </div>
                           <div>
-                            <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Payment Status</label>
+                            <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Payment Status</label>
                             <select
                               value={addForm.paymentStatus}
                               onChange={(e) => {
@@ -3436,7 +3454,7 @@ export default function Clients() {
                                   paidAmount: st === 'PAID' ? addForm.amount : st === 'PENDING' ? 0 : addForm.paidAmount,
                                 });
                               }}
-                              className="w-full min-h-[44px] bg-[#181818] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                              className="w-full min-h-[44px] bg-[#16161A] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                             >
                               <option value="PAID">Paid (Full)</option>
                               <option value="PARTIAL">Partial Payment</option>
@@ -3448,18 +3466,18 @@ export default function Clients() {
                         {addForm.paymentStatus === 'PARTIAL' && (
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
                             <div>
-                              <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Amount Received (₹)</label>
+                              <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Amount Received (₹)</label>
                               <input
                                 type="number"
                                 min="0"
                                 max={Number(addForm.amount || 0)}
                                 value={addForm.paidAmount}
                                 onChange={(e) => setAddForm({ ...addForm, paidAmount: e.target.value })}
-                                className="w-full min-h-[44px] bg-[#181818] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none font-mono"
+                                className="w-full min-h-[44px] bg-[#16161A] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] font-mono"
                               />
                             </div>
-                            <div className="min-h-[44px] px-3 py-2 rounded-xl bg-[#181818] border border-[#303030] flex items-center justify-between text-xs">
-                              <span className="text-[#858585] font-mono">Remaining Balance:</span>
+                            <div className="min-h-[44px] px-3 py-2 rounded-xl bg-[#16161A] border border-[#2A2A32] flex items-center justify-between text-xs">
+                              <span className="text-[#9CA0A8] font-mono">Remaining Balance:</span>
                               <span className="font-mono font-bold text-amber-400">
                                 ₹{Math.max(0, Number(addForm.amount || 0) - Number(addForm.paidAmount || 0))}
                               </span>
@@ -3471,13 +3489,13 @@ export default function Clients() {
                   </div>
 
                   {/* Biometric Access Consent */}
-                  <div className="bg-[#111111] border border-[#252525] rounded-xl p-4 space-y-2">
+                  <div className="bg-[#111114] border border-[#1E1E24] rounded-xl p-4 space-y-2">
                     <label className="flex items-start justify-between gap-3 cursor-pointer">
                       <div>
-                        <span className="text-xs font-bold text-[#F5F5F5] block">
+                        <span className="text-xs font-bold text-[#F5F5F7] block">
                           Client Biometric Consent Granted
                         </span>
-                        <span className="text-[11px] text-[#858585] block mt-0.5">
+                        <span className="text-[11px] text-[#9CA0A8] block mt-0.5">
                           Confirm the client explicitly consents to biometric face check-in. Biometric setup will start automatically once membership is active.
                         </span>
                       </div>
@@ -3501,11 +3519,11 @@ export default function Clients() {
                   </div>
                 </div>
 
-                <div className="px-5 py-4 border-t border-[#252525] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 shrink-0 bg-[#181818]">
+                <div className="px-5 py-4 border-t border-[#1E1E24] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 shrink-0 bg-[#16161A]">
                   <button
                     type="button"
                     onClick={() => setIsAddModalOpen(false)}
-                    className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#202020] hover:bg-[#303030] text-[#B8B8B8] cursor-pointer w-full sm:w-auto"
+                    className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#1E1E24] hover:bg-[#2A2A32] text-[#9CA0A8] cursor-pointer w-full sm:w-auto"
                   >
                     Cancel
                   </button>
@@ -3534,7 +3552,7 @@ export default function Clients() {
           onClick={() => setIsPasswordModalOpen(false)}
         >
           <div
-            className="bg-[#181818] border-t sm:border border-[#303030] rounded-t-2xl sm:rounded-2xl w-full sm:max-w-sm p-5 sm:p-6 space-y-4 shadow-2xl pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
+            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-2xl w-full sm:max-w-sm p-5 sm:p-6 space-y-4 shadow-2xl pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -3549,19 +3567,19 @@ export default function Clients() {
                   setNewPassword('');
                 }}
                 aria-label="Close modal"
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#202020] text-[#B8B8B8] hover:text-white border border-[#303030] cursor-pointer shrink-0"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#1E1E24] text-[#9CA0A8] hover:text-white border border-[#2A2A32] cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <p className="text-xs text-[#B8B8B8]">
+            <p className="text-xs text-[#9CA0A8]">
               Enter a new password (minimum 8 characters) for{' '}
-              <strong className="text-[#F5F5F5]">{passwordTargetClient?.name || 'this client'}</strong>.
+              <strong className="text-[#F5F5F7]">{passwordTargetClient?.name || 'this client'}</strong>.
             </p>
 
             {passwordError && (
-              <div className="p-3 rounded-lg bg-[#F03B2E]/10 border border-[#F03B2E] text-xs text-[#F5F5F5]">
+              <div className="p-3 rounded-lg bg-[#F03B2E]/10 border border-[#F03B2E] text-xs text-[#F5F5F7]">
                 {passwordError}
               </div>
             )}
@@ -3574,7 +3592,7 @@ export default function Clients() {
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="New password (min 8 chars)"
-                className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
               />
 
               <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2">
@@ -3584,7 +3602,7 @@ export default function Clients() {
                     setIsPasswordModalOpen(false);
                     setNewPassword('');
                   }}
-                  className="min-h-[44px] px-4 py-2 rounded-lg text-xs font-bold uppercase bg-[#202020] text-[#B8B8B8] cursor-pointer w-full sm:w-auto"
+                  className="min-h-[44px] px-4 py-2 rounded-lg text-xs font-bold uppercase bg-[#1E1E24] text-[#9CA0A8] cursor-pointer w-full sm:w-auto"
                 >
                   Cancel
                 </button>
@@ -3637,10 +3655,10 @@ export default function Clients() {
             onClick={() => setIsAssignModalOpen(false)}
           >
             <div
-              className="bg-[#181818] border-t sm:border border-[#303030] rounded-t-2xl sm:rounded-2xl w-full sm:max-w-lg max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
+              className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-2xl w-full sm:max-w-lg max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="px-5 py-4 border-b border-[#252525] flex items-center justify-between shrink-0">
+              <div className="px-5 py-4 border-b border-[#1E1E24] flex items-center justify-between shrink-0">
                 <div>
                   <span className="font-label text-[#F03B2E] block">MEMBERSHIP PASS</span>
                   <h3 className="mm-page-title text-lg sm:text-xl">ASSIGN MEMBERSHIP</h3>
@@ -3649,7 +3667,7 @@ export default function Clients() {
                   type="button"
                   onClick={() => setIsAssignModalOpen(false)}
                   aria-label="Close modal"
-                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#202020] text-[#B8B8B8] hover:text-white border border-[#303030] cursor-pointer shrink-0"
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#1E1E24] text-[#9CA0A8] hover:text-white border border-[#2A2A32] cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -3657,15 +3675,15 @@ export default function Clients() {
 
               <form onSubmit={handleAssignMembership} className="flex flex-col flex-1 min-h-0">
                 <div className="p-5 overflow-y-auto overscroll-contain space-y-4 flex-1">
-                  <div className="p-3 rounded-xl bg-[#111111] border border-[#252525] flex items-center justify-between gap-2 text-xs">
+                  <div className="p-3 rounded-xl bg-[#111114] border border-[#1E1E24] flex items-center justify-between gap-2 text-xs">
                     <div>
-                      <span className="text-[10px] font-mono uppercase text-[#858585] block">Member</span>
-                      <strong className="text-[#F5F5F5]">
+                      <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Member</span>
+                      <strong className="text-[#F5F5F7]">
                         {assignTargetClient?.name || clientDetailData?.client?.name || 'this client'}
                       </strong>
                     </div>
                     <div className="text-right">
-                      <span className="text-[10px] font-mono uppercase text-[#858585] block">Branch</span>
+                      <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Branch</span>
                       <span className="font-mono text-[#F03B2E] font-bold">
                         {assignTargetClient?.branch?.city || branches.find((b) => b._id === targetBranchId)?.city || 'HQ'}
                       </span>
@@ -3673,13 +3691,13 @@ export default function Clients() {
                   </div>
 
                   {assignError && (
-                    <div className="p-3 rounded-lg bg-[#F03B2E]/10 border border-[#F03B2E] text-xs text-[#F5F5F5]">
+                    <div className="p-3 rounded-lg bg-[#F03B2E]/10 border border-[#F03B2E] text-xs text-[#F5F5F7]">
                       {assignError}
                     </div>
                   )}
 
                   <div>
-                    <label className="block text-[11px] font-mono text-[#B8B8B8] uppercase mb-1">
+                    <label className="block text-[11px] font-mono text-[#9CA0A8] uppercase mb-1">
                       Membership Plan (Active Branch Plans) *
                     </label>
                     <select
@@ -3694,7 +3712,7 @@ export default function Clients() {
                           amount: pPricing.finalPrice,
                         });
                       }}
-                      className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                      className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                     >
                       <option value="">Select a plan</option>
                       {availablePlans.map((p) => {
@@ -3709,21 +3727,21 @@ export default function Clients() {
                   </div>
 
                   {chosenPlan && (
-                    <div className="p-3 rounded-xl bg-[#111111] border border-[#252525] grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                    <div className="p-3 rounded-xl bg-[#111114] border border-[#1E1E24] grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                       <div>
-                        <span className="text-[10px] font-mono text-[#858585] uppercase block">Base Price</span>
-                        <span className="font-mono font-bold text-[#F5F5F5]">₹{pricing.basePrice}</span>
+                        <span className="text-[11px] font-mono text-[#9CA0A8] uppercase block">Base Price</span>
+                        <span className="font-mono font-bold text-[#F5F5F7]">₹{pricing.basePrice}</span>
                       </div>
                       <div>
-                        <span className="text-[10px] font-mono text-[#858585] uppercase block">Joining Fee</span>
-                        <span className="font-mono text-[#F5F5F5]">₹{pricing.joiningFee}</span>
+                        <span className="text-[11px] font-mono text-[#9CA0A8] uppercase block">Joining Fee</span>
+                        <span className="font-mono text-[#F5F5F7]">₹{pricing.joiningFee}</span>
                       </div>
                       <div>
-                        <span className="text-[10px] font-mono text-[#858585] uppercase block">Discount</span>
+                        <span className="text-[11px] font-mono text-[#9CA0A8] uppercase block">Discount</span>
                         <span className="font-mono text-emerald-400">-₹{pricing.discount}</span>
                       </div>
                       <div>
-                        <span className="text-[10px] font-mono text-[#858585] uppercase block">Expiry Date</span>
+                        <span className="text-[11px] font-mono text-[#9CA0A8] uppercase block">Expiry Date</span>
                         <span className="font-mono font-bold text-emerald-400">{computedExpiry}</span>
                       </div>
                     </div>
@@ -3731,7 +3749,7 @@ export default function Clients() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-mono text-[#B8B8B8] uppercase mb-1">
+                      <label className="block text-[11px] font-mono text-[#9CA0A8] uppercase mb-1">
                         Start Date *
                       </label>
                       <input
@@ -3739,11 +3757,11 @@ export default function Clients() {
                         required
                         value={assignForm.startDate}
                         onChange={(e) => setAssignForm({ ...assignForm, startDate: e.target.value })}
-                        className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none font-mono"
+                        className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] font-mono"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-mono text-[#B8B8B8] uppercase mb-1">
+                      <label className="block text-[11px] font-mono text-[#9CA0A8] uppercase mb-1">
                         Final Amount (₹)
                       </label>
                       <input
@@ -3751,25 +3769,25 @@ export default function Clients() {
                         min="0"
                         value={assignForm.amount}
                         onChange={(e) => setAssignForm({ ...assignForm, amount: e.target.value })}
-                        className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none font-mono"
+                        className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] font-mono"
                       />
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-[#252525] space-y-3">
+                  <div className="pt-2 border-t border-[#1E1E24] space-y-3">
                     <span className="text-[11px] font-mono uppercase text-[#F03B2E] font-bold block">
                       PAYMENT &amp; ACTIVATION
                     </span>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[11px] font-mono text-[#B8B8B8] uppercase mb-1">
+                        <label className="block text-[11px] font-mono text-[#9CA0A8] uppercase mb-1">
                           Payment Status
                         </label>
                         <select
                           value={assignForm.paymentStatus}
                           onChange={(e) => setAssignForm({ ...assignForm, paymentStatus: e.target.value })}
-                          className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                          className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                         >
                           <option value="FULL">Full Payment (Activate Now)</option>
                           <option value="PARTIAL">Partial Payment</option>
@@ -3779,13 +3797,13 @@ export default function Clients() {
 
                       {assignForm.paymentStatus !== 'PENDING' && (
                         <div>
-                          <label className="block text-[11px] font-mono text-[#B8B8B8] uppercase mb-1">
+                          <label className="block text-[11px] font-mono text-[#9CA0A8] uppercase mb-1">
                             Payment Method
                           </label>
                           <select
                             value={assignForm.paymentMethod}
                             onChange={(e) => setAssignForm({ ...assignForm, paymentMethod: e.target.value })}
-                            className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                            className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                           >
                             <option value="CASH">Cash</option>
                             <option value="UPI">UPI</option>
@@ -3800,7 +3818,7 @@ export default function Clients() {
                     {assignForm.paymentStatus === 'PARTIAL' && (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                          <label className="block text-[11px] font-mono text-[#B8B8B8] uppercase mb-1">
+                          <label className="block text-[11px] font-mono text-[#9CA0A8] uppercase mb-1">
                             Amount Received Now (₹) *
                           </label>
                           <input
@@ -3810,12 +3828,12 @@ export default function Clients() {
                             required
                             value={assignForm.partialAmount || ''}
                             onChange={(e) => setAssignForm({ ...assignForm, partialAmount: e.target.value })}
-                            className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none font-mono"
+                            className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] font-mono"
                             placeholder="e.g. 1000"
                           />
                         </div>
-                        <div className="p-2.5 rounded-xl bg-[#111111] border border-[#252525] flex flex-col justify-center">
-                          <span className="text-[10px] font-mono uppercase text-[#858585]">Outstanding Balance</span>
+                        <div className="p-2.5 rounded-xl bg-[#111114] border border-[#1E1E24] flex flex-col justify-center">
+                          <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">Outstanding Balance</span>
                           <span className="text-sm font-mono font-bold text-amber-400">₹{balanceRemaining}</span>
                         </div>
                       </div>
@@ -3823,14 +3841,14 @@ export default function Clients() {
 
                     {assignForm.paymentStatus !== 'PENDING' && (
                       <div>
-                        <label className="block text-[11px] font-mono text-[#B8B8B8] uppercase mb-1">
+                        <label className="block text-[11px] font-mono text-[#9CA0A8] uppercase mb-1">
                           Reference / Transaction ID (Optional)
                         </label>
                         <input
                           type="text"
                           value={assignForm.referenceNumber}
                           onChange={(e) => setAssignForm({ ...assignForm, referenceNumber: e.target.value })}
-                          className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none font-mono"
+                          className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] font-mono"
                           placeholder="UPI Ref / Receipt #"
                         />
                       </div>
@@ -3844,13 +3862,13 @@ export default function Clients() {
                   </div>
 
                   {/* Biometric Access Consent */}
-                  <div className="bg-[#111111] border border-[#252525] rounded-xl p-4 space-y-2">
+                  <div className="bg-[#111114] border border-[#1E1E24] rounded-xl p-4 space-y-2">
                     <label className="flex items-start justify-between gap-3 cursor-pointer">
                       <div>
-                        <span className="text-xs font-bold text-[#F5F5F5] block">
+                        <span className="text-xs font-bold text-[#F5F5F7] block">
                           Client Biometric Consent Granted
                         </span>
-                        <span className="text-[11px] text-[#858585] block mt-0.5">
+                        <span className="text-[11px] text-[#9CA0A8] block mt-0.5">
                           Confirm the client explicitly consents to biometric face check-in. Biometric setup will start automatically once membership is active.
                         </span>
                       </div>
@@ -3874,12 +3892,12 @@ export default function Clients() {
                   </div>
                 </div>
 
-                <div className="px-5 py-4 border-t border-[#252525] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 shrink-0">
+                <div className="px-5 py-4 border-t border-[#1E1E24] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 shrink-0">
                   <button
                     type="button"
                     disabled={assignLoading}
                     onClick={() => setIsAssignModalOpen(false)}
-                    className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#202020] hover:bg-[#2c2c2c] text-[#B8B8B8] transition-colors cursor-pointer w-full sm:w-auto"
+                    className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#1E1E24] hover:bg-[#2c2c2c] text-[#9CA0A8] transition-colors cursor-pointer w-full sm:w-auto"
                   >
                     Cancel
                   </button>
@@ -3907,10 +3925,10 @@ export default function Clients() {
           onClick={() => setIsRecordPaymentOpen(false)}
         >
           <div
-            className="bg-[#181818] border-t sm:border border-[#303030] rounded-t-2xl sm:rounded-2xl w-full sm:max-w-md max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
+            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-2xl w-full sm:max-w-md max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-4 border-b border-[#252525] flex items-center justify-between shrink-0">
+            <div className="px-5 py-4 border-b border-[#1E1E24] flex items-center justify-between shrink-0">
               <div>
                 <span className="font-label text-[#F03B2E] block">INVOICE SETTLEMENT</span>
                 <h3 className="mm-page-title text-lg sm:text-xl">RECORD PAYMENT</h3>
@@ -3919,7 +3937,7 @@ export default function Clients() {
                 type="button"
                 onClick={() => setIsRecordPaymentOpen(false)}
                 aria-label="Close modal"
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#202020] text-[#B8B8B8] hover:text-white border border-[#303030] cursor-pointer shrink-0"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#1E1E24] text-[#9CA0A8] hover:text-white border border-[#2A2A32] cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -3927,26 +3945,26 @@ export default function Clients() {
 
             <form onSubmit={handleSubmitRecordPayment} className="flex flex-col flex-1 min-h-0">
               <div className="p-5 overflow-y-auto overscroll-contain space-y-3.5 flex-1">
-                <div className="p-3 rounded-xl bg-[#111111] border border-[#252525] text-xs space-y-1">
+                <div className="p-3 rounded-xl bg-[#111114] border border-[#1E1E24] text-xs space-y-1">
                   <div className="flex justify-between">
-                    <span className="text-[#858585] font-mono">Invoice</span>
-                    <span className="font-mono font-bold text-[#F5F5F5]">{recordPaymentInvoice.invoiceNumber}</span>
+                    <span className="text-[#9CA0A8] font-mono">Invoice</span>
+                    <span className="font-mono font-bold text-[#F5F5F7]">{recordPaymentInvoice.invoiceNumber}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-[#858585] font-mono">Balance Due</span>
+                    <span className="text-[#9CA0A8] font-mono">Balance Due</span>
                     <span className="font-mono font-bold text-amber-400">₹{recordPaymentInvoice.balanceAmount}</span>
                   </div>
                 </div>
 
                 {recordPaymentError && (
-                  <div className="p-3 rounded-lg bg-[#F03B2E]/10 border border-[#F03B2E] text-xs text-[#F5F5F5]">
+                  <div className="p-3 rounded-lg bg-[#F03B2E]/10 border border-[#F03B2E] text-xs text-[#F5F5F7]">
                     {recordPaymentError}
                   </div>
                 )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-mono text-[#B8B8B8] uppercase mb-1">Amount (₹) *</label>
+                    <label className="block text-[11px] font-mono text-[#9CA0A8] uppercase mb-1">Amount (₹) *</label>
                     <input
                       type="number"
                       min="1"
@@ -3954,15 +3972,15 @@ export default function Clients() {
                       required
                       value={recordPaymentForm.amount}
                       onChange={(e) => setRecordPaymentForm({ ...recordPaymentForm, amount: e.target.value })}
-                      className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none font-mono"
+                      className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] font-mono"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-mono text-[#B8B8B8] uppercase mb-1">Method *</label>
+                    <label className="block text-[11px] font-mono text-[#9CA0A8] uppercase mb-1">Method *</label>
                     <select
                       value={recordPaymentForm.paymentMethod}
                       onChange={(e) => setRecordPaymentForm({ ...recordPaymentForm, paymentMethod: e.target.value })}
-                      className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                      className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                     >
                       <option value="CASH">Cash</option>
                       <option value="UPI">UPI</option>
@@ -3975,44 +3993,44 @@ export default function Clients() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-mono text-[#B8B8B8] uppercase mb-1">Payment Date</label>
+                    <label className="block text-[11px] font-mono text-[#9CA0A8] uppercase mb-1">Payment Date</label>
                     <input
                       type="date"
                       value={recordPaymentForm.paymentDate}
                       onChange={(e) => setRecordPaymentForm({ ...recordPaymentForm, paymentDate: e.target.value })}
-                      className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none font-mono"
+                      className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] font-mono"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-mono text-[#B8B8B8] uppercase mb-1">Reference #</label>
+                    <label className="block text-[11px] font-mono text-[#9CA0A8] uppercase mb-1">Reference #</label>
                     <input
                       type="text"
                       value={recordPaymentForm.referenceNumber}
                       onChange={(e) => setRecordPaymentForm({ ...recordPaymentForm, referenceNumber: e.target.value })}
-                      className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none font-mono"
+                      className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] font-mono"
                       placeholder="Optional"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-mono text-[#B8B8B8] uppercase mb-1">Notes</label>
+                  <label className="block text-[11px] font-mono text-[#9CA0A8] uppercase mb-1">Notes</label>
                   <input
                     type="text"
                     value={recordPaymentForm.notes}
                     onChange={(e) => setRecordPaymentForm({ ...recordPaymentForm, notes: e.target.value })}
-                    className="w-full min-h-[44px] bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                    className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                     placeholder="Optional payment note"
                   />
                 </div>
               </div>
 
-              <div className="px-5 py-4 border-t border-[#252525] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 shrink-0">
+              <div className="px-5 py-4 border-t border-[#1E1E24] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 shrink-0">
                 <button
                   type="button"
                   disabled={recordPaymentLoading}
                   onClick={() => setIsRecordPaymentOpen(false)}
-                  className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold uppercase bg-[#202020] text-[#B8B8B8] cursor-pointer w-full sm:w-auto"
+                  className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold uppercase bg-[#1E1E24] text-[#9CA0A8] cursor-pointer w-full sm:w-auto"
                 >
                   Cancel
                 </button>

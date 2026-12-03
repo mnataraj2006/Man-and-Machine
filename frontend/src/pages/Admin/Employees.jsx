@@ -24,7 +24,7 @@ import employeeService from '../../services/employeeService.js';
 import biometricService from '../../services/biometricService.js';
 
 const BIOMETRIC_BADGE_MAP = {
-  NOT_LINKED: { label: 'Not Linked', cls: 'bg-[#202020] text-[#9A9A9A] border-[#303030]' },
+  NOT_LINKED: { label: 'Not Linked', cls: 'bg-[#1E1E24] text-[#9A9A9A] border-[#2A2A32]' },
   LINKED: { label: 'Linked', cls: 'bg-sky-500/10 text-sky-400 border-sky-500/30' },
   PENDING_VERIFICATION: { label: 'Pending Verification', cls: 'bg-amber-500/10 text-amber-400 border-amber-500/30' },
   VERIFIED: { label: 'Verified', cls: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' },
@@ -130,13 +130,13 @@ export default function Employees({ onNavigate }) {
   return (
     <div className="space-y-6 min-w-0">
       {/* HEADER */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[#252525]">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[#1E1E24]">
         <div>
-          <span className="text-[11px] font-bold uppercase tracking-widest text-[#EB3E2E] block mb-1">
+          <span className="text-[11px] font-bold uppercase tracking-widest text-[#F24B3D] block mb-1">
             HRMS &amp; BIOMETRIC WORKFORCE
           </span>
           <h1 className="mm-page-title text-2xl sm:text-3xl">EMPLOYEE MANAGEMENT</h1>
-          <p className="text-xs sm:text-sm text-[#B8B8B8] mt-1">
+          <p className="text-xs sm:text-sm text-[#9CA0A8] mt-1">
             Manage staff directory, branch assignments, and eSSL X2008 biometric user IDs.
           </p>
         </div>
@@ -144,7 +144,7 @@ export default function Employees({ onNavigate }) {
         <button
           type="button"
           onClick={() => setFormModal({ open: true, mode: 'create', employee: null })}
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#EB3E2E] hover:bg-[#FF493B] text-white text-xs font-bold uppercase tracking-wider cursor-pointer shrink-0"
+          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#D62E1F] hover:bg-[#FF493B] text-white text-xs font-bold uppercase tracking-wider cursor-pointer shrink-0"
         >
           <Plus className="w-4 h-4" />
           <span>Add Employee</span>
@@ -179,32 +179,32 @@ export default function Employees({ onNavigate }) {
 
       {/* KPI SUMMARY CARDS */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4 sm:p-5">
-          <div className="flex items-center justify-between text-[#858585] text-xs uppercase font-bold tracking-wider">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 sm:p-5">
+          <div className="flex items-center justify-between text-[#9CA0A8] text-xs uppercase font-bold tracking-wider">
             <span>Total Employees</span>
-            <Users className="w-4 h-4 text-[#EB3E2E]" />
+            <Users className="w-4 h-4 text-[#F24B3D]" />
           </div>
-          <div className="mt-2 text-2xl sm:text-3xl font-bold text-[#F5F5F5]">{overview.totalEmployees}</div>
+          <div className="mt-2 text-2xl sm:text-3xl font-bold text-[#F5F5F7]">{overview.totalEmployees}</div>
         </div>
 
-        <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4 sm:p-5">
-          <div className="flex items-center justify-between text-[#858585] text-xs uppercase font-bold tracking-wider">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 sm:p-5">
+          <div className="flex items-center justify-between text-[#9CA0A8] text-xs uppercase font-bold tracking-wider">
             <span>Active Employees</span>
             <UserCheck className="w-4 h-4 text-emerald-400" />
           </div>
           <div className="mt-2 text-2xl sm:text-3xl font-bold text-emerald-400">{overview.activeEmployees}</div>
         </div>
 
-        <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4 sm:p-5">
-          <div className="flex items-center justify-between text-[#858585] text-xs uppercase font-bold tracking-wider">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 sm:p-5">
+          <div className="flex items-center justify-between text-[#9CA0A8] text-xs uppercase font-bold tracking-wider">
             <span>Inactive Employees</span>
             <UserX className="w-4 h-4 text-[#9A9A9A]" />
           </div>
-          <div className="mt-2 text-2xl sm:text-3xl font-bold text-[#B8B8B8]">{overview.inactiveEmployees}</div>
+          <div className="mt-2 text-2xl sm:text-3xl font-bold text-[#9CA0A8]">{overview.inactiveEmployees}</div>
         </div>
 
-        <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4 sm:p-5">
-          <div className="flex items-center justify-between text-[#858585] text-xs uppercase font-bold tracking-wider">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 sm:p-5">
+          <div className="flex items-center justify-between text-[#9CA0A8] text-xs uppercase font-bold tracking-wider">
             <span>Without Biometric ID</span>
             <Fingerprint className="w-4 h-4 text-amber-400" />
           </div>
@@ -213,9 +213,9 @@ export default function Employees({ onNavigate }) {
       </div>
 
       {/* SEARCH & FILTERS */}
-      <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="relative">
-          <Search className="w-4 h-4 text-[#858585] absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#9CA0A8] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
@@ -275,14 +275,14 @@ export default function Employees({ onNavigate }) {
       </div>
 
       {/* TABLE */}
-      <div className="bg-[#181818] border border-[#303030] rounded-2xl overflow-hidden">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl overflow-hidden">
         {loading ? (
-          <div className="p-10 text-center text-xs text-[#858585]">Loading employees...</div>
+          <div className="p-10 text-center text-xs text-[#9CA0A8]">Loading employees...</div>
         ) : employees.length === 0 ? (
           <div className="p-12 text-center space-y-3">
             <Users className="w-10 h-10 text-[#454545] mx-auto" />
-            <div className="text-sm font-bold text-[#F5F5F5]">No employees found</div>
-            <p className="text-xs text-[#858585] max-w-md mx-auto">
+            <div className="text-sm font-bold text-[#F5F5F7]">No employees found</div>
+            <p className="text-xs text-[#9CA0A8] max-w-md mx-auto">
               Adjust your search or filters, or add your first employee to start tracking workforce biometric attendance.
             </p>
           </div>
@@ -290,7 +290,7 @@ export default function Employees({ onNavigate }) {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[960px]">
               <thead>
-                <tr className="bg-[#141414] border-b border-[#2A2A2A] text-[10px] font-bold uppercase tracking-wider text-[#858585]">
+                <tr className="bg-[#141414] border-b border-[#2A2A2A] text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8]">
                   <th className="py-3.5 px-4">Employee ID</th>
                   <th className="py-3.5 px-3">Photo</th>
                   <th className="py-3.5 px-4">Employee Name</th>
@@ -302,13 +302,13 @@ export default function Employees({ onNavigate }) {
                   <th className="py-3.5 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#252525] text-xs">
+              <tbody className="divide-y divide-[#1E1E24] text-xs">
                 {employees.map((emp) => {
                   const bioBadge = BIOMETRIC_BADGE_MAP[emp.biometricEnrollmentStatus] || BIOMETRIC_BADGE_MAP.NOT_LINKED;
                   const isActive = emp.employmentStatus === 'ACTIVE';
                   return (
                     <tr key={emp._id} className="hover:bg-[#1E1E1E] transition-colors">
-                      <td className="py-3.5 px-4 font-mono font-bold text-[#EB3E2E]">
+                      <td className="py-3.5 px-4 font-mono font-bold text-[#F24B3D]">
                         <button
                           type="button"
                           onClick={() => handleViewEmployee(emp)}
@@ -329,24 +329,24 @@ export default function Employees({ onNavigate }) {
                         <button
                           type="button"
                           onClick={() => handleViewEmployee(emp)}
-                          className="font-bold text-[#F5F5F5] hover:text-[#EB3E2E] text-left cursor-pointer"
+                          className="font-bold text-[#F5F5F7] hover:text-[#F24B3D] text-left cursor-pointer"
                         >
                           {emp.fullName}
                         </button>
-                        <div className="text-[11px] text-[#858585]">{emp.phone}</div>
+                        <div className="text-[11px] text-[#9CA0A8]">{emp.phone}</div>
                       </td>
                       <td className="py-3.5 px-4 text-[#D4D4D4]">{emp.department}</td>
-                      <td className="py-3.5 px-4 text-[#B8B8B8]">{emp.designation}</td>
+                      <td className="py-3.5 px-4 text-[#9CA0A8]">{emp.designation}</td>
                       <td className="py-3.5 px-4 text-[#D4D4D4]">
                         {emp.branchId?.city || emp.branchId?.name || '—'}
                       </td>
                       <td className="py-3.5 px-4">
                         <div className="flex flex-col gap-1">
-                          <span className="font-mono font-semibold text-[#F5F5F5]">
+                          <span className="font-mono font-semibold text-[#F5F5F7]">
                             {emp.biometricUserId || '—'}
                           </span>
                           <span
-                            className={`inline-flex items-center w-fit px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${bioBadge.cls}`}
+                            className={`inline-flex items-center w-fit px-2 py-0.5 rounded-full text-[11px] font-bold uppercase border ${bioBadge.cls}`}
                           >
                             {bioBadge.label}
                           </span>
@@ -354,10 +354,10 @@ export default function Employees({ onNavigate }) {
                       </td>
                       <td className="py-3.5 px-4">
                         <span
-                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
+                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase border ${
                             isActive
                               ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                              : 'bg-[#252525] text-[#9A9A9A] border-[#353535]'
+                              : 'bg-[#1E1E24] text-[#9A9A9A] border-[#353535]'
                           }`}
                         >
                           {emp.employmentStatus}
@@ -370,9 +370,9 @@ export default function Employees({ onNavigate }) {
                             onClick={() => handleViewEmployee(emp)}
                             title="Open Employee Dossier"
                             aria-label={`Dossier for ${emp.fullName}`}
-                            className="px-3 py-1.5 rounded-lg bg-[#202020] hover:bg-[#2B2B2B] border border-[#303030] text-[#F5F5F5] text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
+                            className="px-3 py-1.5 rounded-lg bg-[#1E1E24] hover:bg-[#2B2B2B] border border-[#2A2A32] text-[#F5F5F7] text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
                           >
-                            <Eye className="w-3.5 h-3.5 text-[#EB3E2E]" />
+                            <Eye className="w-3.5 h-3.5 text-[#F24B3D]" />
                             <span>Dossier</span>
                           </button>
                         </div>
@@ -387,17 +387,17 @@ export default function Employees({ onNavigate }) {
 
         {/* PAGINATION */}
         {!loading && totalPages > 1 && (
-          <div className="px-4 py-3 bg-[#141414] border-t border-[#2A2A2A] flex items-center justify-between text-xs text-[#858585]">
+          <div className="px-4 py-3 bg-[#141414] border-t border-[#2A2A2A] flex items-center justify-between text-xs text-[#9CA0A8]">
             <span>
-              Page <strong className="text-[#F5F5F5]">{page}</strong> of{' '}
-              <strong className="text-[#F5F5F5]">{totalPages}</strong> ({totalCount} total)
+              Page <strong className="text-[#F5F5F7]">{page}</strong> of{' '}
+              <strong className="text-[#F5F5F7]">{totalPages}</strong> ({totalCount} total)
             </span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="p-2 rounded-lg bg-[#202020] border border-[#303030] text-[#D4D4D4] disabled:opacity-40 cursor-pointer"
+                className="p-2 rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-[#D4D4D4] disabled:opacity-40 cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -405,7 +405,7 @@ export default function Employees({ onNavigate }) {
                 type="button"
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="p-2 rounded-lg bg-[#202020] border border-[#303030] text-[#D4D4D4] disabled:opacity-40 cursor-pointer"
+                className="p-2 rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-[#D4D4D4] disabled:opacity-40 cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>

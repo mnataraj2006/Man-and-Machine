@@ -109,7 +109,7 @@ clientProfileSchema.index({ trainerId: 1 });
 clientProfileSchema.pre('save', async function () {
   if (this.isNew && !this.clientId) {
     const session = typeof this.$session === 'function' ? this.$session() : null;
-    this.clientId = await ClientSequence.getNextClientId(session);
+    this.clientId = await ClientSequence.getNextClientId({ session, tenantId: this.tenantId || null });
   }
 });
 

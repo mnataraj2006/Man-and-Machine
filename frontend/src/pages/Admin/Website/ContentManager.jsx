@@ -69,7 +69,7 @@ export default function ContentManager() {
   };
 
   if (loading) {
-    return <div className="p-8 text-xs text-[#858585]">Loading Website Content Management...</div>;
+    return <div className="p-8 text-xs text-[#9CA0A8]">Loading Website Content Management...</div>;
   }
 
   const currentImage =
@@ -78,16 +78,16 @@ export default function ContentManager() {
   return (
     <div className="flex flex-col gap-6 max-w-5xl">
       <div>
-        <span className="text-[10px] font-mono text-[#EB3E2E] uppercase tracking-wider font-bold">
+        <span className="text-[11px] font-mono text-[#F24B3D] uppercase tracking-wider font-bold">
           WEBSITE / CONTENT MANAGEMENT
         </span>
         <h1
           className="text-2xl sm:text-3xl font-black uppercase text-white tracking-tight"
-          style={{ fontFamily: "'Oswald', sans-serif" }}
+          style={{ fontFamily: "'Barlow', sans-serif" }}
         >
           WEBSITE CONTENT MANAGER.
         </h1>
-        <p className="text-xs text-[#B8B8B8]">
+        <p className="text-xs text-[#9CA0A8]">
           Edit public website headlines, copy, CTAs, and section images without redeploying code.
         </p>
       </div>
@@ -106,7 +106,7 @@ export default function ContentManager() {
       )}
 
       {/* Section Tabs */}
-      <div className="flex flex-wrap gap-2 bg-[#111111] p-3 rounded-2xl border border-[#252525]">
+      <div className="flex flex-wrap gap-2 bg-[#111114] p-3 rounded-2xl border border-[#1E1E24]">
         {SECTIONS.map((s) => (
           <button
             key={s.key}
@@ -114,8 +114,8 @@ export default function ContentManager() {
             onClick={() => setActiveTab(s.key)}
             className={`px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors ${
               activeTab === s.key
-                ? 'bg-[#EB3E2E] text-white'
-                : 'bg-[#181818] text-[#B8B8B8] hover:text-white border border-[#303030]'
+                ? 'bg-[#D62E1F] text-white'
+                : 'bg-[#16161A] text-[#9CA0A8] hover:text-white border border-[#2A2A32]'
             }`}
           >
             {s.label}
@@ -123,29 +123,29 @@ export default function ContentManager() {
         ))}
       </div>
 
-      <form onSubmit={handleSave} className="p-6 rounded-2xl bg-[#111111] border border-[#252525] space-y-5 text-xs">
-        <div className="flex items-center gap-2 pb-3 border-b border-[#252525]">
-          <Globe className="w-4 h-4 text-[#EB3E2E]" />
+      <form onSubmit={handleSave} className="p-6 rounded-2xl bg-[#111114] border border-[#1E1E24] space-y-5 text-xs">
+        <div className="flex items-center gap-2 pb-3 border-b border-[#1E1E24]">
+          <Globe className="w-4 h-4 text-[#F24B3D]" />
           <h2 className="text-sm font-bold uppercase text-white">{activeMeta.label} Section</h2>
         </div>
 
         {activeMeta.hasImage && (
           <div className="space-y-2">
-            <label className="block text-[11px] font-bold uppercase text-[#B8B8B8]">Section Image</label>
-            <div className="flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-xl bg-[#181818] border border-[#303030]">
+            <label className="block text-[11px] font-bold uppercase text-[#9CA0A8]">Section Image</label>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-xl bg-[#16161A] border border-[#2A2A32]">
               {currentImage ? (
                 <img
                   src={currentImage}
                   alt={activeMeta.label}
-                  className="w-36 h-24 object-cover rounded-lg border border-[#303030]"
+                  className="w-36 h-24 object-cover rounded-lg border border-[#2A2A32]"
                 />
               ) : (
-                <div className="w-36 h-24 rounded-lg bg-[#111111] border border-[#303030] flex items-center justify-center text-[#666]">
+                <div className="w-36 h-24 rounded-lg bg-[#111114] border border-[#2A2A32] flex items-center justify-center text-[#666]">
                   No image
                 </div>
               )}
-              <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#252525] hover:bg-[#303030] border border-[#3A3A3A] text-white font-semibold cursor-pointer self-start">
-                <Upload className="w-4 h-4 text-[#EB3E2E]" />
+              <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#3A3A3A] text-white font-semibold cursor-pointer self-start">
+                <Upload className="w-4 h-4 text-[#F24B3D]" />
                 <span>Replace Section Image</span>
                 <input
                   type="file"
@@ -168,7 +168,7 @@ export default function ContentManager() {
             .filter(([k]) => !k.endsWith('StorageKey') && !k.endsWith('ImageUrl') && k !== 'imageUrl')
             .map(([k, val]) => (
               <div key={k} className={String(val || '').length > 60 ? 'sm:col-span-2' : ''}>
-                <label className="block text-[11px] font-bold uppercase text-[#B8B8B8] mb-1">
+                <label className="block text-[11px] font-bold uppercase text-[#9CA0A8] mb-1">
                   {k.replace(/([A-Z])/g, ' $1').trim()}
                 </label>
                 {String(val || '').length > 60 ? (
@@ -190,11 +190,11 @@ export default function ContentManager() {
             ))}
         </div>
 
-        <div className="flex justify-end pt-3 border-t border-[#252525]">
+        <div className="flex justify-end pt-3 border-t border-[#1E1E24]">
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#EB3E2E] hover:bg-[#FF493B] text-white font-bold uppercase tracking-wider"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#D62E1F] hover:bg-[#FF493B] text-white font-bold uppercase tracking-wider"
           >
             <Save className="w-4 h-4" />
             {saving ? 'Saving...' : `Publish ${activeMeta.label}`}

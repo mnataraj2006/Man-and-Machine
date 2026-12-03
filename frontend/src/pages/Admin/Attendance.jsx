@@ -213,12 +213,12 @@ export default function Attendance() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2
-            className="text-xl sm:text-2xl font-bold uppercase tracking-tight text-[#F5F5F5]"
-            style={{ fontFamily: "'Oswald', sans-serif" }}
+            className="text-xl sm:text-2xl font-bold uppercase tracking-tight text-[#F5F5F7]"
+            style={{ fontFamily: "'Barlow', sans-serif" }}
           >
             ATTENDANCE &amp; FACILITY ACCESS
           </h2>
-          <p className="text-xs text-[#B8B8B8]">
+          <p className="text-xs text-[#9CA0A8]">
             Multi-punch daily workforce &amp; athlete access log, work session pairing, and ADMS event deduplication.
           </p>
         </div>
@@ -227,9 +227,9 @@ export default function Attendance() {
           <button
             type="button"
             onClick={handleExportCSV}
-            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#202020] hover:bg-[#252525] text-[#F5F5F5] border border-[#303030] hover:border-[#EB3E2E] transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#1E1E24] hover:bg-[#1E1E24] text-[#F5F5F7] border border-[#2A2A32] hover:border-[#F24B3D] transition-colors cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5 text-[#EB3E2E]" />
+            <Download className="w-3.5 h-3.5 text-[#F24B3D]" />
             <span>Export CSV</span>
           </button>
 
@@ -247,7 +247,7 @@ export default function Attendance() {
               });
               setIsRecordModalOpen(true);
             }}
-            className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#EB3E2E] hover:bg-[#FF493B] text-white transition-all cursor-pointer shadow-lg shadow-[#EB3E2E]/10"
+            className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#D62E1F] hover:bg-[#FF493B] text-white transition-all cursor-pointer shadow-lg shadow-[#F24B3D]/10"
           >
             <Plus className="w-4 h-4" />
             <span>Record Punch</span>
@@ -261,28 +261,28 @@ export default function Attendance() {
 
       {/* ── METRICS SUMMARY STRIP ── */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4 flex items-center justify-between">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 flex items-center justify-between">
           <div>
-            <span className="text-[10px] font-mono uppercase text-[#B8B8B8]">DAY TOTAL PUNCHES</span>
-            <p className="text-2xl font-bold text-[#F5F5F5] mt-1">{attendanceRecords.length}</p>
-            <span className="text-[10px] text-[#858585]">{dailySummaries.length} unique member/staff</span>
+            <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">DAY TOTAL PUNCHES</span>
+            <p className="text-2xl font-bold text-[#F5F5F7] mt-1">{attendanceRecords.length}</p>
+            <span className="text-[11px] text-[#9CA0A8]">{dailySummaries.length} unique member/staff</span>
           </div>
-          <CalendarCheck className="w-8 h-8 text-[#EB3E2E]" />
+          <CalendarCheck className="w-8 h-8 text-[#F24B3D]" />
         </div>
 
-        <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4 flex items-center justify-between">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 flex items-center justify-between">
           <div>
-            <span className="text-[10px] font-mono uppercase text-[#B8B8B8]">MONTH TOTAL PUNCHES</span>
+            <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">MONTH TOTAL PUNCHES</span>
             <p className="text-2xl font-bold text-green-400 mt-1">{monthTotal}</p>
           </div>
           <Calendar className="w-8 h-8 text-green-400" />
         </div>
 
-        <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4 flex items-center justify-between">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 flex items-center justify-between">
           <div>
-            <span className="text-[10px] font-mono uppercase text-[#B8B8B8]">PUNCH POLICY &amp; ANOMALIES</span>
-            <p className="text-xs font-semibold text-[#F5F5F5] mt-1">Multiple IN / OUT Allowed</p>
-            <span className={`text-[10px] ${anomalyCount > 0 ? 'text-amber-400' : 'text-emerald-400'}`}>
+            <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">PUNCH POLICY &amp; ANOMALIES</span>
+            <p className="text-xs font-semibold text-[#F5F5F7] mt-1">Multiple IN / OUT Allowed</p>
+            <span className={`text-[11px] ${anomalyCount > 0 ? 'text-amber-400' : 'text-emerald-400'}`}>
               {anomalyCount > 0
                 ? `${anomalyCount} unmatched / unusual sequence(s)`
                 : 'Event-Level Deduplication Active'}
@@ -299,7 +299,7 @@ export default function Attendance() {
       {/* ── BRANCH BIOMETRIC DEVICE AVAILABILITY ── */}
       {branchDeviceAvailability.length > 0 && (
         <div className="bg-[#141414] border border-[#2C2C2C] rounded-2xl p-3.5 flex flex-wrap items-center gap-3 text-xs">
-          <span className="text-[10px] font-mono uppercase text-[#9A9A9A] tracking-wider">
+          <span className="text-[11px] font-mono uppercase text-[#9A9A9A] tracking-wider">
             Biometric Terminals:
           </span>
           {branchDeviceAvailability.map((b) => (
@@ -307,11 +307,11 @@ export default function Attendance() {
               key={b.branchId}
               className="flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-xl bg-[#1A1A1A] border border-[#2E2E2E]"
             >
-              <span className="font-bold text-[#F5F5F5]">{b.branchName || 'Branch'}:</span>
+              <span className="font-bold text-[#F5F5F7]">{b.branchName || 'Branch'}:</span>
               <span
-                className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
+                className={`text-[11px] font-mono px-2 py-0.5 rounded-full border ${
                   !b.checkIn?.configured
-                    ? 'bg-[#202020] text-[#858585] border-[#333333]'
+                    ? 'bg-[#1E1E24] text-[#9CA0A8] border-[#333333]'
                     : b.checkIn.status === 'ONLINE'
                     ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
                     : 'bg-red-500/15 text-red-300 border-red-500/35'
@@ -320,9 +320,9 @@ export default function Attendance() {
                 CHECK_IN: {b.checkIn?.configured ? (b.checkIn.status === 'ONLINE' ? 'Connected' : b.checkIn.status) : 'Not configured'}
               </span>
               <span
-                className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
+                className={`text-[11px] font-mono px-2 py-0.5 rounded-full border ${
                   !b.checkOut?.configured
-                    ? 'bg-[#202020] text-[#858585] border-[#333333]'
+                    ? 'bg-[#1E1E24] text-[#9CA0A8] border-[#333333]'
                     : b.checkOut.status === 'ONLINE'
                     ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
                     : 'bg-amber-500/15 text-amber-300 border-amber-500/35'
@@ -336,24 +336,24 @@ export default function Attendance() {
       )}
 
       {/* ── FILTER BY DATE & BRANCH ── */}
-      <div className="bg-[#111111] border border-[#303030] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-[#111114] border border-[#2A2A32] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-mono text-[#B8B8B8] uppercase">Select Date:</span>
+            <span className="text-xs font-mono text-[#9CA0A8] uppercase">Select Date:</span>
             <input
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="px-3 py-1.5 bg-[#111111] border border-[#303030] rounded-xl text-xs text-[#F5F5F5] focus:outline-none cursor-pointer"
+              className="px-3 py-1.5 bg-[#111114] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
             />
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-xs font-mono text-[#B8B8B8] uppercase">Branch:</span>
+            <span className="text-xs font-mono text-[#9CA0A8] uppercase">Branch:</span>
             <select
               value={branchFilter}
               onChange={(e) => setBranchFilter(e.target.value)}
-              className="px-3 py-1.5 bg-[#111111] border border-[#303030] rounded-xl text-xs text-[#F5F5F5] focus:outline-none cursor-pointer"
+              className="px-3 py-1.5 bg-[#111114] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
             >
               <option value="ALL">All Branches</option>
               {branches.map((b) => (
@@ -365,11 +365,11 @@ export default function Attendance() {
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-xs font-mono text-[#B8B8B8] uppercase">Event:</span>
+            <span className="text-xs font-mono text-[#9CA0A8] uppercase">Event:</span>
             <select
               value={eventTypeFilter}
               onChange={(e) => setEventTypeFilter(e.target.value)}
-              className="px-3 py-1.5 bg-[#111111] border border-[#303030] rounded-xl text-xs text-[#F5F5F5] focus:outline-none cursor-pointer"
+              className="px-3 py-1.5 bg-[#111114] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
             >
               <option value="ALL">All Events</option>
               <option value="CHECK_IN">CHECK_IN</option>
@@ -382,25 +382,25 @@ export default function Attendance() {
             value={memberSearch}
             onChange={(e) => setMemberSearch(e.target.value)}
             placeholder="Filter member / Bio ID..."
-            className="px-3 py-1.5 bg-[#111111] border border-[#303030] rounded-xl text-xs text-[#F5F5F5] placeholder-[#737373] focus:outline-none focus:border-[#EB3E2E]"
+            className="px-3 py-1.5 bg-[#111114] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] placeholder-[#9CA0A8] focus:outline-none focus:border-[#F24B3D]"
           />
         </div>
 
         <button
           type="button"
           onClick={() => setDate(new Date().toISOString().slice(0, 10))}
-          className="text-xs font-bold text-[#EB3E2E] hover:underline cursor-pointer"
+          className="text-xs font-bold text-[#F24B3D] hover:underline cursor-pointer"
         >
           Reset to Today
         </button>
       </div>
 
       {/* ── CHRONOLOGICAL ATTENDANCE LOG TABLE ── */}
-      <div className="bg-[#181818] border border-[#303030] rounded-2xl overflow-hidden shadow-xl">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl overflow-hidden shadow-xl">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[780px]">
             <thead>
-              <tr className="border-b border-[#303030] bg-[#111111] text-[11px] font-mono uppercase tracking-wider text-[#B8B8B8]">
+              <tr className="border-b border-[#2A2A32] bg-[#111114] text-[11px] font-mono uppercase tracking-wider text-[#9CA0A8]">
                 <th className="py-3 px-4 font-semibold">Employee / Member</th>
                 <th className="py-3 px-4 font-semibold">Branch</th>
                 <th className="py-3 px-4 font-semibold">Event</th>
@@ -410,16 +410,16 @@ export default function Attendance() {
                 <th className="py-3 px-4 font-semibold text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#202020] text-xs">
+            <tbody className="divide-y divide-[#1E1E24] text-xs">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-[#B8B8B8]">
+                  <td colSpan={7} className="py-12 text-center text-[#9CA0A8]">
                     Loading attendance records...
                   </td>
                 </tr>
               ) : attendanceRecords.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-[#B8B8B8]">
+                  <td colSpan={7} className="py-12 text-center text-[#9CA0A8]">
                     No punches recorded for {date} at selected hub.
                   </td>
                 </tr>
@@ -436,28 +436,28 @@ export default function Attendance() {
                     return name.includes(q) || code.includes(q);
                   })
                   .map((a) => (
-                  <tr key={a._id} className="hover:bg-[#202020] transition-colors">
-                    <td className="py-3 px-4 font-bold text-[#F5F5F5]">
+                  <tr key={a._id} className="hover:bg-[#1E1E24] transition-colors">
+                    <td className="py-3 px-4 font-bold text-[#F5F5F7]">
                       {a.userId?.name || a.clientProfileId?.name || a.employeeId?.fullName || 'Unmapped Biometric User'}
                       {a.accessDecision === 'DENIED' && (
-                        <span className="ml-2 px-1.5 py-0.5 rounded text-[9px] font-mono uppercase bg-red-500/15 text-red-400 border border-red-500/30">
+                        <span className="ml-2 px-1.5 py-0.5 rounded text-[11px] font-mono uppercase bg-red-500/15 text-red-400 border border-red-500/30">
                           {a.accessDenialReason || 'DENIED'}
                         </span>
                       )}
-                      <span className="block text-[10px] text-[#B8B8B8] font-mono font-normal">
+                      <span className="block text-[11px] text-[#9CA0A8] font-mono font-normal">
                         {a.biometricUserId ? `Bio ID: ${a.biometricUserId}` : a.userId?.phone || '—'}
                       </span>
                     </td>
-                    <td className="py-3 px-4 font-mono text-[#EB3E2E]">
+                    <td className="py-3 px-4 font-mono text-[#F24B3D]">
                       {a.branchId?.city || 'HQ'}
                     </td>
                     <td className="py-3 px-4">
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-bold uppercase border ${
                           a.eventType === 'CHECK_OUT'
                             ? 'bg-amber-500/10 text-amber-300 border-amber-500/30'
                             : a.eventType === 'UNKNOWN'
-                            ? 'bg-[#252525] text-[#B8B8B8] border-[#353535]'
+                            ? 'bg-[#1E1E24] text-[#9CA0A8] border-[#353535]'
                             : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
                         }`}
                       >
@@ -468,14 +468,14 @@ export default function Attendance() {
                       {formatTimeIST(a.checkInTime)}
                     </td>
                     <td className="py-3 px-4">
-                      <span className="px-2 py-0.5 rounded-md bg-[#252525] text-[#B8B8B8] font-mono text-[10px]">
+                      <span className="px-2 py-0.5 rounded-md bg-[#1E1E24] text-[#9CA0A8] font-mono text-[11px]">
                         {a.verificationMethod || a.method}
                       </span>
                       {a.deviceId?.deviceName && (
-                        <span className="block text-[10px] text-[#858585] mt-0.5">{a.deviceId.deviceName}</span>
+                        <span className="block text-[11px] text-[#9CA0A8] mt-0.5">{a.deviceId.deviceName}</span>
                       )}
                     </td>
-                    <td className="py-3 px-4 text-[11px] text-[#858585]">
+                    <td className="py-3 px-4 text-[11px] text-[#9CA0A8]">
                       {a.correctionHistory?.length > 0 ? (
                         <span className="inline-flex items-center gap-1 text-amber-300">
                           <History className="w-3 h-3" />
@@ -489,7 +489,7 @@ export default function Attendance() {
                       <button
                         type="button"
                         onClick={() => openCorrectModal(a)}
-                        className="p-1.5 rounded text-[#B8B8B8] hover:text-white hover:bg-[#2A2A2A] cursor-pointer"
+                        className="p-1.5 rounded text-[#9CA0A8] hover:text-white hover:bg-[#2A2A2A] cursor-pointer"
                         title="Investigate / Correct Punch"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
@@ -497,7 +497,7 @@ export default function Attendance() {
                       <button
                         type="button"
                         onClick={() => handleDeleteRecord(a._id, a.userId?.name || 'User')}
-                        className="p-1.5 rounded text-[#B8B8B8] hover:text-red-400 hover:bg-[#2A2A2A] cursor-pointer"
+                        className="p-1.5 rounded text-[#9CA0A8] hover:text-red-400 hover:bg-[#2A2A2A] cursor-pointer"
                         title="Delete Attendance Entry"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -514,10 +514,10 @@ export default function Attendance() {
       {/* ── RECORD ATTENDANCE MODAL ── */}
       {isRecordModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="bg-[#181818] border border-[#303030] rounded-2xl w-full max-w-md p-6 relative">
+          <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl w-full max-w-md p-6 relative">
             <h3
-              className="text-lg font-bold uppercase tracking-tight text-[#F5F5F5] mb-4"
-              style={{ fontFamily: "'Oswald', sans-serif" }}
+              className="text-lg font-bold uppercase tracking-tight text-[#F5F5F7] mb-4"
+              style={{ fontFamily: "'Barlow', sans-serif" }}
             >
               Record Attendance Punch
             </h3>
@@ -529,8 +529,8 @@ export default function Attendance() {
                   onClick={() => setSubjectKind('EMPLOYEE')}
                   className={`py-2 rounded-xl text-xs font-bold uppercase border cursor-pointer ${
                     subjectKind === 'EMPLOYEE'
-                      ? 'bg-[#EB3E2E] text-white border-[#EB3E2E]'
-                      : 'bg-[#111111] text-[#B8B8B8] border-[#303030]'
+                      ? 'bg-[#D62E1F] text-white border-[#F24B3D]'
+                      : 'bg-[#111114] text-[#9CA0A8] border-[#2A2A32]'
                   }`}
                 >
                   Employee
@@ -540,8 +540,8 @@ export default function Attendance() {
                   onClick={() => setSubjectKind('CLIENT')}
                   className={`py-2 rounded-xl text-xs font-bold uppercase border cursor-pointer ${
                     subjectKind === 'CLIENT'
-                      ? 'bg-[#EB3E2E] text-white border-[#EB3E2E]'
-                      : 'bg-[#111111] text-[#B8B8B8] border-[#303030]'
+                      ? 'bg-[#D62E1F] text-white border-[#F24B3D]'
+                      : 'bg-[#111114] text-[#9CA0A8] border-[#2A2A32]'
                   }`}
                 >
                   Client
@@ -550,12 +550,12 @@ export default function Attendance() {
 
               {subjectKind === 'EMPLOYEE' ? (
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Select Employee</label>
+                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Select Employee</label>
                   <select
                     required
                     value={recordForm.employeeId}
                     onChange={(e) => setRecordForm({ ...recordForm, employeeId: e.target.value })}
-                    className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:outline-none"
+                    className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                   >
                     <option value="">-- Choose Employee --</option>
                     {allEmployees.map((emp) => (
@@ -567,12 +567,12 @@ export default function Attendance() {
                 </div>
               ) : (
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Select Client</label>
+                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Select Client</label>
                   <select
                     required
                     value={recordForm.userId}
                     onChange={(e) => setRecordForm({ ...recordForm, userId: e.target.value })}
-                    className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:outline-none"
+                    className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                   >
                     <option value="">-- Choose Client --</option>
                     {allClients.map((c) => (
@@ -586,22 +586,22 @@ export default function Attendance() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Event Type</label>
+                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Event Type</label>
                   <select
                     value={recordForm.eventType}
                     onChange={(e) => setRecordForm({ ...recordForm, eventType: e.target.value })}
-                    className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5]"
+                    className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]"
                   >
                     <option value="CHECK_IN">Check-in</option>
                     <option value="CHECK_OUT">Check-out</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Hub Branch</label>
+                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Hub Branch</label>
                   <select
                     value={recordForm.branchId}
                     onChange={(e) => setRecordForm({ ...recordForm, branchId: e.target.value })}
-                    className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5]"
+                    className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]"
                   >
                     {branches.map((b) => (
                       <option key={b._id} value={b._id}>
@@ -613,17 +613,17 @@ export default function Attendance() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Punch Date &amp; Time</label>
+                <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Punch Date &amp; Time</label>
                 <input
                   type="datetime-local"
                   required
                   value={recordForm.checkInTime}
                   onChange={(e) => setRecordForm({ ...recordForm, checkInTime: e.target.value })}
-                  className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5]"
+                  className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]"
                 />
               </div>
 
-              <p className="text-[10px] text-[#858585] italic pt-1">
+              <p className="text-[11px] text-[#9CA0A8] italic pt-1">
                 Multiple legitimate check-in and check-out punches per day are supported for shifts and breaks.
               </p>
 
@@ -631,13 +631,13 @@ export default function Attendance() {
                 <button
                   type="button"
                   onClick={() => setIsRecordModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#202020] text-[#B8B8B8] cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#1E1E24] text-[#9CA0A8] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#EB3E2E] text-white cursor-pointer"
+                  className="px-5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#D62E1F] text-white cursor-pointer"
                 >
                   Log Punch
                 </button>
@@ -650,15 +650,15 @@ export default function Attendance() {
       {/* ── INVESTIGATE & CORRECT PUNCH MODAL (WITH AUDIT TRAIL) ── */}
       {correctModal.open && correctModal.record && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="bg-[#181818] border border-[#303030] rounded-2xl w-full max-w-md p-6 space-y-4">
+          <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl w-full max-w-md p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold uppercase text-[#F5F5F5]">
+              <h3 className="text-base font-bold uppercase text-[#F5F5F7]">
                 Investigate &amp; Correct Punch
               </h3>
               <button
                 type="button"
                 onClick={() => setCorrectModal({ open: false, record: null })}
-                className="text-[#858585] hover:text-white cursor-pointer"
+                className="text-[#9CA0A8] hover:text-white cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -666,11 +666,11 @@ export default function Attendance() {
 
             <form onSubmit={handleCorrectSubmit} className="space-y-3 text-xs">
               <div>
-                <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Event Direction</label>
+                <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Event Direction</label>
                 <select
                   value={correctForm.eventType}
                   onChange={(e) => setCorrectForm({ ...correctForm, eventType: e.target.value })}
-                  className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5]"
+                  className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]"
                 >
                   <option value="CHECK_IN">CHECK_IN</option>
                   <option value="CHECK_OUT">CHECK_OUT</option>
@@ -679,33 +679,33 @@ export default function Attendance() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Punch Timestamp</label>
+                <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Punch Timestamp</label>
                 <input
                   type="datetime-local"
                   required
                   value={correctForm.checkInTime}
                   onChange={(e) => setCorrectForm({ ...correctForm, checkInTime: e.target.value })}
-                  className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5]"
+                  className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Audit Reason *</label>
+                <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Audit Reason *</label>
                 <input
                   type="text"
                   required
                   value={correctForm.reason}
                   onChange={(e) => setCorrectForm({ ...correctForm, reason: e.target.value })}
                   placeholder="e.g. Fixed terminal direction code"
-                  className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5]"
+                  className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]"
                 />
               </div>
 
               {correctModal.record.correctionHistory?.length > 0 && (
-                <div className="p-3 rounded-xl bg-[#111111] border border-[#252525] space-y-1.5 max-h-32 overflow-y-auto">
-                  <div className="text-[10px] font-bold uppercase text-[#858585]">Previous Corrections</div>
+                <div className="p-3 rounded-xl bg-[#111114] border border-[#1E1E24] space-y-1.5 max-h-32 overflow-y-auto">
+                  <div className="text-[11px] font-bold uppercase text-[#9CA0A8]">Previous Corrections</div>
                   {correctModal.record.correctionHistory.map((h, i) => (
-                    <div key={i} className="text-[11px] text-[#B8B8B8]">
+                    <div key={i} className="text-[11px] text-[#9CA0A8]">
                       {h.previousEventType} → {h.newEventType} ({h.reason})
                     </div>
                   ))}
@@ -716,14 +716,14 @@ export default function Attendance() {
                 <button
                   type="button"
                   onClick={() => setCorrectModal({ open: false, record: null })}
-                  className="px-4 py-2 rounded-xl bg-[#202020] text-[#B8B8B8] text-xs font-bold uppercase cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-[#1E1E24] text-[#9CA0A8] text-xs font-bold uppercase cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={correctBusy}
-                  className="px-4 py-2 rounded-xl bg-[#EB3E2E] text-white text-xs font-bold uppercase cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl bg-[#D62E1F] text-white text-xs font-bold uppercase cursor-pointer disabled:opacity-50"
                 >
                   {correctBusy ? 'Saving...' : 'Save Correction'}
                 </button>

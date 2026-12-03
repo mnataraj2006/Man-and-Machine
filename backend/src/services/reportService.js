@@ -13,6 +13,7 @@ const TrainingAppointment = require('../models/TrainingAppointment');
 const Enquiry = require('../models/Enquiry');
 const Branch = require('../models/Branch');
 const { getTenantFilter, assertBranchBelongsToTenant } = require('../utils/tenantContext');
+const { resolveAuthorizedBranchFilter } = require('../utils/tenantPermissions');
 const {
   IST_TIMEZONE,
   getKolkataParts,
@@ -109,11 +110,19 @@ const toObjectId = (id) => {
 };
 
 const resolveBranchFilter = async (reqUser, requestedBranchId) => {
-  // Enforce branch scope if user is not ADMIN and has a branchId
-  if (reqUser && reqUser.role !== 'ADMIN' && reqUser.branchId) {
-    const scopedId = reqUser.branchId._id || reqUser.branchId;
-    return toObjectId(scopedId);
+  const isTenantWide =
+    reqUser &&
+    ['GYM_OWNER', 'ADMIN', 'GYM_ADMIN'].includes(reqUser.role) &&
+    !reqUser.branchId &&
+    (!Array.isArray(reqUser.authorizedBranchIds) || reqUser.authorizedBranchIds.length === 0) &&
+    reqUser.branchAccessScope !== 'SELECTED_BRANCHES';
+
+  if (reqUser && !isTenantWide) {
+    const branchObjIdReq = toObjectId(requestedBranchId);
+    const filter = resolveAuthorizedBranchFilter(reqUser, branchObjIdReq ? String(branchObjIdReq) : null);
+    return filter.branchId || null;
   }
+
   const branchObjId = toObjectId(requestedBranchId);
   if (branchObjId && getTenantFilter(reqUser).tenantId) {
     await assertBranchBelongsToTenant(branchObjId, reqUser);

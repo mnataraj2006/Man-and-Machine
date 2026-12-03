@@ -20,10 +20,10 @@ const REMINDER_TONE_CLASSES = {
     badge: 'text-amber-400',
   },
   accent: {
-    box: 'bg-[#EB3E2E]/10 border-[#EB3E2E]/30',
-    title: 'text-[#EB3E2E]',
-    itemBorder: 'border-[#EB3E2E]/25',
-    badge: 'text-[#EB3E2E]',
+    box: 'bg-[#D62E1F]/10 border-[#F24B3D]/30',
+    title: 'text-[#F24B3D]',
+    itemBorder: 'border-[#F24B3D]/25',
+    badge: 'text-[#F24B3D]',
   },
   red: {
     box: 'bg-red-500/10 border-red-500/30',
@@ -38,10 +38,10 @@ const REMINDER_TONE_CLASSES = {
     badge: 'text-emerald-400',
   },
   neutral: {
-    box: 'bg-[#111111] border-[#303030]',
-    title: 'text-[#F5F5F5]',
-    itemBorder: 'border-[#303030]',
-    badge: 'text-[#B8B8B8]',
+    box: 'bg-[#111114] border-[#2A2A32]',
+    title: 'text-[#F5F5F7]',
+    itemBorder: 'border-[#2A2A32]',
+    badge: 'text-[#9CA0A8]',
   },
 };
 
@@ -114,15 +114,15 @@ export default function ConfiguredRemindersPanel({
 
   return (
     <div
-      className="lg:col-span-2 bg-[#181818] border border-[#303030] rounded-2xl p-5"
+      className="lg:col-span-2 bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5"
       data-testid="configured-reminders-panel"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <div className="flex items-center gap-2">
           <AlertCircle className="w-4 h-4 text-amber-400" />
           <h3
-            className="text-sm font-bold uppercase tracking-wider text-[#F5F5F5]"
-            style={{ fontFamily: "'Oswald', sans-serif" }}
+            className="text-sm font-bold uppercase tracking-wider text-[#F5F5F7]"
+            style={{ fontFamily: "'Barlow', sans-serif" }}
           >
             Configured Reminders &amp; Action Lists
           </h3>
@@ -131,7 +131,7 @@ export default function ConfiguredRemindersPanel({
           <button
             type="button"
             onClick={() => onNavigate('/admin/settings/value-configuration')}
-            className="inline-flex items-center gap-1 text-[11px] font-mono text-[#B8B8B8] hover:text-[#EB3E2E] cursor-pointer"
+            className="inline-flex items-center gap-1 text-[11px] font-mono text-[#9CA0A8] hover:text-[#F24B3D] cursor-pointer"
           >
             <SlidersHorizontal className="w-3 h-3" />
             <span>Configure Lists</span>
@@ -142,10 +142,10 @@ export default function ConfiguredRemindersPanel({
       {enabledDefinitions.length === 0 ? (
         <div className="py-8 text-center flex flex-col items-center justify-center gap-2">
           <CheckCircle2 className="w-8 h-8 text-green-400/80" />
-          <span className="text-xs font-bold uppercase tracking-wider text-[#F5F5F5]">
+          <span className="text-xs font-bold uppercase tracking-wider text-[#F5F5F7]">
             No Reminder Lists Enabled
           </span>
-          <span className="text-[11px] text-[#B8B8B8]">
+          <span className="text-[11px] text-[#9CA0A8]">
             Enable reminder lists in Settings &rarr; Value Configuration to monitor expirations, balances, birthdays, or leads.
           </span>
         </div>
@@ -174,7 +174,7 @@ export default function ConfiguredRemindersPanel({
                     <span>
                       {items.length} {def.label}
                     </span>
-                    <span className="text-[10px] font-mono opacity-80">
+                    <span className="text-[11px] font-mono opacity-80">
                       ({def.windowField === 'daysAfter' ? `${windowValue}d overdue` : `≤ ${windowValue}d`} • max {limit})
                     </span>
                   </span>
@@ -190,7 +190,7 @@ export default function ConfiguredRemindersPanel({
                 </div>
 
                 {items.length === 0 ? (
-                  <p className="text-[11px] text-[#B8B8B8] pl-1">
+                  <p className="text-[11px] text-[#9CA0A8] pl-1">
                     No matching records in the configured window.
                   </p>
                 ) : (
@@ -200,14 +200,14 @@ export default function ConfiguredRemindersPanel({
                       return (
                         <div
                           key={item._id || idx}
-                          className={`text-xs bg-[#111111] p-2.5 rounded-lg border flex items-center justify-between gap-2 ${tone.itemBorder}`}
+                          className={`text-xs bg-[#111114] p-2.5 rounded-lg border flex items-center justify-between gap-2 ${tone.itemBorder}`}
                         >
                           <div className="min-w-0">
-                            <div className="font-semibold text-[#F5F5F5] truncate">
+                            <div className="font-semibold text-[#F5F5F7] truncate">
                               {row.primary}
                             </div>
                             {row.secondary && (
-                              <div className="text-[10px] text-[#8A8A8A] truncate">
+                              <div className="text-[11px] text-[#8A8A8A] truncate">
                                 {row.secondary}
                               </div>
                             )}

@@ -1,6 +1,6 @@
 export const DEFAULT_SAAS_BRAND = {
-  appName: 'GymOS',
-  subtitle: 'Gym Management Platform',
+  appName: 'Man & Machine',
+  subtitle: 'Gym Management SaaS',
   branchFallback: 'Main Branch',
   primaryColor: '#EB3E2E',
   secondaryColor: '#181818',

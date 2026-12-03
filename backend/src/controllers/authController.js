@@ -149,7 +149,7 @@ const register = async (req, res, next) => {
  */
 const login = async (req, res, next) => {
   try {
-    const { email, password, tenantSlug } = req.body;
+    const { email, password, tenantSlug, mfaCode, recoveryCode } = req.body;
 
     if (!email || !password) {
       return res.status(400).json({
@@ -158,7 +158,7 @@ const login = async (req, res, next) => {
       });
     }
 
-    const result = await authService.loginUser({ email, password, tenantSlug });
+    const result = await authService.loginUser({ email, password, tenantSlug, mfaCode, recoveryCode });
     const tenantId = result.user?.tenantId?._id || result.user?.tenantId || null;
     let entitlements = null;
     if (tenantId) {
@@ -211,10 +211,14 @@ const getMe = async (req, res, next) => {
       entitlements = await getTenantEntitlements(tenantId).catch(() => null);
     }
 
+    const { resolveEffectivePermissions } = require('../utils/tenantPermissions');
+    const effectivePermissions = resolveEffectivePermissions(req.user, req.customRole || null);
+
     return res.status(200).json({
       success: true,
       user: {
         ...details,
+        effectivePermissions,
         ...(entitlements ? { entitlements } : {}),
       },
     });
@@ -486,6 +490,51 @@ const getTenantAsset = async (req, res, next) => {
   }
 };
 
+const enrollMfa = async (req, res, next) => {
+  try {
+    const User = require('../models/User');
+    const { generateBase32Secret, generateRecoveryCodes } = require('../utils/totpMfa');
+    const secret = generateBase32Secret();
+    const { plain, hashes } = generateRecoveryCodes(6);
+    await User.updateOne(
+      { _id: req.user._id },
+      {
+        $set: {
+          'mfa.secretEncrypted': secret,
+          'mfa.recoveryCodeHashes': hashes,
+          'mfa.enabled': false,
+        },
+      }
+    );
+    return res.status(200).json({
+      success: true,
+      secret,
+      recoveryCodes: plain,
+      otpauthUri: `otpauth://totp/ManAndMachine:${encodeURIComponent(req.user.email)}?secret=${secret}&issuer=ManAndMachine`,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const verifyMfaEnrollment = async (req, res, next) => {
+  try {
+    const User = require('../models/User');
+    const { verifyTotpCode } = require('../utils/totpMfa');
+    const { code } = req.body;
+    const u = await User.findById(req.user._id).select('+mfa.secretEncrypted');
+    if (!u?.mfa?.secretEncrypted || !verifyTotpCode(u.mfa.secretEncrypted, code)) {
+      return res.status(400).json({ success: false, message: 'Invalid TOTP verification code.' });
+    }
+    u.mfa.enabled = true;
+    u.mfa.enrolledAt = new Date();
+    await u.save();
+    return res.status(200).json({ success: true, mfaEnabled: true });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   register,
   registerGym,
@@ -499,4 +548,6 @@ module.exports = {
   forgotPassword,
   verifyResetToken,
   resetPassword,
+  enrollMfa,
+  verifyMfaEnrollment,
 };

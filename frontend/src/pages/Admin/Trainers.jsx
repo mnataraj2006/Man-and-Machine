@@ -525,25 +525,25 @@ export default function Trainers() {
     switch (status) {
       case 'ACTIVE':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">
             <CheckCircle2 className="w-3 h-3 shrink-0" /> ACTIVE
           </span>
         );
       case 'PENDING_ACTIVATION':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-400 border border-amber-500/30 whitespace-nowrap">
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-400 border border-amber-500/30 whitespace-nowrap">
             <Clock className="w-3 h-3 shrink-0" /> PENDING
           </span>
         );
       case 'SUSPENDED':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#F03B2E]/15 text-[#FF493B] border border-[#F03B2E]/40 whitespace-nowrap">
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[#F03B2E]/15 text-[#FF493B] border border-[#F03B2E]/40 whitespace-nowrap">
             <PauseCircle className="w-3 h-3 shrink-0" /> SUSPENDED
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#202020] text-[#858585] border border-[#303030] whitespace-nowrap">
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[#1E1E24] text-[#9CA0A8] border border-[#2A2A32] whitespace-nowrap">
             INACTIVE
           </span>
         );
@@ -554,25 +554,25 @@ export default function Trainers() {
     switch (invStatus) {
       case 'ACTIVATED':
         return (
-          <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 whitespace-nowrap">
+          <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 whitespace-nowrap">
             ACTIVATED
           </span>
         );
       case 'EXPIRED':
         return (
-          <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-[#F03B2E]/15 text-[#FF493B] border border-[#F03B2E]/35 whitespace-nowrap">
+          <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold uppercase bg-[#F03B2E]/15 text-[#FF493B] border border-[#F03B2E]/35 whitespace-nowrap">
             EXPIRED
           </span>
         );
       case 'PENDING':
         return (
-          <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-amber-500/10 text-amber-400 border border-amber-500/25 whitespace-nowrap">
+          <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold uppercase bg-amber-500/10 text-amber-400 border border-amber-500/25 whitespace-nowrap">
             INVITE PENDING
           </span>
         );
       default:
         return (
-          <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-[#202020] text-[#858585] border border-[#303030] whitespace-nowrap">
+          <span className="px-2 py-0.5 rounded text-[11px] font-mono uppercase bg-[#1E1E24] text-[#9CA0A8] border border-[#2A2A32] whitespace-nowrap">
             {invStatus || '—'}
           </span>
         );
@@ -590,7 +590,7 @@ export default function Trainers() {
           <h2 className="mm-page-title text-2xl sm:text-3xl">
             TRAINER ROSTER &amp; ONBOARDING
           </h2>
-          <p className="text-xs sm:text-sm text-[#B8B8B8] mt-1">
+          <p className="text-xs sm:text-sm text-[#9CA0A8] mt-1">
             Invite certified coaches via single-use activation links, manage account status, and track rosters.
           </p>
         </div>
@@ -606,14 +606,14 @@ export default function Trainers() {
       </div>
 
       {/* ── TABS (Horizontal scroll-safe on narrow screens) ── */}
-      <div className="flex items-center gap-2 border-b border-[#252525] pb-3 overflow-x-auto no-scrollbar">
+      <div className="flex items-center gap-2 border-b border-[#1E1E24] pb-3 overflow-x-auto no-scrollbar">
         <button
           type="button"
           onClick={() => setActiveTab('ROSTER')}
           className={`min-h-[44px] px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap shrink-0 ${
             activeTab === 'ROSTER'
               ? 'bg-[#F03B2E] text-white shadow-sm'
-              : 'text-[#B8B8B8] hover:text-white bg-[#181818] border border-[#303030]'
+              : 'text-[#9CA0A8] hover:text-white bg-[#16161A] border border-[#2A2A32]'
           }`}
         >
           Coaching Staff ({pagination.total || trainers.length})
@@ -625,7 +625,7 @@ export default function Trainers() {
           className={`min-h-[44px] px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap shrink-0 ${
             activeTab === 'BOOKINGS'
               ? 'bg-[#F03B2E] text-white shadow-sm'
-              : 'text-[#B8B8B8] hover:text-white bg-[#181818] border border-[#303030]'
+              : 'text-[#9CA0A8] hover:text-white bg-[#16161A] border border-[#2A2A32]'
           }`}
         >
           Client Bookings &amp; Payments ({bookings.length})
@@ -655,10 +655,10 @@ export default function Trainers() {
       )}
 
       {/* ── SEARCH & BRANCH FILTERS ── */}
-      <div className="bg-[#181818] border border-[#303030] rounded-xl p-3.5 sm:p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-3.5 sm:p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
         <form onSubmit={handleSearchSubmit} className="flex-1 flex items-center gap-2 min-w-0">
           <div className="relative flex-1 min-w-0">
-            <Search className="w-4 h-4 text-[#858585] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-[#9CA0A8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={search}
@@ -672,7 +672,7 @@ export default function Trainers() {
                 type="button"
                 onClick={handleClearSearch}
                 aria-label="Clear search"
-                className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-md text-[#858585] hover:text-[#F5F5F5] cursor-pointer"
+                className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-md text-[#9CA0A8] hover:text-[#F5F5F7] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -708,7 +708,7 @@ export default function Trainers() {
             <ShieldAlert className="w-5 h-5 shrink-0" />
             <div className="min-w-0">
               <p className="text-xs font-bold uppercase tracking-wider">Trainer Sync Error</p>
-              <p className="text-xs text-[#B8B8B8] break-words">{error}</p>
+              <p className="text-xs text-[#9CA0A8] break-words">{error}</p>
             </div>
           </div>
           <button
@@ -724,11 +724,11 @@ export default function Trainers() {
       {/* ── ROSTER VIEW (DESKTOP TABLE >= 1024px, CARDS < 1024px) ── */}
       {activeTab === 'ROSTER' ? (
         loading ? (
-          <div className="py-12 text-center text-xs text-[#B8B8B8]">Loading coaching staff...</div>
+          <div className="py-12 text-center text-xs text-[#9CA0A8]">Loading coaching staff...</div>
         ) : trainers.length === 0 ? (
-          <div className="bg-[#181818] border border-[#303030] rounded-xl py-12 px-4 text-center space-y-3">
-            <p className="text-sm font-bold text-[#F5F5F5]">No trainers found</p>
-            <p className="text-xs text-[#858585]">
+          <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl py-12 px-4 text-center space-y-3">
+            <p className="text-sm font-bold text-[#F5F5F7]">No trainers found</p>
+            <p className="text-xs text-[#9CA0A8]">
               {appliedSearch || branchFilter !== 'ALL'
                 ? 'Try clearing your search or switching branch filters.'
                 : 'Click Add Trainer to invite a coach.'}
@@ -751,7 +751,7 @@ export default function Trainers() {
         ) : (
           <>
             {/* ── DESKTOP TABLE (>= 1024px, Preserved Design) ── */}
-            <div className="hidden lg:block bg-[#181818] border border-[#303030] rounded-xl overflow-hidden">
+            <div className="hidden lg:block bg-[#16161A] border border-[#2A2A32] rounded-xl overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="mm-table">
                   <thead>
@@ -775,19 +775,19 @@ export default function Trainers() {
                             <div className="flex items-center gap-3">
                               <TrainerAvatar trainer={t} size="sm" rounded="rounded-lg" />
                               <div>
-                                <div className="font-bold text-[#F5F5F5] text-sm">{t.name}</div>
-                                <div className="text-[11px] text-[#858585]">
+                                <div className="font-bold text-[#F5F5F7] text-sm">{t.name}</div>
+                                <div className="text-[11px] text-[#9CA0A8]">
                                   {t.experienceYears} yrs exp • {t.assignedClientCount} clients
                                 </div>
                               </div>
                             </div>
                           </td>
                           <td>
-                            <div className="text-xs text-[#F5F5F5]">{t.email}</div>
-                            <div className="text-[11px] font-mono text-[#858585]">{t.phone}</div>
+                            <div className="text-xs text-[#F5F5F7]">{t.email}</div>
+                            <div className="text-[11px] font-mono text-[#9CA0A8]">{t.phone}</div>
                           </td>
                           <td>
-                            <span className="text-xs font-semibold text-[#F5F5F5]">
+                            <span className="text-xs font-semibold text-[#F5F5F7]">
                               {t.branch?.city || 'HQ'}
                             </span>
                           </td>
@@ -795,14 +795,14 @@ export default function Trainers() {
                             <div className="text-xs font-semibold text-[#F03B2E]">
                               {t.specialization}
                             </div>
-                            <div className="text-[10px] text-[#858585] uppercase">
+                            <div className="text-[11px] text-[#9CA0A8] uppercase">
                               {(t.employmentStatus || 'FULL_TIME').replace('_', ' ')}
                               {t.qualification ? ` • ${t.qualification}` : ''}
                             </div>
                           </td>
                           <td>{renderStatusBadge(t.status)}</td>
                           <td>{renderInvitationBadge(t.invitationStatus)}</td>
-                          <td className="text-xs font-mono text-[#B8B8B8]">
+                          <td className="text-xs font-mono text-[#9CA0A8]">
                             {t.createdAt ? new Date(t.createdAt).toLocaleDateString() : '—'}
                           </td>
                           <td>
@@ -810,7 +810,7 @@ export default function Trainers() {
                               <button
                                 type="button"
                                 onClick={() => handleOpenDetails(t.id)}
-                                className="px-3 py-1.5 rounded-lg bg-[#202020] hover:bg-[#303030] border border-[#303030] text-[#F5F5F5] text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
+                                className="px-3 py-1.5 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[#F5F5F7] text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
                                 title="Open Trainer Dossier"
                                 aria-label={`Dossier for ${t.name}`}
                               >
@@ -834,14 +834,14 @@ export default function Trainers() {
                 return (
                   <article
                     key={t.id}
-                    className="bg-[#181818] border border-[#303030] rounded-xl p-4 flex flex-col justify-between gap-3.5 min-w-0"
+                    className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-4 flex flex-col justify-between gap-3.5 min-w-0"
                   >
                     {/* Card Header: Name + Status + Three-dot Menu */}
                     <div className="flex items-start justify-between gap-2 min-w-0">
                       <div className="flex items-center gap-3 min-w-0 flex-1">
                         <TrainerAvatar trainer={t} size="md" rounded="rounded-lg" />
                         <div className="min-w-0 flex-1 space-y-1">
-                          <h3 className="font-display text-base sm:text-lg font-bold uppercase text-[#F5F5F5] leading-tight truncate">
+                          <h3 className="font-display text-base sm:text-lg font-bold uppercase text-[#F5F5F7] leading-tight truncate">
                             {t.name}
                           </h3>
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -856,14 +856,14 @@ export default function Trainers() {
                         onClick={() => setActionSheetTrainer(t)}
                         aria-label={`Open actions for ${t.name}`}
                         aria-haspopup="dialog"
-                        className="min-w-[44px] min-h-[44px] -mr-1.5 -mt-1 flex items-center justify-center rounded-lg bg-[#202020] hover:bg-[#303030] text-[#F5F5F5] border border-[#303030] hover:border-[#F03B2E] cursor-pointer shrink-0 transition-colors"
+                        className="min-w-[44px] min-h-[44px] -mr-1.5 -mt-1 flex items-center justify-center rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] text-[#F5F5F7] border border-[#2A2A32] hover:border-[#F03B2E] cursor-pointer shrink-0 transition-colors"
                       >
                         <MoreVertical className="w-4 h-4" />
                       </button>
                     </div>
 
                     {/* Primary Specialization & Invitation Row */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#252525]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#1E1E24]">
                       <span className="text-xs font-semibold text-[#F03B2E] truncate max-w-full">
                         {t.specialization}
                       </span>
@@ -871,29 +871,29 @@ export default function Trainers() {
                     </div>
 
                     {/* Structured Hierarchy Details */}
-                    <div className="space-y-2 text-xs text-[#B8B8B8] min-w-0">
+                    <div className="space-y-2 text-xs text-[#9CA0A8] min-w-0">
                       <div className="flex items-start gap-2 min-w-0">
                         <Mail className="w-3.5 h-3.5 text-[#F03B2E] shrink-0 mt-0.5" />
-                        <span className="break-all min-w-0 text-[#F5F5F5]">{t.email}</span>
+                        <span className="break-all min-w-0 text-[#F5F5F7]">{t.email}</span>
                       </div>
                       <div className="flex items-center gap-2 min-w-0">
                         <Phone className="w-3.5 h-3.5 text-[#F03B2E] shrink-0" />
-                        <span className="font-mono text-[#F5F5F5]">{t.phone}</span>
+                        <span className="font-mono text-[#F5F5F7]">{t.phone}</span>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2 pt-2 px-3 py-2.5 rounded-lg bg-[#111111] border border-[#252525] text-[11px]">
+                      <div className="grid grid-cols-2 gap-2 pt-2 px-3 py-2.5 rounded-lg bg-[#111114] border border-[#1E1E24] text-[11px]">
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <MapPin className="w-3 h-3 text-[#858585] shrink-0" />
-                          <span className="truncate text-[#F5F5F5] font-medium">{t.branch?.city || 'HQ'}</span>
+                          <MapPin className="w-3 h-3 text-[#9CA0A8] shrink-0" />
+                          <span className="truncate text-[#F5F5F7] font-medium">{t.branch?.city || 'HQ'}</span>
                         </div>
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <Users className="w-3 h-3 text-[#858585] shrink-0" />
+                          <Users className="w-3 h-3 text-[#9CA0A8] shrink-0" />
                           <span className="truncate">{t.assignedClientCount} clients</span>
                         </div>
-                        <div className="truncate text-[#858585]">
+                        <div className="truncate text-[#9CA0A8]">
                           {t.experienceYears} yrs exp
                         </div>
-                        <div className="flex items-center gap-1 text-[#858585] font-mono truncate">
+                        <div className="flex items-center gap-1 text-[#9CA0A8] font-mono truncate">
                           <Calendar className="w-3 h-3 shrink-0" />
                           <span className="truncate">
                             {t.createdAt ? new Date(t.createdAt).toLocaleDateString() : '—'}
@@ -903,11 +903,11 @@ export default function Trainers() {
                     </div>
 
                     {/* Card Footer: Open Dossier */}
-                    <div className="flex items-center gap-2 pt-2 border-t border-[#252525]">
+                    <div className="flex items-center gap-2 pt-2 border-t border-[#1E1E24]">
                       <button
                         type="button"
                         onClick={() => handleOpenDetails(t.id)}
-                        className="flex-1 min-h-[44px] px-3.5 py-2 rounded-lg bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="flex-1 min-h-[44px] px-3.5 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#F5F5F7] inline-flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <Eye className="w-3.5 h-3.5 text-[#F03B2E]" />
                         <span>Open Dossier</span>
@@ -919,19 +919,19 @@ export default function Trainers() {
             </div>
 
             {/* ── PAGINATION CONTROLS ── */}
-            <div className="bg-[#181818] border border-[#303030] rounded-xl px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#B8B8B8]">
+            <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#9CA0A8]">
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3">
                 <span>
-                  Showing <strong className="text-[#F5F5F5]">{startIndex}–{endIndex}</strong> of{' '}
-                  <strong className="text-[#F5F5F5]">{pagination.total}</strong> trainers
+                  Showing <strong className="text-[#F5F5F7]">{startIndex}–{endIndex}</strong> of{' '}
+                  <strong className="text-[#F5F5F7]">{pagination.total}</strong> trainers
                 </span>
                 <label className="inline-flex items-center gap-2">
-                  <span className="text-[11px] uppercase tracking-wider text-[#858585]">Per page</span>
+                  <span className="text-[11px] uppercase tracking-wider text-[#9CA0A8]">Per page</span>
                   <select
                     aria-label="Trainers per page"
                     value={pageSize}
                     onChange={(e) => handlePageSizeChange(e.target.value)}
-                    className="bg-[#111111] border border-[#303030] rounded-lg px-2.5 py-1.5 min-h-[36px] text-xs text-[#F5F5F5] cursor-pointer"
+                    className="bg-[#111114] border border-[#2A2A32] rounded-lg px-2.5 py-1.5 min-h-[36px] text-xs text-[#F5F5F7] cursor-pointer"
                   >
                     <option value={5}>5</option>
                     <option value={10}>10</option>
@@ -945,13 +945,13 @@ export default function Trainers() {
                   type="button"
                   disabled={pagination.page <= 1 || loading}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] inline-flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#F5F5F7] inline-flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                 >
                   <ChevronLeft className="w-4 h-4" />
                   <span>Previous</span>
                 </button>
 
-                <span className="font-mono text-xs text-[#F5F5F5] px-2 whitespace-nowrap">
+                <span className="font-mono text-xs text-[#F5F5F7] px-2 whitespace-nowrap">
                   Page {pagination.page} / {pagination.totalPages}
                 </span>
 
@@ -959,7 +959,7 @@ export default function Trainers() {
                   type="button"
                   disabled={pagination.page >= pagination.totalPages || loading}
                   onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
-                  className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] inline-flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#F5F5F7] inline-flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                 >
                   <span>Next</span>
                   <ChevronRight className="w-4 h-4" />
@@ -971,21 +971,21 @@ export default function Trainers() {
       ) : (
         /* ── BOOKINGS & PAYMENTS TAB (Desktop table + Mobile cards) ── */
         <div className="space-y-4">
-          <div className="bg-[#181818] border border-[#303030] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-            <span className="font-display text-sm font-bold uppercase tracking-wider text-[#F5F5F5]">
+          <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+            <span className="font-display text-sm font-bold uppercase tracking-wider text-[#F5F5F7]">
               CLIENT-TO-COACH BOOKING LEDGER ({bookings.length})
             </span>
-            <span className="text-[11px] text-[#858585]">Desk payment verification &amp; assignments</span>
+            <span className="text-[11px] text-[#9CA0A8]">Desk payment verification &amp; assignments</span>
           </div>
 
           {bookings.length === 0 ? (
-            <div className="bg-[#181818] border border-[#303030] rounded-xl p-12 text-center text-xs text-[#B8B8B8]">
+            <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-12 text-center text-xs text-[#9CA0A8]">
               No trainer bookings recorded yet.
             </div>
           ) : (
             <>
               {/* Desktop Bookings Table */}
-              <div className="hidden lg:block bg-[#181818] border border-[#303030] rounded-xl overflow-hidden">
+              <div className="hidden lg:block bg-[#16161A] border border-[#2A2A32] rounded-xl overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="mm-table">
                     <thead>
@@ -1007,10 +1007,10 @@ export default function Trainers() {
                           b.bookingStatus === 'PENDING_PAYMENT' || b.paymentStatus === 'PENDING_PAYMENT';
                         return (
                           <tr key={b._id}>
-                            <td className="font-mono font-bold text-[#F5F5F5]">{b.bookingReference}</td>
+                            <td className="font-mono font-bold text-[#F5F5F7]">{b.bookingReference}</td>
                             <td>
-                              <div className="font-bold text-[#F5F5F5]">{b.clientId?.name}</div>
-                              <div className="text-[11px] text-[#858585]">{b.clientId?.email}</div>
+                              <div className="font-bold text-[#F5F5F7]">{b.clientId?.name}</div>
+                              <div className="text-[11px] text-[#9CA0A8]">{b.clientId?.email}</div>
                             </td>
                             <td className="font-semibold text-[#F03B2E]">{b.trainerId?.name}</td>
                             <td className="font-mono text-xs">
@@ -1020,7 +1020,7 @@ export default function Trainers() {
                             <td className="font-mono font-bold text-white">₹{b.amount}</td>
                             <td>
                               <span
-                                className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase ${
+                                className={`px-2 py-0.5 rounded text-[11px] font-bold uppercase ${
                                   b.paymentStatus === 'PAID'
                                     ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
                                     : 'bg-[#F03B2E]/10 text-[#F03B2E] border border-[#F03B2E]/30'
@@ -1031,10 +1031,10 @@ export default function Trainers() {
                             </td>
                             <td>
                               <span
-                                className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase ${
+                                className={`px-2 py-0.5 rounded text-[11px] font-bold uppercase ${
                                   b.bookingStatus === 'CONFIRMED'
                                     ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
-                                    : 'bg-[#202020] text-[#B8B8B8] border border-[#303030]'
+                                    : 'bg-[#1E1E24] text-[#9CA0A8] border border-[#2A2A32]'
                                 }`}
                               >
                                 {b.bookingStatus}
@@ -1046,12 +1046,12 @@ export default function Trainers() {
                                   type="button"
                                   disabled={confirmingId === b._id}
                                   onClick={() => handleConfirmBookingPayment(b._id)}
-                                  className="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 border border-emerald-500/40 text-[10px] font-bold uppercase cursor-pointer"
+                                  className="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 border border-emerald-500/40 text-[11px] font-bold uppercase cursor-pointer"
                                 >
                                   {confirmingId === b._id ? 'Verifying...' : 'Confirm & Assign'}
                                 </button>
                               ) : (
-                                <span className="text-[10px] text-emerald-400 font-bold uppercase">
+                                <span className="text-[11px] text-emerald-400 font-bold uppercase">
                                   Active Coach
                                 </span>
                               )}
@@ -1072,33 +1072,33 @@ export default function Trainers() {
                   return (
                     <div
                       key={b._id}
-                      className="bg-[#181818] border border-[#303030] rounded-xl p-4 space-y-3 min-w-0"
+                      className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-4 space-y-3 min-w-0"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <span className="font-mono text-xs font-bold text-[#F5F5F5] block truncate">
+                          <span className="font-mono text-xs font-bold text-[#F5F5F7] block truncate">
                             {b.bookingReference}
                           </span>
                           <span className="text-xs font-bold text-[#F03B2E] truncate block">
                             Coach: {b.trainerId?.name}
                           </span>
                         </div>
-                        <span className="font-mono font-bold text-sm text-[#F5F5F5] shrink-0">
+                        <span className="font-mono font-bold text-sm text-[#F5F5F7] shrink-0">
                           ₹{b.amount}
                         </span>
                       </div>
 
-                      <div className="text-xs space-y-1 border-t border-[#252525] pt-2.5">
-                        <div className="font-semibold text-[#F5F5F5] truncate">{b.clientId?.name}</div>
-                        <div className="text-[11px] text-[#858585] break-all">{b.clientId?.email}</div>
-                        <div className="text-[11px] font-mono text-[#B8B8B8] pt-1">
+                      <div className="text-xs space-y-1 border-t border-[#1E1E24] pt-2.5">
+                        <div className="font-semibold text-[#F5F5F7] truncate">{b.clientId?.name}</div>
+                        <div className="text-[11px] text-[#9CA0A8] break-all">{b.clientId?.email}</div>
+                        <div className="text-[11px] font-mono text-[#9CA0A8] pt-1">
                           {new Date(b.date).toLocaleDateString()} @ {b.startTime} • {b.serviceTitle}
                         </div>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 pt-1">
                         <span
-                          className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase ${
+                          className={`px-2 py-0.5 rounded text-[11px] font-bold uppercase ${
                             b.paymentStatus === 'PAID'
                               ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
                               : 'bg-[#F03B2E]/10 text-[#F03B2E] border border-[#F03B2E]/30'
@@ -1107,10 +1107,10 @@ export default function Trainers() {
                           Pay: {b.paymentStatus}
                         </span>
                         <span
-                          className={`px-2 py-0.5 rounded text-[9px] font-bold uppercase ${
+                          className={`px-2 py-0.5 rounded text-[11px] font-bold uppercase ${
                             b.bookingStatus === 'CONFIRMED'
                               ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
-                              : 'bg-[#202020] text-[#B8B8B8] border border-[#303030]'
+                              : 'bg-[#1E1E24] text-[#9CA0A8] border border-[#2A2A32]'
                           }`}
                         >
                           {b.bookingStatus}
@@ -1151,12 +1151,12 @@ export default function Trainers() {
           onClick={() => setActionSheetTrainer(null)}
         >
           <div
-            className="bg-[#181818] border-t sm:border border-[#303030] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md max-h-[88dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
+            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md max-h-[88dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Sheet Drag Handle (Mobile) & Header */}
-            <div className="pt-2.5 sm:pt-4 px-5 pb-4 border-b border-[#252525] shrink-0">
-              <div className="w-10 h-1 bg-[#303030] rounded-full mx-auto mb-3 sm:hidden" />
+            <div className="pt-2.5 sm:pt-4 px-5 pb-4 border-b border-[#1E1E24] shrink-0">
+              <div className="w-10 h-1 bg-[#2A2A32] rounded-full mx-auto mb-3 sm:hidden" />
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <span className="font-label text-[#F03B2E] block mb-0.5">TRAINER ACTIONS</span>
@@ -1172,7 +1172,7 @@ export default function Trainers() {
                   type="button"
                   onClick={() => setActionSheetTrainer(null)}
                   aria-label="Close action menu"
-                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#202020] hover:bg-[#303030] text-[#B8B8B8] hover:text-white border border-[#303030] cursor-pointer shrink-0"
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] text-[#9CA0A8] hover:text-white border border-[#2A2A32] cursor-pointer shrink-0"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -1185,7 +1185,7 @@ export default function Trainers() {
                 <button
                   type="button"
                   onClick={() => handleOpenDetails(actionSheetTrainer.id)}
-                  className="min-h-[48px] px-3.5 py-2.5 rounded-xl bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] flex items-center gap-2.5 cursor-pointer"
+                  className="min-h-[48px] px-3.5 py-2.5 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#F5F5F7] flex items-center gap-2.5 cursor-pointer"
                 >
                   <Eye className="w-4 h-4 text-[#F03B2E] shrink-0" />
                   <span className="truncate">View Trainer</span>
@@ -1194,7 +1194,7 @@ export default function Trainers() {
                 <button
                   type="button"
                   onClick={() => handleOpenEdit(actionSheetTrainer)}
-                  className="min-h-[48px] px-3.5 py-2.5 rounded-xl bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] flex items-center gap-2.5 cursor-pointer"
+                  className="min-h-[48px] px-3.5 py-2.5 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#F5F5F7] flex items-center gap-2.5 cursor-pointer"
                 >
                   <Edit className="w-4 h-4 text-[#F03B2E] shrink-0" />
                   <span className="truncate">Edit Trainer</span>
@@ -1214,7 +1214,7 @@ export default function Trainers() {
                     <button
                       type="button"
                       onClick={() => requestAdminResetPassword(actionSheetTrainer)}
-                      className="min-h-[48px] px-3.5 py-2.5 rounded-xl bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] flex items-center gap-2.5 cursor-pointer"
+                      className="min-h-[48px] px-3.5 py-2.5 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#F5F5F7] flex items-center gap-2.5 cursor-pointer"
                     >
                       <KeyRound className="w-4 h-4 text-[#F03B2E] shrink-0" />
                       <span className="truncate">Reset Password</span>
@@ -1233,7 +1233,7 @@ export default function Trainers() {
                         <button
                           type="button"
                           onClick={() => requestStatusChange(actionSheetTrainer, 'INACTIVE')}
-                          className="col-span-2 min-h-[48px] px-3.5 py-2.5 rounded-xl bg-[#202020] hover:bg-[#F03B2E]/20 border border-[#303030] hover:border-[#F03B2E]/40 text-xs font-bold uppercase tracking-wider text-[#B8B8B8] hover:text-[#FF493B] flex items-center justify-center gap-2.5 cursor-pointer"
+                          className="col-span-2 min-h-[48px] px-3.5 py-2.5 rounded-xl bg-[#1E1E24] hover:bg-[#F03B2E]/20 border border-[#2A2A32] hover:border-[#F03B2E]/40 text-xs font-bold uppercase tracking-wider text-[#9CA0A8] hover:text-[#FF493B] flex items-center justify-center gap-2.5 cursor-pointer"
                         >
                           <Power className="w-4 h-4 shrink-0" />
                           <span>Deactivate Account</span>
@@ -1255,7 +1255,7 @@ export default function Trainers() {
                 )}
               </div>
 
-              <div className="pt-2 border-t border-[#252525]">
+              <div className="pt-2 border-t border-[#1E1E24]">
                 <button
                   type="button"
                   onClick={() => requestDeleteTrainer(actionSheetTrainer)}
@@ -1280,7 +1280,7 @@ export default function Trainers() {
           onClick={() => setConfirmDialog(null)}
         >
           <div
-            className="bg-[#181818] border-t sm:border border-[#303030] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md p-5 sm:p-6 space-y-4 shadow-2xl pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
+            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md p-5 sm:p-6 space-y-4 shadow-2xl pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -1292,13 +1292,13 @@ export default function Trainers() {
                 type="button"
                 onClick={() => setConfirmDialog(null)}
                 aria-label="Close confirmation dialog"
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#202020] text-[#B8B8B8] hover:text-white border border-[#303030] cursor-pointer shrink-0"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#1E1E24] text-[#9CA0A8] hover:text-white border border-[#2A2A32] cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <p className="text-xs sm:text-sm text-[#B8B8B8] leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#9CA0A8] leading-relaxed">
               {confirmDialog.description}
             </p>
 
@@ -1338,10 +1338,10 @@ export default function Trainers() {
           onClick={() => setInvitationModal(null)}
         >
           <div
-            className="bg-[#181818] border-t sm:border border-[#303030] rounded-t-2xl sm:rounded-xl w-full sm:max-w-lg max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
+            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-lg max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-4 border-b border-[#252525] flex items-start justify-between gap-3 shrink-0">
+            <div className="px-5 py-4 border-b border-[#1E1E24] flex items-start justify-between gap-3 shrink-0">
               <div className="min-w-0">
                 <span className="font-label text-[#F03B2E] block mb-1">
                   {invitationModal.emailDelivered ? 'EMAIL DELIVERED' : 'MANUAL INVITATION WORKFLOW'}
@@ -1352,15 +1352,15 @@ export default function Trainers() {
                 type="button"
                 onClick={() => setInvitationModal(null)}
                 aria-label="Close modal"
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#202020] text-[#B8B8B8] hover:text-white border border-[#303030] cursor-pointer shrink-0"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#1E1E24] text-[#9CA0A8] hover:text-white border border-[#2A2A32] cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-5 overflow-y-auto overscroll-contain space-y-3 text-xs text-[#B8B8B8]">
+            <div className="p-5 overflow-y-auto overscroll-contain space-y-3 text-xs text-[#9CA0A8]">
               <p className="break-words">
-                Coach: <strong className="text-[#F5F5F5]">{invitationModal.trainerName}</strong> ({invitationModal.email})
+                Coach: <strong className="text-[#F5F5F7]">{invitationModal.trainerName}</strong> ({invitationModal.email})
               </p>
 
               {invitationModal.emailDelivered ? (
@@ -1380,7 +1380,7 @@ export default function Trainers() {
 
                   {invitationModal.manualUrl && (
                     <div className="space-y-1.5">
-                      <label className="block text-[11px] font-bold uppercase tracking-wider text-[#F5F5F5]">
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-[#F5F5F7]">
                         Secure Single-Use {invitationModal.linkType === 'reset' ? 'Reset' : 'Activation'} Link
                       </label>
                       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
@@ -1400,7 +1400,7 @@ export default function Trainers() {
                           <span>{copiedLink ? 'Copied' : 'Copy'}</span>
                         </button>
                       </div>
-                      <p className="text-[11px] text-[#858585]">
+                      <p className="text-[11px] text-[#9CA0A8]">
                         This link is single-use and expires in{' '}
                         {invitationModal.linkType === 'reset' ? '30 minutes' : '24 hours'}. Only its cryptographic hash is stored in MongoDB, so it cannot be retrieved again once closed.
                       </p>
@@ -1410,7 +1410,7 @@ export default function Trainers() {
               )}
             </div>
 
-            <div className="px-5 py-4 border-t border-[#252525] flex justify-end shrink-0">
+            <div className="px-5 py-4 border-t border-[#1E1E24] flex justify-end shrink-0">
               <button
                 type="button"
                 onClick={() => setInvitationModal(null)}
@@ -1433,10 +1433,10 @@ export default function Trainers() {
           onClick={() => setIsAddModalOpen(false)}
         >
           <div
-            className="bg-[#181818] border-t sm:border border-[#303030] rounded-t-2xl sm:rounded-xl w-full sm:max-w-lg max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
+            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-lg max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-4 border-b border-[#252525] flex items-center justify-between shrink-0">
+            <div className="px-5 py-4 border-b border-[#1E1E24] flex items-center justify-between shrink-0">
               <div>
                 <span className="font-label text-[#F03B2E] block">SECURE ONBOARDING</span>
                 <h3 className="mm-page-title text-lg sm:text-xl">INVITE NEW TRAINER</h3>
@@ -1445,7 +1445,7 @@ export default function Trainers() {
                 type="button"
                 onClick={() => setIsAddModalOpen(false)}
                 aria-label="Close modal"
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#202020] text-[#B8B8B8] hover:text-white border border-[#303030] cursor-pointer shrink-0"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#1E1E24] text-[#9CA0A8] hover:text-white border border-[#2A2A32] cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1454,13 +1454,13 @@ export default function Trainers() {
             <form onSubmit={handleAddSubmit} className="flex flex-col flex-1 min-h-0">
               <div className="p-5 overflow-y-auto overscroll-contain space-y-3.5 flex-1">
                 {addError && (
-                  <div className="p-3 rounded-lg bg-[#F03B2E]/10 border border-[#F03B2E] text-xs text-[#F5F5F5]">
+                  <div className="p-3 rounded-lg bg-[#F03B2E]/10 border border-[#F03B2E] text-xs text-[#F5F5F7]">
                     {addError}
                   </div>
                 )}
 
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#B8B8B8] mb-1">
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#9CA0A8] mb-1">
                     Full Name *
                   </label>
                   <input
@@ -1475,7 +1475,7 @@ export default function Trainers() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#B8B8B8] mb-1">
+                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#9CA0A8] mb-1">
                       Email Address *
                     </label>
                     <input
@@ -1488,7 +1488,7 @@ export default function Trainers() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#B8B8B8] mb-1">
+                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#9CA0A8] mb-1">
                       Phone Number *
                     </label>
                     <input
@@ -1500,7 +1500,7 @@ export default function Trainers() {
                       className="mm-input min-h-[44px] text-xs"
                       placeholder="9842100000 or +91 98421 00000"
                     />
-                    <span className="text-[10px] text-[#858585] mt-1 block">
+                    <span className="text-[11px] text-[#9CA0A8] mt-1 block">
                       10 digits starting with 6–9 (optional +91 or 0)
                     </span>
                   </div>
@@ -1508,7 +1508,7 @@ export default function Trainers() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#B8B8B8] mb-1">
+                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#9CA0A8] mb-1">
                       Assigned Branch *
                     </label>
                     <select
@@ -1525,7 +1525,7 @@ export default function Trainers() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#B8B8B8] mb-1">
+                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#9CA0A8] mb-1">
                       Employment Status
                     </label>
                     <select
@@ -1543,7 +1543,7 @@ export default function Trainers() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#B8B8B8] mb-1">
+                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#9CA0A8] mb-1">
                       Specialization *
                     </label>
                     <input
@@ -1556,7 +1556,7 @@ export default function Trainers() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#B8B8B8] mb-1">
+                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#9CA0A8] mb-1">
                       Experience (Years)
                     </label>
                     <input
@@ -1571,7 +1571,7 @@ export default function Trainers() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#B8B8B8] mb-1">
+                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#9CA0A8] mb-1">
                       Qualification (Optional)
                     </label>
                     <input
@@ -1592,12 +1592,12 @@ export default function Trainers() {
                   disabled={submittingAdd}
                 />
 
-                <p className="text-[11px] text-[#858585] bg-[#111111] border border-[#252525] p-3 rounded-lg">
+                <p className="text-[11px] text-[#9CA0A8] bg-[#111114] border border-[#1E1E24] p-3 rounded-lg">
                   Account status starts as <strong>PENDING_ACTIVATION</strong>. The coach sets their own password privately via a single-use 24-hour invitation link.
                 </p>
               </div>
 
-              <div className="px-5 py-4 border-t border-[#252525] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 shrink-0 bg-[#181818]">
+              <div className="px-5 py-4 border-t border-[#1E1E24] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 shrink-0 bg-[#16161A]">
                 <button
                   type="button"
                   onClick={() => setIsAddModalOpen(false)}
@@ -1628,10 +1628,10 @@ export default function Trainers() {
           onClick={() => setSelectedTrainerDetails(null)}
         >
           <div
-            className="bg-[#181818] border-t sm:border border-[#303030] rounded-t-2xl sm:rounded-xl w-full sm:max-w-xl max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
+            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-xl max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-4 border-b border-[#252525] flex items-start justify-between gap-3 shrink-0">
+            <div className="px-5 py-4 border-b border-[#1E1E24] flex items-start justify-between gap-3 shrink-0">
               <div className="flex items-center gap-3.5 min-w-0">
                 <TrainerAvatar
                   trainer={selectedTrainerDetails.trainer}
@@ -1644,7 +1644,7 @@ export default function Trainers() {
                   <h3 className="mm-page-title text-lg sm:text-xl truncate">
                     {selectedTrainerDetails.trainer.name}
                   </h3>
-                  <span className="text-xs text-[#B8B8B8] font-mono block truncate">
+                  <span className="text-xs text-[#9CA0A8] font-mono block truncate">
                     {selectedTrainerDetails.trainer.branch?.city} Branch •{' '}
                     {selectedTrainerDetails.trainer.specialization}
                   </span>
@@ -1654,44 +1654,44 @@ export default function Trainers() {
                 type="button"
                 onClick={() => setSelectedTrainerDetails(null)}
                 aria-label="Close trainer dossier"
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#202020] text-[#B8B8B8] hover:text-white border border-[#303030] cursor-pointer shrink-0"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#1E1E24] text-[#9CA0A8] hover:text-white border border-[#2A2A32] cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="p-5 overflow-y-auto overscroll-contain space-y-5 flex-1">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-[#111111] p-3.5 rounded-lg border border-[#252525]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-[#111114] p-3.5 rounded-lg border border-[#1E1E24]">
                 <div>
-                  <span className="text-[10px] font-mono text-[#858585] block">STATUS</span>
+                  <span className="text-[11px] font-mono text-[#9CA0A8] block">STATUS</span>
                   <div className="mt-1">{renderStatusBadge(selectedTrainerDetails.trainer.status)}</div>
                 </div>
                 <div>
-                  <span className="text-[10px] font-mono text-[#858585] block">INVITATION</span>
+                  <span className="text-[11px] font-mono text-[#9CA0A8] block">INVITATION</span>
                   <div className="mt-1">{renderInvitationBadge(selectedTrainerDetails.trainer.invitationStatus)}</div>
                 </div>
                 <div className="min-w-0">
-                  <span className="text-[10px] font-mono text-[#858585] block">EMAIL</span>
-                  <span className="text-[#F5F5F5] break-all">{selectedTrainerDetails.trainer.email}</span>
+                  <span className="text-[11px] font-mono text-[#9CA0A8] block">EMAIL</span>
+                  <span className="text-[#F5F5F7] break-all">{selectedTrainerDetails.trainer.email}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-mono text-[#858585] block">PHONE</span>
-                  <span className="font-mono text-[#F5F5F5]">{selectedTrainerDetails.trainer.phone}</span>
+                  <span className="text-[11px] font-mono text-[#9CA0A8] block">PHONE</span>
+                  <span className="font-mono text-[#F5F5F7]">{selectedTrainerDetails.trainer.phone}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-mono text-[#858585] block">EXPERIENCE &amp; TYPE</span>
-                  <span className="text-[#F5F5F5]">
+                  <span className="text-[11px] font-mono text-[#9CA0A8] block">EXPERIENCE &amp; TYPE</span>
+                  <span className="text-[#F5F5F7]">
                     {selectedTrainerDetails.trainer.experienceYears ?? 0} yrs •{' '}
                     {selectedTrainerDetails.trainer.employmentStatus || 'FULL_TIME'}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-mono text-[#858585] block">QUALIFICATION</span>
-                  <span className="text-[#F5F5F5]">{selectedTrainerDetails.trainer.qualification || '—'}</span>
+                  <span className="text-[11px] font-mono text-[#9CA0A8] block">QUALIFICATION</span>
+                  <span className="text-[#F5F5F7]">{selectedTrainerDetails.trainer.qualification || '—'}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-mono text-[#858585] block">BIOMETRIC STATUS</span>
-                  <span className="font-mono text-[#F5F5F5]">
+                  <span className="text-[11px] font-mono text-[#9CA0A8] block">BIOMETRIC STATUS</span>
+                  <span className="font-mono text-[#F5F5F7]">
                     {selectedTrainerDetails.trainer.biometricEnrollmentStatus || 'NOT_LINKED'}
                     {selectedTrainerDetails.trainer.biometricUserId
                       ? ` (PIN: ${selectedTrainerDetails.trainer.biometricUserId})`
@@ -1699,8 +1699,8 @@ export default function Trainers() {
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-mono text-[#858585] block">JOINED ON</span>
-                  <span className="font-mono text-[#F5F5F5]">
+                  <span className="text-[11px] font-mono text-[#9CA0A8] block">JOINED ON</span>
+                  <span className="font-mono text-[#F5F5F7]">
                     {selectedTrainerDetails.trainer.createdAt
                       ? new Date(selectedTrainerDetails.trainer.createdAt).toLocaleDateString('en-IN', {
                           timeZone: 'Asia/Kolkata',
@@ -1711,8 +1711,8 @@ export default function Trainers() {
               </div>
 
               {selectedTrainerDetails.trainer.bio && (
-                <div className="p-3 rounded-lg bg-[#111111] border border-[#252525] text-xs text-[#B8B8B8]">
-                  <span className="text-[10px] font-mono text-[#858585] block mb-1">BIO / NOTES</span>
+                <div className="p-3 rounded-lg bg-[#111114] border border-[#1E1E24] text-xs text-[#9CA0A8]">
+                  <span className="text-[11px] font-mono text-[#9CA0A8] block mb-1">BIO / NOTES</span>
                   {selectedTrainerDetails.trainer.bio}
                 </div>
               )}
@@ -1730,30 +1730,30 @@ export default function Trainers() {
                   <span className="font-label text-[#F03B2E]">
                     ATTENDANCE &amp; CHECK-IN LOGS ({selectedTrainerDetails.attendanceSummary?.totalPunches || 0})
                   </span>
-                  <span className="text-[10px] font-mono text-[#858585]">
+                  <span className="text-[11px] font-mono text-[#9CA0A8]">
                     This Month: {selectedTrainerDetails.attendanceSummary?.thisMonthPunches || 0}
                     {selectedTrainerDetails.attendanceSummary?.lastCheckIn
                       ? ` • Last: ${new Date(selectedTrainerDetails.attendanceSummary.lastCheckIn).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}`
                       : ''}
                   </span>
                 </div>
-                <div className="bg-[#111111] border border-[#303030] rounded-lg divide-y divide-[#252525] max-h-44 overflow-y-auto">
+                <div className="bg-[#111114] border border-[#2A2A32] rounded-lg divide-y divide-[#1E1E24] max-h-44 overflow-y-auto">
                   {selectedTrainerDetails.recentAttendance?.length > 0 ? (
                     selectedTrainerDetails.recentAttendance.map((att) => (
                       <div key={att._id} className="p-2.5 flex items-center justify-between gap-2 text-xs">
                         <div className="min-w-0">
-                          <span className="font-mono text-[#F5F5F5] block">
+                          <span className="font-mono text-[#F5F5F7] block">
                             {new Date(att.checkInTime || att.date).toLocaleString('en-IN', {
                               timeZone: 'Asia/Kolkata',
                             })}
                           </span>
-                          <span className="text-[10px] text-[#858585] font-mono">
+                          <span className="text-[11px] text-[#9CA0A8] font-mono">
                             {att.deviceId?.deviceName || att.source || 'MANUAL'} •{' '}
                             {att.verificationMethod || 'BIOMETRIC'}
                           </span>
                         </div>
                         <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold shrink-0 ${
+                          className={`px-2 py-0.5 rounded text-[11px] font-mono font-bold shrink-0 ${
                             att.attendanceStatus === 'SUCCESS'
                               ? 'bg-emerald-500/10 text-emerald-400'
                               : 'bg-amber-500/10 text-amber-400'
@@ -1764,7 +1764,7 @@ export default function Trainers() {
                       </div>
                     ))
                   ) : (
-                    <div className="p-3 text-center text-xs text-[#858585]">
+                    <div className="p-3 text-center text-xs text-[#9CA0A8]">
                       No attendance check-ins recorded for this coach yet.
                     </div>
                   )}
@@ -1773,22 +1773,22 @@ export default function Trainers() {
 
               {/* Biometric Activity Logs */}
               <div>
-                <span className="font-label text-[#B8B8B8] block mb-2">
+                <span className="font-label text-[#9CA0A8] block mb-2">
                   BIOMETRIC ACTIVITY LOGS ({selectedTrainerDetails.biometricLogs?.length || 0})
                 </span>
-                <div className="bg-[#111111] border border-[#303030] rounded-lg divide-y divide-[#252525] max-h-40 overflow-y-auto">
+                <div className="bg-[#111114] border border-[#2A2A32] rounded-lg divide-y divide-[#1E1E24] max-h-40 overflow-y-auto">
                   {selectedTrainerDetails.biometricLogs?.length > 0 ? (
                     selectedTrainerDetails.biometricLogs.map((log, idx) => (
                       <div key={idx} className="p-2.5 flex items-start justify-between gap-2 text-[11px]">
                         <div className="min-w-0">
-                          <span className="font-mono font-bold text-[#F5F5F5] block">{log.action}</span>
-                          {log.note && <span className="text-[#B8B8B8] block">{log.note}</span>}
-                          <span className="text-[10px] text-[#858585]">
+                          <span className="font-mono font-bold text-[#F5F5F7] block">{log.action}</span>
+                          {log.note && <span className="text-[#9CA0A8] block">{log.note}</span>}
+                          <span className="text-[11px] text-[#9CA0A8]">
                             {log.fromStatus ? `${log.fromStatus} → ` : ''}
                             {log.toStatus || ''} • {log.actorName || 'System'}
                           </span>
                         </div>
-                        <span className="text-[10px] font-mono text-[#858585] shrink-0">
+                        <span className="text-[11px] font-mono text-[#9CA0A8] shrink-0">
                           {log.timestamp
                             ? new Date(log.timestamp).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
                             : '—'}
@@ -1796,7 +1796,7 @@ export default function Trainers() {
                       </div>
                     ))
                   ) : (
-                    <div className="p-3 text-center text-xs text-[#858585]">
+                    <div className="p-3 text-center text-xs text-[#9CA0A8]">
                       No biometric enrollment or sync events recorded yet.
                     </div>
                   )}
@@ -1807,23 +1807,23 @@ export default function Trainers() {
                 <span className="font-label text-[#F03B2E] block mb-2">
                   ASSIGNED ATHLETES ({selectedTrainerDetails.assignedClients?.length || 0})
                 </span>
-                <div className="bg-[#111111] border border-[#303030] rounded-lg divide-y divide-[#252525] max-h-48 overflow-y-auto">
+                <div className="bg-[#111114] border border-[#2A2A32] rounded-lg divide-y divide-[#1E1E24] max-h-48 overflow-y-auto">
                   {selectedTrainerDetails.assignedClients?.length > 0 ? (
                     selectedTrainerDetails.assignedClients.map((client) => (
                       <div key={client._id} className="p-3 flex items-center justify-between gap-2 text-xs">
                         <div className="min-w-0">
-                          <span className="font-bold text-[#F5F5F5] block truncate">{client.name}</span>
-                          <span className="text-[10px] text-[#858585] font-mono break-all block">
+                          <span className="font-bold text-[#F5F5F7] block truncate">{client.name}</span>
+                          <span className="text-[11px] text-[#9CA0A8] font-mono break-all block">
                             {client.phone} • {client.email}
                           </span>
                         </div>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-400 shrink-0">
+                        <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-500/10 text-emerald-400 shrink-0">
                           {client.status}
                         </span>
                       </div>
                     ))
                   ) : (
-                    <div className="p-4 text-center text-xs text-[#B8B8B8]">
+                    <div className="p-4 text-center text-xs text-[#9CA0A8]">
                       No clients currently assigned to this coach.
                     </div>
                   )}
@@ -1831,7 +1831,7 @@ export default function Trainers() {
               </div>
 
               <div>
-                <span className="font-label text-[#B8B8B8] block mb-2">
+                <span className="font-label text-[#9CA0A8] block mb-2">
                   ACTIVE WORKOUT PLANS ({selectedTrainerDetails.workoutPlans?.length || 0})
                 </span>
                 <div className="space-y-2 max-h-40 overflow-y-auto">
@@ -1839,27 +1839,27 @@ export default function Trainers() {
                     selectedTrainerDetails.workoutPlans.map((wp) => (
                       <div
                         key={wp._id}
-                        className="p-2.5 rounded-lg bg-[#111111] border border-[#252525] flex justify-between items-center gap-2 text-xs"
+                        className="p-2.5 rounded-lg bg-[#111114] border border-[#1E1E24] flex justify-between items-center gap-2 text-xs"
                       >
-                        <span className="font-semibold text-[#F5F5F5] truncate">{wp.title}</span>
-                        <span className="text-[10px] font-mono text-[#F03B2E] shrink-0">
+                        <span className="font-semibold text-[#F5F5F7] truncate">{wp.title}</span>
+                        <span className="text-[11px] font-mono text-[#F03B2E] shrink-0">
                           For: {wp.assignedTo?.name || 'Template'}
                         </span>
                       </div>
                     ))
                   ) : (
-                    <p className="text-xs text-[#858585] italic">No workout plans assigned yet.</p>
+                    <p className="text-xs text-[#9CA0A8] italic">No workout plans assigned yet.</p>
                   )}
                 </div>
               </div>
             </div>
 
-            <div className="px-5 py-3.5 border-t border-[#252525] flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <div className="px-5 py-3.5 border-t border-[#1E1E24] flex flex-wrap items-center justify-between gap-2 shrink-0">
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => handleOpenEdit(selectedTrainerDetails.trainer)}
-                  className="px-3 py-2 rounded-lg bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-3 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#F5F5F7] inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Edit className="w-3.5 h-3.5" />
                   <span>Edit</span>
@@ -1881,7 +1881,7 @@ export default function Trainers() {
                       type="button"
                       disabled={actionBusyId === selectedTrainerDetails.trainer.id}
                       onClick={() => requestAdminResetPassword(selectedTrainerDetails.trainer)}
-                      className="px-3 py-2 rounded-lg bg-[#202020] hover:bg-[#F03B2E]/20 border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#D4D4D4] hover:text-[#F03B2E] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      className="px-3 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#F03B2E]/20 border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#D4D4D4] hover:text-[#F03B2E] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <KeyRound className="w-3.5 h-3.5" />
                       <span>Reset Password</span>
@@ -1893,7 +1893,7 @@ export default function Trainers() {
                           type="button"
                           disabled={actionBusyId === selectedTrainerDetails.trainer.id}
                           onClick={() => requestStatusChange(selectedTrainerDetails.trainer, 'SUSPENDED')}
-                          className="px-3 py-2 rounded-lg bg-[#202020] hover:bg-amber-500/20 border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#D4D4D4] hover:text-amber-400 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          className="px-3 py-2 rounded-lg bg-[#1E1E24] hover:bg-amber-500/20 border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#D4D4D4] hover:text-amber-400 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                         >
                           <PauseCircle className="w-3.5 h-3.5" />
                           <span>Suspend</span>
@@ -1902,7 +1902,7 @@ export default function Trainers() {
                           type="button"
                           disabled={actionBusyId === selectedTrainerDetails.trainer.id}
                           onClick={() => requestStatusChange(selectedTrainerDetails.trainer, 'INACTIVE')}
-                          className="px-3 py-2 rounded-lg bg-[#202020] hover:bg-[#F03B2E]/20 border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#D4D4D4] hover:text-[#FF493B] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          className="px-3 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#F03B2E]/20 border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#D4D4D4] hover:text-[#FF493B] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                         >
                           <Power className="w-3.5 h-3.5" />
                           <span>Deactivate</span>
@@ -1926,7 +1926,7 @@ export default function Trainers() {
                   type="button"
                   disabled={actionBusyId === selectedTrainerDetails.trainer.id}
                   onClick={() => requestDeleteTrainer(selectedTrainerDetails.trainer)}
-                  className="px-3 py-2 rounded-lg bg-[#202020] hover:bg-[#F03B2E]/25 border border-[#303030] hover:border-[#F03B2E]/40 text-xs font-bold uppercase tracking-wider text-[#D4D4D4] hover:text-[#FF493B] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="px-3 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#F03B2E]/25 border border-[#2A2A32] hover:border-[#F03B2E]/40 text-xs font-bold uppercase tracking-wider text-[#D4D4D4] hover:text-[#FF493B] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>Delete</span>
@@ -1955,10 +1955,10 @@ export default function Trainers() {
           onClick={() => setEditingTrainer(null)}
         >
           <div
-            className="bg-[#181818] border-t sm:border border-[#303030] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
+            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-4 border-b border-[#252525] flex items-center justify-between shrink-0">
+            <div className="px-5 py-4 border-b border-[#1E1E24] flex items-center justify-between shrink-0">
               <div>
                 <span className="font-label text-[#F03B2E] block">UPDATE RECORD</span>
                 <h3 className="mm-page-title text-lg sm:text-xl">EDIT TRAINER PROFILE</h3>
@@ -1967,7 +1967,7 @@ export default function Trainers() {
                 type="button"
                 onClick={() => setEditingTrainer(null)}
                 aria-label="Close edit modal"
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#202020] text-[#B8B8B8] hover:text-white border border-[#303030] cursor-pointer shrink-0"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#1E1E24] text-[#9CA0A8] hover:text-white border border-[#2A2A32] cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1976,13 +1976,13 @@ export default function Trainers() {
             <form onSubmit={handleEditSubmit} className="flex flex-col flex-1 min-h-0">
               <div className="p-5 overflow-y-auto overscroll-contain space-y-3 flex-1">
                 {editError && (
-                  <div className="p-3 rounded-lg bg-[#F03B2E]/10 border border-[#F03B2E] text-xs text-[#F5F5F5]">
+                  <div className="p-3 rounded-lg bg-[#F03B2E]/10 border border-[#F03B2E] text-xs text-[#F5F5F7]">
                     {editError}
                   </div>
                 )}
 
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase text-[#B8B8B8] mb-1">
+                  <label className="block text-[11px] font-semibold uppercase text-[#9CA0A8] mb-1">
                     Coach Name
                   </label>
                   <input
@@ -1996,7 +1996,7 @@ export default function Trainers() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-semibold uppercase text-[#B8B8B8] mb-1">
+                    <label className="block text-[11px] font-semibold uppercase text-[#9CA0A8] mb-1">
                       Phone
                     </label>
                     <input
@@ -2009,7 +2009,7 @@ export default function Trainers() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold uppercase text-[#B8B8B8] mb-1">
+                    <label className="block text-[11px] font-semibold uppercase text-[#9CA0A8] mb-1">
                       Branch
                     </label>
                     <select
@@ -2028,7 +2028,7 @@ export default function Trainers() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-semibold uppercase text-[#B8B8B8] mb-1">
+                    <label className="block text-[11px] font-semibold uppercase text-[#9CA0A8] mb-1">
                       Specialization
                     </label>
                     <input
@@ -2039,7 +2039,7 @@ export default function Trainers() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold uppercase text-[#B8B8B8] mb-1">
+                    <label className="block text-[11px] font-semibold uppercase text-[#9CA0A8] mb-1">
                       Experience (Yrs)
                     </label>
                     <input
@@ -2054,7 +2054,7 @@ export default function Trainers() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-semibold uppercase text-[#B8B8B8] mb-1">
+                    <label className="block text-[11px] font-semibold uppercase text-[#9CA0A8] mb-1">
                       Qualification
                     </label>
                     <input
@@ -2065,7 +2065,7 @@ export default function Trainers() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold uppercase text-[#B8B8B8] mb-1">
+                    <label className="block text-[11px] font-semibold uppercase text-[#9CA0A8] mb-1">
                       Employment
                     </label>
                     <select
@@ -2101,7 +2101,7 @@ export default function Trainers() {
                 />
               </div>
 
-              <div className="px-5 py-4 border-t border-[#252525] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 shrink-0 bg-[#181818]">
+              <div className="px-5 py-4 border-t border-[#1E1E24] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 shrink-0 bg-[#16161A]">
                 <button
                   type="button"
                   onClick={() => setEditingTrainer(null)}

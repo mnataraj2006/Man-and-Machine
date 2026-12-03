@@ -16,6 +16,7 @@ const { startSmsScheduler } = require('./services/smsSchedulerService');
 const { startBiometricRetryScheduler } = require('./services/biometricDeviceSyncService');
 const { startMembershipExpiryScheduler } = require('./services/membershipEligibilityService');
 const { startSaasRenewalScheduler } = require('./services/saasRenewalSchedulerService');
+const { startOutboxWorker, stopOutboxWorker } = require('./services/outboxService');
 const authRoutes = require('./routes/authRoutes');
 const branchRoutes = require('./routes/branchRoutes');
 const clientRoutes = require('./routes/clientRoutes');
@@ -418,6 +419,7 @@ app.use((err, req, res, next) => {
   res.status(statusCode).json({
     success: false,
     message,
+    ...(typeof err.code === 'string' ? { code: err.code } : {}),
     ...(process.env.NODE_ENV === 'development' ? { stack: err.stack } : {}),
   });
 });
@@ -449,10 +451,12 @@ const startServer = async () => {
       startBiometricRetryScheduler();
       startMembershipExpiryScheduler();
       startSaasRenewalScheduler();
+      startOutboxWorker();
     });
 
     const shutdown = (signal) => {
       console.log(`Received ${signal}. Starting graceful shutdown...`);
+      stopOutboxWorker();
       httpServer.close(async () => {
         try {
           const mongoose = require('mongoose');

@@ -4915,19 +4915,61 @@ const recordInvoicePayment = async (req, res, next) => {
     }
 
     const Invoice = require('../models/Invoice');
+    const { executeIdempotentOperation } = require('../utils/idempotency');
+    const { logFinancialAudit } = require('../utils/financialAudit');
+    const { enqueueOutboxEvent } = require('../services/outboxService');
+    const tenantId = requireTenantId(req);
+    const idempotencyKey = req.headers['idempotency-key'] || req.body?.idempotencyKey || '';
+
     const invoice = await Invoice.findOne({ _id: id, ...getTenantFilter(req) });
     if (!invoice) {
       return res.status(404).json({ success: false, message: 'Invoice not found.' });
     }
 
-    const { invoice: updatedInvoice, payment } = await financeService.recordPaymentOnInvoice(id, {
-      amount: Number(amount),
-      paymentMethod,
-      paymentDate: paymentDate ? new Date(paymentDate) : new Date(),
-      referenceNumber,
-      notes,
-      createdBy: req.user ? req.user._id : null,
+    const { replayed, result } = await executeIdempotentOperation({
+      tenantId,
+      operationType: 'RECORD_INVOICE_PAYMENT',
+      idempotencyKey,
+      actorUserId: req.user?._id || null,
+      payload: { invoiceId: String(id), amount: Number(amount), paymentMethod },
+      handler: async () => {
+        const { invoice: updatedInvoice, payment } = await financeService.recordPaymentOnInvoice(id, {
+          amount: Number(amount),
+          paymentMethod,
+          paymentDate: paymentDate ? new Date(paymentDate) : new Date(),
+          referenceNumber,
+          notes,
+          createdBy: req.user ? req.user._id : null,
+        });
+
+        await logFinancialAudit({
+          actorUserId: req.user?._id || null,
+          tenantId,
+          branchId: updatedInvoice.branchId,
+          action: 'RECORD_INVOICE_PAYMENT',
+          targetModel: 'Payment',
+          targetId: payment?._id,
+          newStatus: payment?.status,
+          newAmount: Number(amount),
+          reason: `Payment recorded on invoice ${updatedInvoice.invoiceNumber}`,
+        });
+
+        if (payment?._id) {
+          await enqueueOutboxEvent({
+            tenantId,
+            eventType: 'PAYMENT_CONFIRMED',
+            entityType: 'Payment',
+            entityId: payment._id,
+            idempotencyKey: `pay:${payment._id}`,
+            payload: { invoiceId: String(updatedInvoice._id), amount: Number(amount) },
+          }).catch(() => {});
+        }
+
+        return { updatedInvoice, payment };
+      },
     });
+
+    const { updatedInvoice, payment } = result;
 
     // If invoice is now fully paid and linked to a membership, activate it
     if (updatedInvoice.status === 'PAID' && updatedInvoice.membershipId) {

@@ -1,0 +1,28 @@
+{
+  "generatedAt": "2026-12-03T18:09:09.325Z",
+  "baseCommit": "085f9b70e457563f92605e3eb6c350d66b77640b",
+  "arithmeticStandard": "Integer paise via backend/src/utils/money.js",
+  "transactionSafety": {
+    "strictTransactionHelper": "backend/src/utils/membershipSync.js#runStrictTransaction",
+    "optionalHelperFailClosedInProd": "backend/src/utils/membershipSync.js#runWithOptionalTransaction (returns 503 TRANSACTIONS_UNAVAILABLE when NODE_ENV=production and transactions unavailable)"
+  },
+  "idempotencyAndOutbox": {
+    "idempotencyHelper": "backend/src/utils/idempotency.js#executeIdempotentOperation",
+    "idempotencyModel": "backend/src/models/IdempotencyRecord.js",
+    "outboxModel": "backend/src/models/OutboxEvent.js",
+    "outboxWorker": "backend/src/services/outboxService.js#startOutboxWorker (started in server.js listen, stopped on shutdown)",
+    "invoicePaymentRecording": "backend/src/controllers/adminController.js#recordInvoicePayment uses executeIdempotentOperation, logFinancialAudit, enqueueOutboxEvent(PAYMENT_CONFIRMED)"
+  },
+  "auditAndReconciliation": {
+    "auditLogger": "backend/src/utils/financialAudit.js#logFinancialAudit (persists to PlatformAuditLog)",
+    "refundTrackingModel": "backend/src/models/RefundRecord.js",
+    "reconciliationScript": "backend/src/scripts/financialReconciliation.js",
+    "saasBillingIsolation": "SaasPayment / SaasInvoice / SaasSubscription isolated from gym-member Payment & Invoice collections"
+  },
+  "verifiedBySuites": [
+    "backend/test-phase-3-financial-integrity-e2e.js",
+    "backend/test-phase-3-1-completion-e2e.js",
+    "backend/test-phase-6-saas-billing-e2e.js",
+    "backend/test-phase-10-commercial-acceptance-e2e.js"
+  ]
+}

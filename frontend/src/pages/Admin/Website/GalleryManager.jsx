@@ -299,16 +299,16 @@ export default function GalleryManager() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <span className="text-[10px] font-mono text-[#EB3E2E] uppercase tracking-wider font-bold">
+          <span className="text-[11px] font-mono text-[#F24B3D] uppercase tracking-wider font-bold">
             WEBSITE / GYM GALLERY
           </span>
           <h1
             className="text-2xl sm:text-3xl font-black uppercase text-white tracking-tight"
-            style={{ fontFamily: "'Oswald', sans-serif" }}
+            style={{ fontFamily: "'Barlow', sans-serif" }}
           >
             GYM GALLERY MANAGER.
           </h1>
-          <p className="text-xs text-[#B8B8B8]">
+          <p className="text-xs text-[#9CA0A8]">
             Add, reorder, feature, or hide gym photos and videos displayed on the public website.
           </p>
         </div>
@@ -328,7 +328,7 @@ export default function GalleryManager() {
           <button
             type="button"
             onClick={openAddModal}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#EB3E2E] hover:bg-[#FF493B] text-white text-xs font-bold uppercase tracking-wider shadow-[0_0_15px_rgba(235,62,46,0.25)]"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#D62E1F] hover:bg-[#FF493B] text-white text-xs font-bold uppercase tracking-wider shadow-[0_0_15px_rgba(235,62,46,0.25)]"
           >
             <Plus className="w-4 h-4" />
             Add Media
@@ -355,7 +355,7 @@ export default function GalleryManager() {
       )}
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3 bg-[#111111] p-4 rounded-2xl border border-[#252525]">
+      <div className="flex flex-wrap items-center gap-3 bg-[#111114] p-4 rounded-2xl border border-[#1E1E24]">
         <select
           value={filterCategory}
           onChange={(e) => setFilterCategory(e.target.value)}
@@ -398,11 +398,11 @@ export default function GalleryManager() {
       )}
 
       {/* Table */}
-      <div className="rounded-2xl bg-[#111111] border border-[#252525] overflow-hidden">
+      <div className="rounded-2xl bg-[#111114] border border-[#1E1E24] overflow-hidden">
         {loading ? (
-          <div className="p-8 text-center text-xs text-[#858585]">Loading gallery items...</div>
+          <div className="p-8 text-center text-xs text-[#9CA0A8]">Loading gallery items...</div>
         ) : items.length === 0 ? (
-          <div className="p-10 text-center flex flex-col items-center gap-2 text-xs text-[#858585]">
+          <div className="p-10 text-center flex flex-col items-center gap-2 text-xs text-[#9CA0A8]">
             <ImageIcon className="w-8 h-8 text-[#444]" />
             <span>No gallery media items found. Click "+ Add Media" to get started.</span>
           </div>
@@ -410,7 +410,7 @@ export default function GalleryManager() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#252525] text-[10px] font-mono uppercase text-[#858585] bg-[#161616]">
+                <tr className="border-b border-[#1E1E24] text-[11px] font-mono uppercase text-[#9CA0A8] bg-[#161616]">
                   <th className="py-3.5 px-4">Preview</th>
                   <th className="py-3.5 px-4">Title</th>
                   <th className="py-3.5 px-4">Type</th>
@@ -420,7 +420,7 @@ export default function GalleryManager() {
                   <th className="py-3.5 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#202020] text-xs">
+              <tbody className="divide-y divide-[#1E1E24] text-xs">
                 {items.map((item, idx) => {
                   const thumb = resolveMediaUrl(item.type === 'VIDEO' ? item.thumbnailUrl : item.mediaUrl);
                   return (
@@ -429,12 +429,12 @@ export default function GalleryManager() {
                         <button
                           type="button"
                           onClick={() => setPreviewItem(item)}
-                          className="relative w-16 h-11 rounded-lg overflow-hidden bg-[#181818] border border-[#303030] flex items-center justify-center group"
+                          className="relative w-16 h-11 rounded-lg overflow-hidden bg-[#16161A] border border-[#2A2A32] flex items-center justify-center group"
                         >
                           {thumb ? (
                             <img src={thumb} alt={item.title} className="w-full h-full object-cover" loading="lazy" />
                           ) : (
-                            <Film className="w-5 h-5 text-[#EB3E2E]" />
+                            <Film className="w-5 h-5 text-[#F24B3D]" />
                           )}
                           {item.type === 'VIDEO' && (
                             <span className="absolute inset-0 bg-black/40 flex items-center justify-center">
@@ -446,12 +446,12 @@ export default function GalleryManager() {
                       <td className="py-3 px-4">
                         <div className="font-bold text-white">{item.title}</div>
                         {item.description && (
-                          <div className="text-[11px] text-[#858585] max-w-xs truncate">{item.description}</div>
+                          <div className="text-[11px] text-[#9CA0A8] max-w-xs truncate">{item.description}</div>
                         )}
                       </td>
-                      <td className="py-3 px-4 font-mono text-[11px] text-[#B8B8B8]">{item.type}</td>
+                      <td className="py-3 px-4 font-mono text-[11px] text-[#9CA0A8]">{item.type}</td>
                       <td className="py-3 px-4">
-                        <span className="px-2 py-0.5 rounded bg-[#202020] border border-[#303030] font-mono text-[10px] text-[#F5F5F5]">
+                        <span className="px-2 py-0.5 rounded bg-[#1E1E24] border border-[#2A2A32] font-mono text-[11px] text-[#F5F5F7]">
                           {item.category}
                         </span>
                       </td>
@@ -460,10 +460,10 @@ export default function GalleryManager() {
                           <button
                             type="button"
                             onClick={() => handleToggle(item, 'active')}
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase ${
                               item.active
                                 ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                                : 'bg-[#202020] text-[#858585] border border-[#303030]'
+                                : 'bg-[#1E1E24] text-[#9CA0A8] border border-[#2A2A32]'
                             }`}
                           >
                             {item.active ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
@@ -476,7 +476,7 @@ export default function GalleryManager() {
                             className={`p-1.5 rounded-lg border ${
                               item.featured
                                 ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
-                                : 'bg-[#181818] border-[#303030] text-[#666] hover:text-white'
+                                : 'bg-[#16161A] border-[#2A2A32] text-[#666] hover:text-white'
                             }`}
                           >
                             <Star className={`w-3.5 h-3.5 ${item.featured ? 'fill-current' : ''}`} />
@@ -490,7 +490,7 @@ export default function GalleryManager() {
                             type="button"
                             disabled={idx === 0}
                             onClick={() => moveItem(idx, -1)}
-                            className="p-1 rounded bg-[#181818] border border-[#303030] text-[#B8B8B8] hover:text-white disabled:opacity-30"
+                            className="p-1 rounded bg-[#16161A] border border-[#2A2A32] text-[#9CA0A8] hover:text-white disabled:opacity-30"
                           >
                             <ArrowUp className="w-3 h-3" />
                           </button>
@@ -498,7 +498,7 @@ export default function GalleryManager() {
                             type="button"
                             disabled={idx === items.length - 1}
                             onClick={() => moveItem(idx, 1)}
-                            className="p-1 rounded bg-[#181818] border border-[#303030] text-[#B8B8B8] hover:text-white disabled:opacity-30"
+                            className="p-1 rounded bg-[#16161A] border border-[#2A2A32] text-[#9CA0A8] hover:text-white disabled:opacity-30"
                           >
                             <ArrowDown className="w-3 h-3" />
                           </button>
@@ -509,7 +509,7 @@ export default function GalleryManager() {
                           <button
                             type="button"
                             onClick={() => openEditModal(item)}
-                            className="p-2 rounded-lg bg-[#181818] hover:bg-[#252525] border border-[#303030] text-[#B8B8B8] hover:text-white"
+                            className="p-2 rounded-lg bg-[#16161A] hover:bg-[#1E1E24] border border-[#2A2A32] text-[#9CA0A8] hover:text-white"
                             aria-label={`Edit ${item.title}`}
                           >
                             <Edit className="w-3.5 h-3.5" />
@@ -542,14 +542,14 @@ export default function GalleryManager() {
           onClick={() => setModalOpen(false)}
         >
           <div
-            className="w-full max-w-xl bg-[#181818] border border-[#303030] rounded-2xl overflow-hidden shadow-2xl max-h-[90dvh] flex flex-col"
+            className="w-full max-w-xl bg-[#16161A] border border-[#2A2A32] rounded-2xl overflow-hidden shadow-2xl max-h-[90dvh] flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-4 border-b border-[#252525] flex items-center justify-between">
+            <div className="px-5 py-4 border-b border-[#1E1E24] flex items-center justify-between">
               <h3 className="text-base font-bold uppercase text-white">
                 {editingItem ? 'Edit Gallery Media' : 'Add Gallery Media'}
               </h3>
-              <button type="button" onClick={() => setModalOpen(false)} className="text-[#858585] hover:text-white">
+              <button type="button" onClick={() => setModalOpen(false)} className="text-[#9CA0A8] hover:text-white">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -557,7 +557,7 @@ export default function GalleryManager() {
             <form onSubmit={handleSubmit} className="p-5 overflow-y-auto space-y-4 text-xs">
               {!editingItem && (
                 <div>
-                  <label className="block text-[11px] font-bold uppercase text-[#B8B8B8] mb-1.5">Media Type</label>
+                  <label className="block text-[11px] font-bold uppercase text-[#9CA0A8] mb-1.5">Media Type</label>
                   <div className="grid grid-cols-2 gap-2">
                     {['PHOTO', 'VIDEO'].map((t) => (
                       <button
@@ -569,8 +569,8 @@ export default function GalleryManager() {
                         }}
                         className={`py-2.5 rounded-xl border font-bold uppercase tracking-wider flex items-center justify-center gap-2 ${
                           form.type === t
-                            ? 'bg-[#EB3E2E] border-[#EB3E2E] text-white'
-                            : 'bg-[#111111] border-[#303030] text-[#B8B8B8]'
+                            ? 'bg-[#D62E1F] border-[#F24B3D] text-white'
+                            : 'bg-[#111114] border-[#2A2A32] text-[#9CA0A8]'
                         }`}
                       >
                         {t === 'PHOTO' ? <ImageIcon className="w-4 h-4" /> : <Film className="w-4 h-4" />}
@@ -583,12 +583,12 @@ export default function GalleryManager() {
 
               {form.type === 'PHOTO' ? (
                 <div className="space-y-2">
-                  <label className="block text-[11px] font-bold uppercase text-[#B8B8B8]">
+                  <label className="block text-[11px] font-bold uppercase text-[#9CA0A8]">
                     {editingItem ? 'Replace Image (Optional)' : 'Upload Image *'}
                   </label>
-                  <label className="flex flex-col items-center justify-center gap-2 p-4 rounded-xl bg-[#111111] border border-dashed border-[#3A3A3A] hover:border-[#EB3E2E] cursor-pointer">
-                    <Upload className="w-5 h-5 text-[#EB3E2E]" />
-                    <span className="text-[#B8B8B8]">Choose JPG, PNG, or WEBP (max 10 MB)</span>
+                  <label className="flex flex-col items-center justify-center gap-2 p-4 rounded-xl bg-[#111114] border border-dashed border-[#3A3A3A] hover:border-[#F24B3D] cursor-pointer">
+                    <Upload className="w-5 h-5 text-[#F24B3D]" />
+                    <span className="text-[#9CA0A8]">Choose JPG, PNG, or WEBP (max 10 MB)</span>
                     <input
                       type="file"
                       accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
@@ -597,9 +597,9 @@ export default function GalleryManager() {
                     />
                   </label>
                   {fileMeta && (
-                    <div className="flex items-center gap-3 p-3 rounded-xl bg-[#111111] border border-[#252525]">
+                    <div className="flex items-center gap-3 p-3 rounded-xl bg-[#111114] border border-[#1E1E24]">
                       <img src={fileMeta.previewUrl} alt="Preview" className="w-16 h-12 object-cover rounded-lg" />
-                      <div className="text-[11px] text-[#B8B8B8] space-y-0.5 min-w-0">
+                      <div className="text-[11px] text-[#9CA0A8] space-y-0.5 min-w-0">
                         <div className="text-white font-semibold truncate">{fileMeta.name}</div>
                         <div>
                           {fileMeta.type} • {fileMeta.width} × {fileMeta.height} • {(fileMeta.sizeBytes / 1024).toFixed(0)} KB
@@ -611,7 +611,7 @@ export default function GalleryManager() {
               ) : (
                 <div className="space-y-3">
                   <div>
-                    <label className="block text-[11px] font-bold uppercase text-[#B8B8B8] mb-1">
+                    <label className="block text-[11px] font-bold uppercase text-[#9CA0A8] mb-1">
                       Video URL (YouTube, Vimeo, or MP4 URL) *
                     </label>
                     <input
@@ -624,7 +624,7 @@ export default function GalleryManager() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold uppercase text-[#B8B8B8] mb-1">
+                    <label className="block text-[11px] font-bold uppercase text-[#9CA0A8] mb-1">
                       Poster / Thumbnail Image (Optional)
                     </label>
                     <input
@@ -639,7 +639,7 @@ export default function GalleryManager() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold uppercase text-[#B8B8B8] mb-1">Title *</label>
+                  <label className="block text-[11px] font-bold uppercase text-[#9CA0A8] mb-1">Title *</label>
                   <input
                     type="text"
                     required
@@ -649,7 +649,7 @@ export default function GalleryManager() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold uppercase text-[#B8B8B8] mb-1">Category</label>
+                  <label className="block text-[11px] font-bold uppercase text-[#9CA0A8] mb-1">Category</label>
                   <select
                     value={form.category}
                     onChange={(e) => setForm({ ...form, category: e.target.value })}
@@ -665,7 +665,7 @@ export default function GalleryManager() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase text-[#B8B8B8] mb-1">Short Description</label>
+                <label className="block text-[11px] font-bold uppercase text-[#9CA0A8] mb-1">Short Description</label>
                 <textarea
                   rows={2}
                   value={form.description}
@@ -676,7 +676,7 @@ export default function GalleryManager() {
 
               <div className="grid grid-cols-3 gap-3 items-center">
                 <div>
-                  <label className="block text-[11px] font-bold uppercase text-[#B8B8B8] mb-1">Display Order</label>
+                  <label className="block text-[11px] font-bold uppercase text-[#9CA0A8] mb-1">Display Order</label>
                   <input
                     type="number"
                     min={1}
@@ -691,7 +691,7 @@ export default function GalleryManager() {
                     checked={form.featured}
                     onChange={(e) => setForm({ ...form, featured: e.target.checked })}
                   />
-                  <span className="text-[#F5F5F5] font-semibold">Featured</span>
+                  <span className="text-[#F5F5F7] font-semibold">Featured</span>
                 </label>
                 <label className="flex items-center gap-2 pt-5 cursor-pointer">
                   <input
@@ -699,13 +699,13 @@ export default function GalleryManager() {
                     checked={form.active}
                     onChange={(e) => setForm({ ...form, active: e.target.checked })}
                   />
-                  <span className="text-[#F5F5F5] font-semibold">Active</span>
+                  <span className="text-[#F5F5F7] font-semibold">Active</span>
                 </label>
               </div>
 
               {formError && <p className="text-xs text-rose-400">{formError}</p>}
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#252525]">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#1E1E24]">
                 <button type="button" onClick={() => setModalOpen(false)} className="mm-btn-secondary rounded-lg">
                   Cancel
                 </button>
@@ -725,12 +725,12 @@ export default function GalleryManager() {
           onClick={() => setPreviewItem(null)}
         >
           <div
-            className="max-w-3xl w-full bg-[#111111] border border-[#303030] rounded-2xl overflow-hidden"
+            className="max-w-3xl w-full bg-[#111114] border border-[#2A2A32] rounded-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-4 py-3 border-b border-[#252525] flex items-center justify-between">
+            <div className="px-4 py-3 border-b border-[#1E1E24] flex items-center justify-between">
               <span className="font-bold text-white text-sm">{previewItem.title}</span>
-              <button type="button" onClick={() => setPreviewItem(null)} className="text-[#858585] hover:text-white">
+              <button type="button" onClick={() => setPreviewItem(null)} className="text-[#9CA0A8] hover:text-white">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -759,11 +759,11 @@ export default function GalleryManager() {
           onClick={() => setDeleteTarget(null)}
         >
           <div
-            className="max-w-sm w-full bg-[#181818] border border-[#303030] rounded-2xl p-6 space-y-4"
+            className="max-w-sm w-full bg-[#16161A] border border-[#2A2A32] rounded-2xl p-6 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="text-base font-bold text-white uppercase">Delete Gallery Item?</h3>
-            <p className="text-xs text-[#B8B8B8]">
+            <p className="text-xs text-[#9CA0A8]">
               Are you sure you want to delete <strong className="text-white">{deleteTarget.title}</strong>?
             </p>
             <div className="flex items-center justify-end gap-2">

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Mail, ArrowLeft, ArrowRight, CheckCircle2, AlertCircle } from 'lucide-react';
 import authService from '../services/auth.js';
+import { DEFAULT_SAAS_BRAND } from '../config/branding.js';
 
 export default function ForgotPassword({ onNavigate }) {
   const [email, setEmail] = useState('');
@@ -48,25 +49,25 @@ export default function ForgotPassword({ onNavigate }) {
   };
 
   return (
-    <div className="min-h-screen bg-[#090909] text-[#F5F5F5] flex flex-col justify-between selection:bg-[#EB3E2E] selection:text-white">
+    <div className="min-h-screen bg-[#09090B] text-[#F5F5F5] flex flex-col justify-between selection:bg-[#D62E1F] selection:text-white">
       <header className="h-16 px-6 sm:px-10 border-b border-[#252525] bg-[#111111] flex items-center justify-between">
         <a href="/login" onClick={goToLogin} className="flex items-center gap-3">
           {tenantBrand?.logoUrl ? (
             <img src={tenantBrand.logoUrl} alt={tenantBrand.name} className="w-8 h-8 rounded object-cover" />
           ) : (
-            <div className="w-8 h-8 rounded bg-[#EB3E2E]/15 border border-[#EB3E2E]/40 flex items-center justify-center text-[#EB3E2E] font-bold text-xs">
-              {(tenantBrand?.name || 'G').charAt(0).toUpperCase()}
+            <div className="w-8 h-8 rounded-lg bg-[#D62E1F]/15 border border-[#F24B3D]/40 flex items-center justify-center text-[#F24B3D] font-bold text-xs">
+              {(tenantBrand?.name || DEFAULT_SAAS_BRAND.appName).charAt(0).toUpperCase()}
             </div>
           )}
-          <span className="font-display font-bold text-sm uppercase tracking-tight text-[#F5F5F5]">
-            {tenantBrand?.name || 'GymOS'}
+          <span className="font-display font-bold text-sm uppercase tracking-tight text-[#F5F5F7]">
+            {tenantBrand?.name || DEFAULT_SAAS_BRAND.appName}
           </span>
         </a>
 
         <a
           href="/login"
           onClick={goToLogin}
-          className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#B8B8B8] hover:text-[#EB3E2E] transition-colors"
+          className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#C2C5CC] hover:text-[#F24B3D] transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to Sign In</span>
@@ -74,7 +75,7 @@ export default function ForgotPassword({ onNavigate }) {
       </header>
 
       <main className="flex-1 flex items-center justify-center p-6">
-        <div className="w-full max-w-md bg-[#181818] border border-[#303030] rounded-2xl p-6 sm:p-8 shadow-2xl space-y-6">
+        <div className="w-full max-w-md bg-[#16161A] border border-[#2A2A32] rounded-2xl p-6 sm:p-8 shadow-2xl space-y-6">
           {submittedMessage ? (
             <div className="space-y-5 text-center py-4">
               <div className="w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-400 mx-auto">
@@ -82,8 +83,8 @@ export default function ForgotPassword({ onNavigate }) {
               </div>
               <div className="space-y-2">
                 <h1 className="mm-page-title text-2xl">CHECK YOUR EMAIL</h1>
-                <p className="text-sm text-[#B8B8B8] leading-relaxed">{submittedMessage}</p>
-                <p className="text-xs text-[#858585] pt-1">
+                <p className="text-sm text-[#C2C5CC] leading-relaxed">{submittedMessage}</p>
+                <p className="text-xs text-[#9CA0A8] pt-1">
                   Reset links expire in 30 minutes. If email is not configured on this server, ask an HQ Administrator for a manual reset link.
                 </p>
               </div>
@@ -99,16 +100,16 @@ export default function ForgotPassword({ onNavigate }) {
           ) : (
             <>
               <div className="space-y-2 border-b border-[#252525] pb-4">
-                <span className="font-label text-[#EB3E2E]">ACCOUNT RECOVERY</span>
+                <span className="font-label text-[#F24B3D]">ACCOUNT RECOVERY</span>
                 <h1 className="mm-page-title text-2xl sm:text-3xl">FORGOT PASSWORD</h1>
-                <p className="text-xs text-[#B8B8B8]">
+                <p className="text-xs text-[#C2C5CC]">
                   Enter your registered email address to receive a single-use password reset link.
                 </p>
               </div>
 
               {error && (
                 <div className="p-3.5 rounded-xl bg-[#111111] border border-[#EB3E2E] text-xs text-[#F5F5F5] flex items-start gap-2.5">
-                  <AlertCircle className="w-4 h-4 text-[#EB3E2E] shrink-0 mt-0.5" />
+                  <AlertCircle className="w-4 h-4 text-[#F24B3D] shrink-0 mt-0.5" />
                   <span>{error}</span>
                 </div>
               )}
@@ -119,7 +120,7 @@ export default function ForgotPassword({ onNavigate }) {
                     Email Address
                   </label>
                   <div className="relative">
-                    <Mail className="w-4 h-4 text-[#858585] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <Mail className="w-4 h-4 text-[#9CA0A8] absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       id="recovery-email"
                       type="email"

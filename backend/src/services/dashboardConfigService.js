@@ -47,7 +47,7 @@ function invalidateConfigCache(scopeKey) {
  * - HQ ADMIN (reqUser.branchId == null) can access GLOBAL (null) or any valid branchId.
  */
 async function resolveAuthorizedBranchScope(reqUser, requestedBranchId = null) {
-  if (!reqUser || reqUser.role !== 'ADMIN') {
+  if (!reqUser || !['GYM_OWNER', 'ADMIN', 'GYM_ADMIN', 'BRANCH_MANAGER'].includes(reqUser.role)) {
     throw createHttpError('Forbidden: Only authorized administrators can access Value Configuration.', 403);
   }
 

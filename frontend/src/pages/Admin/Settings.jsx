@@ -86,12 +86,12 @@ export default function Settings({ onNavigate }) {
       {/* ── HEADER ── */}
       <div>
         <h2
-          className="text-xl sm:text-2xl font-bold uppercase tracking-tight text-[#F5F5F5]"
-          style={{ fontFamily: "'Oswald', sans-serif" }}
+          className="text-xl sm:text-2xl font-bold uppercase tracking-tight text-[#F5F5F7]"
+          style={{ fontFamily: "'Barlow', sans-serif" }}
         >
           ADMIN SETTINGS &amp; SYSTEM ENVIRONMENT
         </h2>
-        <p className="text-xs text-[#B8B8B8]">
+        <p className="text-xs text-[#9CA0A8]">
           Manage security access credentials, multi-branch network parameters, and system infrastructure.
         </p>
       </div>
@@ -103,14 +103,14 @@ export default function Settings({ onNavigate }) {
       <AppearanceSettings />
 
       {/* ── VALUE CONFIGURATION LINK CARD ── */}
-      <div className="bg-[#181818] border border-[#303030] rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#EB3E2E]/10 border border-[#EB3E2E]/30 flex items-center justify-center text-[#EB3E2E]">
+          <div className="w-10 h-10 rounded-xl bg-[#D62E1F]/10 border border-[#F24B3D]/30 flex items-center justify-center text-[#F24B3D]">
             <SlidersHorizontal className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-sm font-bold uppercase text-[#F5F5F5]">Dashboard Value Configuration</h3>
-            <p className="text-xs text-[#B8B8B8]">
+            <h3 className="text-sm font-bold uppercase text-[#F5F5F7]">Dashboard Value Configuration</h3>
+            <p className="text-xs text-[#9CA0A8]">
               Control which KPI cards, reminder lists, limits, and date windows appear on the Dashboard per branch.
             </p>
           </div>
@@ -118,7 +118,7 @@ export default function Settings({ onNavigate }) {
         <button
           type="button"
           onClick={() => onNavigate && onNavigate('/admin/settings/value-configuration')}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#EB3E2E] hover:bg-[#FF493B] text-white text-xs font-bold uppercase tracking-wider cursor-pointer shrink-0"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#D62E1F] hover:bg-[#FF493B] text-white text-xs font-bold uppercase tracking-wider cursor-pointer shrink-0"
         >
           <span>Configure Values</span>
           <ArrowRight className="w-3.5 h-3.5" />
@@ -126,28 +126,28 @@ export default function Settings({ onNavigate }) {
       </div>
 
       {/* ── DESKTOP ATTENDANCE NOTIFICATIONS SECTION ── */}
-      <div className="bg-[#181818] border border-[#303030] rounded-2xl p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#303030]">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#2A2A32]">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#EB3E2E]/10 border border-[#EB3E2E]/30 flex items-center justify-center text-[#EB3E2E]">
+            <div className="w-10 h-10 rounded-xl bg-[#D62E1F]/10 border border-[#F24B3D]/30 flex items-center justify-center text-[#F24B3D]">
               <Bell className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-sm font-bold uppercase text-[#F5F5F5]">Desktop Attendance Notifications</h3>
-              <p className="text-xs text-[#B8B8B8]">
+              <h3 className="text-sm font-bold uppercase text-[#F5F5F7]">Desktop Attendance Notifications</h3>
+              <p className="text-xs text-[#9CA0A8]">
                 Receive real-time Windows desktop alerts when employees check in or out on eSSL X2008.
               </p>
             </div>
           </div>
 
           <span
-            className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase border w-fit ${
+            className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold uppercase border w-fit ${
               permissionState === 'granted'
                 ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
                 : permissionState === 'denied'
                 ? 'bg-red-500/10 text-red-400 border-red-500/30'
                 : permissionState === 'unsupported'
-                ? 'bg-[#252525] text-[#9A9A9A] border-[#353535]'
+                ? 'bg-[#1E1E24] text-[#9A9A9A] border-[#353535]'
                 : 'bg-amber-500/10 text-amber-400 border-amber-500/30'
             }`}
           >
@@ -157,8 +157,8 @@ export default function Settings({ onNavigate }) {
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="text-xs font-bold text-[#F5F5F5]">Enable Desktop Notifications</div>
-            <p className="text-[11px] text-[#858585]">
+            <div className="text-xs font-bold text-[#F5F5F7]">Enable Desktop Notifications</div>
+            <p className="text-[11px] text-[#9CA0A8]">
               {permissionState === 'unsupported'
                 ? 'This browser does not support native Desktop Notifications. In-app alerts remain active.'
                 : permissionState === 'denied'
@@ -172,7 +172,7 @@ export default function Settings({ onNavigate }) {
               <button
                 type="button"
                 onClick={requestDesktopPermission}
-                className="px-4 py-2 rounded-xl bg-[#EB3E2E] hover:bg-[#FF493B] text-white text-xs font-bold uppercase tracking-wider cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[#D62E1F] hover:bg-[#FF493B] text-white text-xs font-bold uppercase tracking-wider cursor-pointer"
               >
                 Allow Notifications
               </button>
@@ -191,7 +191,7 @@ export default function Settings({ onNavigate }) {
               className={`px-4 py-2 rounded-xl border text-xs font-bold uppercase tracking-wider cursor-pointer disabled:opacity-40 ${
                 desktopEnabled && permissionState === 'granted'
                   ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                  : 'bg-[#202020] border-[#303030] text-[#B8B8B8]'
+                  : 'bg-[#1E1E24] border-[#2A2A32] text-[#9CA0A8]'
               }`}
             >
               {desktopEnabled ? 'Enabled' : 'Disabled'}
@@ -201,20 +201,20 @@ export default function Settings({ onNavigate }) {
       </div>
 
       {/* ── PROFILE & SECURITY SECTION ── */}
-      <div className="bg-[#181818] border border-[#303030] rounded-2xl p-6 space-y-6">
-        <div className="flex items-center gap-3 pb-4 border-b border-[#303030]">
-          <div className="w-10 h-10 rounded-xl bg-[#EB3E2E]/10 border border-[#EB3E2E]/30 flex items-center justify-center text-[#EB3E2E]">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-6 space-y-6">
+        <div className="flex items-center gap-3 pb-4 border-b border-[#2A2A32]">
+          <div className="w-10 h-10 rounded-xl bg-[#D62E1F]/10 border border-[#F24B3D]/30 flex items-center justify-center text-[#F24B3D]">
             <KeyRound className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-sm font-bold uppercase text-[#F5F5F5]">Security &amp; Password Management</h3>
-            <p className="text-xs text-[#B8B8B8]">Update your root administrator password credentials.</p>
+            <h3 className="text-sm font-bold uppercase text-[#F5F5F7]">Security &amp; Password Management</h3>
+            <p className="text-xs text-[#9CA0A8]">Update your root administrator password credentials.</p>
           </div>
         </div>
 
         <form onSubmit={handlePasswordChange} className="space-y-4 max-w-md">
           <div>
-            <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">
+            <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">
               Current Admin Password
             </label>
             <input
@@ -222,13 +222,13 @@ export default function Settings({ onNavigate }) {
               required
               value={passwordForm.currentPassword}
               onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
-              className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F5] focus:border-[#EB3E2E] focus:outline-none"
+              className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">
+              <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">
                 New Password (Min 8)
               </label>
               <input
@@ -236,11 +236,11 @@ export default function Settings({ onNavigate }) {
                 required
                 value={passwordForm.newPassword}
                 onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
-                className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F5] focus:border-[#EB3E2E] focus:outline-none"
+                className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">
+              <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">
                 Confirm Password
               </label>
               <input
@@ -248,14 +248,14 @@ export default function Settings({ onNavigate }) {
                 required
                 value={passwordForm.confirmPassword}
                 onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
-                className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F5] focus:border-[#EB3E2E] focus:outline-none"
+                className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
               />
             </div>
           </div>
 
           <button
             type="submit"
-            className="px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#EB3E2E] hover:bg-[#FF493B] text-white cursor-pointer shadow-lg shadow-[#EB3E2E]/10"
+            className="px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#D62E1F] hover:bg-[#FF493B] text-white cursor-pointer shadow-lg shadow-[#F24B3D]/10"
           >
             Update Admin Password
           </button>
@@ -263,26 +263,26 @@ export default function Settings({ onNavigate }) {
       </div>
 
       {/* ── PLATFORM TOPOLOGY & BRANCH HUBS ── */}
-      <div className="bg-[#181818] border border-[#303030] rounded-2xl p-6 space-y-4">
-        <div className="flex items-center gap-3 pb-4 border-b border-[#303030]">
-          <div className="w-10 h-10 rounded-xl bg-[#202020] border border-[#303030] flex items-center justify-center text-[#F5F5F5]">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-6 space-y-4">
+        <div className="flex items-center gap-3 pb-4 border-b border-[#2A2A32]">
+          <div className="w-10 h-10 rounded-xl bg-[#1E1E24] border border-[#2A2A32] flex items-center justify-center text-[#F5F5F7]">
             <Building className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-sm font-bold uppercase text-[#F5F5F5]">Active Branch Network Hubs</h3>
-            <p className="text-xs text-[#B8B8B8]">Confirmed locations operating under single administrator scope.</p>
+            <h3 className="text-sm font-bold uppercase text-[#F5F5F7]">Active Branch Network Hubs</h3>
+            <p className="text-xs text-[#9CA0A8]">Confirmed locations operating under single administrator scope.</p>
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {branches.map((b) => (
-            <div key={b._id} className="p-3.5 rounded-xl bg-[#111111] border border-[#303030] space-y-1">
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#252525] text-[#EB3E2E] font-bold">
+            <div key={b._id} className="p-3.5 rounded-xl bg-[#111114] border border-[#2A2A32] space-y-1">
+              <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-[#1E1E24] text-[#F24B3D] font-bold">
                 {b.code || b.city.slice(0, 3).toUpperCase()}
               </span>
-              <h4 className="text-sm font-bold text-[#F5F5F5]">{b.city} Branch</h4>
-              <p className="text-[11px] text-[#B8B8B8] line-clamp-1">{b.name}</p>
-              <span className="text-[10px] font-mono text-green-400 block pt-1">
+              <h4 className="text-sm font-bold text-[#F5F5F7]">{b.city} Branch</h4>
+              <p className="text-[11px] text-[#9CA0A8] line-clamp-1">{b.name}</p>
+              <span className="text-[11px] font-mono text-green-400 block pt-1">
                 {b.isActive ? 'Active Hub' : 'Inactive'}
               </span>
             </div>
@@ -291,33 +291,33 @@ export default function Settings({ onNavigate }) {
       </div>
 
       {/* ── SYSTEM ENVIRONMENT ── */}
-      <div className="bg-[#181818] border border-[#303030] rounded-2xl p-6 space-y-4">
-        <div className="flex items-center gap-3 pb-4 border-b border-[#303030]">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-6 space-y-4">
+        <div className="flex items-center gap-3 pb-4 border-b border-[#2A2A32]">
           <div className="w-10 h-10 rounded-xl bg-green-500/10 border border-green-500/30 flex items-center justify-center text-green-400">
             <Server className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-sm font-bold uppercase text-[#F5F5F5]">System Environment &amp; Role-Based Access</h3>
-            <p className="text-xs text-[#B8B8B8]">Operating parameters for Man &amp; Machine production environment.</p>
+            <h3 className="text-sm font-bold uppercase text-[#F5F5F7]">System Environment &amp; Role-Based Access</h3>
+            <p className="text-xs text-[#9CA0A8]">Operating parameters for Man &amp; Machine production environment.</p>
           </div>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-          <div className="p-3 rounded-xl bg-[#111111] border border-[#202020]">
-            <span className="text-[10px] font-mono uppercase text-[#B8B8B8] block">SYSTEM ROLE</span>
-            <span className="font-bold text-[#EB3E2E]">ADMIN (Full Multi-Branch)</span>
+          <div className="p-3 rounded-xl bg-[#111114] border border-[#1E1E24]">
+            <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">SYSTEM ROLE</span>
+            <span className="font-bold text-[#F24B3D]">ADMIN (Full Multi-Branch)</span>
           </div>
-          <div className="p-3 rounded-xl bg-[#111111] border border-[#202020]">
-            <span className="text-[10px] font-mono uppercase text-[#B8B8B8] block">NO SUPER_ADMIN</span>
+          <div className="p-3 rounded-xl bg-[#111114] border border-[#1E1E24]">
+            <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">NO SUPER_ADMIN</span>
             <span className="font-bold text-green-400">Enforced</span>
           </div>
-          <div className="p-3 rounded-xl bg-[#111111] border border-[#202020]">
-            <span className="text-[10px] font-mono uppercase text-[#B8B8B8] block">DATABASE</span>
-            <span className="font-bold text-[#F5F5F5]">MongoDB Atlas</span>
+          <div className="p-3 rounded-xl bg-[#111114] border border-[#1E1E24]">
+            <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">DATABASE</span>
+            <span className="font-bold text-[#F5F5F7]">MongoDB Atlas</span>
           </div>
-          <div className="p-3 rounded-xl bg-[#111111] border border-[#202020]">
-            <span className="text-[10px] font-mono uppercase text-[#B8B8B8] block">PLATFORM VERSION</span>
-            <span className="font-mono text-[#F5F5F5]">v2.1.0 (Admin Suite)</span>
+          <div className="p-3 rounded-xl bg-[#111114] border border-[#1E1E24]">
+            <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">PLATFORM VERSION</span>
+            <span className="font-mono text-[#F5F5F7]">v2.1.0 (Admin Suite)</span>
           </div>
         </div>
       </div>

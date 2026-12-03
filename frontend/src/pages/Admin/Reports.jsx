@@ -38,7 +38,7 @@ const CATEGORIES = [
   { key: 'expenses', label: 'Expense Reports', desc: 'Category breakdown, daily/monthly & vendor spend', icon: ArrowDownRight },
   { key: 'trainers', label: 'Trainer Reports', desc: 'Assigned clients, sessions completed & workload', icon: Dumbbell },
   { key: 'leads', label: 'Lead Reports', desc: 'Enquiries, follow-ups, sources & conversion rate', icon: UserPlus },
-  { key: 'branches', label: 'Branch Reports', desc: 'Kovilpatti, Karur & Sivakasi side-by-side comparison', icon: Building2 },
+  { key: 'branches', label: 'Branch Reports', desc: 'Multi-branch side-by-side revenue and attendance comparison', icon: Building2 },
 ];
 
 const DATE_PRESETS = [
@@ -464,7 +464,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
           setPreset(e.target.value);
           setPage(1);
         }}
-        className="w-full min-h-[44px] px-3 py-2 bg-[#181818] border border-[#303030] rounded-xl text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+        className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
       >
         {DATE_PRESETS.map((p) => (
           <option key={p.key} value={p.key}>
@@ -483,7 +483,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
               setCustomFrom(e.target.value);
               setPage(1);
             }}
-            className="w-full min-h-[44px] px-3 py-2 bg-[#181818] border border-[#303030] rounded-xl text-xs text-[#F5F5F5] font-mono"
+            className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] font-mono"
           />
           <input
             type="date"
@@ -493,7 +493,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
               setCustomTo(e.target.value);
               setPage(1);
             }}
-            className="w-full min-h-[44px] px-3 py-2 bg-[#181818] border border-[#303030] rounded-xl text-xs text-[#F5F5F5] font-mono"
+            className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] font-mono"
           />
         </>
       )}
@@ -505,7 +505,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
           setBranchId(e.target.value);
           setPage(1);
         }}
-        className="w-full min-h-[44px] px-3 py-2 bg-[#181818] border border-[#303030] rounded-xl text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+        className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
       >
         <option value="ALL">All Branches</option>
         {branches.map((b) => (
@@ -523,7 +523,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
             setStatus(e.target.value);
             setPage(1);
           }}
-          className="w-full min-h-[44px] px-3 py-2 bg-[#181818] border border-[#303030] rounded-xl text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+          className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
         >
           <option value="ALL">All Statuses</option>
           {activeCategory === 'members' && (
@@ -577,7 +577,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
             setMembershipStatus(e.target.value);
             setPage(1);
           }}
-          className="w-full min-h-[44px] px-3 py-2 bg-[#181818] border border-[#303030] rounded-xl text-xs text-[#F5F5F5]"
+          className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7]"
         >
           <option value="ALL">All Memberships</option>
           <option value="ACTIVE">Active</option>
@@ -595,7 +595,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
             setTrainerId(e.target.value);
             setPage(1);
           }}
-          className="w-full min-h-[44px] px-3 py-2 bg-[#181818] border border-[#303030] rounded-xl text-xs text-[#F5F5F5]"
+          className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7]"
         >
           <option value="ALL">All Trainers</option>
           {trainers.map((t) => (
@@ -614,7 +614,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
             setPlanId(e.target.value);
             setPage(1);
           }}
-          className="w-full min-h-[44px] px-3 py-2 bg-[#181818] border border-[#303030] rounded-xl text-xs text-[#F5F5F5]"
+          className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7]"
         >
           <option value="ALL">All Membership Plans</option>
           {plans.map((p) => (
@@ -633,7 +633,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
             setPaymentMethod(e.target.value);
             setPage(1);
           }}
-          className="w-full min-h-[44px] px-3 py-2 bg-[#181818] border border-[#303030] rounded-xl text-xs text-[#F5F5F5]"
+          className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7]"
         >
           <option value="ALL">All Payment Methods</option>
           <option value="CASH">Cash</option>
@@ -653,7 +653,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
             setSourceFilter(e.target.value);
             setPage(1);
           }}
-          className="w-full min-h-[44px] px-3 py-2 bg-[#181818] border border-[#303030] rounded-xl text-xs text-[#F5F5F5]"
+          className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7]"
         >
           <option value="ALL">All Lead Sources</option>
           <option value="WALK_IN">Walk-in</option>
@@ -685,7 +685,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="mm-page-title text-2xl sm:text-3xl">REPORTS &amp; ANALYTICS</h2>
-            <p className="text-xs sm:text-sm text-[#B8B8B8] mt-1">
+            <p className="text-xs sm:text-sm text-[#9CA0A8] mt-1">
               Real-time operational, financial, and branch intelligence (Asia/Kolkata).
             </p>
           </div>
@@ -694,11 +694,11 @@ export default function Reports({ initialCategory = null, onNavigate }) {
         {/* 8 Summary KPIs */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {summaryCards.map((c, idx) => (
-            <div key={idx} className="bg-[#181818] border border-[#303030] rounded-2xl p-4">
-              <span className="text-[10px] font-mono uppercase tracking-wider text-[#858585] block">
+            <div key={idx} className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#9CA0A8] block">
                 {c.label}
               </span>
-              <span className="text-xl sm:text-2xl font-bold font-mono text-[#F5F5F5] mt-1 block">
+              <span className="text-xl sm:text-2xl font-bold font-mono text-[#F5F5F7] mt-1 block">
                 {summaryLoading ? '—' : c.value}
               </span>
             </div>
@@ -714,16 +714,16 @@ export default function Reports({ initialCategory = null, onNavigate }) {
                 key={cat.key}
                 type="button"
                 onClick={() => selectCategory(cat.key)}
-                className="text-left bg-[#181818] hover:bg-[#202020] border border-[#303030] hover:border-[#F03B2E] rounded-2xl p-5 transition-all cursor-pointer flex items-start gap-4 group"
+                className="text-left bg-[#16161A] hover:bg-[#1E1E24] border border-[#2A2A32] hover:border-[#F03B2E] rounded-2xl p-5 transition-all cursor-pointer flex items-start gap-4 group"
               >
                 <div className="w-11 h-11 rounded-xl bg-[#F03B2E]/10 border border-[#F03B2E]/30 flex items-center justify-center text-[#F03B2E] shrink-0 group-hover:bg-[#F03B2E] group-hover:text-white transition-colors">
                   <Icon className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="font-display text-base font-bold uppercase text-[#F5F5F5]">
+                  <h3 className="font-display text-base font-bold uppercase text-[#F5F5F7]">
                     {cat.label}
                   </h3>
-                  <p className="text-xs text-[#B8B8B8] mt-1 leading-relaxed">{cat.desc}</p>
+                  <p className="text-xs text-[#9CA0A8] mt-1 leading-relaxed">{cat.desc}</p>
                 </div>
               </button>
             );
@@ -742,14 +742,14 @@ export default function Reports({ initialCategory = null, onNavigate }) {
           <button
             type="button"
             onClick={() => selectCategory(null)}
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-[#202020] hover:bg-[#303030] border border-[#303030] text-[#F5F5F5] cursor-pointer shrink-0"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[#F5F5F7] cursor-pointer shrink-0"
             aria-label="Back to Reports"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
           <div className="min-w-0">
             <h2 className="mm-page-title text-xl sm:text-2xl truncate">{catInfo?.label}</h2>
-            <p className="text-xs text-[#B8B8B8] font-mono">
+            <p className="text-xs text-[#9CA0A8] font-mono">
               {reportData?.dateRange ? `${reportData.dateRange.from} → ${reportData.dateRange.to} (IST)` : 'Loading period...'}
             </p>
           </div>
@@ -759,7 +759,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
           <button
             type="button"
             onClick={() => setMobileFilterOpen(true)}
-            className="lg:hidden min-h-[44px] px-3.5 py-2 rounded-xl bg-[#202020] border border-[#303030] text-xs font-bold uppercase text-[#F5F5F5] inline-flex items-center gap-2 cursor-pointer"
+            className="lg:hidden min-h-[44px] px-3.5 py-2 rounded-xl bg-[#1E1E24] border border-[#2A2A32] text-xs font-bold uppercase text-[#F5F5F7] inline-flex items-center gap-2 cursor-pointer"
           >
             <SlidersHorizontal className="w-4 h-4 text-[#F03B2E]" />
             <span>Filters</span>
@@ -768,7 +768,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
           <button
             type="button"
             onClick={() => handleExport('csv')}
-            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase text-[#F5F5F5] inline-flex items-center gap-1.5 cursor-pointer"
+            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase text-[#F5F5F7] inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5 text-[#F03B2E]" />
             <span>CSV</span>
@@ -776,7 +776,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
           <button
             type="button"
             onClick={() => handleExport('excel')}
-            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase text-[#F5F5F5] inline-flex items-center gap-1.5 cursor-pointer"
+            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase text-[#F5F5F7] inline-flex items-center gap-1.5 cursor-pointer"
           >
             <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />
             <span>Excel</span>
@@ -802,7 +802,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
             className={`px-3 py-1.5 rounded-lg text-[11px] font-mono font-bold uppercase whitespace-nowrap border cursor-pointer transition-colors ${
               c.key === activeCategory
                 ? 'bg-[#F03B2E] text-white border-[#F03B2E]'
-                : 'bg-[#181818] text-[#B8B8B8] border-[#303030] hover:text-white'
+                : 'bg-[#16161A] text-[#9CA0A8] border-[#2A2A32] hover:text-white'
             }`}
           >
             {c.label.replace(' Reports', '')}
@@ -811,7 +811,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
       </div>
 
       {/* Desktop Filter Bar */}
-      <div className="hidden lg:block bg-[#111111] border border-[#303030] rounded-2xl p-4">
+      <div className="hidden lg:block bg-[#111114] border border-[#2A2A32] rounded-2xl p-4">
         <FilterControls />
       </div>
 
@@ -822,7 +822,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
           onClick={() => setMobileFilterOpen(false)}
         >
           <div
-            className="w-full bg-[#181818] border-t border-[#303030] rounded-t-2xl p-5 space-y-4 max-h-[85dvh] overflow-y-auto"
+            className="w-full bg-[#16161A] border-t border-[#2A2A32] rounded-t-2xl p-5 space-y-4 max-h-[85dvh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
@@ -830,7 +830,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
               <button
                 type="button"
                 onClick={() => setMobileFilterOpen(false)}
-                className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg bg-[#202020] text-[#F5F5F5]"
+                className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg bg-[#1E1E24] text-[#F5F5F7]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -855,7 +855,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
       )}
 
       {reportLoading ? (
-        <div className="bg-[#181818] border border-[#303030] rounded-2xl py-16 text-center text-xs text-[#B8B8B8]">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl py-16 text-center text-xs text-[#9CA0A8]">
           Generating report from MongoDB...
         </div>
       ) : (
@@ -863,9 +863,9 @@ export default function Reports({ initialCategory = null, onNavigate }) {
           {/* KPI Strip */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             {meta.kpis.map((k, idx) => (
-              <div key={idx} className="bg-[#181818] border border-[#303030] rounded-2xl p-3.5">
-                <span className="text-[10px] font-mono uppercase text-[#858585] block truncate">{k.label}</span>
-                <span className="text-lg font-bold font-mono text-[#F5F5F5] mt-1 block">{k.value}</span>
+              <div key={idx} className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-3.5">
+                <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block truncate">{k.label}</span>
+                <span className="text-lg font-bold font-mono text-[#F5F5F7] mt-1 block">{k.value}</span>
               </div>
             ))}
           </div>
@@ -874,23 +874,23 @@ export default function Reports({ initialCategory = null, onNavigate }) {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">{meta.charts}</div>
 
           {/* Detailed Table */}
-          <div className="bg-[#181818] border border-[#303030] rounded-2xl overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#303030] bg-[#111111] flex items-center justify-between">
-              <span className="text-xs font-mono uppercase font-bold text-[#B8B8B8] inline-flex items-center gap-2">
+          <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl overflow-hidden">
+            <div className="px-4 py-3 border-b border-[#2A2A32] bg-[#111114] flex items-center justify-between">
+              <span className="text-xs font-mono uppercase font-bold text-[#9CA0A8] inline-flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-[#F03B2E]" />
                 Detailed Records ({reportData?.table?.total ?? 0})
               </span>
             </div>
 
             {rows.length === 0 ? (
-              <div className="py-12 text-center text-xs text-[#858585] italic">
+              <div className="py-12 text-center text-xs text-[#9CA0A8] italic">
                 No data available for the selected period.
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-[#303030] bg-[#111111] text-[10px] font-mono uppercase text-[#B8B8B8]">
+                    <tr className="border-b border-[#2A2A32] bg-[#111114] text-[11px] font-mono uppercase text-[#9CA0A8]">
                       {meta.columns.map((col) => (
                         <th key={col.key} className="py-3 px-3.5 font-semibold whitespace-nowrap">
                           {col.label}
@@ -898,11 +898,11 @@ export default function Reports({ initialCategory = null, onNavigate }) {
                       ))}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#252525]">
+                  <tbody className="divide-y divide-[#1E1E24]">
                     {rows.map((row, rIdx) => (
-                      <tr key={row.id || rIdx} className="hover:bg-[#202020] transition-colors">
+                      <tr key={row.id || rIdx} className="hover:bg-[#1E1E24] transition-colors">
                         {meta.columns.map((col) => (
-                          <td key={col.key} className="py-2.5 px-3.5 text-[#F5F5F5] whitespace-nowrap">
+                          <td key={col.key} className="py-2.5 px-3.5 text-[#F5F5F7] whitespace-nowrap">
                             {typeof col.accessor === 'function' ? col.accessor(row) : row[col.key] ?? '—'}
                           </td>
                         ))}
@@ -915,7 +915,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
 
             {/* Pagination */}
             {(reportData?.table?.totalPages || 1) > 1 && (
-              <div className="px-4 py-3 border-t border-[#303030] flex items-center justify-between text-xs text-[#B8B8B8]">
+              <div className="px-4 py-3 border-t border-[#2A2A32] flex items-center justify-between text-xs text-[#9CA0A8]">
                 <span>
                   Page {reportData.table.page} of {reportData.table.totalPages}
                 </span>
@@ -924,7 +924,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
                     type="button"
                     disabled={page <= 1}
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg bg-[#202020] border border-[#303030] disabled:opacity-40 cursor-pointer"
+                    className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg bg-[#1E1E24] border border-[#2A2A32] disabled:opacity-40 cursor-pointer"
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
@@ -932,7 +932,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
                     type="button"
                     disabled={page >= reportData.table.totalPages}
                     onClick={() => setPage((p) => p + 1)}
-                    className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg bg-[#202020] border border-[#303030] disabled:opacity-40 cursor-pointer"
+                    className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg bg-[#1E1E24] border border-[#2A2A32] disabled:opacity-40 cursor-pointer"
                   >
                     <ChevronRight className="w-4 h-4" />
                   </button>

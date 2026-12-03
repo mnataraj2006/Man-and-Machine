@@ -63,11 +63,11 @@ export default function TrainerPhotoField({
 
   return (
     <div className="flex flex-col gap-2">
-      <label className="text-[11px] font-bold text-[#B8B8B8] uppercase tracking-wider">
+      <label className="text-[11px] font-bold text-[#9CA0A8] uppercase tracking-wider">
         Profile Photo
       </label>
 
-      <div className="flex flex-col sm:flex-row sm:items-center gap-4 p-3.5 rounded-xl bg-[#181818] border border-[#303030]">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-4 p-3.5 rounded-xl bg-[#16161A] border border-[#2A2A32]">
         <div className="relative shrink-0 self-start sm:self-center">
           <TrainerAvatar
             src={effectiveUrl}
@@ -77,14 +77,14 @@ export default function TrainerPhotoField({
             lazy={false}
           />
           {!hasPhoto && (
-            <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#EB3E2E] text-white flex items-center justify-center border-2 border-[#181818]">
+            <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#D62E1F] text-white flex items-center justify-center border-2 border-[#16161A]">
               <Camera className="w-3 h-3" />
             </span>
           )}
         </div>
 
         <div className="flex-1 min-w-0 flex flex-col gap-2">
-          <p className="text-xs text-[#B8B8B8]">
+          <p className="text-xs text-[#9CA0A8]">
             JPG, PNG or WEBP up to 5 MB. Automatically cropped and optimized to 400×400 WebP.
           </p>
 
@@ -102,9 +102,9 @@ export default function TrainerPhotoField({
               type="button"
               disabled={disabled}
               onClick={() => inputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#252525] hover:bg-[#303030] border border-[#3A3A3A] text-xs font-semibold text-white transition-colors disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#3A3A3A] text-xs font-semibold text-white transition-colors disabled:opacity-50"
             >
-              <Upload className="w-3.5 h-3.5 text-[#EB3E2E]" />
+              <Upload className="w-3.5 h-3.5 text-[#F24B3D]" />
               {hasPhoto ? 'Replace Photo' : 'Upload Photo'}
             </button>
 

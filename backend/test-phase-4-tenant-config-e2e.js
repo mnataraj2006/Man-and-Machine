@@ -9,6 +9,8 @@ process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-phase-4-config-secret-1
 
 const app = require('./src/server');
 const Tenant = require('./src/models/Tenant');
+const SaasPlan = require('./src/models/SaasPlan');
+const SaasSubscription = require('./src/models/SaasSubscription');
 const Branch = require('./src/models/Branch');
 const User = require('./src/models/User');
 const Invoice = require('./src/models/Invoice');
@@ -59,6 +61,27 @@ function httpReq(server, { method = 'GET', path, body = null, headers = {}, rawB
       { name: 'Iron Peak', slug: 'iron-peak', status: 'ACTIVE', config: { admsBridgeKey: 'secret-bridge-a' } },
       { name: 'Apex Athletic', slug: 'apex-athletic', status: 'ACTIVE', config: { admsBridgeKey: 'secret-bridge-b' } },
     ]);
+
+    const proPlan = await SaasPlan.create({
+      code: 'P4_TEST_PRO',
+      name: 'Phase 4 Test Pro',
+      pricing: { monthly: 2499, quarterly: 6999, annual: 24990, currency: 'INR' },
+      enabledFeatures: ['FINANCIAL_ANALYTICS', 'ADVANCED_REPORTS', 'MULTI_BRANCH'],
+      limits: { maxBranches: 10, maxActiveMembers: 1000, maxEmployees: 50, maxBiometricDevices: 10, maxStorageMb: 2048 },
+      isActive: true,
+    });
+    const periodEnd = new Date(Date.now() + 30 * 86400000);
+    await SaasSubscription.create({
+      subscriptionNumber: `SUB-P4-${Date.now()}`,
+      tenantId: tenantA._id,
+      planId: proPlan._id,
+      billingInterval: 'MONTHLY',
+      status: 'ACTIVE',
+      startDate: new Date(),
+      currentPeriodStart: new Date(),
+      currentPeriodEnd: periodEnd,
+      nextBillingDate: periodEnd,
+    });
 
     const [branchA, branchB] = await Branch.create([
       { tenantId: tenantA._id, name: 'Iron Peak NYC', city: 'NewYork', code: 'NYC', isActive: true },

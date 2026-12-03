@@ -55,7 +55,7 @@ function ToggleSwitch({ checked, onChange, label, disabled = false }) {
       onClick={() => !disabled && onChange(!checked)}
       className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${
         disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
-      } ${checked ? 'bg-emerald-600 border-emerald-500' : 'bg-[#252525] border-[#3A3A3A]'}`}
+      } ${checked ? 'bg-emerald-600 border-emerald-500' : 'bg-[#1E1E24] border-[#3A3A3A]'}`}
     >
       <span
         className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
@@ -393,7 +393,7 @@ export default function SmsSettings() {
   const allNotificationOptions = [...catalog.member, ...catalog.staff];
 
   const renderToggleSection = (title, Icon, items, smsMap, emailMap, onSmsChange, onEmailChange) => (
-    <div className="bg-[#141414] border border-[#252525] rounded-2xl p-6">
+    <div className="bg-[#141414] border border-[#1E1E24] rounded-2xl p-6">
       <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-[#222222]">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
@@ -420,7 +420,7 @@ export default function SmsSettings() {
                 {item.supported === false && (
                   <span
                     title={item.unsupportedReason || 'Module not yet implemented'}
-                    className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400"
+                    className="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400"
                   >
                     Unavailable ({item.unsupportedReason || 'Module pending'})
                   </span>
@@ -494,7 +494,7 @@ export default function SmsSettings() {
       </div>
 
       {/* Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-[#252525] pb-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#1E1E24] pb-2">
         {[
           { id: 'settings', label: 'Notification Settings', icon: MessageSquare },
           { id: 'sms_templates', label: 'SMS Templates', icon: FileText },
@@ -512,7 +512,7 @@ export default function SmsSettings() {
               className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-colors ${
                 active
                   ? 'bg-amber-500 text-black'
-                  : 'bg-[#161616] text-[#B3B3B3] hover:text-white border border-[#262626]'
+                  : 'bg-[#161616] text-[#B3B3B3] hover:text-white border border-[#2A2A32]'
               }`}
             >
               <Icon className="w-4 h-4" />
@@ -544,7 +544,7 @@ export default function SmsSettings() {
             <>
               {/* Global Channel Master Switches & View Filter */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="bg-[#141414] border border-[#252525] rounded-2xl p-5 flex items-center justify-between gap-4">
+                <div className="bg-[#141414] border border-[#1E1E24] rounded-2xl p-5 flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
                       <MessageSquare className="w-5 h-5" />
@@ -563,7 +563,7 @@ export default function SmsSettings() {
                   />
                 </div>
 
-                <div className="bg-[#141414] border border-[#252525] rounded-2xl p-5 flex items-center justify-between gap-4">
+                <div className="bg-[#141414] border border-[#1E1E24] rounded-2xl p-5 flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400">
                       <Mail className="w-5 h-5" />
@@ -585,7 +585,7 @@ export default function SmsSettings() {
 
               {/* Channel Filter + Save */}
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="inline-flex items-center gap-1 bg-[#141414] border border-[#252525] rounded-xl p-1">
+                <div className="inline-flex items-center gap-1 bg-[#141414] border border-[#1E1E24] rounded-xl p-1">
                   {[
                     { id: 'BOTH', label: 'All Channels (SMS & Email)' },
                     { id: 'SMS', label: 'SMS Only' },
@@ -597,7 +597,7 @@ export default function SmsSettings() {
                       onClick={() => setChannelScope(opt.id)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                         channelScope === opt.id
-                          ? 'bg-[#262626] text-white'
+                          ? 'bg-[#2A2A32] text-white'
                           : 'text-[#888888] hover:text-white'
                       }`}
                     >
@@ -639,7 +639,7 @@ export default function SmsSettings() {
               </div>
 
               {/* Schedule, Owner & DLT Config */}
-              <div className="bg-[#141414] border border-[#252525] rounded-2xl p-6 space-y-4">
+              <div className="bg-[#141414] border border-[#1E1E24] rounded-2xl p-6 space-y-4">
                 <h2 className="text-base font-bold text-white">Schedule, Owner Recipient &amp; DLT Settings</h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <div>
@@ -774,7 +774,7 @@ export default function SmsSettings() {
               </div>
 
               {/* SMTP Configuration */}
-              <div className="bg-[#141414] border border-[#252525] rounded-2xl p-6 space-y-4">
+              <div className="bg-[#141414] border border-[#1E1E24] rounded-2xl p-6 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
                     <Server className="w-5 h-5 text-sky-400" />
@@ -904,7 +904,7 @@ export default function SmsSettings() {
                     type="button"
                     onClick={handleTestSmtpConnection}
                     disabled={testingConn}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#1D1D1D] border border-[#333333] text-sm text-white hover:bg-[#252525] disabled:opacity-50"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#1D1D1D] border border-[#333333] text-sm text-white hover:bg-[#1E1E24] disabled:opacity-50"
                   >
                     <PlugZap className="w-4 h-4 text-sky-400" />
                     {testingConn ? 'Testing...' : 'Test SMTP Connection'}
@@ -960,7 +960,7 @@ export default function SmsSettings() {
 
       {/* TAB 2: SMS TEMPLATES */}
       {activeTab === 'sms_templates' && (
-        <div className="bg-[#141414] border border-[#252525] rounded-2xl p-6 space-y-4">
+        <div className="bg-[#141414] border border-[#1E1E24] rounded-2xl p-6 space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-base font-bold text-white">SMS Templates &amp; DLT Mapping</h2>
@@ -972,7 +972,7 @@ export default function SmsSettings() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {smsTemplates.map((tpl) => (
-              <div key={tpl.key} className="p-4 rounded-xl bg-[#0F0F0F] border border-[#242424] flex flex-col justify-between gap-3">
+              <div key={tpl.key} className="p-4 rounded-xl bg-[#09090B] border border-[#242424] flex flex-col justify-between gap-3">
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-sm font-semibold text-white">{tpl.label}</span>
@@ -1000,7 +1000,7 @@ export default function SmsSettings() {
 
       {/* TAB 3: EMAIL TEMPLATES */}
       {activeTab === 'email_templates' && (
-        <div className="bg-[#141414] border border-[#252525] rounded-2xl p-6 space-y-4">
+        <div className="bg-[#141414] border border-[#1E1E24] rounded-2xl p-6 space-y-4">
           <div>
             <h2 className="text-base font-bold text-white">Email Templates (Branded HTML + Plain Text)</h2>
             <p className="text-xs text-[#888888]">
@@ -1010,7 +1010,7 @@ export default function SmsSettings() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {emailTemplates.map((tpl) => (
-              <div key={tpl.key} className="p-4 rounded-xl bg-[#0F0F0F] border border-[#242424] flex flex-col justify-between gap-3">
+              <div key={tpl.key} className="p-4 rounded-xl bg-[#09090B] border border-[#242424] flex flex-col justify-between gap-3">
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-sm font-semibold text-white">{tpl.label}</span>
@@ -1039,7 +1039,7 @@ export default function SmsSettings() {
 
       {/* TAB 4: SMS HISTORY */}
       {activeTab === 'sms_history' && (
-        <div className="bg-[#141414] border border-[#252525] rounded-2xl p-6 space-y-4">
+        <div className="bg-[#141414] border border-[#1E1E24] rounded-2xl p-6 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             <div className="relative">
               <Search className="w-4 h-4 text-[#777777] absolute left-3 top-2.5" />
@@ -1088,7 +1088,7 @@ export default function SmsSettings() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="border-b border-[#252525] text-[#888888] text-xs">
+                <tr className="border-b border-[#1E1E24] text-[#888888] text-xs">
                   <th className="py-2.5 pr-4">Date &amp; Time</th>
                   <th className="py-2.5 pr-4">Recipient</th>
                   <th className="py-2.5 pr-4">Notification</th>
@@ -1166,7 +1166,7 @@ export default function SmsSettings() {
 
       {/* TAB 5: EMAIL HISTORY */}
       {activeTab === 'email_history' && (
-        <div className="bg-[#141414] border border-[#252525] rounded-2xl p-6 space-y-4">
+        <div className="bg-[#141414] border border-[#1E1E24] rounded-2xl p-6 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
             <div className="relative">
               <Search className="w-4 h-4 text-[#777777] absolute left-3 top-2.5" />
@@ -1227,7 +1227,7 @@ export default function SmsSettings() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="border-b border-[#252525] text-[#888888] text-xs">
+                <tr className="border-b border-[#1E1E24] text-[#888888] text-xs">
                   <th className="py-2.5 pr-4">Date &amp; Time</th>
                   <th className="py-2.5 pr-4">Recipient</th>
                   <th className="py-2.5 pr-4">Notification</th>

@@ -1,12 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { Eye, EyeOff, ArrowLeft, ArrowRight, Lock, Mail, AlertCircle, CheckCircle2, Dumbbell } from 'lucide-react';
+import { Eye, EyeOff, ArrowLeft, ArrowRight, Lock, Mail, AlertCircle, CheckCircle2, Dumbbell, KeyRound } from 'lucide-react';
 import authService from '../services/auth.js';
 import { DEFAULT_SAAS_BRAND } from '../config/branding.js';
 
-export default function Login({ onNavigate, onOpenRegister }) {
+export default function Login({ onNavigate }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [mfaRequired, setMfaRequired] = useState(false);
+  const [useRecovery, setUseRecovery] = useState(false);
+  const [mfaCode, setMfaCode] = useState('');
+  const [recoveryCode, setRecoveryCode] = useState('');
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [serverNotice, setServerNotice] = useState(null);
@@ -23,7 +27,7 @@ export default function Login({ onNavigate, onOpenRegister }) {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('activated') === '1') {
-      setStatusBanner('Your trainer account is now active. Sign in using your new password.');
+      setStatusBanner('Your account is now active. Sign in using your new password.');
     } else if (params.get('reset') === '1') {
       setStatusBanner('Password updated successfully. Sign in with your new password.');
     }
@@ -43,7 +47,6 @@ export default function Login({ onNavigate, onOpenRegister }) {
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       errs.email = 'Please enter a valid email address.';
     }
-
     if (!password) {
       errs.password = 'Please enter your password.';
     } else if (password.length < 6) {
@@ -70,6 +73,8 @@ export default function Login({ onNavigate, onOpenRegister }) {
         email: email.trim(),
         password,
         ...(resolvedTenantSlug ? { tenantSlug: resolvedTenantSlug } : {}),
+        ...(mfaRequired && !useRecovery && mfaCode ? { mfaCode: mfaCode.trim() } : {}),
+        ...(mfaRequired && useRecovery && recoveryCode ? { recoveryCode: recoveryCode.trim() } : {}),
       });
       let targetRoute = authService.getDashboardRoute(result.user?.role);
       const pendingPlanId = sessionStorage.getItem('mm_selected_plan_id');
@@ -83,6 +88,9 @@ export default function Login({ onNavigate, onOpenRegister }) {
         window.dispatchEvent(new PopStateEvent('popstate'));
       }
     } catch (err) {
+      if (err.code === 'MFA_REQUIRED') {
+        setMfaRequired(true);
+      }
       setServerNotice({
         type: 'error',
         message: err.message || 'Invalid email or password.',
@@ -92,214 +100,141 @@ export default function Login({ onNavigate, onOpenRegister }) {
     }
   };
 
-  const handleForgotPassword = (e) => {
-    e.preventDefault();
-    if (onNavigate) {
-      onNavigate('/forgot-password');
-    } else {
-      window.history.pushState({}, '', '/forgot-password');
-      window.dispatchEvent(new PopStateEvent('popstate'));
-    }
-  };
-
-  const handleBackToWebsite = (e) => {
+  const go = (target, e) => {
     if (e) e.preventDefault();
     if (onNavigate) {
-      onNavigate('/');
+      onNavigate(target);
     } else {
-      window.history.pushState({}, '', '/');
+      window.history.pushState({}, '', target);
       window.dispatchEvent(new PopStateEvent('popstate'));
     }
   };
 
+  const brandName = tenantBrand?.name || DEFAULT_SAAS_BRAND.appName;
+
   return (
-    <div className="min-h-screen bg-[#090909] text-[#F5F5F5] flex flex-col justify-between selection:bg-[#EB3E2E] selection:text-white">
-      {/* ── MOBILE COMPACT AUTH HEADER (< 1024px) ── */}
-      <header className="lg:hidden h-14 sm:h-16 px-4 sm:px-6 bg-[#090909]/95 backdrop-blur-md border-b border-[#303030] flex items-center justify-between sticky top-0 z-30">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-[#EB3E2E]/15 border border-[#EB3E2E]/40 flex items-center justify-center shrink-0 text-[#EB3E2E]">
-            <Dumbbell className="w-4 h-4" />
+    <div className="min-h-screen bg-[#09090B] text-[#F5F5F7] flex flex-col justify-between selection:bg-[#D62E1F] selection:text-white">
+      {/* Mobile Compact Header (< 1024px) */}
+      <header className="lg:hidden h-16 px-4 sm:px-6 bg-[#09090B]/95 backdrop-blur-md border-b border-[#202027] flex items-center justify-between sticky top-0 z-30">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-lg bg-[#D62E1F]/15 border border-[#F24B3D]/40 flex items-center justify-center shrink-0 text-[#F24B3D]">
+            <Dumbbell className="w-4 h-4" aria-hidden="true" />
           </div>
           <div className="flex flex-col min-w-0">
-            <span 
-              className="font-bold text-[13px] text-[#F5F5F5] uppercase tracking-tight truncate leading-tight"
-              style={{ fontFamily: "'Oswald', sans-serif" }}
-            >
-              {DEFAULT_SAAS_BRAND.appName}
+            <span className="font-display font-bold text-sm text-[#F5F5F7] uppercase tracking-tight truncate leading-tight">
+              {brandName}
             </span>
-            <span className="text-[8px] uppercase tracking-widest text-[#B8B8B8] truncate">
-              {DEFAULT_SAAS_BRAND.subtitle}
+            <span className="text-[11px] text-[#9CA0A8] truncate">
+              {tenantBrand ? 'Workspace Sign In' : DEFAULT_SAAS_BRAND.subtitle}
             </span>
           </div>
         </div>
+        <button
+          type="button"
+          onClick={(e) => go('/', e)}
+          className="text-xs font-medium text-[#C2C5CC] hover:text-white cursor-pointer"
+        >
+          Website
+        </button>
       </header>
 
-      {/* ── MAIN CONTENT (Split-screen on desktop, single-col on mobile) ── */}
+      {/* Main Split View */}
       <main className="flex-1 w-full flex flex-col lg:flex-row">
-        
-        {/* ════════════════════════════════════════════════
-            LEFT: BRAND & VISUAL SIDE (~45% on desktop)
-        ════════════════════════════════════════════════ */}
-        <section className="relative w-full lg:w-[45%] bg-[#090909] border-b lg:border-b-0 lg:border-r border-[#303030] p-6 sm:p-10 lg:p-14 xl:p-16 flex flex-col justify-between overflow-hidden">
-          {/* Subtle atmospheric gradient overlay */}
-          <div className="absolute inset-0 pointer-events-none overflow-hidden">
-            <div className="absolute -top-24 -left-24 w-96 h-96 rounded-full bg-[#EB3E2E]/10 blur-3xl" />
-            <div className="absolute bottom-0 right-0 w-80 h-80 rounded-full bg-[#EB3E2E]/5 blur-3xl" />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#090909] via-[#090909]/85 to-[#090909]/90" />
-          </div>
-
-          {/* Desktop Top Brand Emblem */}
-          <div className="relative z-10 hidden lg:flex items-center gap-3 animate-fadeInUp">
-            <div className="w-11 h-11 rounded-xl bg-[#EB3E2E]/15 border border-[#EB3E2E]/40 flex items-center justify-center shrink-0 text-[#EB3E2E] shadow-[0_0_15px_rgba(235,62,46,0.20)]">
-              <Dumbbell className="w-6 h-6" />
+        {/* Left Brand Panel */}
+        <section className="hidden lg:flex w-[44%] bg-[#111114] border-r border-[#202027] p-12 xl:p-16 flex-col justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-[#D62E1F]/15 border border-[#F24B3D]/40 flex items-center justify-center shrink-0 text-[#F24B3D]">
+              <Dumbbell className="w-5 h-5" aria-hidden="true" />
             </div>
             <div className="flex flex-col">
-              <span 
-                className="font-bold text-lg text-[#F5F5F5] uppercase tracking-tight leading-tight"
-                style={{ fontFamily: "'Oswald', sans-serif" }}
-              >
-                {DEFAULT_SAAS_BRAND.appName}
+              <span className="font-display font-bold text-lg text-[#F5F5F7] uppercase tracking-tight leading-tight">
+                {brandName}
               </span>
-              <span className="text-[10px] uppercase tracking-widest text-[#EB3E2E] font-semibold">
-                {DEFAULT_SAAS_BRAND.subtitle}
+              <span className="text-xs font-medium text-[#F24B3D]">
+                {tenantBrand ? 'Member & Staff Portal' : DEFAULT_SAAS_BRAND.subtitle}
               </span>
             </div>
           </div>
 
-          {/* Statement & Supporting Copy */}
-          <div className="relative z-10 my-auto py-6 sm:py-10 flex flex-col gap-4 sm:gap-6 max-w-lg">
-            <div 
-              className="inline-flex items-center px-3 py-1 rounded-full bg-[#111111] border border-[#303030] text-[9.5px] sm:text-[10.5px] uppercase font-bold tracking-widest text-[#EB3E2E] w-fit animate-fadeInUp"
-              style={{ fontFamily: "'Oswald', sans-serif" }}
-            >
-              MULTI-BRANCH GYM WORKSPACE
-            </div>
-
-            <h1 
-              className="uppercase font-bold tracking-tight text-[#F5F5F5] animate-fadeInUp"
-              style={{
-                fontFamily: "'Oswald', sans-serif",
-                fontSize: 'clamp(1.75rem, 3.8vw, 3.25rem)',
-                lineHeight: '1.05',
-                animationDelay: '100ms',
-              }}
-            >
-              YOUR STRONGEST SELF <span className="text-[#EB3E2E]">STARTS HERE.</span>
+          <div className="my-auto py-10 space-y-5 max-w-md">
+            <h1 className="font-display text-4xl xl:text-5xl font-bold uppercase tracking-tight text-white" style={{ lineHeight: 1.05 }}>
+              Unified Gym Access, Billing &amp; Coaching.
             </h1>
-
-            <p 
-              className="text-xs sm:text-sm lg:text-base text-[#B8B8B8] leading-relaxed animate-fadeInUp"
-              style={{ animationDelay: '180ms' }}
-            >
-              Join the Man &amp; Machine community and take the next step in your training journey. Built for disciplined individuals who demand real results.
+            <p className="text-sm text-[#C2C5CC] leading-relaxed">
+              Sign in with your assigned gym credentials to enter your Admin, Trainer, Staff, or Member workspace.
+              Accounts with TOTP two-factor authentication enabled are prompted after password verification.
             </p>
-
-            {/* Subtle pillar chips */}
-            <div className="hidden sm:flex flex-wrap items-center gap-2 pt-2 animate-fadeInUp" style={{ animationDelay: '240ms' }}>
-              <span className="px-3 py-1 rounded-lg bg-[#111111] border border-[#303030] text-[10px] uppercase font-bold tracking-wider text-[#B8B8B8]">
-                KOVILPATTI
-              </span>
-              <span className="px-3 py-1 rounded-lg bg-[#111111] border border-[#303030] text-[10px] uppercase font-bold tracking-wider text-[#B8B8B8]">
-                KARUR
-              </span>
-              <span className="px-3 py-1 rounded-lg bg-[#111111] border border-[#303030] text-[10px] uppercase font-bold tracking-wider text-[#B8B8B8]">
-                SIVAKASI
-              </span>
+            <div className="pt-4 border-t border-[#202027] grid grid-cols-2 gap-4 text-xs text-[#9CA0A8]">
+              <div>
+                <div className="font-semibold text-[#F5F5F7]">Role-Isolated</div>
+                <div>Permissions enforced per branch</div>
+              </div>
+              <div>
+                <div className="font-semibold text-[#F5F5F7]">MFA Ready</div>
+                <div>Authenticator &amp; recovery codes</div>
+              </div>
             </div>
           </div>
 
-          {/* Bottom Telemetry Footer */}
-          <div className="relative z-10 hidden lg:flex items-center justify-between text-[11px] font-mono text-[#B8B8B8]/80 border-t border-[#303030]/70 pt-4">
-            <span>MEMBERSHIP PORTAL // V2.0</span>
-            <span className="text-[#EB3E2E]">DISCIPLINE OVER SHORTCUTS</span>
+          <div className="text-xs font-mono text-[#9CA0A8] border-t border-[#202027] pt-4 flex items-center justify-between">
+            <span>MAN &amp; MACHINE WORKSPACE</span>
+            <span>MULTI-TENANT SAAS</span>
           </div>
         </section>
 
-        {/* ════════════════════════════════════════════════
-            RIGHT: LOGIN FORM SIDE (~55% on desktop)
-        ════════════════════════════════════════════════ */}
-        <section className="w-full lg:w-[55%] bg-[#090909] p-6 sm:p-10 lg:p-14 xl:p-16 flex flex-col justify-center items-center">
-          <div className="w-full max-w-md flex flex-col gap-6 sm:gap-8">
-
-            {/* Desktop Back to website navigation */}
+        {/* Right Form Panel */}
+        <section className="flex-1 bg-[#09090B] p-6 sm:p-10 lg:p-14 xl:p-16 flex flex-col justify-center items-center">
+          <div className="w-full max-w-md flex flex-col gap-6">
             <div className="hidden lg:flex items-center justify-between w-full">
               <a
                 href="/"
-                onClick={handleBackToWebsite}
-                className="group inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#B8B8B8] hover:text-[#EB3E2E] transition-colors py-1.5"
+                onClick={(e) => go('/', e)}
+                className="inline-flex items-center gap-2 text-xs font-semibold text-[#C2C5CC] hover:text-white transition-colors py-1"
               >
-                <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
-                <span>BACK TO WEBSITE</span>
+                <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                <span>Back to Website</span>
               </a>
-
-              <span className="text-[10.5px] uppercase font-mono text-[#B8B8B8]/60 tracking-wider">
-                SECURE ACCESS
-              </span>
+              <span className="text-xs font-mono text-[#9CA0A8]">Secure Sign In</span>
             </div>
 
-            {/* Form Header */}
-            <div className="flex flex-col gap-2">
-              <h2 
-                className="uppercase font-bold tracking-tight text-[#F5F5F5]"
-                style={{
-                  fontFamily: "'Oswald', sans-serif",
-                  fontSize: 'clamp(1.75rem, 3.2vw, 2.5rem)',
-                  lineHeight: '1.1',
-                }}
-              >
-                WELCOME BACK.
+            <div className="space-y-1.5">
+              <h2 className="font-display text-2xl sm:text-3xl font-bold uppercase tracking-tight text-white">
+                Sign In to Your Account
               </h2>
-              <p className="text-xs sm:text-sm text-[#B8B8B8]">
-                Sign in to your Man &amp; Machine account.
+              <p className="text-sm text-[#9CA0A8]">
+                {tenantBrand ? `Signing into ${tenantBrand.name}.` : 'Enter your email and password to continue.'}
               </p>
             </div>
 
-            {/* Activation / Password Reset Success Banner */}
             {statusBanner && (
               <div
                 role="status"
-                className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/40 text-xs text-emerald-200 flex items-start gap-3 animate-fadeInUp"
+                className="p-3.5 rounded-lg bg-emerald-500/10 border border-emerald-500/35 text-xs text-emerald-200 flex items-start gap-2.5"
               >
-                <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
                 <p className="leading-relaxed">{statusBanner}</p>
               </div>
             )}
 
-            {/* Server notice / Authentication error alert */}
             {serverNotice && (
-              <div 
+              <div
                 role="alert"
-                className="p-4 rounded-xl bg-[#111111] border border-[#EB3E2E] text-xs text-[#F5F5F5] flex items-start gap-3 animate-fadeInUp"
+                className="p-3.5 rounded-lg bg-red-500/10 border border-red-500/40 text-xs text-red-200 flex items-start gap-2.5"
               >
-                <AlertCircle className="w-5 h-5 text-[#EB3E2E] shrink-0 mt-0.5" />
-                <div className="flex flex-col gap-1">
-                  <span className="font-bold text-[#EB3E2E] uppercase tracking-wider text-[11px]" style={{ fontFamily: "'Oswald', sans-serif" }}>
-                    AUTHENTICATION NOTICE
-                  </span>
-                  <p className="text-[#B8B8B8] leading-relaxed">
-                    {serverNotice.message}
-                  </p>
-                </div>
+                <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" aria-hidden="true" />
+                <p className="leading-relaxed">{serverNotice.message}</p>
               </div>
             )}
 
-            {/* Login Form */}
-            <form onSubmit={handleSubmit} className="flex flex-col gap-5 w-full" noValidate>
-              
-              {/* Field 1: Email */}
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4 w-full" noValidate>
               <div className="flex flex-col gap-1.5">
-                <label 
-                  htmlFor="email"
-                  className="text-xs font-bold uppercase tracking-wider text-[#F5F5F5] flex items-center justify-between"
-                >
-                  <span>EMAIL ADDRESS</span>
-                  {errors.email && (
-                    <span className="text-[11px] text-[#EB3E2E] font-normal normal-case">{errors.email}</span>
-                  )}
+                <label htmlFor="email" className="text-xs font-semibold text-[#C2C5CC] flex items-center justify-between">
+                  <span>Email Address</span>
+                  {errors.email && <span className="text-xs text-[#F87171] font-normal">{errors.email}</span>}
                 </label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#B8B8B8]">
-                    <Mail className="w-4 h-4" />
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#9CA0A8]">
+                    <Mail className="w-4 h-4" aria-hidden="true" />
                   </div>
                   <input
                     id="email"
@@ -311,37 +246,29 @@ export default function Login({ onNavigate, onOpenRegister }) {
                       setEmail(e.target.value);
                       if (errors.email) setErrors((prev) => ({ ...prev, email: null }));
                     }}
-                    placeholder="Enter your email address"
-                    className={`w-full bg-[#111111] border rounded-xl pl-10 pr-4 py-3.5 text-sm text-[#F5F5F5] placeholder-[#B8B8B8]/50 transition-all focus:outline-none ${
-                      errors.email
-                        ? 'border-[#EB3E2E] focus:border-[#EB3E2E] focus:ring-1 focus:ring-[#EB3E2E]'
-                        : 'border-[#303030] focus:border-[#EB3E2E] focus:shadow-[0_0_15px_rgba(235,62,46,0.20)]'
-                    }`}
+                    placeholder="you@yourgym.com"
+                    className={`mm-input pl-10 ${errors.email ? 'border-[#F87171]' : ''}`}
                   />
                 </div>
               </div>
 
-              {/* Field 2: Password */}
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between">
-                  <label 
-                    htmlFor="password"
-                    className="text-xs font-bold uppercase tracking-wider text-[#F5F5F5]"
-                  >
-                    PASSWORD
+                  <label htmlFor="password" className="text-xs font-semibold text-[#C2C5CC]">
+                    Password
                   </label>
                   <button
                     type="button"
-                    onClick={handleForgotPassword}
-                    className="text-xs text-[#B8B8B8] hover:text-[#EB3E2E] font-semibold transition-colors cursor-pointer"
+                    onClick={(e) => go('/forgot-password', e)}
+                    className="text-xs text-[#C2C5CC] hover:text-[#F24B3D] font-medium transition-colors cursor-pointer"
                   >
                     Forgot password?
                   </button>
                 </div>
 
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#B8B8B8]">
-                    <Lock className="w-4 h-4" />
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#9CA0A8]">
+                    <Lock className="w-4 h-4" aria-hidden="true" />
                   </div>
                   <input
                     id="password"
@@ -354,99 +281,98 @@ export default function Login({ onNavigate, onOpenRegister }) {
                       if (errors.password) setErrors((prev) => ({ ...prev, password: null }));
                     }}
                     placeholder="Enter your password"
-                    className={`w-full bg-[#111111] border rounded-xl pl-10 pr-12 py-3.5 text-sm text-[#F5F5F5] placeholder-[#B8B8B8]/50 transition-all focus:outline-none ${
-                      errors.password
-                        ? 'border-[#EB3E2E] focus:border-[#EB3E2E] focus:ring-1 focus:ring-[#EB3E2E]'
-                        : 'border-[#303030] focus:border-[#EB3E2E] focus:shadow-[0_0_15px_rgba(235,62,46,0.20)]'
-                    }`}
+                    className={`mm-input pl-10 pr-12 ${errors.password ? 'border-[#F87171]' : ''}`}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#B8B8B8] hover:text-[#F5F5F5] transition-colors cursor-pointer"
+                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#9CA0A8] hover:text-[#F5F5F7] transition-colors cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
-                {errors.password && (
-                  <span className="text-[11px] text-[#EB3E2E] mt-0.5">{errors.password}</span>
-                )}
+                {errors.password && <span className="text-xs text-[#F87171]">{errors.password}</span>}
               </div>
 
-              {/* Submit CTA Button */}
+              {mfaRequired && (
+                <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-4 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F5F5F7]">
+                      <KeyRound className="w-3.5 h-3.5 text-[#F24B3D]" aria-hidden="true" />
+                      Two-Factor Authentication Required
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setUseRecovery((r) => !r)}
+                      className="text-xs font-medium text-[#F24B3D] hover:underline cursor-pointer"
+                    >
+                      {useRecovery ? 'Use authenticator code' : 'Use recovery code'}
+                    </button>
+                  </div>
+                  {!useRecovery ? (
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={mfaCode}
+                      onChange={(e) => setMfaCode(e.target.value)}
+                      placeholder="Enter 6-digit code"
+                      aria-label="6-digit authenticator code"
+                      className="mm-input font-mono tracking-widest"
+                    />
+                  ) : (
+                    <input
+                      type="text"
+                      value={recoveryCode}
+                      onChange={(e) => setRecoveryCode(e.target.value)}
+                      placeholder="Enter single-use recovery code"
+                      aria-label="Recovery code"
+                      className="mm-input font-mono"
+                    />
+                  )}
+                </div>
+              )}
+
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full mt-2 inline-flex items-center justify-center gap-2 bg-[#EB3E2E] hover:bg-[#FF493B] text-white font-bold text-xs uppercase tracking-wider py-4 px-6 rounded-xl shadow-[0_0_20px_rgba(235,62,46,0.30)] hover:shadow-[0_0_28px_rgba(235,62,46,0.45)] transition-all duration-200 active:scale-[0.99] cursor-pointer min-h-[48px] disabled:opacity-60 disabled:cursor-not-allowed"
+                className="w-full mt-1 min-h-[46px] inline-flex items-center justify-center gap-2 bg-[#D62E1F] hover:bg-[#BD2417] text-white font-semibold text-sm py-3 px-6 rounded-lg transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {isSubmitting ? (
-                  <span className="flex items-center gap-2">
-                    <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    <span>SIGNING IN...</span>
-                  </span>
+                  <span>Signing in...</span>
                 ) : (
                   <>
-                    <span>SIGN IN</span>
-                    <ArrowRight className="w-4 h-4" />
+                    <span>Sign In</span>
+                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
                   </>
                 )}
               </button>
             </form>
 
-            {/* ── NEW TO MAN & MACHINE SECTION ── */}
-            <div className="pt-6 border-t border-[#303030] flex flex-col gap-3 text-center">
-              <span 
-                className="text-xs uppercase font-bold tracking-wider text-[#B8B8B8]"
-                style={{ fontFamily: "'Oswald', sans-serif" }}
-              >
-                NEW TO MAN &amp; MACHINE?
-              </span>
-
+            <div className="pt-5 border-t border-[#202027] flex flex-col gap-3 text-center">
+              <span className="text-xs text-[#9CA0A8]">New member joining a registered gym?</span>
               <button
                 type="button"
-                onClick={() => {
-                  const target = resolvedTenantSlug ? `/signup/${resolvedTenantSlug}` : '/signup';
-                  if (onNavigate) {
-                    onNavigate(target);
-                  } else {
-                    window.history.pushState({}, '', target);
-                    window.dispatchEvent(new PopStateEvent('popstate'));
-                  }
-                }}
-                className="w-full inline-flex items-center justify-center gap-2 bg-[#111111] hover:bg-[#202020] hover:border-[#EB3E2E] text-[#F5F5F5] hover:text-[#EB3E2E] border border-[#303030] font-bold text-xs uppercase tracking-wider py-3.5 px-6 rounded-xl transition-all duration-200 min-h-[48px] cursor-pointer"
+                onClick={(e) => go(resolvedTenantSlug ? `/signup/${resolvedTenantSlug}` : '/signup', e)}
+                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 bg-[#16161A] hover:bg-[#1E1E24] hover:border-[#F24B3D] text-[#F5F5F7] border border-[#2A2A32] font-semibold text-sm py-2.5 px-6 rounded-lg transition-colors cursor-pointer"
               >
-                <span>CREATE YOUR ACCOUNT</span>
-                <ArrowRight className="w-4 h-4" />
+                <span>Create Your Account</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
-
-            {/* Mobile bottom back link */}
-            <div className="flex lg:hidden justify-center pt-2">
-              <a
-                href="/"
-                onClick={handleBackToWebsite}
-                className="inline-flex items-center gap-1.5 text-xs text-[#B8B8B8] hover:text-[#EB3E2E] font-semibold transition-colors"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>BACK TO WEBSITE</span>
-              </a>
-            </div>
-
           </div>
         </section>
       </main>
 
-      {/* ── MINIMAL FOOTER ── */}
-      <footer className="w-full bg-[#090909] border-t border-[#303030] py-4 px-6 text-center text-xs text-[#B8B8B8]">
+      <footer className="w-full bg-[#09090B] border-t border-[#202027] py-4 px-6 text-center text-xs text-[#9CA0A8]">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>© 2026 MAN &amp; MACHINE FITNESS. All rights reserved.</span>
-          <span 
-            className="uppercase tracking-wider text-[11px]"
-            style={{ fontFamily: "'Oswald', sans-serif" }}
-          >
-            Kovilpatti • Karur • Sivakasi
-          </span>
+          <span>© {new Date().getFullYear()} {DEFAULT_SAAS_BRAND.appName}. All rights reserved.</span>
+          <div className="flex items-center gap-4">
+            <a href="/terms" onClick={(e) => go('/terms', e)} className="hover:text-white">Terms</a>
+            <a href="/privacy" onClick={(e) => go('/privacy', e)} className="hover:text-white">Privacy</a>
+            <a href="/register" onClick={(e) => go('/register', e)} className="hover:text-white">Register a Gym</a>
+          </div>
         </div>
       </footer>
     </div>

@@ -13,24 +13,24 @@ export default function LegalPage({ type = 'terms', onNavigate }) {
   };
 
   return (
-    <div className="min-h-screen bg-[#090909] text-[#F5F5F5] px-4 py-12 sm:px-6">
-      <div className="mx-auto max-w-3xl rounded-2xl border border-[#262626] bg-[#121212] p-6 sm:p-10 space-y-6">
+    <div className="min-h-screen bg-[#09090B] text-[#F5F5F7] px-4 py-12 sm:px-6">
+      <div className="mx-auto max-w-3xl rounded-xl border border-[#2A2A32] bg-[#16161A] p-6 sm:p-10 space-y-6">
         <button
           type="button"
           onClick={() => go('/')}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#B8B8B8] hover:text-white cursor-pointer"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C2C5CC] hover:text-white cursor-pointer"
         >
-          <ArrowLeft className="h-4 w-4" /> Back to Home
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to Home
         </button>
 
         <div className="flex items-center gap-2.5">
-          <ShieldCheck className="h-6 w-6 text-[#EB3E2E]" />
-          <h1 className="text-2xl font-bold uppercase text-white" style={{ fontFamily: "'Oswald', sans-serif" }}>
-            {isPrivacy ? 'Privacy Policy' : 'Terms of Service'} — {DEFAULT_SAAS_BRAND.name}
+          <ShieldCheck className="h-6 w-6 text-[#F24B3D]" aria-hidden="true" />
+          <h1 className="font-display text-2xl font-bold uppercase text-white">
+            {isPrivacy ? 'Privacy Policy' : 'Terms of Service'} — {DEFAULT_SAAS_BRAND.appName}
           </h1>
         </div>
 
-        <div className="space-y-4 text-xs sm:text-sm text-[#B8B8B8] leading-relaxed">
+        <div className="space-y-4 text-sm text-[#C2C5CC] leading-relaxed">
           {isPrivacy ? (
             <>
               <p>

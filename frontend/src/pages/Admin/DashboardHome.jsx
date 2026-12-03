@@ -261,28 +261,21 @@ export default function DashboardHome({ onNavigate }) {
 
   return (
     <div className="space-y-6">
-      {/* ── TOP SECTION: WELCOME & QUICK ACTIONS ── */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#111111] border border-[#303030] rounded-2xl p-5">
+      {/* Top Operational Bar */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#111114] border border-[#2A2A32] rounded-xl p-5">
         <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-mono uppercase text-[#EB3E2E] tracking-wider">
-              COMMAND CENTER OVERVIEW
-            </span>
-            <span className="text-[#303030]">•</span>
-            <span className="text-xs text-[#B8B8B8] font-mono">{todayFormatted}</span>
+          <div className="flex items-center gap-2 text-xs text-[#9CA0A8] font-mono">
+            <span>{todayFormatted}</span>
           </div>
-          <h2
-            className="text-xl sm:text-2xl font-bold uppercase tracking-tight text-[#F5F5F5]"
-            style={{ fontFamily: "'Oswald', sans-serif" }}
-          >
-            GYM BUSINESS OVERVIEW
-          </h2>
-          <p className="text-xs text-[#B8B8B8]">
+          <h2 className="mm-page-title">Gym Business Overview</h2>
+          <p className="text-xs text-[#C2C5CC]">
             Managing{' '}
-            <strong className="text-[#F5F5F5]">
+            <strong className="text-[#F5F5F7]">
               {selectedBranch === 'ALL'
-                ? 'All 3 Branches (Kovilpatti, Karur, Sivakasi)'
-                : `${branches.find((b) => b._id === selectedBranch)?.city || ''} Branch`}
+                ? branches.length > 0
+                  ? `All ${branches.length} Branches (${branches.map((b) => b.city || b.name).filter(Boolean).slice(0, 4).join(', ')})`
+                  : 'All Branches'
+                : `${branches.find((b) => b._id === selectedBranch)?.city || branches.find((b) => b._id === selectedBranch)?.name || 'Selected'} Branch`}
             </strong>
           </p>
         </div>
@@ -292,75 +285,76 @@ export default function DashboardHome({ onNavigate }) {
           <button
             type="button"
             onClick={() => onNavigate?.('/admin/clients?add=1')}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#EB3E2E] hover:bg-[#FF493B] text-white transition-all cursor-pointer shadow-lg shadow-[#EB3E2E]/10"
+            className="min-h-[38px] flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#D62E1F] hover:bg-[#BD2417] text-white transition-colors cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Add Client</span>
           </button>
 
           <button
             type="button"
             onClick={() => setQuickAction('ADD_TRAINER')}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#202020] hover:bg-[#252525] text-[#F5F5F5] border border-[#303030] hover:border-[#EB3E2E] transition-all cursor-pointer"
+            className="min-h-[38px] flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#16161A] hover:bg-[#1E1E24] text-[#F5F5F7] border border-[#2A2A32] hover:border-[#F24B3D] transition-colors cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Add Trainer</span>
           </button>
 
           <button
             type="button"
             onClick={() => setQuickAction('CREATE_MEMBERSHIP')}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#202020] hover:bg-[#252525] text-[#F5F5F5] border border-[#303030] hover:border-[#EB3E2E] transition-all cursor-pointer"
+            className="min-h-[38px] flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#16161A] hover:bg-[#1E1E24] text-[#F5F5F7] border border-[#2A2A32] hover:border-[#F24B3D] transition-colors cursor-pointer"
           >
-            <CreditCard className="w-3.5 h-3.5" />
+            <CreditCard className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Membership</span>
           </button>
 
           <button
             type="button"
             onClick={() => setQuickAction('RECORD_PAYMENT')}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#202020] hover:bg-[#252525] text-[#F5F5F5] border border-[#303030] hover:border-[#EB3E2E] transition-all cursor-pointer"
+            className="min-h-[38px] flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#16161A] hover:bg-[#1E1E24] text-[#F5F5F7] border border-[#2A2A32] hover:border-[#F24B3D] transition-colors cursor-pointer"
           >
-            <TrendingUp className="w-3.5 h-3.5 text-green-400" />
+            <TrendingUp className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
             <span>Record Payment</span>
           </button>
 
           <button
             type="button"
             onClick={fetchData}
-            className="p-2 rounded-xl bg-[#202020] hover:bg-[#252525] text-[#B8B8B8] hover:text-white border border-[#303030] cursor-pointer"
+            aria-label="Refresh dashboard metrics"
+            className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-lg bg-[#16161A] hover:bg-[#1E1E24] text-[#C2C5CC] hover:text-white border border-[#2A2A32] cursor-pointer"
             title="Refresh Metrics"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      {/* ── ERROR NOTICE & RETRY ── */}
+      {/* Error Notice & Retry */}
       {error && (
-        <div className="bg-red-500/10 border border-red-500/30 rounded-2xl p-4 flex items-center justify-between gap-3 text-red-400">
+        <div role="alert" className="bg-red-500/10 border border-red-500/35 rounded-xl p-4 flex items-center justify-between gap-3 text-red-200">
           <div className="flex items-center gap-2.5">
-            <AlertCircle className="w-5 h-5 shrink-0" />
+            <AlertCircle className="w-5 h-5 text-red-400 shrink-0" aria-hidden="true" />
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider">Dashboard Data Sync Error</p>
-              <p className="text-xs text-red-300/80">{error}</p>
+              <p className="text-xs font-semibold text-red-200">Dashboard Data Sync Error</p>
+              <p className="text-xs text-red-200/80">{error}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={fetchData}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-xs font-bold uppercase text-red-300 transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-xs font-semibold text-red-200 transition-colors cursor-pointer"
           >
-            <RefreshCw className="w-3.5 h-3.5" />
+            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Retry</span>
           </button>
         </div>
       )}
 
-      {/* ── TIME RANGE FILTER ── */}
-      <div className="flex items-center justify-between gap-4 overflow-x-auto pb-1">
-        <span className="text-xs uppercase font-mono text-[#B8B8B8] shrink-0">Filter Analytics Period:</span>
-        <div className="flex items-center gap-1.5 shrink-0">
+      {/* Time Range Filter */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="text-xs font-medium text-[#9CA0A8]">Analytics Period</span>
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Analytics time period">
           {[
             { id: 'today', label: 'Today' },
             { id: '7days', label: 'Last 7 Days' },
@@ -372,10 +366,10 @@ export default function DashboardHome({ onNavigate }) {
               key={btn.id}
               type="button"
               onClick={() => setRange(btn.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                 range === btn.id
-                  ? 'bg-[#EB3E2E] text-white'
-                  : 'bg-[#181818] text-[#B8B8B8] hover:text-[#F5F5F5] border border-[#303030]'
+                  ? 'bg-[#D62E1F] text-white'
+                  : 'bg-[#16161A] text-[#C2C5CC] hover:text-[#F5F5F7] border border-[#2A2A32]'
               }`}
             >
               {btn.label}
@@ -384,141 +378,123 @@ export default function DashboardHome({ onNavigate }) {
         </div>
       </div>
 
-      {/* ── CONFIGURABLE KPI CARDS ── */}
-      <ConfiguredKpiGrid
-        dashboardValues={configuredSummary?.configuration?.dashboardValues || DEFAULT_DASHBOARD_VALUES_CLIENT}
-        values={
-          configuredSummary?.values || {
-            totalMemberCount: data?.kpis?.totalClients ?? 0,
-            activeMemberCount: data?.kpis?.activeMembers ?? 0,
-            membershipExpiryCount: data?.kpis?.expiredMemberships ?? 0,
-            presentMemberCount: data?.kpis?.todayAttendance ?? 0,
-            monthCollection: data?.kpis?.monthlyRevenue ?? 0,
-            pendingBalance: data?.kpis?.pendingPaymentsTotal ?? 0,
-            activeStaffCount: data?.kpis?.activeTrainers ?? 0,
-          }
-        }
-        onNavigate={onNavigate}
-      />
-
-      {/* ── CORE OPERATIONAL SUMMARY STRIP ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
-        {/* Total Trainers */}
-        <div
-          onClick={() => onNavigate && onNavigate('/admin/trainers')}
-          className="bg-[#181818] border border-[#303030] rounded-2xl p-4 sm:p-5 flex flex-col justify-between hover:border-[#EB3E2E]/60 transition-all cursor-pointer"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono uppercase text-[#B8B8B8]">TOTAL TRAINERS</span>
-            <div className="w-8 h-8 rounded-lg bg-[#EB3E2E]/10 border border-[#EB3E2E]/30 flex items-center justify-center text-[#EB3E2E]">
-              <Dumbbell className="w-4 h-4" />
-            </div>
+      {loading && !data ? (
+        <div className="space-y-4 animate-pulse" aria-busy="true" aria-label="Loading dashboard metrics">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {[1, 2, 3, 4].map((n) => (
+              <div key={n} className="h-28 rounded-xl bg-[#16161A] border border-[#202027]" />
+            ))}
           </div>
-          <div className="mt-3 flex flex-col">
-            <span
-              className="text-2xl sm:text-3xl font-bold text-[#F5F5F5]"
-              style={{ fontFamily: "'Oswald', sans-serif" }}
+          <div className="h-56 rounded-xl bg-[#16161A] border border-[#202027]" />
+        </div>
+      ) : (
+        <>
+          {/* Configured KPIs */}
+          <ConfiguredKpiGrid
+            dashboardValues={configuredSummary?.configuration?.dashboardValues || DEFAULT_DASHBOARD_VALUES_CLIENT}
+            values={
+              configuredSummary?.values || {
+                totalMemberCount: data?.kpis?.totalClients ?? 0,
+                activeMemberCount: data?.kpis?.activeMembers ?? 0,
+                membershipExpiryCount: data?.kpis?.expiredMemberships ?? 0,
+                presentMemberCount: data?.kpis?.todayAttendance ?? 0,
+                monthCollection: data?.kpis?.monthlyRevenue ?? 0,
+                pendingBalance: data?.kpis?.pendingPaymentsTotal ?? 0,
+                activeStaffCount: data?.kpis?.activeTrainers ?? 0,
+              }
+            }
+            onNavigate={onNavigate}
+          />
+
+          {/* Secondary Operational Strip (Divider-separated 4-column bar, avoids extra card boxes) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#202027] rounded-xl border border-[#2A2A32] bg-[#16161A] overflow-hidden">
+            <button
+              type="button"
+              onClick={() => onNavigate && onNavigate('/admin/trainers')}
+              className="p-4 text-left hover:bg-[#1E1E24] transition-colors cursor-pointer flex flex-col gap-1"
             >
-              {data?.kpis?.totalTrainers ?? 0}
-            </span>
-            <span className="text-[11px] text-[#B8B8B8] mt-0.5">
-              {data?.kpis?.activeTrainers !== undefined ? `${data.kpis.activeTrainers} Active Coaches` : 'Certified Strength Coaches'}
-            </span>
+              <span className="text-xs font-medium text-[#9CA0A8]">Total Trainers</span>
+              <span className="mm-kpi-value">{data?.kpis?.totalTrainers ?? 0}</span>
+              <span className="text-xs text-[#C2C5CC]">
+                {data?.kpis?.activeTrainers !== undefined ? `${data.kpis.activeTrainers} Active Coaches` : 'Active Coaches'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate && onNavigate('/admin/finance/expenses')}
+              className="p-4 text-left hover:bg-[#1E1E24] transition-colors cursor-pointer flex flex-col gap-1"
+            >
+              <span className="text-xs font-medium text-[#9CA0A8]">Expenses (Month)</span>
+              <span className="mm-kpi-value">₹{(data?.kpis?.monthlyExpenses ?? 0).toLocaleString('en-IN')}</span>
+              <span className="text-xs text-[#C2C5CC]">View expense ledger &rarr;</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate && onNavigate('/admin/finance/summary')}
+              className="p-4 text-left hover:bg-[#1E1E24] transition-colors cursor-pointer flex flex-col gap-1"
+            >
+              <span className="text-xs font-medium text-[#9CA0A8]">Net Revenue (Month)</span>
+              <span className="mm-kpi-value text-emerald-400">₹{(data?.kpis?.netRevenue ?? 0).toLocaleString('en-IN')}</span>
+              <span className="text-xs text-[#C2C5CC]">Finance summary &rarr;</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate && onNavigate('/admin/membership-plans')}
+              className="p-4 text-left hover:bg-[#1E1E24] transition-colors cursor-pointer flex flex-col gap-1"
+            >
+              <span className="text-xs font-medium text-[#9CA0A8]">Active Plans</span>
+              <span className="mm-kpi-value">{plans?.filter((p) => p.isActive).length || plans?.length || 0}</span>
+              <span className="text-xs text-[#F24B3D]">Manage plan catalog &rarr;</span>
+            </button>
+          </div>
+        </>
+      )}
+
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-lg bg-[#D62E1F]/12 border border-[#F24B3D]/35 flex items-center justify-center shrink-0">
+            <MessageCircle className="w-4 h-4 text-[#F24B3D]" aria-hidden="true" />
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-[#F5F5F7]">WhatsApp Messaging</p>
+            <p className="text-xs text-[#9CA0A8]">
+              {whatsappSummary ? "Today's communication activity" : 'No WhatsApp messages sent yet.'}
+            </p>
           </div>
         </div>
-
-        {/* Monthly Expenses */}
-        <div
-          onClick={() => onNavigate && onNavigate('/admin/finance/expenses')}
-          className="bg-[#181818] border border-[#303030] rounded-2xl p-4 sm:p-5 flex flex-col justify-between hover:border-[#EB3E2E]/60 transition-all cursor-pointer"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono uppercase text-[#B8B8B8]">EXPENSES (MONTH)</span>
-            <div className="w-8 h-8 rounded-lg bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400">
-              <AlertTriangle className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="mt-3 flex flex-col">
-            <span
-              className="text-2xl sm:text-3xl font-bold text-[#F5F5F5]"
-              style={{ fontFamily: "'Oswald', sans-serif" }}
-            >
-              ₹{(data?.kpis?.monthlyExpenses ?? 0).toLocaleString()}
-            </span>
-            <span className="text-[11px] text-[#B8B8B8] mt-0.5">
-              View expense ledger &rarr;
-            </span>
-          </div>
+        <div className="grid grid-cols-4 gap-4 text-center text-xs mm-tabular">
+          <div><b className="block text-[#F5F5F7]">{whatsappSummary?.messagesToday || 0}</b><span className="text-[#9CA0A8]">Sent</span></div>
+          <div><b className="block text-emerald-400">{whatsappSummary?.delivered || 0}</b><span className="text-[#9CA0A8]">Delivered</span></div>
+          <div><b className="block text-[#F5F5F7]">{whatsappSummary?.read || 0}</b><span className="text-[#9CA0A8]">Read</span></div>
+          <div><b className="block text-red-400">{whatsappSummary?.failed || 0}</b><span className="text-[#9CA0A8]">Failed</span></div>
         </div>
-
-        {/* 9. Net Revenue (Month) */}
-        <div
-          onClick={() => onNavigate && onNavigate('/admin/finance/summary')}
-          className="bg-[#181818] border border-[#303030] rounded-2xl p-4 sm:p-5 flex flex-col justify-between hover:border-[#EB3E2E]/60 transition-all cursor-pointer"
+        <button
+          type="button"
+          onClick={() => onNavigate?.('/admin/settings/whatsapp/logs')}
+          className="text-xs font-semibold text-[#F24B3D] hover:underline cursor-pointer"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono uppercase text-[#B8B8B8]">NET REVENUE (MONTH)</span>
-            <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
-              <CheckCircle2 className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="mt-3 flex flex-col">
-            <span
-              className="text-2xl sm:text-3xl font-bold text-emerald-400"
-              style={{ fontFamily: "'Oswald', sans-serif" }}
-            >
-              ₹{(data?.kpis?.netRevenue ?? 0).toLocaleString()}
-            </span>
-            <span className="text-[11px] text-[#B8B8B8] mt-0.5">
-              Finance Summary &rarr;
-            </span>
-          </div>
-        </div>
-
-        {/* 10. Active Membership Plans */}
-        <div
-          onClick={() => onNavigate && onNavigate('/admin/membership-plans')}
-          className="bg-[#181818] border border-[#303030] rounded-2xl p-4 sm:p-5 flex flex-col justify-between hover:border-[#EB3E2E]/60 transition-all cursor-pointer"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono uppercase text-[#B8B8B8]">ACTIVE PLANS</span>
-            <div className="w-8 h-8 rounded-lg bg-[#EB3E2E]/10 border border-[#EB3E2E]/20 flex items-center justify-center text-[#EB3E2E]">
-              <ClipboardList className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="mt-3 flex flex-col">
-            <span
-              className="text-2xl sm:text-3xl font-bold text-[#F5F5F5]"
-              style={{ fontFamily: "'Oswald', sans-serif" }}
-            >
-              {plans?.filter((p) => p.isActive).length || plans?.length || 4}
-            </span>
-            <span className="text-[11px] text-[#EB3E2E]/90 mt-0.5">Configured in catalog &rarr;</span>
-          </div>
-        </div>
-      </div>
-
-      <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3"><div className="w-10 h-10 rounded-xl bg-[#F03B2E]/10 border border-[#F03B2E]/30 flex items-center justify-center"><MessageCircle className="w-5 h-5 text-[#F03B2E]" /></div><div><p className="text-sm font-bold text-[#F5F5F5]">WhatsApp</p><p className="text-xs text-[#858585]">{whatsappSummary ? 'Today’s communication activity' : 'No WhatsApp messages sent yet.'}</p></div></div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 text-center text-xs"><div><b className="block text-[#F5F5F5]">{whatsappSummary?.messagesToday || 0}</b><span className="text-[#858585]">Sent</span></div><div><b className="block text-green-400">{whatsappSummary?.delivered || 0}</b><span className="text-[#858585]">Delivered</span></div><div><b className="block text-[#F5F5F5]">{whatsappSummary?.read || 0}</b><span className="text-[#858585]">Read</span></div><div><b className="block text-red-400">{whatsappSummary?.failed || 0}</b><span className="text-[#858585]">Failed</span></div></div>
-        <button type="button" onClick={() => onNavigate?.('/admin/settings/whatsapp/logs')} className="text-xs font-bold uppercase text-[#F03B2E]">View Logs</button>
+          View Logs
+        </button>
       </div>
 
       {/* ── CHARTS & ANALYTICS SECTION ── */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Chart 1: Monthly Revenue Trend */}
-        <div className="lg:col-span-2 bg-[#181818] border border-[#303030] rounded-2xl p-5 flex flex-col justify-between">
+        <div className="lg:col-span-2 bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h3
-                className="text-sm font-bold uppercase tracking-wider text-[#F5F5F5]"
-                style={{ fontFamily: "'Oswald', sans-serif" }}
+                className="text-sm font-bold uppercase tracking-wider text-[#F5F5F7]"
+                style={{ fontFamily: "'Barlow', sans-serif" }}
               >
                 Monthly Revenue Performance (Confirmed Paid)
               </h3>
-              <p className="text-[11px] text-[#B8B8B8]">Confirmed revenue collections across past 6 months</p>
+              <p className="text-[11px] text-[#9CA0A8]">Confirmed revenue collections across past 6 months</p>
             </div>
-            <span className="text-xs font-mono text-[#EB3E2E]">INR (₹)</span>
+            <span className="text-xs font-mono text-[#F24B3D]">INR (₹)</span>
           </div>
 
           {/* SVG Visual Bar Chart */}
@@ -531,7 +507,7 @@ export default function DashboardHome({ onNavigate }) {
                 <div key={idx} className="flex-1 flex flex-col items-center gap-2 group relative">
                   {/* Tooltip */}
                   <div
-                    className="absolute -top-8 opacity-0 group-hover:opacity-100 transition-opacity text-[10px] font-bold py-1 px-2 rounded border pointer-events-none whitespace-nowrap z-10"
+                    className="absolute -top-8 opacity-0 group-hover:opacity-100 transition-opacity text-[11px] font-bold py-1 px-2 rounded border pointer-events-none whitespace-nowrap z-10"
                     style={{
                       backgroundColor: chartTheme.tooltipBg,
                       color: chartTheme.tooltipText,
@@ -550,7 +526,7 @@ export default function DashboardHome({ onNavigate }) {
                       style={{ height: `${heightPercent}%`, background: chartTheme.barGradient }}
                     />
                   </div>
-                  <span className="text-[10px] font-mono uppercase" style={{ color: chartTheme.mutedText }}>
+                  <span className="text-[11px] font-mono uppercase" style={{ color: chartTheme.mutedText }}>
                     {item.month}
                   </span>
                 </div>
@@ -560,15 +536,15 @@ export default function DashboardHome({ onNavigate }) {
         </div>
 
         {/* Chart 2: Branch-wise Active Memberships */}
-        <div className="bg-[#181818] border border-[#303030] rounded-2xl p-5 flex flex-col justify-between">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 flex flex-col justify-between">
           <div className="mb-4">
             <h3
-              className="text-sm font-bold uppercase tracking-wider text-[#F5F5F5]"
-              style={{ fontFamily: "'Oswald', sans-serif" }}
+              className="text-sm font-bold uppercase tracking-wider text-[#F5F5F7]"
+              style={{ fontFamily: "'Barlow', sans-serif" }}
             >
               Branch Comparison
             </h3>
-            <p className="text-[11px] text-[#B8B8B8]">Active athletes across operational hubs</p>
+            <p className="text-[11px] text-[#9CA0A8]">Active athletes across operational hubs</p>
           </div>
 
           <div className="space-y-4 my-auto">
@@ -580,16 +556,16 @@ export default function DashboardHome({ onNavigate }) {
               return (
                 <div key={idx} className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-[#F5F5F5]">{b.city} Branch</span>
-                    <span className="font-mono text-[#EB3E2E]">{b.activeCount} active</span>
+                    <span className="font-bold text-[#F5F5F7]">{b.city} Branch</span>
+                    <span className="font-mono text-[#F24B3D]">{b.activeCount} active</span>
                   </div>
-                  <div className="w-full h-2.5 bg-[#252525] rounded-full overflow-hidden">
+                  <div className="w-full h-2.5 bg-[#1E1E24] rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-[#EB3E2E] rounded-full transition-all duration-700"
+                      className="h-full bg-[#D62E1F] rounded-full transition-all duration-700"
                       style={{ width: `${percent}%` }}
                     />
                   </div>
-                  <div className="flex justify-between text-[10px] text-[#B8B8B8]">
+                  <div className="flex justify-between text-[11px] text-[#9CA0A8]">
                     <span>Total registered: {b.clientCount}</span>
                     <span>Monthly: ₹{b.monthlyRevenue.toLocaleString()}</span>
                   </div>
@@ -601,7 +577,7 @@ export default function DashboardHome({ onNavigate }) {
           <button
             type="button"
             onClick={() => onNavigate && onNavigate('/admin/branches')}
-            className="w-full mt-4 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#202020] hover:bg-[#303030] text-[#F5F5F5] transition-colors cursor-pointer"
+            className="w-full mt-4 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#1E1E24] hover:bg-[#2A2A32] text-[#F5F5F7] transition-colors cursor-pointer"
           >
             <span>View Branch Specifications</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -612,18 +588,18 @@ export default function DashboardHome({ onNavigate }) {
       {/* ── SECONDARY VISUALIZATIONS ROW ── */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Daily Attendance (Last 7 Days) */}
-        <div className="bg-[#181818] border border-[#303030] rounded-2xl p-5">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h3
-                className="text-sm font-bold uppercase tracking-wider text-[#F5F5F5]"
-                style={{ fontFamily: "'Oswald', sans-serif" }}
+                className="text-sm font-bold uppercase tracking-wider text-[#F5F5F7]"
+                style={{ fontFamily: "'Barlow', sans-serif" }}
               >
                 Daily Attendance Trend
               </h3>
-              <p className="text-[11px] text-[#B8B8B8]">Gym visits recorded in the last 7 days</p>
+              <p className="text-[11px] text-[#9CA0A8]">Gym visits recorded in the last 7 days</p>
             </div>
-            <CalendarCheck className="w-4 h-4 text-[#EB3E2E]" />
+            <CalendarCheck className="w-4 h-4 text-[#F24B3D]" />
           </div>
 
           <div className="h-32 flex items-end justify-between gap-2 pt-2">
@@ -642,7 +618,7 @@ export default function DashboardHome({ onNavigate }) {
                       style={{ height: `${height}%`, backgroundColor: chartTheme.accent }}
                     />
                   </div>
-                  <span className="text-[9px] font-mono" style={{ color: chartTheme.mutedText }}>{day.day}</span>
+                  <span className="text-[11px] font-mono" style={{ color: chartTheme.mutedText }}>{day.day}</span>
                 </div>
               );
             })}
@@ -650,27 +626,27 @@ export default function DashboardHome({ onNavigate }) {
         </div>
 
         {/* Membership Status Distribution */}
-        <div className="bg-[#181818] border border-[#303030] rounded-2xl p-5">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h3
-                className="text-sm font-bold uppercase tracking-wider text-[#F5F5F5]"
-                style={{ fontFamily: "'Oswald', sans-serif" }}
+                className="text-sm font-bold uppercase tracking-wider text-[#F5F5F7]"
+                style={{ fontFamily: "'Barlow', sans-serif" }}
               >
                 Membership Portfolio Breakdown
               </h3>
-              <p className="text-[11px] text-[#B8B8B8]">Client status ratio across database</p>
+              <p className="text-[11px] text-[#9CA0A8]">Client status ratio across database</p>
             </div>
-            <CreditCard className="w-4 h-4 text-[#EB3E2E]" />
+            <CreditCard className="w-4 h-4 text-[#F24B3D]" />
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             {data?.charts?.membershipDistribution?.map((item, idx) => (
-              <div key={idx} className="bg-[#202020] border border-[#303030] rounded-xl p-3 flex flex-col">
-                <span className="text-[10px] font-mono text-[#B8B8B8] uppercase">{item.status}</span>
+              <div key={idx} className="bg-[#1E1E24] border border-[#2A2A32] rounded-xl p-3 flex flex-col">
+                <span className="text-[11px] font-mono text-[#9CA0A8] uppercase">{item.status}</span>
                 <span
-                  className="text-lg font-bold text-[#F5F5F5] mt-1"
-                  style={{ fontFamily: "'Oswald', sans-serif" }}
+                  className="text-lg font-bold text-[#F5F5F7] mt-1"
+                  style={{ fontFamily: "'Barlow', sans-serif" }}
                 >
                   {item.count}
                 </span>
@@ -694,25 +670,25 @@ export default function DashboardHome({ onNavigate }) {
         />
 
         {/* Right: Recent Activity Timeline (1 col) */}
-        <div className="bg-[#181818] border border-[#303030] rounded-2xl p-5">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5">
           <div className="flex items-center justify-between mb-4">
             <h3
-              className="text-sm font-bold uppercase tracking-wider text-[#F5F5F5]"
-              style={{ fontFamily: "'Oswald', sans-serif" }}
+              className="text-sm font-bold uppercase tracking-wider text-[#F5F5F7]"
+              style={{ fontFamily: "'Barlow', sans-serif" }}
             >
               Recent Gym Events
             </h3>
-            <span className="text-[10px] font-mono text-[#EB3E2E] uppercase">Live Feed</span>
+            <span className="text-[11px] font-mono text-[#F24B3D] uppercase">Live Feed</span>
           </div>
 
           <div className="space-y-3.5">
             {data?.activities?.length > 0 ? (
               data.activities.map((act) => (
-                <div key={act.id} className="flex items-start gap-3 border-l-2 border-[#303030] pl-3 py-0.5">
+                <div key={act.id} className="flex items-start gap-3 border-l-2 border-[#2A2A32] pl-3 py-0.5">
                   <div className="flex flex-col">
-                    <span className="text-xs font-bold text-[#F5F5F5]">{act.title}</span>
-                    <span className="text-[11px] text-[#B8B8B8] mt-0.5">{act.description}</span>
-                    <span className="text-[9px] font-mono text-[#EB3E2E] mt-1">
+                    <span className="text-xs font-bold text-[#F5F5F7]">{act.title}</span>
+                    <span className="text-[11px] text-[#9CA0A8] mt-0.5">{act.description}</span>
+                    <span className="text-[11px] font-mono text-[#F24B3D] mt-1">
                       {new Date(act.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} •{' '}
                       {new Date(act.timestamp).toLocaleDateString()}
                     </span>
@@ -720,7 +696,7 @@ export default function DashboardHome({ onNavigate }) {
                 </div>
               ))
             ) : (
-              <div className="py-8 text-center text-xs text-[#B8B8B8]">No recent events recorded.</div>
+              <div className="py-8 text-center text-xs text-[#9CA0A8]">No recent events recorded.</div>
             )}
           </div>
         </div>
@@ -732,10 +708,10 @@ export default function DashboardHome({ onNavigate }) {
           {/* Modal 1: Add Client */}
           {quickAction === 'ADD_CLIENT' && (
         <div className="mm-dashboard-theme fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="bg-[#181818] border border-[#303030] rounded-2xl w-full max-w-md p-6 relative">
+          <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl w-full max-w-md p-6 relative">
             <h3
-              className="text-lg font-bold uppercase tracking-tight text-[#F5F5F5] mb-4"
-              style={{ fontFamily: "'Oswald', sans-serif" }}
+              className="text-lg font-bold uppercase tracking-tight text-[#F5F5F7] mb-4"
+              style={{ fontFamily: "'Barlow', sans-serif" }}
             >
               Quick Register Athlete
             </h3>
@@ -745,46 +721,46 @@ export default function DashboardHome({ onNavigate }) {
 
             <form onSubmit={handleQuickClientSubmit} className="space-y-3">
               <div>
-                <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Full Name</label>
+                <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Full Name</label>
                 <input
                   type="text"
                   required
                   value={clientForm.name}
                   onChange={(e) => setClientForm({ ...clientForm, name: e.target.value })}
-                  className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F5] focus:border-[#EB3E2E] focus:outline-none"
+                  className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                   placeholder="e.g. Arun Vijay"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Email (Optional)</label>
+                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Email (Optional)</label>
                   <input
                     type="email"
                     value={clientForm.email}
                     onChange={(e) => setClientForm({ ...clientForm, email: e.target.value })}
-                    className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F5] focus:border-[#EB3E2E] focus:outline-none"
+                    className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                     placeholder="athlete@domain.com"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Phone (Optional)</label>
+                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Phone (Optional)</label>
                   <input
                     type="text"
                     value={clientForm.phone}
                     onChange={(e) => setClientForm({ ...clientForm, phone: e.target.value })}
-                    className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F5] focus:border-[#EB3E2E] focus:outline-none"
+                    className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                     placeholder="9876543210"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Assigned Branch</label>
+                <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Assigned Branch</label>
                 <select
                   value={clientForm.branchId}
                   onChange={(e) => setClientForm({ ...clientForm, branchId: e.target.value })}
-                  className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#EB3E2E] focus:outline-none"
+                  className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                 >
                   {branches.map((b) => (
                     <option key={b._id} value={b._id}>
@@ -796,11 +772,11 @@ export default function DashboardHome({ onNavigate }) {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Fitness Goal</label>
+                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Fitness Goal</label>
                   <select
                     value={clientForm.fitnessGoal}
                     onChange={(e) => setClientForm({ ...clientForm, fitnessGoal: e.target.value })}
-                    className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#EB3E2E] focus:outline-none"
+                    className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                   >
                     <option value="Muscle Building">Muscle Building</option>
                     <option value="Weight Loss">Weight Loss</option>
@@ -809,12 +785,12 @@ export default function DashboardHome({ onNavigate }) {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Password</label>
+                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Password</label>
                   <input
                     type="text"
                     value={clientForm.password}
                     onChange={(e) => setClientForm({ ...clientForm, password: e.target.value })}
-                    className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F5] focus:border-[#EB3E2E] focus:outline-none"
+                    className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                   />
                 </div>
               </div>
@@ -823,14 +799,14 @@ export default function DashboardHome({ onNavigate }) {
                 <button
                   type="button"
                   onClick={() => setQuickAction(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#202020] hover:bg-[#303030] text-[#B8B8B8] cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#1E1E24] hover:bg-[#2A2A32] text-[#9CA0A8] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={modalLoading}
-                  className="px-5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#EB3E2E] hover:bg-[#FF493B] text-white cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#D62E1F] hover:bg-[#FF493B] text-white cursor-pointer disabled:opacity-50"
                 >
                   {modalLoading ? 'Saving...' : 'Register Client'}
                 </button>
@@ -843,10 +819,10 @@ export default function DashboardHome({ onNavigate }) {
       {/* Modal 2: Add Trainer */}
       {quickAction === 'ADD_TRAINER' && (
         <div className="mm-dashboard-theme fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="bg-[#181818] border border-[#303030] rounded-2xl w-full max-w-md p-6 relative">
+          <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl w-full max-w-md p-6 relative">
             <h3
-              className="text-lg font-bold uppercase tracking-tight text-[#F5F5F5] mb-4"
-              style={{ fontFamily: "'Oswald', sans-serif" }}
+              className="text-lg font-bold uppercase tracking-tight text-[#F5F5F7] mb-4"
+              style={{ fontFamily: "'Barlow', sans-serif" }}
             >
               Onboard Coach / Trainer
             </h3>
@@ -856,38 +832,38 @@ export default function DashboardHome({ onNavigate }) {
 
             <form onSubmit={handleQuickTrainerSubmit} className="space-y-3">
               <div>
-                <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Coach Name</label>
+                <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Coach Name</label>
                 <input
                   type="text"
                   required
                   value={trainerForm.name}
                   onChange={(e) => setTrainerForm({ ...trainerForm, name: e.target.value })}
-                  className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F5] focus:border-[#EB3E2E] focus:outline-none"
+                  className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                   placeholder="e.g. Master Trainer Vignesh"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Email</label>
+                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Email</label>
                   <input
                     type="email"
                     required
                     value={trainerForm.email}
                     onChange={(e) => setTrainerForm({ ...trainerForm, email: e.target.value })}
-                    className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F5] focus:border-[#EB3E2E] focus:outline-none"
+                    className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                     placeholder="coach@manandmachine.com"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Phone</label>
+                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Phone</label>
                   <input
                     type="tel"
                     inputMode="tel"
                     required
                     value={trainerForm.phone}
                     onChange={(e) => setTrainerForm({ ...trainerForm, phone: e.target.value })}
-                    className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F5] focus:border-[#EB3E2E] focus:outline-none"
+                    className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                     placeholder="9842100000 or +91 98421 00000"
                   />
                 </div>
@@ -895,11 +871,11 @@ export default function DashboardHome({ onNavigate }) {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Branch</label>
+                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Branch</label>
                   <select
                     value={trainerForm.branchId}
                     onChange={(e) => setTrainerForm({ ...trainerForm, branchId: e.target.value })}
-                    className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#EB3E2E] focus:outline-none"
+                    className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                   >
                     {branches.map((b) => (
                       <option key={b._id} value={b._id}>
@@ -909,24 +885,24 @@ export default function DashboardHome({ onNavigate }) {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Experience (Years)</label>
+                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Experience (Years)</label>
                   <input
                     type="number"
                     min="1"
                     value={trainerForm.experienceYears}
                     onChange={(e) => setTrainerForm({ ...trainerForm, experienceYears: e.target.value })}
-                    className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F5] focus:border-[#EB3E2E] focus:outline-none"
+                    className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Specialization</label>
+                <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Specialization</label>
                 <input
                   type="text"
                   value={trainerForm.specialization}
                   onChange={(e) => setTrainerForm({ ...trainerForm, specialization: e.target.value })}
-                  className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F5] focus:border-[#EB3E2E] focus:outline-none"
+                  className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                   placeholder="e.g. Strength & Conditioning, Powerlifting"
                 />
               </div>
@@ -935,14 +911,14 @@ export default function DashboardHome({ onNavigate }) {
                 <button
                   type="button"
                   onClick={() => setQuickAction(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#202020] hover:bg-[#303030] text-[#B8B8B8] cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#1E1E24] hover:bg-[#2A2A32] text-[#9CA0A8] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={modalLoading}
-                  className="px-5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#EB3E2E] hover:bg-[#FF493B] text-white cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#D62E1F] hover:bg-[#FF493B] text-white cursor-pointer disabled:opacity-50"
                 >
                   {modalLoading ? 'Creating...' : 'Onboard Trainer'}
                 </button>
@@ -955,10 +931,10 @@ export default function DashboardHome({ onNavigate }) {
       {/* Modal 3: Create Membership */}
       {quickAction === 'CREATE_MEMBERSHIP' && (
         <div className="mm-dashboard-theme fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="bg-[#181818] border border-[#303030] rounded-2xl w-full max-w-md p-6 relative">
+          <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl w-full max-w-md p-6 relative">
             <h3
-              className="text-lg font-bold uppercase tracking-tight text-[#F5F5F5] mb-4"
-              style={{ fontFamily: "'Oswald', sans-serif" }}
+              className="text-lg font-bold uppercase tracking-tight text-[#F5F5F7] mb-4"
+              style={{ fontFamily: "'Barlow', sans-serif" }}
             >
               Assign Client Membership
             </h3>
@@ -968,7 +944,7 @@ export default function DashboardHome({ onNavigate }) {
 
             <form onSubmit={handleQuickMembershipSubmit} className="space-y-3">
               <div>
-                <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Select Athlete *</label>
+                <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Select Athlete *</label>
                 <select
                   required
                   value={membershipForm.userId}
@@ -988,7 +964,7 @@ export default function DashboardHome({ onNavigate }) {
                       isAvailable: bp ? bp.isAvailable : true,
                     }));
                   }}
-                  className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#EB3E2E] focus:outline-none"
+                  className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                 >
                   <option value="">-- Choose Client --</option>
                   {allClientsList.map((c) => (
@@ -1001,7 +977,7 @@ export default function DashboardHome({ onNavigate }) {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Branch *</label>
+                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Branch *</label>
                   <select
                     value={membershipForm.branchId}
                     onChange={(e) => {
@@ -1017,7 +993,7 @@ export default function DashboardHome({ onNavigate }) {
                         isAvailable: bp ? bp.isAvailable : true,
                       }));
                     }}
-                    className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#EB3E2E] focus:outline-none"
+                    className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                   >
                     {branches.map((b) => (
                       <option key={b._id} value={b._id}>
@@ -1028,7 +1004,7 @@ export default function DashboardHome({ onNavigate }) {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Plan *</label>
+                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Plan *</label>
                   <select
                     value={membershipForm.planId}
                     onChange={(e) => {
@@ -1047,7 +1023,7 @@ export default function DashboardHome({ onNavigate }) {
                         isAvailable: bp ? bp.isAvailable : true,
                       }));
                     }}
-                    className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#EB3E2E] focus:outline-none"
+                    className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                   >
                     {plans.map((p) => (
                       <option key={p._id} value={p._id}>
@@ -1065,13 +1041,13 @@ export default function DashboardHome({ onNavigate }) {
               )}
 
               <div>
-                <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Confirmed Amount (₹) *</label>
+                <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Confirmed Amount (₹) *</label>
                 <input
                   type="number"
                   required
                   value={membershipForm.amount}
                   onChange={(e) => setMembershipForm({ ...membershipForm, amount: e.target.value })}
-                  className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F5] focus:border-[#EB3E2E] focus:outline-none"
+                  className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                 />
               </div>
 
@@ -1079,14 +1055,14 @@ export default function DashboardHome({ onNavigate }) {
                 <button
                   type="button"
                   onClick={() => setQuickAction(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#202020] hover:bg-[#303030] text-[#B8B8B8] cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#1E1E24] hover:bg-[#2A2A32] text-[#9CA0A8] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={modalLoading || !membershipForm.isAvailable}
-                  className="px-5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#EB3E2E] hover:bg-[#FF493B] text-white cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#D62E1F] hover:bg-[#FF493B] text-white cursor-pointer disabled:opacity-50"
                 >
                   {modalLoading ? 'Assigning...' : 'Assign Membership'}
                 </button>
@@ -1099,10 +1075,10 @@ export default function DashboardHome({ onNavigate }) {
       {/* Modal 4: Record Payment */}
       {quickAction === 'RECORD_PAYMENT' && (
         <div className="mm-dashboard-theme fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="bg-[#181818] border border-[#303030] rounded-2xl w-full max-w-md p-6 relative">
+          <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl w-full max-w-md p-6 relative">
             <h3
-              className="text-lg font-bold uppercase tracking-tight text-[#F5F5F5] mb-4"
-              style={{ fontFamily: "'Oswald', sans-serif" }}
+              className="text-lg font-bold uppercase tracking-tight text-[#F5F5F7] mb-4"
+              style={{ fontFamily: "'Barlow', sans-serif" }}
             >
               Record Offline Gym Payment
             </h3>
@@ -1112,12 +1088,12 @@ export default function DashboardHome({ onNavigate }) {
 
             <form onSubmit={handleQuickPaymentSubmit} className="space-y-3">
               <div>
-                <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Select Athlete</label>
+                <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Select Athlete</label>
                 <select
                   required
                   value={paymentForm.userId}
                   onChange={(e) => setPaymentForm({ ...paymentForm, userId: e.target.value })}
-                  className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#EB3E2E] focus:outline-none"
+                  className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                 >
                   <option value="">-- Choose Client --</option>
                   {allClientsList.map((c) => (
@@ -1130,22 +1106,22 @@ export default function DashboardHome({ onNavigate }) {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Amount Paid (₹)</label>
+                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Amount Paid (₹)</label>
                   <input
                     type="number"
                     required
                     value={paymentForm.amount}
                     onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
-                    className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F5] focus:border-[#EB3E2E] focus:outline-none"
+                    className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                     placeholder="e.g. 5000"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Payment Method</label>
+                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Payment Method</label>
                   <select
                     value={paymentForm.paymentMethod}
                     onChange={(e) => setPaymentForm({ ...paymentForm, paymentMethod: e.target.value })}
-                    className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5] focus:border-[#EB3E2E] focus:outline-none"
+                    className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                   >
                     <option value="UPI">UPI (GPay / PhonePe)</option>
                     <option value="CASH">Cash at Desk</option>
@@ -1156,13 +1132,13 @@ export default function DashboardHome({ onNavigate }) {
               </div>
 
               <div>
-                <label className="block text-[11px] font-mono uppercase text-[#B8B8B8] mb-1">Payment Description</label>
+                <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Payment Description</label>
                 <input
                   type="text"
                   required
                   value={paymentForm.description}
                   onChange={(e) => setPaymentForm({ ...paymentForm, description: e.target.value })}
-                  className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F5] focus:border-[#EB3E2E] focus:outline-none"
+                  className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                   placeholder="e.g. Quarterly Gym Membership Renewal"
                 />
               </div>
@@ -1171,14 +1147,14 @@ export default function DashboardHome({ onNavigate }) {
                 <button
                   type="button"
                   onClick={() => setQuickAction(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#202020] hover:bg-[#303030] text-[#B8B8B8] cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#1E1E24] hover:bg-[#2A2A32] text-[#9CA0A8] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={modalLoading}
-                  className="px-5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#EB3E2E] hover:bg-[#FF493B] text-white cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#D62E1F] hover:bg-[#FF493B] text-white cursor-pointer disabled:opacity-50"
                 >
                   {modalLoading ? 'Recording...' : 'Record Payment'}
                 </button>

@@ -1,0 +1,3713 @@
+{
+  "generatedAt": "2026-12-03T17:50:57.938Z",
+  "totalFiles": 463,
+  "totalLines": 143089,
+  "byRoot": {
+    "backend\\.env": {
+      "files": 1,
+      "lines": 24
+    },
+    "backend\\.gitignore": {
+      "files": 1,
+      "lines": 6
+    },
+    "backend\\Dockerfile": {
+      "files": 1,
+      "lines": 19
+    },
+    "backend\\package.json": {
+      "files": 1,
+      "lines": 41
+    },
+    "backend\\src\\config\\db.js": {
+      "files": 1,
+      "lines": 61
+    },
+    "backend\\src\\config\\envValidator.js": {
+      "files": 1,
+      "lines": 76
+    },
+    "backend\\src\\config\\seedBranches.js": {
+      "files": 1,
+      "lines": 49
+    },
+    "backend\\src\\controllers\\accessControllerController.js": {
+      "files": 1,
+      "lines": 86
+    },
+    "backend\\src\\controllers\\adminController.js": {
+      "files": 1,
+      "lines": 5075
+    },
+    "backend\\src\\controllers\\authController.js": {
+      "files": 1,
+      "lines": 503
+    },
+    "backend\\src\\controllers\\biometricController.js": {
+      "files": 1,
+      "lines": 570
+    },
+    "backend\\src\\controllers\\branchController.js": {
+      "files": 1,
+      "lines": 75
+    },
+    "backend\\src\\controllers\\bridgeController.js": {
+      "files": 1,
+      "lines": 96
+    },
+    "backend\\src\\controllers\\clientController.js": {
+      "files": 1,
+      "lines": 2174
+    },
+    "backend\\src\\controllers\\employeeController.js": {
+      "files": 1,
+      "lines": 174
+    },
+    "backend\\src\\controllers\\financeController.js": {
+      "files": 1,
+      "lines": 1610
+    },
+    "backend\\src\\controllers\\onboardingController.js": {
+      "files": 1,
+      "lines": 31
+    },
+    "backend\\src\\controllers\\platformController.js": {
+      "files": 1,
+      "lines": 554
+    },
+    "backend\\src\\controllers\\reportController.js": {
+      "files": 1,
+      "lines": 24
+    },
+    "backend\\src\\controllers\\saasBillingController.js": {
+      "files": 1,
+      "lines": 438
+    },
+    "backend\\src\\controllers\\settingsController.js": {
+      "files": 1,
+      "lines": 75
+    },
+    "backend\\src\\controllers\\smsController.js": {
+      "files": 1,
+      "lines": 235
+    },
+    "backend\\src\\controllers\\tenantConfigController.js": {
+      "files": 1,
+      "lines": 90
+    },
+    "backend\\src\\controllers\\trainerController.js": {
+      "files": 1,
+      "lines": 1828
+    },
+    "backend\\src\\controllers\\valueConfigController.js": {
+      "files": 1,
+      "lines": 183
+    },
+    "backend\\src\\controllers\\websiteController.js": {
+      "files": 1,
+      "lines": 584
+    },
+    "backend\\src\\controllers\\whatsappController.js": {
+      "files": 1,
+      "lines": 32
+    },
+    "backend\\src\\middleware\\authMiddleware.js": {
+      "files": 1,
+      "lines": 179
+    },
+    "backend\\src\\middleware\\rateLimitMiddleware.js": {
+      "files": 1,
+      "lines": 57
+    },
+    "backend\\src\\models\\AccessControlEvent.js": {
+      "files": 1,
+      "lines": 98
+    },
+    "backend\\src\\models\\AccessController.js": {
+      "files": 1,
+      "lines": 126
+    },
+    "backend\\src\\models\\AdmsBridgeState.js": {
+      "files": 1,
+      "lines": 74
+    },
+    "backend\\src\\models\\Attendance.js": {
+      "files": 1,
+      "lines": 179
+    },
+    "backend\\src\\models\\AttendanceNotification.js": {
+      "files": 1,
+      "lines": 137
+    },
+    "backend\\src\\models\\BackupRecord.js": {
+      "files": 1,
+      "lines": 82
+    },
+    "backend\\src\\models\\BiometricConsent.js": {
+      "files": 1,
+      "lines": 66
+    },
+    "backend\\src\\models\\BiometricDevice.js": {
+      "files": 1,
+      "lines": 268
+    },
+    "backend\\src\\models\\BiometricDeviceCommand.js": {
+      "files": 1,
+      "lines": 118
+    },
+    "backend\\src\\models\\BiometricDeviceLog.js": {
+      "files": 1,
+      "lines": 62
+    },
+    "backend\\src\\models\\BiometricDeviceSyncJob.js": {
+      "files": 1,
+      "lines": 138
+    },
+    "backend\\src\\models\\BiometricEnrollment.js": {
+      "files": 1,
+      "lines": 286
+    },
+    "backend\\src\\models\\BiometricPinSequence.js": {
+      "files": 1,
+      "lines": 62
+    },
+    "backend\\src\\models\\BiometricUserMapping.js": {
+      "files": 1,
+      "lines": 72
+    },
+    "backend\\src\\models\\Branch.js": {
+      "files": 1,
+      "lines": 98
+    },
+    "backend\\src\\models\\BridgeRegistration.js": {
+      "files": 1,
+      "lines": 153
+    },
+    "backend\\src\\models\\ClientProfile.js": {
+      "files": 1,
+      "lines": 127
+    },
+    "backend\\src\\models\\ClientSequence.js": {
+      "files": 1,
+      "lines": 107
+    },
+    "backend\\src\\models\\CustomRole.js": {
+      "files": 1,
+      "lines": 41
+    },
+    "backend\\src\\models\\DashboardConfiguration.js": {
+      "files": 1,
+      "lines": 197
+    },
+    "backend\\src\\models\\EmailLog.js": {
+      "files": 1,
+      "lines": 128
+    },
+    "backend\\src\\models\\EmailTemplate.js": {
+      "files": 1,
+      "lines": 61
+    },
+    "backend\\src\\models\\Employee.js": {
+      "files": 1,
+      "lines": 227
+    },
+    "backend\\src\\models\\Enquiry.js": {
+      "files": 1,
+      "lines": 71
+    },
+    "backend\\src\\models\\Exercise.js": {
+      "files": 1,
+      "lines": 72
+    },
+    "backend\\src\\models\\Expense.js": {
+      "files": 1,
+      "lines": 130
+    },
+    "backend\\src\\models\\FinanceConfig.js": {
+      "files": 1,
+      "lines": 107
+    },
+    "backend\\src\\models\\FinanceCounter.js": {
+      "files": 1,
+      "lines": 29
+    },
+    "backend\\src\\models\\IdempotencyRecord.js": {
+      "files": 1,
+      "lines": 60
+    },
+    "backend\\src\\models\\Invoice.js": {
+      "files": 1,
+      "lines": 211
+    },
+    "backend\\src\\models\\Membership.js": {
+      "files": 1,
+      "lines": 143
+    },
+    "backend\\src\\models\\MembershipPlan.js": {
+      "files": 1,
+      "lines": 159
+    },
+    "backend\\src\\models\\MigrationRecord.js": {
+      "files": 1,
+      "lines": 49
+    },
+    "backend\\src\\models\\Notification.js": {
+      "files": 1,
+      "lines": 56
+    },
+    "backend\\src\\models\\OutboxEvent.js": {
+      "files": 1,
+      "lines": 84
+    },
+    "backend\\src\\models\\Payment.js": {
+      "files": 1,
+      "lines": 182
+    },
+    "backend\\src\\models\\PendingGymRegistration.js": {
+      "files": 1,
+      "lines": 123
+    },
+    "backend\\src\\models\\PlatformAnnouncement.js": {
+      "files": 1,
+      "lines": 89
+    },
+    "backend\\src\\models\\PlatformAuditLog.js": {
+      "files": 1,
+      "lines": 78
+    },
+    "backend\\src\\models\\PlatformSettings.js": {
+      "files": 1,
+      "lines": 100
+    },
+    "backend\\src\\models\\PlatformSupportAccessSession.js": {
+      "files": 1,
+      "lines": 46
+    },
+    "backend\\src\\models\\plugins\\tenantPlugin.js": {
+      "files": 1,
+      "lines": 167
+    },
+    "backend\\src\\models\\ProgressRecord.js": {
+      "files": 1,
+      "lines": 92
+    },
+    "backend\\src\\models\\RefundRecord.js": {
+      "files": 1,
+      "lines": 96
+    },
+    "backend\\src\\models\\RevokedToken.js": {
+      "files": 1,
+      "lines": 36
+    },
+    "backend\\src\\models\\SaasBillingConfig.js": {
+      "files": 1,
+      "lines": 80
+    },
+    "backend\\src\\models\\SaasInvoice.js": {
+      "files": 1,
+      "lines": 93
+    },
+    "backend\\src\\models\\SaasPayment.js": {
+      "files": 1,
+      "lines": 92
+    },
+    "backend\\src\\models\\SaasPlan.js": {
+      "files": 1,
+      "lines": 83
+    },
+    "backend\\src\\models\\SaasSubscription.js": {
+      "files": 1,
+      "lines": 122
+    },
+    "backend\\src\\models\\SaasWebhookEvent.js": {
+      "files": 1,
+      "lines": 57
+    },
+    "backend\\src\\models\\SchedulerLock.js": {
+      "files": 1,
+      "lines": 131
+    },
+    "backend\\src\\models\\SmsLog.js": {
+      "files": 1,
+      "lines": 125
+    },
+    "backend\\src\\models\\SmsSettings.js": {
+      "files": 1,
+      "lines": 119
+    },
+    "backend\\src\\models\\SmsTemplate.js": {
+      "files": 1,
+      "lines": 66
+    },
+    "backend\\src\\models\\StaffInvitation.js": {
+      "files": 1,
+      "lines": 64
+    },
+    "backend\\src\\models\\SupportTicket.js": {
+      "files": 1,
+      "lines": 84
+    },
+    "backend\\src\\models\\Tenant.js": {
+      "files": 1,
+      "lines": 154
+    },
+    "backend\\src\\models\\TenantUsageCounter.js": {
+      "files": 1,
+      "lines": 25
+    },
+    "backend\\src\\models\\TrainerBooking.js": {
+      "files": 1,
+      "lines": 123
+    },
+    "backend\\src\\models\\TrainerNote.js": {
+      "files": 1,
+      "lines": 56
+    },
+    "backend\\src\\models\\TrainerProfile.js": {
+      "files": 1,
+      "lines": 186
+    },
+    "backend\\src\\models\\TrainingAppointment.js": {
+      "files": 1,
+      "lines": 103
+    },
+    "backend\\src\\models\\User.js": {
+      "files": 1,
+      "lines": 245
+    },
+    "backend\\src\\models\\WebsiteContent.js": {
+      "files": 1,
+      "lines": 193
+    },
+    "backend\\src\\models\\WebsiteMedia.js": {
+      "files": 1,
+      "lines": 124
+    },
+    "backend\\src\\models\\WhatsAppAutomation.js": {
+      "files": 1,
+      "lines": 17
+    },
+    "backend\\src\\models\\WhatsAppMessage.js": {
+      "files": 1,
+      "lines": 24
+    },
+    "backend\\src\\models\\WhatsAppTemplate.js": {
+      "files": 1,
+      "lines": 20
+    },
+    "backend\\src\\models\\WorkoutPlan.js": {
+      "files": 1,
+      "lines": 155
+    },
+    "backend\\src\\models\\WorkoutSession.js": {
+      "files": 1,
+      "lines": 87
+    },
+    "backend\\src\\routes\\adminRoutes.js": {
+      "files": 1,
+      "lines": 150
+    },
+    "backend\\src\\routes\\admsRoutes.js": {
+      "files": 1,
+      "lines": 459
+    },
+    "backend\\src\\routes\\authRoutes.js": {
+      "files": 1,
+      "lines": 43
+    },
+    "backend\\src\\routes\\biometricRoutes.js": {
+      "files": 1,
+      "lines": 91
+    },
+    "backend\\src\\routes\\branchRoutes.js": {
+      "files": 1,
+      "lines": 8
+    },
+    "backend\\src\\routes\\clientRoutes.js": {
+      "files": 1,
+      "lines": 78
+    },
+    "backend\\src\\routes\\employeeRoutes.js": {
+      "files": 1,
+      "lines": 21
+    },
+    "backend\\src\\routes\\financeRoutes.js": {
+      "files": 1,
+      "lines": 48
+    },
+    "backend\\src\\routes\\platformRoutes.js": {
+      "files": 1,
+      "lines": 98
+    },
+    "backend\\src\\routes\\reportRoutes.js": {
+      "files": 1,
+      "lines": 25
+    },
+    "backend\\src\\routes\\saasBillingRoutes.js": {
+      "files": 1,
+      "lines": 65
+    },
+    "backend\\src\\routes\\settingsRoutes.js": {
+      "files": 1,
+      "lines": 17
+    },
+    "backend\\src\\routes\\smsRoutes.js": {
+      "files": 1,
+      "lines": 26
+    },
+    "backend\\src\\routes\\supportRoutes.js": {
+      "files": 1,
+      "lines": 49
+    },
+    "backend\\src\\routes\\trainerRoutes.js": {
+      "files": 1,
+      "lines": 66
+    },
+    "backend\\src\\routes\\webhookRoutes.js": {
+      "files": 1,
+      "lines": 99
+    },
+    "backend\\src\\routes\\websiteAdminRoutes.js": {
+      "files": 1,
+      "lines": 24
+    },
+    "backend\\src\\routes\\whatsappRoutes.js": {
+      "files": 1,
+      "lines": 15
+    },
+    "backend\\src\\scripts\\bootstrapPlatformOwner.js": {
+      "files": 1,
+      "lines": 73
+    },
+    "backend\\src\\scripts\\financialReconciliation.js": {
+      "files": 1,
+      "lines": 136
+    },
+    "backend\\src\\scripts\\fixDeviceSerialNumber.js": {
+      "files": 1,
+      "lines": 174
+    },
+    "backend\\src\\scripts\\indexAudit.js": {
+      "files": 1,
+      "lines": 145
+    },
+    "backend\\src\\scripts\\migrateBiometricDevicePurpose.js": {
+      "files": 1,
+      "lines": 46
+    },
+    "backend\\src\\scripts\\migrateClientIds.js": {
+      "files": 1,
+      "lines": 82
+    },
+    "backend\\src\\scripts\\migrateClientProfilesForWalkIns.js": {
+      "files": 1,
+      "lines": 15
+    },
+    "backend\\src\\scripts\\migrateToAtlas.js": {
+      "files": 1,
+      "lines": 118
+    },
+    "backend\\src\\scripts\\migrateToMultiTenant.js": {
+      "files": 1,
+      "lines": 206
+    },
+    "backend\\src\\scripts\\migrationRunner.js": {
+      "files": 1,
+      "lines": 459
+    },
+    "backend\\src\\scripts\\seedAdmin.js": {
+      "files": 1,
+      "lines": 65
+    },
+    "backend\\src\\scripts\\seedBranchPricing.js": {
+      "files": 1,
+      "lines": 112
+    },
+    "backend\\src\\scripts\\setGlobalAdminScope.js": {
+      "files": 1,
+      "lines": 149
+    },
+    "backend\\src\\server.js": {
+      "files": 1,
+      "lines": 498
+    },
+    "backend\\src\\services\\accessControllers\\adapterRegistry.js": {
+      "files": 1,
+      "lines": 97
+    },
+    "backend\\src\\services\\accessControllers\\BaseAccessControllerAdapter.js": {
+      "files": 1,
+      "lines": 75
+    },
+    "backend\\src\\services\\accessControllers\\HttpRestAccessControllerAdapter.js": {
+      "files": 1,
+      "lines": 114
+    },
+    "backend\\src\\services\\accessControllers\\MockAccessControllerAdapter.js": {
+      "files": 1,
+      "lines": 154
+    },
+    "backend\\src\\services\\accessControllers\\ProtocolAdapterInterfaces.js": {
+      "files": 1,
+      "lines": 70
+    },
+    "backend\\src\\services\\accessControllerService.js": {
+      "files": 1,
+      "lines": 486
+    },
+    "backend\\src\\services\\attendanceNotificationService.js": {
+      "files": 1,
+      "lines": 325
+    },
+    "backend\\src\\services\\authService.js": {
+      "files": 1,
+      "lines": 616
+    },
+    "backend\\src\\services\\backupService.js": {
+      "files": 1,
+      "lines": 193
+    },
+    "backend\\src\\services\\biometricAccessControlService.js": {
+      "files": 1,
+      "lines": 857
+    },
+    "backend\\src\\services\\biometricAdapters\\deviceCatalog.js": {
+      "files": 1,
+      "lines": 296
+    },
+    "backend\\src\\services\\biometricDeviceService.js": {
+      "files": 1,
+      "lines": 3331
+    },
+    "backend\\src\\services\\biometricDeviceSyncService.js": {
+      "files": 1,
+      "lines": 627
+    },
+    "backend\\src\\services\\biometricEnrollmentService.js": {
+      "files": 1,
+      "lines": 2798
+    },
+    "backend\\src\\services\\bridgeService.js": {
+      "files": 1,
+      "lines": 399
+    },
+    "backend\\src\\services\\communicationService.js": {
+      "files": 1,
+      "lines": 502
+    },
+    "backend\\src\\services\\dashboardConfigService.js": {
+      "files": 1,
+      "lines": 419
+    },
+    "backend\\src\\services\\dashboardMetricsService.js": {
+      "files": 1,
+      "lines": 698
+    },
+    "backend\\src\\services\\emailProviderService.js": {
+      "files": 1,
+      "lines": 418
+    },
+    "backend\\src\\services\\emailService.js": {
+      "files": 1,
+      "lines": 489
+    },
+    "backend\\src\\services\\employeeService.js": {
+      "files": 1,
+      "lines": 873
+    },
+    "backend\\src\\services\\financeService.js": {
+      "files": 1,
+      "lines": 1174
+    },
+    "backend\\src\\services\\membershipEligibilityService.js": {
+      "files": 1,
+      "lines": 381
+    },
+    "backend\\src\\services\\monitoringService.js": {
+      "files": 1,
+      "lines": 90
+    },
+    "backend\\src\\services\\notificationService.js": {
+      "files": 1,
+      "lines": 17
+    },
+    "backend\\src\\services\\onboardingService.js": {
+      "files": 1,
+      "lines": 553
+    },
+    "backend\\src\\services\\outboxService.js": {
+      "files": 1,
+      "lines": 146
+    },
+    "backend\\src\\services\\platformService.js": {
+      "files": 1,
+      "lines": 3427
+    },
+    "backend\\src\\services\\publicGymRegistrationService.js": {
+      "files": 1,
+      "lines": 879
+    },
+    "backend\\src\\services\\reportService.js": {
+      "files": 1,
+      "lines": 1329
+    },
+    "backend\\src\\services\\saasPaymentGatewayService.js": {
+      "files": 1,
+      "lines": 165
+    },
+    "backend\\src\\services\\saasRenewalSchedulerService.js": {
+      "files": 1,
+      "lines": 227
+    },
+    "backend\\src\\services\\saasSubscriptionService.js": {
+      "files": 1,
+      "lines": 1458
+    },
+    "backend\\src\\services\\saasUsageEntitlementService.js": {
+      "files": 1,
+      "lines": 353
+    },
+    "backend\\src\\services\\smsProviderService.js": {
+      "files": 1,
+      "lines": 176
+    },
+    "backend\\src\\services\\smsSchedulerService.js": {
+      "files": 1,
+      "lines": 912
+    },
+    "backend\\src\\services\\smsService.js": {
+      "files": 1,
+      "lines": 854
+    },
+    "backend\\src\\services\\socketService.js": {
+      "files": 1,
+      "lines": 147
+    },
+    "backend\\src\\services\\supportTicketService.js": {
+      "files": 1,
+      "lines": 190
+    },
+    "backend\\src\\services\\tenantConfigService.js": {
+      "files": 1,
+      "lines": 435
+    },
+    "backend\\src\\services\\trainerPhotoService.js": {
+      "files": 1,
+      "lines": 198
+    },
+    "backend\\src\\services\\websiteMediaService.js": {
+      "files": 1,
+      "lines": 247
+    },
+    "backend\\src\\services\\whatsappService.js": {
+      "files": 1,
+      "lines": 75
+    },
+    "backend\\src\\utils\\attendanceSummary.js": {
+      "files": 1,
+      "lines": 143
+    },
+    "backend\\src\\utils\\dashboardCache.js": {
+      "files": 1,
+      "lines": 132
+    },
+    "backend\\src\\utils\\emailService.js": {
+      "files": 1,
+      "lines": 336
+    },
+    "backend\\src\\utils\\financialAudit.js": {
+      "files": 1,
+      "lines": 44
+    },
+    "backend\\src\\utils\\generateToken.js": {
+      "files": 1,
+      "lines": 49
+    },
+    "backend\\src\\utils\\idempotency.js": {
+      "files": 1,
+      "lines": 124
+    },
+    "backend\\src\\utils\\membershipSync.js": {
+      "files": 1,
+      "lines": 234
+    },
+    "backend\\src\\utils\\money.js": {
+      "files": 1,
+      "lines": 87
+    },
+    "backend\\src\\utils\\phone.js": {
+      "files": 1,
+      "lines": 8
+    },
+    "backend\\src\\utils\\platformPermissions.js": {
+      "files": 1,
+      "lines": 113
+    },
+    "backend\\src\\utils\\referentialIntegrity.js": {
+      "files": 1,
+      "lines": 108
+    },
+    "backend\\src\\utils\\securityAudit.js": {
+      "files": 1,
+      "lines": 55
+    },
+    "backend\\src\\utils\\smsCatalog.js": {
+      "files": 1,
+      "lines": 392
+    },
+    "backend\\src\\utils\\tenantContext.js": {
+      "files": 1,
+      "lines": 211
+    },
+    "backend\\src\\utils\\tenantPermissions.js": {
+      "files": 1,
+      "lines": 187
+    },
+    "backend\\src\\utils\\tokenUtils.js": {
+      "files": 1,
+      "lines": 32
+    },
+    "backend\\src\\utils\\totpMfa.js": {
+      "files": 1,
+      "lines": 91
+    },
+    "backend\\src\\utils\\trainerAssignment.js": {
+      "files": 1,
+      "lines": 50
+    },
+    "backend\\test-access-controllers-e2e.js": {
+      "files": 1,
+      "lines": 203
+    },
+    "backend\\test-admin-e2e.js": {
+      "files": 1,
+      "lines": 389
+    },
+    "backend\\test-adms-remote-user-creation-e2e.js": {
+      "files": 1,
+      "lines": 454
+    },
+    "backend\\test-adms-table-mismatch-e2e.js": {
+      "files": 1,
+      "lines": 232
+    },
+    "backend\\test-auto-biometric-enrollment-e2e.js": {
+      "files": 1,
+      "lines": 331
+    },
+    "backend\\test-biometric-access-control-e2e.js": {
+      "files": 1,
+      "lines": 561
+    },
+    "backend\\test-biometric-audit-phase1.js": {
+      "files": 1,
+      "lines": 455
+    },
+    "backend\\test-biometric-checkin-checkout-e2e.js": {
+      "files": 1,
+      "lines": 387
+    },
+    "backend\\test-biometric-complete-suite.js": {
+      "files": 1,
+      "lines": 327
+    },
+    "backend\\test-biometric-comprehensive-e2e.js": {
+      "files": 1,
+      "lines": 268
+    },
+    "backend\\test-biometric-config-refactor-e2e.js": {
+      "files": 1,
+      "lines": 449
+    },
+    "backend\\test-biometric-consent-workflow.js": {
+      "files": 1,
+      "lines": 290
+    },
+    "backend\\test-biometric-e2e.js": {
+      "files": 1,
+      "lines": 294
+    },
+    "backend\\test-biometric-enrollment-e2e.js": {
+      "files": 1,
+      "lines": 255
+    },
+    "backend\\test-biometric-phase1-fixes-e2e.js": {
+      "files": 1,
+      "lines": 203
+    },
+    "backend\\test-biometric-remediation.js": {
+      "files": 1,
+      "lines": 393
+    },
+    "backend\\test-biometric-replica-set.js": {
+      "files": 1,
+      "lines": 228
+    },
+    "backend\\test-biometric-status-correction-e2e.js": {
+      "files": 1,
+      "lines": 341
+    },
+    "backend\\test-cash-approval.js": {
+      "files": 1,
+      "lines": 482
+    },
+    "backend\\test-client-e2e.js": {
+      "files": 1,
+      "lines": 286
+    },
+    "backend\\test-client-id-e2e.js": {
+      "files": 1,
+      "lines": 199
+    },
+    "backend\\test-conditional-workouts-e2e.js": {
+      "files": 1,
+      "lines": 295
+    },
+    "backend\\test-device-user-sync-e2e.js": {
+      "files": 1,
+      "lines": 300
+    },
+    "backend\\test-email-system-e2e.js": {
+      "files": 1,
+      "lines": 556
+    },
+    "backend\\test-employee-management-e2e.js": {
+      "files": 1,
+      "lines": 419
+    },
+    "backend\\test-final-production-readiness.js": {
+      "files": 1,
+      "lines": 361
+    },
+    "backend\\test-homepage-membership-preview.js": {
+      "files": 1,
+      "lines": 230
+    },
+    "backend\\test-membership-access-control-e2e.js": {
+      "files": 1,
+      "lines": 261
+    },
+    "backend\\test-membership-bug-fix.js": {
+      "files": 1,
+      "lines": 262
+    },
+    "backend\\test-membership-client-display.js": {
+      "files": 1,
+      "lines": 221
+    },
+    "backend\\test-membership-plans-e2e.js": {
+      "files": 1,
+      "lines": 356
+    },
+    "backend\\test-membership-purchase-e2e.js": {
+      "files": 1,
+      "lines": 380
+    },
+    "backend\\test-multi-punch-attendance-e2e.js": {
+      "files": 1,
+      "lines": 258
+    },
+    "backend\\test-multi-tenant-isolation-e2e.js": {
+      "files": 1,
+      "lines": 476
+    },
+    "backend\\test-multi-tenant-security-audit-e2e.js": {
+      "files": 1,
+      "lines": 329
+    },
+    "backend\\test-phase-1-security-remediation-e2e.js": {
+      "files": 1,
+      "lines": 398
+    },
+    "backend\\test-phase-2-6-cleanup-e2e.js": {
+      "files": 1,
+      "lines": 251
+    },
+    "backend\\test-phase-2-database-migration-e2e.js": {
+      "files": 1,
+      "lines": 173
+    },
+    "backend\\test-phase-3-1-completion-e2e.js": {
+      "files": 1,
+      "lines": 243
+    },
+    "backend\\test-phase-3-financial-integrity-e2e.js": {
+      "files": 1,
+      "lines": 169
+    },
+    "backend\\test-phase-3-onboarding-e2e.js": {
+      "files": 1,
+      "lines": 285
+    },
+    "backend\\test-phase-4-rbac-identity-e2e.js": {
+      "files": 1,
+      "lines": 165
+    },
+    "backend\\test-phase-4-tenant-config-e2e.js": {
+      "files": 1,
+      "lines": 239
+    },
+    "backend\\test-phase-5-biometric-e2e.js": {
+      "files": 1,
+      "lines": 571
+    },
+    "backend\\test-phase-6-saas-billing-e2e.js": {
+      "files": 1,
+      "lines": 475
+    },
+    "backend\\test-phase-7-platform-control-e2e.js": {
+      "files": 1,
+      "lines": 405
+    },
+    "backend\\test-phase-8-biometric-reliability-e2e.js": {
+      "files": 1,
+      "lines": 97
+    },
+    "backend\\test-phase-8-production-readiness-e2e.js": {
+      "files": 1,
+      "lines": 192
+    },
+    "backend\\test-phase-9-full-integration-e2e.js": {
+      "files": 1,
+      "lines": 470
+    },
+    "backend\\test-phase-9-performance-benchmark.js": {
+      "files": 1,
+      "lines": 161
+    },
+    "backend\\test-platform-owner-control-e2e.js": {
+      "files": 1,
+      "lines": 121
+    },
+    "backend\\test-public-registration-entitlements-e2e.js": {
+      "files": 1,
+      "lines": 199
+    },
+    "backend\\test-realtime-notifications-e2e.js": {
+      "files": 1,
+      "lines": 409
+    },
+    "backend\\test-reports-e2e.js": {
+      "files": 1,
+      "lines": 183
+    },
+    "backend\\test-sms-system-e2e.js": {
+      "files": 1,
+      "lines": 321
+    },
+    "backend\\test-staff-biometric-enrollment.js": {
+      "files": 1,
+      "lines": 263
+    },
+    "backend\\test-staging-functional-e2e.js": {
+      "files": 1,
+      "lines": 311
+    },
+    "backend\\test-suspended-biometric-access-e2e.js": {
+      "files": 1,
+      "lines": 246
+    },
+    "backend\\test-trainer-booking-e2e.js": {
+      "files": 1,
+      "lines": 305
+    },
+    "backend\\test-trainer-e2e.js": {
+      "files": 1,
+      "lines": 496
+    },
+    "backend\\test-trainer-onboarding-e2e.js": {
+      "files": 1,
+      "lines": 379
+    },
+    "backend\\test-trainer-photo.js": {
+      "files": 1,
+      "lines": 366
+    },
+    "backend\\test-value-configuration-e2e.js": {
+      "files": 1,
+      "lines": 373
+    },
+    "backend\\test-walkin-registration-e2e.js": {
+      "files": 1,
+      "lines": 421
+    },
+    "backend\\test-web-vs-walkin-biometric-e2e.js": {
+      "files": 1,
+      "lines": 262
+    },
+    "backend\\test-website-cms.js": {
+      "files": 1,
+      "lines": 313
+    },
+    "frontend\\.env": {
+      "files": 1,
+      "lines": 2
+    },
+    "frontend\\Dockerfile": {
+      "files": 1,
+      "lines": 12
+    },
+    "frontend\\index.html": {
+      "files": 1,
+      "lines": 64
+    },
+    "frontend\\package.json": {
+      "files": 1,
+      "lines": 26
+    },
+    "frontend\\postcss.config.js": {
+      "files": 1,
+      "lines": 7
+    },
+    "frontend\\src\\App.jsx": {
+      "files": 1,
+      "lines": 571
+    },
+    "frontend\\src\\components\\Admin\\AccessControllersPanel.jsx": {
+      "files": 1,
+      "lines": 472
+    },
+    "frontend\\src\\components\\Admin\\AdminLayout.jsx": {
+      "files": 1,
+      "lines": 403
+    },
+    "frontend\\src\\components\\Admin\\BiometricAccessModal.jsx": {
+      "files": 1,
+      "lines": 310
+    },
+    "frontend\\src\\components\\Admin\\BiometricOnboardingWizard.jsx": {
+      "files": 1,
+      "lines": 619
+    },
+    "frontend\\src\\components\\Admin\\BridgeManagerPanel.jsx": {
+      "files": 1,
+      "lines": 385
+    },
+    "frontend\\src\\components\\Admin\\ConfiguredKpiGrid.jsx": {
+      "files": 1,
+      "lines": 125
+    },
+    "frontend\\src\\components\\Admin\\ConfiguredRemindersPanel.jsx": {
+      "files": 1,
+      "lines": 231
+    },
+    "frontend\\src\\components\\Admin\\EmployeeFormModal.jsx": {
+      "files": 1,
+      "lines": 558
+    },
+    "frontend\\src\\components\\Admin\\EmployeeStatusModal.jsx": {
+      "files": 1,
+      "lines": 148
+    },
+    "frontend\\src\\components\\Admin\\FeatureUpgradeGate.jsx": {
+      "files": 1,
+      "lines": 52
+    },
+    "frontend\\src\\components\\Admin\\NotificationBell.jsx": {
+      "files": 1,
+      "lines": 189
+    },
+    "frontend\\src\\components\\Admin\\ReportCharts.jsx": {
+      "files": 1,
+      "lines": 216
+    },
+    "frontend\\src\\components\\Admin\\StaffBiometricSection.jsx": {
+      "files": 1,
+      "lines": 328
+    },
+    "frontend\\src\\components\\Admin\\TrainerPhotoField.jsx": {
+      "files": 1,
+      "lines": 141
+    },
+    "frontend\\src\\components\\Client\\ClientLayout.jsx": {
+      "files": 1,
+      "lines": 449
+    },
+    "frontend\\src\\components\\Finance\\FinanceShared.jsx": {
+      "files": 1,
+      "lines": 1147
+    },
+    "frontend\\src\\components\\Platform\\PlatformAnnouncementsView.jsx": {
+      "files": 1,
+      "lines": 1011
+    },
+    "frontend\\src\\components\\Platform\\PlatformDashboardView.jsx": {
+      "files": 1,
+      "lines": 623
+    },
+    "frontend\\src\\components\\Platform\\PlatformDevicesView.jsx": {
+      "files": 1,
+      "lines": 818
+    },
+    "frontend\\src\\components\\Platform\\PlatformFeaturesView.jsx": {
+      "files": 1,
+      "lines": 681
+    },
+    "frontend\\src\\components\\Platform\\PlatformLayout.jsx": {
+      "files": 1,
+      "lines": 105
+    },
+    "frontend\\src\\components\\Platform\\PlatformRevenueView.jsx": {
+      "files": 1,
+      "lines": 670
+    },
+    "frontend\\src\\components\\Platform\\PlatformSettingsView.jsx": {
+      "files": 1,
+      "lines": 1575
+    },
+    "frontend\\src\\components\\Platform\\PlatformTenantsView.jsx": {
+      "files": 1,
+      "lines": 956
+    },
+    "frontend\\src\\components\\Settings\\AppearanceSettings.jsx": {
+      "files": 1,
+      "lines": 150
+    },
+    "frontend\\src\\components\\Trainer\\TrainerLayout.jsx": {
+      "files": 1,
+      "lines": 267
+    },
+    "frontend\\src\\components\\UI\\DashboardMobileDrawer.jsx": {
+      "files": 1,
+      "lines": 222
+    },
+    "frontend\\src\\components\\UI\\DesignSystem.jsx": {
+      "files": 1,
+      "lines": 218
+    },
+    "frontend\\src\\components\\UI\\NotFound.jsx": {
+      "files": 1,
+      "lines": 70
+    },
+    "frontend\\src\\components\\UI\\TrainerAvatar.jsx": {
+      "files": 1,
+      "lines": 85
+    },
+    "frontend\\src\\config\\branding.js": {
+      "files": 1,
+      "lines": 91
+    },
+    "frontend\\src\\config\\dashboardWidgetRegistry.js": {
+      "files": 1,
+      "lines": 189
+    },
+    "frontend\\src\\context\\AttendanceNotificationContext.jsx": {
+      "files": 1,
+      "lines": 444
+    },
+    "frontend\\src\\context\\ThemeContext.jsx": {
+      "files": 1,
+      "lines": 225
+    },
+    "frontend\\src\\hooks\\useMobileDrawer.js": {
+      "files": 1,
+      "lines": 67
+    },
+    "frontend\\src\\index.css": {
+      "files": 1,
+      "lines": 4
+    },
+    "frontend\\src\\main.jsx": {
+      "files": 1,
+      "lines": 19
+    },
+    "frontend\\src\\pages\\Account.jsx": {
+      "files": 1,
+      "lines": 253
+    },
+    "frontend\\src\\pages\\ActivateAccount.jsx": {
+      "files": 1,
+      "lines": 277
+    },
+    "frontend\\src\\pages\\Admin\\Attendance.jsx": {
+      "files": 1,
+      "lines": 738
+    },
+    "frontend\\src\\pages\\Admin\\BiometricDevices.jsx": {
+      "files": 1,
+      "lines": 2724
+    },
+    "frontend\\src\\pages\\Admin\\Branches.jsx": {
+      "files": 1,
+      "lines": 445
+    },
+    "frontend\\src\\pages\\Admin\\Clients.jsx": {
+      "files": 1,
+      "lines": 4052
+    },
+    "frontend\\src\\pages\\Admin\\DashboardHome.jsx": {
+      "files": 1,
+      "lines": 1196
+    },
+    "frontend\\src\\pages\\Admin\\EmployeeProfile.jsx": {
+      "files": 1,
+      "lines": 527
+    },
+    "frontend\\src\\pages\\Admin\\Employees.jsx": {
+      "files": 1,
+      "lines": 446
+    },
+    "frontend\\src\\pages\\Admin\\Finance\\AllInvoices.jsx": {
+      "files": 1,
+      "lines": 452
+    },
+    "frontend\\src\\pages\\Admin\\Finance\\CashApprovals.jsx": {
+      "files": 1,
+      "lines": 474
+    },
+    "frontend\\src\\pages\\Admin\\Finance\\DailyCollections.jsx": {
+      "files": 1,
+      "lines": 257
+    },
+    "frontend\\src\\pages\\Admin\\Finance\\Expenses.jsx": {
+      "files": 1,
+      "lines": 531
+    },
+    "frontend\\src\\pages\\Admin\\Finance\\FinanceConfigPage.jsx": {
+      "files": 1,
+      "lines": 341
+    },
+    "frontend\\src\\pages\\Admin\\Finance\\FinanceSummary.jsx": {
+      "files": 1,
+      "lines": 571
+    },
+    "frontend\\src\\pages\\Admin\\Finance\\MonthlyCollections.jsx": {
+      "files": 1,
+      "lines": 232
+    },
+    "frontend\\src\\pages\\Admin\\Finance\\TodayInvoices.jsx": {
+      "files": 1,
+      "lines": 262
+    },
+    "frontend\\src\\pages\\Admin\\MembershipPlans.jsx": {
+      "files": 1,
+      "lines": 2044
+    },
+    "frontend\\src\\pages\\Admin\\Memberships.jsx": {
+      "files": 1,
+      "lines": 668
+    },
+    "frontend\\src\\pages\\Admin\\Notifications.jsx": {
+      "files": 1,
+      "lines": 218
+    },
+    "frontend\\src\\pages\\Admin\\Onboarding.jsx": {
+      "files": 1,
+      "lines": 297
+    },
+    "frontend\\src\\pages\\Admin\\Payments.jsx": {
+      "files": 1,
+      "lines": 539
+    },
+    "frontend\\src\\pages\\Admin\\PlatformBillingAdmin.jsx": {
+      "files": 1,
+      "lines": 1112
+    },
+    "frontend\\src\\pages\\Admin\\Reports.jsx": {
+      "files": 1,
+      "lines": 948
+    },
+    "frontend\\src\\pages\\Admin\\Settings.jsx": {
+      "files": 1,
+      "lines": 327
+    },
+    "frontend\\src\\pages\\Admin\\SmsSettings.jsx": {
+      "files": 1,
+      "lines": 1523
+    },
+    "frontend\\src\\pages\\Admin\\SubscriptionBilling.jsx": {
+      "files": 1,
+      "lines": 468
+    },
+    "frontend\\src\\pages\\Admin\\SupportTickets.jsx": {
+      "files": 1,
+      "lines": 147
+    },
+    "frontend\\src\\pages\\Admin\\TenantConfiguration.jsx": {
+      "files": 1,
+      "lines": 416
+    },
+    "frontend\\src\\pages\\Admin\\Trainers.jsx": {
+      "files": 1,
+      "lines": 2127
+    },
+    "frontend\\src\\pages\\Admin\\ValueConfiguration.jsx": {
+      "files": 1,
+      "lines": 610
+    },
+    "frontend\\src\\pages\\Admin\\Website\\ContentManager.jsx": {
+      "files": 1,
+      "lines": 207
+    },
+    "frontend\\src\\pages\\Admin\\Website\\GalleryManager.jsx": {
+      "files": 1,
+      "lines": 788
+    },
+    "frontend\\src\\pages\\Admin\\WhatsApp.jsx": {
+      "files": 1,
+      "lines": 28
+    },
+    "frontend\\src\\pages\\AdminDashboard.jsx": {
+      "files": 1,
+      "lines": 148
+    },
+    "frontend\\src\\pages\\Client\\Attendance.jsx": {
+      "files": 1,
+      "lines": 254
+    },
+    "frontend\\src\\pages\\Client\\BiometricAccess.jsx": {
+      "files": 1,
+      "lines": 340
+    },
+    "frontend\\src\\pages\\Client\\DashboardHome.jsx": {
+      "files": 1,
+      "lines": 743
+    },
+    "frontend\\src\\pages\\Client\\Membership.jsx": {
+      "files": 1,
+      "lines": 1120
+    },
+    "frontend\\src\\pages\\Client\\Notifications.jsx": {
+      "files": 1,
+      "lines": 177
+    },
+    "frontend\\src\\pages\\Client\\Payments.jsx": {
+      "files": 1,
+      "lines": 166
+    },
+    "frontend\\src\\pages\\Client\\Profile.jsx": {
+      "files": 1,
+      "lines": 279
+    },
+    "frontend\\src\\pages\\Client\\Progress.jsx": {
+      "files": 1,
+      "lines": 387
+    },
+    "frontend\\src\\pages\\Client\\Settings.jsx": {
+      "files": 1,
+      "lines": 289
+    },
+    "frontend\\src\\pages\\Client\\Trainer.jsx": {
+      "files": 1,
+      "lines": 1013
+    },
+    "frontend\\src\\pages\\Client\\WorkoutDetail.jsx": {
+      "files": 1,
+      "lines": 376
+    },
+    "frontend\\src\\pages\\Client\\Workouts.jsx": {
+      "files": 1,
+      "lines": 312
+    },
+    "frontend\\src\\pages\\ClientDashboard.jsx": {
+      "files": 1,
+      "lines": 300
+    },
+    "frontend\\src\\pages\\ForgotPassword.jsx": {
+      "files": 1,
+      "lines": 151
+    },
+    "frontend\\src\\pages\\LandingPage.jsx": {
+      "files": 1,
+      "lines": 604
+    },
+    "frontend\\src\\pages\\LegalPage.jsx": {
+      "files": 1,
+      "lines": 67
+    },
+    "frontend\\src\\pages\\Login.jsx": {
+      "files": 1,
+      "lines": 455
+    },
+    "frontend\\src\\pages\\Platform\\PlatformControlCenter.jsx": {
+      "files": 1,
+      "lines": 893
+    },
+    "frontend\\src\\pages\\Platform\\PlatformLogin.jsx": {
+      "files": 1,
+      "lines": 81
+    },
+    "frontend\\src\\pages\\Register.jsx": {
+      "files": 1,
+      "lines": 3
+    },
+    "frontend\\src\\pages\\RegisterGym.jsx": {
+      "files": 1,
+      "lines": 1032
+    },
+    "frontend\\src\\pages\\ResetPassword.jsx": {
+      "files": 1,
+      "lines": 217
+    },
+    "frontend\\src\\pages\\Signup.jsx": {
+      "files": 1,
+      "lines": 883
+    },
+    "frontend\\src\\pages\\Trainer\\Attendance.jsx": {
+      "files": 1,
+      "lines": 132
+    },
+    "frontend\\src\\pages\\Trainer\\ClientDetail.jsx": {
+      "files": 1,
+      "lines": 627
+    },
+    "frontend\\src\\pages\\Trainer\\Clients.jsx": {
+      "files": 1,
+      "lines": 203
+    },
+    "frontend\\src\\pages\\Trainer\\DashboardHome.jsx": {
+      "files": 1,
+      "lines": 332
+    },
+    "frontend\\src\\pages\\Trainer\\Notifications.jsx": {
+      "files": 1,
+      "lines": 257
+    },
+    "frontend\\src\\pages\\Trainer\\Profile.jsx": {
+      "files": 1,
+      "lines": 188
+    },
+    "frontend\\src\\pages\\Trainer\\Progress.jsx": {
+      "files": 1,
+      "lines": 289
+    },
+    "frontend\\src\\pages\\Trainer\\Schedule.jsx": {
+      "files": 1,
+      "lines": 436
+    },
+    "frontend\\src\\pages\\Trainer\\Sessions.jsx": {
+      "files": 1,
+      "lines": 330
+    },
+    "frontend\\src\\pages\\Trainer\\Settings.jsx": {
+      "files": 1,
+      "lines": 170
+    },
+    "frontend\\src\\pages\\Trainer\\WorkoutCreate.jsx": {
+      "files": 1,
+      "lines": 391
+    },
+    "frontend\\src\\pages\\Trainer\\Workouts.jsx": {
+      "files": 1,
+      "lines": 229
+    },
+    "frontend\\src\\pages\\TrainerDashboard.jsx": {
+      "files": 1,
+      "lines": 129
+    },
+    "frontend\\src\\services\\adminService.js": {
+      "files": 1,
+      "lines": 575
+    },
+    "frontend\\src\\services\\api.js": {
+      "files": 1,
+      "lines": 33
+    },
+    "frontend\\src\\services\\attendanceNotificationService.js": {
+      "files": 1,
+      "lines": 57
+    },
+    "frontend\\src\\services\\auth.js": {
+      "files": 1,
+      "lines": 327
+    },
+    "frontend\\src\\services\\biometricService.js": {
+      "files": 1,
+      "lines": 273
+    },
+    "frontend\\src\\services\\branchService.js": {
+      "files": 1,
+      "lines": 53
+    },
+    "frontend\\src\\services\\clientService.js": {
+      "files": 1,
+      "lines": 383
+    },
+    "frontend\\src\\services\\employeeService.js": {
+      "files": 1,
+      "lines": 105
+    },
+    "frontend\\src\\services\\financeService.js": {
+      "files": 1,
+      "lines": 258
+    },
+    "frontend\\src\\services\\platformService.js": {
+      "files": 1,
+      "lines": 289
+    },
+    "frontend\\src\\services\\reportService.js": {
+      "files": 1,
+      "lines": 197
+    },
+    "frontend\\src\\services\\saasBillingService.js": {
+      "files": 1,
+      "lines": 231
+    },
+    "frontend\\src\\services\\settingsService.js": {
+      "files": 1,
+      "lines": 47
+    },
+    "frontend\\src\\services\\smsService.js": {
+      "files": 1,
+      "lines": 118
+    },
+    "frontend\\src\\services\\trainerService.js": {
+      "files": 1,
+      "lines": 281
+    },
+    "frontend\\src\\services\\websiteService.js": {
+      "files": 1,
+      "lines": 123
+    },
+    "frontend\\src\\services\\whatsappService.js": {
+      "files": 1,
+      "lines": 19
+    },
+    "frontend\\src\\styles\\components.css": {
+      "files": 1,
+      "lines": 233
+    },
+    "frontend\\src\\styles\\global.css": {
+      "files": 1,
+      "lines": 267
+    },
+    "frontend\\src\\styles\\theme.css": {
+      "files": 1,
+      "lines": 414
+    },
+    "frontend\\src\\styles\\typography.css": {
+      "files": 1,
+      "lines": 59
+    },
+    "frontend\\src\\styles\\variables.css": {
+      "files": 1,
+      "lines": 63
+    },
+    "frontend\\src\\utils\\biometricStatus.js": {
+      "files": 1,
+      "lines": 190
+    },
+    "frontend\\src\\utils\\chartTheme.js": {
+      "files": 1,
+      "lines": 46
+    },
+    "frontend\\src\\utils\\requestCache.js": {
+      "files": 1,
+      "lines": 64
+    },
+    "frontend\\tailwind.config.js": {
+      "files": 1,
+      "lines": 122
+    },
+    "frontend\\vercel.json": {
+      "files": 1,
+      "lines": 20
+    },
+    "frontend\\vite.config.js": {
+      "files": 1,
+      "lines": 11
+    },
+    "ManAndMachine-ADMS-Bridge\\.env": {
+      "files": 1,
+      "lines": 17
+    },
+    "ManAndMachine-ADMS-Bridge\\.gitignore": {
+      "files": 1,
+      "lines": 10
+    },
+    "ManAndMachine-ADMS-Bridge\\Install-ManAndMachineBridge.bat": {
+      "files": 1,
+      "lines": 27
+    },
+    "ManAndMachine-ADMS-Bridge\\installer\\configure-firewall.ps1": {
+      "files": 1,
+      "lines": 37
+    },
+    "ManAndMachine-ADMS-Bridge\\installer\\export-migration.ps1": {
+      "files": 1,
+      "lines": 65
+    },
+    "ManAndMachine-ADMS-Bridge\\installer\\import-migration.ps1": {
+      "files": 1,
+      "lines": 57
+    },
+    "ManAndMachine-ADMS-Bridge\\installer\\install-service.ps1": {
+      "files": 1,
+      "lines": 55
+    },
+    "ManAndMachine-ADMS-Bridge\\installer\\ManAndMachine-ADMS-Bridge.xml": {
+      "files": 1,
+      "lines": 21
+    },
+    "ManAndMachine-ADMS-Bridge\\installer\\protect-files.ps1": {
+      "files": 1,
+      "lines": 32
+    },
+    "ManAndMachine-ADMS-Bridge\\installer\\restart-service.bat": {
+      "files": 1,
+      "lines": 6
+    },
+    "ManAndMachine-ADMS-Bridge\\installer\\setup-wizard.ps1": {
+      "files": 1,
+      "lines": 214
+    },
+    "ManAndMachine-ADMS-Bridge\\installer\\start-manual.bat": {
+      "files": 1,
+      "lines": 7
+    },
+    "ManAndMachine-ADMS-Bridge\\installer\\start-service.bat": {
+      "files": 1,
+      "lines": 4
+    },
+    "ManAndMachine-ADMS-Bridge\\installer\\stop-service.bat": {
+      "files": 1,
+      "lines": 4
+    },
+    "ManAndMachine-ADMS-Bridge\\installer\\uninstall-service.ps1": {
+      "files": 1,
+      "lines": 24
+    },
+    "ManAndMachine-ADMS-Bridge\\MIGRATION_GUIDE.md": {
+      "files": 1,
+      "lines": 30
+    },
+    "ManAndMachine-ADMS-Bridge\\package.json": {
+      "files": 1,
+      "lines": 18
+    },
+    "ManAndMachine-ADMS-Bridge\\README.md": {
+      "files": 1,
+      "lines": 157
+    },
+    "ManAndMachine-ADMS-Bridge\\src\\adms\\protocolHandler.js": {
+      "files": 1,
+      "lines": 58
+    },
+    "ManAndMachine-ADMS-Bridge\\src\\adms\\requestHandler.js": {
+      "files": 1,
+      "lines": 326
+    },
+    "ManAndMachine-ADMS-Bridge\\src\\adms\\responseHandler.js": {
+      "files": 1,
+      "lines": 42
+    },
+    "ManAndMachine-ADMS-Bridge\\src\\cli\\logs.js": {
+      "files": 1,
+      "lines": 36
+    },
+    "ManAndMachine-ADMS-Bridge\\src\\cli\\queue.js": {
+      "files": 1,
+      "lines": 61
+    },
+    "ManAndMachine-ADMS-Bridge\\src\\cli\\status.js": {
+      "files": 1,
+      "lines": 43
+    },
+    "ManAndMachine-ADMS-Bridge\\src\\cloud\\renderClient.js": {
+      "files": 1,
+      "lines": 186
+    },
+    "ManAndMachine-ADMS-Bridge\\src\\cloud\\retryManager.js": {
+      "files": 1,
+      "lines": 130
+    },
+    "ManAndMachine-ADMS-Bridge\\src\\config\\settings.js": {
+      "files": 1,
+      "lines": 120
+    },
+    "ManAndMachine-ADMS-Bridge\\src\\monitoring\\dashboard.js": {
+      "files": 1,
+      "lines": 165
+    },
+    "ManAndMachine-ADMS-Bridge\\src\\monitoring\\health.js": {
+      "files": 1,
+      "lines": 45
+    },
+    "ManAndMachine-ADMS-Bridge\\src\\monitoring\\logger.js": {
+      "files": 1,
+      "lines": 96
+    },
+    "ManAndMachine-ADMS-Bridge\\src\\security\\deviceRegistry.js": {
+      "files": 1,
+      "lines": 169
+    },
+    "ManAndMachine-ADMS-Bridge\\src\\security\\deviceValidation.js": {
+      "files": 1,
+      "lines": 82
+    },
+    "ManAndMachine-ADMS-Bridge\\src\\server.js": {
+      "files": 1,
+      "lines": 146
+    },
+    "ManAndMachine-ADMS-Bridge\\src\\storage\\database.js": {
+      "files": 1,
+      "lines": 87
+    },
+    "ManAndMachine-ADMS-Bridge\\src\\storage\\eventQueue.js": {
+      "files": 1,
+      "lines": 286
+    },
+    "ManAndMachine-ADMS-Bridge\\tests\\bridge.test.js": {
+      "files": 1,
+      "lines": 791
+    },
+    "ManAndMachine-ADMS-Bridge\\Uninstall-ManAndMachineBridge.bat": {
+      "files": 1,
+      "lines": 31
+    },
+    "qa-playwright\\.gitignore": {
+      "files": 1,
+      "lines": 6
+    },
+    "qa-playwright\\AUDIT_AND_INVENTORY.md": {
+      "files": 1,
+      "lines": 94
+    },
+    "qa-playwright\\COVERAGE_MATRIX.md": {
+      "files": 1,
+      "lines": 21
+    },
+    "qa-playwright\\fixtures\\auth.fixture.ts": {
+      "files": 1,
+      "lines": 163
+    },
+    "qa-playwright\\helpers\\test-server.js": {
+      "files": 1,
+      "lines": 270
+    },
+    "qa-playwright\\package.json": {
+      "files": 1,
+      "lines": 25
+    },
+    "qa-playwright\\playwright-report\\index.html": {
+      "files": 1,
+      "lines": 49
+    },
+    "qa-playwright\\playwright.config.ts": {
+      "files": 1,
+      "lines": 88
+    },
+    "qa-playwright\\README.md": {
+      "files": 1,
+      "lines": 33
+    },
+    "qa-playwright\\reporters\\qa-summary-reporter.ts": {
+      "files": 1,
+      "lines": 154
+    },
+    "qa-playwright\\tests\\admin\\admin-navigation.spec.ts": {
+      "files": 1,
+      "lines": 55
+    },
+    "qa-playwright\\tests\\admin\\admin-workflows.spec.ts": {
+      "files": 1,
+      "lines": 210
+    },
+    "qa-playwright\\tests\\api\\api-and-security.spec.ts": {
+      "files": 1,
+      "lines": 133
+    },
+    "qa-playwright\\tests\\auth\\auth.spec.ts": {
+      "files": 1,
+      "lines": 60
+    },
+    "qa-playwright\\tests\\auth\\connectivity-regression.spec.ts": {
+      "files": 1,
+      "lines": 347
+    },
+    "qa-playwright\\tests\\auth\\landing-and-registration.spec.ts": {
+      "files": 1,
+      "lines": 59
+    },
+    "qa-playwright\\tests\\biometric\\biometric-integration.spec.ts": {
+      "files": 1,
+      "lines": 156
+    },
+    "qa-playwright\\tests\\client\\client-portal.spec.ts": {
+      "files": 1,
+      "lines": 54
+    },
+    "qa-playwright\\tests\\employee\\employee-management.spec.ts": {
+      "files": 1,
+      "lines": 78
+    },
+    "qa-playwright\\tests\\responsive\\responsive-and-visual.spec.ts": {
+      "files": 1,
+      "lines": 89
+    },
+    "qa-playwright\\tests\\trainer\\trainer-portal.spec.ts": {
+      "files": 1,
+      "lines": 44
+    },
+    "qa-playwright\\tsconfig.json": {
+      "files": 1,
+      "lines": 15
+    },
+    "infra\\aws\\cloudformation-ecs-fargate.yaml": {
+      "files": 1,
+      "lines": 51
+    },
+    ".github\\workflows\\ci-cd.yml": {
+      "files": 1,
+      "lines": 69
+    },
+    ".github\\workflows\\playwright-qa.yml": {
+      "files": 1,
+      "lines": 47
+    }
+  },
+  "files": [
+    {
+      "path": "backend\\.env",
+      "lines": 24
+    },
+    {
+      "path": "backend\\.gitignore",
+      "lines": 6
+    },
+    {
+      "path": "backend\\Dockerfile",
+      "lines": 19
+    },
+    {
+      "path": "backend\\package.json",
+      "lines": 41
+    },
+    {
+      "path": "backend\\src\\config\\db.js",
+      "lines": 61
+    },
+    {
+      "path": "backend\\src\\config\\envValidator.js",
+      "lines": 76
+    },
+    {
+      "path": "backend\\src\\config\\seedBranches.js",
+      "lines": 49
+    },
+    {
+      "path": "backend\\src\\controllers\\accessControllerController.js",
+      "lines": 86
+    },
+    {
+      "path": "backend\\src\\controllers\\adminController.js",
+      "lines": 5075
+    },
+    {
+      "path": "backend\\src\\controllers\\authController.js",
+      "lines": 503
+    },
+    {
+      "path": "backend\\src\\controllers\\biometricController.js",
+      "lines": 570
+    },
+    {
+      "path": "backend\\src\\controllers\\branchController.js",
+      "lines": 75
+    },
+    {
+      "path": "backend\\src\\controllers\\bridgeController.js",
+      "lines": 96
+    },
+    {
+      "path": "backend\\src\\controllers\\clientController.js",
+      "lines": 2174
+    },
+    {
+      "path": "backend\\src\\controllers\\employeeController.js",
+      "lines": 174
+    },
+    {
+      "path": "backend\\src\\controllers\\financeController.js",
+      "lines": 1610
+    },
+    {
+      "path": "backend\\src\\controllers\\onboardingController.js",
+      "lines": 31
+    },
+    {
+      "path": "backend\\src\\controllers\\platformController.js",
+      "lines": 554
+    },
+    {
+      "path": "backend\\src\\controllers\\reportController.js",
+      "lines": 24
+    },
+    {
+      "path": "backend\\src\\controllers\\saasBillingController.js",
+      "lines": 438
+    },
+    {
+      "path": "backend\\src\\controllers\\settingsController.js",
+      "lines": 75
+    },
+    {
+      "path": "backend\\src\\controllers\\smsController.js",
+      "lines": 235
+    },
+    {
+      "path": "backend\\src\\controllers\\tenantConfigController.js",
+      "lines": 90
+    },
+    {
+      "path": "backend\\src\\controllers\\trainerController.js",
+      "lines": 1828
+    },
+    {
+      "path": "backend\\src\\controllers\\valueConfigController.js",
+      "lines": 183
+    },
+    {
+      "path": "backend\\src\\controllers\\websiteController.js",
+      "lines": 584
+    },
+    {
+      "path": "backend\\src\\controllers\\whatsappController.js",
+      "lines": 32
+    },
+    {
+      "path": "backend\\src\\middleware\\authMiddleware.js",
+      "lines": 179
+    },
+    {
+      "path": "backend\\src\\middleware\\rateLimitMiddleware.js",
+      "lines": 57
+    },
+    {
+      "path": "backend\\src\\models\\AccessControlEvent.js",
+      "lines": 98
+    },
+    {
+      "path": "backend\\src\\models\\AccessController.js",
+      "lines": 126
+    },
+    {
+      "path": "backend\\src\\models\\AdmsBridgeState.js",
+      "lines": 74
+    },
+    {
+      "path": "backend\\src\\models\\Attendance.js",
+      "lines": 179
+    },
+    {
+      "path": "backend\\src\\models\\AttendanceNotification.js",
+      "lines": 137
+    },
+    {
+      "path": "backend\\src\\models\\BackupRecord.js",
+      "lines": 82
+    },
+    {
+      "path": "backend\\src\\models\\BiometricConsent.js",
+      "lines": 66
+    },
+    {
+      "path": "backend\\src\\models\\BiometricDevice.js",
+      "lines": 268
+    },
+    {
+      "path": "backend\\src\\models\\BiometricDeviceCommand.js",
+      "lines": 118
+    },
+    {
+      "path": "backend\\src\\models\\BiometricDeviceLog.js",
+      "lines": 62
+    },
+    {
+      "path": "backend\\src\\models\\BiometricDeviceSyncJob.js",
+      "lines": 138
+    },
+    {
+      "path": "backend\\src\\models\\BiometricEnrollment.js",
+      "lines": 286
+    },
+    {
+      "path": "backend\\src\\models\\BiometricPinSequence.js",
+      "lines": 62
+    },
+    {
+      "path": "backend\\src\\models\\BiometricUserMapping.js",
+      "lines": 72
+    },
+    {
+      "path": "backend\\src\\models\\Branch.js",
+      "lines": 98
+    },
+    {
+      "path": "backend\\src\\models\\BridgeRegistration.js",
+      "lines": 153
+    },
+    {
+      "path": "backend\\src\\models\\ClientProfile.js",
+      "lines": 127
+    },
+    {
+      "path": "backend\\src\\models\\ClientSequence.js",
+      "lines": 107
+    },
+    {
+      "path": "backend\\src\\models\\CustomRole.js",
+      "lines": 41
+    },
+    {
+      "path": "backend\\src\\models\\DashboardConfiguration.js",
+      "lines": 197
+    },
+    {
+      "path": "backend\\src\\models\\EmailLog.js",
+      "lines": 128
+    },
+    {
+      "path": "backend\\src\\models\\EmailTemplate.js",
+      "lines": 61
+    },
+    {
+      "path": "backend\\src\\models\\Employee.js",
+      "lines": 227
+    },
+    {
+      "path": "backend\\src\\models\\Enquiry.js",
+      "lines": 71
+    },
+    {
+      "path": "backend\\src\\models\\Exercise.js",
+      "lines": 72
+    },
+    {
+      "path": "backend\\src\\models\\Expense.js",
+      "lines": 130
+    },
+    {
+      "path": "backend\\src\\models\\FinanceConfig.js",
+      "lines": 107
+    },
+    {
+      "path": "backend\\src\\models\\FinanceCounter.js",
+      "lines": 29
+    },
+    {
+      "path": "backend\\src\\models\\IdempotencyRecord.js",
+      "lines": 60
+    },
+    {
+      "path": "backend\\src\\models\\Invoice.js",
+      "lines": 211
+    },
+    {
+      "path": "backend\\src\\models\\Membership.js",
+      "lines": 143
+    },
+    {
+      "path": "backend\\src\\models\\MembershipPlan.js",
+      "lines": 159
+    },
+    {
+      "path": "backend\\src\\models\\MigrationRecord.js",
+      "lines": 49
+    },
+    {
+      "path": "backend\\src\\models\\Notification.js",
+      "lines": 56
+    },
+    {
+      "path": "backend\\src\\models\\OutboxEvent.js",
+      "lines": 84
+    },
+    {
+      "path": "backend\\src\\models\\Payment.js",
+      "lines": 182
+    },
+    {
+      "path": "backend\\src\\models\\PendingGymRegistration.js",
+      "lines": 123
+    },
+    {
+      "path": "backend\\src\\models\\PlatformAnnouncement.js",
+      "lines": 89
+    },
+    {
+      "path": "backend\\src\\models\\PlatformAuditLog.js",
+      "lines": 78
+    },
+    {
+      "path": "backend\\src\\models\\PlatformSettings.js",
+      "lines": 100
+    },
+    {
+      "path": "backend\\src\\models\\PlatformSupportAccessSession.js",
+      "lines": 46
+    },
+    {
+      "path": "backend\\src\\models\\plugins\\tenantPlugin.js",
+      "lines": 167
+    },
+    {
+      "path": "backend\\src\\models\\ProgressRecord.js",
+      "lines": 92
+    },
+    {
+      "path": "backend\\src\\models\\RefundRecord.js",
+      "lines": 96
+    },
+    {
+      "path": "backend\\src\\models\\RevokedToken.js",
+      "lines": 36
+    },
+    {
+      "path": "backend\\src\\models\\SaasBillingConfig.js",
+      "lines": 80
+    },
+    {
+      "path": "backend\\src\\models\\SaasInvoice.js",
+      "lines": 93
+    },
+    {
+      "path": "backend\\src\\models\\SaasPayment.js",
+      "lines": 92
+    },
+    {
+      "path": "backend\\src\\models\\SaasPlan.js",
+      "lines": 83
+    },
+    {
+      "path": "backend\\src\\models\\SaasSubscription.js",
+      "lines": 122
+    },
+    {
+      "path": "backend\\src\\models\\SaasWebhookEvent.js",
+      "lines": 57
+    },
+    {
+      "path": "backend\\src\\models\\SchedulerLock.js",
+      "lines": 131
+    },
+    {
+      "path": "backend\\src\\models\\SmsLog.js",
+      "lines": 125
+    },
+    {
+      "path": "backend\\src\\models\\SmsSettings.js",
+      "lines": 119
+    },
+    {
+      "path": "backend\\src\\models\\SmsTemplate.js",
+      "lines": 66
+    },
+    {
+      "path": "backend\\src\\models\\StaffInvitation.js",
+      "lines": 64
+    },
+    {
+      "path": "backend\\src\\models\\SupportTicket.js",
+      "lines": 84
+    },
+    {
+      "path": "backend\\src\\models\\Tenant.js",
+      "lines": 154
+    },
+    {
+      "path": "backend\\src\\models\\TenantUsageCounter.js",
+      "lines": 25
+    },
+    {
+      "path": "backend\\src\\models\\TrainerBooking.js",
+      "lines": 123
+    },
+    {
+      "path": "backend\\src\\models\\TrainerNote.js",
+      "lines": 56
+    },
+    {
+      "path": "backend\\src\\models\\TrainerProfile.js",
+      "lines": 186
+    },
+    {
+      "path": "backend\\src\\models\\TrainingAppointment.js",
+      "lines": 103
+    },
+    {
+      "path": "backend\\src\\models\\User.js",
+      "lines": 245
+    },
+    {
+      "path": "backend\\src\\models\\WebsiteContent.js",
+      "lines": 193
+    },
+    {
+      "path": "backend\\src\\models\\WebsiteMedia.js",
+      "lines": 124
+    },
+    {
+      "path": "backend\\src\\models\\WhatsAppAutomation.js",
+      "lines": 17
+    },
+    {
+      "path": "backend\\src\\models\\WhatsAppMessage.js",
+      "lines": 24
+    },
+    {
+      "path": "backend\\src\\models\\WhatsAppTemplate.js",
+      "lines": 20
+    },
+    {
+      "path": "backend\\src\\models\\WorkoutPlan.js",
+      "lines": 155
+    },
+    {
+      "path": "backend\\src\\models\\WorkoutSession.js",
+      "lines": 87
+    },
+    {
+      "path": "backend\\src\\routes\\adminRoutes.js",
+      "lines": 150
+    },
+    {
+      "path": "backend\\src\\routes\\admsRoutes.js",
+      "lines": 459
+    },
+    {
+      "path": "backend\\src\\routes\\authRoutes.js",
+      "lines": 43
+    },
+    {
+      "path": "backend\\src\\routes\\biometricRoutes.js",
+      "lines": 91
+    },
+    {
+      "path": "backend\\src\\routes\\branchRoutes.js",
+      "lines": 8
+    },
+    {
+      "path": "backend\\src\\routes\\clientRoutes.js",
+      "lines": 78
+    },
+    {
+      "path": "backend\\src\\routes\\employeeRoutes.js",
+      "lines": 21
+    },
+    {
+      "path": "backend\\src\\routes\\financeRoutes.js",
+      "lines": 48
+    },
+    {
+      "path": "backend\\src\\routes\\platformRoutes.js",
+      "lines": 98
+    },
+    {
+      "path": "backend\\src\\routes\\reportRoutes.js",
+      "lines": 25
+    },
+    {
+      "path": "backend\\src\\routes\\saasBillingRoutes.js",
+      "lines": 65
+    },
+    {
+      "path": "backend\\src\\routes\\settingsRoutes.js",
+      "lines": 17
+    },
+    {
+      "path": "backend\\src\\routes\\smsRoutes.js",
+      "lines": 26
+    },
+    {
+      "path": "backend\\src\\routes\\supportRoutes.js",
+      "lines": 49
+    },
+    {
+      "path": "backend\\src\\routes\\trainerRoutes.js",
+      "lines": 66
+    },
+    {
+      "path": "backend\\src\\routes\\webhookRoutes.js",
+      "lines": 99
+    },
+    {
+      "path": "backend\\src\\routes\\websiteAdminRoutes.js",
+      "lines": 24
+    },
+    {
+      "path": "backend\\src\\routes\\whatsappRoutes.js",
+      "lines": 15
+    },
+    {
+      "path": "backend\\src\\scripts\\bootstrapPlatformOwner.js",
+      "lines": 73
+    },
+    {
+      "path": "backend\\src\\scripts\\financialReconciliation.js",
+      "lines": 136
+    },
+    {
+      "path": "backend\\src\\scripts\\fixDeviceSerialNumber.js",
+      "lines": 174
+    },
+    {
+      "path": "backend\\src\\scripts\\indexAudit.js",
+      "lines": 145
+    },
+    {
+      "path": "backend\\src\\scripts\\migrateBiometricDevicePurpose.js",
+      "lines": 46
+    },
+    {
+      "path": "backend\\src\\scripts\\migrateClientIds.js",
+      "lines": 82
+    },
+    {
+      "path": "backend\\src\\scripts\\migrateClientProfilesForWalkIns.js",
+      "lines": 15
+    },
+    {
+      "path": "backend\\src\\scripts\\migrateToAtlas.js",
+      "lines": 118
+    },
+    {
+      "path": "backend\\src\\scripts\\migrateToMultiTenant.js",
+      "lines": 206
+    },
+    {
+      "path": "backend\\src\\scripts\\migrationRunner.js",
+      "lines": 459
+    },
+    {
+      "path": "backend\\src\\scripts\\seedAdmin.js",
+      "lines": 65
+    },
+    {
+      "path": "backend\\src\\scripts\\seedBranchPricing.js",
+      "lines": 112
+    },
+    {
+      "path": "backend\\src\\scripts\\setGlobalAdminScope.js",
+      "lines": 149
+    },
+    {
+      "path": "backend\\src\\server.js",
+      "lines": 498
+    },
+    {
+      "path": "backend\\src\\services\\accessControllers\\adapterRegistry.js",
+      "lines": 97
+    },
+    {
+      "path": "backend\\src\\services\\accessControllers\\BaseAccessControllerAdapter.js",
+      "lines": 75
+    },
+    {
+      "path": "backend\\src\\services\\accessControllers\\HttpRestAccessControllerAdapter.js",
+      "lines": 114
+    },
+    {
+      "path": "backend\\src\\services\\accessControllers\\MockAccessControllerAdapter.js",
+      "lines": 154
+    },
+    {
+      "path": "backend\\src\\services\\accessControllers\\ProtocolAdapterInterfaces.js",
+      "lines": 70
+    },
+    {
+      "path": "backend\\src\\services\\accessControllerService.js",
+      "lines": 486
+    },
+    {
+      "path": "backend\\src\\services\\attendanceNotificationService.js",
+      "lines": 325
+    },
+    {
+      "path": "backend\\src\\services\\authService.js",
+      "lines": 616
+    },
+    {
+      "path": "backend\\src\\services\\backupService.js",
+      "lines": 193
+    },
+    {
+      "path": "backend\\src\\services\\biometricAccessControlService.js",
+      "lines": 857
+    },
+    {
+      "path": "backend\\src\\services\\biometricAdapters\\deviceCatalog.js",
+      "lines": 296
+    },
+    {
+      "path": "backend\\src\\services\\biometricDeviceService.js",
+      "lines": 3331
+    },
+    {
+      "path": "backend\\src\\services\\biometricDeviceSyncService.js",
+      "lines": 627
+    },
+    {
+      "path": "backend\\src\\services\\biometricEnrollmentService.js",
+      "lines": 2798
+    },
+    {
+      "path": "backend\\src\\services\\bridgeService.js",
+      "lines": 399
+    },
+    {
+      "path": "backend\\src\\services\\communicationService.js",
+      "lines": 502
+    },
+    {
+      "path": "backend\\src\\services\\dashboardConfigService.js",
+      "lines": 419
+    },
+    {
+      "path": "backend\\src\\services\\dashboardMetricsService.js",
+      "lines": 698
+    },
+    {
+      "path": "backend\\src\\services\\emailProviderService.js",
+      "lines": 418
+    },
+    {
+      "path": "backend\\src\\services\\emailService.js",
+      "lines": 489
+    },
+    {
+      "path": "backend\\src\\services\\employeeService.js",
+      "lines": 873
+    },
+    {
+      "path": "backend\\src\\services\\financeService.js",
+      "lines": 1174
+    },
+    {
+      "path": "backend\\src\\services\\membershipEligibilityService.js",
+      "lines": 381
+    },
+    {
+      "path": "backend\\src\\services\\monitoringService.js",
+      "lines": 90
+    },
+    {
+      "path": "backend\\src\\services\\notificationService.js",
+      "lines": 17
+    },
+    {
+      "path": "backend\\src\\services\\onboardingService.js",
+      "lines": 553
+    },
+    {
+      "path": "backend\\src\\services\\outboxService.js",
+      "lines": 146
+    },
+    {
+      "path": "backend\\src\\services\\platformService.js",
+      "lines": 3427
+    },
+    {
+      "path": "backend\\src\\services\\publicGymRegistrationService.js",
+      "lines": 879
+    },
+    {
+      "path": "backend\\src\\services\\reportService.js",
+      "lines": 1329
+    },
+    {
+      "path": "backend\\src\\services\\saasPaymentGatewayService.js",
+      "lines": 165
+    },
+    {
+      "path": "backend\\src\\services\\saasRenewalSchedulerService.js",
+      "lines": 227
+    },
+    {
+      "path": "backend\\src\\services\\saasSubscriptionService.js",
+      "lines": 1458
+    },
+    {
+      "path": "backend\\src\\services\\saasUsageEntitlementService.js",
+      "lines": 353
+    },
+    {
+      "path": "backend\\src\\services\\smsProviderService.js",
+      "lines": 176
+    },
+    {
+      "path": "backend\\src\\services\\smsSchedulerService.js",
+      "lines": 912
+    },
+    {
+      "path": "backend\\src\\services\\smsService.js",
+      "lines": 854
+    },
+    {
+      "path": "backend\\src\\services\\socketService.js",
+      "lines": 147
+    },
+    {
+      "path": "backend\\src\\services\\supportTicketService.js",
+      "lines": 190
+    },
+    {
+      "path": "backend\\src\\services\\tenantConfigService.js",
+      "lines": 435
+    },
+    {
+      "path": "backend\\src\\services\\trainerPhotoService.js",
+      "lines": 198
+    },
+    {
+      "path": "backend\\src\\services\\websiteMediaService.js",
+      "lines": 247
+    },
+    {
+      "path": "backend\\src\\services\\whatsappService.js",
+      "lines": 75
+    },
+    {
+      "path": "backend\\src\\utils\\attendanceSummary.js",
+      "lines": 143
+    },
+    {
+      "path": "backend\\src\\utils\\dashboardCache.js",
+      "lines": 132
+    },
+    {
+      "path": "backend\\src\\utils\\emailService.js",
+      "lines": 336
+    },
+    {
+      "path": "backend\\src\\utils\\financialAudit.js",
+      "lines": 44
+    },
+    {
+      "path": "backend\\src\\utils\\generateToken.js",
+      "lines": 49
+    },
+    {
+      "path": "backend\\src\\utils\\idempotency.js",
+      "lines": 124
+    },
+    {
+      "path": "backend\\src\\utils\\membershipSync.js",
+      "lines": 234
+    },
+    {
+      "path": "backend\\src\\utils\\money.js",
+      "lines": 87
+    },
+    {
+      "path": "backend\\src\\utils\\phone.js",
+      "lines": 8
+    },
+    {
+      "path": "backend\\src\\utils\\platformPermissions.js",
+      "lines": 113
+    },
+    {
+      "path": "backend\\src\\utils\\referentialIntegrity.js",
+      "lines": 108
+    },
+    {
+      "path": "backend\\src\\utils\\securityAudit.js",
+      "lines": 55
+    },
+    {
+      "path": "backend\\src\\utils\\smsCatalog.js",
+      "lines": 392
+    },
+    {
+      "path": "backend\\src\\utils\\tenantContext.js",
+      "lines": 211
+    },
+    {
+      "path": "backend\\src\\utils\\tenantPermissions.js",
+      "lines": 187
+    },
+    {
+      "path": "backend\\src\\utils\\tokenUtils.js",
+      "lines": 32
+    },
+    {
+      "path": "backend\\src\\utils\\totpMfa.js",
+      "lines": 91
+    },
+    {
+      "path": "backend\\src\\utils\\trainerAssignment.js",
+      "lines": 50
+    },
+    {
+      "path": "backend\\test-access-controllers-e2e.js",
+      "lines": 203
+    },
+    {
+      "path": "backend\\test-admin-e2e.js",
+      "lines": 389
+    },
+    {
+      "path": "backend\\test-adms-remote-user-creation-e2e.js",
+      "lines": 454
+    },
+    {
+      "path": "backend\\test-adms-table-mismatch-e2e.js",
+      "lines": 232
+    },
+    {
+      "path": "backend\\test-auto-biometric-enrollment-e2e.js",
+      "lines": 331
+    },
+    {
+      "path": "backend\\test-biometric-access-control-e2e.js",
+      "lines": 561
+    },
+    {
+      "path": "backend\\test-biometric-audit-phase1.js",
+      "lines": 455
+    },
+    {
+      "path": "backend\\test-biometric-checkin-checkout-e2e.js",
+      "lines": 387
+    },
+    {
+      "path": "backend\\test-biometric-complete-suite.js",
+      "lines": 327
+    },
+    {
+      "path": "backend\\test-biometric-comprehensive-e2e.js",
+      "lines": 268
+    },
+    {
+      "path": "backend\\test-biometric-config-refactor-e2e.js",
+      "lines": 449
+    },
+    {
+      "path": "backend\\test-biometric-consent-workflow.js",
+      "lines": 290
+    },
+    {
+      "path": "backend\\test-biometric-e2e.js",
+      "lines": 294
+    },
+    {
+      "path": "backend\\test-biometric-enrollment-e2e.js",
+      "lines": 255
+    },
+    {
+      "path": "backend\\test-biometric-phase1-fixes-e2e.js",
+      "lines": 203
+    },
+    {
+      "path": "backend\\test-biometric-remediation.js",
+      "lines": 393
+    },
+    {
+      "path": "backend\\test-biometric-replica-set.js",
+      "lines": 228
+    },
+    {
+      "path": "backend\\test-biometric-status-correction-e2e.js",
+      "lines": 341
+    },
+    {
+      "path": "backend\\test-cash-approval.js",
+      "lines": 482
+    },
+    {
+      "path": "backend\\test-client-e2e.js",
+      "lines": 286
+    },
+    {
+      "path": "backend\\test-client-id-e2e.js",
+      "lines": 199
+    },
+    {
+      "path": "backend\\test-conditional-workouts-e2e.js",
+      "lines": 295
+    },
+    {
+      "path": "backend\\test-device-user-sync-e2e.js",
+      "lines": 300
+    },
+    {
+      "path": "backend\\test-email-system-e2e.js",
+      "lines": 556
+    },
+    {
+      "path": "backend\\test-employee-management-e2e.js",
+      "lines": 419
+    },
+    {
+      "path": "backend\\test-final-production-readiness.js",
+      "lines": 361
+    },
+    {
+      "path": "backend\\test-homepage-membership-preview.js",
+      "lines": 230
+    },
+    {
+      "path": "backend\\test-membership-access-control-e2e.js",
+      "lines": 261
+    },
+    {
+      "path": "backend\\test-membership-bug-fix.js",
+      "lines": 262
+    },
+    {
+      "path": "backend\\test-membership-client-display.js",
+      "lines": 221
+    },
+    {
+      "path": "backend\\test-membership-plans-e2e.js",
+      "lines": 356
+    },
+    {
+      "path": "backend\\test-membership-purchase-e2e.js",
+      "lines": 380
+    },
+    {
+      "path": "backend\\test-multi-punch-attendance-e2e.js",
+      "lines": 258
+    },
+    {
+      "path": "backend\\test-multi-tenant-isolation-e2e.js",
+      "lines": 476
+    },
+    {
+      "path": "backend\\test-multi-tenant-security-audit-e2e.js",
+      "lines": 329
+    },
+    {
+      "path": "backend\\test-phase-1-security-remediation-e2e.js",
+      "lines": 398
+    },
+    {
+      "path": "backend\\test-phase-2-6-cleanup-e2e.js",
+      "lines": 251
+    },
+    {
+      "path": "backend\\test-phase-2-database-migration-e2e.js",
+      "lines": 173
+    },
+    {
+      "path": "backend\\test-phase-3-1-completion-e2e.js",
+      "lines": 243
+    },
+    {
+      "path": "backend\\test-phase-3-financial-integrity-e2e.js",
+      "lines": 169
+    },
+    {
+      "path": "backend\\test-phase-3-onboarding-e2e.js",
+      "lines": 285
+    },
+    {
+      "path": "backend\\test-phase-4-rbac-identity-e2e.js",
+      "lines": 165
+    },
+    {
+      "path": "backend\\test-phase-4-tenant-config-e2e.js",
+      "lines": 239
+    },
+    {
+      "path": "backend\\test-phase-5-biometric-e2e.js",
+      "lines": 571
+    },
+    {
+      "path": "backend\\test-phase-6-saas-billing-e2e.js",
+      "lines": 475
+    },
+    {
+      "path": "backend\\test-phase-7-platform-control-e2e.js",
+      "lines": 405
+    },
+    {
+      "path": "backend\\test-phase-8-biometric-reliability-e2e.js",
+      "lines": 97
+    },
+    {
+      "path": "backend\\test-phase-8-production-readiness-e2e.js",
+      "lines": 192
+    },
+    {
+      "path": "backend\\test-phase-9-full-integration-e2e.js",
+      "lines": 470
+    },
+    {
+      "path": "backend\\test-phase-9-performance-benchmark.js",
+      "lines": 161
+    },
+    {
+      "path": "backend\\test-platform-owner-control-e2e.js",
+      "lines": 121
+    },
+    {
+      "path": "backend\\test-public-registration-entitlements-e2e.js",
+      "lines": 199
+    },
+    {
+      "path": "backend\\test-realtime-notifications-e2e.js",
+      "lines": 409
+    },
+    {
+      "path": "backend\\test-reports-e2e.js",
+      "lines": 183
+    },
+    {
+      "path": "backend\\test-sms-system-e2e.js",
+      "lines": 321
+    },
+    {
+      "path": "backend\\test-staff-biometric-enrollment.js",
+      "lines": 263
+    },
+    {
+      "path": "backend\\test-staging-functional-e2e.js",
+      "lines": 311
+    },
+    {
+      "path": "backend\\test-suspended-biometric-access-e2e.js",
+      "lines": 246
+    },
+    {
+      "path": "backend\\test-trainer-booking-e2e.js",
+      "lines": 305
+    },
+    {
+      "path": "backend\\test-trainer-e2e.js",
+      "lines": 496
+    },
+    {
+      "path": "backend\\test-trainer-onboarding-e2e.js",
+      "lines": 379
+    },
+    {
+      "path": "backend\\test-trainer-photo.js",
+      "lines": 366
+    },
+    {
+      "path": "backend\\test-value-configuration-e2e.js",
+      "lines": 373
+    },
+    {
+      "path": "backend\\test-walkin-registration-e2e.js",
+      "lines": 421
+    },
+    {
+      "path": "backend\\test-web-vs-walkin-biometric-e2e.js",
+      "lines": 262
+    },
+    {
+      "path": "backend\\test-website-cms.js",
+      "lines": 313
+    },
+    {
+      "path": "frontend\\.env",
+      "lines": 2
+    },
+    {
+      "path": "frontend\\Dockerfile",
+      "lines": 12
+    },
+    {
+      "path": "frontend\\index.html",
+      "lines": 64
+    },
+    {
+      "path": "frontend\\package.json",
+      "lines": 26
+    },
+    {
+      "path": "frontend\\postcss.config.js",
+      "lines": 7
+    },
+    {
+      "path": "frontend\\src\\App.jsx",
+      "lines": 571
+    },
+    {
+      "path": "frontend\\src\\components\\Admin\\AccessControllersPanel.jsx",
+      "lines": 472
+    },
+    {
+      "path": "frontend\\src\\components\\Admin\\AdminLayout.jsx",
+      "lines": 403
+    },
+    {
+      "path": "frontend\\src\\components\\Admin\\BiometricAccessModal.jsx",
+      "lines": 310
+    },
+    {
+      "path": "frontend\\src\\components\\Admin\\BiometricOnboardingWizard.jsx",
+      "lines": 619
+    },
+    {
+      "path": "frontend\\src\\components\\Admin\\BridgeManagerPanel.jsx",
+      "lines": 385
+    },
+    {
+      "path": "frontend\\src\\components\\Admin\\ConfiguredKpiGrid.jsx",
+      "lines": 125
+    },
+    {
+      "path": "frontend\\src\\components\\Admin\\ConfiguredRemindersPanel.jsx",
+      "lines": 231
+    },
+    {
+      "path": "frontend\\src\\components\\Admin\\EmployeeFormModal.jsx",
+      "lines": 558
+    },
+    {
+      "path": "frontend\\src\\components\\Admin\\EmployeeStatusModal.jsx",
+      "lines": 148
+    },
+    {
+      "path": "frontend\\src\\components\\Admin\\FeatureUpgradeGate.jsx",
+      "lines": 52
+    },
+    {
+      "path": "frontend\\src\\components\\Admin\\NotificationBell.jsx",
+      "lines": 189
+    },
+    {
+      "path": "frontend\\src\\components\\Admin\\ReportCharts.jsx",
+      "lines": 216
+    },
+    {
+      "path": "frontend\\src\\components\\Admin\\StaffBiometricSection.jsx",
+      "lines": 328
+    },
+    {
+      "path": "frontend\\src\\components\\Admin\\TrainerPhotoField.jsx",
+      "lines": 141
+    },
+    {
+      "path": "frontend\\src\\components\\Client\\ClientLayout.jsx",
+      "lines": 449
+    },
+    {
+      "path": "frontend\\src\\components\\Finance\\FinanceShared.jsx",
+      "lines": 1147
+    },
+    {
+      "path": "frontend\\src\\components\\Platform\\PlatformAnnouncementsView.jsx",
+      "lines": 1011
+    },
+    {
+      "path": "frontend\\src\\components\\Platform\\PlatformDashboardView.jsx",
+      "lines": 623
+    },
+    {
+      "path": "frontend\\src\\components\\Platform\\PlatformDevicesView.jsx",
+      "lines": 818
+    },
+    {
+      "path": "frontend\\src\\components\\Platform\\PlatformFeaturesView.jsx",
+      "lines": 681
+    },
+    {
+      "path": "frontend\\src\\components\\Platform\\PlatformLayout.jsx",
+      "lines": 105
+    },
+    {
+      "path": "frontend\\src\\components\\Platform\\PlatformRevenueView.jsx",
+      "lines": 670
+    },
+    {
+      "path": "frontend\\src\\components\\Platform\\PlatformSettingsView.jsx",
+      "lines": 1575
+    },
+    {
+      "path": "frontend\\src\\components\\Platform\\PlatformTenantsView.jsx",
+      "lines": 956
+    },
+    {
+      "path": "frontend\\src\\components\\Settings\\AppearanceSettings.jsx",
+      "lines": 150
+    },
+    {
+      "path": "frontend\\src\\components\\Trainer\\TrainerLayout.jsx",
+      "lines": 267
+    },
+    {
+      "path": "frontend\\src\\components\\UI\\DashboardMobileDrawer.jsx",
+      "lines": 222
+    },
+    {
+      "path": "frontend\\src\\components\\UI\\DesignSystem.jsx",
+      "lines": 218
+    },
+    {
+      "path": "frontend\\src\\components\\UI\\NotFound.jsx",
+      "lines": 70
+    },
+    {
+      "path": "frontend\\src\\components\\UI\\TrainerAvatar.jsx",
+      "lines": 85
+    },
+    {
+      "path": "frontend\\src\\config\\branding.js",
+      "lines": 91
+    },
+    {
+      "path": "frontend\\src\\config\\dashboardWidgetRegistry.js",
+      "lines": 189
+    },
+    {
+      "path": "frontend\\src\\context\\AttendanceNotificationContext.jsx",
+      "lines": 444
+    },
+    {
+      "path": "frontend\\src\\context\\ThemeContext.jsx",
+      "lines": 225
+    },
+    {
+      "path": "frontend\\src\\hooks\\useMobileDrawer.js",
+      "lines": 67
+    },
+    {
+      "path": "frontend\\src\\index.css",
+      "lines": 4
+    },
+    {
+      "path": "frontend\\src\\main.jsx",
+      "lines": 19
+    },
+    {
+      "path": "frontend\\src\\pages\\Account.jsx",
+      "lines": 253
+    },
+    {
+      "path": "frontend\\src\\pages\\ActivateAccount.jsx",
+      "lines": 277
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\Attendance.jsx",
+      "lines": 738
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\BiometricDevices.jsx",
+      "lines": 2724
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\Branches.jsx",
+      "lines": 445
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\Clients.jsx",
+      "lines": 4052
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\DashboardHome.jsx",
+      "lines": 1196
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\EmployeeProfile.jsx",
+      "lines": 527
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\Employees.jsx",
+      "lines": 446
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\Finance\\AllInvoices.jsx",
+      "lines": 452
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\Finance\\CashApprovals.jsx",
+      "lines": 474
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\Finance\\DailyCollections.jsx",
+      "lines": 257
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\Finance\\Expenses.jsx",
+      "lines": 531
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\Finance\\FinanceConfigPage.jsx",
+      "lines": 341
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\Finance\\FinanceSummary.jsx",
+      "lines": 571
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\Finance\\MonthlyCollections.jsx",
+      "lines": 232
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\Finance\\TodayInvoices.jsx",
+      "lines": 262
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\MembershipPlans.jsx",
+      "lines": 2044
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\Memberships.jsx",
+      "lines": 668
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\Notifications.jsx",
+      "lines": 218
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\Onboarding.jsx",
+      "lines": 297
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\Payments.jsx",
+      "lines": 539
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\PlatformBillingAdmin.jsx",
+      "lines": 1112
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\Reports.jsx",
+      "lines": 948
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\Settings.jsx",
+      "lines": 327
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\SmsSettings.jsx",
+      "lines": 1523
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\SubscriptionBilling.jsx",
+      "lines": 468
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\SupportTickets.jsx",
+      "lines": 147
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\TenantConfiguration.jsx",
+      "lines": 416
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\Trainers.jsx",
+      "lines": 2127
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\ValueConfiguration.jsx",
+      "lines": 610
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\Website\\ContentManager.jsx",
+      "lines": 207
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\Website\\GalleryManager.jsx",
+      "lines": 788
+    },
+    {
+      "path": "frontend\\src\\pages\\Admin\\WhatsApp.jsx",
+      "lines": 28
+    },
+    {
+      "path": "frontend\\src\\pages\\AdminDashboard.jsx",
+      "lines": 148
+    },
+    {
+      "path": "frontend\\src\\pages\\Client\\Attendance.jsx",
+      "lines": 254
+    },
+    {
+      "path": "frontend\\src\\pages\\Client\\BiometricAccess.jsx",
+      "lines": 340
+    },
+    {
+      "path": "frontend\\src\\pages\\Client\\DashboardHome.jsx",
+      "lines": 743
+    },
+    {
+      "path": "frontend\\src\\pages\\Client\\Membership.jsx",
+      "lines": 1120
+    },
+    {
+      "path": "frontend\\src\\pages\\Client\\Notifications.jsx",
+      "lines": 177
+    },
+    {
+      "path": "frontend\\src\\pages\\Client\\Payments.jsx",
+      "lines": 166
+    },
+    {
+      "path": "frontend\\src\\pages\\Client\\Profile.jsx",
+      "lines": 279
+    },
+    {
+      "path": "frontend\\src\\pages\\Client\\Progress.jsx",
+      "lines": 387
+    },
+    {
+      "path": "frontend\\src\\pages\\Client\\Settings.jsx",
+      "lines": 289
+    },
+    {
+      "path": "frontend\\src\\pages\\Client\\Trainer.jsx",
+      "lines": 1013
+    },
+    {
+      "path": "frontend\\src\\pages\\Client\\WorkoutDetail.jsx",
+      "lines": 376
+    },
+    {
+      "path": "frontend\\src\\pages\\Client\\Workouts.jsx",
+      "lines": 312
+    },
+    {
+      "path": "frontend\\src\\pages\\ClientDashboard.jsx",
+      "lines": 300
+    },
+    {
+      "path": "frontend\\src\\pages\\ForgotPassword.jsx",
+      "lines": 151
+    },
+    {
+      "path": "frontend\\src\\pages\\LandingPage.jsx",
+      "lines": 604
+    },
+    {
+      "path": "frontend\\src\\pages\\LegalPage.jsx",
+      "lines": 67
+    },
+    {
+      "path": "frontend\\src\\pages\\Login.jsx",
+      "lines": 455
+    },
+    {
+      "path": "frontend\\src\\pages\\Platform\\PlatformControlCenter.jsx",
+      "lines": 893
+    },
+    {
+      "path": "frontend\\src\\pages\\Platform\\PlatformLogin.jsx",
+      "lines": 81
+    },
+    {
+      "path": "frontend\\src\\pages\\Register.jsx",
+      "lines": 3
+    },
+    {
+      "path": "frontend\\src\\pages\\RegisterGym.jsx",
+      "lines": 1032
+    },
+    {
+      "path": "frontend\\src\\pages\\ResetPassword.jsx",
+      "lines": 217
+    },
+    {
+      "path": "frontend\\src\\pages\\Signup.jsx",
+      "lines": 883
+    },
+    {
+      "path": "frontend\\src\\pages\\Trainer\\Attendance.jsx",
+      "lines": 132
+    },
+    {
+      "path": "frontend\\src\\pages\\Trainer\\ClientDetail.jsx",
+      "lines": 627
+    },
+    {
+      "path": "frontend\\src\\pages\\Trainer\\Clients.jsx",
+      "lines": 203
+    },
+    {
+      "path": "frontend\\src\\pages\\Trainer\\DashboardHome.jsx",
+      "lines": 332
+    },
+    {
+      "path": "frontend\\src\\pages\\Trainer\\Notifications.jsx",
+      "lines": 257
+    },
+    {
+      "path": "frontend\\src\\pages\\Trainer\\Profile.jsx",
+      "lines": 188
+    },
+    {
+      "path": "frontend\\src\\pages\\Trainer\\Progress.jsx",
+      "lines": 289
+    },
+    {
+      "path": "frontend\\src\\pages\\Trainer\\Schedule.jsx",
+      "lines": 436
+    },
+    {
+      "path": "frontend\\src\\pages\\Trainer\\Sessions.jsx",
+      "lines": 330
+    },
+    {
+      "path": "frontend\\src\\pages\\Trainer\\Settings.jsx",
+      "lines": 170
+    },
+    {
+      "path": "frontend\\src\\pages\\Trainer\\WorkoutCreate.jsx",
+      "lines": 391
+    },
+    {
+      "path": "frontend\\src\\pages\\Trainer\\Workouts.jsx",
+      "lines": 229
+    },
+    {
+      "path": "frontend\\src\\pages\\TrainerDashboard.jsx",
+      "lines": 129
+    },
+    {
+      "path": "frontend\\src\\services\\adminService.js",
+      "lines": 575
+    },
+    {
+      "path": "frontend\\src\\services\\api.js",
+      "lines": 33
+    },
+    {
+      "path": "frontend\\src\\services\\attendanceNotificationService.js",
+      "lines": 57
+    },
+    {
+      "path": "frontend\\src\\services\\auth.js",
+      "lines": 327
+    },
+    {
+      "path": "frontend\\src\\services\\biometricService.js",
+      "lines": 273
+    },
+    {
+      "path": "frontend\\src\\services\\branchService.js",
+      "lines": 53
+    },
+    {
+      "path": "frontend\\src\\services\\clientService.js",
+      "lines": 383
+    },
+    {
+      "path": "frontend\\src\\services\\employeeService.js",
+      "lines": 105
+    },
+    {
+      "path": "frontend\\src\\services\\financeService.js",
+      "lines": 258
+    },
+    {
+      "path": "frontend\\src\\services\\platformService.js",
+      "lines": 289
+    },
+    {
+      "path": "frontend\\src\\services\\reportService.js",
+      "lines": 197
+    },
+    {
+      "path": "frontend\\src\\services\\saasBillingService.js",
+      "lines": 231
+    },
+    {
+      "path": "frontend\\src\\services\\settingsService.js",
+      "lines": 47
+    },
+    {
+      "path": "frontend\\src\\services\\smsService.js",
+      "lines": 118
+    },
+    {
+      "path": "frontend\\src\\services\\trainerService.js",
+      "lines": 281
+    },
+    {
+      "path": "frontend\\src\\services\\websiteService.js",
+      "lines": 123
+    },
+    {
+      "path": "frontend\\src\\services\\whatsappService.js",
+      "lines": 19
+    },
+    {
+      "path": "frontend\\src\\styles\\components.css",
+      "lines": 233
+    },
+    {
+      "path": "frontend\\src\\styles\\global.css",
+      "lines": 267
+    },
+    {
+      "path": "frontend\\src\\styles\\theme.css",
+      "lines": 414
+    },
+    {
+      "path": "frontend\\src\\styles\\typography.css",
+      "lines": 59
+    },
+    {
+      "path": "frontend\\src\\styles\\variables.css",
+      "lines": 63
+    },
+    {
+      "path": "frontend\\src\\utils\\biometricStatus.js",
+      "lines": 190
+    },
+    {
+      "path": "frontend\\src\\utils\\chartTheme.js",
+      "lines": 46
+    },
+    {
+      "path": "frontend\\src\\utils\\requestCache.js",
+      "lines": 64
+    },
+    {
+      "path": "frontend\\tailwind.config.js",
+      "lines": 122
+    },
+    {
+      "path": "frontend\\vercel.json",
+      "lines": 20
+    },
+    {
+      "path": "frontend\\vite.config.js",
+      "lines": 11
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\.env",
+      "lines": 17
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\.gitignore",
+      "lines": 10
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\Install-ManAndMachineBridge.bat",
+      "lines": 27
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\installer\\configure-firewall.ps1",
+      "lines": 37
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\installer\\export-migration.ps1",
+      "lines": 65
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\installer\\import-migration.ps1",
+      "lines": 57
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\installer\\install-service.ps1",
+      "lines": 55
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\installer\\ManAndMachine-ADMS-Bridge.xml",
+      "lines": 21
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\installer\\protect-files.ps1",
+      "lines": 32
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\installer\\restart-service.bat",
+      "lines": 6
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\installer\\setup-wizard.ps1",
+      "lines": 214
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\installer\\start-manual.bat",
+      "lines": 7
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\installer\\start-service.bat",
+      "lines": 4
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\installer\\stop-service.bat",
+      "lines": 4
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\installer\\uninstall-service.ps1",
+      "lines": 24
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\MIGRATION_GUIDE.md",
+      "lines": 30
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\package.json",
+      "lines": 18
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\README.md",
+      "lines": 157
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\src\\adms\\protocolHandler.js",
+      "lines": 58
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\src\\adms\\requestHandler.js",
+      "lines": 326
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\src\\adms\\responseHandler.js",
+      "lines": 42
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\src\\cli\\logs.js",
+      "lines": 36
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\src\\cli\\queue.js",
+      "lines": 61
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\src\\cli\\status.js",
+      "lines": 43
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\src\\cloud\\renderClient.js",
+      "lines": 186
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\src\\cloud\\retryManager.js",
+      "lines": 130
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\src\\config\\settings.js",
+      "lines": 120
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\src\\monitoring\\dashboard.js",
+      "lines": 165
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\src\\monitoring\\health.js",
+      "lines": 45
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\src\\monitoring\\logger.js",
+      "lines": 96
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\src\\security\\deviceRegistry.js",
+      "lines": 169
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\src\\security\\deviceValidation.js",
+      "lines": 82
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\src\\server.js",
+      "lines": 146
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\src\\storage\\database.js",
+      "lines": 87
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\src\\storage\\eventQueue.js",
+      "lines": 286
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\tests\\bridge.test.js",
+      "lines": 791
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge\\Uninstall-ManAndMachineBridge.bat",
+      "lines": 31
+    },
+    {
+      "path": "qa-playwright\\.gitignore",
+      "lines": 6
+    },
+    {
+      "path": "qa-playwright\\AUDIT_AND_INVENTORY.md",
+      "lines": 94
+    },
+    {
+      "path": "qa-playwright\\COVERAGE_MATRIX.md",
+      "lines": 21
+    },
+    {
+      "path": "qa-playwright\\fixtures\\auth.fixture.ts",
+      "lines": 163
+    },
+    {
+      "path": "qa-playwright\\helpers\\test-server.js",
+      "lines": 270
+    },
+    {
+      "path": "qa-playwright\\package.json",
+      "lines": 25
+    },
+    {
+      "path": "qa-playwright\\playwright-report\\index.html",
+      "lines": 49
+    },
+    {
+      "path": "qa-playwright\\playwright.config.ts",
+      "lines": 88
+    },
+    {
+      "path": "qa-playwright\\README.md",
+      "lines": 33
+    },
+    {
+      "path": "qa-playwright\\reporters\\qa-summary-reporter.ts",
+      "lines": 154
+    },
+    {
+      "path": "qa-playwright\\tests\\admin\\admin-navigation.spec.ts",
+      "lines": 55
+    },
+    {
+      "path": "qa-playwright\\tests\\admin\\admin-workflows.spec.ts",
+      "lines": 210
+    },
+    {
+      "path": "qa-playwright\\tests\\api\\api-and-security.spec.ts",
+      "lines": 133
+    },
+    {
+      "path": "qa-playwright\\tests\\auth\\auth.spec.ts",
+      "lines": 60
+    },
+    {
+      "path": "qa-playwright\\tests\\auth\\connectivity-regression.spec.ts",
+      "lines": 347
+    },
+    {
+      "path": "qa-playwright\\tests\\auth\\landing-and-registration.spec.ts",
+      "lines": 59
+    },
+    {
+      "path": "qa-playwright\\tests\\biometric\\biometric-integration.spec.ts",
+      "lines": 156
+    },
+    {
+      "path": "qa-playwright\\tests\\client\\client-portal.spec.ts",
+      "lines": 54
+    },
+    {
+      "path": "qa-playwright\\tests\\employee\\employee-management.spec.ts",
+      "lines": 78
+    },
+    {
+      "path": "qa-playwright\\tests\\responsive\\responsive-and-visual.spec.ts",
+      "lines": 89
+    },
+    {
+      "path": "qa-playwright\\tests\\trainer\\trainer-portal.spec.ts",
+      "lines": 44
+    },
+    {
+      "path": "qa-playwright\\tsconfig.json",
+      "lines": 15
+    },
+    {
+      "path": "infra\\aws\\cloudformation-ecs-fargate.yaml",
+      "lines": 51
+    },
+    {
+      "path": ".github\\workflows\\ci-cd.yml",
+      "lines": 69
+    },
+    {
+      "path": ".github\\workflows\\playwright-qa.yml",
+      "lines": 47
+    }
+  ]
+}

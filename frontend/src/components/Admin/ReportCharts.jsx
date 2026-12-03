@@ -6,7 +6,7 @@ const PALETTE = ['#F03B2E', '#10B981', '#F59E0B', '#3B82F6', '#8B5CF6', '#EC4899
 
 export function EmptyChartState() {
   return (
-    <div className="h-44 flex items-center justify-center text-xs text-[#858585] italic border border-dashed border-[#303030] rounded-xl">
+    <div className="h-44 flex items-center justify-center text-xs text-[#9CA0A8] italic border border-dashed border-[#2A2A32] rounded-xl">
       No data available for the selected period.
     </div>
   );
@@ -21,8 +21,8 @@ export function TrendAreaChart({ title, data = [], valuePrefix = '' }) {
 
   if (!data || data.length === 0) {
     return (
-      <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4 space-y-3">
-        <h4 className="text-xs font-mono uppercase tracking-wider text-[#B8B8B8] font-bold">{title}</h4>
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 space-y-3">
+        <h4 className="text-xs font-mono uppercase tracking-wider text-[#9CA0A8] font-bold">{title}</h4>
         <EmptyChartState />
       </div>
     );
@@ -50,9 +50,9 @@ export function TrendAreaChart({ title, data = [], valuePrefix = '' }) {
   const totalVal = data.reduce((s, d) => s + (Number(d.value) || 0), 0);
 
   return (
-    <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4 space-y-3 min-w-0 mm-cq-card">
+    <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 space-y-3 min-w-0 mm-cq-card">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-xs font-mono uppercase tracking-wider text-[#B8B8B8] font-bold">{title}</h4>
+        <h4 className="text-xs font-mono uppercase tracking-wider text-[#9CA0A8] font-bold">{title}</h4>
         <span className="text-xs font-mono font-bold text-[#F03B2E]">
           Total: {valuePrefix}
           {totalVal.toLocaleString('en-IN')}
@@ -76,7 +76,7 @@ export function TrendAreaChart({ title, data = [], valuePrefix = '' }) {
 
           {points.map((p, idx) => (
             <g key={idx}>
-              <circle cx={p.x} cy={p.y} r="3.5" fill="#F03B2E" stroke="#181818" strokeWidth="1.5">
+              <circle cx={p.x} cy={p.y} r="3.5" fill="#F03B2E" stroke="#16161A" strokeWidth="1.5">
                 <title>{`${p.label}: ${valuePrefix}${Number(p.value).toLocaleString('en-IN')}`}</title>
               </circle>
             </g>
@@ -84,7 +84,7 @@ export function TrendAreaChart({ title, data = [], valuePrefix = '' }) {
         </svg>
       </div>
 
-      <div className="flex items-center justify-between text-[10px] font-mono text-[#858585]">
+      <div className="flex items-center justify-between text-[11px] font-mono text-[#9CA0A8]">
         <span>{data[0]?.label}</span>
         {data.length > 2 && <span>{data[Math.floor(data.length / 2)]?.label}</span>}
         <span>{data[data.length - 1]?.label}</span>
@@ -102,8 +102,8 @@ export function ComparisonBarChart({ title, data = [], valuePrefix = '' }) {
 
   if (!data || data.length === 0) {
     return (
-      <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4 space-y-3">
-        <h4 className="text-xs font-mono uppercase tracking-wider text-[#B8B8B8] font-bold">{title}</h4>
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 space-y-3">
+        <h4 className="text-xs font-mono uppercase tracking-wider text-[#9CA0A8] font-bold">{title}</h4>
         <EmptyChartState />
       </div>
     );
@@ -112,8 +112,8 @@ export function ComparisonBarChart({ title, data = [], valuePrefix = '' }) {
   const maxVal = Math.max(...data.map((d) => Number(d.value) || 0), 1);
 
   return (
-    <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4 space-y-3">
-      <h4 className="text-xs font-mono uppercase tracking-wider text-[#B8B8B8] font-bold">{title}</h4>
+    <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 space-y-3">
+      <h4 className="text-xs font-mono uppercase tracking-wider text-[#9CA0A8] font-bold">{title}</h4>
       <div className="space-y-2.5">
         {data.map((item, idx) => {
           const val = Number(item.value) || 0;
@@ -121,7 +121,7 @@ export function ComparisonBarChart({ title, data = [], valuePrefix = '' }) {
           return (
             <div key={idx} className="space-y-1">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-[#F5F5F5] truncate pr-2">{item.label}</span>
+                <span className="font-semibold text-[#F5F5F7] truncate pr-2">{item.label}</span>
                 <span className="font-mono font-bold text-[#F03B2E] shrink-0">
                   {valuePrefix}
                   {val.toLocaleString('en-IN')}
@@ -149,8 +149,8 @@ export function DistributionDonutChart({ title, data = [], valuePrefix = '' }) {
 
   if (!data || data.length === 0 || total === 0) {
     return (
-      <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4 space-y-3">
-        <h4 className="text-xs font-mono uppercase tracking-wider text-[#B8B8B8] font-bold">{title}</h4>
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 space-y-3">
+        <h4 className="text-xs font-mono uppercase tracking-wider text-[#9CA0A8] font-bold">{title}</h4>
         <EmptyChartState />
       </div>
     );
@@ -161,8 +161,8 @@ export function DistributionDonutChart({ title, data = [], valuePrefix = '' }) {
   let offset = 0;
 
   return (
-    <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4 space-y-3">
-      <h4 className="text-xs font-mono uppercase tracking-wider text-[#B8B8B8] font-bold">{title}</h4>
+    <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 space-y-3">
+      <h4 className="text-xs font-mono uppercase tracking-wider text-[#9CA0A8] font-bold">{title}</h4>
       <div className="flex flex-col sm:flex-row items-center gap-4">
         <svg viewBox="0 0 140 140" className="w-32 h-32 shrink-0 -rotate-90">
           {data.map((item, idx) => {
@@ -199,9 +199,9 @@ export function DistributionDonutChart({ title, data = [], valuePrefix = '' }) {
                     className="w-2.5 h-2.5 rounded-full shrink-0"
                     style={{ backgroundColor: PALETTE[idx % PALETTE.length] }}
                   />
-                  <span className="text-[#F5F5F5] truncate">{item.label}</span>
+                  <span className="text-[#F5F5F7] truncate">{item.label}</span>
                 </div>
-                <span className="font-mono text-[#B8B8B8] shrink-0">
+                <span className="font-mono text-[#9CA0A8] shrink-0">
                   {valuePrefix}
                   {val.toLocaleString('en-IN')} ({pct}%)
                 </span>

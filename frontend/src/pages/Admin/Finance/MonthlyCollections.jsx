@@ -64,10 +64,10 @@ export default function MonthlyCollections() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl sm:text-2xl font-bold uppercase tracking-tight text-[#F5F5F5]" style={{ fontFamily: "'Oswald', sans-serif" }}>
+          <h2 className="text-xl sm:text-2xl font-bold uppercase tracking-tight text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>
             MONTH-WISE COLLECTIONS ({year})
           </h2>
-          <p className="text-xs text-[#B8B8B8]">
+          <p className="text-xs text-[#9CA0A8]">
             Annual monthly revenue breakdown, refunds, outstanding balances, and branch comparison.
           </p>
         </div>
@@ -79,17 +79,17 @@ export default function MonthlyCollections() {
       </div>
 
       {/* Filters */}
-      <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <select value={year} onChange={(e) => setYear(Number(e.target.value))} className="bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5]">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <select value={year} onChange={(e) => setYear(Number(e.target.value))} className="bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]">
           {[currentYear, currentYear - 1, currentYear - 2, currentYear + 1].sort((a, b) => b - a).map((y) => (
             <option key={y} value={y}>{y}</option>
           ))}
         </select>
-        <select value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)} className="bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5]">
+        <select value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)} className="bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]">
           <option value="ALL">All Branches</option>
           {branches.map((b) => <option key={b._id} value={b._id}>{b.city}</option>)}
         </select>
-        <select value={methodFilter} onChange={(e) => setMethodFilter(e.target.value)} className="bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5]">
+        <select value={methodFilter} onChange={(e) => setMethodFilter(e.target.value)} className="bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]">
           <option value="ALL">All Payment Methods</option>
           {(config?.paymentMethods || []).map((m) => <option key={m.code} value={m.code}>{m.label}</option>)}
         </select>
@@ -97,19 +97,19 @@ export default function MonthlyCollections() {
 
       {/* Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-[#181818] border border-[#303030] rounded-2xl p-5 space-y-4">
+        <div className="lg:col-span-2 bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-bold uppercase tracking-wider text-[#F5F5F5]" style={{ fontFamily: "'Oswald', sans-serif" }}>
+              <h3 className="text-sm font-bold uppercase tracking-wider text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>
                 Monthly Revenue Chart ({year})
               </h3>
-              <p className="text-[11px] text-[#B8B8B8]">Confirmed collected amounts Jan – Dec</p>
+              <p className="text-[11px] text-[#9CA0A8]">Confirmed collected amounts Jan – Dec</p>
             </div>
-            <span className="text-xs font-mono text-[#EB3E2E]">Net: {formatINR(data.totals?.netCollection)}</span>
+            <span className="text-xs font-mono text-[#F24B3D]">Net: {formatINR(data.totals?.netCollection)}</span>
           </div>
 
           {loading ? (
-            <div className="h-44 animate-pulse rounded-xl bg-[#202020]" />
+            <div className="h-44 animate-pulse rounded-xl bg-[#1E1E24]" />
           ) : !hasAnyData ? (
             <EmptyFinanceState title="No financial transactions yet." />
           ) : (
@@ -119,7 +119,7 @@ export default function MonthlyCollections() {
                 return (
                   <div key={m.monthNumber} className="flex-1 min-w-[30px] flex flex-col items-center gap-2 group relative">
                     <div
-                      className="opacity-0 group-hover:opacity-100 transition-opacity absolute -top-7 text-[10px] font-bold px-2 py-0.5 rounded border whitespace-nowrap pointer-events-none z-10"
+                      className="opacity-0 group-hover:opacity-100 transition-opacity absolute -top-7 text-[11px] font-bold px-2 py-0.5 rounded border whitespace-nowrap pointer-events-none z-10"
                       style={{
                         backgroundColor: chartTheme.tooltipBg,
                         color: chartTheme.tooltipText,
@@ -137,7 +137,7 @@ export default function MonthlyCollections() {
                         }}
                       />
                     </div>
-                    <span className="text-[10px] font-mono uppercase" style={{ color: chartTheme.mutedText }}>{m.shortMonth}</span>
+                    <span className="text-[11px] font-mono uppercase" style={{ color: chartTheme.mutedText }}>{m.shortMonth}</span>
                   </div>
                 );
               })}
@@ -146,12 +146,12 @@ export default function MonthlyCollections() {
         </div>
 
         {/* Branch Comparison */}
-        <div className="bg-[#181818] border border-[#303030] rounded-2xl p-5 space-y-4">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 space-y-4">
           <div>
-            <h3 className="text-sm font-bold uppercase tracking-wider text-[#F5F5F5]" style={{ fontFamily: "'Oswald', sans-serif" }}>
+            <h3 className="text-sm font-bold uppercase tracking-wider text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>
               Branch Comparison ({year})
             </h3>
-            <p className="text-[11px] text-[#B8B8B8]">Collected vs Pending across branches</p>
+            <p className="text-[11px] text-[#9CA0A8]">Collected vs Pending across branches</p>
           </div>
 
           <div className="space-y-4">
@@ -159,14 +159,14 @@ export default function MonthlyCollections() {
               const pct = b.collected > 0 ? Math.max(6, Math.round((b.collected / maxBranch) * 100)) : 0;
               return (
                 <div key={b.branchId} className="space-y-1.5 text-xs">
-                  <div className="flex justify-between font-bold text-[#F5F5F5]">
+                  <div className="flex justify-between font-bold text-[#F5F5F7]">
                     <span>{b.city}</span>
-                    <span className="font-mono text-[#EB3E2E]">{formatINR(b.collected)}</span>
+                    <span className="font-mono text-[#F24B3D] tabular-nums">{formatINR(b.collected)}</span>
                   </div>
                   <div className="w-full h-2.5 rounded-full overflow-hidden" style={{ backgroundColor: chartTheme.track }}>
                     <div className="h-full rounded-full transition-all duration-500" style={{ width: `${pct}%`, backgroundColor: chartTheme.accent }} />
                   </div>
-                  <div className="flex justify-between text-[10px] text-[#B8B8B8]">
+                  <div className="flex justify-between text-[11px] text-[#9CA0A8]">
                     <span>{b.invoicesCount} invoices</span>
                     <span>Pending: {formatINR(b.outstanding)}</span>
                   </div>
@@ -180,9 +180,9 @@ export default function MonthlyCollections() {
       {/* Monthly Table & Mobile Cards */}
       {hasAnyData && (
         <>
-          <div className="hidden md:block bg-[#181818] border border-[#303030] rounded-2xl overflow-x-auto">
+          <div className="hidden md:block bg-[#16161A] border border-[#2A2A32] rounded-2xl overflow-x-auto">
             <table className="w-full text-xs text-left">
-              <thead className="bg-[#111111] text-[10px] font-mono uppercase text-[#B8B8B8] border-b border-[#303030]">
+              <thead className="bg-[#111114] text-[11px] font-mono uppercase text-[#9CA0A8] border-b border-[#2A2A32]">
                 <tr>
                   <th className="px-4 py-3">Month</th>
                   <th className="px-3 py-3 text-right">Invoices</th>
@@ -193,16 +193,16 @@ export default function MonthlyCollections() {
                   <th className="px-4 py-3 text-right">Net Collection</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#252525]">
+              <tbody className="divide-y divide-[#1E1E24]">
                 {data.months.map((m) => (
                   <tr key={m.monthNumber}>
-                    <td className="px-4 py-3 font-bold text-[#F5F5F5]">{m.month}</td>
+                    <td className="px-4 py-3 font-bold text-[#F5F5F7]">{m.month}</td>
                     <td className="px-3 py-3 text-right font-mono">{m.invoicesCount}</td>
-                    <td className="px-3 py-3 text-right font-mono">{formatINR(m.grossSales)}</td>
-                    <td className="px-3 py-3 text-right font-mono text-emerald-400">{formatINR(m.collected)}</td>
-                    <td className="px-3 py-3 text-right font-mono text-amber-400">{formatINR(m.outstanding)}</td>
-                    <td className="px-3 py-3 text-right font-mono text-blue-400">{formatINR(m.refunds)}</td>
-                    <td className="px-4 py-3 text-right font-mono font-bold text-[#F5F5F5]">{formatINR(m.netCollection)}</td>
+                    <td className="px-3 py-3 text-right font-mono tabular-nums">{formatINR(m.grossSales)}</td>
+                    <td className="px-3 py-3 text-right font-mono text-emerald-400 tabular-nums">{formatINR(m.collected)}</td>
+                    <td className="px-3 py-3 text-right font-mono text-amber-400 tabular-nums">{formatINR(m.outstanding)}</td>
+                    <td className="px-3 py-3 text-right font-mono text-blue-400 tabular-nums">{formatINR(m.refunds)}</td>
+                    <td className="px-4 py-3 text-right font-mono font-bold text-[#F5F5F7] tabular-nums">{formatINR(m.netCollection)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -211,12 +211,12 @@ export default function MonthlyCollections() {
 
           <div className="md:hidden space-y-2.5">
             {data.months.map((m) => (
-              <div key={m.monthNumber} className="bg-[#181818] border border-[#303030] rounded-xl p-3.5 text-xs space-y-1.5">
-                <div className="flex justify-between font-bold text-[#F5F5F5]">
+              <div key={m.monthNumber} className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-3.5 text-xs space-y-1.5">
+                <div className="flex justify-between font-bold text-[#F5F5F7]">
                   <span>{m.month} {year}</span>
                   <span className="font-mono text-emerald-400">Net: {formatINR(m.netCollection)}</span>
                 </div>
-                <div className="grid grid-cols-3 gap-2 text-[11px] text-[#B8B8B8]">
+                <div className="grid grid-cols-3 gap-2 text-[11px] text-[#9CA0A8]">
                   <span>Inv: {m.invoicesCount}</span>
                   <span>Gross: {formatINR(m.grossSales)}</span>
                   <span>Due: {formatINR(m.outstanding)}</span>

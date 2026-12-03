@@ -68,10 +68,10 @@ export default function DailyCollections() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl sm:text-2xl font-bold uppercase tracking-tight text-[#F5F5F5]" style={{ fontFamily: "'Oswald', sans-serif" }}>
+          <h2 className="text-xl sm:text-2xl font-bold uppercase tracking-tight text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>
             DAY-WISE COLLECTIONS
           </h2>
-          <p className="text-xs text-[#B8B8B8]">
+          <p className="text-xs text-[#9CA0A8]">
             Daily grouped collections &amp; pending dues in Asia/Kolkata timezone.
           </p>
         </div>
@@ -83,7 +83,7 @@ export default function DailyCollections() {
       </div>
 
       {/* Filters */}
-      <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4 space-y-3">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 space-y-3">
         <div className="flex flex-wrap gap-2">
           {[
             { id: 'today', label: 'Today' },
@@ -98,8 +98,8 @@ export default function DailyCollections() {
               onClick={() => setRange(opt.id)}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold uppercase cursor-pointer transition-colors ${
                 range === opt.id
-                  ? 'bg-[#EB3E2E] text-white'
-                  : 'bg-[#111111] text-[#B8B8B8] border border-[#303030] hover:text-[#F5F5F5]'
+                  ? 'bg-[#D62E1F] text-white'
+                  : 'bg-[#111114] text-[#9CA0A8] border border-[#2A2A32] hover:text-[#F5F5F7]'
               }`}
             >
               {opt.label}
@@ -110,19 +110,19 @@ export default function DailyCollections() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {range === 'custom' && (
             <>
-              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5]" />
-              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5]" />
+              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]" />
+              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]" />
             </>
           )}
-          <select value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)} className="bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5]">
+          <select value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)} className="bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]">
             <option value="ALL">All Branches</option>
             {branches.map((b) => <option key={b._id} value={b._id}>{b.city}</option>)}
           </select>
-          <select value={methodFilter} onChange={(e) => setMethodFilter(e.target.value)} className="bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5]">
+          <select value={methodFilter} onChange={(e) => setMethodFilter(e.target.value)} className="bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]">
             <option value="ALL">All Payment Methods</option>
             {(config?.paymentMethods || []).map((m) => <option key={m.code} value={m.code}>{m.label}</option>)}
           </select>
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5]">
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]">
             <option value="ALL">All Invoice Statuses</option>
             <option value="PAID">PAID</option>
             <option value="PARTIALLY_PAID">PARTIALLY PAID</option>
@@ -133,39 +133,39 @@ export default function DailyCollections() {
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4">
-          <span className="text-[11px] font-mono uppercase text-[#B8B8B8]">Collected in Range</span>
-          <p className="text-2xl font-bold text-emerald-400 mt-1" style={{ fontFamily: "'Oswald', sans-serif" }}>
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4">
+          <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">Collected in Range</span>
+          <p className="text-2xl font-bold text-emerald-400 mt-1" style={{ fontFamily: "'Barlow', sans-serif" }}>
             {formatINR(data.summary?.totalCollected)}
           </p>
         </div>
-        <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4">
-          <span className="text-[11px] font-mono uppercase text-[#B8B8B8]">Pending in Range</span>
-          <p className="text-2xl font-bold text-[#EB3E2E] mt-1" style={{ fontFamily: "'Oswald', sans-serif" }}>
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4">
+          <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">Pending in Range</span>
+          <p className="text-2xl font-bold text-[#F24B3D] mt-1" style={{ fontFamily: "'Barlow', sans-serif" }}>
             {formatINR(data.summary?.totalPending)}
           </p>
         </div>
-        <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4">
-          <span className="text-[11px] font-mono uppercase text-[#B8B8B8]">Invoices Count</span>
-          <p className="text-2xl font-bold text-[#F5F5F5] mt-1" style={{ fontFamily: "'Oswald', sans-serif" }}>
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4">
+          <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">Invoices Count</span>
+          <p className="text-2xl font-bold text-[#F5F5F7] mt-1" style={{ fontFamily: "'Barlow', sans-serif" }}>
             {data.summary?.totalInvoices ?? 0}
           </p>
         </div>
       </div>
 
       {/* Chart: Date -> Collection Amount */}
-      <div className="bg-[#181818] border border-[#303030] rounded-2xl p-5 space-y-4">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-bold uppercase tracking-wider text-[#F5F5F5]" style={{ fontFamily: "'Oswald', sans-serif" }}>
+            <h3 className="text-sm font-bold uppercase tracking-wider text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>
               Daily Collection Trend
             </h3>
-            <p className="text-[11px] text-[#B8B8B8]">Date → Collection Amount (INR)</p>
+            <p className="text-[11px] text-[#9CA0A8]">Date → Collection Amount (INR)</p>
           </div>
         </div>
 
         {loading ? (
-          <div className="h-44 animate-pulse rounded-xl bg-[#202020]" />
+          <div className="h-44 animate-pulse rounded-xl bg-[#1E1E24]" />
         ) : !hasAnyActivity ? (
           <EmptyFinanceState title="No financial transactions yet." subtitle="Daily bars will populate automatically as payments are collected." />
         ) : (
@@ -175,7 +175,7 @@ export default function DailyCollections() {
               return (
                 <div key={d.date} className="flex-1 min-w-[34px] flex flex-col items-center gap-2 group relative">
                   <div
-                    className="opacity-0 group-hover:opacity-100 transition-opacity absolute -top-7 text-[10px] font-bold px-2 py-0.5 rounded border whitespace-nowrap pointer-events-none z-10"
+                    className="opacity-0 group-hover:opacity-100 transition-opacity absolute -top-7 text-[11px] font-bold px-2 py-0.5 rounded border whitespace-nowrap pointer-events-none z-10"
                     style={{
                       backgroundColor: chartTheme.tooltipBg,
                       color: chartTheme.tooltipText,
@@ -193,7 +193,7 @@ export default function DailyCollections() {
                       }}
                     />
                   </div>
-                  <span className="text-[9px] font-mono whitespace-nowrap" style={{ color: chartTheme.mutedText }}>
+                  <span className="text-[11px] font-mono whitespace-nowrap" style={{ color: chartTheme.mutedText }}>
                     {d.date.slice(5)}
                   </span>
                 </div>
@@ -206,9 +206,9 @@ export default function DailyCollections() {
       {/* Table & Mobile Cards */}
       {hasAnyActivity && (
         <>
-          <div className="hidden md:block bg-[#181818] border border-[#303030] rounded-2xl overflow-x-auto">
+          <div className="hidden md:block bg-[#16161A] border border-[#2A2A32] rounded-2xl overflow-x-auto">
             <table className="w-full text-xs text-left">
-              <thead className="bg-[#111111] text-[10px] font-mono uppercase text-[#B8B8B8] border-b border-[#303030]">
+              <thead className="bg-[#111114] text-[11px] font-mono uppercase text-[#9CA0A8] border-b border-[#2A2A32]">
                 <tr>
                   <th className="px-4 py-3">Date</th>
                   <th className="px-4 py-3 text-right">Invoices</th>
@@ -217,14 +217,14 @@ export default function DailyCollections() {
                   <th className="px-4 py-3">Method Breakdown</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#252525]">
+              <tbody className="divide-y divide-[#1E1E24]">
                 {data.daily.map((d) => (
                   <tr key={d.date}>
-                    <td className="px-4 py-3 font-semibold text-[#F5F5F5]">{formatISTDate(`${d.date}T12:00:00+05:30`)}</td>
+                    <td className="px-4 py-3 font-semibold text-[#F5F5F7]">{formatISTDate(`${d.date}T12:00:00+05:30`)}</td>
                     <td className="px-4 py-3 text-right font-mono">{d.invoicesCount}</td>
-                    <td className="px-4 py-3 text-right font-mono font-bold text-emerald-400">{formatINR(d.collectedAmount)}</td>
-                    <td className="px-4 py-3 text-right font-mono text-[#EB3E2E]">{formatINR(d.pendingAmount)}</td>
-                    <td className="px-4 py-3 text-[11px] font-mono text-[#B8B8B8]">
+                    <td className="px-4 py-3 text-right font-mono font-bold text-emerald-400 tabular-nums">{formatINR(d.collectedAmount)}</td>
+                    <td className="px-4 py-3 text-right font-mono text-[#F24B3D] tabular-nums">{formatINR(d.pendingAmount)}</td>
+                    <td className="px-4 py-3 text-[11px] font-mono text-[#9CA0A8]">
                       {Object.keys(d.byMethod || {}).length
                         ? Object.entries(d.byMethod).map(([k, v]) => `${k}: ${formatINR(v)}`).join(' • ')
                         : '—'}
@@ -237,14 +237,14 @@ export default function DailyCollections() {
 
           <div className="md:hidden space-y-2.5">
             {data.daily.map((d) => (
-              <div key={d.date} className="bg-[#181818] border border-[#303030] rounded-xl p-3.5 text-xs space-y-1.5">
-                <div className="flex justify-between font-bold text-[#F5F5F5]">
+              <div key={d.date} className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-3.5 text-xs space-y-1.5">
+                <div className="flex justify-between font-bold text-[#F5F5F7]">
                   <span>{formatISTDate(`${d.date}T12:00:00+05:30`)}</span>
-                  <span className="font-mono text-[#B8B8B8]">{d.invoicesCount} inv</span>
+                  <span className="font-mono text-[#9CA0A8]">{d.invoicesCount} inv</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-emerald-400 font-mono">Collected: {formatINR(d.collectedAmount)}</span>
-                  <span className="text-[#EB3E2E] font-mono">Pending: {formatINR(d.pendingAmount)}</span>
+                  <span className="text-[#F24B3D] font-mono">Pending: {formatINR(d.pendingAmount)}</span>
                 </div>
               </div>
             ))}

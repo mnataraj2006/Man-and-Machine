@@ -149,7 +149,13 @@ const protect = async (req, res, next) => {
         isPlatform,
         scopeType: isPlatform ? 'PLATFORM_HTTP' : 'TENANT_HTTP',
       },
-      next
+      async () => {
+        if (!isPlatform && user.customRoleId) {
+          const CustomRole = require('../models/CustomRole');
+          req.customRole = await CustomRole.findOne({ _id: user.customRoleId, isActive: true }).lean().catch(() => null);
+        }
+        return next();
+      }
     );
   } catch (error) {
     return res.status(401).json({

@@ -61,14 +61,14 @@ export default function SupportTickets() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="mm-page-title text-2xl sm:text-3xl">PLATFORM SUPPORT</h2>
-          <p className="text-xs sm:text-sm text-[#B8B8B8] mt-1">
+          <p className="text-xs sm:text-sm text-[#9CA0A8] mt-1">
             Submit and track technical, billing, or biometric support tickets with Man &amp; Machine.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setShowNew((v) => !v)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#EB3E2E] px-4 py-2 text-xs font-bold uppercase text-white"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#D62E1F] px-4 py-2 text-xs font-bold uppercase text-white"
         >
           <Plus className="h-4 w-4" /> New Ticket
         </button>
@@ -81,7 +81,7 @@ export default function SupportTickets() {
             placeholder="Subject"
             value={form.subject}
             onChange={(e) => setForm((f) => ({ ...f, subject: e.target.value }))}
-            className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2 text-white"
+            className="w-full rounded-xl border border-[#2A2A32] bg-[#1C1C1C] px-3 py-2 text-white"
           />
           <textarea
             required
@@ -89,9 +89,9 @@ export default function SupportTickets() {
             placeholder="Describe your issue..."
             value={form.description}
             onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-            className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] p-3 text-white"
+            className="w-full rounded-xl border border-[#2A2A32] bg-[#1C1C1C] p-3 text-white"
           />
-          <button type="submit" className="rounded-xl bg-[#EB3E2E] px-4 py-2 text-xs font-bold uppercase text-white">
+          <button type="submit" className="rounded-xl bg-[#D62E1F] px-4 py-2 text-xs font-bold uppercase text-white">
             Submit Ticket
           </button>
         </form>
@@ -104,13 +104,13 @@ export default function SupportTickets() {
               key={t._id}
               type="button"
               onClick={() => setSelected(t)}
-              className="w-full text-left rounded-2xl border border-[#282828] bg-[#141414] p-4 hover:border-[#EB3E2E]"
+              className="w-full text-left rounded-2xl border border-[#282828] bg-[#141414] p-4 hover:border-[#F24B3D]"
             >
               <div className="flex justify-between text-xs">
                 <span className="font-bold text-white flex items-center gap-1.5">
-                  <LifeBuoy className="h-3.5 w-3.5 text-[#EB3E2E]" /> [{t.ticketNumber}] {t.subject}
+                  <LifeBuoy className="h-3.5 w-3.5 text-[#F24B3D]" /> [{t.ticketNumber}] {t.subject}
                 </span>
-                <span className="font-mono text-[#EB3E2E]">{t.status}</span>
+                <span className="font-mono text-[#F24B3D]">{t.status}</span>
               </div>
             </button>
           ))}
@@ -122,7 +122,7 @@ export default function SupportTickets() {
             <div className="space-y-2 max-h-64 overflow-y-auto text-xs">
               {(selected.messages || []).map((m, i) => (
                 <div key={i} className="rounded-xl bg-[#1A1A1A] p-3">
-                  <div className="text-[10px] text-[#888] font-mono">{m.senderName} ({m.senderRole})</div>
+                  <div className="text-[11px] text-[#888] font-mono">{m.senderName} ({m.senderRole})</div>
                   <div className="mt-1 text-[#E5E5E5]">{m.body}</div>
                 </div>
               ))}
@@ -132,9 +132,9 @@ export default function SupportTickets() {
                 value={reply}
                 onChange={(e) => setReply(e.target.value)}
                 placeholder="Write a reply..."
-                className="flex-1 rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2 text-xs text-white"
+                className="flex-1 rounded-xl border border-[#2A2A32] bg-[#1C1C1C] px-3 py-2 text-xs text-white"
               />
-              <button type="submit" className="rounded-xl bg-[#EB3E2E] px-3.5 py-2 text-xs text-white">
+              <button type="submit" className="rounded-xl bg-[#D62E1F] px-3.5 py-2 text-xs text-white">
                 <Send className="h-3.5 w-3.5" />
               </button>
             </form>

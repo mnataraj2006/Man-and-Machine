@@ -29,12 +29,13 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
 
-  // Time-of-day dynamic greeting
+  const isEmployee = user?.role === 'EMPLOYEE';
+
   const getGreeting = () => {
     const hour = new Date().getHours();
-    if (hour < 12) return 'GOOD MORNING';
-    if (hour < 17) return 'GOOD AFTERNOON';
-    return 'GOOD EVENING';
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
   };
 
   useEffect(() => {
@@ -43,7 +44,7 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
       try {
         const [fullUser, notifData] = await Promise.all([
           authService.getMe().catch(() => null),
-          clientService.getNotifications().catch(() => null),
+          !isEmployee ? clientService.getNotifications().catch(() => null) : Promise.resolve(null),
         ]);
         if (isMounted && fullUser) {
           setUser(fullUser);
@@ -59,7 +60,7 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
     return () => {
       isMounted = false;
     };
-  }, [currentPath === '/client/notifications']);
+  }, [currentPath === '/client/notifications', isEmployee]);
 
   const isTrainerAssigned = Boolean(
     user?.trainerAssigned === true ||
@@ -68,30 +69,35 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
 
   const hasActiveMembership = Boolean(user?.hasActiveMembership);
 
-  const navItems = [
-    { label: 'Dashboard', path: '/client/dashboard', icon: LayoutDashboard },
-    { label: 'Attendance', path: '/client/attendance', icon: CalendarCheck },
-    { label: 'Biometric Access', path: '/client/biometric', icon: Fingerprint },
-    {
-      label: hasActiveMembership ? 'Membership' : 'Get Membership',
-      path: '/client/membership',
-      icon: CreditCard,
-      highlight: !hasActiveMembership,
-      badge: !hasActiveMembership ? 'BUY' : null,
-    },
-    { label: 'Payments', path: '/client/payments', icon: Receipt },
-    { label: 'My Trainer', path: '/client/my-trainer', icon: UserCheck },
-    ...(isTrainerAssigned ? [{ label: 'My Workouts', path: '/client/workouts', icon: Dumbbell }] : []),
-    { label: 'Progress', path: '/client/progress', icon: TrendingUp },
-    {
-      label: 'Notifications',
-      path: '/client/notifications',
-      icon: Bell,
-      badge: unreadCount > 0 ? unreadCount : null,
-    },
-    { label: 'Profile', path: '/client/profile', icon: User },
-    { label: 'Settings', path: '/client/settings', icon: Settings },
-  ];
+  const navItems = isEmployee
+    ? [
+        { label: 'Dashboard', path: '/client/dashboard', icon: LayoutDashboard },
+        { label: 'Settings', path: '/client/settings', icon: Settings },
+      ]
+    : [
+        { label: 'Dashboard', path: '/client/dashboard', icon: LayoutDashboard },
+        { label: 'Attendance', path: '/client/attendance', icon: CalendarCheck },
+        { label: 'Biometric Access', path: '/client/biometric', icon: Fingerprint },
+        {
+          label: hasActiveMembership ? 'Membership' : 'Get Membership',
+          path: '/client/membership',
+          icon: CreditCard,
+          highlight: !hasActiveMembership,
+          badge: !hasActiveMembership ? 'Subscribe' : null,
+        },
+        { label: 'Payments', path: '/client/payments', icon: Receipt },
+        { label: 'My Trainer', path: '/client/my-trainer', icon: UserCheck },
+        ...(isTrainerAssigned ? [{ label: 'My Workouts', path: '/client/workouts', icon: Dumbbell }] : []),
+        { label: 'Progress', path: '/client/progress', icon: TrendingUp },
+        {
+          label: 'Notifications',
+          path: '/client/notifications',
+          icon: Bell,
+          badge: unreadCount > 0 ? unreadCount : null,
+        },
+        { label: 'Profile', path: '/client/profile', icon: User },
+        { label: 'Settings', path: '/client/settings', icon: Settings },
+      ];
 
   const isItemActive = (item) =>
     currentPath === item.path ||
@@ -112,12 +118,12 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
     }
   };
 
-  const handleLogoutClick = () => {
+  const handleLogoutClick = async () => {
     setMobileMenuOpen(false);
     if (onLogout) {
-      onLogout();
+      await onLogout();
     } else {
-      authService.logout();
+      await authService.logout();
       window.history.pushState({}, '', '/login');
       window.dispatchEvent(new PopStateEvent('popstate'));
     }
@@ -129,15 +135,14 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
     (user?.branchId?.city ? user.branchId.city : null) ||
     tenantBrand.branchLabel;
 
+  const portalBadge = isEmployee ? 'Staff Portal' : 'Member Portal';
+
   return (
-    <div data-theme={resolvedTheme} className="mm-dashboard-theme min-h-screen bg-[#090909] text-[#F5F5F5] flex selection:bg-[#EB3E2E] selection:text-white">
-      {/* ════════════════════════════════════════════════
-          DESKTOP SIDEBAR (>= 1024px)
-      ════════════════════════════════════════════════ */}
-      <aside className="hidden lg:flex w-64 xl:w-72 bg-[#111111] border-r border-[#303030] flex-col justify-between shrink-0 sticky top-0 h-screen z-40 overflow-y-auto">
-        {/* Top: Logo & Brand */}
+    <div data-theme={resolvedTheme} className="mm-dashboard-theme min-h-screen bg-[#09090B] text-[#F5F5F7] flex selection:bg-[#D62E1F] selection:text-white antialiased">
+      {/* Desktop Persistent Sidebar */}
+      <aside className="hidden lg:flex w-64 bg-[#111114] border-r border-[#2A2A32] flex-col justify-between shrink-0 sticky top-0 h-screen z-40 overflow-y-auto">
         <div className="flex flex-col">
-          <div className="p-5 xl:p-6 border-b border-[#252525] flex items-center justify-between">
+          <div className="px-5 py-4 border-b border-[#202027] flex items-center justify-between">
             <a
               href="/client/dashboard"
               onClick={(e) => {
@@ -146,34 +151,32 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
               }}
               className="flex items-center gap-3 group"
             >
-              <div className="w-9 h-9 rounded-lg bg-[#EB3E2E]/15 border border-[#EB3E2E]/40 flex items-center justify-center shrink-0 text-[#EB3E2E]">
-                <Dumbbell className="w-5 h-5" />
+              <div className="w-9 h-9 rounded-lg bg-[#D62E1F]/15 border border-[#F24B3D]/40 flex items-center justify-center shrink-0 text-[#F24B3D]">
+                <Dumbbell className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
               </div>
               <div className="flex flex-col">
-                <span className="font-display font-bold text-base xl:text-lg text-[#F5F5F5] uppercase tracking-tight group-hover:text-[#EB3E2E] transition-colors leading-tight">
+                <span className="font-display font-bold text-base text-[#F5F5F7] uppercase tracking-tight group-hover:text-[#F24B3D] transition-colors leading-tight">
                   {tenantBrand.appName}
                 </span>
-                <span className="text-[9px] uppercase tracking-widest text-[#EB3E2E] font-semibold">
-                  ATHLETE PORTAL
+                <span className="text-[11px] text-[#F24B3D] font-semibold">
+                  {portalBadge}
                 </span>
               </div>
             </a>
           </div>
 
-          {/* Member Chip */}
-          <div className="p-4 mx-3 my-3 rounded-xl bg-[#181818] border border-[#303030] flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-[#202020] border border-[#303030] flex items-center justify-center text-[#EB3E2E] font-bold text-sm shrink-0">
+          <div className="p-3.5 mx-3 my-3 rounded-xl bg-[#16161A] border border-[#2A2A32] flex items-center gap-3">
+            <div className="w-9 h-9 rounded-lg bg-[#1E1E24] border border-[#2A2A32] flex items-center justify-center text-[#F24B3D] font-bold text-sm shrink-0">
               {user?.name ? user.name.charAt(0).toUpperCase() : 'M'}
             </div>
             <div className="flex flex-col min-w-0">
-              <span className="font-display text-sm font-bold uppercase text-[#F5F5F5] truncate leading-tight">
-                {user?.name || 'Athlete'}
+              <span className="text-sm font-semibold text-[#F5F5F7] truncate leading-tight">
+                {user?.name || (isEmployee ? 'Staff Member' : 'Member')}
               </span>
-              <span className="text-[10px] text-[#858585] truncate">{branchCity} Branch</span>
+              <span className="text-[11px] text-[#9CA0A8] truncate">{branchCity} Branch</span>
             </div>
           </div>
 
-          {/* Nav List */}
           <nav className="px-3 flex flex-col gap-1 pb-4" aria-label="Client navigation">
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -185,21 +188,21 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
                   type="button"
                   onClick={() => handleNav(item.path)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-all duration-150 cursor-pointer ${
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-[13px] font-medium transition-colors cursor-pointer ${
                     isActive
-                      ? 'bg-[#EB3E2E] text-white font-bold shadow-sm'
+                      ? 'bg-[#D62E1F] text-white font-semibold shadow-sm'
                       : item.highlight
-                      ? 'border border-[#EB3E2E]/40 bg-[#EB3E2E]/10 text-[#EB3E2E] hover:bg-[#EB3E2E]/20 font-bold'
-                      : 'text-[#B8B8B8] hover:text-[#F5F5F5] hover:bg-[#181818]'
+                      ? 'border border-[#F24B3D]/40 bg-[#D62E1F]/12 text-[#F24B3D] hover:bg-[#D62E1F]/20 font-semibold'
+                      : 'text-[#C2C5CC] hover:text-[#F5F5F7] hover:bg-[#1E1E24]'
                   }`}
                 >
-                  <div className="flex items-center gap-3">
-                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-[#858585]'}`} />
-                    <span>{item.label}</span>
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-[#9CA0A8]'}`} strokeWidth={1.75} aria-hidden="true" />
+                    <span className="truncate">{item.label}</span>
                   </div>
 
                   {item.badge && (
-                    <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${isActive ? 'bg-white text-[#EB3E2E]' : 'bg-[#EB3E2E] text-white'}`}>
+                    <span className={`px-1.5 py-0.5 rounded-md text-[11px] font-semibold ${isActive ? 'bg-white text-[#D62E1F]' : 'bg-[#D62E1F] text-white'}`}>
                       {item.badge}
                     </span>
                   )}
@@ -209,31 +212,26 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
           </nav>
         </div>
 
-        {/* Bottom Sidebar: Logout */}
-        <div className="p-3 border-t border-[#252525] flex flex-col gap-1">
+        <div className="p-3 border-t border-[#202027] flex flex-col gap-1">
           <button
             type="button"
             onClick={handleLogoutClick}
-            className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-xs font-semibold uppercase tracking-wider text-[#B8B8B8] hover:text-[#FF493B] hover:bg-[#EB3E2E]/10 transition-colors cursor-pointer"
+            className="w-full min-h-[40px] flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-[#C2C5CC] hover:text-[#F5F5F7] hover:bg-[#D62E1F]/15 transition-colors cursor-pointer"
           >
-            <LogOut className="w-4 h-4 shrink-0" />
-            <span>LOG OUT</span>
+            <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Log Out</span>
           </button>
         </div>
       </aside>
 
-      {/* ════════════════════════════════════════════════
-          MAIN VIEWPORT (Header + Content + Mobile Bar)
-      ════════════════════════════════════════════════ */}
+      {/* Main Viewport */}
       <div className="flex-1 flex flex-col min-w-0 min-h-screen">
-        {/* ── TOP HEADER BAR (Desktop & Mobile) ── */}
-        <header className="h-16 sm:h-20 px-3 sm:px-8 bg-[#090909]/95 backdrop-blur-md border-b border-[#252525] flex items-center justify-between gap-2 sticky top-0 z-30">
-          {/* Left: Mobile Hamburger + Brand & Desktop Greeting */}
+        <header className="h-16 px-3 sm:px-6 lg:px-8 bg-[#09090B]/95 backdrop-blur-md border-b border-[#202027] flex items-center justify-between gap-2 sticky top-0 z-30">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#181818] text-[#F5F5F5] border border-[#303030] hover:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F03B2E] cursor-pointer shrink-0 transition-colors"
+              className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#16161A] text-[#F5F5F7] border border-[#2A2A32] hover:border-[#F24B3D] cursor-pointer shrink-0"
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={mobileMenuOpen}
               aria-controls="client-mobile-drawer"
@@ -241,194 +239,171 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
 
-            {/* Mobile Logo (< 1024px) */}
-            <div className="lg:hidden flex items-center gap-2 sm:gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-[#EB3E2E]/15 border border-[#EB3E2E]/40 flex items-center justify-center shrink-0 text-[#EB3E2E]">
-                <Dumbbell className="w-4 h-4" />
+            <div className="lg:hidden flex items-center gap-2 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-[#D62E1F]/15 border border-[#F24B3D]/40 flex items-center justify-center shrink-0 text-[#F24B3D]">
+                <Dumbbell className="w-4 h-4" aria-hidden="true" />
               </div>
               <div className="flex flex-col min-w-0">
-                <span className="font-display font-bold text-sm text-[#F5F5F5] uppercase tracking-tight truncate leading-tight">
+                <span className="font-display font-bold text-sm text-[#F5F5F7] uppercase tracking-tight truncate leading-tight">
                   {tenantBrand.appName}
                 </span>
-                <span className="text-[8px] uppercase tracking-widest text-[#F03B2E] font-semibold truncate">
-                  ATHLETE PORTAL
-                </span>
+                <span className="text-[11px] text-[#F24B3D] font-semibold truncate">{portalBadge}</span>
               </div>
             </div>
 
-            {/* Desktop Greeting (>= 1024px) */}
             <div className="hidden lg:flex flex-col">
-              <span className="font-display font-bold text-base xl:text-lg text-[#F5F5F5] uppercase tracking-tight leading-tight">
+              <span className="text-base font-bold text-[#F5F5F7] leading-tight">
                 {getGreeting()},{' '}
-                <span className="text-[#EB3E2E]">{user?.name ? user.name.split(' ')[0] : 'ATHLETE'}</span>
+                <span className="text-[#F24B3D]">{user?.name ? user.name.split(' ')[0] : 'Member'}</span>
               </span>
-              <span className="text-[11px] text-[#858585]">
-                Every rep counts. Keep building your strongest self.
+              <span className="text-xs text-[#9CA0A8]">
+                {isEmployee ? 'Staff workspace & account access' : 'Training schedule, attendance & membership status'}
               </span>
             </div>
           </div>
 
-          {/* Right Header Tools */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {/* Branch Badge */}
-            <div className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#181818] border border-[#303030] text-[11px] font-bold uppercase tracking-wider text-[#B8B8B8]">
-              <MapPin className="w-3.5 h-3.5 text-[#EB3E2E]" />
-              <span>{branchCity} BRANCH</span>
+            <div className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#16161A] border border-[#2A2A32] text-xs font-medium text-[#C2C5CC]">
+              <MapPin className="w-3.5 h-3.5 text-[#F24B3D]" aria-hidden="true" />
+              <span>{branchCity} Branch</span>
             </div>
 
-            {/* Notifications Bell */}
-            <button
-              type="button"
-              onClick={() => handleNav('/client/notifications')}
-              className="relative min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#181818] hover:bg-[#202020] border border-[#303030] text-[#B8B8B8] hover:text-[#F5F5F5] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F03B2E] transition-colors cursor-pointer"
-              aria-label="Notifications"
-            >
-              <Bell className="w-4 h-4" />
-              {unreadCount > 0 && (
-                <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#EB3E2E] animate-pulse" />
-              )}
-            </button>
+            {!isEmployee && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => handleNav('/client/notifications')}
+                  className="relative min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#16161A] hover:bg-[#1E1E24] border border-[#2A2A32] text-[#C2C5CC] hover:text-[#F5F5F7] transition-colors cursor-pointer"
+                  aria-label="Notifications"
+                >
+                  <Bell className="w-4 h-4" aria-hidden="true" />
+                  {unreadCount > 0 && (
+                    <span className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-[#F24B3D]" />
+                  )}
+                </button>
 
-            {/* Profile Avatar Button */}
-            <button
-              type="button"
-              onClick={() => handleNav('/client/profile')}
-              aria-label="Profile"
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center gap-2 px-1.5 sm:px-2.5 rounded-lg bg-[#181818] hover:bg-[#202020] border border-[#303030] text-xs font-bold text-[#F5F5F5] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F03B2E] transition-colors cursor-pointer"
-            >
-              <div className="w-7 h-7 rounded bg-[#EB3E2E]/15 border border-[#EB3E2E]/35 flex items-center justify-center text-[#EB3E2E] font-bold text-xs">
-                {user?.name ? user.name.charAt(0).toUpperCase() : 'M'}
-              </div>
-              <span className="hidden md:inline pr-0.5 font-mono uppercase text-[11px]">PROFILE</span>
-            </button>
+                <button
+                  type="button"
+                  onClick={() => handleNav('/client/profile')}
+                  aria-label="Profile"
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center gap-2 px-2 sm:px-3 rounded-lg bg-[#16161A] hover:bg-[#1E1E24] border border-[#2A2A32] text-xs font-semibold text-[#F5F5F7] transition-colors cursor-pointer"
+                >
+                  <div className="w-7 h-7 rounded bg-[#D62E1F]/15 border border-[#F24B3D]/35 flex items-center justify-center text-[#F24B3D] font-bold text-xs">
+                    {user?.name ? user.name.charAt(0).toUpperCase() : 'M'}
+                  </div>
+                  <span className="hidden md:inline text-xs">Profile</span>
+                </button>
+              </>
+            )}
           </div>
         </header>
 
-        {/* ── MAIN CONTENT OUTLET ── */}
-        <main className="flex-1 w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 pb-24 lg:pb-12 overflow-x-hidden mm-page-enter">
+        <main className="flex-1 w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 pb-24 lg:pb-12 overflow-x-hidden">
           {children}
         </main>
 
-        {/* ════════════════════════════════════════════════
-            MOBILE BOTTOM NAVIGATION (< 1024px)
-        ════════════════════════════════════════════════ */}
-        <nav
-          aria-label="Mobile quick navigation"
-          className="lg:hidden fixed bottom-0 left-0 right-0 min-h-16 bg-[#111111]/95 backdrop-blur-md border-t border-[#252525] z-30 flex items-center justify-between px-1 pb-[env(safe-area-inset-bottom)]"
-        >
-          {/* 1. Home */}
-          <button
-            type="button"
-            onClick={() => handleNav('/client/dashboard')}
-            className={`flex-1 min-w-0 min-h-[48px] flex flex-col items-center justify-center gap-1 py-1.5 cursor-pointer transition-colors ${
-              currentPath === '/client/dashboard' ? 'text-[#F03B2E]' : 'text-[#858585] hover:text-[#F5F5F5]'
-            }`}
+        {/* Mobile Bottom Navigation (< 1024px) */}
+        {!isEmployee && (
+          <nav
+            aria-label="Mobile quick navigation"
+            className="lg:hidden fixed bottom-0 left-0 right-0 min-h-16 bg-[#111114]/95 backdrop-blur-md border-t border-[#202027] z-30 flex items-center justify-between px-1 pb-[env(safe-area-inset-bottom)]"
           >
-            <LayoutDashboard className="w-5 h-5 shrink-0" />
-            <span className="text-[9px] font-bold uppercase tracking-wider truncate max-w-full px-0.5">Home</span>
-          </button>
-
-          {/* 2. My Trainer */}
-          <button
-            type="button"
-            onClick={() => handleNav('/client/my-trainer')}
-            className={`flex-1 min-w-0 min-h-[48px] flex flex-col items-center justify-center gap-1 py-1.5 cursor-pointer transition-colors ${
-              currentPath === '/client/my-trainer' || currentPath === '/client/trainer' ? 'text-[#F03B2E]' : 'text-[#858585] hover:text-[#F5F5F5]'
-            }`}
-          >
-            <UserCheck className="w-5 h-5 shrink-0" />
-            <span className="text-[9px] font-bold uppercase tracking-wider truncate max-w-full px-0.5">Trainer</span>
-          </button>
-
-          {/* 3. Workouts (if trainer assigned) OR Visits (if self-trained) */}
-          {isTrainerAssigned ? (
             <button
               type="button"
-              onClick={() => handleNav('/client/workouts')}
-              className={`flex-1 min-w-0 min-h-[48px] flex flex-col items-center justify-center gap-1 py-1.5 cursor-pointer transition-colors ${
-                currentPath.startsWith('/client/workouts') ? 'text-[#F03B2E]' : 'text-[#858585] hover:text-[#F5F5F5]'
+              onClick={() => handleNav('/client/dashboard')}
+              className={`flex-1 min-w-0 min-h-[48px] flex flex-col items-center justify-center gap-1 py-1.5 cursor-pointer ${
+                currentPath === '/client/dashboard' ? 'text-[#F24B3D]' : 'text-[#9CA0A8] hover:text-[#F5F5F7]'
               }`}
             >
-              <Dumbbell className="w-5 h-5 shrink-0" />
-              <span className="text-[9px] font-bold uppercase tracking-wider truncate max-w-full px-0.5">Workout</span>
+              <LayoutDashboard className="w-5 h-5 shrink-0" aria-hidden="true" />
+              <span className="text-[11px] font-medium truncate max-w-full px-0.5">Home</span>
             </button>
-          ) : (
+
             <button
               type="button"
-              onClick={() => handleNav('/client/attendance')}
-              className={`flex-1 min-w-0 min-h-[48px] flex flex-col items-center justify-center gap-1 py-1.5 cursor-pointer transition-colors ${
-                currentPath === '/client/attendance' ? 'text-[#F03B2E]' : 'text-[#858585] hover:text-[#F5F5F5]'
+              onClick={() => handleNav('/client/my-trainer')}
+              className={`flex-1 min-w-0 min-h-[48px] flex flex-col items-center justify-center gap-1 py-1.5 cursor-pointer ${
+                currentPath === '/client/my-trainer' || currentPath === '/client/trainer' ? 'text-[#F24B3D]' : 'text-[#9CA0A8] hover:text-[#F5F5F7]'
               }`}
             >
-              <CalendarCheck className="w-5 h-5 shrink-0" />
-              <span className="text-[9px] font-bold uppercase tracking-wider truncate max-w-full px-0.5">Visits</span>
+              <UserCheck className="w-5 h-5 shrink-0" aria-hidden="true" />
+              <span className="text-[11px] font-medium truncate max-w-full px-0.5">Trainer</span>
             </button>
-          )}
 
-          {/* 4. Progress */}
-          <button
-            type="button"
-            onClick={() => handleNav('/client/progress')}
-            className={`flex-1 min-w-0 min-h-[48px] flex flex-col items-center justify-center gap-1 py-1.5 cursor-pointer transition-colors ${
-              currentPath === '/client/progress' ? 'text-[#F03B2E]' : 'text-[#858585] hover:text-[#F5F5F5]'
-            }`}
-          >
-            <TrendingUp className="w-5 h-5 shrink-0" />
-            <span className="text-[9px] font-bold uppercase tracking-wider truncate max-w-full px-0.5">Progress</span>
-          </button>
+            {isTrainerAssigned ? (
+              <button
+                type="button"
+                onClick={() => handleNav('/client/workouts')}
+                className={`flex-1 min-w-0 min-h-[48px] flex flex-col items-center justify-center gap-1 py-1.5 cursor-pointer ${
+                  currentPath.startsWith('/client/workouts') ? 'text-[#F24B3D]' : 'text-[#9CA0A8] hover:text-[#F5F5F7]'
+                }`}
+              >
+                <Dumbbell className="w-5 h-5 shrink-0" aria-hidden="true" />
+                <span className="text-[11px] font-medium truncate max-w-full px-0.5">Workouts</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => handleNav('/client/attendance')}
+                className={`flex-1 min-w-0 min-h-[48px] flex flex-col items-center justify-center gap-1 py-1.5 cursor-pointer ${
+                  currentPath === '/client/attendance' ? 'text-[#F24B3D]' : 'text-[#9CA0A8] hover:text-[#F5F5F7]'
+                }`}
+              >
+                <CalendarCheck className="w-5 h-5 shrink-0" aria-hidden="true" />
+                <span className="text-[11px] font-medium truncate max-w-full px-0.5">Visits</span>
+              </button>
+            )}
 
-          {/* 5. Membership */}
-          <button
-            type="button"
-            onClick={() => handleNav('/client/membership')}
-            className={`flex-1 min-w-0 min-h-[48px] flex flex-col items-center justify-center gap-1 py-1.5 cursor-pointer transition-colors ${
-              currentPath === '/client/membership' ? 'text-[#F03B2E]' : 'text-[#858585] hover:text-[#F5F5F5]'
-            }`}
-          >
-            <CreditCard className="w-5 h-5 shrink-0" />
-            <span className="text-[9px] font-bold uppercase tracking-wider truncate max-w-full px-0.5">Member</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => handleNav('/client/membership')}
+              className={`flex-1 min-w-0 min-h-[48px] flex flex-col items-center justify-center gap-1 py-1.5 cursor-pointer ${
+                currentPath === '/client/membership' ? 'text-[#F24B3D]' : 'text-[#9CA0A8] hover:text-[#F5F5F7]'
+              }`}
+            >
+              <CreditCard className="w-5 h-5 shrink-0" aria-hidden="true" />
+              <span className="text-[11px] font-medium truncate max-w-full px-0.5">Pass</span>
+            </button>
 
-          {/* 6. More (Opens Full Mobile Sidebar Drawer) */}
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-            aria-expanded={mobileMenuOpen}
-            aria-controls="client-mobile-drawer"
-            aria-label="Open full navigation menu"
-            className={`flex-1 min-w-0 min-h-[48px] flex flex-col items-center justify-center gap-1 py-1.5 cursor-pointer transition-colors ${
-              mobileMenuOpen ? 'text-[#F03B2E]' : 'text-[#858585] hover:text-[#F5F5F5]'
-            }`}
-          >
-            <Menu className="w-5 h-5 shrink-0" />
-            <span className="text-[9px] font-bold uppercase tracking-wider truncate max-w-full px-0.5">More</span>
-          </button>
-        </nav>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="client-mobile-drawer"
+              aria-label="Open full navigation menu"
+              className={`flex-1 min-w-0 min-h-[48px] flex flex-col items-center justify-center gap-1 py-1.5 cursor-pointer ${
+                mobileMenuOpen ? 'text-[#F24B3D]' : 'text-[#9CA0A8] hover:text-[#F5F5F7]'
+              }`}
+            >
+              <Menu className="w-5 h-5 shrink-0" aria-hidden="true" />
+              <span className="text-[11px] font-medium truncate max-w-full px-0.5">More</span>
+            </button>
+          </nav>
+        )}
       </div>
 
-      {/* ── UNIFIED CLIENT MOBILE SIDEBAR DRAWER ── */}
       <DashboardMobileDrawer
         id="client-mobile-drawer"
         isOpen={mobileMenuOpen}
         onClose={closeMobileMenu}
-        portalLabel="ATHLETE PORTAL"
+        portalLabel={portalBadge.toUpperCase()}
         navLabel="Client mobile navigation"
         navItems={navItems}
         isItemActive={isItemActive}
         onNavigate={handleNav}
         onLogout={handleLogoutClick}
-        logoutLabel="LOG OUT"
+        logoutLabel="Log Out"
         currentPath={currentPath}
         topSlot={
-          <div className="p-3.5 mx-3 mt-3 rounded-xl bg-[#181818] border border-[#303030] flex items-center gap-3 shrink-0">
-            <div className="w-9 h-9 rounded-lg bg-[#202020] border border-[#303030] flex items-center justify-center text-[#F03B2E] font-bold text-sm shrink-0">
+          <div className="p-3.5 mx-3 mt-3 rounded-xl bg-[#16161A] border border-[#2A2A32] flex items-center gap-3 shrink-0">
+            <div className="w-9 h-9 rounded-lg bg-[#1E1E24] border border-[#2A2A32] flex items-center justify-center text-[#F24B3D] font-bold text-sm shrink-0">
               {user?.name ? user.name.charAt(0).toUpperCase() : 'M'}
             </div>
             <div className="flex flex-col min-w-0">
-              <span className="font-display text-sm font-bold uppercase text-[#F5F5F5] truncate leading-tight">
-                {user?.name || 'Athlete'}
+              <span className="text-sm font-semibold text-[#F5F5F7] truncate leading-tight">
+                {user?.name || 'Member'}
               </span>
-              <span className="text-[10px] text-[#858585] truncate">{branchCity} Branch</span>
+              <span className="text-[11px] text-[#9CA0A8] truncate">{branchCity} Branch</span>
             </div>
           </div>
         }
@@ -436,9 +411,9 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
           <button
             type="button"
             onClick={() => handleNav('/')}
-            className="w-full min-h-[44px] py-2.5 px-3 rounded-lg bg-[#181818] hover:bg-[#202020] border border-[#303030] text-center text-xs font-bold uppercase tracking-wider text-[#B8B8B8] hover:text-[#F5F5F5] flex items-center justify-center gap-2 cursor-pointer transition-colors"
+            className="w-full min-h-[44px] py-2.5 px-3 rounded-lg bg-[#16161A] hover:bg-[#1E1E24] border border-[#2A2A32] text-center text-xs font-semibold text-[#C2C5CC] hover:text-[#F5F5F7] flex items-center justify-center gap-2 cursor-pointer transition-colors"
           >
-            <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+            <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>Visit Homepage</span>
           </button>
         }

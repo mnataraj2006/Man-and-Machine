@@ -52,7 +52,7 @@ function PlanStatusBadge({ status }) {
       ? 'bg-zinc-500/15 text-zinc-300 border-zinc-500/30'
       : 'bg-amber-500/15 text-amber-300 border-amber-500/30';
   return (
-    <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase ${cls}`}>
+    <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase ${cls}`}>
       {label}
     </span>
   );
@@ -63,10 +63,10 @@ function PlansSkeleton() {
     <div className="space-y-4 animate-pulse">
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         {Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="h-24 rounded-2xl border border-[#242424] bg-[#141414]" />
+          <div key={i} className="h-24 rounded-2xl border border-[#202027] bg-[#16161A]" />
         ))}
       </div>
-      <div className="h-64 rounded-2xl border border-[#242424] bg-[#141414]" />
+      <div className="h-64 rounded-2xl border border-[#202027] bg-[#16161A]" />
     </div>
   );
 }
@@ -365,7 +365,7 @@ export default function PlatformBillingAdmin() {
           <h1 className="text-2xl font-bold uppercase tracking-wider text-white">
             Plans &amp; Subscriptions
           </h1>
-          <p className="text-xs text-[#9A9A9A] mt-0.5">
+          <p className="text-xs text-[#9CA0A8] mt-0.5">
             Create and manage SaaS subscription plans available across your platform.
           </p>
         </div>
@@ -373,14 +373,14 @@ export default function PlatformBillingAdmin() {
           <button
             type="button"
             onClick={loadAll}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#303030] bg-[#181818] px-3.5 py-2 text-xs font-semibold text-[#D0D0D0] hover:border-[#EB3E2E] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#2A2A32] bg-[#16161A] px-3.5 py-2 text-xs font-semibold text-[#D0D0D0] hover:border-[#F24B3D] cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
           </button>
           <button
             type="button"
             onClick={openCreatePlan}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#EB3E2E] px-4 py-2 text-xs font-bold uppercase text-white cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#D62E1F] px-4 py-2 text-xs font-bold uppercase text-white cursor-pointer"
           >
             <Plus className="h-4 w-4" /> Add Plan
           </button>
@@ -414,7 +414,7 @@ export default function PlatformBillingAdmin() {
           <button
             type="button"
             onClick={loadAll}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#EB3E2E] px-4 py-2 text-xs font-bold uppercase text-white cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#D62E1F] px-4 py-2 text-xs font-bold uppercase text-white cursor-pointer shrink-0"
           >
             <RefreshCw className="h-3.5 w-3.5" /> Retry
           </button>
@@ -425,35 +425,35 @@ export default function PlatformBillingAdmin() {
       {(!loading || plans.length > 0) && !loadError && (
         <>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-            <div className="rounded-2xl border border-[#282828] bg-[#141414] p-4">
-              <span className="text-[10px] uppercase text-[#888] flex items-center gap-1.5">
-                <Layers className="h-3.5 w-3.5 text-[#EB3E2E]" /> Total Plans
+            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4">
+              <span className="text-[11px] uppercase text-[#9CA0A8] flex items-center gap-1.5">
+                <Layers className="h-3.5 w-3.5 text-[#F24B3D]" /> Total Plans
               </span>
               <div className="mt-1 text-2xl font-bold font-mono text-white">{computedTotalPlans}</div>
             </div>
-            <div className="rounded-2xl border border-[#282828] bg-[#141414] p-4">
-              <span className="text-[10px] uppercase text-[#888] flex items-center gap-1.5">
+            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4">
+              <span className="text-[11px] uppercase text-[#9CA0A8] flex items-center gap-1.5">
                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" /> Active Plans
               </span>
               <div className="mt-1 text-2xl font-bold font-mono text-emerald-400">{computedActivePlans}</div>
             </div>
-            <div className="rounded-2xl border border-[#282828] bg-[#141414] p-4">
-              <span className="text-[10px] uppercase text-[#888]">Inactive / Draft</span>
-              <div className="mt-1 text-2xl font-bold font-mono text-[#B8B8B8]">{computedInactivePlans}</div>
+            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4">
+              <span className="text-[11px] uppercase text-[#9CA0A8]">Inactive / Draft</span>
+              <div className="mt-1 text-2xl font-bold font-mono text-[#C2C5CC]">{computedInactivePlans}</div>
             </div>
-            <div className="rounded-2xl border border-[#282828] bg-[#141414] p-4">
-              <span className="text-[10px] uppercase text-[#888] flex items-center gap-1.5">
+            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4">
+              <span className="text-[11px] uppercase text-[#9CA0A8] flex items-center gap-1.5">
                 <Building2 className="h-3.5 w-3.5 text-amber-400" /> Most Used Plan
               </span>
               <div className="mt-1 text-sm font-bold text-white truncate">
                 {computedMostUsed?.count > 0 ? computedMostUsed.name : '—'}
               </div>
-              <div className="text-[11px] text-[#888]">
+              <div className="text-[11px] text-[#9CA0A8]">
                 {computedMostUsed?.count > 0 ? `${computedMostUsed.count} active tenants` : 'No subscriptions yet'}
               </div>
             </div>
-            <div className="rounded-2xl border border-[#282828] bg-[#141414] p-4 col-span-2 md:col-span-1">
-              <span className="text-[10px] uppercase text-[#888] flex items-center gap-1.5">
+            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4 col-span-2 md:col-span-1">
+              <span className="text-[11px] uppercase text-[#9CA0A8] flex items-center gap-1.5">
                 <BarChart3 className="h-3.5 w-3.5 text-emerald-400" /> Active Subscriptions
               </span>
               <div className="mt-1 text-2xl font-bold font-mono text-white">{computedActiveSubs}</div>
@@ -464,21 +464,21 @@ export default function PlatformBillingAdmin() {
           </div>
 
           {/* Search, Filters & Sort */}
-          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 rounded-2xl border border-[#282828] bg-[#141414] p-3.5">
+          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 rounded-2xl border border-[#2A2A32] bg-[#16161A] p-3.5">
             <div className="relative flex-1 min-w-[200px]">
-              <Search className="h-3.5 w-3.5 text-[#777] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="h-3.5 w-3.5 text-[#9CA0A8] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search by plan name, code, ID, description..."
-                className="w-full rounded-xl border border-[#303030] bg-[#181818] pl-8 pr-8 py-2 text-xs text-white"
+                className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] pl-8 pr-8 py-2 text-xs text-white"
               />
               {search && (
                 <button
                   type="button"
                   aria-label="Reset search"
                   onClick={() => setSearch('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#888] hover:text-white cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9CA0A8] hover:text-white cursor-pointer"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -489,7 +489,7 @@ export default function PlatformBillingAdmin() {
               aria-label="Filter plans by status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="rounded-xl border border-[#303030] bg-[#181818] px-3 py-2 text-xs text-white"
+              className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-xs text-white"
             >
               <option value="ALL">All Statuses</option>
               <option value="PUBLISHED">Active (Published)</option>
@@ -502,7 +502,7 @@ export default function PlatformBillingAdmin() {
               aria-label="Filter plans by visibility"
               value={visibilityFilter}
               onChange={(e) => setVisibilityFilter(e.target.value)}
-              className="rounded-xl border border-[#303030] bg-[#181818] px-3 py-2 text-xs text-white"
+              className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-xs text-white"
             >
               <option value="ALL">All Visibility</option>
               <option value="PUBLIC">Public (Landing Page)</option>
@@ -513,7 +513,7 @@ export default function PlatformBillingAdmin() {
               aria-label="Sort plans"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="rounded-xl border border-[#303030] bg-[#181818] px-3 py-2 text-xs text-white"
+              className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-xs text-white"
             >
               <option value="DEFAULT">Sort: Active First</option>
               <option value="NAME">Sort: Name</option>
@@ -525,20 +525,20 @@ export default function PlatformBillingAdmin() {
 
           {/* Empty States */}
           {plans.length === 0 ? (
-            <div className="rounded-2xl border border-[#282828] bg-[#141414] p-8 text-center space-y-3">
+            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-8 text-center space-y-3">
               <p className="text-sm font-bold text-white">No plans have been created yet.</p>
               <button
                 type="button"
                 onClick={openCreatePlan}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#EB3E2E] px-4 py-2 text-xs font-bold uppercase text-white cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#D62E1F] px-4 py-2 text-xs font-bold uppercase text-white cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" /> Create your first plan
               </button>
             </div>
           ) : filteredPlans.length === 0 ? (
-            <div className="rounded-2xl border border-[#282828] bg-[#141414] p-8 text-center space-y-3">
+            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-8 text-center space-y-3">
               <p className="text-sm font-bold text-white">No plans found</p>
-              <p className="text-xs text-[#888]">No plans match your current search or filter criteria.</p>
+              <p className="text-xs text-[#9CA0A8]">No plans match your current search or filter criteria.</p>
               <button
                 type="button"
                 onClick={() => {
@@ -546,7 +546,7 @@ export default function PlatformBillingAdmin() {
                   setStatusFilter('ALL');
                   setVisibilityFilter('ALL');
                 }}
-                className="rounded-xl border border-[#303030] bg-[#181818] px-4 py-2 text-xs font-semibold text-white hover:border-[#EB3E2E] cursor-pointer"
+                className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-4 py-2 text-xs font-semibold text-white hover:border-[#F24B3D] cursor-pointer"
               >
                 Reset search
               </button>
@@ -554,10 +554,10 @@ export default function PlatformBillingAdmin() {
           ) : (
             <>
               {/* Desktop Table */}
-              <div className="hidden lg:block rounded-2xl border border-[#282828] bg-[#141414] p-4 overflow-x-auto">
+              <div className="hidden lg:block rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4 overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead>
-                    <tr className="border-b border-[#262626] text-left text-[#888] uppercase text-[10px]">
+                    <tr className="border-b border-[#2A2A32] text-left text-[#9CA0A8] uppercase text-[11px]">
                       <th className="py-2.5 pr-3">Plan</th>
                       <th className="py-2.5 pr-3">Pricing</th>
                       <th className="py-2.5 pr-3">Limits</th>
@@ -575,16 +575,16 @@ export default function PlatformBillingAdmin() {
                           : 0;
                       const refCount = Number(p.usage?.totalSubscriptions || 0);
                       return (
-                        <tr key={p._id} className="border-b border-[#202020] hover:bg-[#1A1A1A] transition-colors">
+                        <tr key={p._id} className="border-b border-[#1E1E24] hover:bg-[#1E1E24] transition-colors">
                           <td className="py-3 pr-3">
                             <button
                               type="button"
                               onClick={() => openPlanDetails(p._id)}
-                              className="text-left font-bold text-white hover:text-[#EB3E2E] cursor-pointer"
+                              className="text-left font-bold text-white hover:text-[#F24B3D] cursor-pointer"
                             >
                               {p.name}
                             </button>
-                            <div className="font-mono text-[10px] text-[#777]">
+                            <div className="font-mono text-[11px] text-[#9CA0A8]">
                               {p.code} • {p.isPublic ? 'Global Public' : 'Private'} • {p.trialDays ?? 0}d trial
                             </div>
                           </td>
@@ -592,12 +592,12 @@ export default function PlatformBillingAdmin() {
                             <div className="font-mono font-bold text-emerald-400">
                               {formatCurrency(p.pricing?.monthly)}/mo
                             </div>
-                            <div className="text-[11px] text-[#888]">
+                            <div className="text-[11px] text-[#9CA0A8]">
                               {formatCurrency(p.pricing?.quarterly)}/qtr • {formatCurrency(p.pricing?.annual)}/yr
                               {annualMonthly > 0 ? ` (${formatCurrency(annualMonthly)}/mo)` : ''}
                             </div>
                           </td>
-                          <td className="py-3 pr-3 text-[#B8B8B8]">
+                          <td className="py-3 pr-3 text-[#C2C5CC]">
                             {formatLimit(p.limits?.maxBranches)} branches •{' '}
                             {formatLimit(p.limits?.maxActiveMembers)} members •{' '}
                             {formatLimit(p.limits?.maxBiometricDevices)} devices
@@ -605,7 +605,7 @@ export default function PlatformBillingAdmin() {
                           <td className="py-3 pr-3 text-right font-mono text-white">
                             {p.usage?.activeSubscriptions ?? 0}
                           </td>
-                          <td className="py-3 pr-3 text-[#888]">{formatDate(p.updatedAt)}</td>
+                          <td className="py-3 pr-3 text-[#9CA0A8]">{formatDate(p.updatedAt)}</td>
                           <td className="py-3 pr-3">
                             <PlanStatusBadge status={p.status} />
                           </td>
@@ -613,14 +613,14 @@ export default function PlatformBillingAdmin() {
                             <button
                               type="button"
                               onClick={() => openPlanDetails(p._id)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-[#343434] px-2.5 py-1 text-[11px] text-white hover:border-[#EB3E2E] cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#343434] px-2.5 py-1 text-[11px] text-white hover:border-[#F24B3D] cursor-pointer"
                             >
                               <Eye className="h-3 w-3" /> View
                             </button>
                             <button
                               type="button"
                               onClick={() => openEditPlan(p)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-[#343434] px-2.5 py-1 text-[11px] text-[#D0D0D0] hover:border-[#EB3E2E] cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#343434] px-2.5 py-1 text-[11px] text-[#D0D0D0] hover:border-[#F24B3D] cursor-pointer"
                             >
                               <Edit3 className="h-3 w-3" /> Edit
                             </button>
@@ -662,11 +662,11 @@ export default function PlatformBillingAdmin() {
               {/* Mobile / Tablet Cards */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:hidden">
                 {filteredPlans.map((p) => (
-                  <div key={p._id} className="rounded-2xl border border-[#282828] bg-[#141414] p-4 space-y-3 text-xs">
+                  <div key={p._id} className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-3 text-xs">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="text-sm font-bold text-white">{p.name}</div>
-                        <div className="font-mono text-[10px] text-[#888]">
+                        <div className="font-mono text-[11px] text-[#9CA0A8]">
                           {p.code} • {p.isPublic ? 'Global Public' : 'Private'}
                         </div>
                       </div>
@@ -674,7 +674,7 @@ export default function PlatformBillingAdmin() {
                     </div>
                     <div className="font-mono text-base font-bold text-emerald-400">
                       {formatCurrency(p.pricing?.monthly)}/mo{' '}
-                      <span className="text-[11px] text-[#888]">• {formatCurrency(p.pricing?.annual)}/yr</span>
+                      <span className="text-[11px] text-[#9CA0A8]">• {formatCurrency(p.pricing?.annual)}/yr</span>
                     </div>
                     <div className="text-[#A5A5A5]">
                       {formatLimit(p.limits?.maxBranches)} branches • {formatLimit(p.limits?.maxActiveMembers)} members •{' '}
@@ -703,7 +703,7 @@ export default function PlatformBillingAdmin() {
                             nextStatus: p.status === 'PUBLISHED' ? 'INACTIVE' : 'PUBLISHED',
                           })
                         }
-                        className="flex-1 rounded-lg border border-[#343434] py-1.5 text-[11px] text-[#EB3E2E] cursor-pointer"
+                        className="flex-1 rounded-lg border border-[#343434] py-1.5 text-[11px] text-[#F24B3D] cursor-pointer"
                       >
                         {p.status === 'PUBLISHED' ? 'Deactivate' : 'Activate'}
                       </button>
@@ -719,7 +719,7 @@ export default function PlatformBillingAdmin() {
       {/* Plan Detail Modal */}
       {(detailData || detailLoading) && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 overflow-y-auto">
-          <div className="w-full max-w-2xl rounded-2xl border border-[#2B2B2B] bg-[#141414] p-6 space-y-5 text-xs my-8">
+          <div className="w-full max-w-2xl rounded-2xl border border-[#2B2B2B] bg-[#16161A] p-6 space-y-5 text-xs my-8">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold uppercase text-white">
                 {detailData?.plan?.name || 'Loading Plan Details...'}
@@ -727,54 +727,54 @@ export default function PlatformBillingAdmin() {
               <button
                 type="button"
                 onClick={() => setDetailData(null)}
-                className="text-[#9A9A9A] hover:text-white cursor-pointer"
+                className="text-[#9CA0A8] hover:text-white cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             {detailLoading && !detailData ? (
-              <div className="h-32 rounded-xl bg-[#181818] animate-pulse" />
+              <div className="h-32 rounded-xl bg-[#16161A] animate-pulse" />
             ) : (
               detailData && (
                 <>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <div className="rounded-xl border border-[#262626] bg-[#181818] p-3">
-                      <div className="text-[10px] uppercase text-[#888]">Total Subs</div>
+                    <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-3">
+                      <div className="text-[11px] uppercase text-[#9CA0A8]">Total Subs</div>
                       <div className="text-lg font-bold font-mono text-white">
                         {detailData.usage?.totalSubscriptions ?? 0}
                       </div>
                     </div>
-                    <div className="rounded-xl border border-[#262626] bg-[#181818] p-3">
-                      <div className="text-[10px] uppercase text-[#888]">Active</div>
+                    <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-3">
+                      <div className="text-[11px] uppercase text-[#9CA0A8]">Active</div>
                       <div className="text-lg font-bold font-mono text-emerald-400">
                         {detailData.usage?.activeSubscriptions ?? 0}
                       </div>
                     </div>
-                    <div className="rounded-xl border border-[#262626] bg-[#181818] p-3">
-                      <div className="text-[10px] uppercase text-[#888]">Trialing</div>
+                    <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-3">
+                      <div className="text-[11px] uppercase text-[#9CA0A8]">Trialing</div>
                       <div className="text-lg font-bold font-mono text-amber-400">
                         {detailData.usage?.trialSubscriptions ?? 0}
                       </div>
                     </div>
-                    <div className="rounded-xl border border-[#262626] bg-[#181818] p-3">
-                      <div className="text-[10px] uppercase text-[#888]">Expired/Cancelled</div>
-                      <div className="text-lg font-bold font-mono text-[#9A9A9A]">
+                    <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-3">
+                      <div className="text-[11px] uppercase text-[#9CA0A8]">Expired/Cancelled</div>
+                      <div className="text-lg font-bold font-mono text-[#9CA0A8]">
                         {detailData.usage?.expiredOrCancelled ?? 0}
                       </div>
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-[#262626] bg-[#181818] p-4 space-y-2">
+                  <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-2">
                     <div className="font-bold text-white uppercase text-[11px]">Enabled Features</div>
                     <div className="flex flex-wrap gap-1.5">
                       {(detailData.plan?.enabledFeatures || []).length === 0 ? (
-                        <span className="text-[#888]">Core capabilities only</span>
+                        <span className="text-[#9CA0A8]">Core capabilities only</span>
                       ) : (
                         detailData.plan.enabledFeatures.map((fk) => (
                           <span
                             key={fk}
-                            className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-mono text-emerald-300"
+                            className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-mono text-emerald-300"
                           >
                             {fk}
                           </span>
@@ -783,22 +783,22 @@ export default function PlatformBillingAdmin() {
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-[#262626] bg-[#181818] p-4 space-y-2">
+                  <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-2">
                     <div className="font-bold text-white uppercase text-[11px]">
                       Tenant Usage ({detailData.tenants?.length || 0})
                     </div>
                     {(detailData.tenants || []).length === 0 ? (
-                      <p className="text-[#888]">No tenants are currently subscribed to this plan.</p>
+                      <p className="text-[#9CA0A8]">No tenants are currently subscribed to this plan.</p>
                     ) : (
                       <div className="space-y-1.5 max-h-48 overflow-y-auto">
                         {detailData.tenants.map((tu) => (
                           <div
                             key={tu.subscriptionId}
-                            className="flex items-center justify-between border-b border-[#242424] py-1.5"
+                            className="flex items-center justify-between border-b border-[#202027] py-1.5"
                           >
                             <div>
                               <span className="font-semibold text-white">{tu.tenantName}</span>
-                              {tu.tenantCity && <span className="text-[#888]"> • {tu.tenantCity}</span>}
+                              {tu.tenantCity && <span className="text-[#9CA0A8]"> • {tu.tenantCity}</span>}
                             </div>
                             <span className="font-mono text-[11px] text-emerald-400">
                               {tu.subscriptionStatus} ({tu.billingInterval})
@@ -820,7 +820,7 @@ export default function PlatformBillingAdmin() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 overflow-y-auto">
           <form
             onSubmit={handleSavePlan}
-            className="w-full max-w-3xl rounded-2xl border border-[#2B2B2B] bg-[#141414] p-6 space-y-5 text-xs my-8"
+            className="w-full max-w-3xl rounded-2xl border border-[#2B2B2B] bg-[#16161A] p-6 space-y-5 text-xs my-8"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold uppercase text-white">
@@ -829,7 +829,7 @@ export default function PlatformBillingAdmin() {
               <button
                 type="button"
                 onClick={() => setShowPlanModal(false)}
-                className="text-[#9A9A9A] hover:text-white cursor-pointer"
+                className="text-[#9CA0A8] hover:text-white cursor-pointer"
               >
                 Close
               </button>
@@ -843,30 +843,30 @@ export default function PlatformBillingAdmin() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-[#888] uppercase text-[10px] mb-1">Code</label>
+                <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Code</label>
                 <input
                   required
                   disabled={Boolean(planForm._id)}
                   value={planForm.code}
                   onChange={(e) => setPlanForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))}
-                  className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2 text-white disabled:opacity-60"
+                  className="w-full rounded-xl border border-[#2A2A32] bg-[#1E1E24] px-3 py-2 text-white disabled:opacity-60"
                 />
               </div>
               <div>
-                <label className="block text-[#888] uppercase text-[10px] mb-1">Plan Name</label>
+                <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Plan Name</label>
                 <input
                   required
                   value={planForm.name}
                   onChange={(e) => setPlanForm((f) => ({ ...f, name: e.target.value }))}
-                  className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2 text-white"
+                  className="w-full rounded-xl border border-[#2A2A32] bg-[#1E1E24] px-3 py-2 text-white"
                 />
               </div>
               <div>
-                <label className="block text-[#888] uppercase text-[10px] mb-1">Status</label>
+                <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Status</label>
                 <select
                   value={planForm.status}
                   onChange={(e) => setPlanForm((f) => ({ ...f, status: e.target.value }))}
-                  className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2 text-white"
+                  className="w-full rounded-xl border border-[#2A2A32] bg-[#1E1E24] px-3 py-2 text-white"
                 >
                   <option value="PUBLISHED">PUBLISHED (Active)</option>
                   <option value="DRAFT">DRAFT</option>
@@ -880,7 +880,7 @@ export default function PlatformBillingAdmin() {
               placeholder="Description"
               value={planForm.description}
               onChange={(e) => setPlanForm((f) => ({ ...f, description: e.target.value }))}
-              className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2 text-white"
+              className="w-full rounded-xl border border-[#2A2A32] bg-[#1E1E24] px-3 py-2 text-white"
             />
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -891,13 +891,13 @@ export default function PlatformBillingAdmin() {
                 ['trialDays', 'Trial Days'],
               ].map(([k, lbl]) => (
                 <div key={k}>
-                  <label className="block text-[#888] uppercase text-[10px] mb-1">{lbl}</label>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">{lbl}</label>
                   <input
                     type="number"
                     min="0"
                     value={planForm[k]}
                     onChange={(e) => setPlanForm((f) => ({ ...f, [k]: e.target.value }))}
-                    className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2 text-white"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#1E1E24] px-3 py-2 text-white"
                   />
                 </div>
               ))}
@@ -912,20 +912,20 @@ export default function PlatformBillingAdmin() {
                 ['maxStorageMb', 'Storage MB (-1=∞)'],
               ].map(([k, lbl]) => (
                 <div key={k}>
-                  <label className="block text-[#888] uppercase text-[10px] mb-1">{lbl}</label>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">{lbl}</label>
                   <input
                     type="number"
                     min="-1"
                     value={planForm[k]}
                     onChange={(e) => setPlanForm((f) => ({ ...f, [k]: e.target.value }))}
-                    className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2 text-white"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#1E1E24] px-3 py-2 text-white"
                   />
                 </div>
               ))}
             </div>
 
             <div>
-              <label className="block text-[#888] uppercase text-[10px] mb-2">Feature Entitlement Matrix</label>
+              <label className="block text-[#9CA0A8] uppercase text-[11px] mb-2">Feature Entitlement Matrix</label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
                 {featureCatalog.map((feat) => {
                   const checked = planForm.enabledFeatures.includes(feat.key);
@@ -937,7 +937,7 @@ export default function PlatformBillingAdmin() {
                       className={`flex items-center justify-between rounded-xl border px-3 py-2 text-left cursor-pointer ${
                         checked
                           ? 'border-emerald-500/40 bg-emerald-500/10 text-white'
-                          : 'border-[#2E2E2E] bg-[#191919] text-[#888]'
+                          : 'border-[#2A2A32] bg-[#191919] text-[#9CA0A8]'
                       }`}
                     >
                       <span>{feat.displayName}</span>
@@ -962,14 +962,14 @@ export default function PlatformBillingAdmin() {
                 <button
                   type="button"
                   onClick={() => setShowPlanModal(false)}
-                  className="rounded-xl border border-[#303030] px-4 py-2 text-xs text-[#B8B8B8] cursor-pointer"
+                  className="rounded-xl border border-[#2A2A32] px-4 py-2 text-xs text-[#C2C5CC] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingPlan}
-                  className="rounded-xl bg-[#EB3E2E] px-5 py-2 text-xs font-bold uppercase text-white cursor-pointer disabled:opacity-50"
+                  className="rounded-xl bg-[#D62E1F] px-5 py-2 text-xs font-bold uppercase text-white cursor-pointer disabled:opacity-50"
                 >
                   {savingPlan ? 'Saving...' : 'Save Plan'}
                 </button>
@@ -982,11 +982,11 @@ export default function PlatformBillingAdmin() {
       {/* Activate / Deactivate Confirmation Dialog */}
       {statusConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-[#303030] bg-[#141414] p-6 space-y-4 text-xs">
+          <div className="w-full max-w-md rounded-2xl border border-[#2A2A32] bg-[#16161A] p-6 space-y-4 text-xs">
             <h3 className="text-base font-bold uppercase text-white">
               {statusConfirm.nextStatus === 'PUBLISHED' ? 'Activate' : 'Deactivate'} {statusConfirm.plan.name}?
             </h3>
-            <p className="text-[#9A9A9A]">
+            <p className="text-[#9CA0A8]">
               {statusConfirm.nextStatus === 'PUBLISHED'
                 ? 'Activating this plan makes it available for new tenant subscriptions.'
                 : 'Existing subscriptions will not be deleted. The plan will no longer be available for new signups.'}
@@ -995,7 +995,7 @@ export default function PlatformBillingAdmin() {
               <button
                 type="button"
                 onClick={() => setStatusConfirm(null)}
-                className="rounded-xl border border-[#303030] px-4 py-2 text-white cursor-pointer"
+                className="rounded-xl border border-[#2A2A32] px-4 py-2 text-white cursor-pointer"
               >
                 Cancel
               </button>
@@ -1003,7 +1003,7 @@ export default function PlatformBillingAdmin() {
                 type="button"
                 disabled={mutating}
                 onClick={handleConfirmPlanStatus}
-                className="rounded-xl bg-[#EB3E2E] px-4 py-2 font-bold uppercase text-white cursor-pointer disabled:opacity-50"
+                className="rounded-xl bg-[#D62E1F] px-4 py-2 font-bold uppercase text-white cursor-pointer disabled:opacity-50"
               >
                 {mutating ? 'Updating...' : 'Confirm'}
               </button>
@@ -1015,18 +1015,18 @@ export default function PlatformBillingAdmin() {
       {/* Delete Plan Confirmation Dialog */}
       {deleteConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-[#303030] bg-[#141414] p-6 space-y-4 text-xs">
+          <div className="w-full max-w-md rounded-2xl border border-[#2A2A32] bg-[#16161A] p-6 space-y-4 text-xs">
             <h3 className="text-base font-bold uppercase text-white">
               Delete {deleteConfirm.name}?
             </h3>
-            <p className="text-[#9A9A9A]">
+            <p className="text-[#9CA0A8]">
               This unused SaaS plan will be permanently removed. Plans referenced by tenant subscriptions cannot be deleted.
             </p>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setDeleteConfirm(null)}
-                className="rounded-xl border border-[#303030] px-4 py-2 text-white cursor-pointer"
+                className="rounded-xl border border-[#2A2A32] px-4 py-2 text-white cursor-pointer"
               >
                 Cancel
               </button>
@@ -1044,14 +1044,14 @@ export default function PlatformBillingAdmin() {
       )}
 
       {/* Tenants & Subscriptions Table */}
-      <div className="rounded-2xl border border-[#282828] bg-[#141414] p-5 space-y-3">
+      <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
         <h3 className="text-sm font-bold uppercase text-white flex items-center gap-2">
-          <Users className="h-4 w-4 text-[#EB3E2E]" /> Gym Tenants &amp; Subscriptions
+          <Users className="h-4 w-4 text-[#F24B3D]" /> Gym Tenants &amp; Subscriptions
         </h3>
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead>
-              <tr className="border-b border-[#262626] text-left text-[#888]">
+              <tr className="border-b border-[#2A2A32] text-left text-[#9CA0A8]">
                 <th className="py-2">Gym Name</th>
                 <th className="py-2">Plan</th>
                 <th className="py-2">Status</th>
@@ -1061,10 +1061,10 @@ export default function PlatformBillingAdmin() {
             </thead>
             <tbody>
               {tenants.map((t) => (
-                <tr key={t._id} className="border-b border-[#202020]">
+                <tr key={t._id} className="border-b border-[#1E1E24]">
                   <td className="py-2.5">
                     <div className="font-semibold text-white">{t.name}</div>
-                    <div className="text-[11px] font-mono text-[#777]">{t.slug}</div>
+                    <div className="text-[11px] font-mono text-[#9CA0A8]">{t.slug}</div>
                   </td>
                   <td className="py-2.5">{t.subscription?.planId?.name || 'Legacy / Unassigned'}</td>
                   <td className="py-2.5 font-mono">{t.subscription?.status || t.status}</td>

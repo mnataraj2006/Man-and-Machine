@@ -1,14 +1,24 @@
 /* ==========================================================================
    MAN & MACHINE — TYPOGRAPHY SYSTEM
-   Display: Oswald (condensed bold industrial headings)
-   Body & Controls: Inter (crisp readable interface & data text)
+   - Persuade (Marketing/Display): Oswald condensed architectural display
+   - Operate (Portals/Forms/Tables): Barlow engineered sans + tabular numerals
+   - Code & Telemetry: JetBrains Mono
    ========================================================================== */
 
 .font-display,
 .font-editorial-display {
   font-family: var(--mm-font-display);
-  letter-spacing: -0.025em;
-  line-height: 1.08;
+  letter-spacing: -0.02em;
+  line-height: 1.06;
+  text-wrap: balance;
+}
+
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
 }
 
 .font-body,
@@ -23,36 +33,60 @@
   font-family: var(--mm-font-body);
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.12em;
-  line-height: 1.1;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
   text-transform: uppercase;
 }
 
+.mm-tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.mm-currency {
+  font-family: var(--mm-font-body);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Public / Marketing page titles keep Oswald authority */
 .mm-page-title {
   font-family: var(--mm-font-display);
-  font-size: clamp(1.125rem, 1rem + 0.8vw, 1.65rem);
+  font-size: clamp(1.25rem, 1.08rem + 0.75vw, 1.75rem);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: -0.02em;
-  line-height: 1.08;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
   color: var(--mm-text-primary);
 }
 
+/* Inside Operational Portals (.mm-dashboard-theme), switch headings to crisp Barlow UI precision */
+.mm-dashboard-theme .mm-page-title {
+  font-family: var(--mm-font-body);
+  font-size: clamp(1.25rem, 1.12rem + 0.45vw, 1.5rem);
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
+
 .mm-section-heading {
-  font-family: var(--mm-font-display);
-  font-size: clamp(1.25rem, 1.05rem + 1.2vw, 2.125rem);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: -0.025em;
-  line-height: 1.08;
+  font-family: var(--mm-font-body);
+  font-size: clamp(1.05rem, 1rem + 0.35vw, 1.25rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
   color: var(--mm-text-primary);
 }
 
 .mm-kpi-value {
-  font-family: var(--mm-font-display);
-  font-size: clamp(1.35rem, 1.15rem + 0.9vw, 2rem);
+  font-family: var(--mm-font-body);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  font-size: clamp(1.375rem, 1.2rem + 0.65vw, 1.875rem);
   font-weight: 700;
-  letter-spacing: -0.015em;
-  line-height: 1.05;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
   color: var(--mm-text-primary);
 }

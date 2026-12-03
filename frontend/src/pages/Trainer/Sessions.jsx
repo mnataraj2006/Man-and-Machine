@@ -107,23 +107,23 @@ export default function Sessions({ onNavigate }) {
       {/* ── HEADER ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <span className="text-[10px] font-mono text-[#EB3E2E] uppercase tracking-wider font-bold">
+          <span className="text-[11px] font-mono text-[#F24B3D] uppercase tracking-wider font-bold">
             LIVE TRAINING FLOOR LOGS
           </span>
           <h1
             className="text-2xl sm:text-3xl font-black uppercase text-white tracking-tight"
-            style={{ fontFamily: "'Oswald', sans-serif" }}
+            style={{ fontFamily: "'Barlow', sans-serif" }}
           >
             TRAINING SESSIONS & LIVE LOGGER.
           </h1>
-          <p className="text-xs text-[#B8B8B8]">
+          <p className="text-xs text-[#9CA0A8]">
             Record completed floor coaching sessions. Logs automatically synchronize with client workout histories.
           </p>
         </div>
 
         <button
           onClick={() => setShowLogModal(true)}
-          className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#EB3E2E] hover:bg-[#FF493B] text-white text-xs font-bold uppercase tracking-wider transition-all shadow-[0_0_15px_rgba(235,62,46,0.25)] shrink-0"
+          className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#D62E1F] hover:bg-[#FF493B] text-white text-xs font-bold uppercase tracking-wider transition-all shadow-[0_0_15px_rgba(235,62,46,0.25)] shrink-0"
         >
           <Plus className="w-4 h-4" />
           <span>Log Live Floor Session</span>
@@ -134,16 +134,16 @@ export default function Sessions({ onNavigate }) {
       {loading ? (
         <div className="flex flex-col gap-3">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="h-28 bg-[#111111] rounded-2xl animate-pulse" />
+            <div key={i} className="h-28 bg-[#111114] rounded-2xl animate-pulse" />
           ))}
         </div>
       ) : sessions.length === 0 ? (
-        <div className="p-12 rounded-2xl bg-[#111111] border border-[#303030] text-center flex flex-col items-center justify-center gap-3">
-          <Activity className="w-10 h-10 text-[#303030]" />
-          <h3 className="text-sm font-bold uppercase text-white" style={{ fontFamily: "'Oswald', sans-serif" }}>
+        <div className="p-12 rounded-2xl bg-[#111114] border border-[#2A2A32] text-center flex flex-col items-center justify-center gap-3">
+          <Activity className="w-10 h-10 text-[#2A2A32]" />
+          <h3 className="text-sm font-bold uppercase text-white" style={{ fontFamily: "'Barlow', sans-serif" }}>
             NO COMPLETED SESSIONS RECORDED
           </h3>
-          <p className="text-xs text-[#B8B8B8] max-w-sm">
+          <p className="text-xs text-[#9CA0A8] max-w-sm">
             Use the Live Floor Session logger to record sets, reps, and weights for your athletes.
           </p>
         </div>
@@ -152,33 +152,33 @@ export default function Sessions({ onNavigate }) {
           {sessions.map((session) => (
             <div
               key={session._id}
-              className="p-5 rounded-2xl bg-[#111111] border border-[#303030] flex flex-col gap-3"
+              className="p-5 rounded-2xl bg-[#111114] border border-[#2A2A32] flex flex-col gap-3"
             >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#303030] pb-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#2A2A32] pb-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-[#202020] border border-[#303030] flex items-center justify-center text-[#EB3E2E] font-black text-sm">
+                  <div className="w-10 h-10 rounded-xl bg-[#1E1E24] border border-[#2A2A32] flex items-center justify-center text-[#F24B3D] font-black text-sm">
                     {session.clientId?.name ? session.clientId.name.charAt(0).toUpperCase() : 'C'}
                   </div>
                   <div className="flex flex-col">
                     <span className="text-sm font-bold uppercase text-white">{session.clientId?.name}</span>
-                    <span className="text-xs text-[#B8B8B8]">
+                    <span className="text-xs text-[#9CA0A8]">
                       {session.sessionType} • {session.durationMinutes} mins
                     </span>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                  <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                     {session.status}
                   </span>
-                  <span className="text-[11px] text-[#858585] font-mono">
+                  <span className="text-[11px] text-[#9CA0A8] font-mono">
                     {new Date(session.scheduledAt).toLocaleDateString()}
                   </span>
                 </div>
               </div>
 
               {session.completedData?.trainerObservations && (
-                <p className="text-xs text-[#B8B8B8] bg-[#181818] p-3 rounded-xl border border-[#303030]">
+                <p className="text-xs text-[#9CA0A8] bg-[#16161A] p-3 rounded-xl border border-[#2A2A32]">
                   <strong className="text-white">Coach Observations: </strong>
                   {session.completedData.trainerObservations}
                 </p>
@@ -191,10 +191,10 @@ export default function Sessions({ onNavigate }) {
       {/* ── MODAL: LOG LIVE SESSION ── */}
       {showLogModal && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl bg-[#111111] border border-[#303030] rounded-2xl p-4 sm:p-6 flex flex-col gap-4 max-h-[90dvh] overflow-y-auto">
+          <div className="w-full max-w-2xl bg-[#111114] border border-[#2A2A32] rounded-2xl p-4 sm:p-6 flex flex-col gap-4 max-h-[90dvh] overflow-y-auto">
             <h3
               className="text-base font-bold uppercase text-white"
-              style={{ fontFamily: "'Oswald', sans-serif" }}
+              style={{ fontFamily: "'Barlow', sans-serif" }}
             >
               LOG LIVE FLOOR SESSION & SYNC TO CLIENT
             </h3>
@@ -202,12 +202,12 @@ export default function Sessions({ onNavigate }) {
             <form onSubmit={handleCompleteSession} className="flex flex-col gap-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1">
-                  <label className="text-[10px] font-mono uppercase text-[#B8B8B8]">SELECT ATHLETE</label>
+                  <label className="text-[11px] font-mono uppercase text-[#9CA0A8]">SELECT ATHLETE</label>
                   <select
                     required
                     value={form.clientId}
                     onChange={(e) => setForm({ ...form, clientId: e.target.value })}
-                    className="p-2.5 rounded-xl bg-[#181818] border border-[#303030] text-xs text-white"
+                    className="p-2.5 rounded-xl bg-[#16161A] border border-[#2A2A32] text-xs text-white"
                   >
                     <option value="">-- Choose Athlete --</option>
                     {clients.map((c) => (
@@ -219,11 +219,11 @@ export default function Sessions({ onNavigate }) {
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="text-[10px] font-mono uppercase text-[#B8B8B8]">SESSION TYPE</label>
+                  <label className="text-[11px] font-mono uppercase text-[#9CA0A8]">SESSION TYPE</label>
                   <select
                     value={form.sessionType}
                     onChange={(e) => setForm({ ...form, sessionType: e.target.value })}
-                    className="p-2.5 rounded-xl bg-[#181818] border border-[#303030] text-xs text-white"
+                    className="p-2.5 rounded-xl bg-[#16161A] border border-[#2A2A32] text-xs text-white"
                   >
                     <option value="Personal Training">Personal Training Floor Session</option>
                     <option value="Strength Training">Strength & Hypertrophy Session</option>
@@ -236,11 +236,11 @@ export default function Sessions({ onNavigate }) {
               {/* Exercises Table */}
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-mono uppercase text-[#EB3E2E]">EXERCISES COMPLETED</span>
+                  <span className="text-[11px] font-mono uppercase text-[#F24B3D]">EXERCISES COMPLETED</span>
                   <button
                     type="button"
                     onClick={addExercise}
-                    className="text-xs text-[#EB3E2E] hover:text-[#FF493B] font-bold uppercase flex items-center gap-1"
+                    className="text-xs text-[#F24B3D] hover:text-[#FF493B] font-bold uppercase flex items-center gap-1"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Add Exercise</span>
@@ -248,14 +248,14 @@ export default function Sessions({ onNavigate }) {
                 </div>
 
                 {form.exercisesPerformed.map((ex, idx) => (
-                  <div key={idx} className="p-3 rounded-xl bg-[#181818] border border-[#303030] grid grid-cols-1 sm:grid-cols-4 gap-2 items-center">
+                  <div key={idx} className="p-3 rounded-xl bg-[#16161A] border border-[#2A2A32] grid grid-cols-1 sm:grid-cols-4 gap-2 items-center">
                     <input
                       type="text"
                       required
                       value={ex.name}
                       onChange={(e) => updateExercise(idx, 'name', e.target.value)}
                       placeholder="Exercise Name"
-                      className="p-2 rounded-lg bg-[#202020] border border-[#303030] text-xs text-white"
+                      className="p-2 rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-xs text-white"
                     />
                     <input
                       type="number"
@@ -263,7 +263,7 @@ export default function Sessions({ onNavigate }) {
                       value={ex.setsCompleted}
                       onChange={(e) => updateExercise(idx, 'setsCompleted', Number(e.target.value))}
                       placeholder="Sets"
-                      className="p-2 rounded-lg bg-[#202020] border border-[#303030] text-xs text-white"
+                      className="p-2 rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-xs text-white"
                     />
                     <input
                       type="number"
@@ -271,7 +271,7 @@ export default function Sessions({ onNavigate }) {
                       value={ex.weightKg}
                       onChange={(e) => updateExercise(idx, 'weightKg', Number(e.target.value))}
                       placeholder="Weight (kg)"
-                      className="p-2 rounded-lg bg-[#202020] border border-[#303030] text-xs text-white"
+                      className="p-2 rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-xs text-white"
                     />
                     <div className="flex items-center gap-2">
                       <input
@@ -279,12 +279,12 @@ export default function Sessions({ onNavigate }) {
                         value={ex.repsCompleted}
                         onChange={(e) => updateExercise(idx, 'repsCompleted', e.target.value)}
                         placeholder="Reps"
-                        className="flex-1 p-2 rounded-lg bg-[#202020] border border-[#303030] text-xs text-white"
+                        className="flex-1 p-2 rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-xs text-white"
                       />
                       <button
                         type="button"
                         onClick={() => removeExercise(idx)}
-                        className="p-2 rounded-lg text-[#858585] hover:text-rose-400"
+                        className="p-2 rounded-lg text-[#9CA0A8] hover:text-rose-400"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -294,28 +294,28 @@ export default function Sessions({ onNavigate }) {
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-mono uppercase text-[#B8B8B8]">COACH OBSERVATIONS & PERFORMANCE NOTES</label>
+                <label className="text-[11px] font-mono uppercase text-[#9CA0A8]">COACH OBSERVATIONS & PERFORMANCE NOTES</label>
                 <textarea
                   rows="3"
                   value={form.trainerObservations}
                   onChange={(e) => setForm({ ...form, trainerObservations: e.target.value })}
                   placeholder="Record biomechanical cues, form execution, or RPE intensity..."
-                  className="p-2.5 rounded-xl bg-[#181818] border border-[#303030] text-xs text-white"
+                  className="p-2.5 rounded-xl bg-[#16161A] border border-[#2A2A32] text-xs text-white"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#303030]">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#2A2A32]">
                 <button
                   type="button"
                   onClick={() => setShowLogModal(false)}
-                  className="px-4 py-2 rounded-xl bg-[#202020] text-xs font-bold uppercase text-[#B8B8B8]"
+                  className="px-4 py-2 rounded-xl bg-[#1E1E24] text-xs font-bold uppercase text-[#9CA0A8]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 rounded-xl bg-[#EB3E2E] hover:bg-[#FF493B] text-white text-xs font-bold uppercase"
+                  className="px-5 py-2 rounded-xl bg-[#D62E1F] hover:bg-[#FF493B] text-white text-xs font-bold uppercase"
                 >
                   {submitting ? 'Syncing...' : 'Save & Sync to Client'}
                 </button>

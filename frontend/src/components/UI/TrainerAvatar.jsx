@@ -21,7 +21,7 @@ export function getInitials(name) {
 }
 
 const SIZE_CLASSES = {
-  xs: 'w-7 h-7 text-[10px]',
+  xs: 'w-7 h-7 text-[11px]',
   sm: 'w-9 h-9 text-xs',
   md: 'w-11 h-11 text-sm',
   lg: 'w-16 h-16 text-xl',
@@ -58,7 +58,7 @@ export default function TrainerAvatar({
   if (resolvedUrl && !imgFailed) {
     return (
       <div
-        className={`${sizeCls} ${rounded} aspect-square overflow-hidden bg-[#181818] border border-[#303030] shrink-0 ${className}`}
+        className={`${sizeCls} ${rounded} aspect-square overflow-hidden bg-[#16161A] border border-[#2A2A32] shrink-0 ${className}`}
       >
         <img
           src={resolvedUrl}
@@ -76,7 +76,7 @@ export default function TrainerAvatar({
     <div
       aria-label={displayName}
       title={displayName}
-      className={`${sizeCls} ${rounded} aspect-square bg-[#1E1E1E] border border-[#303030] text-[#F5F5F5] font-bold flex items-center justify-center shrink-0 select-none ${className}`}
+      className={`${sizeCls} ${rounded} aspect-square bg-[#1E1E1E] border border-[#2A2A32] text-[#F5F5F7] font-bold flex items-center justify-center shrink-0 select-none ${className}`}
     >
       {initials}
     </div>

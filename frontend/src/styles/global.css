@@ -17,11 +17,17 @@ body {
   background-color: var(--mm-bg-primary);
   color: var(--mm-text-primary);
   font-family: var(--mm-font-body);
+  caret-color: var(--mm-red-alt);
   overflow-x: clip;
   width: 100%;
   min-width: 320px;
   min-height: 100dvh;
   -webkit-font-smoothing: antialiased;
+}
+
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--mm-red-alt);
+  outline-offset: 2px;
 }
 
 @supports (min-height: 100dvh) {

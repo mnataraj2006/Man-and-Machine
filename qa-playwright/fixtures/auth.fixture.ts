@@ -65,9 +65,10 @@ const authCache = new Map<keyof typeof TEST_USERS, { token: string; user: unknow
 
 async function getRoleSession(
   request: APIRequestContext,
-  role: keyof typeof TEST_USERS
+  role: keyof typeof TEST_USERS,
+  forceFresh = false
 ): Promise<{ token: string; user: unknown }> {
-  const cached = authCache.get(role);
+  const cached = !forceFresh ? authCache.get(role) : null;
   if (cached) return cached;
 
   const creds = TEST_USERS[role];
@@ -78,19 +79,27 @@ async function getRoleSession(
   const data = await res.json();
   expect(data.token).toBeTruthy();
   const session = { token: data.token as string, user: data.user };
-  authCache.set(role, session);
+  if (!forceFresh) {
+    authCache.set(role, session);
+  }
   return session;
+}
+
+export function invalidateRoleSession(role?: keyof typeof TEST_USERS): void {
+  if (role) authCache.delete(role);
+  else authCache.clear();
 }
 
 export async function loginViaApiAndHydrate(
   page: Page,
   request: APIRequestContext,
-  role: keyof typeof TEST_USERS
+  role: keyof typeof TEST_USERS,
+  forceFresh = false
 ): Promise<string> {
-  const session = await getRoleSession(request, role);
+  const session = await getRoleSession(request, role, forceFresh);
 
   // Hydrate localStorage matching frontend/src/services/auth.js (mm_auth_token / mm_auth_user)
-  await page.goto('/login', { waitUntil: 'domcontentloaded' });
+  await page.goto('/login', { waitUntil: 'load' });
   await page.evaluate(
     ({ token, user }) => {
       localStorage.setItem('mm_auth_token', token);

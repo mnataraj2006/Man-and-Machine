@@ -1,0 +1,59 @@
+{
+  "phase": 11,
+  "scope": "Phase 10 failure remediation + end-to-end functional preservation",
+  "phase10BaselineFailuresFixed": [
+    {
+      "issue": "test-phase-5-biometric-e2e.js blocked by pre-Phase-6 fixture lacking SaasSubscription",
+      "rootCause": "Biometric routes require BIOMETRIC_INTEGRATION feature entitlement while test fixture omitted SaasPlan/SaasSubscription; cross-tenant rotate returned 403/404.",
+      "fix": "Seeded SaasPlan (PRO_BIO_TEST) + SaasSubscription for test tenants and added Check 21 verifying 403 SUBSCRIPTION_SUSPENDED without entitlement.",
+      "status": "FIXED_AND_VERIFIED"
+    },
+    {
+      "issue": "Flaky walk-in client MM000001 E11000 collision & missing branch default",
+      "rootCause": "ClientProfile.js pre-save hook called ClientSequence.getNextClientId(session) without tenantId; Clients.jsx modal could open before branches hydrated.",
+      "fix": "Scoped sequence key in ClientProfile.js with { session, tenantId: this.tenantId || null } and backfilled branch/plan defaults in Clients.jsx.",
+      "status": "FIXED_AND_VERIFIED"
+    },
+    {
+      "issue": "Logout token revocation race & Playwright 429 login rate limit",
+      "rootCause": "authService.logout() dispatched mm-auth-changed synchronously before await fetch(/api/auth/logout); authCache defaulted forceFresh=true causing 35+ logins in 2.7m.",
+      "fix": "Ordered authService.logout() backend revocation ahead of mm-auth-changed dispatch; restored authCache reuse (forceFresh=false default) with explicit invalidation on logout tests.",
+      "status": "FIXED_AND_VERIFIED"
+    },
+    {
+      "issue": "PlatformDevicesView DOM detach during search filtering",
+      "rootCause": "DevicesSkeleton mounted on loading && items.length === 0 whenever search returned zero rows during incremental re-fetch.",
+      "fix": "Restricted DevicesSkeleton strictly to loading && !devicesData && !error so Reset search stays mounted cleanly.",
+      "status": "FIXED_AND_VERIFIED"
+    },
+    {
+      "issue": "Reports & Value Configuration legacy ADMIN-only RBAC checks",
+      "rootCause": "reportRoutes.js, reportService.js, settingsRoutes.js, and dashboardConfigService.js checked only ADMIN role.",
+      "fix": "Aligned with Phase 4 tenant roles + requireTenantPermission (reports.view_financial, settings.manage, etc.) and resolveAuthorizedBranchFilter.",
+      "status": "FIXED_AND_VERIFIED"
+    },
+    {
+      "issue": "EMPLOYEE portal isolation inside ClientLayout / Client DashboardHome",
+      "rootCause": "Employee users share /client shell route and previously saw client membership purchase links triggering client API errors.",
+      "fix": "Added dedicated Staff Portal workspace view and filtered navigation links for EMPLOYEE role.",
+      "status": "FIXED_AND_VERIFIED"
+    }
+  ],
+  "playwrightFunctionalSuites": [
+    "qa-playwright/tests/admin/admin-navigation.spec.ts (2 passed)",
+    "qa-playwright/tests/admin/admin-workflows.spec.ts (4 passed)",
+    "qa-playwright/tests/api/api-and-security.spec.ts (4 passed)",
+    "qa-playwright/tests/auth/auth.spec.ts (4 passed)",
+    "qa-playwright/tests/auth/connectivity-regression.spec.ts (5 passed)",
+    "qa-playwright/tests/auth/landing-and-registration.spec.ts (1 passed)",
+    "qa-playwright/tests/biometric/biometric-integration.spec.ts (3 passed)",
+    "qa-playwright/tests/client/client-portal.spec.ts (2 passed)",
+    "qa-playwright/tests/employee/employee-management.spec.ts (3 passed)",
+    "qa-playwright/tests/responsive/responsive-and-visual.spec.ts (3 passed chromium + 3 passed mobile-chrome + 3 passed tablet)",
+    "qa-playwright/tests/trainer/trainer-portal.spec.ts (2 passed)"
+  ],
+  "cleanPasses": 33,
+  "flakyPasses": 0,
+  "failures": 0,
+  "retriesUsed": 0
+}

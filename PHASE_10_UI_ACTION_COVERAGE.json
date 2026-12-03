@@ -1,0 +1,900 @@
+{
+  "generatedAt": "2026-12-03T18:09:09.325Z",
+  "baseCommit": "085f9b70e457563f92605e3eb6c350d66b77640b",
+  "totalPageModulesScanned": 71,
+  "totalNamedActionHandlers": 202,
+  "frontendServiceModules": [
+    "adminService.js",
+    "api.js",
+    "attendanceNotificationService.js",
+    "auth.js",
+    "biometricService.js",
+    "branchService.js",
+    "clientService.js",
+    "employeeService.js",
+    "financeService.js",
+    "platformService.js",
+    "reportService.js",
+    "saasBillingService.js",
+    "settingsService.js",
+    "smsService.js",
+    "trainerService.js",
+    "websiteService.js",
+    "whatsappService.js"
+  ],
+  "pages": [
+    {
+      "page": "Account.jsx",
+      "handlerCount": 2,
+      "sampleHandlers": [
+        "handleLogout",
+        "handleBackToHome"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "authService"
+      ]
+    },
+    {
+      "page": "ActivateAccount.jsx",
+      "handlerCount": 1,
+      "sampleHandlers": [
+        "handleSubmit"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "authService"
+      ]
+    },
+    {
+      "page": "AdminDashboard.jsx",
+      "handlerCount": 1,
+      "sampleHandlers": [
+        "handleLogout"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "authService"
+      ]
+    },
+    {
+      "page": "Admin/Attendance.jsx",
+      "handlerCount": 5,
+      "sampleHandlers": [
+        "onLiveAttendance",
+        "handleRecordSubmit",
+        "handleCorrectSubmit",
+        "handleExportCSV",
+        "handleDeleteRecord"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "adminService",
+        "employeeService"
+      ]
+    },
+    {
+      "page": "Admin/BiometricDevices.jsx",
+      "handlerCount": 16,
+      "sampleHandlers": [
+        "handleOpenEnrollmentDetail",
+        "handleSaveDevice",
+        "handleTestConnection",
+        "handleSyncDevice",
+        "handleReconcileAccessSync",
+        "handleToggleAccessControlSync",
+        "handleMapUser",
+        "handleManualEnroll"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "biometricService",
+        "adminService"
+      ]
+    },
+    {
+      "page": "Admin/Branches.jsx",
+      "handlerCount": 5,
+      "sampleHandlers": [
+        "handleOpenAdd",
+        "handleOpenEdit",
+        "handleSaveBranch",
+        "handleToggleStatus",
+        "handleDeleteBranch"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "adminService"
+      ]
+    },
+    {
+      "page": "Admin/Clients.jsx",
+      "handlerCount": 27,
+      "sampleHandlers": [
+        "handleKeyDown",
+        "handleSearchSubmit",
+        "handleClearSearch",
+        "handleResetFilters",
+        "handleToggleBiometricLogs",
+        "handleStartBiometricSetup",
+        "handleRetryBiometricSync",
+        "handleRefreshBiometricModal"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "adminService",
+        "biometricService"
+      ]
+    },
+    {
+      "page": "Admin/DashboardHome.jsx",
+      "handlerCount": 5,
+      "sampleHandlers": [
+        "handleQuickClientSubmit",
+        "handleQuickTrainerSubmit",
+        "handleQuickMembershipSubmit",
+        "handleQuickPaymentSubmit",
+        "onLiveAttendance"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "adminService",
+        "whatsappService"
+      ]
+    },
+    {
+      "page": "Admin/EmployeeProfile.jsx",
+      "handlerCount": 0,
+      "sampleHandlers": [],
+      "apiCalls": [],
+      "serviceCalls": [
+        "employeeService",
+        "biometricService"
+      ]
+    },
+    {
+      "page": "Admin/Employees.jsx",
+      "handlerCount": 1,
+      "sampleHandlers": [
+        "handleViewEmployee"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "employeeService",
+        "biometricService"
+      ]
+    },
+    {
+      "page": "Admin/Finance/AllInvoices.jsx",
+      "handlerCount": 1,
+      "sampleHandlers": [
+        "handleCancelInvoice"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "financeService",
+        "adminService"
+      ]
+    },
+    {
+      "page": "Admin/Finance/CashApprovals.jsx",
+      "handlerCount": 2,
+      "sampleHandlers": [
+        "handleApprove",
+        "handleRejectSubmit"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "financeService"
+      ]
+    },
+    {
+      "page": "Admin/Finance/DailyCollections.jsx",
+      "handlerCount": 0,
+      "sampleHandlers": [],
+      "apiCalls": [],
+      "serviceCalls": [
+        "financeService"
+      ]
+    },
+    {
+      "page": "Admin/Finance/Expenses.jsx",
+      "handlerCount": 2,
+      "sampleHandlers": [
+        "handleSaveExpense",
+        "handleCancelExpense"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "financeService"
+      ]
+    },
+    {
+      "page": "Admin/Finance/FinanceConfigPage.jsx",
+      "handlerCount": 1,
+      "sampleHandlers": [
+        "handleSaveConfig"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "financeService"
+      ]
+    },
+    {
+      "page": "Admin/Finance/FinanceSummary.jsx",
+      "handlerCount": 1,
+      "sampleHandlers": [
+        "handleSendReminder"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "financeService"
+      ]
+    },
+    {
+      "page": "Admin/Finance/MonthlyCollections.jsx",
+      "handlerCount": 0,
+      "sampleHandlers": [],
+      "apiCalls": [],
+      "serviceCalls": [
+        "financeService"
+      ]
+    },
+    {
+      "page": "Admin/Finance/TodayInvoices.jsx",
+      "handlerCount": 0,
+      "sampleHandlers": [],
+      "apiCalls": [],
+      "serviceCalls": [
+        "financeService"
+      ]
+    },
+    {
+      "page": "Admin/MembershipPlans.jsx",
+      "handlerCount": 9,
+      "sampleHandlers": [
+        "handleKeyDown",
+        "handleSearchSubmit",
+        "handleClearSearch",
+        "handleResetFilters",
+        "handleOpenCreate",
+        "handleOpenEdit",
+        "handleOpenView",
+        "handleSubmitPlan"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "adminService"
+      ]
+    },
+    {
+      "page": "Admin/Memberships.jsx",
+      "handlerCount": 2,
+      "sampleHandlers": [
+        "handleAssignMembership",
+        "handleMembershipAction"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "adminService"
+      ]
+    },
+    {
+      "page": "Admin/Notifications.jsx",
+      "handlerCount": 1,
+      "sampleHandlers": [
+        "handleBroadcastSubmit"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "adminService"
+      ]
+    },
+    {
+      "page": "Admin/Onboarding.jsx",
+      "handlerCount": 0,
+      "sampleHandlers": [],
+      "apiCalls": [],
+      "serviceCalls": [
+        "authService"
+      ]
+    },
+    {
+      "page": "Admin/Payments.jsx",
+      "handlerCount": 4,
+      "sampleHandlers": [
+        "handleSearchSubmit",
+        "handleRecordSubmit",
+        "handleUpdateStatus",
+        "handleExportCSV"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "adminService"
+      ]
+    },
+    {
+      "page": "Admin/PlatformBillingAdmin.jsx",
+      "handlerCount": 6,
+      "sampleHandlers": [
+        "handleSavePlan",
+        "handleConfirmPlanStatus",
+        "handleConfirmDeletePlan",
+        "handleSuspend",
+        "handleReactivate",
+        "handleExtendTrial"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "saasBillingService",
+        "platformService"
+      ]
+    },
+    {
+      "page": "Admin/Reports.jsx",
+      "handlerCount": 1,
+      "sampleHandlers": [
+        "handleExport"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "reportService",
+        "adminService"
+      ]
+    },
+    {
+      "page": "Admin/Settings.jsx",
+      "handlerCount": 1,
+      "sampleHandlers": [
+        "handlePasswordChange"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "adminService"
+      ]
+    },
+    {
+      "page": "Admin/SmsSettings.jsx",
+      "handlerCount": 7,
+      "sampleHandlers": [
+        "handleSaveSettings",
+        "handleTestSmtpConnection",
+        "handleSendTestEmail",
+        "handleSendTestSms",
+        "handleSaveSmsTemplate",
+        "handlePreviewEmailTemplate",
+        "handleSaveEmailTemplate"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "smsService"
+      ]
+    },
+    {
+      "page": "Admin/SubscriptionBilling.jsx",
+      "handlerCount": 2,
+      "sampleHandlers": [
+        "handleCheckout",
+        "handleCancel"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "saasBillingService"
+      ]
+    },
+    {
+      "page": "Admin/SupportTickets.jsx",
+      "handlerCount": 2,
+      "sampleHandlers": [
+        "handleCreate",
+        "handleReply"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "authService"
+      ]
+    },
+    {
+      "page": "Admin/TenantConfiguration.jsx",
+      "handlerCount": 0,
+      "sampleHandlers": [],
+      "apiCalls": [],
+      "serviceCalls": [
+        "authService"
+      ]
+    },
+    {
+      "page": "Admin/Trainers.jsx",
+      "handlerCount": 12,
+      "sampleHandlers": [
+        "handleKeyDown",
+        "handleConfirmBookingPayment",
+        "handleSearchSubmit",
+        "handleClearSearch",
+        "handleBranchFilterChange",
+        "handlePageSizeChange",
+        "handleOpenAdd",
+        "handleAddSubmit"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "adminService"
+      ]
+    },
+    {
+      "page": "Admin/ValueConfiguration.jsx",
+      "handlerCount": 6,
+      "sampleHandlers": [
+        "handleToggleKpi",
+        "handleCategoryBulkToggle",
+        "handleReminderToggle",
+        "handleReminderNumberChange",
+        "handleSave",
+        "handleResetConfirm"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "adminService"
+      ]
+    },
+    {
+      "page": "Admin/Website/ContentManager.jsx",
+      "handlerCount": 1,
+      "sampleHandlers": [
+        "handleSave"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "websiteService"
+      ]
+    },
+    {
+      "page": "Admin/Website/GalleryManager.jsx",
+      "handlerCount": 5,
+      "sampleHandlers": [
+        "handleImagePick",
+        "handleSubmit",
+        "handleToggle",
+        "handleSaveOrder",
+        "handleConfirmDelete"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "websiteService"
+      ]
+    },
+    {
+      "page": "Admin/WhatsApp.jsx",
+      "handlerCount": 0,
+      "sampleHandlers": [],
+      "apiCalls": [],
+      "serviceCalls": [
+        "whatsappService"
+      ]
+    },
+    {
+      "page": "ClientDashboard.jsx",
+      "handlerCount": 2,
+      "sampleHandlers": [
+        "handleLogout",
+        "handleBackToHome"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "authService"
+      ]
+    },
+    {
+      "page": "Client/Attendance.jsx",
+      "handlerCount": 0,
+      "sampleHandlers": [],
+      "apiCalls": [],
+      "serviceCalls": [
+        "clientService"
+      ]
+    },
+    {
+      "page": "Client/BiometricAccess.jsx",
+      "handlerCount": 2,
+      "sampleHandlers": [
+        "handleSubmitRequest",
+        "handleWithdrawConsent"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "clientService"
+      ]
+    },
+    {
+      "page": "Client/DashboardHome.jsx",
+      "handlerCount": 1,
+      "sampleHandlers": [
+        "handleNav"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "clientService"
+      ]
+    },
+    {
+      "page": "Client/Membership.jsx",
+      "handlerCount": 6,
+      "sampleHandlers": [
+        "handleNav",
+        "handleSelectPlan",
+        "handleChoosePreference",
+        "handleSelectTrainer",
+        "handleDateChange",
+        "handleCompletePurchase"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "clientService",
+        "authService"
+      ]
+    },
+    {
+      "page": "Client/Notifications.jsx",
+      "handlerCount": 2,
+      "sampleHandlers": [
+        "handleMarkRead",
+        "handleMarkAllRead"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "clientService"
+      ]
+    },
+    {
+      "page": "Client/Payments.jsx",
+      "handlerCount": 0,
+      "sampleHandlers": [],
+      "apiCalls": [],
+      "serviceCalls": [
+        "clientService"
+      ]
+    },
+    {
+      "page": "Client/Profile.jsx",
+      "handlerCount": 2,
+      "sampleHandlers": [
+        "handleChange",
+        "handleSubmit"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "clientService",
+        "authService"
+      ]
+    },
+    {
+      "page": "Client/Progress.jsx",
+      "handlerCount": 2,
+      "sampleHandlers": [
+        "handleAddWeight",
+        "handleAddStrength"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "clientService"
+      ]
+    },
+    {
+      "page": "Client/Settings.jsx",
+      "handlerCount": 2,
+      "sampleHandlers": [
+        "handlePasswordChange",
+        "handleLogout"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "clientService",
+        "authService"
+      ]
+    },
+    {
+      "page": "Client/Trainer.jsx",
+      "handlerCount": 3,
+      "sampleHandlers": [
+        "handleNav",
+        "handleDateSelect",
+        "handleSubmitBooking"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "clientService",
+        "authService"
+      ]
+    },
+    {
+      "page": "Client/WorkoutDetail.jsx",
+      "handlerCount": 4,
+      "sampleHandlers": [
+        "handleNav",
+        "handleSetToggle",
+        "handleWeightChange",
+        "handleSubmitSession"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "clientService",
+        "authService"
+      ]
+    },
+    {
+      "page": "Client/Workouts.jsx",
+      "handlerCount": 1,
+      "sampleHandlers": [
+        "handleNav"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "clientService",
+        "authService"
+      ]
+    },
+    {
+      "page": "ForgotPassword.jsx",
+      "handlerCount": 1,
+      "sampleHandlers": [
+        "handleSubmit"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "authService"
+      ]
+    },
+    {
+      "page": "LandingPage.jsx",
+      "handlerCount": 0,
+      "sampleHandlers": [],
+      "apiCalls": [],
+      "serviceCalls": [
+        "saasBillingService"
+      ]
+    },
+    {
+      "page": "LegalPage.jsx",
+      "handlerCount": 0,
+      "sampleHandlers": [],
+      "apiCalls": [],
+      "serviceCalls": []
+    },
+    {
+      "page": "Login.jsx",
+      "handlerCount": 3,
+      "sampleHandlers": [
+        "handleSubmit",
+        "handleForgotPassword",
+        "handleBackToWebsite"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "authService"
+      ]
+    },
+    {
+      "page": "Platform/PlatformControlCenter.jsx",
+      "handlerCount": 14,
+      "sampleHandlers": [
+        "handleSelectSection",
+        "handleToggleTenantStatus",
+        "handleSaveAnnouncement",
+        "handleUpdateAnnouncement",
+        "handlePublishAnnouncement",
+        "handleCancelAnnouncement",
+        "handleDuplicateAnnouncement",
+        "handleArchiveAnnouncement"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "platformService"
+      ]
+    },
+    {
+      "page": "Platform/PlatformLogin.jsx",
+      "handlerCount": 1,
+      "sampleHandlers": [
+        "handleSubmit"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "platformService"
+      ]
+    },
+    {
+      "page": "Register.jsx",
+      "handlerCount": 0,
+      "sampleHandlers": [],
+      "apiCalls": [],
+      "serviceCalls": []
+    },
+    {
+      "page": "RegisterGym.jsx",
+      "handlerCount": 6,
+      "sampleHandlers": [
+        "handleNext",
+        "handlePaymentSuccess",
+        "handleInitiatePayment",
+        "handleSandboxComplete",
+        "handleSandboxCancel",
+        "handleContinueToGym"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "saasBillingService",
+        "authService"
+      ]
+    },
+    {
+      "page": "ResetPassword.jsx",
+      "handlerCount": 1,
+      "sampleHandlers": [
+        "handleSubmit"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "authService"
+      ]
+    },
+    {
+      "page": "Signup.jsx",
+      "handlerCount": 4,
+      "sampleHandlers": [
+        "handleChange",
+        "handleSubmit",
+        "handleBackToWebsite",
+        "handleGoToLogin"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "branchService",
+        "authService"
+      ]
+    },
+    {
+      "page": "TrainerDashboard.jsx",
+      "handlerCount": 1,
+      "sampleHandlers": [
+        "handleLogout"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "authService"
+      ]
+    },
+    {
+      "page": "Trainer/Attendance.jsx",
+      "handlerCount": 0,
+      "sampleHandlers": [],
+      "apiCalls": [],
+      "serviceCalls": [
+        "trainerService"
+      ]
+    },
+    {
+      "page": "Trainer/ClientDetail.jsx",
+      "handlerCount": 2,
+      "sampleHandlers": [
+        "handleAddAssessment",
+        "handleAddNote"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "trainerService"
+      ]
+    },
+    {
+      "page": "Trainer/Clients.jsx",
+      "handlerCount": 0,
+      "sampleHandlers": [],
+      "apiCalls": [],
+      "serviceCalls": [
+        "trainerService"
+      ]
+    },
+    {
+      "page": "Trainer/DashboardHome.jsx",
+      "handlerCount": 0,
+      "sampleHandlers": [],
+      "apiCalls": [],
+      "serviceCalls": [
+        "trainerService"
+      ]
+    },
+    {
+      "page": "Trainer/Notifications.jsx",
+      "handlerCount": 3,
+      "sampleHandlers": [
+        "handleMarkRead",
+        "handleMarkAllRead",
+        "handleSendMessage"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "trainerService"
+      ]
+    },
+    {
+      "page": "Trainer/Profile.jsx",
+      "handlerCount": 1,
+      "sampleHandlers": [
+        "handleSubmit"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "trainerService"
+      ]
+    },
+    {
+      "page": "Trainer/Progress.jsx",
+      "handlerCount": 1,
+      "sampleHandlers": [
+        "handleAssessmentSubmit"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "trainerService"
+      ]
+    },
+    {
+      "page": "Trainer/Schedule.jsx",
+      "handlerCount": 2,
+      "sampleHandlers": [
+        "handleScheduleSubmit",
+        "handleUpdateStatus"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "trainerService"
+      ]
+    },
+    {
+      "page": "Trainer/Sessions.jsx",
+      "handlerCount": 1,
+      "sampleHandlers": [
+        "handleCompleteSession"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "trainerService"
+      ]
+    },
+    {
+      "page": "Trainer/Settings.jsx",
+      "handlerCount": 2,
+      "sampleHandlers": [
+        "handlePasswordChange",
+        "handleSignOut"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "trainerService",
+        "authService"
+      ]
+    },
+    {
+      "page": "Trainer/WorkoutCreate.jsx",
+      "handlerCount": 1,
+      "sampleHandlers": [
+        "handleSubmit"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "trainerService"
+      ]
+    },
+    {
+      "page": "Trainer/Workouts.jsx",
+      "handlerCount": 2,
+      "sampleHandlers": [
+        "handlePublish",
+        "handleDuplicate"
+      ],
+      "apiCalls": [],
+      "serviceCalls": [
+        "trainerService"
+      ]
+    }
+  ]
+}

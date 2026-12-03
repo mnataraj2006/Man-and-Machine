@@ -44,33 +44,33 @@ export default function EmployeeStatusModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-[#141414] border border-[#303030] rounded-2xl shadow-2xl overflow-hidden">
-        <div className="px-5 py-4 bg-[#181818] border-b border-[#303030] flex items-center justify-between">
+      <div className="w-full max-w-md bg-[#141414] border border-[#2A2A32] rounded-2xl shadow-2xl overflow-hidden">
+        <div className="px-5 py-4 bg-[#16161A] border-b border-[#2A2A32] flex items-center justify-between">
           <div className="flex items-center gap-2">
             {isDeactivate ? (
               <ShieldAlert className="w-5 h-5 text-amber-400" />
             ) : (
               <CheckCircle2 className="w-5 h-5 text-emerald-400" />
             )}
-            <h3 className="font-display text-base font-bold uppercase text-[#F5F5F5]">
+            <h3 className="font-display text-base font-bold uppercase text-[#F5F5F7]">
               {isDeactivate ? 'Deactivate Employee' : 'Reactivate Employee'}
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-[#858585] hover:text-white hover:bg-[#252525] cursor-pointer"
+            className="p-1.5 rounded-lg text-[#9CA0A8] hover:text-white hover:bg-[#1E1E24] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <form onSubmit={handleConfirm} className="p-5 space-y-4">
-          <div className="p-3.5 rounded-xl bg-[#181818] border border-[#2A2A2A] text-xs space-y-1">
-            <div className="font-bold text-[#F5F5F5]">
-              {employee.fullName} <span className="font-mono text-[#EB3E2E]">({employee.employeeId})</span>
+          <div className="p-3.5 rounded-xl bg-[#16161A] border border-[#2A2A2A] text-xs space-y-1">
+            <div className="font-bold text-[#F5F5F7]">
+              {employee.fullName} <span className="font-mono text-[#F24B3D]">({employee.employeeId})</span>
             </div>
-            <div className="text-[#858585]">
+            <div className="text-[#9CA0A8]">
               {employee.designation} • {employee.department}
             </div>
           </div>
@@ -96,7 +96,7 @@ export default function EmployeeStatusModal({
 
           {isDeactivate && (
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#B8B8B8] mb-1">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
                 Exit Date
               </label>
               <input
@@ -109,7 +109,7 @@ export default function EmployeeStatusModal({
           )}
 
           <div>
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-[#B8B8B8] mb-1">
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
               Reason (Optional)
             </label>
             <textarea
@@ -126,7 +126,7 @@ export default function EmployeeStatusModal({
               type="button"
               onClick={onClose}
               disabled={busy}
-              className="px-4 py-2 rounded-xl bg-[#202020] hover:bg-[#2A2A2A] border border-[#303030] text-xs font-bold uppercase text-[#B8B8B8] cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A2A] border border-[#2A2A32] text-xs font-bold uppercase text-[#9CA0A8] cursor-pointer"
             >
               Cancel
             </button>

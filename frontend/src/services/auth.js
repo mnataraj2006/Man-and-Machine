@@ -18,20 +18,28 @@ export const authService = {
    * @param {Object} credentials - { email, password }
    * @returns {Promise<Object>} API response { success, token, user }
    */
-  login: async ({ email, password, tenantSlug = '' }) => {
+  login: async ({ email, password, tenantSlug = '', mfaCode = '', recoveryCode = '' }) => {
     try {
       const response = await fetch(`${BASE_URL}/auth/login`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ email, password, ...(tenantSlug ? { tenantSlug } : {}) }),
+        body: JSON.stringify({
+          email,
+          password,
+          ...(tenantSlug ? { tenantSlug } : {}),
+          ...(mfaCode ? { mfaCode } : {}),
+          ...(recoveryCode ? { recoveryCode } : {}),
+        }),
       });
 
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        throw new Error(data.message || 'Invalid email or password.');
+        const err = new Error(data.message || 'Invalid email or password.');
+        if (data.code) err.code = data.code;
+        throw err;
       }
 
       if (data.token && data.user) {
@@ -277,8 +285,8 @@ export const authService = {
       case 'ACCOUNTANT':
         return '/admin/dashboard';
       case 'TRAINER':
-      case 'EMPLOYEE':
         return '/trainer/dashboard';
+      case 'EMPLOYEE':
       case 'CLIENT':
       default:
         return '/client/dashboard';
@@ -312,14 +320,16 @@ export const authService = {
       sessionStorage.removeItem('mm_selected_branch_id');
       localStorage.removeItem('mm_user_themes');
     } catch {}
-    window.dispatchEvent(new CustomEvent('mm-auth-changed', { detail: { user: null } }));
     try {
-      await fetch(`${BASE_URL}/auth/logout`, {
-        method: 'POST',
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        keepalive: true,
-      }).catch(() => {});
+      if (token) {
+        await fetch(`${BASE_URL}/auth/logout`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+          keepalive: true,
+        }).catch(() => {});
+      }
     } catch {}
+    window.dispatchEvent(new CustomEvent('mm-auth-changed', { detail: { user: null } }));
   },
 };
 

@@ -255,11 +255,11 @@ export default function BiometricOnboardingWizard({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-      <div className="w-full max-w-3xl rounded-2xl border border-[#2B2B2B] bg-[#141414] text-[#F5F5F5] shadow-2xl overflow-hidden">
+      <div className="w-full max-w-3xl rounded-2xl border border-[#2B2B2B] bg-[#141414] text-[#F5F5F7] shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#262626] px-6 py-4">
+        <div className="flex items-center justify-between border-b border-[#2A2A32] px-6 py-4">
           <div className="flex items-center gap-3">
-            <div className="rounded-lg bg-[#EB3E2E]/15 p-2 text-[#EB3E2E]">
+            <div className="rounded-lg bg-[#D62E1F]/15 p-2 text-[#F24B3D]">
               <Cpu className="h-5 w-5" />
             </div>
             <div>
@@ -281,7 +281,7 @@ export default function BiometricOnboardingWizard({
         </div>
 
         {/* Progress Bar */}
-        <div className="grid grid-cols-8 gap-1 bg-[#0F0F0F] px-6 py-2.5 border-b border-[#262626]">
+        <div className="grid grid-cols-8 gap-1 bg-[#09090B] px-6 py-2.5 border-b border-[#2A2A32]">
           {WIZARD_STEPS.map((label, idx) => {
             const num = idx + 1;
             const active = num === step;
@@ -290,10 +290,10 @@ export default function BiometricOnboardingWizard({
               <div key={label} className="flex flex-col items-center gap-1">
                 <div
                   className={`h-1.5 w-full rounded-full ${
-                    done ? 'bg-emerald-500' : active ? 'bg-[#EB3E2E]' : 'bg-[#2B2B2B]'
+                    done ? 'bg-emerald-500' : active ? 'bg-[#D62E1F]' : 'bg-[#2B2B2B]'
                   }`}
                 />
-                <span className={`text-[10px] truncate max-w-full ${active ? 'text-white font-semibold' : 'text-[#777]'}`}>
+                <span className={`text-[11px] truncate max-w-full ${active ? 'text-white font-semibold' : 'text-[#777]'}`}>
                   {label}
                 </span>
               </div>
@@ -305,13 +305,13 @@ export default function BiometricOnboardingWizard({
         <div className="p-6 max-h-[60vh] overflow-y-auto space-y-4">
           {step === 1 && (
             <div className="space-y-3">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#B8B8B8]">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[#9CA0A8]">
                 Select Gym Branch
               </label>
               <select
                 value={form.branchId}
                 onChange={(e) => setForm((f) => ({ ...f, branchId: e.target.value }))}
-                className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-4 py-2.5 text-sm text-white"
+                className="w-full rounded-xl border border-[#2A2A32] bg-[#1C1C1C] px-4 py-2.5 text-sm text-white"
               >
                 {branches.map((b) => (
                   <option key={b._id} value={b._id}>
@@ -330,7 +330,7 @@ export default function BiometricOnboardingWizard({
                   value={form.deviceName}
                   onChange={(e) => setForm((f) => ({ ...f, deviceName: e.target.value }))}
                   placeholder="e.g. Main Reception Face Terminal"
-                  className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-3.5 py-2 text-sm text-white"
+                  className="w-full rounded-xl border border-[#2A2A32] bg-[#1C1C1C] px-3.5 py-2 text-sm text-white"
                 />
               </div>
               <div>
@@ -339,7 +339,7 @@ export default function BiometricOnboardingWizard({
                   value={form.serialNumber}
                   onChange={(e) => setForm((f) => ({ ...f, serialNumber: e.target.value.toUpperCase() }))}
                   placeholder="e.g. TDDB250600919"
-                  className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-3.5 py-2 text-sm font-mono text-white"
+                  className="w-full rounded-xl border border-[#2A2A32] bg-[#1C1C1C] px-3.5 py-2 text-sm font-mono text-white"
                 />
               </div>
               <div>
@@ -351,7 +351,7 @@ export default function BiometricOnboardingWizard({
                     const firstModel = supportedModels.find((m) => m.manufacturer === mfg)?.model || '';
                     setForm((f) => ({ ...f, manufacturer: mfg, model: firstModel }));
                   }}
-                  className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-3.5 py-2 text-sm text-white"
+                  className="w-full rounded-xl border border-[#2A2A32] bg-[#1C1C1C] px-3.5 py-2 text-sm text-white"
                 >
                   {(manufacturers.length ? manufacturers : ['eSSL', 'ZKTeco']).map((mfg) => (
                     <option key={mfg} value={mfg}>
@@ -365,7 +365,7 @@ export default function BiometricOnboardingWizard({
                 <select
                   value={form.model}
                   onChange={(e) => setForm((f) => ({ ...f, model: e.target.value }))}
-                  className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-3.5 py-2 text-sm text-white"
+                  className="w-full rounded-xl border border-[#2A2A32] bg-[#1C1C1C] px-3.5 py-2 text-sm text-white"
                 >
                   {(modelsForManufacturer.length ? modelsForManufacturer : [{ model: form.model, displayName: form.model }]).map((m) => (
                     <option key={m.model} value={m.model}>
@@ -379,7 +379,7 @@ export default function BiometricOnboardingWizard({
                 <select
                   value={form.devicePurpose}
                   onChange={(e) => setForm((f) => ({ ...f, devicePurpose: e.target.value }))}
-                  className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-3.5 py-2 text-sm text-white"
+                  className="w-full rounded-xl border border-[#2A2A32] bg-[#1C1C1C] px-3.5 py-2 text-sm text-white"
                 >
                   <option value="CHECK_IN">Check-In</option>
                   <option value="CHECK_OUT">Check-Out</option>
@@ -390,7 +390,7 @@ export default function BiometricOnboardingWizard({
                 <input
                   value={form.deviceTimezone}
                   onChange={(e) => setForm((f) => ({ ...f, deviceTimezone: e.target.value }))}
-                  className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-3.5 py-2 text-sm text-white"
+                  className="w-full rounded-xl border border-[#2A2A32] bg-[#1C1C1C] px-3.5 py-2 text-sm text-white"
                 />
               </div>
             </div>
@@ -398,7 +398,7 @@ export default function BiometricOnboardingWizard({
 
           {step === 3 && (
             <div className="space-y-3">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#B8B8B8]">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[#9CA0A8]">
                 Select Communication Method
               </label>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -425,7 +425,7 @@ export default function BiometricOnboardingWizard({
                     onClick={() => setForm((f) => ({ ...f, connectionType: opt.id }))}
                     className={`rounded-xl border p-4 text-left transition ${
                       form.connectionType === opt.id
-                        ? 'border-[#EB3E2E] bg-[#EB3E2E]/10'
+                        ? 'border-[#F24B3D] bg-[#D62E1F]/10'
                         : 'border-[#2D2D2D] bg-[#1A1A1A] hover:border-[#444]'
                     }`}
                   >
@@ -441,7 +441,7 @@ export default function BiometricOnboardingWizard({
                     value={form.admsServerAddress}
                     onChange={(e) => setForm((f) => ({ ...f, admsServerAddress: e.target.value }))}
                     placeholder="e.g. 192.168.1.50"
-                    className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-3.5 py-2 text-sm font-mono text-white"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#1C1C1C] px-3.5 py-2 text-sm font-mono text-white"
                   />
                 </div>
                 <div>
@@ -450,7 +450,7 @@ export default function BiometricOnboardingWizard({
                     type="number"
                     value={form.admsServerPort}
                     onChange={(e) => setForm((f) => ({ ...f, admsServerPort: Number(e.target.value) || 8081 }))}
-                    className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-3.5 py-2 text-sm font-mono text-white"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#1C1C1C] px-3.5 py-2 text-sm font-mono text-white"
                   />
                 </div>
               </div>
@@ -467,11 +467,11 @@ export default function BiometricOnboardingWizard({
                 <div className="space-y-3">
                   <div className="rounded-xl border border-[#2C2C2C] bg-[#1A1A1A] p-3 text-xs text-[#D0D0D0]">
                     <span className="font-bold text-white">{guide.displayName}</span> — Method:{' '}
-                    <span className="font-mono text-[#EB3E2E]">{guide.communicationMethod}</span>
+                    <span className="font-mono text-[#F24B3D]">{guide.communicationMethod}</span>
                   </div>
                   {guide.steps.map((s) => (
-                    <div key={s.step} className="rounded-xl border border-[#262626] bg-[#181818] p-3.5">
-                      <div className="text-xs font-bold uppercase text-[#EB3E2E]">
+                    <div key={s.step} className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-3.5">
+                      <div className="text-xs font-bold uppercase text-[#F24B3D]">
                         Step {s.step}: {s.title}
                       </div>
                       <p className="mt-1 text-xs text-[#CFCFCF] leading-relaxed">{s.instruction}</p>
@@ -487,9 +487,9 @@ export default function BiometricOnboardingWizard({
           )}
 
           {step === 5 && (
-            <div className="rounded-xl border border-[#2A2A2A] bg-[#181818] p-5 space-y-4">
+            <div className="rounded-xl border border-[#2A2A2A] bg-[#16161A] p-5 space-y-4">
               <div className="flex items-center gap-3">
-                <Wifi className="h-5 w-5 text-[#EB3E2E]" />
+                <Wifi className="h-5 w-5 text-[#F24B3D]" />
                 <div>
                   <h4 className="text-sm font-bold">Verify ADMS Communication</h4>
                   <p className="text-xs text-[#9A9A9A]">
@@ -501,7 +501,7 @@ export default function BiometricOnboardingWizard({
                 type="button"
                 disabled={testing}
                 onClick={handleVerifyCommunication}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#EB3E2E] px-4 py-2 text-xs font-bold uppercase text-white hover:bg-[#d63425] disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#D62E1F] px-4 py-2 text-xs font-bold uppercase text-white hover:bg-[#d63425] disabled:opacity-50"
               >
                 {testing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
                 Verify Communication
@@ -510,7 +510,7 @@ export default function BiometricOnboardingWizard({
           )}
 
           {step === 6 && (
-            <div className="rounded-xl border border-[#2A2A2A] bg-[#181818] p-5 space-y-4">
+            <div className="rounded-xl border border-[#2A2A2A] bg-[#16161A] p-5 space-y-4">
               <h4 className="text-sm font-bold">Synchronize Users &amp; Mappings</h4>
               <p className="text-xs text-[#9A9A9A]">
                 Run initial device user sync to reconcile active mappings and prepare member PINs.
@@ -519,7 +519,7 @@ export default function BiometricOnboardingWizard({
                 type="button"
                 disabled={syncing || !createdDevice}
                 onClick={handleSyncUsers}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#EB3E2E] px-4 py-2 text-xs font-bold uppercase text-white hover:bg-[#d63425] disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#D62E1F] px-4 py-2 text-xs font-bold uppercase text-white hover:bg-[#d63425] disabled:opacity-50"
               >
                 {syncing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
                 Synchronize Users Now
@@ -528,13 +528,13 @@ export default function BiometricOnboardingWizard({
           )}
 
           {step === 7 && (
-            <div className="rounded-xl border border-[#2A2A2A] bg-[#181818] p-5 space-y-4">
+            <div className="rounded-xl border border-[#2A2A2A] bg-[#16161A] p-5 space-y-4">
               <h4 className="text-sm font-bold">Test Device Functionality &amp; Diagnostics</h4>
               <button
                 type="button"
                 disabled={testing || !createdDevice}
                 onClick={handleCheckHealth}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#3A3A3A] bg-[#222] px-4 py-2 text-xs font-bold uppercase text-white hover:border-[#EB3E2E]"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#3A3A3A] bg-[#222] px-4 py-2 text-xs font-bold uppercase text-white hover:border-[#F24B3D]"
               >
                 {testing ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
                 Run Diagnostics Check
@@ -542,7 +542,7 @@ export default function BiometricOnboardingWizard({
               {health && (
                 <div className="rounded-lg border border-[#2E2E2E] bg-[#121212] p-3 text-xs space-y-1.5">
                   <div>
-                    Operational Status: <span className="font-mono font-bold text-[#EB3E2E]">{health.operationalStatus}</span>
+                    Operational Status: <span className="font-mono font-bold text-[#F24B3D]">{health.operationalStatus}</span>
                   </div>
                   <div>Device Available: {health.deviceAvailable ? 'YES' : 'NO'}</div>
                   <div>Bridge Available: {health.bridgeAvailable ? 'YES' : 'NO'}</div>
@@ -570,12 +570,12 @@ export default function BiometricOnboardingWizard({
         </div>
 
         {/* Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#262626] bg-[#101010] px-6 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#2A2A32] bg-[#101010] px-6 py-4">
           <button
             type="button"
             disabled={saving}
             onClick={handleSaveDraftAndClose}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#343434] bg-[#1C1C1C] px-3.5 py-2 text-xs font-semibold text-[#D0D0D0] hover:border-[#EB3E2E]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#343434] bg-[#1C1C1C] px-3.5 py-2 text-xs font-semibold text-[#D0D0D0] hover:border-[#F24B3D]"
           >
             <Save className="h-3.5 w-3.5" /> Save Draft &amp; Resume Later
           </button>
@@ -595,7 +595,7 @@ export default function BiometricOnboardingWizard({
                 type="button"
                 disabled={saving}
                 onClick={handleNext}
-                className="inline-flex items-center gap-1 rounded-xl bg-[#EB3E2E] px-4 py-2 text-xs font-bold uppercase text-white hover:bg-[#d63425] disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-xl bg-[#D62E1F] px-4 py-2 text-xs font-bold uppercase text-white hover:bg-[#d63425] disabled:opacity-50"
               >
                 Next <ChevronRight className="h-4 w-4" />
               </button>

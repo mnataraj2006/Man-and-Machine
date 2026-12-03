@@ -1,0 +1,98 @@
+{
+  "generatedAt": "2026-12-03T18:09:09.325Z",
+  "baseCommit": "085f9b70e457563f92605e3eb6c350d66b77640b",
+  "backendE2E": [
+    {
+      "file": "backend/test-phase-1-security-remediation-e2e.js",
+      "status": "PASS",
+      "assertions": "6/6 scenarios",
+      "exitCode": 0
+    },
+    {
+      "file": "backend/test-phase-2-database-migration-e2e.js",
+      "status": "PASS",
+      "assertions": "5/5 scenarios",
+      "exitCode": 0
+    },
+    {
+      "file": "backend/test-phase-3-financial-integrity-e2e.js",
+      "status": "PASS",
+      "assertions": "4/4 scenarios",
+      "exitCode": 0
+    },
+    {
+      "file": "backend/test-phase-3-1-completion-e2e.js",
+      "status": "PASS",
+      "assertions": "4/4 scenarios",
+      "exitCode": 0
+    },
+    {
+      "file": "backend/test-phase-4-rbac-identity-e2e.js",
+      "status": "PASS",
+      "assertions": "4/4 scenarios",
+      "exitCode": 0
+    },
+    {
+      "file": "backend/test-phase-5-biometric-e2e.js",
+      "status": "FAIL_LEGACY_FIXTURE",
+      "assertions": "Blocked at 403 SUBSCRIPTION_SUSPENDED (pre-Phase-6 fixture omits SaasSubscription; superseded by Phase 8/9 biometric E2E suites)",
+      "exitCode": 1
+    },
+    {
+      "file": "backend/test-phase-6-saas-billing-e2e.js",
+      "status": "PASS",
+      "assertions": "28/28 scenarios",
+      "exitCode": 0
+    },
+    {
+      "file": "backend/test-phase-7-platform-control-e2e.js",
+      "status": "PASS",
+      "assertions": "20/20 scenarios",
+      "exitCode": 0
+    },
+    {
+      "file": "backend/test-phase-8-biometric-reliability-e2e.js",
+      "status": "PASS",
+      "assertions": "3/3 scenarios",
+      "exitCode": 0
+    },
+    {
+      "file": "backend/test-phase-8-production-readiness-e2e.js",
+      "status": "PASS",
+      "assertions": "7/7 scenarios",
+      "exitCode": 0
+    },
+    {
+      "file": "backend/test-phase-9-full-integration-e2e.js",
+      "status": "PASS",
+      "assertions": "6/6 scenarios (A-F)",
+      "exitCode": 0
+    },
+    {
+      "file": "backend/test-phase-9-performance-benchmark.js",
+      "status": "PASS",
+      "assertions": "Progressive concurrency 1..50 + stampede + heap check",
+      "exitCode": 0
+    },
+    {
+      "file": "backend/test-phase-10-commercial-acceptance-e2e.js",
+      "status": "PASS",
+      "assertions": "4/4 Phase 10 integration checks",
+      "exitCode": 0
+    }
+  ],
+  "admsBridgeUnitSuite": {
+    "command": "npm --prefix ManAndMachine-ADMS-Bridge test",
+    "status": "PASS",
+    "passed": 25,
+    "failed": 0,
+    "skipped": 0,
+    "exitCode": 0
+  },
+  "frontendProductionBuild": {
+    "command": "npm --prefix frontend run build",
+    "status": "PASS",
+    "buildTime": "9.89s",
+    "exitCode": 0
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "baselinePhase10": {
+    "commit": "085f9b70e457563f92605e3eb6c350d66b77640b",
+    "keyBundlesBytes": {
+      "PlatformControlCenter.js": 226342,
+      "index.js": 181010,
+      "Clients.js": 139681,
+      "BiometricDevices.js": 129335,
+      "index.css": 94215,
+      "AdminLayout.js": 81223
+    }
+  },
+  "phase11Current": {
+    "totalAssetFiles": 129,
+    "totalJsBytes": 1984409,
+    "totalCssBytes": 98167,
+    "totalDistBytes": 2082576,
+    "keyBundlesBytes": {
+      "PlatformControlCenter-CyO1zrye.js": 234642,
+      "index-D2WjOGqj.js": 321952,
+      "Clients-DxVTYT1-.js": 142642,
+      "BiometricDevices-CyoNJGLe.js": 128248,
+      "LandingPage-BbCmR2H3.js": 26998,
+      "index-_DzrZoYM.css": 98167
+    },
+    "indexGzip": "92.84 kB",
+    "cssGzip": "16.52 kB",
+    "buildDurationMs": 45223,
+    "notes": [
+      "AdminLayout, ClientLayout, and TrainerLayout moved from async chunks into index bundle deliberately so intra-portal navigation never triggers layout flashes.",
+      "Removed external Material Symbols font stylesheet from index.html; consolidated on lucide-react icons + Barlow / Oswald / JetBrains Mono."
+    ]
+  }
+}

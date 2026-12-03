@@ -104,7 +104,7 @@ export default function BridgeManagerPanel({ branches = [], devices = [], showTo
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-[#F5F5F5]">ADMS Bridge Registrations</h2>
+          <h2 className="text-lg font-bold text-[#F5F5F7]">ADMS Bridge Registrations</h2>
           <p className="text-xs text-[#9A9A9A]">
             Manage local Windows ADMS Bridge installations, rotate credentials, and assign devices per branch.
           </p>
@@ -113,14 +113,14 @@ export default function BridgeManagerPanel({ branches = [], devices = [], showTo
           <button
             type="button"
             onClick={loadBridges}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#303030] bg-[#181818] px-3.5 py-2 text-xs font-semibold text-[#D0D0D0] hover:border-[#EB3E2E]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#2A2A32] bg-[#16161A] px-3.5 py-2 text-xs font-semibold text-[#D0D0D0] hover:border-[#F24B3D]"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
           </button>
           <button
             type="button"
             onClick={() => setShowRegister((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#EB3E2E] px-4 py-2 text-xs font-bold uppercase text-white hover:bg-[#d63425]"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#D62E1F] px-4 py-2 text-xs font-bold uppercase text-white hover:bg-[#d63425]"
           >
             <Plus className="h-4 w-4" /> Register Bridge
           </button>
@@ -170,7 +170,7 @@ export default function BridgeManagerPanel({ branches = [], devices = [], showTo
               <select
                 value={form.branchId}
                 onChange={(e) => setForm((f) => ({ ...f, branchId: e.target.value, assignedDeviceIds: [] }))}
-                className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2 text-sm text-white"
+                className="w-full rounded-xl border border-[#2A2A32] bg-[#1C1C1C] px-3 py-2 text-sm text-white"
               >
                 {branches.map((b) => (
                   <option key={b._id} value={b._id}>
@@ -186,7 +186,7 @@ export default function BridgeManagerPanel({ branches = [], devices = [], showTo
                 value={form.bridgeName}
                 onChange={(e) => setForm((f) => ({ ...f, bridgeName: e.target.value }))}
                 placeholder="e.g. Reception PC Bridge"
-                className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2 text-sm text-white"
+                className="w-full rounded-xl border border-[#2A2A32] bg-[#1C1C1C] px-3 py-2 text-sm text-white"
               />
             </div>
             <div>
@@ -195,7 +195,7 @@ export default function BridgeManagerPanel({ branches = [], devices = [], showTo
                 type="number"
                 value={form.bridgePort}
                 onChange={(e) => setForm((f) => ({ ...f, bridgePort: Number(e.target.value) || 8081 }))}
-                className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2 text-sm font-mono text-white"
+                className="w-full rounded-xl border border-[#2A2A32] bg-[#1C1C1C] px-3 py-2 text-sm font-mono text-white"
               />
             </div>
           </div>
@@ -219,8 +219,8 @@ export default function BridgeManagerPanel({ branches = [], devices = [], showTo
                     }
                     className={`rounded-lg border px-3 py-1.5 text-xs ${
                       checked
-                        ? 'border-[#EB3E2E] bg-[#EB3E2E]/15 text-white'
-                        : 'border-[#303030] bg-[#1B1B1B] text-[#9A9A9A]'
+                        ? 'border-[#F24B3D] bg-[#D62E1F]/15 text-white'
+                        : 'border-[#2A2A32] bg-[#1B1B1B] text-[#9A9A9A]'
                     }`}
                   >
                     {d.deviceName} ({d.serialNumber})
@@ -237,13 +237,13 @@ export default function BridgeManagerPanel({ branches = [], devices = [], showTo
             <button
               type="button"
               onClick={() => setShowRegister(false)}
-              className="rounded-xl border border-[#303030] px-4 py-2 text-xs text-[#B8B8B8]"
+              className="rounded-xl border border-[#2A2A32] px-4 py-2 text-xs text-[#9CA0A8]"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-[#EB3E2E] px-4 py-2 text-xs font-bold uppercase text-white"
+              className="rounded-xl bg-[#D62E1F] px-4 py-2 text-xs font-bold uppercase text-white"
             >
               Create Bridge Credential
             </button>
@@ -260,14 +260,14 @@ export default function BridgeManagerPanel({ branches = [], devices = [], showTo
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="rounded-xl bg-[#1F1F1F] p-2.5 text-[#EB3E2E]">
+                <div className="rounded-xl bg-[#1E1E24] p-2.5 text-[#F24B3D]">
                   <Server className="h-5 w-5" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-bold text-white">{b.bridgeName}</span>
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${
                         b.connectionStatus === 'BRIDGE_CONNECTED'
                           ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
                           : b.connectionStatus === 'REVOKED'
@@ -288,7 +288,7 @@ export default function BridgeManagerPanel({ branches = [], devices = [], showTo
                 <button
                   type="button"
                   onClick={() => handleOpenBundle(b._id)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#343434] bg-[#1E1E1E] px-3 py-1.5 text-xs text-[#D0D0D0] hover:border-[#EB3E2E]"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#343434] bg-[#1E1E1E] px-3 py-1.5 text-xs text-[#D0D0D0] hover:border-[#F24B3D]"
                 >
                   <Download className="h-3.5 w-3.5" /> Setup Bundle
                 </button>
@@ -315,23 +315,23 @@ export default function BridgeManagerPanel({ branches = [], devices = [], showTo
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
               <div className="rounded-xl bg-[#1A1A1A] p-3">
-                <span className="text-[#888] block uppercase text-[10px]">Last Heartbeat</span>
+                <span className="text-[#888] block uppercase text-[11px]">Last Heartbeat</span>
                 <span className="font-mono text-[#E5E5E5]">
                   {b.lastHeartbeatAt ? new Date(b.lastHeartbeatAt).toLocaleString() : 'Never'}
                 </span>
               </div>
               <div className="rounded-xl bg-[#1A1A1A] p-3">
-                <span className="text-[#888] block uppercase text-[10px]">Assigned Devices</span>
+                <span className="text-[#888] block uppercase text-[11px]">Assigned Devices</span>
                 <span className="font-mono text-[#E5E5E5]">{(b.assignedDeviceIds || []).length}</span>
               </div>
               <div className="rounded-xl bg-[#1A1A1A] p-3">
-                <span className="text-[#888] block uppercase text-[10px]">Pending / Failed Queue</span>
+                <span className="text-[#888] block uppercase text-[11px]">Pending / Failed Queue</span>
                 <span className="font-mono text-[#E5E5E5]">
                   {b.queuePending || 0} / {b.queueFailed || 0}
                 </span>
               </div>
               <div className="rounded-xl bg-[#1A1A1A] p-3">
-                <span className="text-[#888] block uppercase text-[10px]">Port / Local IP</span>
+                <span className="text-[#888] block uppercase text-[11px]">Port / Local IP</span>
                 <span className="font-mono text-[#E5E5E5]">
                   {b.localIp || '0.0.0.0'}:{b.bridgePort || 8081}
                 </span>

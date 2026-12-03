@@ -200,20 +200,20 @@ export default function EmployeeFormModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-      <div className="w-full max-w-3xl bg-[#141414] border border-[#303030] rounded-2xl shadow-2xl overflow-hidden my-8">
-        <div className="px-6 py-4 bg-[#181818] border-b border-[#303030] flex items-center justify-between">
+      <div className="w-full max-w-3xl bg-[#141414] border border-[#2A2A32] rounded-2xl shadow-2xl overflow-hidden my-8">
+        <div className="px-6 py-4 bg-[#16161A] border-b border-[#2A2A32] flex items-center justify-between">
           <div>
-            <h3 className="font-display text-lg font-bold uppercase text-[#F5F5F5]">
+            <h3 className="font-display text-lg font-bold uppercase text-[#F5F5F7]">
               {mode === 'edit' ? `Edit Employee — ${employee?.employeeId || ''}` : 'Add New Employee'}
             </h3>
-            <p className="text-xs text-[#858585]">
+            <p className="text-xs text-[#9CA0A8]">
               Personal, employment, and eSSL X2008 biometric terminal mapping
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg text-[#858585] hover:text-white hover:bg-[#252525] cursor-pointer"
+            className="p-2 rounded-lg text-[#9CA0A8] hover:text-white hover:bg-[#1E1E24] cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -229,7 +229,7 @@ export default function EmployeeFormModal({
 
           {/* 1. PERSONAL INFORMATION */}
           <div className="space-y-4">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#EB3E2E]">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#F24B3D]">
               <User className="w-4 h-4" />
               <span>Personal Information</span>
             </div>
@@ -252,7 +252,7 @@ export default function EmployeeFormModal({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#B8B8B8] mb-1">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
                   Full Name *
                 </label>
                 <input
@@ -266,7 +266,7 @@ export default function EmployeeFormModal({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#B8B8B8] mb-1">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
                   Employee ID (Company ID) *
                 </label>
                 <input
@@ -280,7 +280,7 @@ export default function EmployeeFormModal({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#B8B8B8] mb-1">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
                   Phone Number *
                 </label>
                 <input
@@ -294,7 +294,7 @@ export default function EmployeeFormModal({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#B8B8B8] mb-1">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
                   Email
                 </label>
                 <input
@@ -307,7 +307,7 @@ export default function EmployeeFormModal({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#B8B8B8] mb-1">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
                   Gender
                 </label>
                 <select
@@ -324,7 +324,7 @@ export default function EmployeeFormModal({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#B8B8B8] mb-1">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
                   Date of Birth
                 </label>
                 <input
@@ -337,7 +337,7 @@ export default function EmployeeFormModal({
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#B8B8B8] mb-1">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
                 Address
               </label>
               <textarea
@@ -351,15 +351,15 @@ export default function EmployeeFormModal({
           </div>
 
           {/* 2. EMPLOYMENT INFORMATION */}
-          <div className="space-y-4 pt-4 border-t border-[#252525]">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#EB3E2E]">
+          <div className="space-y-4 pt-4 border-t border-[#1E1E24]">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#F24B3D]">
               <Briefcase className="w-4 h-4" />
               <span>Employment Information</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#B8B8B8] mb-1">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
                   Branch *
                 </label>
                 <select
@@ -378,7 +378,7 @@ export default function EmployeeFormModal({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#B8B8B8] mb-1">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
                   Department *
                 </label>
                 <input
@@ -392,7 +392,7 @@ export default function EmployeeFormModal({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#B8B8B8] mb-1">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
                   Designation *
                 </label>
                 <input
@@ -406,7 +406,7 @@ export default function EmployeeFormModal({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#B8B8B8] mb-1">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
                   Joining Date *
                 </label>
                 <input
@@ -419,7 +419,7 @@ export default function EmployeeFormModal({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#B8B8B8] mb-1">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
                   Employment Type
                 </label>
                 <select
@@ -436,7 +436,7 @@ export default function EmployeeFormModal({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#B8B8B8] mb-1">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
                   Employment Status
                 </label>
                 <select
@@ -449,14 +449,14 @@ export default function EmployeeFormModal({
                   <option value="INACTIVE">Inactive</option>
                 </select>
                 {mode === 'edit' && (
-                  <p className="text-[10px] text-[#858585] mt-1">
+                  <p className="text-[11px] text-[#9CA0A8] mt-1">
                     Use Deactivate / Reactivate actions to change status safely with audit tracking.
                   </p>
                 )}
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#B8B8B8] mb-1">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
                   Exit Date (Optional)
                 </label>
                 <input
@@ -470,20 +470,20 @@ export default function EmployeeFormModal({
           </div>
 
           {/* 3. BIOMETRIC INFORMATION */}
-          <div className="space-y-4 pt-4 border-t border-[#252525]">
+          <div className="space-y-4 pt-4 border-t border-[#1E1E24]">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#EB3E2E]">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#F24B3D]">
                 <Fingerprint className="w-4 h-4" />
                 <span>Biometric Information (eSSL X2008)</span>
               </div>
-              <span className="text-[10px] text-[#858585]">
+              <span className="text-[11px] text-[#9CA0A8]">
                 Separate from Company Employee ID; leading zeros preserved
               </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#B8B8B8] mb-1">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
                   Assigned Biometric Device
                 </label>
                 <select
@@ -501,7 +501,7 @@ export default function EmployeeFormModal({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#B8B8B8] mb-1">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
                   Biometric User ID (Machine PIN)
                 </label>
                 <input
@@ -514,7 +514,7 @@ export default function EmployeeFormModal({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#B8B8B8] mb-1">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
                   Enrollment Status
                 </label>
                 <select
@@ -532,19 +532,19 @@ export default function EmployeeFormModal({
             </div>
           </div>
 
-          <div className="pt-4 border-t border-[#252525] flex items-center justify-end gap-3">
+          <div className="pt-4 border-t border-[#1E1E24] flex items-center justify-end gap-3">
             <button
               type="button"
               onClick={onClose}
               disabled={submitting}
-              className="px-4 py-2.5 rounded-xl bg-[#202020] hover:bg-[#2A2A2A] border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#B8B8B8] cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A2A] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#9CA0A8] cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#EB3E2E] hover:bg-[#FF493B] text-white text-xs font-bold uppercase tracking-wider cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#D62E1F] hover:bg-[#FF493B] text-white text-xs font-bold uppercase tracking-wider cursor-pointer disabled:opacity-50"
             >
               <Save className="w-4 h-4" />
               {submitting ? 'Saving...' : mode === 'edit' ? 'Save Changes' : 'Create Employee'}

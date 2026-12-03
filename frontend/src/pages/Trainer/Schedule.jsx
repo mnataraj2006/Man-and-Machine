@@ -91,16 +91,16 @@ export default function Schedule({ onNavigate }) {
       {/* ── HEADER ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <span className="text-[10px] font-mono text-[#EB3E2E] uppercase tracking-wider font-bold">
+          <span className="text-[11px] font-mono text-[#F24B3D] uppercase tracking-wider font-bold">
             FLOOR AGENDA & APPOINTMENTS
           </span>
           <h1
             className="text-2xl sm:text-3xl font-black uppercase text-white tracking-tight"
-            style={{ fontFamily: "'Oswald', sans-serif" }}
+            style={{ fontFamily: "'Barlow', sans-serif" }}
           >
             TRAINING SCHEDULE.
           </h1>
-          <p className="text-xs text-[#B8B8B8]">
+          <p className="text-xs text-[#9CA0A8]">
             Plan, organize, and monitor floor coaching sessions and client bookings.
           </p>
         </div>
@@ -108,7 +108,7 @@ export default function Schedule({ onNavigate }) {
         <div className="flex items-center gap-3">
           <button
             onClick={() => setShowModal(true)}
-            className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#EB3E2E] hover:bg-[#FF493B] text-white text-xs font-bold uppercase tracking-wider transition-all shadow-[0_0_15px_rgba(235,62,46,0.25)] shrink-0"
+            className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#D62E1F] hover:bg-[#FF493B] text-white text-xs font-bold uppercase tracking-wider transition-all shadow-[0_0_15px_rgba(235,62,46,0.25)] shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>Book Floor Session</span>
@@ -117,18 +117,18 @@ export default function Schedule({ onNavigate }) {
       </div>
 
       {/* ── TABS ── */}
-      <div className="flex items-center gap-2 border-b border-[#303030] pb-3">
+      <div className="flex items-center gap-2 border-b border-[#2A2A32] pb-3">
         <button
           onClick={() => setActiveTab('appointments')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold uppercase transition-all ${
             activeTab === 'appointments'
-              ? 'bg-[#EB3E2E] text-white shadow-[0_0_15px_rgba(235,62,46,0.25)]'
-              : 'bg-[#181818] text-[#B8B8B8] hover:text-white border border-[#303030]'
+              ? 'bg-[#D62E1F] text-white shadow-[0_0_15px_rgba(235,62,46,0.25)]'
+              : 'bg-[#16161A] text-[#9CA0A8] hover:text-white border border-[#2A2A32]'
           }`}
         >
           <CalendarIcon className="w-3.5 h-3.5" />
           <span>Floor Sessions</span>
-          <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-black/30">
+          <span className="px-1.5 py-0.5 rounded-full text-[11px] bg-black/30">
             {appointments.length}
           </span>
         </button>
@@ -137,13 +137,13 @@ export default function Schedule({ onNavigate }) {
           onClick={() => setActiveTab('bookings')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold uppercase transition-all ${
             activeTab === 'bookings'
-              ? 'bg-[#EB3E2E] text-white shadow-[0_0_15px_rgba(235,62,46,0.25)]'
-              : 'bg-[#181818] text-[#B8B8B8] hover:text-white border border-[#303030]'
+              ? 'bg-[#D62E1F] text-white shadow-[0_0_15px_rgba(235,62,46,0.25)]'
+              : 'bg-[#16161A] text-[#9CA0A8] hover:text-white border border-[#2A2A32]'
           }`}
         >
           <CreditCard className="w-3.5 h-3.5" />
           <span>Client Bookings</span>
-          <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-black/30">
+          <span className="px-1.5 py-0.5 rounded-full text-[11px] bg-black/30">
             {bookings.length}
           </span>
         </button>
@@ -155,16 +155,16 @@ export default function Schedule({ onNavigate }) {
           {loading ? (
             <div className="flex flex-col gap-3">
               {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="h-24 bg-[#111111] rounded-2xl animate-pulse" />
+                <div key={i} className="h-24 bg-[#111114] rounded-2xl animate-pulse" />
               ))}
             </div>
           ) : appointments.length === 0 ? (
-            <div className="p-12 rounded-2xl bg-[#111111] border border-[#303030] text-center flex flex-col items-center justify-center gap-3">
-              <CalendarIcon className="w-10 h-10 text-[#303030]" />
-              <h3 className="text-sm font-bold uppercase text-white" style={{ fontFamily: "'Oswald', sans-serif" }}>
+            <div className="p-12 rounded-2xl bg-[#111114] border border-[#2A2A32] text-center flex flex-col items-center justify-center gap-3">
+              <CalendarIcon className="w-10 h-10 text-[#2A2A32]" />
+              <h3 className="text-sm font-bold uppercase text-white" style={{ fontFamily: "'Barlow', sans-serif" }}>
                 NO SCHEDULED SESSIONS
               </h3>
-              <p className="text-xs text-[#B8B8B8] max-w-sm">
+              <p className="text-xs text-[#9CA0A8] max-w-sm">
                 Book 1-on-1 floor sessions or assessment reviews with your assigned athletes.
               </p>
             </div>
@@ -173,20 +173,20 @@ export default function Schedule({ onNavigate }) {
               {appointments.map((app) => (
                 <div
                   key={app._id}
-                  className="p-5 rounded-2xl bg-[#111111] border border-[#303030] hover:border-[#EB3E2E]/30 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  className="p-5 rounded-2xl bg-[#111114] border border-[#2A2A32] hover:border-[#F24B3D]/30 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
                   <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-xl bg-[#202020] border border-[#303030] flex items-center justify-center text-[#EB3E2E] font-black text-sm shrink-0">
+                    <div className="w-12 h-12 rounded-xl bg-[#1E1E24] border border-[#2A2A32] flex items-center justify-center text-[#F24B3D] font-black text-sm shrink-0">
                       {app.clientId?.name ? app.clientId.name.charAt(0).toUpperCase() : 'C'}
                     </div>
                     <div className="flex flex-col">
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-bold uppercase text-white">{app.clientId?.name || 'Athlete'}</span>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-[#EB3E2E]/10 text-[#EB3E2E] border border-[#EB3E2E]/30">
+                        <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold uppercase bg-[#D62E1F]/10 text-[#F24B3D] border border-[#F24B3D]/30">
                           {app.sessionType}
                         </span>
                       </div>
-                      <span className="text-xs text-[#B8B8B8]">
+                      <span className="text-xs text-[#9CA0A8]">
                         {new Date(app.scheduledAt).toLocaleDateString('en-US', {
                           weekday: 'long',
                           month: 'short',
@@ -198,7 +198,7 @@ export default function Schedule({ onNavigate }) {
                         </span>{' '}
                         ({app.durationMinutes} mins)
                       </span>
-                      {app.notes && <span className="text-[11px] text-[#858585] mt-1">{app.notes}</span>}
+                      {app.notes && <span className="text-[11px] text-[#9CA0A8] mt-1">{app.notes}</span>}
                     </div>
                   </div>
 
@@ -246,16 +246,16 @@ export default function Schedule({ onNavigate }) {
           {loading ? (
             <div className="flex flex-col gap-3">
               {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="h-24 bg-[#111111] rounded-2xl animate-pulse" />
+                <div key={i} className="h-24 bg-[#111114] rounded-2xl animate-pulse" />
               ))}
             </div>
           ) : bookings.length === 0 ? (
-            <div className="p-12 rounded-2xl bg-[#111111] border border-[#303030] text-center flex flex-col items-center justify-center gap-3">
-              <UserCheck className="w-10 h-10 text-[#303030]" />
-              <h3 className="text-sm font-bold uppercase text-white" style={{ fontFamily: "'Oswald', sans-serif" }}>
+            <div className="p-12 rounded-2xl bg-[#111114] border border-[#2A2A32] text-center flex flex-col items-center justify-center gap-3">
+              <UserCheck className="w-10 h-10 text-[#2A2A32]" />
+              <h3 className="text-sm font-bold uppercase text-white" style={{ fontFamily: "'Barlow', sans-serif" }}>
                 NO DIRECT CLIENT BOOKINGS
               </h3>
-              <p className="text-xs text-[#B8B8B8] max-w-sm">
+              <p className="text-xs text-[#9CA0A8] max-w-sm">
                 When athletes book training sessions through the "My Trainer" portal, they will appear here.
               </p>
             </div>
@@ -264,29 +264,29 @@ export default function Schedule({ onNavigate }) {
               {bookings.map((b) => (
                 <div
                   key={b._id}
-                  className="p-5 rounded-2xl bg-[#111111] border border-[#303030] hover:border-[#EB3E2E]/30 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  className="p-5 rounded-2xl bg-[#111114] border border-[#2A2A32] hover:border-[#F24B3D]/30 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
                   <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-xl bg-[#202020] border border-[#303030] flex items-center justify-center text-[#EB3E2E] font-black text-sm shrink-0">
+                    <div className="w-12 h-12 rounded-xl bg-[#1E1E24] border border-[#2A2A32] flex items-center justify-center text-[#F24B3D] font-black text-sm shrink-0">
                       {b.clientId?.name ? b.clientId.name.charAt(0).toUpperCase() : 'B'}
                     </div>
                     <div className="flex flex-col">
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-bold uppercase text-white">{b.clientId?.name || 'Athlete'}</span>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-[#EB3E2E]/10 text-[#EB3E2E] border border-[#EB3E2E]/30">
+                        <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold uppercase bg-[#D62E1F]/10 text-[#F24B3D] border border-[#F24B3D]/30">
                           {b.serviceType}
                         </span>
-                        <span className="text-[10px] font-mono text-[#858585]">
+                        <span className="text-[11px] font-mono text-[#9CA0A8]">
                           Ref: {b.bookingReference}
                         </span>
                       </div>
-                      <span className="text-xs text-[#B8B8B8]">
+                      <span className="text-xs text-[#9CA0A8]">
                         {b.date} at <span className="text-white font-bold">{b.startTime} - {b.endTime}</span>
                         {b.branchId?.name && ` • ${b.branchId.name}`}
                       </span>
                       <div className="flex items-center gap-2 mt-1">
                         <span className="text-[11px] font-mono font-bold text-white">₹{b.amount}</span>
-                        <span className="text-[10px] text-[#858585]">via {b.paymentMethod}</span>
+                        <span className="text-[11px] text-[#9CA0A8]">via {b.paymentMethod}</span>
                       </div>
                     </div>
                   </div>
@@ -308,7 +308,7 @@ export default function Schedule({ onNavigate }) {
                           ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
                           : b.bookingStatus === 'CANCELLED'
                           ? 'bg-rose-500/10 text-rose-400 border-rose-500/20'
-                          : 'bg-[#202020] text-[#B8B8B8] border-[#303030]'
+                          : 'bg-[#1E1E24] text-[#9CA0A8] border-[#2A2A32]'
                       }`}
                     >
                       {b.bookingStatus}
@@ -324,10 +324,10 @@ export default function Schedule({ onNavigate }) {
       {/* ── MODAL: SCHEDULE SESSION ── */}
       {showModal && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-[#111111] border border-[#303030] rounded-2xl p-6 flex flex-col gap-4">
+          <div className="w-full max-w-lg bg-[#111114] border border-[#2A2A32] rounded-2xl p-6 flex flex-col gap-4">
             <h3
               className="text-base font-bold uppercase text-white"
-              style={{ fontFamily: "'Oswald', sans-serif" }}
+              style={{ fontFamily: "'Barlow', sans-serif" }}
             >
               BOOK FLOOR COACHING SESSION
             </h3>
@@ -341,12 +341,12 @@ export default function Schedule({ onNavigate }) {
 
             <form onSubmit={handleScheduleSubmit} className="flex flex-col gap-3">
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-mono uppercase text-[#B8B8B8]">SELECT ASSIGNED ATHLETE</label>
+                <label className="text-[11px] font-mono uppercase text-[#9CA0A8]">SELECT ASSIGNED ATHLETE</label>
                 <select
                   required
                   value={form.clientId}
                   onChange={(e) => setForm({ ...form, clientId: e.target.value })}
-                  className="p-2.5 rounded-xl bg-[#181818] border border-[#303030] text-xs text-white"
+                  className="p-2.5 rounded-xl bg-[#16161A] border border-[#2A2A32] text-xs text-white"
                 >
                   <option value="">-- Choose Athlete --</option>
                   {clients.map((c) => (
@@ -359,22 +359,22 @@ export default function Schedule({ onNavigate }) {
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1">
-                  <label className="text-[10px] font-mono uppercase text-[#B8B8B8]">DATE & TIME</label>
+                  <label className="text-[11px] font-mono uppercase text-[#9CA0A8]">DATE & TIME</label>
                   <input
                     type="datetime-local"
                     required
                     value={form.scheduledAt}
                     onChange={(e) => setForm({ ...form, scheduledAt: e.target.value })}
-                    className="p-2.5 rounded-xl bg-[#181818] border border-[#303030] text-xs text-white"
+                    className="p-2.5 rounded-xl bg-[#16161A] border border-[#2A2A32] text-xs text-white"
                   />
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="text-[10px] font-mono uppercase text-[#B8B8B8]">DURATION (MINS)</label>
+                  <label className="text-[11px] font-mono uppercase text-[#9CA0A8]">DURATION (MINS)</label>
                   <select
                     value={form.durationMinutes}
                     onChange={(e) => setForm({ ...form, durationMinutes: Number(e.target.value) })}
-                    className="p-2.5 rounded-xl bg-[#181818] border border-[#303030] text-xs text-white"
+                    className="p-2.5 rounded-xl bg-[#16161A] border border-[#2A2A32] text-xs text-white"
                   >
                     <option value="30">30 Minutes</option>
                     <option value="45">45 Minutes</option>
@@ -385,11 +385,11 @@ export default function Schedule({ onNavigate }) {
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-mono uppercase text-[#B8B8B8]">SESSION TYPE</label>
+                <label className="text-[11px] font-mono uppercase text-[#9CA0A8]">SESSION TYPE</label>
                 <select
                   value={form.sessionType}
                   onChange={(e) => setForm({ ...form, sessionType: e.target.value })}
-                  className="p-2.5 rounded-xl bg-[#181818] border border-[#303030] text-xs text-white"
+                  className="p-2.5 rounded-xl bg-[#16161A] border border-[#2A2A32] text-xs text-white"
                 >
                   <option value="Personal Training">Personal Training Floor Session</option>
                   <option value="Strength Training">Strength & Powerlifting Calibration</option>
@@ -400,28 +400,28 @@ export default function Schedule({ onNavigate }) {
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-mono uppercase text-[#B8B8B8]">COACHING PREP NOTES</label>
+                <label className="text-[11px] font-mono uppercase text-[#9CA0A8]">COACHING PREP NOTES</label>
                 <textarea
                   rows="2"
                   value={form.notes}
                   onChange={(e) => setForm({ ...form, notes: e.target.value })}
                   placeholder="Focus points or exercises planned for this floor session..."
-                  className="p-2.5 rounded-xl bg-[#181818] border border-[#303030] text-xs text-white"
+                  className="p-2.5 rounded-xl bg-[#16161A] border border-[#2A2A32] text-xs text-white"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#303030]">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#2A2A32]">
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="px-4 py-2 rounded-xl bg-[#202020] text-xs font-bold uppercase text-[#B8B8B8]"
+                  className="px-4 py-2 rounded-xl bg-[#1E1E24] text-xs font-bold uppercase text-[#9CA0A8]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 rounded-xl bg-[#EB3E2E] hover:bg-[#FF493B] text-white text-xs font-bold uppercase"
+                  className="px-5 py-2 rounded-xl bg-[#D62E1F] hover:bg-[#FF493B] text-white text-xs font-bold uppercase"
                 >
                   {submitting ? 'Confirming...' : 'Book Session'}
                 </button>

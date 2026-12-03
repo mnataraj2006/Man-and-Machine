@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { attachTelemetry, assertRouteHealthy, loginViaApiAndHydrate } from '../../fixtures/auth.fixture';
+import { API_URL, attachTelemetry, assertRouteHealthy, loginViaApiAndHydrate } from '../../fixtures/auth.fixture';
 
 test.describe('Page Connectivity, Role Protection & 404 Regressions', () => {
   test('Public routes (/pricing, /terms, /privacy, /signup, /forgot-password, /login banners) and unknown top-level 404', async ({
@@ -76,7 +76,7 @@ test.describe('Page Connectivity, Role Protection & 404 Regressions', () => {
   });
 
   test('Browser Back/Forward, Refresh, and Settings Sign Out work cleanly', async ({ page, request }) => {
-    await loginViaApiAndHydrate(page, request, 'ADMIN');
+    await loginViaApiAndHydrate(page, request, 'ADMIN', true);
     await page.goto('/admin/clients', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('body')).toContainText(/client|member/i);
 
@@ -97,6 +97,14 @@ test.describe('Page Connectivity, Role Protection & 404 Regressions', () => {
 
     const tokenAfter = await page.evaluate(() => localStorage.getItem('mm_auth_token'));
     expect(tokenAfter).toBeNull();
+
+    // Verify revoked JWT cannot access protected /api/auth/me or protected routes after reload
+    const meAfterLogout = await request.get(`${API_URL}/auth/me`, {
+      headers: { Authorization: `Bearer ${tokenBefore}` },
+    });
+    expect(meAfterLogout.status()).toBe(401);
+    await page.goto('/admin/clients', { waitUntil: 'domcontentloaded' });
+    await page.waitForURL(/\/login/);
   });
 
   test('Platform Owner Control Center workflow: dashboard cards, support reply/status, platform user toggle, 404', async ({
@@ -104,8 +112,9 @@ test.describe('Page Connectivity, Role Protection & 404 Regressions', () => {
     request,
   }) => {
     test.setTimeout(90_000);
+    const qaTenantName = `QA Fitness Hub ${Date.now().toString().slice(-6)}`;
     const telemetry = attachTelemetry(page);
-    await loginViaApiAndHydrate(page, request, 'PLATFORM_OWNER');
+    const platformToken = await loginViaApiAndHydrate(page, request, 'PLATFORM_OWNER');
 
     await page.goto('/platform/dashboard', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('body')).toContainText(/Platform Overview/i);
@@ -132,22 +141,22 @@ test.describe('Page Connectivity, Role Protection & 404 Regressions', () => {
 
     // Add Tenant -> verify in list
     await page.getByRole('button', { name: /Add Tenant/i }).click();
-    await page.getByPlaceholder('Tenant / Gym Name *').fill('QA Fitness Hub');
+    await page.getByPlaceholder('Tenant / Gym Name *').fill(qaTenantName);
     await page.getByPlaceholder('City / Location').fill('Madurai');
     await page.getByRole('button', { name: /Create Tenant/i }).click();
-    await expect(page.locator('body')).toContainText('QA Fitness Hub');
+    await expect(page.locator('body')).toContainText(qaTenantName);
 
     // Search no-results + clear search
     await page.getByPlaceholder(/Search by tenant name/i).fill('nonexistent-xyz-999');
     await page.getByRole('button', { name: 'Search', exact: true }).click();
     await expect(page.locator('body')).toContainText(/No tenants found/i);
     await page.getByRole('button', { name: /Clear search/i }).last().click();
-    await expect(page.locator('body')).toContainText('QA Fitness Hub');
+    await expect(page.locator('body')).toContainText(qaTenantName);
 
     // Deactivate with confirmation + Activate back
-    const qaRow = page.locator('tr', { hasText: 'QA Fitness Hub' });
+    const qaRow = page.locator('tr', { hasText: qaTenantName }).first();
     await qaRow.getByRole('button', { name: 'Deactivate' }).click();
-    await expect(page.locator('body')).toContainText(/Deactivate QA Fitness Hub tenant\?/i);
+    await expect(page.locator('body')).toContainText(new RegExp(`Deactivate ${qaTenantName} tenant\\?`, 'i'));
     await page.getByPlaceholder(/Reason for status change/i).fill('Routine QA check');
     await page.getByRole('button', { name: 'Confirm' }).click();
     await expect(qaRow).toContainText('Inactive');
@@ -334,11 +343,22 @@ test.describe('Page Connectivity, Role Protection & 404 Regressions', () => {
     await page.goto('/platform/nonexistent-platform-404', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('body')).toContainText(/404|route does not exist/i);
 
-    // Sign Out from Platform Control Center -> Public Landing Page (/)
+    // Sign Out from Platform Control Center -> Platform Login (/platform/login)
     await page.goto('/platform/dashboard', { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: /Sign Out/i }).click();
-    await page.waitForURL((url) => url.pathname === '/');
-    await expect(page.locator('body')).toContainText(/Start Your Gym/i);
+    await page.waitForURL((url) => url.pathname === '/platform/login');
+    await expect(page.locator('body')).toContainText(/Platform/i);
+    expect(await page.evaluate(() => localStorage.getItem('mm_auth_token'))).toBeNull();
+
+    // Verify revoked token fails server auth & refresh/protected route stay denied
+    const platformMeAfterLogout = await request.get(`${API_URL}/auth/me`, {
+      headers: { Authorization: `Bearer ${platformToken}` },
+    });
+    expect(platformMeAfterLogout.status()).toBe(401);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL(/\/platform\/login/);
+    await page.goto('/platform/dashboard', { waitUntil: 'domcontentloaded' });
+    await page.waitForURL(/\/platform\/login/);
 
     expect(telemetry.pageErrors).toEqual([]);
     expect(telemetry.serverErrors).toEqual([]);

@@ -1,0 +1,78 @@
+{
+  "generatedAt": "2026-12-03T18:09:09.325Z",
+  "baseCommit": "085f9b70e457563f92605e3eb6c350d66b77640b",
+  "benchmarks": [
+    {
+      "source": "backend/test-phase-9-performance-benchmark.js",
+      "environment": {
+        "nodeVersion": "v22.18.0",
+        "platform": "win32",
+        "cpuModel": "Intel(R) Core(TM) i3-10110U CPU @ 2.10GHz",
+        "cpuCores": 4,
+        "totalRamGB": 7.76,
+        "topology": "MongoMemoryServer (isolated)"
+      },
+      "memoryMB": {
+        "rss": 221.05,
+        "heapUsed": 113.54
+      },
+      "progressiveConcurrency": [
+        {
+          "concurrency": 1,
+          "totalRequests": 4,
+          "rps": 14.93,
+          "errorRatePct": 0,
+          "p50Ms": 39.83,
+          "p95Ms": 55.85,
+          "p99Ms": 55.85
+        },
+        {
+          "concurrency": 5,
+          "totalRequests": 20,
+          "rps": 36.29,
+          "errorRatePct": 0,
+          "p50Ms": 123.06,
+          "p95Ms": 197.34,
+          "p99Ms": 197.34
+        },
+        {
+          "concurrency": 10,
+          "totalRequests": 40,
+          "rps": 38.76,
+          "errorRatePct": 0,
+          "p50Ms": 262.02,
+          "p95Ms": 293.53,
+          "p99Ms": 312.01
+        },
+        {
+          "concurrency": 25,
+          "totalRequests": 100,
+          "rps": 48.86,
+          "errorRatePct": 0,
+          "p50Ms": 470.92,
+          "p95Ms": 663.62,
+          "p99Ms": 694.14
+        },
+        {
+          "concurrency": 50,
+          "totalRequests": 200,
+          "rps": 88.03,
+          "errorRatePct": 0,
+          "p50Ms": 559.98,
+          "p95Ms": 651.51,
+          "p99Ms": 692.93
+        }
+      ]
+    },
+    {
+      "source": "backend/test-phase-8-production-readiness-e2e.js",
+      "scenario": "Localhost HTTP health/readiness burst (100 requests, concurrency 20)",
+      "rps": 304.88,
+      "p50Ms": 55.76,
+      "p95Ms": 100.16,
+      "p99Ms": 103.12,
+      "errors": 0
+    }
+  ],
+  "note": "Benchmarks measured on isolated local MongoMemoryServer and localhost Node.js; production ECS/Atlas latency and throughput must be verified after staging deployment."
+}

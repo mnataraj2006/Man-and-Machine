@@ -12,7 +12,7 @@ const AdminTenantConfiguration = lazy(() => import('./pages/Admin/TenantConfigur
 const ActivateAccount = lazy(() => import('./pages/ActivateAccount.jsx'));
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword.jsx'));
 const ResetPassword = lazy(() => import('./pages/ResetPassword.jsx'));
-const ClientLayout = lazy(() => import('./components/Client/ClientLayout.jsx'));
+import ClientLayout from './components/Client/ClientLayout.jsx';
 const DashboardHome = lazy(() => import('./pages/Client/DashboardHome.jsx'));
 const Workouts = lazy(() => import('./pages/Client/Workouts.jsx'));
 const WorkoutDetail = lazy(() => import('./pages/Client/WorkoutDetail.jsx'));
@@ -26,8 +26,8 @@ const Profile = lazy(() => import('./pages/Client/Profile.jsx'));
 const Settings = lazy(() => import('./pages/Client/Settings.jsx'));
 const ClientBiometricAccess = lazy(() => import('./pages/Client/BiometricAccess.jsx'));
 
-// Admin Application Suite (lazy-loaded per route)
-const AdminLayout = lazy(() => import('./components/Admin/AdminLayout.jsx'));
+// Admin Application Suite (shell static to eliminate layout flashes; pages lazy-loaded inside main)
+import AdminLayout from './components/Admin/AdminLayout.jsx';
 const AdminDashboardHome = lazy(() => import('./pages/Admin/DashboardHome.jsx'));
 const AdminBranches = lazy(() => import('./pages/Admin/Branches.jsx'));
 const AdminClients = lazy(() => import('./pages/Admin/Clients.jsx'));
@@ -61,8 +61,8 @@ const AdminBiometricDevices = lazy(() => import('./pages/Admin/BiometricDevices.
 const AdminEmployees = lazy(() => import('./pages/Admin/Employees.jsx'));
 const AdminEmployeeProfile = lazy(() => import('./pages/Admin/EmployeeProfile.jsx'));
 
-// Trainer Application Suite (lazy-loaded per route)
-const TrainerLayout = lazy(() => import('./components/Trainer/TrainerLayout.jsx'));
+// Trainer Application Suite (shell static to eliminate layout flashes; pages lazy-loaded inside main)
+import TrainerLayout from './components/Trainer/TrainerLayout.jsx';
 const TrainerDashboardHome = lazy(() => import('./pages/Trainer/DashboardHome.jsx'));
 const TrainerClients = lazy(() => import('./pages/Trainer/Clients.jsx'));
 const TrainerClientDetail = lazy(() => import('./pages/Trainer/ClientDetail.jsx'));
@@ -79,21 +79,18 @@ import authService from './services/auth.js';
 import { useTheme } from './context/ThemeContext.jsx';
 
 const RouteFallback = () => (
-  <div className="min-h-screen bg-[#090909] p-6 flex flex-col gap-4 animate-pulse">
-    <div className="h-10 w-56 bg-[#181818] rounded-xl" />
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-      <div className="h-28 bg-[#181818] rounded-2xl" />
-      <div className="h-28 bg-[#181818] rounded-2xl" />
-      <div className="h-28 bg-[#181818] rounded-2xl" />
-      <div className="h-28 bg-[#181818] rounded-2xl" />
-    </div>
-    <div className="h-64 bg-[#181818] rounded-2xl" />
+  <div className="min-h-screen bg-[#09090B] p-6 flex flex-col gap-4 animate-pulse">
+    <div className="h-9 w-52 bg-[#16161A] rounded-lg" />
+    <div className="h-24 bg-[#16161A] rounded-xl" />
+    <div className="h-64 bg-[#16161A] rounded-xl" />
   </div>
 );
 
-const AdminContentFallback = () => (
-  <div className="py-12 flex items-center justify-center">
-    <div className="w-6 h-6 border-2 border-[#303030] border-t-[#EB3E2E] rounded-full animate-spin" />
+const PortalContentFallback = () => (
+  <div className="space-y-4 animate-pulse py-2" aria-busy="true" aria-label="Loading view">
+    <div className="h-8 w-56 rounded-lg bg-[#16161A] border border-[#202027]" />
+    <div className="h-28 rounded-xl bg-[#16161A] border border-[#202027]" />
+    <div className="h-56 rounded-xl bg-[#16161A] border border-[#202027]" />
   </div>
 );
 
@@ -169,7 +166,7 @@ export default function App() {
       }
 
       if (path.startsWith('/trainer')) {
-        if (role !== 'TRAINER' && role !== 'EMPLOYEE' && !authService.isTenantAdminRole(role)) {
+        if (role !== 'TRAINER' && !authService.isTenantAdminRole(role)) {
           return authService.getDashboardRoute(role);
         }
         return path;
@@ -273,8 +270,8 @@ export default function App() {
       clientContent = (
         <Settings
           onNavigate={navigate}
-          onLogout={() => {
-            authService.logout();
+          onLogout={async () => {
+            await authService.logout();
             navigate('/login');
           }}
         />
@@ -284,18 +281,18 @@ export default function App() {
     }
 
     return (
-      <Suspense fallback={<RouteFallback />}>
-        <ClientLayout
-          currentPath={currentPath}
-          onNavigate={navigate}
-          onLogout={() => {
-            authService.logout();
-            navigate('/login');
-          }}
-        >
+      <ClientLayout
+        currentPath={currentPath}
+        onNavigate={navigate}
+        onLogout={async () => {
+          await authService.logout();
+          navigate('/login');
+        }}
+      >
+        <Suspense fallback={<PortalContentFallback />}>
           {clientContent}
-        </ClientLayout>
-      </Suspense>
+        </Suspense>
+      </ClientLayout>
     );
   }
 
@@ -401,8 +398,8 @@ export default function App() {
       adminContent = (
         <AdminSettings
           onNavigate={navigate}
-          onLogout={() => {
-            authService.logout();
+          onLogout={async () => {
+            await authService.logout();
             navigate('/login');
           }}
         />
@@ -424,20 +421,18 @@ export default function App() {
     }
 
     return (
-      <Suspense fallback={<RouteFallback />}>
-        <AdminLayout
-          currentPath={currentPath}
-          onNavigate={navigate}
-          onLogout={() => {
-            authService.logout();
-            navigate('/login');
-          }}
-        >
-          <Suspense fallback={<AdminContentFallback />}>
-            {adminContent}
-          </Suspense>
-        </AdminLayout>
-      </Suspense>
+      <AdminLayout
+        currentPath={currentPath}
+        onNavigate={navigate}
+        onLogout={async () => {
+          await authService.logout();
+          navigate('/login');
+        }}
+      >
+        <Suspense fallback={<PortalContentFallback />}>
+          {adminContent}
+        </Suspense>
+      </AdminLayout>
     );
   }
 
@@ -475,8 +470,8 @@ export default function App() {
       trainerContent = (
         <TrainerSettings
           onNavigate={navigate}
-          onLogout={() => {
-            authService.logout();
+          onLogout={async () => {
+            await authService.logout();
             navigate('/login');
           }}
         />
@@ -486,18 +481,18 @@ export default function App() {
     }
 
     return (
-      <Suspense fallback={<RouteFallback />}>
-        <TrainerLayout
-          currentPath={currentPath}
-          onNavigate={navigate}
-          onLogout={() => {
-            authService.logout();
-            navigate('/login');
-          }}
-        >
+      <TrainerLayout
+        currentPath={currentPath}
+        onNavigate={navigate}
+        onLogout={async () => {
+          await authService.logout();
+          navigate('/login');
+        }}
+      >
+        <Suspense fallback={<PortalContentFallback />}>
           {trainerContent}
-        </TrainerLayout>
-      </Suspense>
+        </Suspense>
+      </TrainerLayout>
     );
   }
 

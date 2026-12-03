@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   Activity,
   Bell,
@@ -9,96 +9,206 @@ import {
   LayoutDashboard,
   LifeBuoy,
   LogOut,
+  Menu,
   Settings,
   ShieldCheck,
   Users,
+  X,
 } from 'lucide-react';
 import authService from '../../services/auth';
 import { useTheme } from '../../context/ThemeContext';
+import DashboardMobileDrawer from '../UI/DashboardMobileDrawer.jsx';
 
-const NAV_ITEMS = [
-  { key: 'dashboard', label: 'Overview & Revenue', icon: LayoutDashboard },
-  { key: 'tenants', label: 'Tenants & Onboarding', icon: Building2 },
-  { key: 'plans', label: 'Plans & Subscriptions', icon: CreditCard },
-  { key: 'features', label: 'Feature Catalog', icon: ShieldCheck },
-  { key: 'revenue', label: 'Revenue & Invoices', icon: CreditCard },
-  { key: 'devices', label: 'Biometric Fleet', icon: Cpu },
-  { key: 'support', label: 'Support Tickets', icon: LifeBuoy },
-  { key: 'users', label: 'Platform Users', icon: Users },
-  { key: 'announcements', label: 'Announcements', icon: Bell },
-  { key: 'audit', label: 'Audit Logs', icon: FileText },
-  { key: 'health', label: 'System Health', icon: Activity },
-  { key: 'settings', label: 'Platform Settings', icon: Settings },
+const NAV_GROUPS = [
+  {
+    group: 'Overview',
+    items: [
+      { key: 'dashboard', path: '/platform/dashboard', label: 'Overview & Revenue', icon: LayoutDashboard },
+      { key: 'health', path: '/platform/health', label: 'System Health', icon: Activity },
+    ],
+  },
+  {
+    group: 'Tenants & Billing',
+    items: [
+      { key: 'tenants', path: '/platform/tenants', label: 'Tenants & Onboarding', icon: Building2 },
+      { key: 'plans', path: '/platform/plans', label: 'Plans & Subscriptions', icon: CreditCard },
+      { key: 'features', path: '/platform/features', label: 'Feature Catalog', icon: ShieldCheck },
+      { key: 'revenue', path: '/platform/revenue', label: 'Revenue & Invoices', icon: CreditCard },
+    ],
+  },
+  {
+    group: 'Operations & Fleet',
+    items: [
+      { key: 'devices', path: '/platform/devices', label: 'Biometric Fleet', icon: Cpu },
+      { key: 'support', path: '/platform/support', label: 'Support Tickets', icon: LifeBuoy },
+      { key: 'announcements', path: '/platform/announcements', label: 'Announcements', icon: Bell },
+    ],
+  },
+  {
+    group: 'Governance',
+    items: [
+      { key: 'users', path: '/platform/users', label: 'Platform Users', icon: Users },
+      { key: 'audit', path: '/platform/audit', label: 'Audit Logs', icon: FileText },
+      { key: 'settings', path: '/platform/settings', label: 'Platform Settings', icon: Settings },
+    ],
+  },
 ];
+
+const FLAT_NAV = NAV_GROUPS.flatMap((g) => g.items);
 
 export default function PlatformLayout({ activeSection, onSelectSection, onNavigate, children }) {
   const user = authService.getUser();
   const { resolvedTheme } = useTheme();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const handleLogout = () => {
-    if (onNavigate) onNavigate('/');
-    authService.logout();
-    if (!onNavigate) window.location.href = '/';
+  const handleLogout = async () => {
+    setMobileMenuOpen(false);
+    await authService.logout();
+    if (onNavigate) onNavigate('/platform/login');
+    else window.location.href = '/platform/login';
   };
+
+  const closeDrawer = useCallback(() => setMobileMenuOpen(false), []);
+  const activeItem = FLAT_NAV.find((i) => i.key === activeSection) || FLAT_NAV[0];
 
   return (
     <div
       data-theme={resolvedTheme}
-      className="mm-dashboard-theme min-h-screen bg-[#0D0D0D] text-[#F5F5F5] flex flex-col md:flex-row"
+      className="mm-dashboard-theme min-h-screen bg-[#09090B] text-[#F5F5F7] flex flex-col lg:flex-row antialiased selection:bg-[#D62E1F] selection:text-white"
     >
-      {/* Sidebar */}
-      <aside className="w-full md:w-64 shrink-0 border-b md:border-b-0 md:border-r border-[#242424] bg-[#121212] p-4 flex flex-col justify-between">
-        <div className="space-y-5">
-          <div className="flex items-center gap-2.5 px-2">
-            <div className="rounded-lg bg-[#EB3E2E]/15 p-2 text-[#EB3E2E]">
-              <ShieldCheck className="h-5 w-5" />
+      {/* Desktop Persistent Sidebar (>= 1024px) */}
+      <aside className="hidden lg:flex w-64 shrink-0 border-r border-[#2A2A32] bg-[#111114] flex-col justify-between sticky top-0 h-screen z-30">
+        <div className="flex flex-col min-h-0 flex-1">
+          <div className="px-5 py-4 border-b border-[#202027] flex items-center gap-3 shrink-0">
+            <div className="w-9 h-9 rounded-lg bg-[#D62E1F]/15 border border-[#F24B3D]/40 flex items-center justify-center text-[#F24B3D] shrink-0">
+              <ShieldCheck className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
             </div>
-            <div>
-              <div className="text-xs font-bold uppercase tracking-wider">Man &amp; Machine</div>
-              <div className="text-[10px] text-[#888] font-mono">SAAS CONTROL CENTER</div>
+            <div className="min-w-0">
+              <div className="font-display text-base font-bold uppercase tracking-tight text-[#F5F5F7] truncate leading-tight">
+                Man &amp; Machine
+              </div>
+              <div className="text-[11px] text-[#F24B3D] font-semibold tracking-wide">
+                SaaS Control Center
+              </div>
             </div>
           </div>
 
-          <nav className="flex md:flex-col gap-1 overflow-x-auto pb-1">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const active = activeSection === item.key;
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => onSelectSection(item.key)}
-                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold whitespace-nowrap transition ${
-                    active
-                      ? 'bg-[#EB3E2E] text-white'
-                      : 'text-[#B8B8B8] hover:bg-[#1C1C1C] hover:text-white'
-                  }`}
-                >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
+          <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5" aria-label="Platform control navigation">
+            {NAV_GROUPS.map((group) => (
+              <div key={group.group} className="space-y-1">
+                <div className="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#9CA0A8]">
+                  {group.group}
+                </div>
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = activeSection === item.key;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => onSelectSection(item.key)}
+                      aria-current={active ? 'page' : undefined}
+                      className={`w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#D62E1F] text-white font-semibold shadow-sm'
+                          : 'text-[#C2C5CC] hover:bg-[#1E1E24] hover:text-[#F5F5F7]'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
           </nav>
         </div>
 
-        <div className="pt-4 border-t border-[#242424] hidden md:block space-y-3">
-          <div className="px-2">
-            <div className="text-xs font-semibold text-white truncate">{user?.name || 'Platform Staff'}</div>
-            <div className="text-[10px] font-mono text-[#EB3E2E]">{user?.role}</div>
+        <div className="p-4 border-t border-[#202027] space-y-3 shrink-0 bg-[#111114]">
+          <div className="px-1">
+            <div className="text-xs font-semibold text-[#F5F5F7] truncate">{user?.name || 'Platform Staff'}</div>
+            <div className="text-[11px] font-mono text-[#F24B3D] truncate">{user?.role}</div>
           </div>
           <button
             type="button"
             onClick={handleLogout}
-            className="w-full flex items-center gap-2 rounded-xl border border-[#2E2E2E] px-3 py-2 text-xs text-[#B8B8B8] hover:border-rose-500/40 hover:text-rose-300"
+            className="w-full min-h-[40px] flex items-center justify-center gap-2 rounded-lg border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-xs font-semibold text-[#C2C5CC] hover:border-[#F24B3D]/50 hover:text-[#F5F5F7] transition-colors cursor-pointer"
           >
-            <LogOut className="h-3.5 w-3.5" /> Sign Out
+            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Sign Out</span>
           </button>
         </div>
       </aside>
 
-      {/* Main Content */}
-      <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">{children}</main>
+      {/* Main Column */}
+      <div className="flex-1 flex flex-col min-w-0 min-h-screen">
+        {/* Top Bar (Responsive Header on Mobile/Tablet + Section Context on Desktop) */}
+        <header className="h-16 px-3 sm:px-6 lg:px-8 bg-[#09090B]/95 backdrop-blur-md border-b border-[#202027] flex items-center justify-between gap-3 sticky top-0 z-20">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#16161A] text-[#F5F5F7] border border-[#2A2A32] hover:border-[#F24B3D] cursor-pointer shrink-0"
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="platform-mobile-drawer"
+            >
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+            <div className="min-w-0">
+              <div className="text-[11px] font-mono text-[#9CA0A8] hidden sm:block">
+                Platform Control Center / {activeItem?.label}
+              </div>
+              <div className="text-sm font-semibold text-[#F5F5F7] sm:hidden truncate">
+                {activeItem?.label || 'Control Center'}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#16161A] border border-[#2A2A32] text-[11px] font-mono text-[#C2C5CC]">
+              {user?.role || 'PLATFORM'}
+            </span>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="lg:hidden min-h-[40px] inline-flex items-center gap-1.5 rounded-lg border border-[#2A2A32] bg-[#16161A] px-3 py-1.5 text-xs font-semibold text-[#C2C5CC] hover:text-[#F5F5F7] cursor-pointer"
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Sign Out</span>
+            </button>
+          </div>
+        </header>
+
+        {/* Main Content */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto overflow-x-hidden">
+          <div className="mm-shell-container">{children}</div>
+        </main>
+      </div>
+
+      {/* Mobile Drawer (< 1024px) */}
+      <DashboardMobileDrawer
+        id="platform-mobile-drawer"
+        isOpen={mobileMenuOpen}
+        onClose={closeDrawer}
+        portalLabel="SAAS CONTROL CENTER"
+        navLabel="Platform mobile navigation"
+        navItems={FLAT_NAV}
+        isItemActive={(item) => activeSection === item.key}
+        onNavigate={(path) => {
+          const match = FLAT_NAV.find((n) => n.path === path);
+          if (match) onSelectSection(match.key);
+        }}
+        onLogout={handleLogout}
+        logoutLabel="Sign Out"
+        currentPath={activeItem?.path || '/platform/dashboard'}
+        userSummary={
+          <div className="px-1">
+            <div className="text-xs font-semibold text-[#F5F5F7] truncate">{user?.name || 'Platform Staff'}</div>
+            <div className="text-[11px] font-mono text-[#F24B3D] truncate">{user?.role}</div>
+          </div>
+        }
+      />
     </div>
   );
 }

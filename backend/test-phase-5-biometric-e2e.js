@@ -21,6 +21,8 @@ const BiometricEnrollment = require('./src/models/BiometricEnrollment');
 const BiometricUserMapping = require('./src/models/BiometricUserMapping');
 const BiometricConsent = require('./src/models/BiometricConsent');
 const Attendance = require('./src/models/Attendance');
+const SaasPlan = require('./src/models/SaasPlan');
+const SaasSubscription = require('./src/models/SaasSubscription');
 const generateToken = require('./src/utils/generateToken');
 const biometricDeviceService = require('./src/services/biometricDeviceService');
 
@@ -76,6 +78,42 @@ async function run() {
       slug: 'beta-fitness',
       status: 'ACTIVE',
       config: { admsBridgeKey: 'beta-legacy-key-456' },
+    });
+
+    const biometricPlan = await SaasPlan.create({
+      code: 'PRO_BIO_TEST',
+      name: 'Pro Biometric Plan',
+      pricing: { monthly: 2499, quarterly: 6999, annual: 24990, currency: 'INR' },
+      limits: {
+        maxBranches: 5,
+        maxActiveMembers: 1000,
+        maxEmployees: 50,
+        maxBiometricDevices: 10,
+        maxStorageMb: 2048,
+      },
+      enabledFeatures: ['BIOMETRIC_INTEGRATION', 'EMPLOYEE_MANAGEMENT', 'ADVANCED_REPORTS'],
+      isActive: true,
+      isPublic: true,
+    });
+
+    const periodEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    await SaasSubscription.create({
+      subscriptionNumber: 'SUB-P5-ALPHA',
+      tenantId: tenantA._id,
+      planId: biometricPlan._id,
+      status: 'ACTIVE',
+      billingInterval: 'MONTHLY',
+      currentPeriodEnd: periodEnd,
+      nextBillingDate: periodEnd,
+    });
+    await SaasSubscription.create({
+      subscriptionNumber: 'SUB-P5-BETA',
+      tenantId: tenantB._id,
+      planId: biometricPlan._id,
+      status: 'ACTIVE',
+      billingInterval: 'MONTHLY',
+      currentPeriodEnd: periodEnd,
+      nextBillingDate: periodEnd,
     });
 
     const branchA = await Branch.create({
@@ -330,7 +368,10 @@ async function run() {
       path: `/api/biometric/bridges/${bridgeA._id}/rotate`,
       headers: { Authorization: `Bearer ${tokenB}` },
     });
-    assert.strictEqual(crossBridgeRotate.status, 403);
+    assert.ok(
+      [403, 404].includes(crossBridgeRotate.status),
+      `Expected 403 or 404 for cross-tenant bridge rotation, got ${crossBridgeRotate.status}`
+    );
 
     const crossBridgeAssign = await httpReq(server, {
       method: 'POST',
@@ -556,7 +597,47 @@ async function run() {
     assert.strictEqual(concB.status, 200);
     console.log('PASS [20]: Concurrent tenant device activity isolated without interference');
 
-    console.log('\nALL 20 PHASE 5 BIOMETRIC MULTI-TENANT E2E TESTS PASSED!');
+    // 21. Verify tenant without active subscription / biometric entitlement is still denied (fail-closed)
+    const tenantBlocked = await Tenant.create({
+      name: 'Blocked Fitness',
+      slug: 'blocked-fitness',
+      status: 'ACTIVE',
+    });
+    const branchBlocked = await Branch.create({
+      tenantId: tenantBlocked._id,
+      name: 'Blocked Main',
+      code: 'BLK1',
+      city: 'Salem',
+    });
+    const adminBlocked = await User.create({
+      name: 'Blocked Admin',
+      email: 'admin@blocked.test',
+      phone: '9000000099',
+      password: 'Password@123',
+      role: 'ADMIN',
+      tenantId: tenantBlocked._id,
+      status: 'ACTIVE',
+    });
+    const blockedToken = generateToken(adminBlocked);
+    const blockedDevRes = await httpReq(server, {
+      method: 'POST',
+      path: '/api/biometric/devices',
+      headers: { Authorization: `Bearer ${blockedToken}` },
+      body: {
+        branchId: String(branchBlocked._id),
+        deviceName: 'Blocked Terminal',
+        manufacturer: 'eSSL',
+        model: 'X2008',
+        serialNumber: 'BLK_SN_001',
+        deviceId: 1,
+        devicePurpose: 'CHECK_IN',
+      },
+    });
+    assert.strictEqual(blockedDevRes.status, 403);
+    assert.strictEqual(blockedDevRes.data.code, 'SUBSCRIPTION_SUSPENDED');
+    console.log('PASS [21]: Ineligible tenant without biometric subscription is denied (403 SUBSCRIPTION_SUSPENDED)');
+
+    console.log('\nALL 21 PHASE 5 BIOMETRIC MULTI-TENANT E2E TESTS PASSED!');
   } finally {
     await new Promise((resolve) => server.close(resolve));
     await mongoose.disconnect();

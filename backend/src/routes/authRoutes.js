@@ -38,5 +38,7 @@ router.post('/reset-password/:token', resetLimiter, authController.resetPassword
 
 // Protected routes
 router.get('/me', protect, authController.getMe);
+router.post('/mfa/enroll', protect, authController.enrollMfa);
+router.post('/mfa/verify', protect, authController.verifyMfaEnrollment);
 
 module.exports = router;

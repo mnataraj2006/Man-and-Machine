@@ -73,6 +73,12 @@ async function runWithOptionalTransaction(fn) {
       msg.includes('Transactions are not supported') ||
       msg.includes('transaction') && msg.includes('standalone')
     ) {
+      if (process.env.NODE_ENV === 'production') {
+        const txErr = new Error('MongoDB replica-set transactions are mandatory in production.');
+        txErr.statusCode = 503;
+        txErr.code = 'TRANSACTIONS_UNAVAILABLE';
+        throw txErr;
+      }
       return fn(null);
     }
     throw err;

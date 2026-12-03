@@ -76,10 +76,10 @@ export default function ResetPassword({ token, onNavigate }) {
   };
 
   return (
-    <div className="min-h-screen bg-[#090909] text-[#F5F5F5] flex flex-col justify-between selection:bg-[#EB3E2E] selection:text-white">
+    <div className="min-h-screen bg-[#09090B] text-[#F5F5F5] flex flex-col justify-between selection:bg-[#D62E1F] selection:text-white">
       <header className="h-16 px-6 sm:px-10 border-b border-[#252525] bg-[#111111] flex items-center justify-between">
         <a href="/login" onClick={(e) => { e.preventDefault(); onNavigate ? onNavigate('/login') : (window.location.href = '/login'); }} className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded bg-[#EB3E2E]/15 border border-[#EB3E2E]/40 flex items-center justify-center text-[#EB3E2E] font-bold text-xs">
+          <div className="w-8 h-8 rounded bg-[#D62E1F]/15 border border-[#EB3E2E]/40 flex items-center justify-center text-[#F24B3D] font-bold text-xs">
             G
           </div>
           <span className="font-display font-bold text-sm uppercase tracking-tight text-[#F5F5F5]">
@@ -93,7 +93,7 @@ export default function ResetPassword({ token, onNavigate }) {
             e.preventDefault();
             onNavigate ? onNavigate('/login') : (window.location.href = '/login');
           }}
-          className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#B8B8B8] hover:text-[#EB3E2E] transition-colors"
+          className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#C2C5CC] hover:text-[#F24B3D] transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Sign In</span>
@@ -101,22 +101,22 @@ export default function ResetPassword({ token, onNavigate }) {
       </header>
 
       <main className="flex-1 flex items-center justify-center p-6">
-        <div className="w-full max-w-md bg-[#181818] border border-[#303030] rounded-2xl p-6 sm:p-8 shadow-2xl space-y-6">
+        <div className="w-full max-w-md bg-[#16161A] border border-[#2A2A32] rounded-2xl p-6 sm:p-8 shadow-2xl space-y-6">
           {verifying ? (
             <div className="py-10 flex flex-col items-center justify-center gap-3 text-center">
               <div className="w-8 h-8 border-2 border-[#EB3E2E] border-t-transparent rounded-full animate-spin" />
-              <p className="text-xs uppercase font-mono tracking-wider text-[#B8B8B8]">
+              <p className="text-xs uppercase font-mono tracking-wider text-[#C2C5CC]">
                 Validating password reset link...
               </p>
             </div>
           ) : verifyError ? (
             <div className="space-y-5 text-center py-4">
-              <div className="w-12 h-12 rounded-xl bg-[#EB3E2E]/15 border border-[#EB3E2E]/40 flex items-center justify-center text-[#EB3E2E] mx-auto">
+              <div className="w-12 h-12 rounded-xl bg-[#D62E1F]/15 border border-[#EB3E2E]/40 flex items-center justify-center text-[#F24B3D] mx-auto">
                 <AlertCircle className="w-6 h-6" />
               </div>
               <div className="space-y-2">
                 <h1 className="mm-page-title text-2xl">RESET LINK INVALID</h1>
-                <p className="text-sm text-[#B8B8B8]">{verifyError}</p>
+                <p className="text-sm text-[#C2C5CC]">{verifyError}</p>
               </div>
               <button
                 type="button"
@@ -133,23 +133,23 @@ export default function ResetPassword({ token, onNavigate }) {
                 <CheckCircle2 className="w-6 h-6" />
               </div>
               <h1 className="mm-page-title text-2xl">PASSWORD UPDATED</h1>
-              <p className="text-sm text-[#B8B8B8]">
+              <p className="text-sm text-[#C2C5CC]">
                 Previous sessions invalidated. Redirecting to sign in...
               </p>
             </div>
           ) : (
             <>
               <div className="space-y-2 border-b border-[#252525] pb-4">
-                <span className="font-label text-[#EB3E2E]">SECURE PASSWORD RESET</span>
+                <span className="font-label text-[#F24B3D]">SECURE PASSWORD RESET</span>
                 <h1 className="mm-page-title text-2xl sm:text-3xl">CREATE NEW PASSWORD</h1>
-                <p className="text-xs text-[#B8B8B8]">
+                <p className="text-xs text-[#C2C5CC]">
                   Updating password for <strong className="text-[#F5F5F5]">{accountInfo?.email}</strong>.
                 </p>
               </div>
 
               {submitError && (
                 <div className="p-3.5 rounded-xl bg-[#111111] border border-[#EB3E2E] text-xs text-[#F5F5F5] flex items-start gap-2.5">
-                  <AlertCircle className="w-4 h-4 text-[#EB3E2E] shrink-0 mt-0.5" />
+                  <AlertCircle className="w-4 h-4 text-[#F24B3D] shrink-0 mt-0.5" />
                   <span>{submitError}</span>
                 </div>
               )}
@@ -160,7 +160,7 @@ export default function ResetPassword({ token, onNavigate }) {
                     New Password
                   </label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-[#858585] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <Lock className="w-4 h-4 text-[#9CA0A8] absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       id="reset-password"
                       type={showPassword ? 'text' : 'password'}
@@ -173,7 +173,7 @@ export default function ResetPassword({ token, onNavigate }) {
                     <button
                       type="button"
                       onClick={() => setShowPassword((p) => !p)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#858585] hover:text-[#F5F5F5] cursor-pointer"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9CA0A8] hover:text-[#F5F5F5] cursor-pointer"
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -185,7 +185,7 @@ export default function ResetPassword({ token, onNavigate }) {
                     Confirm New Password
                   </label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-[#858585] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <Lock className="w-4 h-4 text-[#9CA0A8] absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       id="reset-confirm"
                       type={showPassword ? 'text' : 'password'}

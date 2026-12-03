@@ -1,0 +1,61 @@
+{
+  "generatedAt": "2026-12-03T18:09:09.325Z",
+  "baseCommit": "085f9b70e457563f92605e3eb6c350d66b77640b",
+  "commercialReleaseVerdict": "CONDITIONAL_GO_FOR_CONTROLLED_PILOT_ONLY",
+  "resolvedInPhase10": [
+    "Started durable OutboxEvent worker cleanly inside server.js lifecycle with graceful shutdown cleanup",
+    "Hardened runWithOptionalTransaction in membershipSync.js to fail closed (503) in production if replica-set transactions are unavailable",
+    "Populated SaaS planSnapshot fields during startTrialForTenant",
+    "Wired live OutboxEvent backlog/dead-letter telemetry into getSystemHealth()",
+    "Loaded CustomRole into authMiddleware.protect for dynamic tenant permissions",
+    "Expanded adminRoutes and financeRoutes RBAC enforcement with Phase 4 roles and requireTenantPermission",
+    "Wired executeIdempotentOperation, logFinancialAudit, and enqueueOutboxEvent into recordInvoicePayment",
+    "Wired TOTP MFA challenge, recovery codes, enroll/verify routes, and exposed effectivePermissions in /api/auth/me",
+    "Fixed centralized Express error handler in server.js to preserve string err.code (e.g. MFA_REQUIRED, IDEMPOTENCY_KEY_CONFLICT)",
+    "Fixed frontend EMPLOYEE routing to prevent unintended /trainer portal routing"
+  ],
+  "openBlockersForUnrestrictedCommercialLaunch": [
+    {
+      "id": "EXT-01",
+      "severity": "HIGH",
+      "category": "DATABASE_MIGRATION",
+      "title": "Live MongoDB Atlas production/staging migration not yet executed",
+      "detail": "Staged migration rehearsal passed on MongoMemoryReplSet, but live Atlas cluster backup, index audit, migration execution, and reconciliation await operator scheduling."
+    },
+    {
+      "id": "EXT-02",
+      "severity": "HIGH",
+      "category": "PAYMENT_GATEWAY",
+      "title": "Razorpay live production KYC, webhook secret, and small-amount live transaction test pending",
+      "detail": "All SaaS payment verification passed in sandbox/HMAC mock tests; live merchant credentials and live webhook verification are unexecuted by policy."
+    },
+    {
+      "id": "EXT-03",
+      "severity": "MEDIUM",
+      "category": "AWS_DEPLOYMENT",
+      "title": "AWS CloudFormation/ECS Fargate deployment and CloudWatch alerting not yet provisioned",
+      "detail": "infra/aws/cloudformation-ecs-fargate.yaml and .github/workflows/ci-cd.yml are authored but require AWS account credentials and live smoke verification."
+    },
+    {
+      "id": "EXT-04",
+      "severity": "HIGH",
+      "category": "BIOMETRIC_HARDWARE",
+      "title": "Supervised physical eSSL X2008 + Windows ADMS Bridge installation acceptance pending",
+      "detail": "25/25 Bridge unit tests and cloud ADMS mocks pass, but physical LAN hardware and Windows host deployment must pass field acceptance."
+    },
+    {
+      "id": "OBS-01",
+      "severity": "LOW",
+      "category": "QA_AUTOMATION",
+      "title": "Playwright connectivity-regression Platform Owner logout assertion & strict row locator",
+      "detail": "Platform logout redirects to /platform/login instead of / (spec asserted /); retry hit strict mode violation from duplicate QA Fitness Hub tenant name across specs in shared session."
+    },
+    {
+      "id": "OBS-02",
+      "severity": "LOW",
+      "category": "RBAC_CONSISTENCY",
+      "title": "reportRoutes.js and settingsRoutes.js value-configuration still check authorize(\"ADMIN\")",
+      "detail": "Unlike adminRoutes and financeRoutes, standalone /api/reports/* and /api/settings/value-configuration restrict directly to ADMIN rather than GYM_OWNER/BRANCH_MANAGER/ACCOUNTANT."
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "generatedAt": "2026-12-03T18:09:09.325Z",
+  "baseCommit": "085f9b70e457563f92605e3eb6c350d66b77640b",
+  "cloudAdmsEndpoints": [
+    "/iclock/cdata",
+    "/iclock/getrequest",
+    "/iclock/devicecmd"
+  ],
+  "bridgeComponent": "ManAndMachine-ADMS-Bridge",
+  "bridgeModules": [
+    "adms",
+    "adms/protocolHandler.js",
+    "adms/requestHandler.js",
+    "adms/requestHandler.js.before-aspx-fix",
+    "adms/requestHandler.js.before-diagnostic",
+    "adms/responseHandler.js",
+    "cli",
+    "cli/logs.js",
+    "cli/queue.js",
+    "cli/status.js",
+    "cloud",
+    "cloud/renderClient.js",
+    "cloud/retryManager.js",
+    "config",
+    "config/settings.js",
+    "monitoring",
+    "monitoring/dashboard.js",
+    "monitoring/health.js",
+    "monitoring/logger.js",
+    "security",
+    "security/deviceRegistry.js",
+    "security/deviceValidation.js",
+    "server.js",
+    "storage",
+    "storage/database.js",
+    "storage/eventQueue.js"
+  ],
+  "capabilitiesVerifiedInTests": [
+    "Multiple CHECK_IN and CHECK_OUT devices per branch",
+    "Device-scoped PIN uniqueness (same PIN permitted across separate devices)",
+    "SQLite queue persistence + schema_migrations (v1_registry_tenant_id)",
+    "Cloud ADMS ATLOG/OPERLOG ingestion with explicit tenant attribution",
+    "Membership expiry denial and renewal recovery synchronization",
+    "Localhost Bridge dashboard & diagnostics without secret leakage (25/25 unit tests pass)"
+  ],
+  "physicalHardwareAcceptancePending": [
+    "Windows PC installation & Windows Service account validation for ManAndMachine-ADMS-Bridge",
+    "Physical eSSL X2008 LAN connectivity & live ADMS handshake acceptance test"
+  ]
+}

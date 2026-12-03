@@ -142,11 +142,11 @@ export default function StaffBiometricSection({
   };
 
   return (
-    <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4 sm:p-5 space-y-3.5">
-      <div className="flex items-center justify-between gap-2 border-b border-[#252525] pb-2.5">
+    <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 sm:p-5 space-y-3.5">
+      <div className="flex items-center justify-between gap-2 border-b border-[#1E1E24] pb-2.5">
         <div className="flex items-center gap-2">
-          <Fingerprint className="w-4 h-4 text-[#EB3E2E]" />
-          <h3 className="font-display text-sm font-bold uppercase tracking-wider text-[#F5F5F5]">
+          <Fingerprint className="w-4 h-4 text-[#F24B3D]" />
+          <h3 className="font-display text-sm font-bold uppercase tracking-wider text-[#F5F5F7]">
             Biometric Status
           </h3>
         </div>
@@ -155,14 +155,14 @@ export default function StaffBiometricSection({
           onClick={loadStatus}
           disabled={loading || submitting}
           title="Refresh biometric status"
-          className="p-1.5 rounded-lg bg-[#202020] hover:bg-[#2A2A2A] text-[#B8B8B8] border border-[#303030] cursor-pointer disabled:opacity-50"
+          className="p-1.5 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A2A] text-[#9CA0A8] border border-[#2A2A32] cursor-pointer disabled:opacity-50"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
         </button>
       </div>
 
       {loading && !statusData ? (
-        <p className="text-xs text-[#858585]">Loading biometric status...</p>
+        <p className="text-xs text-[#9CA0A8]">Loading biometric status...</p>
       ) : (
         <>
           {isEnrolled && (
@@ -173,20 +173,20 @@ export default function StaffBiometricSection({
                   Enrolled
                 </span>
                 {statusData?.biometricUserId && (
-                  <span className="font-mono text-[#B8B8B8]">PIN: {statusData.biometricUserId}</span>
+                  <span className="font-mono text-[#9CA0A8]">PIN: {statusData.biometricUserId}</span>
                 )}
               </div>
-              <div className="text-[#B8B8B8] space-y-1">
+              <div className="text-[#9CA0A8] space-y-1">
                 <p>
                   Enrolled on:{' '}
-                  <span className="text-[#F5F5F5] font-mono">
+                  <span className="text-[#F5F5F7] font-mono">
                     {formatDateTime(statusData?.enrolledAt)}
                   </span>
                 </p>
                 {enrollment?.assignedDeviceId?.deviceName && (
                   <p>
                     Device:{' '}
-                    <span className="text-[#F5F5F5]">
+                    <span className="text-[#F5F5F7]">
                       {enrollment.assignedDeviceId.deviceName}
                     </span>
                   </p>
@@ -196,7 +196,7 @@ export default function StaffBiometricSection({
                 type="button"
                 onClick={() => handleStart(true)}
                 disabled={submitting}
-                className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#202020] hover:bg-[#2C2C2C] text-xs font-bold text-[#F5F5F5] border border-[#353535] cursor-pointer disabled:opacity-50"
+                className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#1E1E24] hover:bg-[#2C2C2C] text-xs font-bold text-[#F5F5F7] border border-[#353535] cursor-pointer disabled:opacity-50"
               >
                 {submitting ? 'Starting...' : 'Re-enroll'}
               </button>
@@ -211,17 +211,17 @@ export default function StaffBiometricSection({
                   Enrollment in progress...
                 </span>
                 {statusData?.biometricUserId && (
-                  <span className="font-mono font-bold text-[#F5F5F5]">
+                  <span className="font-mono font-bold text-[#F5F5F7]">
                     PIN: {statusData.biometricUserId}
                   </span>
                 )}
               </div>
-              <p className="text-[#B8B8B8] leading-relaxed">
+              <p className="text-[#9CA0A8] leading-relaxed">
                 Complete face/fingerprint capture on{' '}
-                <span className="text-[#F5F5F5] font-semibold">
+                <span className="text-[#F5F5F7] font-semibold">
                   {enrollment?.assignedDeviceId?.deviceName || 'the branch X2008 terminal'}
                 </span>{' '}
-                using PIN <span className="font-mono text-[#F5F5F5]">{statusData?.biometricUserId}</span>.
+                using PIN <span className="font-mono text-[#F5F5F7]">{statusData?.biometricUserId}</span>.
                 Status will update to Enrolled automatically once the machine confirms.
               </p>
               <button
@@ -253,7 +253,7 @@ export default function StaffBiometricSection({
                 <select
                   value={selectedDeviceId}
                   onChange={(e) => setSelectedDeviceId(e.target.value)}
-                  className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5]"
+                  className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]"
                 >
                   {branchDevices.map((d) => (
                     <option key={d._id} value={d._id}>
@@ -266,7 +266,7 @@ export default function StaffBiometricSection({
                 type="button"
                 onClick={() => handleStart(false)}
                 disabled={submitting || branchDevices.length === 0}
-                className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[#EB3E2E] hover:bg-[#D43223] text-xs font-bold text-white cursor-pointer disabled:opacity-50"
+                className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[#D62E1F] hover:bg-[#D43223] text-xs font-bold text-white cursor-pointer disabled:opacity-50"
               >
                 {submitting ? 'Retrying...' : 'Retry Enrollment'}
               </button>
@@ -276,7 +276,7 @@ export default function StaffBiometricSection({
           {!isEnrolled && !isInProgress && !isFailed && (
             <div className="space-y-3 text-xs">
               <div>
-                <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#252525] text-[#B8B8B8] border border-[#353535] font-bold uppercase text-[11px]">
+                <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#1E1E24] text-[#9CA0A8] border border-[#353535] font-bold uppercase text-[11px]">
                   Not Enrolled
                 </span>
               </div>
@@ -284,7 +284,7 @@ export default function StaffBiometricSection({
                 <select
                   value={selectedDeviceId}
                   onChange={(e) => setSelectedDeviceId(e.target.value)}
-                  className="w-full bg-[#111111] border border-[#303030] rounded-xl px-3 py-2 text-xs text-[#F5F5F5]"
+                  className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]"
                 >
                   {branchDevices.map((d) => (
                     <option key={d._id} value={d._id}>
@@ -302,7 +302,7 @@ export default function StaffBiometricSection({
                 type="button"
                 onClick={() => handleStart(false)}
                 disabled={submitting || branchDevices.length === 0}
-                className="min-h-[40px] px-4 py-2 rounded-xl bg-[#EB3E2E] hover:bg-[#D43223] text-xs font-bold text-white cursor-pointer disabled:opacity-50"
+                className="min-h-[40px] px-4 py-2 rounded-xl bg-[#D62E1F] hover:bg-[#D43223] text-xs font-bold text-white cursor-pointer disabled:opacity-50"
               >
                 {submitting ? 'Starting...' : 'Start Biometric Enrollment'}
               </button>

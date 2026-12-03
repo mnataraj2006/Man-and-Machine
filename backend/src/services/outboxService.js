@@ -139,7 +139,30 @@ async function processOutboxBatch({ limit = 10, handlerMap = {}, leaseMs = 60000
   return stats;
 }
 
+let outboxTimer = null;
+
+function startOutboxWorker(intervalMs = 30000) {
+  if (process.env.NODE_ENV === 'test' || outboxTimer) return;
+  outboxTimer = setInterval(() => {
+    const mongoose = require('mongoose');
+    if (mongoose.connection.readyState !== 1) return;
+    processOutboxBatch({ limit: 10 }).catch((err) => {
+      console.error('Outbox worker error:', err.message);
+    });
+  }, intervalMs);
+  if (typeof outboxTimer.unref === 'function') outboxTimer.unref();
+}
+
+function stopOutboxWorker() {
+  if (outboxTimer) {
+    clearInterval(outboxTimer);
+    outboxTimer = null;
+  }
+}
+
 module.exports = {
   enqueueOutboxEvent,
   processOutboxBatch,
+  startOutboxWorker,
+  stopOutboxWorker,
 };

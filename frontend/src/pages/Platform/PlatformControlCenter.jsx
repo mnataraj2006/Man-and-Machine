@@ -660,23 +660,48 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
         )}
 
         {section === 'support' && (
-          <div className="rounded-2xl border border-[#282828] bg-[#141414] p-5 space-y-3">
-            <h1 className="text-xl font-bold uppercase">Customer Support Tickets</h1>
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="mm-page-title">Customer Support Tickets</h1>
+                <p className="text-xs text-[#9CA0A8] mt-0.5">
+                  Manage tenant support escalations; internal notes remain private from gyms.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={loadSection}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A2A32] bg-[#16161A] px-3.5 py-2 text-xs font-semibold text-[#C2C5CC] hover:text-white cursor-pointer"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+                Refresh
+              </button>
+            </div>
+
             {(ticketsData.items || []).length === 0 && (
-              <div className="text-xs text-[#888]">No support tickets found.</div>
+              <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-8 text-center text-xs text-[#9CA0A8]">
+                No support tickets found.
+              </div>
             )}
-            {(ticketsData.items || []).map((t) => (
-              <div key={t._id} className="rounded-xl border border-[#2A2A2A] bg-[#181818] p-4 space-y-3 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-bold text-white">
-                    [{t.ticketNumber}] {t.subject}
-                  </span>
-                  <div className="flex items-center gap-2">
+
+            <div className="space-y-3">
+              {(ticketsData.items || []).map((t) => (
+                <div key={t._id} className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 sm:p-5 space-y-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="font-semibold text-sm text-[#F5F5F7]">
+                        <span className="font-mono text-[#F24B3D] mr-1.5">[{t.ticketNumber}]</span>
+                        {t.subject}
+                      </div>
+                      <div className="text-xs text-[#9CA0A8]">
+                        Tenant: <strong className="text-[#C2C5CC]">{t.tenantId?.name || '—'}</strong> • Priority: {t.priority} • Category: {t.category}
+                      </div>
+                    </div>
                     <select
                       aria-label={`Status for ${t.ticketNumber}`}
                       value={t.status}
                       onChange={(e) => handleUpdateTicketStatus(t._id, e.target.value)}
-                      className="rounded-lg border border-[#333] bg-[#141414] px-2 py-1 text-[11px] font-mono text-[#EB3E2E]"
+                      className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-1.5 text-xs font-mono text-[#F24B3D] cursor-pointer"
                     >
                       <option value="OPEN">OPEN</option>
                       <option value="IN_PROGRESS">IN_PROGRESS</option>
@@ -685,52 +710,58 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
                       <option value="CLOSED">CLOSED</option>
                     </select>
                   </div>
-                </div>
-                <div className="text-[#888]">
-                  Tenant: {t.tenantId?.name || '—'} • Priority: {t.priority} • Category: {t.category}
-                </div>
-                {(t.messages || []).length > 0 && (
-                  <div className="space-y-1.5 rounded-lg border border-[#242424] bg-[#121212] p-2.5 max-h-40 overflow-y-auto">
-                    {t.messages.map((m, idx) => (
-                      <div key={m._id || idx} className="text-[11px]">
-                        <span className="font-semibold text-white">{m.senderName || m.senderRole}: </span>
-                        <span className="text-[#CFCFCF]">{m.body}</span>
-                      </div>
-                    ))}
+
+                  {(t.messages || []).length > 0 && (
+                    <div className="space-y-1.5 rounded-lg border border-[#202027] bg-[#111114] p-3 max-h-44 overflow-y-auto">
+                      {t.messages.map((m, idx) => (
+                        <div key={m._id || idx} className="text-xs leading-relaxed">
+                          <span className="font-semibold text-[#F5F5F7]">{m.senderName || m.senderRole}: </span>
+                          <span className="text-[#C2C5CC]">{m.body}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="text"
+                      placeholder="Write a platform support reply..."
+                      value={replyDrafts[t._id] || ''}
+                      onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [t._id]: e.target.value }))}
+                      className="mm-input flex-1"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleReplyTicket(t._id)}
+                      className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#D62E1F] hover:bg-[#BD2417] px-4 py-2 text-xs font-semibold text-white cursor-pointer shrink-0"
+                    >
+                      <Send className="h-3.5 w-3.5" aria-hidden="true" /> Reply
+                    </button>
                   </div>
-                )}
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="Write a platform support reply..."
-                    value={replyDrafts[t._id] || ''}
-                    onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [t._id]: e.target.value }))}
-                    className="flex-1 rounded-lg border border-[#303030] bg-[#141414] px-3 py-1.5 text-xs text-white"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleReplyTicket(t._id)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#EB3E2E] px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
-                  >
-                    <Send className="h-3 w-3" /> Reply
-                  </button>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         )}
 
         {section === 'users' && (
-          <div className="space-y-4">
-            <form onSubmit={handleCreatePlatformUser} className="rounded-2xl border border-[#282828] bg-[#141414] p-5 space-y-3">
-              <h2 className="text-sm font-bold uppercase">Add Platform Staff User</h2>
+          <div className="space-y-5">
+            <div>
+              <h1 className="mm-page-title">Platform Staff &amp; Access Control</h1>
+              <p className="text-xs text-[#9CA0A8] mt-0.5">
+                Manage platform administrators, finance, support, and technical staff separately from gym tenant users.
+              </p>
+            </div>
+
+            <form onSubmit={handleCreatePlatformUser} className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-4">
+              <h2 className="text-sm font-bold text-[#F5F5F7]">Add Platform Staff User</h2>
               <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
                 <input
                   required
                   placeholder="Full Name"
                   value={userForm.name}
                   onChange={(e) => setUserForm((f) => ({ ...f, name: e.target.value }))}
-                  className="rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2 text-white"
+                  className="mm-input"
                 />
                 <input
                   required
@@ -738,7 +769,7 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
                   placeholder="Email"
                   value={userForm.email}
                   onChange={(e) => setUserForm((f) => ({ ...f, email: e.target.value }))}
-                  className="rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2 text-white"
+                  className="mm-input"
                 />
                 <input
                   required
@@ -746,12 +777,12 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
                   placeholder="Password (8+ chars)"
                   value={userForm.password}
                   onChange={(e) => setUserForm((f) => ({ ...f, password: e.target.value }))}
-                  className="rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2 text-white"
+                  className="mm-input"
                 />
                 <select
                   value={userForm.role}
                   onChange={(e) => setUserForm((f) => ({ ...f, role: e.target.value }))}
-                  className="rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2 text-white"
+                  className="mm-select"
                 >
                   <option value="PLATFORM_SUPPORT">PLATFORM_SUPPORT</option>
                   <option value="PLATFORM_FINANCE">PLATFORM_FINANCE</option>
@@ -760,45 +791,82 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
                   <option value="PLATFORM_OWNER">PLATFORM_OWNER</option>
                 </select>
               </div>
-              <button type="submit" className="rounded-xl bg-[#EB3E2E] px-4 py-2 text-xs font-bold uppercase text-white">
+              <button
+                type="submit"
+                className="min-h-[40px] rounded-lg bg-[#D62E1F] hover:bg-[#BD2417] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+              >
                 Create Platform User
               </button>
             </form>
 
-            <div className="rounded-2xl border border-[#282828] bg-[#141414] p-5 space-y-2 text-xs">
-              {platformUsers.map((u) => {
-                const currentUser = (() => {
-                  try {
-                    return JSON.parse(localStorage.getItem('mm_auth_user') || 'null');
-                  } catch {
-                    return null;
-                  }
-                })();
-                const isSelf =
-                  (currentUser?._id && String(u._id) === String(currentUser._id)) ||
-                  (currentUser?.id && String(u._id) === String(currentUser.id)) ||
-                  (currentUser?.email && u.email === currentUser.email);
+            <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] overflow-hidden">
+              <div className="mm-table-wrap">
+                <table className="mm-table">
+                  <thead>
+                    <tr>
+                      <th>Staff Member</th>
+                      <th>Role</th>
+                      <th>MFA</th>
+                      <th>Status</th>
+                      <th className="text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {platformUsers.map((u) => {
+                      const currentUser = (() => {
+                        try {
+                          return JSON.parse(localStorage.getItem('mm_auth_user') || 'null');
+                        } catch {
+                          return null;
+                        }
+                      })();
+                      const isSelf =
+                        (currentUser?._id && String(u._id) === String(currentUser._id)) ||
+                        (currentUser?.id && String(u._id) === String(currentUser.id)) ||
+                        (currentUser?.email && u.email === currentUser.email);
 
-                return (
-                  <div key={u._id} className="flex items-center justify-between border-b border-[#222] py-2 gap-3">
-                    <div>
-                      <span className="font-semibold text-white">{u.name}</span> ({u.email})
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="font-mono text-[#EB3E2E]">{u.role} • {u.status}</div>
-                      {!isSelf && (
-                        <button
-                          type="button"
-                          onClick={() => handleTogglePlatformUserStatus(u)}
-                          className="rounded-lg border border-[#333] bg-[#1A1A1A] px-2.5 py-1 text-[11px] font-semibold text-[#D0D0D0] hover:border-[#EB3E2E] cursor-pointer"
-                        >
-                          {u.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
+                      return (
+                        <tr key={u._id}>
+                          <td>
+                            <div className="font-semibold text-[#F5F5F7]">{u.name}</div>
+                            <div className="text-xs text-[#9CA0A8]">{u.email}</div>
+                          </td>
+                          <td className="font-mono text-xs text-[#C2C5CC]">{u.role}</td>
+                          <td className="text-xs">
+                            <span className={u.mfaEnabled ? 'text-emerald-400 font-medium' : 'text-[#9CA0A8]'}>
+                              {u.mfaEnabled ? 'Enabled' : 'Not enrolled'}
+                            </span>
+                          </td>
+                          <td>
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${
+                                u.status === 'ACTIVE'
+                                  ? 'bg-emerald-500/12 text-emerald-300 border-emerald-500/35'
+                                  : 'bg-red-500/12 text-red-300 border-red-500/35'
+                              }`}
+                            >
+                              {u.status}
+                            </span>
+                          </td>
+                          <td className="text-right">
+                            {!isSelf ? (
+                              <button
+                                type="button"
+                                onClick={() => handleTogglePlatformUserStatus(u)}
+                                className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-1.5 text-xs font-semibold text-[#C2C5CC] hover:border-[#F24B3D] hover:text-white cursor-pointer"
+                              >
+                                {u.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
+                              </button>
+                            ) : (
+                              <span className="text-xs text-[#9CA0A8]">Current user</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         )}
@@ -841,31 +909,115 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
         )}
 
         {section === 'audit' && (
-          <div className="rounded-2xl border border-[#282828] bg-[#141414] p-5 space-y-2 text-xs">
-            <h1 className="text-xl font-bold uppercase mb-3">Platform Audit Logs (Immutable)</h1>
-            {(auditLogs.items || []).map((log) => (
-              <div key={log._id} className="flex flex-wrap justify-between border-b border-[#202020] py-2">
-                <div>
-                  <span className="font-mono text-[#EB3E2E]">{log.action}</span> • {log.targetEntity}{' '}
-                  {log.reason ? `— ${log.reason}` : ''}
-                </div>
-                <div className="text-[#888] font-mono">
-                  {log.actorRole} • {new Date(log.createdAt).toLocaleString()}
-                </div>
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="mm-page-title">Platform Audit Logs (Immutable)</h1>
+                <p className="text-xs text-[#9CA0A8] mt-0.5">
+                  Sanitized security, billing, and governance ledger recorded chronologically.
+                </p>
               </div>
-            ))}
+              <button
+                type="button"
+                onClick={loadSection}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A2A32] bg-[#16161A] px-3.5 py-2 text-xs font-semibold text-[#C2C5CC] hover:text-white cursor-pointer"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+                Refresh
+              </button>
+            </div>
+            <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] overflow-hidden">
+              <div className="mm-table-wrap">
+                <table className="mm-table">
+                  <thead>
+                    <tr>
+                      <th>Timestamp</th>
+                      <th>Action</th>
+                      <th>Target</th>
+                      <th>Actor Role</th>
+                      <th>Details</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(auditLogs.items || []).length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="text-center text-xs text-[#9CA0A8] py-8">
+                          No audit log events recorded yet.
+                        </td>
+                      </tr>
+                    ) : (
+                      (auditLogs.items || []).map((log) => (
+                        <tr key={log._id}>
+                          <td className="font-mono text-xs text-[#9CA0A8] whitespace-nowrap mm-tabular">
+                            {new Date(log.createdAt).toLocaleString('en-IN')}
+                          </td>
+                          <td className="font-mono text-xs font-semibold text-[#F24B3D]">{log.action}</td>
+                          <td className="text-xs text-[#F5F5F7]">{log.targetEntity || '—'}</td>
+                          <td className="font-mono text-xs text-[#C2C5CC]">{log.actorRole || '—'}</td>
+                          <td className="text-xs text-[#C2C5CC] max-w-md truncate">{log.reason || '—'}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         )}
 
-        {section === 'health' && health && (
-          <div className="rounded-2xl border border-[#282828] bg-[#141414] p-5 space-y-3 text-xs">
-            <h1 className="text-xl font-bold uppercase">System Health</h1>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              <div className="rounded-xl bg-[#1A1A1A] p-3">API: <strong className="text-emerald-400">{health.apiStatus}</strong></div>
-              <div className="rounded-xl bg-[#1A1A1A] p-3">MongoDB: <strong className="text-emerald-400">{health.databaseStatus}</strong></div>
-              <div className="rounded-xl bg-[#1A1A1A] p-3">Active Bridges: <strong>{health.biometric?.activeBridges}</strong></div>
-              <div className="rounded-xl bg-[#1A1A1A] p-3">Failed Webhooks: <strong>{health.webhooks?.failedEvents}</strong></div>
+        {section === 'health' && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="mm-page-title">System Health &amp; Worker Telemetry</h1>
+                <p className="text-xs text-[#9CA0A8] mt-0.5">
+                  Live application, MongoDB replica set, outbox queue, bridge fleet, and webhook telemetry.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={loadSection}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A2A32] bg-[#16161A] px-3.5 py-2 text-xs font-semibold text-[#C2C5CC] hover:text-white cursor-pointer"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+                Refresh
+              </button>
             </div>
+
+            {!health ? (
+              <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-8 text-center text-xs text-[#9CA0A8]">
+                Loading system health telemetry...
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-1">
+                  <div className="text-xs text-[#9CA0A8]">API Service Status</div>
+                  <div className="text-lg font-bold text-emerald-400">{health.apiStatus || 'UNKNOWN'}</div>
+                  <div className="text-xs text-[#C2C5CC] font-mono">MongoDB: {health.databaseStatus || 'UNKNOWN'}</div>
+                </div>
+                <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-1">
+                  <div className="text-xs text-[#9CA0A8]">Durable Outbox Worker</div>
+                  <div className="text-lg font-bold text-[#F5F5F7]">
+                    {health.schedulers?.outboxWorker || 'UNKNOWN'}
+                  </div>
+                  <div className="text-xs text-[#C2C5CC] mm-tabular">
+                    Pending: {health.outbox?.pendingCount ?? 0} • Dead-letter:{' '}
+                    <span className={(health.outbox?.deadLetterCount ?? 0) > 0 ? 'text-red-400 font-semibold' : ''}>
+                      {health.outbox?.deadLetterCount ?? 0}
+                    </span>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-1">
+                  <div className="text-xs text-[#9CA0A8]">Biometric Bridges &amp; Webhooks</div>
+                  <div className="text-lg font-bold text-[#F5F5F7] mm-tabular">
+                    {health.biometric?.activeBridges ?? 0} Active Bridges
+                  </div>
+                  <div className="text-xs text-[#C2C5CC] mm-tabular">
+                    Failed Webhooks: {health.webhooks?.failedEvents ?? 0}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
 

@@ -1,0 +1,671 @@
+{
+  "generatedAt": "2026-12-03T18:09:09.325Z",
+  "baseCommit": "085f9b70e457563f92605e3eb6c350d66b77640b",
+  "totalModels": 70,
+  "modelsWithTenantId": 34,
+  "modelsWithBranchId": 29,
+  "modelsWithObjectIdRefs": 63,
+  "integrityMechanisms": [
+    "backend/src/utils/referentialIntegrity.js (assertSameTenantRefs plugin)",
+    "backend/src/utils/tenantContext.js (AsyncLocalStorage fail-closed tenant scoping)",
+    "backend/src/utils/membershipSync.js (runStrictTransaction + fail-closed runWithOptionalTransaction in production)",
+    "backend/src/scripts/indexAudit.js (schema-vs-DB index verification)"
+  ],
+  "models": [
+    {
+      "file": "AccessControlEvent.js",
+      "hasTenantId": false,
+      "hasBranchId": true,
+      "refs": [
+        "AccessController",
+        "Branch",
+        "ClientProfile",
+        "BiometricDevice",
+        "User"
+      ]
+    },
+    {
+      "file": "AccessController.js",
+      "hasTenantId": false,
+      "hasBranchId": true,
+      "refs": [
+        "Branch",
+        "BiometricDevice"
+      ]
+    },
+    {
+      "file": "AdmsBridgeState.js",
+      "hasTenantId": true,
+      "hasBranchId": false,
+      "refs": [
+        "Tenant"
+      ]
+    },
+    {
+      "file": "Attendance.js",
+      "hasTenantId": true,
+      "hasBranchId": true,
+      "refs": [
+        "User",
+        "ClientProfile",
+        "Employee",
+        "TrainerProfile",
+        "Tenant",
+        "Branch",
+        "BiometricDevice"
+      ]
+    },
+    {
+      "file": "AttendanceNotification.js",
+      "hasTenantId": false,
+      "hasBranchId": true,
+      "refs": [
+        "Attendance",
+        "Employee",
+        "ClientProfile",
+        "Branch",
+        "BiometricDevice",
+        "User"
+      ]
+    },
+    {
+      "file": "BackupRecord.js",
+      "hasTenantId": false,
+      "hasBranchId": false,
+      "refs": []
+    },
+    {
+      "file": "BiometricConsent.js",
+      "hasTenantId": false,
+      "hasBranchId": true,
+      "refs": [
+        "ClientProfile",
+        "User",
+        "Branch"
+      ]
+    },
+    {
+      "file": "BiometricDevice.js",
+      "hasTenantId": true,
+      "hasBranchId": true,
+      "refs": [
+        "Tenant",
+        "Branch",
+        "User",
+        "BiometricDevice"
+      ]
+    },
+    {
+      "file": "BiometricDeviceCommand.js",
+      "hasTenantId": false,
+      "hasBranchId": true,
+      "refs": [
+        "BiometricDevice",
+        "Branch",
+        "BiometricDeviceSyncJob",
+        "User"
+      ]
+    },
+    {
+      "file": "BiometricDeviceLog.js",
+      "hasTenantId": false,
+      "hasBranchId": true,
+      "refs": [
+        "BiometricDevice",
+        "Branch",
+        "User"
+      ]
+    },
+    {
+      "file": "BiometricDeviceSyncJob.js",
+      "hasTenantId": false,
+      "hasBranchId": true,
+      "refs": [
+        "BiometricEnrollment",
+        "ClientProfile",
+        "Employee",
+        "TrainerProfile",
+        "BiometricDevice",
+        "Branch",
+        "BiometricDeviceCommand",
+        "User"
+      ]
+    },
+    {
+      "file": "BiometricEnrollment.js",
+      "hasTenantId": false,
+      "hasBranchId": true,
+      "refs": [
+        "User",
+        "ClientProfile",
+        "Employee",
+        "TrainerProfile",
+        "Branch",
+        "BiometricDevice",
+        "BiometricConsent",
+        "BiometricDeviceSyncJob"
+      ]
+    },
+    {
+      "file": "BiometricPinSequence.js",
+      "hasTenantId": false,
+      "hasBranchId": false,
+      "refs": []
+    },
+    {
+      "file": "BiometricUserMapping.js",
+      "hasTenantId": false,
+      "hasBranchId": true,
+      "refs": [
+        "ClientProfile",
+        "Employee",
+        "TrainerProfile",
+        "User",
+        "BiometricDevice",
+        "Branch"
+      ]
+    },
+    {
+      "file": "Branch.js",
+      "hasTenantId": true,
+      "hasBranchId": false,
+      "refs": [
+        "Tenant"
+      ]
+    },
+    {
+      "file": "BridgeRegistration.js",
+      "hasTenantId": true,
+      "hasBranchId": true,
+      "refs": [
+        "User",
+        "Tenant",
+        "Branch",
+        "BiometricDevice"
+      ]
+    },
+    {
+      "file": "ClientProfile.js",
+      "hasTenantId": true,
+      "hasBranchId": true,
+      "refs": [
+        "User",
+        "Tenant",
+        "Branch"
+      ]
+    },
+    {
+      "file": "ClientSequence.js",
+      "hasTenantId": true,
+      "hasBranchId": false,
+      "refs": [
+        "Tenant"
+      ]
+    },
+    {
+      "file": "CustomRole.js",
+      "hasTenantId": true,
+      "hasBranchId": false,
+      "refs": [
+        "User"
+      ]
+    },
+    {
+      "file": "DashboardConfiguration.js",
+      "hasTenantId": true,
+      "hasBranchId": true,
+      "refs": [
+        "User",
+        "Tenant",
+        "Branch"
+      ]
+    },
+    {
+      "file": "EmailLog.js",
+      "hasTenantId": false,
+      "hasBranchId": true,
+      "refs": [
+        "ClientProfile",
+        "User",
+        "Branch"
+      ]
+    },
+    {
+      "file": "EmailTemplate.js",
+      "hasTenantId": true,
+      "hasBranchId": false,
+      "refs": [
+        "User"
+      ]
+    },
+    {
+      "file": "Employee.js",
+      "hasTenantId": true,
+      "hasBranchId": true,
+      "refs": [
+        "User",
+        "Tenant",
+        "Branch",
+        "BiometricDevice"
+      ]
+    },
+    {
+      "file": "Enquiry.js",
+      "hasTenantId": false,
+      "hasBranchId": true,
+      "refs": [
+        "Branch",
+        "User"
+      ]
+    },
+    {
+      "file": "Exercise.js",
+      "hasTenantId": true,
+      "hasBranchId": false,
+      "refs": []
+    },
+    {
+      "file": "Expense.js",
+      "hasTenantId": true,
+      "hasBranchId": true,
+      "refs": [
+        "User",
+        "Branch"
+      ]
+    },
+    {
+      "file": "FinanceConfig.js",
+      "hasTenantId": true,
+      "hasBranchId": false,
+      "refs": [
+        "Tenant",
+        "User"
+      ]
+    },
+    {
+      "file": "FinanceCounter.js",
+      "hasTenantId": true,
+      "hasBranchId": false,
+      "refs": [
+        "Tenant"
+      ]
+    },
+    {
+      "file": "IdempotencyRecord.js",
+      "hasTenantId": true,
+      "hasBranchId": false,
+      "refs": [
+        "Tenant",
+        "User"
+      ]
+    },
+    {
+      "file": "Invoice.js",
+      "hasTenantId": true,
+      "hasBranchId": true,
+      "refs": [
+        "User",
+        "ClientProfile",
+        "Membership",
+        "TrainerBooking",
+        "Branch"
+      ]
+    },
+    {
+      "file": "Membership.js",
+      "hasTenantId": false,
+      "hasBranchId": true,
+      "refs": [
+        "User",
+        "ClientProfile",
+        "Branch",
+        "MembershipPlan",
+        "Payment"
+      ]
+    },
+    {
+      "file": "MembershipPlan.js",
+      "hasTenantId": false,
+      "hasBranchId": true,
+      "refs": [
+        "Branch",
+        "User"
+      ]
+    },
+    {
+      "file": "MigrationRecord.js",
+      "hasTenantId": false,
+      "hasBranchId": false,
+      "refs": []
+    },
+    {
+      "file": "Notification.js",
+      "hasTenantId": false,
+      "hasBranchId": false,
+      "refs": [
+        "User"
+      ]
+    },
+    {
+      "file": "OutboxEvent.js",
+      "hasTenantId": true,
+      "hasBranchId": false,
+      "refs": []
+    },
+    {
+      "file": "Payment.js",
+      "hasTenantId": true,
+      "hasBranchId": true,
+      "refs": [
+        "User",
+        "ClientProfile",
+        "Branch",
+        "Invoice",
+        "Membership"
+      ]
+    },
+    {
+      "file": "PendingGymRegistration.js",
+      "hasTenantId": false,
+      "hasBranchId": false,
+      "refs": [
+        "SaasPlan",
+        "Tenant",
+        "User",
+        "Branch",
+        "SaasSubscription",
+        "SaasInvoice"
+      ]
+    },
+    {
+      "file": "PlatformAnnouncement.js",
+      "hasTenantId": false,
+      "hasBranchId": false,
+      "refs": [
+        "User"
+      ]
+    },
+    {
+      "file": "PlatformAuditLog.js",
+      "hasTenantId": true,
+      "hasBranchId": false,
+      "refs": [
+        "User",
+        "Tenant"
+      ]
+    },
+    {
+      "file": "PlatformSettings.js",
+      "hasTenantId": false,
+      "hasBranchId": false,
+      "refs": [
+        "User"
+      ]
+    },
+    {
+      "file": "PlatformSupportAccessSession.js",
+      "hasTenantId": true,
+      "hasBranchId": false,
+      "refs": [
+        "Tenant",
+        "User"
+      ]
+    },
+    {
+      "file": "ProgressRecord.js",
+      "hasTenantId": false,
+      "hasBranchId": false,
+      "refs": [
+        "User"
+      ]
+    },
+    {
+      "file": "RefundRecord.js",
+      "hasTenantId": true,
+      "hasBranchId": false,
+      "refs": [
+        "Payment",
+        "Invoice",
+        "Membership",
+        "User"
+      ]
+    },
+    {
+      "file": "RevokedToken.js",
+      "hasTenantId": false,
+      "hasBranchId": false,
+      "refs": [
+        "User"
+      ]
+    },
+    {
+      "file": "SaasBillingConfig.js",
+      "hasTenantId": false,
+      "hasBranchId": false,
+      "refs": []
+    },
+    {
+      "file": "SaasInvoice.js",
+      "hasTenantId": true,
+      "hasBranchId": false,
+      "refs": [
+        "Tenant",
+        "SaasSubscription",
+        "SaasPayment"
+      ]
+    },
+    {
+      "file": "SaasPayment.js",
+      "hasTenantId": true,
+      "hasBranchId": false,
+      "refs": [
+        "Tenant",
+        "SaasSubscription",
+        "SaasPlan",
+        "SaasInvoice",
+        "User"
+      ]
+    },
+    {
+      "file": "SaasPlan.js",
+      "hasTenantId": false,
+      "hasBranchId": false,
+      "refs": [
+        "User"
+      ]
+    },
+    {
+      "file": "SaasSubscription.js",
+      "hasTenantId": true,
+      "hasBranchId": false,
+      "refs": [
+        "SaasPlan",
+        "User",
+        "Tenant"
+      ]
+    },
+    {
+      "file": "SaasWebhookEvent.js",
+      "hasTenantId": true,
+      "hasBranchId": false,
+      "refs": [
+        "Tenant"
+      ]
+    },
+    {
+      "file": "SchedulerLock.js",
+      "hasTenantId": false,
+      "hasBranchId": false,
+      "refs": []
+    },
+    {
+      "file": "SmsLog.js",
+      "hasTenantId": false,
+      "hasBranchId": true,
+      "refs": [
+        "ClientProfile",
+        "User",
+        "Branch"
+      ]
+    },
+    {
+      "file": "SmsSettings.js",
+      "hasTenantId": true,
+      "hasBranchId": false,
+      "refs": [
+        "User"
+      ]
+    },
+    {
+      "file": "SmsTemplate.js",
+      "hasTenantId": true,
+      "hasBranchId": false,
+      "refs": [
+        "User"
+      ]
+    },
+    {
+      "file": "StaffInvitation.js",
+      "hasTenantId": true,
+      "hasBranchId": false,
+      "refs": [
+        "Branch",
+        "User"
+      ]
+    },
+    {
+      "file": "SupportTicket.js",
+      "hasTenantId": true,
+      "hasBranchId": false,
+      "refs": [
+        "User",
+        "Tenant"
+      ]
+    },
+    {
+      "file": "Tenant.js",
+      "hasTenantId": false,
+      "hasBranchId": false,
+      "refs": [
+        "SaasSubscription",
+        "User"
+      ]
+    },
+    {
+      "file": "TenantUsageCounter.js",
+      "hasTenantId": true,
+      "hasBranchId": false,
+      "refs": [
+        "Tenant"
+      ]
+    },
+    {
+      "file": "TrainerBooking.js",
+      "hasTenantId": false,
+      "hasBranchId": true,
+      "refs": [
+        "User",
+        "Branch",
+        "TrainingAppointment",
+        "Payment"
+      ]
+    },
+    {
+      "file": "TrainerNote.js",
+      "hasTenantId": false,
+      "hasBranchId": false,
+      "refs": [
+        "User"
+      ]
+    },
+    {
+      "file": "TrainerProfile.js",
+      "hasTenantId": false,
+      "hasBranchId": true,
+      "refs": [
+        "User",
+        "Branch",
+        "BiometricDevice"
+      ]
+    },
+    {
+      "file": "TrainingAppointment.js",
+      "hasTenantId": false,
+      "hasBranchId": true,
+      "refs": [
+        "User",
+        "Branch"
+      ]
+    },
+    {
+      "file": "User.js",
+      "hasTenantId": true,
+      "hasBranchId": true,
+      "refs": [
+        "Tenant",
+        "Branch",
+        "CustomRole"
+      ]
+    },
+    {
+      "file": "WebsiteContent.js",
+      "hasTenantId": false,
+      "hasBranchId": false,
+      "refs": [
+        "User"
+      ]
+    },
+    {
+      "file": "WebsiteMedia.js",
+      "hasTenantId": false,
+      "hasBranchId": false,
+      "refs": [
+        "User"
+      ]
+    },
+    {
+      "file": "WhatsAppAutomation.js",
+      "hasTenantId": true,
+      "hasBranchId": false,
+      "refs": [
+        "User"
+      ]
+    },
+    {
+      "file": "WhatsAppMessage.js",
+      "hasTenantId": false,
+      "hasBranchId": true,
+      "refs": [
+        "User",
+        "Branch",
+        "WhatsAppTemplate"
+      ]
+    },
+    {
+      "file": "WhatsAppTemplate.js",
+      "hasTenantId": true,
+      "hasBranchId": false,
+      "refs": [
+        "User"
+      ]
+    },
+    {
+      "file": "WorkoutPlan.js",
+      "hasTenantId": false,
+      "hasBranchId": true,
+      "refs": [
+        "User",
+        "Branch"
+      ]
+    },
+    {
+      "file": "WorkoutSession.js",
+      "hasTenantId": false,
+      "hasBranchId": false,
+      "refs": [
+        "User",
+        "WorkoutPlan"
+      ]
+    }
+  ]
+}

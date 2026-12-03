@@ -63,7 +63,7 @@ export default function ActivateAccount({ token, onNavigate }) {
     if (/[0-9]/.test(pass)) score += 1;
     if (/[^A-Za-z0-9]/.test(pass)) score += 1;
 
-    if (score <= 1) return { score: 1, label: 'Weak (use 8+ chars with letters & numbers)', color: 'bg-[#EB3E2E]' };
+    if (score <= 1) return { score: 1, label: 'Weak (use 8+ chars with letters & numbers)', color: 'bg-[#D62E1F]' };
     if (score === 2) return { score: 2, label: 'Fair (min 8 chars with letter & number)', color: 'bg-amber-500' };
     if (score === 3) return { score: 3, label: 'Strong', color: 'bg-emerald-500' };
     return { score: 4, label: 'Maximum Security', color: 'bg-emerald-400' };
@@ -110,10 +110,10 @@ export default function ActivateAccount({ token, onNavigate }) {
   };
 
   return (
-    <div className="min-h-screen bg-[#090909] text-[#F5F5F5] flex flex-col justify-between selection:bg-[#EB3E2E] selection:text-white">
+    <div className="min-h-screen bg-[#09090B] text-[#F5F5F5] flex flex-col justify-between selection:bg-[#D62E1F] selection:text-white">
       <header className="h-16 px-6 sm:px-10 border-b border-[#252525] bg-[#111111] flex items-center justify-between">
         <a href="/login" onClick={goToLogin} className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded bg-[#EB3E2E]/15 border border-[#EB3E2E]/40 flex items-center justify-center text-[#EB3E2E] font-bold text-xs">
+          <div className="w-8 h-8 rounded bg-[#D62E1F]/15 border border-[#EB3E2E]/40 flex items-center justify-center text-[#F24B3D] font-bold text-xs">
             G
           </div>
           <span className="font-display font-bold text-sm uppercase tracking-tight text-[#F5F5F5]">
@@ -124,7 +124,7 @@ export default function ActivateAccount({ token, onNavigate }) {
         <a
           href="/login"
           onClick={goToLogin}
-          className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#B8B8B8] hover:text-[#EB3E2E] transition-colors"
+          className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#C2C5CC] hover:text-[#F24B3D] transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Sign In</span>
@@ -132,22 +132,22 @@ export default function ActivateAccount({ token, onNavigate }) {
       </header>
 
       <main className="flex-1 flex items-center justify-center p-6">
-        <div className="w-full max-w-md bg-[#181818] border border-[#303030] rounded-2xl p-6 sm:p-8 shadow-2xl space-y-6">
+        <div className="w-full max-w-md bg-[#16161A] border border-[#2A2A32] rounded-2xl p-6 sm:p-8 shadow-2xl space-y-6">
           {verifying ? (
             <div className="py-10 flex flex-col items-center justify-center gap-3 text-center">
               <div className="w-8 h-8 border-2 border-[#EB3E2E] border-t-transparent rounded-full animate-spin" />
-              <p className="text-xs uppercase font-mono tracking-wider text-[#B8B8B8]">
+              <p className="text-xs uppercase font-mono tracking-wider text-[#C2C5CC]">
                 Verifying single-use invitation link...
               </p>
             </div>
           ) : verifyError ? (
             <div className="space-y-5 text-center py-4">
-              <div className="w-12 h-12 rounded-xl bg-[#EB3E2E]/15 border border-[#EB3E2E]/40 flex items-center justify-center text-[#EB3E2E] mx-auto">
+              <div className="w-12 h-12 rounded-xl bg-[#D62E1F]/15 border border-[#EB3E2E]/40 flex items-center justify-center text-[#F24B3D] mx-auto">
                 <AlertCircle className="w-6 h-6" />
               </div>
               <div className="space-y-2">
                 <h1 className="mm-page-title text-2xl">INVITATION LINK INVALID</h1>
-                <p className="text-sm text-[#B8B8B8] leading-relaxed">{verifyError}</p>
+                <p className="text-sm text-[#C2C5CC] leading-relaxed">{verifyError}</p>
               </div>
               <button
                 type="button"
@@ -164,19 +164,19 @@ export default function ActivateAccount({ token, onNavigate }) {
                 <CheckCircle2 className="w-6 h-6" />
               </div>
               <h1 className="mm-page-title text-2xl">ACCOUNT ACTIVATED</h1>
-              <p className="text-sm text-[#B8B8B8]">
+              <p className="text-sm text-[#C2C5CC]">
                 Your password has been saved securely. Redirecting to login...
               </p>
             </div>
           ) : (
             <>
               <div className="space-y-2 border-b border-[#252525] pb-5">
-                <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-[#EB3E2E]">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-[#F24B3D]">
                   <ShieldCheck className="w-3.5 h-3.5" />
                   COACH ACCOUNT ACTIVATION
                 </span>
                 <h1 className="mm-page-title text-2xl sm:text-3xl">SET YOUR PASSWORD</h1>
-                <p className="text-xs text-[#B8B8B8]">
+                <p className="text-xs text-[#C2C5CC]">
                   Welcome, <strong className="text-[#F5F5F5]">{accountInfo?.name}</strong> ({accountInfo?.email})
                   {accountInfo?.branch?.city ? ` • ${accountInfo.branch.city} Branch` : ''}.
                 </p>
@@ -184,7 +184,7 @@ export default function ActivateAccount({ token, onNavigate }) {
 
               {submitError && (
                 <div className="p-3.5 rounded-xl bg-[#111111] border border-[#EB3E2E] text-xs text-[#F5F5F5] flex items-start gap-2.5">
-                  <AlertCircle className="w-4 h-4 text-[#EB3E2E] shrink-0 mt-0.5" />
+                  <AlertCircle className="w-4 h-4 text-[#F24B3D] shrink-0 mt-0.5" />
                   <span>{submitError}</span>
                 </div>
               )}
@@ -195,7 +195,7 @@ export default function ActivateAccount({ token, onNavigate }) {
                     New Password
                   </label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-[#858585] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <Lock className="w-4 h-4 text-[#9CA0A8] absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       id="new-password"
                       type={showPassword ? 'text' : 'password'}
@@ -208,7 +208,7 @@ export default function ActivateAccount({ token, onNavigate }) {
                     <button
                       type="button"
                       onClick={() => setShowPassword((p) => !p)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#858585] hover:text-[#F5F5F5] cursor-pointer"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9CA0A8] hover:text-[#F5F5F5] cursor-pointer"
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -227,7 +227,7 @@ export default function ActivateAccount({ token, onNavigate }) {
                           />
                         ))}
                       </div>
-                      <span className="text-[11px] text-[#B8B8B8] block">{strength.label}</span>
+                      <span className="text-[11px] text-[#C2C5CC] block">{strength.label}</span>
                     </div>
                   )}
                 </div>
@@ -237,7 +237,7 @@ export default function ActivateAccount({ token, onNavigate }) {
                     Confirm Password
                   </label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-[#858585] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <Lock className="w-4 h-4 text-[#9CA0A8] absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       id="confirm-password"
                       type={showConfirm ? 'text' : 'password'}
@@ -250,7 +250,7 @@ export default function ActivateAccount({ token, onNavigate }) {
                     <button
                       type="button"
                       onClick={() => setShowConfirm((p) => !p)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#858585] hover:text-[#F5F5F5] cursor-pointer"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9CA0A8] hover:text-[#F5F5F5] cursor-pointer"
                       aria-label={showConfirm ? 'Hide password' : 'Show password'}
                     >
                       {showConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}

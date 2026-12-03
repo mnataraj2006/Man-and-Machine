@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { protect, authorize } = require('../middleware/authMiddleware');
+const { requireTenantPermission } = require('../utils/tenantPermissions');
 const { requireFeature } = require('../services/saasUsageEntitlementService');
 const adminController = require('../controllers/adminController');
 const valueConfigController = require('../controllers/valueConfigController');
@@ -13,9 +14,9 @@ const onboardingController = require('../controllers/onboardingController');
 const tenantConfigController = require('../controllers/tenantConfigController');
 const { handleTrainerPhotoUpload } = require('../services/trainerPhotoService');
 
-// All admin routes require valid token and ADMIN role
+// All admin routes require valid token and authorized tenant staff role
 router.use(protect);
-router.use(authorize('ADMIN'));
+router.use(authorize('GYM_OWNER', 'ADMIN', 'GYM_ADMIN', 'BRANCH_MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'));
 
 // SaaS Gym Onboarding Dashboard & Setup Wizard (/api/admin/onboarding/*)
 router.get('/onboarding', onboardingController.getOnboardingStatus);
@@ -56,11 +57,11 @@ router.get('/dashboard/summary', valueConfigController.getConfiguredDashboardSum
 
 // 2. Branch Management
 router.get('/branches', adminController.getBranches);
-router.post('/branches', adminController.createBranch);
+router.post('/branches', requireTenantPermission('branches.manage'), adminController.createBranch);
 router.get('/branches/:id', adminController.getBranchDetails);
-router.put('/branches/:id', adminController.updateBranch);
-router.put('/branches/:id/toggle', adminController.toggleBranchStatus);
-router.delete('/branches/:id', adminController.deleteBranch);
+router.put('/branches/:id', requireTenantPermission('branches.manage'), adminController.updateBranch);
+router.put('/branches/:id/toggle', requireTenantPermission('branches.manage'), adminController.toggleBranchStatus);
+router.delete('/branches/:id', requireTenantPermission('branches.manage'), adminController.deleteBranch);
 
 // 3. Client Management
 router.get('/clients', adminController.getClients);
@@ -127,7 +128,7 @@ router.post('/invoices/:id/record-payment', adminController.recordInvoicePayment
 router.get('/clients/:id/invoices', adminController.getClientInvoices);
 
 // 9. Reports & Analytics
-router.get('/reports', requireFeature('ADVANCED_REPORTS'), adminController.getReportsData);
+router.get('/reports', requireFeature('ADVANCED_REPORTS'), requireTenantPermission('reports.view_financial'), adminController.getReportsData);
 
 // 10. Notifications & Announcements
 router.get('/notifications/announcements', adminController.getAnnouncements);

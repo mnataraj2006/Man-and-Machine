@@ -1,25 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
-  BarChart3,
   Building2,
-  CalendarCheck,
   Check,
-  CreditCard,
+  ChevronDown,
   Dumbbell,
   Fingerprint,
   HelpCircle,
   Lock,
   Mail,
   Menu,
-  MessageCircle,
-  Phone,
+  Minus,
   Receipt,
   ShieldCheck,
-  Sparkles,
   Users,
   X,
-  Minus,
 } from 'lucide-react';
 import saasBillingService from '../services/saasBillingService.js';
 import { DEFAULT_SAAS_BRAND } from '../config/branding.js';
@@ -38,36 +33,61 @@ const FEATURE_LABELS = {
   API_ACCESS: 'Platform API & Bridge Access',
 };
 
-const CORE_CAPABILITIES = [
+const PREVIEW_TABS = [
   {
-    icon: Users,
-    title: 'Member & Lifecycle CRM',
-    desc: 'Walk-in onboarding, member profiles, active/expired tracking, and self-service athlete portals.',
+    key: 'members',
+    label: 'Member & Front Desk',
+    title: 'Active Directory & Membership Validity',
+    caption: 'Branch-scoped client directory with monotonic tenant IDs and instant trainer assignment.',
+    columns: ['Member ID', 'Branch', 'Plan Status', 'Validity'],
+    rows: [
+      ['MM000142', 'Main Studio', 'ACTIVE', '30 days left'],
+      ['MM000143', 'North Annex', 'EXPIRING', '3 days left'],
+      ['MM000144', 'Main Studio', 'PAUSED', 'On hold'],
+    ],
   },
   {
-    icon: CreditCard,
-    title: 'Memberships & Plans',
-    desc: 'Flexible durations, branch-specific pricing, pause/resume workflows, and automated renewal alerts.',
+    key: 'biometric',
+    label: 'Biometric ADMS',
+    title: 'eSSL X2008 LAN Bridge & Attendance Sync',
+    caption: 'Local Windows Bridge buffers offline punches in SQLite and verifies membership before syncing.',
+    columns: ['Terminal SN', 'Role', 'Queue', 'State'],
+    rows: [
+      ['X2008-ENTRY-01', 'CHECK_IN', '0 queued', 'ONLINE'],
+      ['X2008-EXIT-02', 'CHECK_OUT', '0 queued', 'ONLINE'],
+      ['X2008-ANNEX-01', 'CHECK_IN', '2 buffered', 'SYNCING'],
+    ],
   },
   {
-    icon: Fingerprint,
-    title: 'Biometric ADMS & Access',
-    desc: 'Native eSSL / ZKTeco X2008 ADMS push integration with membership-gated door access.',
+    key: 'finance',
+    label: 'GST Finance Ledger',
+    title: 'Integer-Paise Invoicing & Idempotent Payments',
+    caption: 'Immutable financial audit logs with outbox-backed receipt delivery and cash approval controls.',
+    columns: ['Invoice #', 'Method', 'Amount', 'Ledger'],
+    rows: [
+      ['INV-2026-0812', 'UPI', '₹3,500', 'PAID'],
+      ['INV-2026-0813', 'CASH', '₹6,000', 'PENDING APPROVAL'],
+      ['INV-2026-0814', 'CARD', '₹2,499', 'PAID'],
+    ],
+  },
+];
+
+const FAQS = [
+  {
+    q: 'What happens if the gym loses internet on an eSSL X2008 biometric door?',
+    a: 'The Windows ADMS Bridge installed on your reception PC stores incoming attendance punches in a local SQLite durable queue and replays them cleanly once connectivity resumes, with duplicate-event protection.',
   },
   {
-    icon: CalendarCheck,
-    title: 'Attendance & Coaching',
-    desc: 'Real-time check-ins, trainer assignments, workout plans, session scheduling, and progress logs.',
+    q: 'Are financial records and multi-branch gyms strictly isolated?',
+    a: 'Yes. Every gym tenant operates with isolated tenant keys, branch-scoped permission checks, integer-paise monetary arithmetic, and immutable audit trails separating gym member payments from SaaS billing.',
   },
   {
-    icon: Receipt,
-    title: 'Finance & GST Invoices',
-    desc: 'Branch-level collections, cash approvals, itemized invoices, receipts, and expense ledgers.',
+    q: 'How are SaaS subscriptions billed and renewed?',
+    a: 'All plans are priced transparently from live backend subscription schedules in INR with manual Razorpay checkout renewal and downloadable GST invoices—never hidden automatic charges.',
   },
   {
-    icon: BarChart3,
-    title: 'Reports & Multi-Branch',
-    desc: 'Unified HQ visibility across branches with revenue, retention, attendance, and staff reports.',
+    q: 'Can staff access be limited by role and branch?',
+    a: 'Yes. Role permissions separate Gym Owners, Gym Admins, Branch Managers, Receptionists, Accountants, Trainers, Employees, and Members, alongside optional per-tenant custom roles.',
   },
 ];
 
@@ -83,6 +103,7 @@ export default function LandingPage({ onNavigate }) {
   const [plansError, setPlansError] = useState('');
   const [interval, setInterval] = useState('MONTHLY');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [previewKey, setPreviewKey] = useState('members');
 
   const loadPlans = async () => {
     setLoadingPlans(true);
@@ -127,10 +148,12 @@ export default function LandingPage({ onNavigate }) {
     new Set(plans.flatMap((p) => (Array.isArray(p.enabledFeatures) ? p.enabledFeatures : [])))
   );
 
+  const activePreview = PREVIEW_TABS.find((t) => t.key === previewKey) || PREVIEW_TABS[0];
+
   return (
-    <div className="min-h-screen bg-[#090909] text-[#F5F5F5] selection:bg-[#EB3E2E] selection:text-white">
+    <div className="min-h-screen bg-[#09090B] text-[#F5F5F7] selection:bg-[#D62E1F] selection:text-white">
       {/* ── HEADER ── */}
-      <header className="sticky top-0 z-40 border-b border-[#242424] bg-[#090909]/95 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-[#202027] bg-[#09090B]/95 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <a
             href="/"
@@ -140,37 +163,34 @@ export default function LandingPage({ onNavigate }) {
             }}
             className="flex items-center gap-2.5"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#EB3E2E]/40 bg-[#EB3E2E]/15 text-[#EB3E2E]">
-              <Dumbbell className="h-5 w-5" />
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#F24B3D]/40 bg-[#D62E1F]/15 text-[#F24B3D]">
+              <Dumbbell className="h-5 w-5" aria-hidden="true" />
             </div>
             <div className="flex flex-col">
-              <span
-                className="text-base font-bold uppercase tracking-tight text-white leading-none"
-                style={{ fontFamily: "'Oswald', sans-serif" }}
-              >
+              <span className="font-display text-base font-bold uppercase tracking-tight text-[#F5F5F7] leading-none">
                 {DEFAULT_SAAS_BRAND.appName}
               </span>
-              <span className="text-[9px] uppercase tracking-widest text-[#EB3E2E] font-semibold">
-                GYM SAAS OPERATING SYSTEM
+              <span className="text-[11px] font-medium text-[#C2C5CC]">
+                Gym Operations SaaS
               </span>
             </div>
           </a>
 
-          <nav className="hidden md:flex items-center gap-6 text-xs font-semibold uppercase tracking-wider text-[#B8B8B8]">
-            <button type="button" onClick={() => scrollToSection('features')} className="hover:text-white cursor-pointer">
+          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[#C2C5CC]" aria-label="Primary">
+            <button type="button" onClick={() => scrollToSection('features')} className="hover:text-white cursor-pointer transition-colors">
               Features
             </button>
-            <button type="button" onClick={() => scrollToSection('how-it-works')} className="hover:text-white cursor-pointer">
-              How It Works
+            <button type="button" onClick={() => scrollToSection('how-it-works')} className="hover:text-white cursor-pointer transition-colors">
+              Onboarding
             </button>
-            <button type="button" onClick={() => scrollToSection('pricing')} className="hover:text-white cursor-pointer">
+            <button type="button" onClick={() => scrollToSection('pricing')} className="hover:text-white cursor-pointer transition-colors">
               Pricing
             </button>
-            <button type="button" onClick={() => scrollToSection('compare')} className="hover:text-white cursor-pointer">
+            <button type="button" onClick={() => scrollToSection('compare')} className="hover:text-white cursor-pointer transition-colors">
               Compare
             </button>
-            <button type="button" onClick={() => scrollToSection('contact')} className="hover:text-white cursor-pointer">
-              Support
+            <button type="button" onClick={() => scrollToSection('faq')} className="hover:text-white cursor-pointer transition-colors">
+              FAQ
             </button>
           </nav>
 
@@ -178,58 +198,61 @@ export default function LandingPage({ onNavigate }) {
             <button
               type="button"
               onClick={() => go('/login')}
-              className="rounded-xl border border-[#303030] bg-[#141414] px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#E5E5E5] hover:border-[#EB3E2E] cursor-pointer transition"
+              className="rounded-lg border border-[#2A2A32] bg-[#16161A] px-4 py-2 text-xs font-semibold text-[#F5F5F7] hover:border-[#F24B3D] cursor-pointer transition-colors"
             >
               Sign In
             </button>
             <button
               type="button"
               onClick={() => go('/register')}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#EB3E2E] px-4 py-2 text-xs font-bold uppercase tracking-wider text-white hover:bg-[#d63425] cursor-pointer transition"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#D62E1F] px-4 py-2 text-xs font-semibold text-white hover:bg-[#BD2417] cursor-pointer transition-colors"
             >
               <span>Start Your Gym</span>
-              <ArrowRight className="h-3.5 w-3.5" />
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
 
           <button
             type="button"
             onClick={() => setMobileNavOpen((v) => !v)}
-            aria-label="Toggle menu"
-            className="md:hidden flex h-10 w-10 items-center justify-center rounded-xl border border-[#303030] bg-[#141414] text-white"
+            aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            className="md:hidden flex h-11 w-11 items-center justify-center rounded-lg border border-[#2A2A32] bg-[#16161A] text-white cursor-pointer"
           >
             {mobileNavOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </div>
 
         {mobileNavOpen && (
-          <div className="md:hidden border-t border-[#242424] bg-[#111111] px-4 py-4 space-y-3 text-xs font-semibold uppercase tracking-wider">
+          <div className="md:hidden border-t border-[#202027] bg-[#111114] px-4 py-4 space-y-3 text-sm font-medium">
             <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => scrollToSection('features')} className="rounded-lg bg-[#181818] py-2.5 text-[#D0D0D0]">
-                Features
-              </button>
-              <button type="button" onClick={() => scrollToSection('pricing')} className="rounded-lg bg-[#181818] py-2.5 text-[#D0D0D0]">
-                Pricing
-              </button>
-              <button type="button" onClick={() => scrollToSection('compare')} className="rounded-lg bg-[#181818] py-2.5 text-[#D0D0D0]">
-                Compare
-              </button>
-              <button type="button" onClick={() => scrollToSection('contact')} className="rounded-lg bg-[#181818] py-2.5 text-[#D0D0D0]">
-                Support
-              </button>
+              {[
+                ['features', 'Features'],
+                ['how-it-works', 'Onboarding'],
+                ['pricing', 'Pricing'],
+                ['faq', 'FAQ'],
+              ].map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => scrollToSection(id)}
+                  className="rounded-lg bg-[#16161A] border border-[#2A2A32] py-2.5 text-[#F5F5F7] cursor-pointer"
+                >
+                  {label}
+                </button>
+              ))}
             </div>
-            <div className="flex gap-2 pt-2">
+            <div className="flex gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => go('/login')}
-                className="flex-1 rounded-xl border border-[#303030] bg-[#181818] py-2.5 text-white"
+                className="flex-1 min-h-[44px] rounded-lg border border-[#2A2A32] bg-[#16161A] py-2.5 text-white font-semibold cursor-pointer"
               >
                 Sign In
               </button>
               <button
                 type="button"
                 onClick={() => go('/register')}
-                className="flex-1 rounded-xl bg-[#EB3E2E] py-2.5 text-white"
+                className="flex-1 min-h-[44px] rounded-lg bg-[#D62E1F] py-2.5 text-white font-semibold cursor-pointer"
               >
                 Start Your Gym
               </button>
@@ -238,127 +261,239 @@ export default function LandingPage({ onNavigate }) {
         )}
       </header>
 
-      {/* ── HERO ── */}
-      <section className="relative overflow-hidden border-b border-[#1E1E1E]">
-        <div className="pointer-events-none absolute inset-0">
-          <div className="absolute -top-32 left-1/4 h-96 w-96 rounded-full bg-[#EB3E2E]/15 blur-3xl" />
-          <div className="absolute bottom-0 right-1/4 h-80 w-80 rounded-full bg-[#EB3E2E]/10 blur-3xl" />
-        </div>
-        <div className="relative mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
-          <div className="mx-auto max-w-3xl text-center space-y-6">
-            <span className="inline-flex items-center gap-2 rounded-full border border-[#EB3E2E]/35 bg-[#EB3E2E]/10 px-3.5 py-1 text-[11px] font-bold uppercase tracking-widest text-[#EB3E2E]">
-              <Sparkles className="h-3.5 w-3.5" /> Built for Modern Gyms &amp; Multi-Branch Chains
-            </span>
+      {/* ── ARCHITECTURAL SPLIT HERO & WORKSPACE PREVIEW ── */}
+      <section className="border-b border-[#202027]">
+        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+          <div className="lg:col-span-6 space-y-6">
             <h1
-              className="text-4xl font-bold uppercase tracking-tight text-white sm:text-5xl lg:text-6xl"
-              style={{ fontFamily: "'Oswald', sans-serif", lineHeight: 1.06 }}
+              className="font-display text-4xl font-bold uppercase tracking-tight text-white sm:text-5xl lg:text-[3.4rem]"
+              style={{ lineHeight: 1.04 }}
             >
-              Run Your Entire Gym Empire From One Command Center.
+              Precision Operations for Modern Gyms &amp; Multi-Branch Chains.
             </h1>
-            <p className="text-sm sm:text-base text-[#B8B8B8] leading-relaxed">
-              Manage members, memberships, trainers, staff, GST invoicing, financial analytics, and live eSSL/ZKTeco
-              biometric door access in a single multi-tenant SaaS platform.
+            <p className="text-base text-[#C2C5CC] leading-relaxed max-w-xl">
+              Man &amp; Machine unites member memberships, branch-scoped permissions, GST-compliant invoicing,
+              trainer coaching, and eSSL X2008 ADMS biometric door access inside one isolated workspace.
             </p>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
               <button
                 type="button"
                 onClick={() => go('/register')}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-[#EB3E2E] px-7 py-3.5 text-xs font-bold uppercase tracking-wider text-white shadow-lg shadow-[#EB3E2E]/25 hover:bg-[#d63425] cursor-pointer transition"
+                className="min-h-[48px] inline-flex items-center justify-center gap-2 rounded-lg bg-[#D62E1F] px-6 py-3 text-sm font-semibold text-white hover:bg-[#BD2417] cursor-pointer transition-colors"
               >
                 <span>Start Your Gym</span>
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={() => go('/login')}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-[#303030] bg-[#141414] px-7 py-3.5 text-xs font-bold uppercase tracking-wider text-white hover:border-[#EB3E2E] cursor-pointer transition"
+                className="min-h-[48px] inline-flex items-center justify-center gap-2 rounded-lg border border-[#2A2A32] bg-[#16161A] px-6 py-3 text-sm font-semibold text-white hover:border-[#F24B3D] cursor-pointer transition-colors"
               >
-                <Lock className="h-4 w-4 text-[#EB3E2E]" />
+                <Lock className="h-4 w-4 text-[#F24B3D]" aria-hidden="true" />
                 <span>Sign In</span>
               </button>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-8 text-left">
-              {[
-                ['Isolated Tenants', 'Dedicated gym workspace & branding'],
-                ['Biometric Ready', 'Real-time ADMS & relay gating'],
-                ['GST & Finance', 'Automated invoices & collections'],
-                ['Role Portals', 'Admin, Trainer & Member apps'],
-              ].map(([title, sub]) => (
-                <div key={title} className="rounded-xl border border-[#242424] bg-[#121212] p-3.5">
-                  <div className="text-xs font-bold uppercase text-white">{title}</div>
-                  <div className="mt-1 text-[11px] text-[#8E8E8E]">{sub}</div>
+            <div className="pt-4 border-t border-[#202027] grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
+              <div>
+                <div className="font-semibold text-[#F5F5F7]">Multi-Tenant Isolation</div>
+                <div className="text-[#9CA0A8] mt-0.5">Branch &amp; role boundaries</div>
+              </div>
+              <div>
+                <div className="font-semibold text-[#F5F5F7]">eSSL X2008 ADMS Bridge</div>
+                <div className="text-[#9CA0A8] mt-0.5">Offline SQLite punch recovery</div>
+              </div>
+              <div className="col-span-2 sm:col-span-1">
+                <div className="font-semibold text-[#F5F5F7]">Integer-Paise Ledger</div>
+                <div className="text-[#9CA0A8] mt-0.5">Idempotent receipts &amp; audit trail</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Interactive Interface Demonstration */}
+          <div className="lg:col-span-6">
+            <div className="rounded-xl border border-[#2A2A32] bg-[#111114] overflow-hidden shadow-2xl">
+              <div className="px-4 py-3 border-b border-[#202027] bg-[#16161A] flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-mono text-[#9CA0A8]">
+                  Product Interface Preview (Demo Sample)
+                </span>
+                <div className="flex items-center gap-1" role="tablist" aria-label="Workspace preview modules">
+                  {PREVIEW_TABS.map((t) => (
+                    <button
+                      key={t.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={previewKey === t.key}
+                      onClick={() => setPreviewKey(t.key)}
+                      className={`px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors ${
+                        previewKey === t.key
+                          ? 'bg-[#D62E1F] text-white'
+                          : 'text-[#C2C5CC] hover:bg-[#1E1E24]'
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
                 </div>
-              ))}
+              </div>
+
+              <div className="p-5 space-y-4">
+                <div>
+                  <h2 className="text-sm font-bold text-[#F5F5F7]">{activePreview.title}</h2>
+                  <p className="text-xs text-[#9CA0A8] mt-0.5">{activePreview.caption}</p>
+                </div>
+
+                <div className="overflow-x-auto border-t border-[#202027] pt-3">
+                  <table className="mm-table">
+                    <thead>
+                      <tr>
+                        {activePreview.columns.map((col) => (
+                          <th key={col}>{col}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {activePreview.rows.map((r, i) => (
+                        <tr key={i}>
+                          <td className="font-mono text-xs text-[#F5F5F7]">{r[0]}</td>
+                          <td className="text-xs text-[#C2C5CC]">{r[1]}</td>
+                          <td className="text-xs font-semibold text-[#F5F5F7] mm-tabular">{r[2]}</td>
+                          <td className="text-xs text-[#9CA0A8] mm-tabular">{r[3]}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ── CAPABILITIES ── */}
-      <section id="features" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="mb-10 text-center space-y-2">
-          <span className="text-[11px] font-bold uppercase tracking-widest text-[#EB3E2E]">Platform Capabilities</span>
-          <h2 className="text-2xl sm:text-3xl font-bold uppercase text-white" style={{ fontFamily: "'Oswald', sans-serif" }}>
-            Everything Required to Scale Your Fitness Business
+      {/* ── CORE OPERATIONAL PILLARS ── */}
+      <section id="features" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 space-y-12">
+        <div className="max-w-2xl space-y-2">
+          <h2 className="font-display text-2xl sm:text-3xl font-bold uppercase text-white">
+            Built Around Daily Front-Desk, Finance &amp; Floor Operations
           </h2>
+          <p className="text-sm text-[#C2C5CC]">
+            Every operational screen separates front-desk speed from financial oversight and member self-service.
+          </p>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {CORE_CAPABILITIES.map((cap) => {
-            const Icon = cap.icon;
+
+        <div className="divide-y divide-[#202027] border-y border-[#202027]">
+          {[
+            {
+              icon: Users,
+              domain: 'Membership & CRM',
+              headline: 'Walk-in enrollment, plan pricing by branch & clear expiry state',
+              detail:
+                'Issue permanent tenant-scoped client IDs, switch or renew passes cleanly, pause active memberships without losing billing history, and empower members on mobile.',
+              points: ['Branch-specific pricing overrides', 'Pause, resume & cancellation audit', 'Mobile Member Portal'],
+            },
+            {
+              icon: Receipt,
+              domain: 'Finance & GST Billing',
+              headline: 'Integer-paise arithmetic, idempotent collection & cash approval queue',
+              detail:
+                'Prevent duplicate double-charging under intermittent network links, require manager approval for cash ledger adjustments, and reconcile daily/monthly totals accurately.',
+              points: ['Printable itemized invoices', 'Outbox-queued payment alerts', 'Reconciliation & refund ledger'],
+            },
+            {
+              icon: Fingerprint,
+              domain: 'Biometric ADMS Control',
+              headline: 'eSSL X2008 terminal sync powered by local Windows SQLite Bridge',
+              detail:
+                'Register multiple CHECK_IN and CHECK_OUT devices per branch. Local reception Windows Bridge queues scans offline during internet cuts and updates access cleanly on renewal.',
+              points: ['Device-scoped biometric PIN mapping', 'Membership-gated eligibility checks', 'Live Bridge diagnostics'],
+            },
+            {
+              icon: Building2,
+              domain: 'Multi-Branch & Roles',
+              headline: 'Separate portals for Owners, Staff, Trainers & Members',
+              detail:
+                'Enforce granular permissions across Branch Managers, Accountants, and Receptionists while scoping Trainers strictly to assigned athletes and workout schedules.',
+              points: ['36 tenant permission gates', 'Tenant white-label configuration', 'TOTP MFA & recovery codes'],
+            },
+          ].map((row) => {
+            const Icon = row.icon;
             return (
-              <div key={cap.title} className="rounded-2xl border border-[#262626] bg-[#121212] p-6 space-y-3 hover:border-[#EB3E2E]/50 transition">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EB3E2E]/15 text-[#EB3E2E]">
-                  <Icon className="h-5 w-5" />
+              <div key={row.domain} className="py-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <div className="lg:col-span-4 flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-lg bg-[#D62E1F]/12 border border-[#F24B3D]/35 flex items-center justify-center text-[#F24B3D] shrink-0">
+                    <Icon className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <div className="text-base font-bold text-[#F5F5F7]">{row.domain}</div>
                 </div>
-                <h3 className="text-base font-bold uppercase text-white">{cap.title}</h3>
-                <p className="text-xs text-[#A8A8A8] leading-relaxed">{cap.desc}</p>
+                <div className="lg:col-span-5 space-y-1.5">
+                  <h3 className="text-base font-semibold text-[#F5F5F7]">{row.headline}</h3>
+                  <p className="text-sm text-[#9CA0A8] leading-relaxed">{row.detail}</p>
+                </div>
+                <ul className="lg:col-span-3 space-y-1.5 text-xs text-[#C2C5CC]">
+                  {row.points.map((pt) => (
+                    <li key={pt} className="flex items-center gap-2">
+                      <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                      <span>{pt}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             );
           })}
         </div>
       </section>
 
-      {/* ── HOW IT WORKS ── */}
-      <section id="how-it-works" className="border-y border-[#1E1E1E] bg-[#0D0D0D]">
-        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-          <div className="mb-10 text-center space-y-2">
-            <span className="text-[11px] font-bold uppercase tracking-widest text-[#EB3E2E]">How It Works</span>
-            <h2 className="text-2xl sm:text-3xl font-bold uppercase text-white" style={{ fontFamily: "'Oswald', sans-serif" }}>
-              Launch Your Gym Workspace in Minutes
+      {/* ── ONBOARDING SEQUENCE ── */}
+      <section id="how-it-works" className="border-y border-[#202027] bg-[#111114]">
+        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 space-y-8">
+          <div className="max-w-xl">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold uppercase text-white">
+              From Registration to Live Floor Operations
             </h2>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <ol className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {[
-              ['01', 'Choose Your Plan', 'Compare live subscription tiers, member limits, and biometric entitlements.'],
-              ['02', 'Register Business & Branch', 'Enter your gym details, owner credentials, and primary branch location.'],
-              ['03', 'Verified Activation', 'Complete server-verified SaaS payment to provision your isolated workspace.'],
-              ['04', 'Onboard & Operate', 'Configure plans, add staff & members, and connect biometric hardware.'],
-            ].map(([num, title, desc]) => (
-              <div key={num} className="rounded-2xl border border-[#242424] bg-[#141414] p-5 space-y-2">
-                <span className="font-mono text-xs font-bold text-[#EB3E2E]">STEP {num}</span>
-                <h3 className="text-sm font-bold uppercase text-white">{title}</h3>
-                <p className="text-xs text-[#A0A0A0] leading-relaxed">{desc}</p>
-              </div>
+              [
+                'Select Plan & Provision Workspace',
+                'Pick an active tier from live subscription pricing, verify business & owner details, and activate via Razorpay checkout.',
+              ],
+              [
+                'Configure Branches, Plans & Staff',
+                'Follow the guided setup checklist to establish membership plans, tax defaults, trainers, receptionists, and permissions.',
+              ],
+              [
+                'Connect Windows Bridge & Biometrics',
+                'Download your Bridge credentials, pair local eSSL X2008 terminals over LAN, and enroll members with consent.',
+              ],
+            ].map(([title, desc], idx) => (
+              <li key={title} className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-6 space-y-2">
+                <div className="text-xs font-mono font-semibold text-[#F24B3D]">Phase {idx + 1}</div>
+                <h3 className="text-base font-bold text-[#F5F5F7]">{title}</h3>
+                <p className="text-sm text-[#9CA0A8] leading-relaxed">{desc}</p>
+              </li>
             ))}
-          </div>
+          </ol>
         </div>
       </section>
 
       {/* ── LIVE PRICING ── */}
       <section id="pricing" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="flex flex-col items-center text-center gap-4 mb-10">
-          <span className="text-[11px] font-bold uppercase tracking-widest text-[#EB3E2E]">Subscription Pricing</span>
-          <h2 className="text-2xl sm:text-3xl font-bold uppercase text-white" style={{ fontFamily: "'Oswald', sans-serif" }}>
-            Transparent Plans Built for Every Stage
-          </h2>
-          <div className="inline-flex rounded-xl border border-[#2E2E2E] bg-[#141414] p-1 text-xs">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+          <div className="space-y-1.5">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold uppercase text-white">
+              Transparent SaaS Subscription Plans
+            </h2>
+            <p className="text-sm text-[#9CA0A8]">
+              Fetched live from platform billing configuration. Renew manually—no surprise recurring charges.
+            </p>
+          </div>
+          <div className="inline-flex rounded-lg border border-[#2A2A32] bg-[#111114] p-1 text-xs self-start" role="group" aria-label="Billing interval">
             {['MONTHLY', 'QUARTERLY', 'ANNUAL'].map((intv) => (
               <button
                 key={intv}
                 type="button"
                 onClick={() => setInterval(intv)}
-                className={`rounded-lg px-4 py-1.5 font-bold uppercase cursor-pointer transition ${
-                  interval === intv ? 'bg-[#EB3E2E] text-white' : 'text-[#A0A0A0] hover:text-white'
+                className={`rounded-md px-3.5 py-2 font-semibold uppercase cursor-pointer transition-colors ${
+                  interval === intv ? 'bg-[#D62E1F] text-white' : 'text-[#C2C5CC] hover:text-white'
                 }`}
               >
                 {intv}
@@ -370,18 +505,18 @@ export default function LandingPage({ onNavigate }) {
         {loadingPlans && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-pulse">
             {[1, 2, 3].map((n) => (
-              <div key={n} className="h-96 rounded-2xl border border-[#242424] bg-[#141414]" />
+              <div key={n} className="h-96 rounded-xl border border-[#202027] bg-[#16161A]" />
             ))}
           </div>
         )}
 
         {!loadingPlans && plansError && (
-          <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-6 text-center space-y-3">
-            <p className="text-xs text-rose-300">{plansError}</p>
+          <div className="rounded-xl border border-red-500/35 bg-red-500/10 p-6 text-center space-y-3">
+            <p className="text-sm text-red-200">{plansError}</p>
             <button
               type="button"
               onClick={loadPlans}
-              className="rounded-xl bg-[#EB3E2E] px-4 py-2 text-xs font-bold uppercase text-white cursor-pointer"
+              className="rounded-lg bg-[#D62E1F] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
             >
               Retry Loading Plans
             </button>
@@ -397,63 +532,65 @@ export default function LandingPage({ onNavigate }) {
                 <div
                   key={plan._id}
                   data-testid={`plan-card-${plan.code}`}
-                  className={`relative rounded-2xl border p-6 flex flex-col justify-between gap-6 ${
+                  className={`relative rounded-xl border p-6 flex flex-col justify-between gap-6 ${
                     isRecommended
-                      ? 'border-[#EB3E2E] bg-gradient-to-b from-[#EB3E2E]/10 to-[#141414]'
-                      : 'border-[#282828] bg-[#121212]'
+                      ? 'border-[#F24B3D] bg-[#16161A] shadow-xl'
+                      : 'border-[#2A2A32] bg-[#111114]'
                   }`}
                 >
-                  {isRecommended && (
-                    <span className="absolute -top-3 right-5 rounded-full bg-[#EB3E2E] px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
-                      Recommended
-                    </span>
-                  )}
-
                   <div className="space-y-4">
-                    <div>
-                      <h3 className="text-lg font-bold uppercase text-white">{plan.name}</h3>
-                      <p className="mt-1 text-xs text-[#A5A5A5]">{plan.description}</p>
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="text-lg font-bold text-white">{plan.name}</h3>
+                        <p className="mt-1 text-xs text-[#9CA0A8]">{plan.description}</p>
+                      </div>
+                      {isRecommended && (
+                        <span className="rounded-md bg-[#D62E1F] px-2.5 py-0.5 text-[11px] font-semibold text-white shrink-0">
+                          Recommended
+                        </span>
+                      )}
                     </div>
 
-                    <div className="border-y border-[#242424] py-4">
-                      <div className="text-3xl font-bold font-mono text-white">
-                        {plan.pricing?.currency || 'INR'} {Number(price).toLocaleString('en-IN')}
-                        <span className="text-xs font-normal text-[#8E8E8E]"> / {interval.toLowerCase()}</span>
+                    <div className="border-y border-[#202027] py-4">
+                      <div className="text-3xl font-bold mm-tabular text-white">
+                        {plan.pricing?.currency === 'INR' || !plan.pricing?.currency ? '₹' : `${plan.pricing.currency} `}
+                        {Number(price).toLocaleString('en-IN')}
+                        <span className="text-xs font-normal text-[#9CA0A8]"> / {interval.toLowerCase()}</span>
                       </div>
                       {plan.trialDays > 0 && (
-                        <div className="mt-1 text-[11px] font-semibold text-emerald-400">
+                        <div className="mt-1.5 text-xs font-medium text-emerald-400">
                           Includes {plan.trialDays}-day trial eligibility
                         </div>
                       )}
                     </div>
 
-                    <div className="space-y-1.5 text-xs text-[#D4D4D4]">
+                    <dl className="space-y-2 text-xs text-[#C2C5CC] mm-tabular">
                       <div className="flex justify-between">
-                        <span className="text-[#8E8E8E]">Branches</span>
-                        <span className="font-mono font-semibold">{formatLimit(plan.limits?.maxBranches)}</span>
+                        <dt className="text-[#9CA0A8]">Branches</dt>
+                        <dd className="font-semibold text-white">{formatLimit(plan.limits?.maxBranches)}</dd>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-[#8E8E8E]">Active Members</span>
-                        <span className="font-mono font-semibold">{formatLimit(plan.limits?.maxActiveMembers)}</span>
+                        <dt className="text-[#9CA0A8]">Active Members</dt>
+                        <dd className="font-semibold text-white">{formatLimit(plan.limits?.maxActiveMembers)}</dd>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-[#8E8E8E]">Employees &amp; Trainers</span>
-                        <span className="font-mono font-semibold">{formatLimit(plan.limits?.maxEmployees)}</span>
+                        <dt className="text-[#9CA0A8]">Employees &amp; Trainers</dt>
+                        <dd className="font-semibold text-white">{formatLimit(plan.limits?.maxEmployees)}</dd>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-[#8E8E8E]">Biometric Devices</span>
-                        <span className="font-mono font-semibold">{formatLimit(plan.limits?.maxBiometricDevices)}</span>
+                        <dt className="text-[#9CA0A8]">Biometric Devices</dt>
+                        <dd className="font-semibold text-white">{formatLimit(plan.limits?.maxBiometricDevices)}</dd>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-[#8E8E8E]">Storage</span>
-                        <span className="font-mono font-semibold">{formatLimit(plan.limits?.maxStorageMb, 'MB')}</span>
+                        <dt className="text-[#9CA0A8]">Storage Quota</dt>
+                        <dd className="font-semibold text-white">{formatLimit(plan.limits?.maxStorageMb, 'MB')}</dd>
                       </div>
-                    </div>
+                    </dl>
 
-                    <ul className="space-y-2 pt-2 border-t border-[#242424] text-xs text-[#CFCFCF]">
+                    <ul className="space-y-2 pt-3 border-t border-[#202027] text-xs text-[#C2C5CC]">
                       {(plan.enabledFeatures || []).map((feat) => (
                         <li key={feat} className="flex items-center gap-2">
-                          <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                          <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
                           <span>{FEATURE_LABELS[feat] || feat}</span>
                         </li>
                       ))}
@@ -463,10 +600,10 @@ export default function LandingPage({ onNavigate }) {
                   <button
                     type="button"
                     onClick={() => go(`/register?planId=${plan._id}&interval=${interval}`)}
-                    className={`w-full rounded-xl py-3 text-xs font-bold uppercase tracking-wider cursor-pointer transition ${
+                    className={`w-full min-h-[44px] rounded-lg py-2.5 text-sm font-semibold cursor-pointer transition-colors ${
                       isRecommended
-                        ? 'bg-[#EB3E2E] text-white hover:bg-[#d63425]'
-                        : 'border border-[#343434] bg-[#1B1B1B] text-white hover:border-[#EB3E2E]'
+                        ? 'bg-[#D62E1F] text-white hover:bg-[#BD2417]'
+                        : 'border border-[#2A2A32] bg-[#16161A] text-white hover:border-[#F24B3D]'
                     }`}
                   >
                     Choose Plan
@@ -480,22 +617,19 @@ export default function LandingPage({ onNavigate }) {
 
       {/* ── PLAN COMPARISON MATRIX ── */}
       {plans.length > 0 && (
-        <section id="compare" className="border-t border-[#1E1E1E] bg-[#0D0D0D]">
-          <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 space-y-6">
-            <div className="text-center space-y-2">
-              <span className="text-[11px] font-bold uppercase tracking-widest text-[#EB3E2E]">Compare Plans</span>
-              <h2 className="text-2xl sm:text-3xl font-bold uppercase text-white" style={{ fontFamily: "'Oswald', sans-serif" }}>
-                Entitlements &amp; Limits Breakdown
-              </h2>
-            </div>
+        <section id="compare" className="border-t border-[#202027] bg-[#111114]">
+          <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 space-y-6">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold uppercase text-white">
+              Plan Limits &amp; Capabilities Comparison
+            </h2>
 
-            <div className="overflow-x-auto rounded-2xl border border-[#262626] bg-[#121212]">
-              <table className="w-full text-xs">
+            <div className="overflow-x-auto rounded-xl border border-[#2A2A32] bg-[#16161A]">
+              <table className="mm-table">
                 <thead>
-                  <tr className="border-b border-[#242424] text-left text-[#8E8E8E] uppercase">
-                    <th className="p-4">Feature / Limit</th>
+                  <tr>
+                    <th>Feature / Resource Limit</th>
                     {plans.map((p) => (
-                      <th key={p._id} className="p-4 text-center text-white font-bold">
+                      <th key={p._id} className="text-center text-[#F5F5F7]">
                         {p.name}
                       </th>
                     ))}
@@ -509,10 +643,10 @@ export default function LandingPage({ onNavigate }) {
                     ['Biometric Devices', (p) => formatLimit(p.limits?.maxBiometricDevices)],
                     ['Storage Quota', (p) => formatLimit(p.limits?.maxStorageMb, 'MB')],
                   ].map(([label, getter]) => (
-                    <tr key={label} className="border-b border-[#1E1E1E]">
-                      <td className="p-4 font-semibold text-[#D4D4D4]">{label}</td>
+                    <tr key={label}>
+                      <td className="font-semibold text-[#F5F5F7]">{label}</td>
                       {plans.map((p) => (
-                        <td key={p._id} className="p-4 text-center font-mono text-white">
+                        <td key={p._id} className="text-center font-mono text-xs text-[#F5F5F7]">
                           {getter(p)}
                         </td>
                       ))}
@@ -525,14 +659,14 @@ export default function LandingPage({ onNavigate }) {
                       (p) => Array.isArray(p.enabledFeatures) && p.enabledFeatures.includes(fk),
                     ]),
                   ].map(([label, checkFn]) => (
-                    <tr key={label} className="border-b border-[#1E1E1E]">
-                      <td className="p-4 text-[#C4C4C4]">{label}</td>
+                    <tr key={label}>
+                      <td className="text-[#C2C5CC]">{label}</td>
                       {plans.map((p) => (
-                        <td key={p._id} className="p-4 text-center">
+                        <td key={p._id} className="text-center">
                           {checkFn(p) ? (
-                            <Check className="mx-auto h-4 w-4 text-emerald-400" />
+                            <Check className="mx-auto h-4 w-4 text-emerald-400" aria-label="Included" />
                           ) : (
-                            <Minus className="mx-auto h-4 w-4 text-[#555]" />
+                            <Minus className="mx-auto h-4 w-4 text-[#9CA0A8]" aria-label="Not included" />
                           )}
                         </td>
                       ))}
@@ -545,47 +679,64 @@ export default function LandingPage({ onNavigate }) {
         </section>
       )}
 
-      {/* ── SUPPORT / CONTACT ── */}
-      <section id="contact" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="rounded-2xl border border-[#262626] bg-[#121212] p-6 sm:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+      {/* ── FAQ ── */}
+      <section id="faq" className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 space-y-6">
+        <h2 className="font-display text-2xl sm:text-3xl font-bold uppercase text-white">
+          Frequently Asked Questions
+        </h2>
+        <div className="divide-y divide-[#202027] rounded-xl border border-[#2A2A32] bg-[#16161A]">
+          {FAQS.map((item) => (
+            <details key={item.q} className="group p-5">
+              <summary className="flex items-center justify-between gap-4 text-sm font-semibold text-[#F5F5F7] cursor-pointer list-none">
+                <span>{item.q}</span>
+                <ChevronDown className="w-4 h-4 text-[#9CA0A8] shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
+              </summary>
+              <p className="mt-3 text-sm text-[#C2C5CC] leading-relaxed max-w-3xl">{item.a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      {/* ── FINAL REGISTRATION CTA ── */}
+      <section id="contact" className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
+        <div className="rounded-xl border border-[#2A2A32] bg-[#111114] p-6 sm:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2 max-w-xl">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-[#EB3E2E]">
-              <HelpCircle className="h-3.5 w-3.5" /> Onboarding &amp; Hardware Support
-            </span>
-            <h2 className="text-2xl font-bold uppercase text-white" style={{ fontFamily: "'Oswald', sans-serif" }}>
-              Need Help Migrating Members or Connecting eSSL Biometric Devices?
+            <h2 className="font-display text-2xl font-bold uppercase text-white flex items-center gap-2">
+              <HelpCircle className="h-5 w-5 text-[#F24B3D]" aria-hidden="true" />
+              <span>Ready to Onboard Your Gym or Connect eSSL Terminals?</span>
             </h2>
-            <p className="text-xs text-[#A5A5A5]">
-              Our engineering and onboarding specialists assist with ADMS bridge setup, branch migration, and custom chain deployments.
+            <p className="text-sm text-[#9CA0A8]">
+              Contact our onboarding team for data migration checklists and Windows ADMS Bridge pairing assistance.
             </p>
           </div>
-          <div className="flex flex-col sm:flex-row gap-3 text-xs">
+          <div className="flex flex-col sm:flex-row gap-3 text-sm">
             <a
               href="mailto:support@manandmachine.in"
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#303030] bg-[#181818] px-4 py-3 font-semibold text-white hover:border-[#EB3E2E]"
+              className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg border border-[#2A2A32] bg-[#16161A] px-4 py-2.5 font-medium text-white hover:border-[#F24B3D]"
             >
-              <Mail className="h-4 w-4 text-[#EB3E2E]" /> support@manandmachine.in
+              <Mail className="h-4 w-4 text-[#F24B3D]" aria-hidden="true" />
+              <span>support@manandmachine.in</span>
             </a>
             <button
               type="button"
               onClick={() => go('/register')}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#EB3E2E] px-5 py-3 font-bold uppercase text-white hover:bg-[#d63425] cursor-pointer"
+              className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg bg-[#D62E1F] px-5 py-2.5 font-semibold text-white hover:bg-[#BD2417] cursor-pointer"
             >
               <span>Start Your Gym</span>
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         </div>
       </section>
 
       {/* ── FOOTER ── */}
-      <footer className="border-t border-[#1E1E1E] bg-[#0B0B0B]">
-        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#888]">
+      <footer className="border-t border-[#202027] bg-[#09090B]">
+        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#9CA0A8]">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-[#EB3E2E]" />
-            <span>© {new Date().getFullYear()} {DEFAULT_SAAS_BRAND.name}. All rights reserved.</span>
+            <ShieldCheck className="h-4 w-4 text-[#F24B3D]" aria-hidden="true" />
+            <span>© {new Date().getFullYear()} {DEFAULT_SAAS_BRAND.appName}. All rights reserved.</span>
           </div>
-          <div className="flex items-center gap-5">
+          <div className="flex flex-wrap items-center gap-5">
             <button type="button" onClick={() => go('/terms')} className="hover:text-white cursor-pointer">
               Terms of Service
             </button>
@@ -594,6 +745,9 @@ export default function LandingPage({ onNavigate }) {
             </button>
             <button type="button" onClick={() => go('/login')} className="hover:text-white cursor-pointer">
               Customer Sign In
+            </button>
+            <button type="button" onClick={() => go('/platform/login')} className="hover:text-white cursor-pointer">
+              Platform Control
             </button>
           </div>
         </div>

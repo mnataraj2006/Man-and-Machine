@@ -68,23 +68,23 @@ export default function Profile() {
   };
 
   if (loading) {
-    return <div className="h-96 bg-[#111111] rounded-2xl animate-pulse" />;
+    return <div className="h-96 bg-[#111114] rounded-2xl animate-pulse" />;
   }
 
   return (
     <div className="flex flex-col gap-6 sm:gap-8 max-w-4xl mx-auto">
       {/* ── HEADER ── */}
       <div className="flex flex-col gap-1">
-        <span className="text-[10px] font-mono text-[#EB3E2E] uppercase tracking-wider font-bold">
+        <span className="text-[11px] font-mono text-[#F24B3D] uppercase tracking-wider font-bold">
           COACHING CREDENTIALS
         </span>
         <h1
           className="text-2xl sm:text-3xl font-black uppercase text-white tracking-tight"
-          style={{ fontFamily: "'Oswald', sans-serif" }}
+          style={{ fontFamily: "'Barlow', sans-serif" }}
         >
           COACH PROFILE & SPECIALIZATION.
         </h1>
-        <p className="text-xs text-[#B8B8B8]">
+        <p className="text-xs text-[#9CA0A8]">
           Manage your floor bio, coaching methodology, and contact details visible to assigned athletes.
         </p>
       </div>
@@ -97,8 +97,8 @@ export default function Profile() {
       )}
 
       {/* ── FORM ── */}
-      <form onSubmit={handleSubmit} className="p-6 sm:p-8 rounded-2xl bg-[#111111] border border-[#303030] flex flex-col gap-6">
-        <div className="flex items-center gap-4 pb-6 border-b border-[#303030]">
+      <form onSubmit={handleSubmit} className="p-6 sm:p-8 rounded-2xl bg-[#111114] border border-[#2A2A32] flex flex-col gap-6">
+        <div className="flex items-center gap-4 pb-6 border-b border-[#2A2A32]">
           <TrainerAvatar
             src={profile?.profilePhoto?.url || profile?.profileImage || ''}
             name={form.name || user?.name || 'Coach'}
@@ -108,74 +108,74 @@ export default function Profile() {
           />
           <div className="flex flex-col">
             <h2 className="text-lg font-bold uppercase text-white">{form.name || 'Coach'}</h2>
-            <span className="text-xs text-[#B8B8B8]">{user?.email}</span>
-            <span className="text-[10px] font-mono text-[#EB3E2E] uppercase mt-0.5">
-              {user?.branchId?.name || 'Kovilpatti'} Branch
+            <span className="text-xs text-[#9CA0A8]">{user?.email}</span>
+            <span className="text-[11px] font-mono text-[#F24B3D] uppercase mt-0.5">
+              {user?.branchId?.name || 'Primary Branch'}
             </span>
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="flex flex-col gap-1">
-            <label className="text-[10px] font-mono uppercase text-[#B8B8B8]">FULL NAME</label>
+            <label className="text-[11px] font-mono uppercase text-[#9CA0A8]">FULL NAME</label>
             <input
               type="text"
               required
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
-              className="p-3 rounded-xl bg-[#181818] border border-[#303030] text-xs text-white"
+              className="p-3 rounded-xl bg-[#16161A] border border-[#2A2A32] text-xs text-white"
             />
           </div>
 
           <div className="flex flex-col gap-1">
-            <label className="text-[10px] font-mono uppercase text-[#B8B8B8]">PRIMARY SPECIALIZATION</label>
+            <label className="text-[11px] font-mono uppercase text-[#9CA0A8]">PRIMARY SPECIALIZATION</label>
             <input
               type="text"
               value={form.specialization}
               onChange={(e) => setForm({ ...form, specialization: e.target.value })}
-              className="p-3 rounded-xl bg-[#181818] border border-[#303030] text-xs text-white"
+              className="p-3 rounded-xl bg-[#16161A] border border-[#2A2A32] text-xs text-white"
             />
           </div>
 
           <div className="flex flex-col gap-1">
-            <label className="text-[10px] font-mono uppercase text-[#B8B8B8]">CONTACT PHONE</label>
+            <label className="text-[11px] font-mono uppercase text-[#9CA0A8]">CONTACT PHONE</label>
             <input
               type="text"
               value={form.contactPhone}
               onChange={(e) => setForm({ ...form, contactPhone: e.target.value })}
-              className="p-3 rounded-xl bg-[#181818] border border-[#303030] text-xs text-white"
+              className="p-3 rounded-xl bg-[#16161A] border border-[#2A2A32] text-xs text-white"
             />
           </div>
 
           <div className="flex flex-col gap-1">
-            <label className="text-[10px] font-mono uppercase text-[#B8B8B8]">COACHING EXPERIENCE (YEARS)</label>
+            <label className="text-[11px] font-mono uppercase text-[#9CA0A8]">COACHING EXPERIENCE (YEARS)</label>
             <input
               type="number"
               min="0"
               max="50"
               value={form.experienceYears}
               onChange={(e) => setForm({ ...form, experienceYears: Number(e.target.value) })}
-              className="p-3 rounded-xl bg-[#181818] border border-[#303030] text-xs text-white"
+              className="p-3 rounded-xl bg-[#16161A] border border-[#2A2A32] text-xs text-white"
             />
           </div>
 
           <div className="flex flex-col gap-1 sm:col-span-2">
-            <label className="text-[10px] font-mono uppercase text-[#B8B8B8]">COACHING PHILOSOPHY & BIO</label>
+            <label className="text-[11px] font-mono uppercase text-[#9CA0A8]">COACHING PHILOSOPHY & BIO</label>
             <textarea
               rows="4"
               value={form.bio}
               onChange={(e) => setForm({ ...form, bio: e.target.value })}
               placeholder="Detail your background, certifications, and biomechanical training principles..."
-              className="p-3 rounded-xl bg-[#181818] border border-[#303030] text-xs text-white"
+              className="p-3 rounded-xl bg-[#16161A] border border-[#2A2A32] text-xs text-white"
             />
           </div>
         </div>
 
-        <div className="flex items-center justify-end pt-4 border-t border-[#303030]">
+        <div className="flex items-center justify-end pt-4 border-t border-[#2A2A32]">
           <button
             type="submit"
             disabled={saving}
-            className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#EB3E2E] hover:bg-[#FF493B] text-white text-xs font-bold uppercase tracking-wider transition-all shadow-[0_0_15px_rgba(235,62,46,0.25)]"
+            className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#D62E1F] hover:bg-[#FF493B] text-white text-xs font-bold uppercase tracking-wider transition-all shadow-[0_0_15px_rgba(235,62,46,0.25)]"
           >
             <Save className="w-4 h-4" />
             <span>{saving ? 'Updating...' : 'Save Profile'}</span>

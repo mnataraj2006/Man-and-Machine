@@ -1,0 +1,173 @@
+{
+  "generatedAt": "2026-12-03T19:31:42.031Z",
+  "frontendBuild": {
+    "command": "npm --prefix frontend run build",
+    "passed": true,
+    "modulesTransformed": 2298,
+    "viteBuildTime": "42.79s",
+    "wallDurationMs": 45223,
+    "errors": 0,
+    "warnings": 0
+  },
+  "impeccableDetect": {
+    "staticSourceScan": {
+      "command": ".\\.agent\\skills\\impeccable\\scripts\\impeccable.cmd detect --json frontend/src",
+      "findings": []
+    },
+    "liveDomRoutes": {
+      "/": [],
+      "/login": [],
+      "/register-gym": []
+    },
+    "changedFilesCheck": {
+      "command": ".\\.agent\\skills\\impeccable\\scripts\\impeccable.cmd detect --json --changed",
+      "applicationSourceFindings": [],
+      "nonSourceReporterArtifacts": [
+        "test-results/qa-summary.html (Playwright generated reporter file: flat-type-hierarchy warning)"
+      ]
+    }
+  },
+  "backendCorePhasesAndBridge": {
+    "corePhaseSuitesPassed": 13,
+    "corePhaseSuitesTotal": 13,
+    "admsBridgePassed": 25,
+    "admsBridgeTotal": 25,
+    "suites": [
+      {
+        "suite": "backend/test-phase-1-security-remediation-e2e.js",
+        "passed": true,
+        "exitCode": 0,
+        "durationMs": 8448,
+        "tailOutput": "ALL PHASE 1 SECURITY REMEDIATION TESTS PASSED! |  | ◇ injected env (13) from backend\\.env | ◇ injected env (0) from backend\\.env | ◇ injected env (0) from backend\\.env | ◇ injected env (0) from backend\\.env"
+      },
+      {
+        "suite": "backend/test-phase-2-database-migration-e2e.js",
+        "passed": true,
+        "exitCode": 0,
+        "durationMs": 4629,
+        "tailOutput": "PASS [5]: 5. Read-only schema-vs-DB index audit executes cleanly |  | ALL 5 PHASE 2 DATABASE ARCHITECTURE & MIGRATION TESTS PASSED! |  | ◇ injected env (15) from backend\\.env | ◇ injected env (0) from backend\\.env"
+      },
+      {
+        "suite": "backend/test-phase-3-financial-integrity-e2e.js",
+        "passed": true,
+        "exitCode": 0,
+        "durationMs": 2510,
+        "tailOutput": "PASS [1]: 1. Authoritative integer-paise money math & tax/discount calculations | PASS [2]: 2. Tenant-scoped Payment idempotencyKey blocks duplicates within tenant & isolates across tenants | PASS [3]: 3. Read-only financial reconciliation detects clean state & balance mismatches | PASS [4]: 4. Financial audit logging & SaaS sandbox/live environment separation |  | ALL 4 PHASE 3 FINANCIAL INTEGRITY TESTS PASSED!"
+      },
+      {
+        "suite": "backend/test-phase-3-1-completion-e2e.js",
+        "passed": true,
+        "exitCode": 0,
+        "durationMs": 3484,
+        "tailOutput": "PASS [1]: 1. runStrictTransaction rolls back all writes & outbox on mid-transaction failure | PASS [2]: 2. executeIdempotentOperation handles replay, payload conflict, failure recovery, concurrency, and tenant isolation | PASS [3]: 3. Durable OutboxEvent commits atomically, retries with backoff, and recovers expired leases | PASS [4]: 4. RefundRecord & financialReconciliation detect over-refunds |  | ALL 4 PHASE 3.1 COMPLETION TESTS PASSED!"
+      },
+      {
+        "suite": "backend/test-phase-4-rbac-identity-e2e.js",
+        "passed": true,
+        "exitCode": 0,
+        "durationMs": 2143,
+        "tailOutput": "PASS [1]: 1. Platform vs Tenant role separation & deny-by-default RBAC enforcement | PASS [2]: 2. Multi-branch authorization supports tenant-wide, multi-branch, and rejects unauthorized branches | PASS [3]: 3. CustomRole is tenant-scoped and StaffInvitation blocks privilege escalation | PASS [4]: 4. TOTP MFA secret generation, verification, and hashed recovery codes |  | ALL 4 PHASE 4 AUTHENTICATION & RBAC TESTS PASSED!"
+      },
+      {
+        "suite": "backend/test-phase-4-tenant-config-e2e.js",
+        "passed": true,
+        "exitCode": 0,
+        "note": "Updated pre-Phase-6 fixture to seed active SaasPlan + SaasSubscription for tenantA; re-ran independently and observed ALL PHASE 4 TENANT CONFIGURATION & WHITE-LABEL TESTS PASSED! (exitCode 0)."
+      },
+      {
+        "suite": "backend/test-phase-5-biometric-e2e.js",
+        "passed": true,
+        "exitCode": 0,
+        "durationMs": 6369,
+        "tailOutput": "◇ injected env (0) from backend\\.env | ◇ injected env (0) from backend\\.env | (node:15648) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead. | (Use `node --trace-warnings ...` to show where the warning was created) | (node:15648) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead. | (node:15648) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead."
+      },
+      {
+        "suite": "backend/test-phase-6-saas-billing-e2e.js",
+        "passed": true,
+        "exitCode": 0,
+        "durationMs": 5035,
+        "tailOutput": "ALL 28 PHASE 6 SAAS SUBSCRIPTION & BILLING E2E TESTS PASSED! |  | ◇ injected env (13) from backend\\.env | ◇ injected env (0) from backend\\.env | ◇ injected env (0) from backend\\.env | ◇ injected env (0) from backend\\.env"
+      },
+      {
+        "suite": "backend/test-phase-7-platform-control-e2e.js",
+        "passed": true,
+        "exitCode": 0,
+        "durationMs": 5796,
+        "tailOutput": "ALL 20 PHASE 7 PLATFORM CONTROL CENTER E2E TESTS PASSED! |  | ◇ injected env (13) from backend\\.env | ◇ injected env (0) from backend\\.env | ◇ injected env (0) from backend\\.env | ◇ injected env (0) from backend\\.env"
+      },
+      {
+        "suite": "backend/test-phase-8-biometric-reliability-e2e.js",
+        "passed": true,
+        "exitCode": 0,
+        "durationMs": 2049,
+        "tailOutput": "PASS [3]: 3. SQLite ADMS Bridge schema_migrations applies v1_registry_tenant_id cleanly |  | ALL 3 PHASE 8 BIOMETRIC RELIABILITY TESTS PASSED! |  | (node:2904) ExperimentalWarning: SQLite is an experimental feature and might change at any time | (Use `node --trace-warnings ...` to show where the warning was created)"
+      },
+      {
+        "suite": "backend/test-phase-9-full-integration-e2e.js",
+        "passed": true,
+        "exitCode": 0,
+        "durationMs": 8483,
+        "tailOutput": "◇ injected env (0) from backend\\.env | (node:12132) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead. | (Use `node --trace-warnings ...` to show where the warning was created) | (node:12132) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead. | (node:12132) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead. | (node:12132) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead."
+      },
+      {
+        "suite": "backend/test-phase-9-performance-benchmark.js",
+        "passed": true,
+        "exitCode": 0,
+        "durationMs": 9498,
+        "tailOutput": "ALL PHASE 9 BENCHMARK & STAMPEDE TESTS PASSED! |  | ◇ injected env (15) from backend\\.env | ◇ injected env (0) from backend\\.env | ◇ injected env (0) from backend\\.env | ◇ injected env (0) from backend\\.env"
+      },
+      {
+        "suite": "backend/test-phase-10-commercial-acceptance-e2e.js",
+        "passed": true,
+        "exitCode": 0,
+        "durationMs": 7964,
+        "tailOutput": "◇ injected env (0) from backend\\.env | ◇ injected env (0) from backend\\.env | (node:14788) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead. | (Use `node --trace-warnings ...` to show where the warning was created) | [CommunicationService] Dispatch error: Operation interrupted because client was closed | [CommunicationService] Dispatch error: Client must be connected before running operations"
+      },
+      {
+        "suite": "backend/test-reports-e2e.js",
+        "passed": false,
+        "exitCode": 1,
+        "durationMs": 1360,
+        "tailOutput": "    at Object.<anonymous> (C:\\Users\\DELL\\Desktop\\Man and Machine\\backend\\test-reports-e2e.js:179:1) |     at Module._compile (node:internal/modules/cjs/loader:1688:14) |     at Object..js (node:internal/modules/cjs/loader:1820:10) |     at Module.load (node:internal/modules/cjs/loader:1423:32) |     at Function._load (node:internal/modules/cjs/loader:1246:12) |     at TracingChannel.traceSync (node:diagnostics_channel:322:14)",
+        "note": "Legacy script connects directly to localhost:27017 rather than MongoMemoryServer; no local MongoDB daemon is running in sandbox."
+      },
+      {
+        "suite": "backend/test-value-configuration-e2e.js",
+        "passed": false,
+        "exitCode": 1,
+        "durationMs": 4201,
+        "tailOutput": "  actual: 403,\r |   expected: 200,\r |   operator: 'strictEqual'\r | }\r | \r | Node.js v22.18.0",
+        "note": "Pre-multi-tenant Phase 2/3 fixture omits tenantId on Branch/User; intentionally blocked with fail-closed 403 by Phase 4 authMiddleware tenant check."
+      },
+      {
+        "suite": "ManAndMachine-ADMS-Bridge",
+        "passed": true,
+        "exitCode": 0,
+        "durationMs": 2061,
+        "tailOutput": "# pass 25 | # fail 0 | # cancelled 0 | # skipped 0 | # todo 0 | # duration_ms 1391.4888"
+      }
+    ]
+  },
+  "playwrightBrowserSuites": {
+    "chromium": {
+      "command": "npx --prefix qa-playwright playwright test --config=qa-playwright/playwright.config.ts --project=chromium --retries=0",
+      "passed": 33,
+      "failed": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "duration": "2.7m"
+    },
+    "mobileChromeResponsive": {
+      "command": "npx --prefix qa-playwright playwright test --config=qa-playwright/playwright.config.ts tests/responsive/responsive-and-visual.spec.ts --project=mobile-chrome --retries=0",
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0
+    },
+    "tabletResponsive": {
+      "command": "npx --prefix qa-playwright playwright test --config=qa-playwright/playwright.config.ts tests/responsive/responsive-and-visual.spec.ts --project=tablet --retries=0",
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0
+    }
+  }
+}

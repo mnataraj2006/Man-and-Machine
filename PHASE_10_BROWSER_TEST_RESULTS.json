@@ -1,0 +1,42 @@
+{
+  "generatedAt": "2026-12-03T18:09:09.325Z",
+  "baseCommit": "085f9b70e457563f92605e3eb6c350d66b77640b",
+  "projectsExecuted": [
+    {
+      "project": "chromium",
+      "specs": [
+        "tests/admin/admin-navigation.spec.ts (2 passed)",
+        "tests/admin/admin-workflows.spec.ts (4 passed; 1 flaky passed on retry #1)",
+        "tests/api/api-and-security.spec.ts (4 passed)",
+        "tests/auth/auth.spec.ts (4 passed)",
+        "tests/auth/connectivity-regression.spec.ts (4 passed [1 flaky passed on retry #1], 1 failed)",
+        "tests/auth/landing-and-registration.spec.ts (1 passed)",
+        "tests/biometric/biometric-integration.spec.ts (3 passed)",
+        "tests/client/client-portal.spec.ts (2 passed)",
+        "tests/employee/employee-management.spec.ts (3 passed)",
+        "tests/trainer/trainer-portal.spec.ts (2 passed)"
+      ],
+      "totalTests": 30,
+      "passed": 27,
+      "flakyPassedOnRetry": 2,
+      "failed": 1,
+      "exitCode": 1,
+      "failureDetails": {
+        "spec": "tests/auth/connectivity-regression.spec.ts:102:3",
+        "testTitle": "Platform Owner Control Center workflow: dashboard cards, support reply/status, platform user toggle, 404",
+        "initialRunError": "Timed out waiting for URL pathname === \"/\" on platform logout (app redirects to /platform/login)",
+        "retryRunError": "Strict mode violation locating row \"QA Fitness Hub\" due to duplicate row created by earlier landing-and-registration spec in same isolated server session"
+      }
+    },
+    {
+      "project": "mobile-chrome",
+      "specs": [
+        "tests/responsive/responsive-and-visual.spec.ts (3 passed)"
+      ],
+      "totalTests": 3,
+      "passed": 3,
+      "failed": 0,
+      "exitCode": 0
+    }
+  ]
+}

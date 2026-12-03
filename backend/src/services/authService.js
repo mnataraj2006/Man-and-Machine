@@ -165,7 +165,7 @@ const registerClient = async ({
 /**
  * Authenticate member by credentials.
  */
-const loginUser = async ({ email, password, tenantSlug = '' }) => {
+const loginUser = async ({ email, password, tenantSlug = '', mfaCode = '', recoveryCode = '' }) => {
   const normalizedEmail = email.toLowerCase().trim();
   const cleanSlug = typeof tenantSlug === 'string' ? tenantSlug.trim().toLowerCase() : '';
 
@@ -181,7 +181,7 @@ const loginUser = async ({ email, password, tenantSlug = '' }) => {
 
   // Find user by email and populate branch & tenant
   const user = await User.findOne({ email: normalizedEmail })
-    .select('+password')
+    .select('+password +mfa.secretEncrypted +mfa.recoveryCodeHashes')
     .populate('branchId', 'name city address tenantId')
     .populate('tenantId', 'name slug logoUrl faviconUrl branding config.timezone config.currency config.currencySymbol config.dateFormat config.timeFormat config.language documentBranding status');
   if (!user) {
@@ -230,6 +230,29 @@ const loginUser = async ({ email, password, tenantSlug = '' }) => {
     const error = new Error('Invalid email or password.');
     error.statusCode = 401;
     throw error;
+  }
+
+  // Enforce TOTP MFA if enabled on account
+  if (user.mfa && user.mfa.enabled) {
+    const { verifyTotpCode, hashRecoveryCode } = require('../utils/totpMfa');
+    let mfaOk = false;
+    if (mfaCode && user.mfa.secretEncrypted) {
+      mfaOk = verifyTotpCode(user.mfa.secretEncrypted, mfaCode);
+    } else if (recoveryCode && Array.isArray(user.mfa.recoveryCodeHashes)) {
+      const rHash = hashRecoveryCode(recoveryCode);
+      const idx = user.mfa.recoveryCodeHashes.indexOf(rHash);
+      if (idx !== -1) {
+        mfaOk = true;
+        user.mfa.recoveryCodeHashes.splice(idx, 1);
+        await user.save();
+      }
+    }
+    if (!mfaOk) {
+      const mfaErr = new Error('Multi-factor authentication verification code required.');
+      mfaErr.statusCode = 401;
+      mfaErr.code = 'MFA_REQUIRED';
+      throw mfaErr;
+    }
   }
 
   const loginTenantId = user.tenantId?._id || user.tenantId || user.branchId?.tenantId || null;

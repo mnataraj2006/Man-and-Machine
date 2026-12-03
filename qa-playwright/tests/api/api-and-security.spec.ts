@@ -1,4 +1,4 @@
-import { test, expect, API_URL } from '../../fixtures/auth.fixture';
+import { test, expect, API_URL, invalidateRoleSession } from '../../fixtures/auth.fixture';
 
 test.describe('API Contracts, Validation & Security Baseline', () => {
   test('Public endpoints return 200 and expected schema without sensitive fields', async ({ request }) => {
@@ -125,6 +125,7 @@ test.describe('API Contracts, Validation & Security Baseline', () => {
     // 3. Logout clears auth state and blocks protected routes
     await clientPage.goto('/client/dashboard', { waitUntil: 'domcontentloaded' });
     await clientPage.getByRole('button', { name: /log out/i }).first().click();
+    invalidateRoleSession('CLIENT');
     await expect(clientPage).toHaveURL(/\/login/);
     await clientPage.goto('/client/dashboard', { waitUntil: 'domcontentloaded' });
     await expect(clientPage).toHaveURL(/\/login/);

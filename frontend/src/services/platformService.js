@@ -30,15 +30,22 @@ class PlatformService {
     return data;
   }
 
-  async login(email, password) {
+  async login(email, password, mfaCode = '', recoveryCode = '') {
     const response = await fetch(`${API_BASE_URL}/platform/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({
+        email,
+        password,
+        ...(mfaCode ? { mfaCode } : {}),
+        ...(recoveryCode ? { recoveryCode } : {}),
+      }),
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      throw new Error(data.message || 'Platform login failed');
+      const err = new Error(data.message || 'Platform login failed');
+      if (data.code) err.code = data.code;
+      throw err;
     }
     if (data.token) {
       localStorage.setItem('mm_auth_token', data.token);

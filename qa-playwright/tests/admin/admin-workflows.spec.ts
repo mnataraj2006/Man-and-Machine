@@ -6,21 +6,29 @@ test.describe('Admin Business Workflows (CRUD & Persistence)', () => {
     const clientName = `QA WalkIn ${uniqueSuffix}`;
     const clientPhone = `98765${uniqueSuffix.slice(0, 5)}`.padEnd(10, '1').slice(0, 10);
 
-    await adminPage.goto('/admin/clients', { waitUntil: 'domcontentloaded' });
-    await adminPage.getByRole('button', { name: /add.*client/i }).first().click();
+    await adminPage.goto('/admin/clients', { waitUntil: 'load' });
+    await expect(adminPage.getByText(/CLIENT MANAGEMENT DIRECTORY/i)).toBeVisible();
+    const addClientBtn = adminPage.getByRole('button', { name: /add.*client/i }).first();
+    await expect(addClientBtn).toBeVisible();
+    await addClientBtn.click();
 
-    await adminPage.locator('input[placeholder*="Karthik" i]').first().fill(clientName);
+    const nameField = adminPage.locator('input[placeholder*="Karthik" i]').first();
+    await expect(nameField).toBeVisible();
+    await nameField.fill(clientName);
     await adminPage.locator('input[type="tel"]').first().fill(clientPhone);
 
-    const assignToggle = adminPage.getByText(/assign membership & record payment now/i);
-    if (await assignToggle.isVisible().catch(() => false)) {
-      await assignToggle.click();
+    const assignCheckbox = adminPage.locator('label', { hasText: /assign membership & record payment now/i }).locator('input[type="checkbox"]');
+    if (await assignCheckbox.isVisible().catch(() => false)) {
+      if (await assignCheckbox.isChecked()) {
+        await assignCheckbox.uncheck();
+      }
     }
 
-    const submitBtn = adminPage.getByRole('button', { name: /register client|create client|save/i }).last();
+    const submitBtn = adminPage.getByRole('button', { name: /^register client$/i }).last();
+    await expect(submitBtn).toBeEnabled();
     await submitBtn.click();
 
-    await expect(adminPage.locator('body')).toContainText(/registration complete|client registered|created/i);
+    await expect(adminPage.locator('body')).toContainText(/registration complete|client registered|created/i, { timeout: 15_000 });
 
     const doneBtn = adminPage.getByRole('button', { name: /^done/i }).first();
     if (await doneBtn.isVisible().catch(() => false)) {

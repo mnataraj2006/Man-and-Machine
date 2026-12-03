@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import authService from '../services/auth.js';
 import branchService from '../services/branchService.js';
+import { DEFAULT_SAAS_BRAND } from '../config/branding.js';
 
 export default function Signup({ onNavigate }) {
   const [formData, setFormData] = useState({
@@ -243,22 +244,19 @@ export default function Signup({ onNavigate }) {
   };
 
   return (
-    <div className="min-h-screen bg-[#090909] text-[#F5F5F5] flex flex-col justify-between selection:bg-[#EB3E2E] selection:text-white">
-      {/* ── MOBILE COMPACT HEADER (< 1024px) ── */}
-      <header className="lg:hidden h-14 sm:h-16 px-4 sm:px-6 bg-[#090909]/95 backdrop-blur-md border-b border-[#303030] flex items-center justify-between sticky top-0 z-30">
+    <div className="min-h-screen bg-[#09090B] text-[#F5F5F7] flex flex-col justify-between selection:bg-[#D62E1F] selection:text-white">
+      {/* Mobile Compact Header (< 1024px) */}
+      <header className="lg:hidden h-16 px-4 sm:px-6 bg-[#09090B]/95 backdrop-blur-md border-b border-[#202027] flex items-center justify-between sticky top-0 z-30">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-[#EB3E2E]/15 border border-[#EB3E2E]/40 flex items-center justify-center shrink-0 text-[#EB3E2E] font-bold text-xs">
-            G
+          <div className="w-8 h-8 rounded-lg bg-[#D62E1F]/15 border border-[#F24B3D]/40 flex items-center justify-center shrink-0 text-[#F24B3D]">
+            <Dumbbell className="w-4 h-4" aria-hidden="true" />
           </div>
           <div className="flex flex-col min-w-0">
-            <span
-              className="font-bold text-[13px] text-[#F5F5F5] uppercase tracking-tight truncate leading-tight"
-              style={{ fontFamily: "'Oswald', sans-serif" }}
-            >
-              GymOS
+            <span className="font-display font-bold text-sm text-[#F5F5F7] uppercase tracking-tight truncate leading-tight">
+              {DEFAULT_SAAS_BRAND.appName}
             </span>
-            <span className="text-[8px] uppercase tracking-widest text-[#B8B8B8] truncate">
-              Gym Management Platform
+            <span className="text-[11px] text-[#9CA0A8] truncate">
+              Member Registration
             </span>
           </div>
         </div>
@@ -266,79 +264,47 @@ export default function Signup({ onNavigate }) {
         <button
           type="button"
           onClick={handleGoToLogin}
-          className="inline-flex items-center gap-1.5 text-xs text-[#B8B8B8] hover:text-[#EB3E2E] font-semibold transition-colors py-1.5 px-2.5 rounded-lg border border-[#303030] hover:border-[#EB3E2E]/60 cursor-pointer"
+          className="inline-flex items-center gap-1.5 text-xs text-[#C2C5CC] hover:text-white font-semibold py-2 px-3 rounded-lg border border-[#2A2A32] hover:border-[#F24B3D] cursor-pointer"
         >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>SIGN IN</span>
+          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Sign In</span>
         </button>
       </header>
 
-      {/* ── MAIN CONTENT (Split-screen on desktop, single-col on mobile) ── */}
+      {/* Main Split View */}
       <main className="flex-1 w-full flex flex-col lg:flex-row">
-        {/* ════════════════════════════════════════════════
-            LEFT: BRAND & VISUAL SIDE (~42% on desktop)
-        ════════════════════════════════════════════════ */}
-        <section className="relative w-full lg:w-[42%] bg-[#090909] border-b lg:border-b-0 lg:border-r border-[#303030] p-6 sm:p-10 lg:p-12 xl:p-16 flex flex-col justify-between overflow-hidden">
-          {/* Atmospheric gradient overlay */}
-          <div className="absolute inset-0 pointer-events-none overflow-hidden">
-            <div className="absolute -top-24 -left-24 w-96 h-96 rounded-full bg-[#EB3E2E]/10 blur-3xl" />
-            <div className="absolute bottom-0 right-0 w-80 h-80 rounded-full bg-[#EB3E2E]/5 blur-3xl" />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#090909] via-[#090909]/85 to-[#090909]/90" />
-          </div>
-
-          {/* Desktop Top Brand Emblem */}
-          <div className="relative z-10 hidden lg:flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-[#EB3E2E]/15 border border-[#EB3E2E]/40 flex items-center justify-center shrink-0 text-[#EB3E2E] font-bold text-lg shadow-[0_0_15px_rgba(235,62,46,0.20)]">
-              G
+        {/* Left Brand Panel */}
+        <section className="w-full lg:w-[40%] bg-[#111114] border-b lg:border-b-0 lg:border-r border-[#202027] p-6 sm:p-10 lg:p-12 xl:p-16 flex flex-col justify-between">
+          <div className="hidden lg:flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-[#D62E1F]/15 border border-[#F24B3D]/40 flex items-center justify-center shrink-0 text-[#F24B3D]">
+              <Dumbbell className="w-5 h-5" aria-hidden="true" />
             </div>
             <div className="flex flex-col">
-              <span
-                className="font-bold text-lg text-[#F5F5F5] uppercase tracking-tight leading-tight"
-                style={{ fontFamily: "'Oswald', sans-serif" }}
-              >
-                GymOS
+              <span className="font-display font-bold text-lg text-[#F5F5F7] uppercase tracking-tight leading-tight">
+                {DEFAULT_SAAS_BRAND.appName}
               </span>
-              <span className="text-[10px] uppercase tracking-widest text-[#EB3E2E] font-semibold">
-                Gym Management Platform
+              <span className="text-xs text-[#F24B3D] font-medium">
+                {DEFAULT_SAAS_BRAND.subtitle}
               </span>
             </div>
           </div>
 
-          {/* Statement & Highlights */}
-          <div className="relative z-10 my-auto py-6 sm:py-8 lg:py-10 flex flex-col gap-5 max-w-lg">
-            <div
-              className="inline-flex items-center px-3 py-1 rounded-full bg-[#111111] border border-[#303030] text-[9.5px] sm:text-[10.5px] uppercase font-bold tracking-widest text-[#EB3E2E] w-fit"
-              style={{ fontFamily: "'Oswald', sans-serif" }}
-            >
-              THREE CITIES • ONE FITNESS CULTURE
-            </div>
-
-            <h1
-              className="uppercase font-bold tracking-tight text-[#F5F5F5]"
-              style={{
-                fontFamily: "'Oswald', sans-serif",
-                fontSize: 'clamp(1.75rem, 3.5vw, 3rem)',
-                lineHeight: '1.05',
-              }}
-            >
-              JOIN THE <span className="text-[#EB3E2E]">MOVEMENT.</span>
+          <div className="my-auto py-6 sm:py-8 lg:py-10 flex flex-col gap-5 max-w-lg">
+            <h1 className="font-display uppercase font-bold tracking-tight text-white text-3xl sm:text-4xl lg:text-5xl" style={{ lineHeight: 1.05 }}>
+              Create Your Member Account.
             </h1>
 
-            <p className="text-xs sm:text-sm lg:text-base text-[#B8B8B8] leading-relaxed">
-              Your journey towards strength starts here. Create your account and become part of the Man &amp; Machine fitness community.
+            <p className="text-sm text-[#C2C5CC] leading-relaxed">
+              Select your branch location, configure your training goal, and activate instant access to workout tracking, attendance logs, and membership status.
             </p>
 
-            {/* Three Highlights */}
             <div className="flex flex-col gap-3 pt-2">
-              <div className="flex items-center gap-3 bg-[#111111]/90 border border-[#303030] rounded-xl px-4 py-3">
-                <div className="w-8 h-8 rounded-lg bg-[#EB3E2E]/10 border border-[#EB3E2E]/30 flex items-center justify-center shrink-0">
-                  <Target className="w-4 h-4 text-[#EB3E2E]" />
+              <div className="flex items-center gap-3 bg-[#16161A] border border-[#2A2A32] rounded-lg px-4 py-3">
+                <div className="w-8 h-8 rounded-lg bg-[#D62E1F]/12 border border-[#F24B3D]/35 flex items-center justify-center shrink-0">
+                  <Target className="w-4 h-4 text-[#F24B3D]" aria-hidden="true" />
                 </div>
                 <div className="flex flex-col">
-                  <span
-                    className="text-xs font-bold uppercase tracking-wider text-[#F5F5F5]"
-                    style={{ fontFamily: "'Oswald', sans-serif" }}
-                  >
+                  <span className="text-xs font-semibold text-[#F5F5F7]">
                     TRAIN WITH PURPOSE.
                   </span>
                   <span className="text-[11px] text-[#B8B8B8]">
@@ -836,29 +802,28 @@ export default function Signup({ onNavigate }) {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full mt-2 inline-flex items-center justify-center gap-2 bg-[#EB3E2E] hover:bg-[#FF493B] text-white font-bold text-xs uppercase tracking-wider py-4 px-6 rounded-xl shadow-[0_0_20px_rgba(235,62,46,0.30)] hover:shadow-[0_0_28px_rgba(235,62,46,0.45)] transition-all duration-200 active:scale-[0.99] cursor-pointer min-h-[48px] disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="w-full mt-2 inline-flex items-center justify-center gap-2 bg-[#D62E1F] hover:bg-[#BD2417] text-white font-semibold text-sm py-3.5 px-6 rounded-lg transition-colors cursor-pointer min-h-[48px] disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {isSubmitting ? (
                     <span className="flex items-center gap-2">
                       <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      <span>CREATING MY ACCOUNT...</span>
+                      <span>Creating your account...</span>
                     </span>
                   ) : (
                     <>
-                      <span>CREATE MY ACCOUNT</span>
-                      <ArrowRight className="w-4 h-4" />
+                      <span>Create My Account</span>
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
                     </>
                   )}
                 </button>
               </form>
 
-              {/* 10. Existing Account Link */}
-              <div className="pt-4 border-t border-[#303030] flex flex-col sm:flex-row items-center justify-center gap-2 text-center text-xs text-[#B8B8B8]">
+              <div className="pt-4 border-t border-[#202027] flex flex-col sm:flex-row items-center justify-center gap-2 text-center text-xs text-[#9CA0A8]">
                 <span>Already a member?</span>
                 <button
                   type="button"
                   onClick={handleGoToLogin}
-                  className="text-[#EB3E2E] hover:text-[#FF493B] font-bold uppercase tracking-wider transition-colors cursor-pointer underline underline-offset-2"
+                  className="text-[#F24B3D] hover:underline font-semibold cursor-pointer"
                 >
                   Log in
                 </button>
@@ -868,13 +833,10 @@ export default function Signup({ onNavigate }) {
         </section>
       </main>
 
-      {/* ── MINIMAL FOOTER ── */}
-      <footer className="w-full bg-[#090909] border-t border-[#303030] py-4 px-6 text-center text-xs text-[#B8B8B8]">
+      <footer className="w-full bg-[#09090B] border-t border-[#202027] py-4 px-6 text-center text-xs text-[#9CA0A8]">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>© 2026 MAN &amp; MACHINE FITNESS. All rights reserved.</span>
-          <span className="uppercase tracking-wider text-[11px]" style={{ fontFamily: "'Oswald', sans-serif" }}>
-            Kovilpatti • Karur • Sivakasi
-          </span>
+          <span>© {new Date().getFullYear()} {DEFAULT_SAAS_BRAND.appName}. All rights reserved.</span>
+          <span>Multi-Branch Gym Platform</span>
         </div>
       </footer>
     </div>

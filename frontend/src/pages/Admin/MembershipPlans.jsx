@@ -106,9 +106,7 @@ export default function MembershipPlans() {
         pricing.length > 0
           ? pricing
           : [
-              { branchId: '', branchName: 'Kovilpatti', isAvailable: true, basePrice: 2000, joiningFee: 500, discountType: 'NONE', discountValue: 0 },
-              { branchId: '', branchName: 'Karur', isAvailable: true, basePrice: 2200, joiningFee: 500, discountType: 'NONE', discountValue: 0 },
-              { branchId: '', branchName: 'Sivakasi', isAvailable: true, basePrice: 2100, joiningFee: 500, discountType: 'NONE', discountValue: 0 },
+              { branchId: '', branchName: 'Primary Branch', isAvailable: true, basePrice: 2000, joiningFee: 500, discountType: 'NONE', discountValue: 0 },
             ],
     };
   };
@@ -592,18 +590,11 @@ export default function MembershipPlans() {
       {/* ── HEADER & CREATE CTA ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-mono uppercase text-[#F03B2E] tracking-wider">
-              PRICING &amp; MEMBERSHIP TIERS
-            </span>
-            <span className="text-[#303030]">•</span>
-            <span className="text-xs text-[#B8B8B8] font-mono">Branch-Specific Rates</span>
-          </div>
-          <h2 className="mm-page-title text-2xl sm:text-3xl mt-1">
-            MEMBERSHIP PLANS CATALOG
+          <h2 className="mm-page-title mt-1">
+            Membership Plans Catalog
           </h2>
-          <p className="text-xs sm:text-sm text-[#B8B8B8] mt-0.5">
-            Configure gym pass templates with independent branch pricing for Kovilpatti, Karur, and Sivakasi.
+          <p className="text-xs sm:text-sm text-[#9CA0A8] mt-0.5">
+            Configure gym pass templates with independent branch pricing across active locations.
           </p>
         </div>
 
@@ -641,22 +632,22 @@ export default function MembershipPlans() {
 
       {/* ── 4 SUMMARY CARDS ── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-mono uppercase text-[#B8B8B8]">TOTAL PLANS</span>
-            <div className="w-8 h-8 rounded-lg bg-[#202020] border border-[#303030] flex items-center justify-center text-[#F5F5F5] shrink-0">
+            <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">TOTAL PLANS</span>
+            <div className="w-8 h-8 rounded-lg bg-[#1E1E24] border border-[#2A2A32] flex items-center justify-center text-[#F5F5F7] shrink-0">
               <ClipboardList className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-2.5">
             <span className="mm-kpi-value text-2xl sm:text-3xl block">{summary.totalPlans}</span>
-            <span className="text-[11px] text-[#B8B8B8]">Plan Templates</span>
+            <span className="text-[11px] text-[#9CA0A8]">Plan Templates</span>
           </div>
         </div>
 
-        <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-mono uppercase text-[#B8B8B8]">ACTIVE</span>
+            <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">ACTIVE</span>
             <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
               <CheckCircle2 className="w-4 h-4" />
             </div>
@@ -665,13 +656,13 @@ export default function MembershipPlans() {
             <span className="font-display text-2xl sm:text-3xl font-bold text-emerald-400 block">
               {summary.activePlans}
             </span>
-            <span className="text-[11px] text-[#B8B8B8]">Available</span>
+            <span className="text-[11px] text-[#9CA0A8]">Available</span>
           </div>
         </div>
 
-        <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-mono uppercase text-[#B8B8B8]">INACTIVE</span>
+            <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">INACTIVE</span>
             <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
               <XCircle className="w-4 h-4" />
             </div>
@@ -680,13 +671,13 @@ export default function MembershipPlans() {
             <span className="font-display text-2xl sm:text-3xl font-bold text-amber-400 block">
               {summary.inactivePlans}
             </span>
-            <span className="text-[11px] text-[#B8B8B8]">Paused</span>
+            <span className="text-[11px] text-[#9CA0A8]">Paused</span>
           </div>
         </div>
 
-        <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-mono uppercase text-[#B8B8B8]">BRANCHES</span>
+            <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">BRANCHES</span>
             <div className="w-8 h-8 rounded-lg bg-[#F03B2E]/10 border border-[#F03B2E]/20 flex items-center justify-center text-[#F03B2E] shrink-0">
               <Building className="w-4 h-4" />
             </div>
@@ -695,30 +686,30 @@ export default function MembershipPlans() {
             <span className="mm-kpi-value text-2xl sm:text-3xl block">
               {summary.branchesCovered} / {branches.length || 3}
             </span>
-            <span className="text-[11px] text-[#B8B8B8] truncate block">Covered Hubs</span>
+            <span className="text-[11px] text-[#9CA0A8] truncate block">Covered Hubs</span>
           </div>
         </div>
       </div>
 
       {/* ── SEARCH & FILTER CONTROLS ── */}
-      <div className="bg-[#111111] border border-[#303030] rounded-2xl p-3.5 sm:p-4 space-y-3">
+      <div className="bg-[#111114] border border-[#2A2A32] rounded-2xl p-3.5 sm:p-4 space-y-3">
         <form onSubmit={handleSearchSubmit} className="flex items-center gap-2 min-w-0">
           <div className="relative flex-1 min-w-0">
-            <Search className="w-4 h-4 text-[#858585] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-[#9CA0A8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search plans by name or code..."
               aria-label="Search membership plans by name"
-              className="w-full min-h-[44px] pl-10 pr-10 py-2 bg-[#181818] border border-[#303030] rounded-xl text-xs text-[#F5F5F5] placeholder-[#858585] focus:border-[#F03B2E] focus:outline-none"
+              className="w-full min-h-[44px] pl-10 pr-10 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] placeholder-[#9CA0A8] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
             />
             {search && (
               <button
                 type="button"
                 onClick={handleClearSearch}
                 aria-label="Clear search"
-                className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-[#858585] hover:text-[#F5F5F5] cursor-pointer"
+                className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-[#9CA0A8] hover:text-[#F5F5F7] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -726,7 +717,7 @@ export default function MembershipPlans() {
           </div>
           <button
             type="submit"
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] cursor-pointer shrink-0"
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#F5F5F7] cursor-pointer shrink-0"
           >
             Search
           </button>
@@ -741,7 +732,7 @@ export default function MembershipPlans() {
               setBranchFilter(e.target.value);
               setPage(1);
             }}
-            className="w-full min-h-[44px] px-3 py-2 bg-[#181818] border border-[#303030] rounded-xl text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none cursor-pointer"
+            className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
           >
             <option value="ALL">All Branches</option>
             {branches.map((b) => (
@@ -759,7 +750,7 @@ export default function MembershipPlans() {
               setPlanTypeFilter(e.target.value);
               setPage(1);
             }}
-            className="w-full min-h-[44px] px-3 py-2 bg-[#181818] border border-[#303030] rounded-xl text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none cursor-pointer"
+            className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
           >
             <option value="ALL">All Plan Types</option>
             <option value="MONTHLY">Monthly</option>
@@ -777,7 +768,7 @@ export default function MembershipPlans() {
               setStatusFilter(e.target.value);
               setPage(1);
             }}
-            className="w-full min-h-[44px] px-3 py-2 bg-[#181818] border border-[#303030] rounded-xl text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none cursor-pointer"
+            className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
           >
             <option value="ALL">All Status</option>
             <option value="ACTIVE">Active Only</option>
@@ -792,7 +783,7 @@ export default function MembershipPlans() {
               setDurationFilter(e.target.value);
               setPage(1);
             }}
-            className="w-full min-h-[44px] px-3 py-2 bg-[#181818] border border-[#303030] rounded-xl text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none cursor-pointer"
+            className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
           >
             <option value="ALL">All Durations</option>
             <option value="30">30 Days</option>
@@ -807,7 +798,7 @@ export default function MembershipPlans() {
             <button
               type="button"
               onClick={handleResetFilters}
-              className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#181818] hover:bg-[#202020] border border-[#303030] text-[11px] font-bold uppercase tracking-wider text-[#B8B8B8] hover:text-[#F5F5F5] inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#16161A] hover:bg-[#1E1E24] border border-[#2A2A32] text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] hover:text-[#F5F5F7] inline-flex items-center gap-1.5 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5 text-[#F03B2E]" />
               <span>Clear Filters</span>
@@ -823,13 +814,13 @@ export default function MembershipPlans() {
             <AlertTriangle className="w-5 h-5 shrink-0" />
             <div className="min-w-0">
               <p className="text-xs font-bold uppercase tracking-wider">Plans Catalog Error</p>
-              <p className="text-xs text-[#B8B8B8] break-words">{error}</p>
+              <p className="text-xs text-[#9CA0A8] break-words">{error}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={fetchPlans}
-            className="min-h-[44px] flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#F03B2E]/20 hover:bg-[#F03B2E]/30 text-xs font-bold uppercase text-[#F5F5F5] cursor-pointer w-full sm:w-auto"
+            className="min-h-[44px] flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#F03B2E]/20 hover:bg-[#F03B2E]/30 text-xs font-bold uppercase text-[#F5F5F7] cursor-pointer w-full sm:w-auto"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>Retry</span>
@@ -839,19 +830,19 @@ export default function MembershipPlans() {
 
       {/* ── PLANS LIST: DESKTOP TABLE (>= 1024px) & MOBILE/TABLET CARDS (< 1024px) ── */}
       {loading ? (
-        <div className="bg-[#181818] border border-[#303030] rounded-2xl py-12 text-center text-xs text-[#B8B8B8] flex items-center justify-center gap-2">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl py-12 text-center text-xs text-[#9CA0A8] flex items-center justify-center gap-2">
           <RefreshCw className="w-4 h-4 animate-spin text-[#F03B2E]" />
           <span>Loading membership plans...</span>
         </div>
       ) : plans.length === 0 ? (
-        <div className="bg-[#181818] border border-[#303030] rounded-2xl py-12 px-4 text-center space-y-3">
-          <p className="text-sm font-bold text-[#F5F5F5]">No membership plans found</p>
-          <p className="text-xs text-[#858585]">No membership plans match the specified criteria.</p>
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl py-12 px-4 text-center space-y-3">
+          <p className="text-sm font-bold text-[#F5F5F7]">No membership plans found</p>
+          <p className="text-xs text-[#9CA0A8]">No membership plans match the specified criteria.</p>
           {hasActiveFilters && (
             <button
               type="button"
               onClick={handleResetFilters}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#202020] border border-[#303030] text-xs font-bold uppercase text-[#F5F5F5] cursor-pointer"
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1E1E24] border border-[#2A2A32] text-xs font-bold uppercase text-[#F5F5F7] cursor-pointer"
             >
               Reset Filters
             </button>
@@ -859,76 +850,79 @@ export default function MembershipPlans() {
         </div>
       ) : (
         <>
-          {/* ── DESKTOP TABLE (>= 1024px, Preserved Design) ── */}
-          <div className="hidden lg:block bg-[#181818] border border-[#303030] rounded-2xl overflow-hidden shadow-xl">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+          {/* Desktop Table (>= 1024px, dynamic branch columns) */}
+          <div className="hidden lg:block bg-[#16161A] border border-[#2A2A32] rounded-xl overflow-hidden">
+            <div className="mm-table-wrap">
+              <table className="mm-table">
                 <thead>
-                  <tr className="border-b border-[#303030] bg-[#111111] text-[11px] font-mono uppercase tracking-wider text-[#B8B8B8]">
-                    <th className="py-3.5 px-4 font-semibold">Plan Name</th>
-                    <th className="py-3.5 px-4 font-semibold">Type</th>
-                    <th className="py-3.5 px-4 font-semibold">Duration</th>
-                    <th className="py-3.5 px-4 font-semibold">Kovilpatti Price</th>
-                    <th className="py-3.5 px-4 font-semibold">Karur Price</th>
-                    <th className="py-3.5 px-4 font-semibold">Sivakasi Price</th>
-                    <th className="py-3.5 px-4 font-semibold">Status</th>
-                    <th className="py-3.5 px-4 font-semibold">Last Updated</th>
-                    <th className="py-3.5 px-4 font-semibold text-right">Actions</th>
+                  <tr>
+                    <th>Plan Name</th>
+                    <th>Type</th>
+                    <th>Duration</th>
+                    {(branches.length > 0 ? branches.slice(0, 4) : [{ _id: null, city: 'Standard Rate' }]).map((b, i) => (
+                      <th key={b._id || i} className="text-right">{b.city || b.name || `Branch ${i + 1}`} Price</th>
+                    ))}
+                    <th>Status</th>
+                    <th>Last Updated</th>
+                    <th className="text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#202020] text-xs">
+                <tbody>
                   {plans.map((p) => {
-                    const kovilpatti = getCityPricing(p, 'Kovilpatti');
-                    const karur = getCityPricing(p, 'Karur');
-                    const sivakasi = getCityPricing(p, 'Sivakasi');
+                    const dynamicBranches = branches.length > 0 ? branches.slice(0, 4) : [{ _id: null, city: 'Standard Rate' }];
                     const busy = busyPlanId === p._id;
 
                     return (
-                      <tr key={p._id} className="hover:bg-[#202020] transition-colors">
-                        <td className="py-3.5 px-4">
+                      <tr key={p._id}>
+                        <td>
                           <div className="flex flex-col">
-                            <span className="font-bold text-[#F5F5F5] text-sm">{p.name}</span>
-                            <span className="text-[10px] text-[#F03B2E] font-mono mt-0.5">
+                            <span className="font-semibold text-[#F5F5F7] text-sm">{p.name}</span>
+                            <span className="text-[11px] text-[#F24B3D] font-mono mt-0.5">
                               {p.code || 'NO-CODE'} • {p.benefits?.length || p.features?.length || 0} Benefits
                             </span>
                           </div>
                         </td>
 
-                        <td className="py-3.5 px-4">
-                          <span className="px-2 py-0.5 rounded bg-[#252525] text-[#B8B8B8] font-mono text-[10px] font-bold">
+                        <td>
+                          <span className="px-2 py-0.5 rounded bg-[#1E1E24] text-[#C2C5CC] font-mono text-[11px] font-semibold">
                             {p.planType}
                           </span>
                         </td>
 
-                        <td className="py-3.5 px-4">
-                          <div className="flex items-center gap-1.5 font-mono text-[#F5F5F5]">
-                            <Clock className="w-3.5 h-3.5 text-[#F03B2E]" />
+                        <td>
+                          <div className="flex items-center gap-1.5 font-mono text-[#F5F5F7] mm-tabular">
+                            <Clock className="w-3.5 h-3.5 text-[#F24B3D]" aria-hidden="true" />
                             <span>{p.durationDays || p.durationMonths * 30} Days</span>
                           </div>
                         </td>
 
-                        {[kovilpatti, karur, sivakasi].map((bp, idx) => (
-                          <td key={idx} className="py-3.5 px-4 font-mono">
-                            {bp.isAvailable ? (
-                              <div className="flex flex-col">
-                                <span className="font-bold text-[#F5F5F5]">{formatINR(bp.finalPrice)}</span>
-                                {bp.joiningFee > 0 && (
-                                  <span className="text-[10px] text-[#B8B8B8]">
-                                    incl. {formatINR(bp.joiningFee)} fee
-                                  </span>
-                                )}
-                              </div>
-                            ) : (
-                              <span className="px-2 py-0.5 rounded bg-[#F03B2E]/10 text-[#FF493B] border border-[#F03B2E]/20 text-[10px]">
-                                Not Available
-                              </span>
-                            )}
-                          </td>
-                        ))}
+                        {dynamicBranches.map((col, idx) => {
+                          const bp = col._id
+                            ? p.branchPricing?.find((item) => (item.branchId?._id || item.branchId) === col._id) || getCityPricing(p, col.city || col.name || '')
+                            : p.branchPricing?.[0] || { isAvailable: Boolean(p.isActive && p.price !== undefined), finalPrice: p.price || 0, joiningFee: 0 };
+                          return (
+                            <td key={col._id || idx} className="mm-num-cell font-mono">
+                              {bp?.isAvailable ? (
+                                <div className="flex flex-col items-end">
+                                  <span className="font-semibold text-[#F5F5F7]">{formatINR(bp.finalPrice)}</span>
+                                  {bp.joiningFee > 0 && (
+                                    <span className="text-[11px] text-[#9CA0A8]">
+                                      incl. {formatINR(bp.joiningFee)} fee
+                                    </span>
+                                  )}
+                                </div>
+                              ) : (
+                                <span className="px-2 py-0.5 rounded bg-red-500/10 text-red-300 border border-red-500/25 text-[11px]">
+                                  Not Available
+                                </span>
+                              )}
+                            </td>
+                          );
+                        })}
 
                         <td className="py-3.5 px-4">
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-mono font-bold ${
                               p.isActive
                                 ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
                                 : 'bg-[#F03B2E]/10 text-[#FF493B] border border-[#F03B2E]/30'
@@ -938,7 +932,7 @@ export default function MembershipPlans() {
                           </span>
                         </td>
 
-                        <td className="py-3.5 px-4 text-[#B8B8B8] font-mono text-[11px]">
+                        <td className="py-3.5 px-4 text-[#9CA0A8] font-mono text-[11px]">
                           {new Date(p.updatedAt || p.createdAt).toLocaleDateString('en-IN', {
                             day: '2-digit',
                             month: 'short',
@@ -951,7 +945,7 @@ export default function MembershipPlans() {
                             <button
                               type="button"
                               onClick={() => handleOpenView(p._id)}
-                              className="p-1.5 rounded-lg bg-[#252525] hover:bg-[#F03B2E] hover:text-white text-[#B8B8B8] transition-colors cursor-pointer"
+                              className="p-1.5 rounded-lg bg-[#1E1E24] hover:bg-[#F03B2E] hover:text-white text-[#9CA0A8] transition-colors cursor-pointer"
                               title="View Plan Details"
                               aria-label={`View ${p.name}`}
                             >
@@ -961,7 +955,7 @@ export default function MembershipPlans() {
                             <button
                               type="button"
                               onClick={() => handleOpenEdit(p)}
-                              className="p-1.5 rounded-lg bg-[#252525] hover:bg-[#F03B2E] hover:text-white text-[#B8B8B8] transition-colors cursor-pointer"
+                              className="p-1.5 rounded-lg bg-[#1E1E24] hover:bg-[#F03B2E] hover:text-white text-[#9CA0A8] transition-colors cursor-pointer"
                               title="Edit Pricing & Duration"
                               aria-label={`Edit ${p.name}`}
                             >
@@ -972,7 +966,7 @@ export default function MembershipPlans() {
                               type="button"
                               disabled={busy}
                               onClick={() => requestDuplicate(p)}
-                              className="p-1.5 rounded-lg bg-[#252525] hover:bg-[#F03B2E] hover:text-white text-[#B8B8B8] transition-colors cursor-pointer"
+                              className="p-1.5 rounded-lg bg-[#1E1E24] hover:bg-[#F03B2E] hover:text-white text-[#9CA0A8] transition-colors cursor-pointer"
                               title="Duplicate Plan"
                               aria-label={`Duplicate ${p.name}`}
                             >
@@ -985,7 +979,7 @@ export default function MembershipPlans() {
                               onClick={() => requestToggleStatus(p)}
                               className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                                 p.isActive
-                                  ? 'bg-[#252525] hover:bg-amber-500/20 text-[#B8B8B8] hover:text-amber-400'
+                                  ? 'bg-[#1E1E24] hover:bg-amber-500/20 text-[#9CA0A8] hover:text-amber-400'
                                   : 'bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20'
                               }`}
                               title={p.isActive ? 'Deactivate Plan' : 'Activate Plan'}
@@ -998,7 +992,7 @@ export default function MembershipPlans() {
                               type="button"
                               disabled={busy}
                               onClick={() => requestDelete(p)}
-                              className="p-1.5 rounded-lg bg-[#252525] hover:bg-[#F03B2E]/20 text-[#B8B8B8] hover:text-[#FF493B] transition-colors cursor-pointer"
+                              className="p-1.5 rounded-lg bg-[#1E1E24] hover:bg-[#F03B2E]/20 text-[#9CA0A8] hover:text-[#FF493B] transition-colors cursor-pointer"
                               title="Delete Plan"
                               aria-label={`Delete ${p.name}`}
                             >
@@ -1025,20 +1019,20 @@ export default function MembershipPlans() {
               return (
                 <article
                   key={p._id}
-                  className="bg-[#181818] border border-[#303030] rounded-xl p-4 flex flex-col justify-between gap-3.5 min-w-0"
+                  className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-4 flex flex-col justify-between gap-3.5 min-w-0"
                 >
                   {/* Card Header */}
                   <div className="flex items-start justify-between gap-2 min-w-0">
                     <div className="min-w-0 flex-1 space-y-1.5">
-                      <h3 className="font-display text-base sm:text-lg font-bold uppercase text-[#F5F5F5] leading-tight truncate">
+                      <h3 className="font-display text-base sm:text-lg font-bold uppercase text-[#F5F5F7] leading-tight truncate">
                         {p.name}
                       </h3>
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="px-2 py-0.5 rounded bg-[#202020] border border-[#303030] text-[#B8B8B8] font-mono text-[10px] font-bold uppercase">
+                        <span className="px-2 py-0.5 rounded bg-[#1E1E24] border border-[#2A2A32] text-[#9CA0A8] font-mono text-[11px] font-bold uppercase">
                           {p.planType}
                         </span>
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase border ${
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-mono font-bold uppercase border ${
                             p.isActive
                               ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
                               : 'bg-[#F03B2E]/15 text-[#FF493B] border-[#F03B2E]/35'
@@ -1055,19 +1049,19 @@ export default function MembershipPlans() {
                       onClick={() => setActionSheetPlan(p)}
                       aria-label={`Open actions for ${p.name}`}
                       aria-haspopup="dialog"
-                      className="min-w-[44px] min-h-[44px] -mr-1.5 -mt-1 flex items-center justify-center rounded-lg bg-[#202020] hover:bg-[#303030] text-[#F5F5F5] border border-[#303030] hover:border-[#F03B2E] cursor-pointer shrink-0 transition-colors"
+                      className="min-w-[44px] min-h-[44px] -mr-1.5 -mt-1 flex items-center justify-center rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] text-[#F5F5F7] border border-[#2A2A32] hover:border-[#F03B2E] cursor-pointer shrink-0 transition-colors"
                     >
                       <MoreVertical className="w-4 h-4" />
                     </button>
                   </div>
 
                   {/* Plan Specs Row */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#B8B8B8] border-t border-[#252525] pt-2.5">
-                    <span className="inline-flex items-center gap-1.5 font-mono text-[#F5F5F5] font-semibold">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#9CA0A8] border-t border-[#1E1E24] pt-2.5">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-[#F5F5F7] font-semibold">
                       <Clock className="w-3.5 h-3.5 text-[#F03B2E]" />
                       {p.durationDays || p.durationMonths * 30} Days
                     </span>
-                    <span className="text-[11px] font-mono text-[#858585]">
+                    <span className="text-[11px] font-mono text-[#9CA0A8]">
                       {availableCount}/{branchRows.length} Branches • Updated{' '}
                       {new Date(p.updatedAt || p.createdAt).toLocaleDateString('en-IN', {
                         day: '2-digit',
@@ -1077,18 +1071,18 @@ export default function MembershipPlans() {
                   </div>
 
                   {/* Branch-Specific Pricing Block (Compact & Real DB Values) */}
-                  <div className="rounded-lg bg-[#111111] border border-[#252525] divide-y divide-[#252525]">
+                  <div className="rounded-lg bg-[#111114] border border-[#1E1E24] divide-y divide-[#1E1E24]">
                     {branchRows.map((br) => (
                       <div
                         key={br.key}
                         className="px-3 py-2 flex items-center justify-between gap-2 text-xs"
                       >
                         <div className="min-w-0">
-                          <span className="font-mono font-bold uppercase text-[#B8B8B8] block truncate">
+                          <span className="font-mono font-bold uppercase text-[#9CA0A8] block truncate">
                             {br.city}
                           </span>
                           {br.isAvailable && (br.joiningFee > 0 || (br.discountType !== 'NONE' && br.discountValue > 0)) && (
-                            <span className="text-[10px] font-mono text-[#858585] block">
+                            <span className="text-[11px] font-mono text-[#9CA0A8] block">
                               {br.joiningFee > 0 ? `+${formatINR(br.joiningFee)} join fee` : ''}
                               {br.joiningFee > 0 && br.discountType !== 'NONE' && br.discountValue > 0 ? ' • ' : ''}
                               {br.discountType === 'PERCENTAGE' && br.discountValue > 0
@@ -1101,11 +1095,11 @@ export default function MembershipPlans() {
                         </div>
 
                         {br.isAvailable ? (
-                          <span className="font-mono font-bold text-sm text-[#F5F5F5] shrink-0">
+                          <span className="font-mono font-bold text-sm text-[#F5F5F7] shrink-0">
                             {formatINR(br.finalPrice)}
                           </span>
                         ) : (
-                          <span className="px-2 py-0.5 rounded bg-[#F03B2E]/10 text-[#FF493B] border border-[#F03B2E]/25 font-mono text-[10px] font-semibold shrink-0">
+                          <span className="px-2 py-0.5 rounded bg-[#F03B2E]/10 text-[#FF493B] border border-[#F03B2E]/25 font-mono text-[11px] font-semibold shrink-0">
                             Not Available
                           </span>
                         )}
@@ -1119,13 +1113,13 @@ export default function MembershipPlans() {
                       {benefitsList.slice(0, 3).map((b, i) => (
                         <span
                           key={i}
-                          className="px-2 py-0.5 rounded bg-[#111111] border border-[#252525] text-[10px] text-[#B8B8B8] truncate max-w-full"
+                          className="px-2 py-0.5 rounded bg-[#111114] border border-[#1E1E24] text-[11px] text-[#9CA0A8] truncate max-w-full"
                         >
                           {b}
                         </span>
                       ))}
                       {benefitsList.length > 3 && (
-                        <span className="px-2 py-0.5 rounded bg-[#202020] text-[10px] font-mono text-[#F03B2E]">
+                        <span className="px-2 py-0.5 rounded bg-[#1E1E24] text-[11px] font-mono text-[#F03B2E]">
                           +{benefitsList.length - 3} more
                         </span>
                       )}
@@ -1133,13 +1127,13 @@ export default function MembershipPlans() {
                   )}
 
                   {/* Card Footer */}
-                  <div className="flex items-center gap-2 pt-2 border-t border-[#252525]">
+                  <div className="flex items-center gap-2 pt-2 border-t border-[#1E1E24]">
                     <button
                       type="button"
                       onClick={() => handleOpenView(p._id)}
-                      className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#F5F5F7] inline-flex items-center justify-center gap-1.5 cursor-pointer"
                     >
-                      <Eye className="w-3.5 h-3.5 text-[#B8B8B8]" />
+                      <Eye className="w-3.5 h-3.5 text-[#9CA0A8]" />
                       <span>Details</span>
                     </button>
 
@@ -1147,7 +1141,7 @@ export default function MembershipPlans() {
                       type="button"
                       disabled={busy}
                       onClick={() => setActionSheetPlan(p)}
-                      className="flex-1 min-h-[44px] px-3.5 py-2 rounded-lg bg-[#F03B2E]/15 hover:bg-[#F03B2E]/25 border border-[#F03B2E]/40 text-xs font-bold uppercase tracking-wider text-[#F5F5F5] inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                      className="flex-1 min-h-[44px] px-3.5 py-2 rounded-lg bg-[#F03B2E]/15 hover:bg-[#F03B2E]/25 border border-[#F03B2E]/40 text-xs font-bold uppercase tracking-wider text-[#F5F5F7] inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                     >
                       <SlidersHorizontal className="w-3.5 h-3.5 text-[#F03B2E]" />
                       <span>{busy ? 'Working...' : 'Manage Plan'}</span>
@@ -1159,14 +1153,14 @@ export default function MembershipPlans() {
           </div>
 
           {/* ── PAGINATION BAR ── */}
-          <div className="bg-[#181818] border border-[#303030] rounded-xl px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#B8B8B8]">
+          <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#9CA0A8]">
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3">
               <span>
-                Showing <strong className="text-[#F5F5F5]">{startIndex}–{endIndex}</strong> of{' '}
-                <strong className="text-[#F5F5F5]">{totalCount}</strong> plans
+                Showing <strong className="text-[#F5F5F7]">{startIndex}–{endIndex}</strong> of{' '}
+                <strong className="text-[#F5F5F7]">{totalCount}</strong> plans
               </span>
               <label className="inline-flex items-center gap-2">
-                <span className="text-[11px] uppercase tracking-wider text-[#858585]">Per page</span>
+                <span className="text-[11px] uppercase tracking-wider text-[#9CA0A8]">Per page</span>
                 <select
                   aria-label="Plans per page"
                   value={pageSize}
@@ -1174,7 +1168,7 @@ export default function MembershipPlans() {
                     setPageSize(Number(e.target.value));
                     setPage(1);
                   }}
-                  className="bg-[#111111] border border-[#303030] rounded-lg px-2.5 py-1.5 min-h-[36px] text-xs text-[#F5F5F5] cursor-pointer"
+                  className="bg-[#111114] border border-[#2A2A32] rounded-lg px-2.5 py-1.5 min-h-[36px] text-xs text-[#F5F5F7] cursor-pointer"
                 >
                   <option value={10}>10</option>
                   <option value={15}>15</option>
@@ -1188,13 +1182,13 @@ export default function MembershipPlans() {
                 type="button"
                 disabled={page <= 1 || loading}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] inline-flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#F5F5F7] inline-flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
                 <span>Previous</span>
               </button>
 
-              <span className="font-mono text-xs text-[#F5F5F5] px-2 whitespace-nowrap">
+              <span className="font-mono text-xs text-[#F5F5F7] px-2 whitespace-nowrap">
                 Page {page} / {totalPages}
               </span>
 
@@ -1202,7 +1196,7 @@ export default function MembershipPlans() {
                 type="button"
                 disabled={page >= totalPages || loading}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] inline-flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#F5F5F7] inline-flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
                 <span>Next</span>
                 <ChevronRight className="w-4 h-4" />
@@ -1223,11 +1217,11 @@ export default function MembershipPlans() {
           onClick={() => setActionSheetPlan(null)}
         >
           <div
-            className="bg-[#181818] border-t sm:border border-[#303030] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md max-h-[88dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
+            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md max-h-[88dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="pt-2.5 sm:pt-4 px-5 pb-4 border-b border-[#252525] shrink-0">
-              <div className="w-10 h-1 bg-[#303030] rounded-full mx-auto mb-3 sm:hidden" />
+            <div className="pt-2.5 sm:pt-4 px-5 pb-4 border-b border-[#1E1E24] shrink-0">
+              <div className="w-10 h-1 bg-[#2A2A32] rounded-full mx-auto mb-3 sm:hidden" />
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <span className="font-label text-[#F03B2E] block mb-0.5">PLAN ACTIONS</span>
@@ -1235,11 +1229,11 @@ export default function MembershipPlans() {
                     {actionSheetPlan.name}
                   </h3>
                   <div className="flex flex-wrap items-center gap-2 mt-1.5">
-                    <span className="px-2 py-0.5 rounded bg-[#202020] border border-[#303030] text-[#B8B8B8] font-mono text-[10px] font-bold">
+                    <span className="px-2 py-0.5 rounded bg-[#1E1E24] border border-[#2A2A32] text-[#9CA0A8] font-mono text-[11px] font-bold">
                       {actionSheetPlan.planType} • {actionSheetPlan.durationDays || 30}d
                     </span>
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border ${
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-mono font-bold border ${
                         actionSheetPlan.isActive
                           ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
                           : 'bg-[#F03B2E]/15 text-[#FF493B] border-[#F03B2E]/35'
@@ -1253,7 +1247,7 @@ export default function MembershipPlans() {
                   type="button"
                   onClick={() => setActionSheetPlan(null)}
                   aria-label="Close action menu"
-                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#202020] text-[#B8B8B8] hover:text-white border border-[#303030] cursor-pointer shrink-0"
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#1E1E24] text-[#9CA0A8] hover:text-white border border-[#2A2A32] cursor-pointer shrink-0"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -1265,7 +1259,7 @@ export default function MembershipPlans() {
                 <button
                   type="button"
                   onClick={() => handleOpenView(actionSheetPlan._id)}
-                  className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] flex items-center gap-2 cursor-pointer"
+                  className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#F5F5F7] flex items-center gap-2 cursor-pointer"
                 >
                   <Eye className="w-4 h-4 text-[#F03B2E] shrink-0" />
                   <span className="truncate">View Details</span>
@@ -1274,7 +1268,7 @@ export default function MembershipPlans() {
                 <button
                   type="button"
                   onClick={() => handleOpenEdit(actionSheetPlan)}
-                  className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] flex items-center gap-2 cursor-pointer"
+                  className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#F5F5F7] flex items-center gap-2 cursor-pointer"
                 >
                   <Edit className="w-4 h-4 text-[#F03B2E] shrink-0" />
                   <span className="truncate">Edit Plan</span>
@@ -1283,7 +1277,7 @@ export default function MembershipPlans() {
                 <button
                   type="button"
                   onClick={() => requestDuplicate(actionSheetPlan)}
-                  className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase tracking-wider text-[#F5F5F5] flex items-center gap-2 cursor-pointer"
+                  className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#F5F5F7] flex items-center gap-2 cursor-pointer"
                 >
                   <Copy className="w-4 h-4 text-[#F03B2E] shrink-0" />
                   <span className="truncate">Duplicate Plan</span>
@@ -1305,7 +1299,7 @@ export default function MembershipPlans() {
                 </button>
               </div>
 
-              <div className="pt-2 border-t border-[#252525]">
+              <div className="pt-2 border-t border-[#1E1E24]">
                 <button
                   type="button"
                   onClick={() => requestDelete(actionSheetPlan)}
@@ -1330,7 +1324,7 @@ export default function MembershipPlans() {
           onClick={() => setConfirmDialog(null)}
         >
           <div
-            className="bg-[#181818] border-t sm:border border-[#303030] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md p-5 sm:p-6 space-y-4 shadow-2xl pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
+            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md p-5 sm:p-6 space-y-4 shadow-2xl pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -1342,13 +1336,13 @@ export default function MembershipPlans() {
                 type="button"
                 onClick={() => setConfirmDialog(null)}
                 aria-label="Close confirmation dialog"
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#202020] text-[#B8B8B8] hover:text-white border border-[#303030] cursor-pointer shrink-0"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#1E1E24] text-[#9CA0A8] hover:text-white border border-[#2A2A32] cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <p className="text-xs sm:text-sm text-[#B8B8B8] leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#9CA0A8] leading-relaxed">
               {confirmDialog.description}
             </p>
 
@@ -1356,7 +1350,7 @@ export default function MembershipPlans() {
               <button
                 type="button"
                 onClick={() => setConfirmDialog(null)}
-                className="min-h-[44px] px-4 py-2 rounded-lg bg-[#202020] hover:bg-[#303030] border border-[#303030] text-xs font-bold uppercase text-[#B8B8B8] cursor-pointer w-full sm:w-auto"
+                className="min-h-[44px] px-4 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase text-[#9CA0A8] cursor-pointer w-full sm:w-auto"
               >
                 Cancel
               </button>
@@ -1388,11 +1382,11 @@ export default function MembershipPlans() {
           onClick={() => setIsCreateModalOpen(false)}
         >
           <div
-            className="bg-[#181818] border-t sm:border border-[#303030] rounded-t-2xl sm:rounded-2xl w-full sm:max-w-3xl max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
+            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-2xl w-full sm:max-w-3xl max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Sticky Header */}
-            <div className="px-5 py-4 border-b border-[#303030] flex items-start justify-between gap-3 shrink-0 bg-[#181818]">
+            <div className="px-5 py-4 border-b border-[#2A2A32] flex items-start justify-between gap-3 shrink-0 bg-[#16161A]">
               <div className="min-w-0">
                 <span className="font-label text-[#F03B2E] block mb-0.5">
                   {editingPlan ? 'EDIT PLAN TEMPLATE' : 'NEW PLAN TEMPLATE'}
@@ -1400,7 +1394,7 @@ export default function MembershipPlans() {
                 <h3 className="mm-page-title text-lg sm:text-xl truncate">
                   {editingPlan ? `Edit: ${editingPlan.name}` : 'Create Membership Plan'}
                 </h3>
-                <p className="text-[11px] text-[#B8B8B8] mt-0.5">
+                <p className="text-[11px] text-[#9CA0A8] mt-0.5">
                   Changes affect future enrollments only; existing memberships keep their historical price snapshot.
                 </p>
               </div>
@@ -1408,7 +1402,7 @@ export default function MembershipPlans() {
                 type="button"
                 onClick={() => setIsCreateModalOpen(false)}
                 aria-label="Close modal"
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#202020] text-[#B8B8B8] hover:text-white border border-[#303030] cursor-pointer shrink-0"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#1E1E24] text-[#9CA0A8] hover:text-white border border-[#2A2A32] cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1418,7 +1412,7 @@ export default function MembershipPlans() {
             <form onSubmit={handleSubmitPlan} className="flex flex-col flex-1 min-h-0">
               <div className="p-5 overflow-y-auto overscroll-contain space-y-6 flex-1">
                 {formError && (
-                  <div className="p-3 rounded-xl bg-[#F03B2E]/10 border border-[#F03B2E] text-xs text-[#F5F5F5] flex items-center gap-2">
+                  <div className="p-3 rounded-xl bg-[#F03B2E]/10 border border-[#F03B2E] text-xs text-[#F5F5F7] flex items-center gap-2">
                     <AlertTriangle className="w-4 h-4 text-[#F03B2E] shrink-0" />
                     <span>{formError}</span>
                   </div>
@@ -1431,14 +1425,14 @@ export default function MembershipPlans() {
                       1. Basic Plan Specifications
                     </h4>
 
-                    <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#111111] border border-[#303030] cursor-pointer select-none min-h-[36px]">
+                    <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#111114] border border-[#2A2A32] cursor-pointer select-none min-h-[36px]">
                       <input
                         type="checkbox"
                         checked={formData.isActive}
                         onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
                         className="w-4 h-4 rounded accent-[#F03B2E]"
                       />
-                      <span className="text-[11px] font-mono uppercase text-[#F5F5F5]">
+                      <span className="text-[11px] font-mono uppercase text-[#F5F5F7]">
                         {formData.isActive ? 'Plan Active' : 'Plan Inactive'}
                       </span>
                     </label>
@@ -1446,7 +1440,7 @@ export default function MembershipPlans() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
-                      <label className="text-[11px] font-mono text-[#B8B8B8] uppercase block mb-1">
+                      <label className="text-[11px] font-mono text-[#9CA0A8] uppercase block mb-1">
                         Plan Name *
                       </label>
                       <input
@@ -1455,12 +1449,12 @@ export default function MembershipPlans() {
                         value={formData.name}
                         onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                         placeholder="e.g. 3 Months Transformation Pro"
-                        className="w-full min-h-[44px] px-3 py-2 bg-[#111111] border border-[#303030] rounded-xl text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                        className="w-full min-h-[44px] px-3 py-2 bg-[#111114] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                       />
                     </div>
 
                     <div>
-                      <label className="text-[11px] font-mono text-[#B8B8B8] uppercase block mb-1">
+                      <label className="text-[11px] font-mono text-[#9CA0A8] uppercase block mb-1">
                         Plan Code (Optional)
                       </label>
                       <input
@@ -1468,12 +1462,12 @@ export default function MembershipPlans() {
                         value={formData.code}
                         onChange={(e) => setFormData({ ...formData, code: e.target.value })}
                         placeholder="e.g. MM-3M-PRO"
-                        className="w-full min-h-[44px] px-3 py-2 bg-[#111111] border border-[#303030] rounded-xl text-xs text-[#F5F5F5] font-mono uppercase focus:border-[#F03B2E] focus:outline-none"
+                        className="w-full min-h-[44px] px-3 py-2 bg-[#111114] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] font-mono uppercase focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                       />
                     </div>
 
                     <div>
-                      <label className="text-[11px] font-mono text-[#B8B8B8] uppercase block mb-1">
+                      <label className="text-[11px] font-mono text-[#9CA0A8] uppercase block mb-1">
                         Plan Type
                       </label>
                       <select
@@ -1487,7 +1481,7 @@ export default function MembershipPlans() {
                           else if (type === 'YEARLY') defaultDays = 365;
                           setFormData({ ...formData, planType: type, durationDays: defaultDays });
                         }}
-                        className="w-full min-h-[44px] px-3 py-2 bg-[#111111] border border-[#303030] rounded-xl text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none cursor-pointer"
+                        className="w-full min-h-[44px] px-3 py-2 bg-[#111114] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
                       >
                         <option value="MONTHLY">Monthly (30 Days)</option>
                         <option value="QUARTERLY">Quarterly (90 Days)</option>
@@ -1498,7 +1492,7 @@ export default function MembershipPlans() {
                     </div>
 
                     <div>
-                      <label className="text-[11px] font-mono text-[#B8B8B8] uppercase block mb-1">
+                      <label className="text-[11px] font-mono text-[#9CA0A8] uppercase block mb-1">
                         Duration in Days *
                       </label>
                       <input
@@ -1507,13 +1501,13 @@ export default function MembershipPlans() {
                         min={1}
                         value={formData.durationDays}
                         onChange={(e) => setFormData({ ...formData, durationDays: e.target.value })}
-                        className="w-full min-h-[44px] px-3 py-2 bg-[#111111] border border-[#303030] rounded-xl text-xs text-[#F5F5F5] font-mono focus:border-[#F03B2E] focus:outline-none"
+                        className="w-full min-h-[44px] px-3 py-2 bg-[#111114] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] font-mono focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-mono text-[#B8B8B8] uppercase block mb-1">
+                    <label className="text-[11px] font-mono text-[#9CA0A8] uppercase block mb-1">
                       Plan Description
                     </label>
                     <textarea
@@ -1521,13 +1515,13 @@ export default function MembershipPlans() {
                       value={formData.description}
                       onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                       placeholder="Brief overview of who this pass is for and included privileges..."
-                      className="w-full px-3 py-2 bg-[#111111] border border-[#303030] rounded-xl text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                      className="w-full px-3 py-2 bg-[#111114] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                     />
                   </div>
                 </div>
 
                 {/* SECTION B: BENEFITS */}
-                <div className="space-y-3 border-t border-[#303030] pt-4">
+                <div className="space-y-3 border-t border-[#2A2A32] pt-4">
                   <h4 className="text-xs font-mono uppercase text-[#F03B2E] font-bold tracking-wider">
                     2. Included Amenities &amp; Benefits
                   </h4>
@@ -1540,8 +1534,8 @@ export default function MembershipPlans() {
                           key={opt}
                           className={`flex items-center gap-2.5 p-2.5 min-h-[44px] rounded-xl border text-xs cursor-pointer transition-colors ${
                             isChecked
-                              ? 'bg-[#F03B2E]/10 border-[#F03B2E]/40 text-[#F5F5F5]'
-                              : 'bg-[#111111] border-[#252525] text-[#B8B8B8] hover:text-[#F5F5F5]'
+                              ? 'bg-[#F03B2E]/10 border-[#F03B2E]/40 text-[#F5F5F7]'
+                              : 'bg-[#111114] border-[#1E1E24] text-[#9CA0A8] hover:text-[#F5F5F7]'
                           }`}
                         >
                           <input
@@ -1562,12 +1556,12 @@ export default function MembershipPlans() {
                       value={formData.customBenefit}
                       onChange={(e) => setFormData({ ...formData, customBenefit: e.target.value })}
                       placeholder="Add custom benefit..."
-                      className="flex-1 min-h-[44px] px-3 py-2 bg-[#111111] border border-[#303030] rounded-xl text-xs text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                      className="flex-1 min-h-[44px] px-3 py-2 bg-[#111114] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                     />
                     <button
                       type="button"
                       onClick={handleAddCustomBenefit}
-                      className="min-h-[44px] px-4 py-2 bg-[#252525] hover:bg-[#303030] text-[#F5F5F5] text-xs font-semibold rounded-xl cursor-pointer shrink-0"
+                      className="min-h-[44px] px-4 py-2 bg-[#1E1E24] hover:bg-[#2A2A32] text-[#F5F5F7] text-xs font-semibold rounded-xl cursor-pointer shrink-0"
                     >
                       + Add Benefit
                     </button>
@@ -1575,12 +1569,12 @@ export default function MembershipPlans() {
                 </div>
 
                 {/* SECTION C: BRANCH AVAILABILITY & INDEPENDENT PRICING */}
-                <div className="space-y-4 border-t border-[#303030] pt-4">
+                <div className="space-y-4 border-t border-[#2A2A32] pt-4">
                   <div>
                     <h4 className="text-xs font-mono uppercase text-[#F03B2E] font-bold tracking-wider">
                       3. Branch Availability &amp; Independent Pricing
                     </h4>
-                    <p className="text-[11px] text-[#B8B8B8] mt-0.5">
+                    <p className="text-[11px] text-[#9CA0A8] mt-0.5">
                       Configure pricing, joining fees, and discounts for each branch independently.
                     </p>
                   </div>
@@ -1594,20 +1588,20 @@ export default function MembershipPlans() {
                           key={bp.branchId || idx}
                           className={`p-3.5 sm:p-4 rounded-xl border transition-colors ${
                             bp.isAvailable
-                              ? 'bg-[#111111] border-[#303030]'
-                              : 'bg-[#111111] border-[#202020] opacity-70'
+                              ? 'bg-[#111114] border-[#2A2A32]'
+                              : 'bg-[#111114] border-[#1E1E24] opacity-70'
                           }`}
                         >
-                          <div className="flex items-center justify-between pb-3 border-b border-[#202020]">
+                          <div className="flex items-center justify-between pb-3 border-b border-[#1E1E24]">
                             <div className="flex items-center gap-2 min-w-0">
                               <Building className="w-4 h-4 text-[#F03B2E] shrink-0" />
-                              <span className="font-bold text-sm text-[#F5F5F5] truncate">
+                              <span className="font-bold text-sm text-[#F5F5F7] truncate">
                                 {bp.branchName} Hub
                               </span>
                             </div>
 
                             <label className="flex items-center gap-2 cursor-pointer select-none min-h-[36px]">
-                              <span className="text-[11px] font-mono uppercase text-[#B8B8B8]">
+                              <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">
                                 {bp.isAvailable ? 'Available' : 'Disabled'}
                               </span>
                               <input
@@ -1622,7 +1616,7 @@ export default function MembershipPlans() {
                           {bp.isAvailable && (
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-3">
                               <div>
-                                <label className="text-[10px] font-mono text-[#B8B8B8] uppercase block mb-1">
+                                <label className="text-[11px] font-mono text-[#9CA0A8] uppercase block mb-1">
                                   Base Price (₹) *
                                 </label>
                                 <input
@@ -1631,12 +1625,12 @@ export default function MembershipPlans() {
                                   required
                                   value={bp.basePrice}
                                   onChange={(e) => updateBranchField(idx, 'basePrice', e.target.value)}
-                                  className="w-full min-h-[42px] px-2.5 py-1.5 bg-[#181818] border border-[#303030] rounded-lg text-xs font-mono text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                                  className="w-full min-h-[42px] px-2.5 py-1.5 bg-[#16161A] border border-[#2A2A32] rounded-lg text-xs font-mono text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                                 />
                               </div>
 
                               <div>
-                                <label className="text-[10px] font-mono text-[#B8B8B8] uppercase block mb-1">
+                                <label className="text-[11px] font-mono text-[#9CA0A8] uppercase block mb-1">
                                   Joining Fee (₹)
                                 </label>
                                 <input
@@ -1644,19 +1638,19 @@ export default function MembershipPlans() {
                                   min={0}
                                   value={bp.joiningFee}
                                   onChange={(e) => updateBranchField(idx, 'joiningFee', e.target.value)}
-                                  className="w-full min-h-[42px] px-2.5 py-1.5 bg-[#181818] border border-[#303030] rounded-lg text-xs font-mono text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none"
+                                  className="w-full min-h-[42px] px-2.5 py-1.5 bg-[#16161A] border border-[#2A2A32] rounded-lg text-xs font-mono text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                                 />
                               </div>
 
                               <div>
-                                <label className="text-[10px] font-mono text-[#B8B8B8] uppercase block mb-1">
+                                <label className="text-[11px] font-mono text-[#9CA0A8] uppercase block mb-1">
                                   Discount
                                 </label>
                                 <div className="flex gap-1.5">
                                   <select
                                     value={bp.discountType}
                                     onChange={(e) => updateBranchField(idx, 'discountType', e.target.value)}
-                                    className="min-h-[42px] px-2 py-1.5 bg-[#181818] border border-[#303030] rounded-lg text-[11px] text-[#F5F5F5] focus:outline-none"
+                                    className="min-h-[42px] px-2 py-1.5 bg-[#16161A] border border-[#2A2A32] rounded-lg text-[11px] text-[#F5F5F7] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
                                   >
                                     <option value="NONE">None</option>
                                     <option value="FIXED">Flat ₹</option>
@@ -1668,19 +1662,19 @@ export default function MembershipPlans() {
                                     disabled={bp.discountType === 'NONE'}
                                     value={bp.discountValue}
                                     onChange={(e) => updateBranchField(idx, 'discountValue', e.target.value)}
-                                    className="w-full min-h-[42px] px-2 py-1.5 bg-[#181818] border border-[#303030] rounded-lg text-xs font-mono text-[#F5F5F5] focus:border-[#F03B2E] focus:outline-none disabled:opacity-40"
+                                    className="w-full min-h-[42px] px-2 py-1.5 bg-[#16161A] border border-[#2A2A32] rounded-lg text-xs font-mono text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] disabled:opacity-40"
                                   />
                                 </div>
                               </div>
 
-                              <div className="bg-[#181818] p-2.5 rounded-lg border border-[#303030] flex flex-col justify-between">
-                                <span className="text-[9px] font-mono uppercase text-[#B8B8B8]">
+                              <div className="bg-[#16161A] p-2.5 rounded-lg border border-[#2A2A32] flex flex-col justify-between">
+                                <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">
                                   Final Payable Rate
                                 </span>
                                 <span className="text-base font-bold text-[#F03B2E] font-mono mt-0.5">
                                   {formatINR(finalPreview)}
                                 </span>
-                                <span className="text-[9px] text-[#858585] font-mono">
+                                <span className="text-[11px] text-[#9CA0A8] font-mono">
                                   Base ₹{bp.basePrice || 0} + Fee ₹{bp.joiningFee || 0}
                                 </span>
                               </div>
@@ -1694,11 +1688,11 @@ export default function MembershipPlans() {
               </div>
 
               {/* Sticky Footer */}
-              <div className="px-5 py-4 border-t border-[#303030] bg-[#181818] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 shrink-0">
+              <div className="px-5 py-4 border-t border-[#2A2A32] bg-[#16161A] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsCreateModalOpen(false)}
-                  className="min-h-[44px] px-4 py-2 bg-[#202020] hover:bg-[#303030] text-[#B8B8B8] hover:text-white rounded-xl text-xs font-semibold cursor-pointer w-full sm:w-auto"
+                  className="min-h-[44px] px-4 py-2 bg-[#1E1E24] hover:bg-[#2A2A32] text-[#9CA0A8] hover:text-white rounded-xl text-xs font-semibold cursor-pointer w-full sm:w-auto"
                 >
                   Cancel
                 </button>
@@ -1728,12 +1722,12 @@ export default function MembershipPlans() {
           }}
         >
           <div
-            className="bg-[#181818] border-t sm:border border-[#303030] rounded-t-2xl sm:rounded-2xl w-full sm:max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
+            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-2xl w-full sm:max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-4 border-b border-[#303030] flex items-start justify-between gap-3 shrink-0">
+            <div className="px-5 py-4 border-b border-[#2A2A32] flex items-start justify-between gap-3 shrink-0">
               <div className="min-w-0">
-                <span className="text-[10px] font-mono text-[#F03B2E] uppercase tracking-wider block">
+                <span className="text-[11px] font-mono text-[#F03B2E] uppercase tracking-wider block">
                   MEMBERSHIP SPECIFICATION DOSSIER
                 </span>
                 <div className="flex flex-wrap items-center gap-2 mt-0.5">
@@ -1742,7 +1736,7 @@ export default function MembershipPlans() {
                   </h3>
                   {viewingPlanData?.plan && (
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border ${
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-mono font-bold border ${
                         viewingPlanData.plan.isActive
                           ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
                           : 'bg-[#F03B2E]/15 text-[#FF493B] border-[#F03B2E]/35'
@@ -1760,7 +1754,7 @@ export default function MembershipPlans() {
                   setViewingPlanData(null);
                 }}
                 aria-label="Close plan details"
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#202020] text-[#B8B8B8] hover:text-white border border-[#303030] cursor-pointer shrink-0"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#1E1E24] text-[#9CA0A8] hover:text-white border border-[#2A2A32] cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1768,46 +1762,46 @@ export default function MembershipPlans() {
 
             <div className="p-5 overflow-y-auto overscroll-contain flex-1 space-y-5 text-xs">
               {viewingLoading ? (
-                <div className="py-12 text-center text-xs text-[#B8B8B8]">
+                <div className="py-12 text-center text-xs text-[#9CA0A8]">
                   Loading plan specifications...
                 </div>
               ) : viewingPlanData?.plan ? (
                 <>
                   {/* Meta Grid */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-[#111111] p-4 rounded-xl border border-[#303030]">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-[#111114] p-4 rounded-xl border border-[#2A2A32]">
                     <div>
-                      <span className="text-[10px] font-mono uppercase text-[#858585]">Plan Type</span>
-                      <p className="font-bold text-[#F5F5F5] mt-0.5">{viewingPlanData.plan.planType}</p>
+                      <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">Plan Type</span>
+                      <p className="font-bold text-[#F5F5F7] mt-0.5">{viewingPlanData.plan.planType}</p>
                     </div>
                     <div>
-                      <span className="text-[10px] font-mono uppercase text-[#858585]">Duration</span>
-                      <p className="font-mono text-[#F5F5F5] mt-0.5">
+                      <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">Duration</span>
+                      <p className="font-mono text-[#F5F5F7] mt-0.5">
                         {viewingPlanData.plan.durationDays || viewingPlanData.plan.durationMonths * 30} Days
                       </p>
                     </div>
                     <div>
-                      <span className="text-[10px] font-mono uppercase text-[#858585]">Active Passes</span>
+                      <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">Active Passes</span>
                       <p className="font-bold text-emerald-400 mt-0.5">
                         {viewingPlanData.activeMembershipsCount || 0} Members
                       </p>
                     </div>
                     <div>
-                      <span className="text-[10px] font-mono uppercase text-[#858585]">Total Passes</span>
+                      <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">Total Passes</span>
                       <p className="font-bold text-[#F03B2E] mt-0.5">
                         {viewingPlanData.totalMembershipsCount || 0} Passes
                       </p>
                     </div>
                     <div>
-                      <span className="text-[10px] font-mono uppercase text-[#858585]">Created</span>
-                      <p className="font-mono text-[#B8B8B8] mt-0.5">
+                      <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">Created</span>
+                      <p className="font-mono text-[#9CA0A8] mt-0.5">
                         {viewingPlanData.plan.createdAt
                           ? new Date(viewingPlanData.plan.createdAt).toLocaleDateString('en-IN')
                           : '—'}
                       </p>
                     </div>
                     <div>
-                      <span className="text-[10px] font-mono uppercase text-[#858585]">Updated</span>
-                      <p className="font-mono text-[#B8B8B8] mt-0.5">
+                      <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">Updated</span>
+                      <p className="font-mono text-[#9CA0A8] mt-0.5">
                         {viewingPlanData.plan.updatedAt
                           ? new Date(viewingPlanData.plan.updatedAt).toLocaleDateString('en-IN')
                           : '—'}
@@ -1817,10 +1811,10 @@ export default function MembershipPlans() {
 
                   {viewingPlanData.plan.description && (
                     <div>
-                      <span className="text-[10px] font-mono uppercase text-[#858585] block mb-1">
+                      <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block mb-1">
                         Description
                       </span>
-                      <p className="text-xs text-[#CCCCCC] bg-[#111111] p-3 rounded-xl border border-[#252525]">
+                      <p className="text-xs text-[#CCCCCC] bg-[#111114] p-3 rounded-xl border border-[#1E1E24]">
                         {viewingPlanData.plan.description}
                       </p>
                     </div>
@@ -1828,17 +1822,17 @@ export default function MembershipPlans() {
 
                   {/* Benefits */}
                   <div>
-                    <span className="text-[10px] font-mono uppercase text-[#858585] block mb-1.5">
+                    <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block mb-1.5">
                       Included Benefits
                     </span>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {(viewingPlanData.plan.benefits || viewingPlanData.plan.features || []).map((b, i) => (
                         <div
                           key={i}
-                          className="flex items-center gap-2 p-2.5 rounded-lg bg-[#111111] border border-[#252525]"
+                          className="flex items-center gap-2 p-2.5 rounded-lg bg-[#111114] border border-[#1E1E24]"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                          <span className="text-[#F5F5F5] text-xs">{b}</span>
+                          <span className="text-[#F5F5F7] text-xs">{b}</span>
                         </div>
                       ))}
                     </div>
@@ -1846,14 +1840,14 @@ export default function MembershipPlans() {
 
                   {/* Branch Breakdown: Table on sm+, Mobile Cards on < sm */}
                   <div>
-                    <span className="text-[10px] font-mono uppercase text-[#858585] block mb-1.5">
+                    <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block mb-1.5">
                       Branch Pricing Breakdown
                     </span>
 
-                    <div className="hidden sm:block overflow-x-auto border border-[#303030] rounded-xl">
+                    <div className="hidden sm:block overflow-x-auto border border-[#2A2A32] rounded-xl">
                       <table className="w-full text-left border-collapse">
                         <thead>
-                          <tr className="bg-[#111111] border-b border-[#303030] text-[10px] font-mono uppercase text-[#B8B8B8]">
+                          <tr className="bg-[#111114] border-b border-[#2A2A32] text-[11px] font-mono uppercase text-[#9CA0A8]">
                             <th className="py-2.5 px-3">Branch</th>
                             <th className="py-2.5 px-3">Status</th>
                             <th className="py-2.5 px-3">Base</th>
@@ -1862,15 +1856,15 @@ export default function MembershipPlans() {
                             <th className="py-2.5 px-3 text-right">Final Amount</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-[#202020] font-mono text-xs">
+                        <tbody className="divide-y divide-[#1E1E24] font-mono text-xs">
                           {(viewingPlanData.plan.branchPricing || []).map((bp, i) => (
-                            <tr key={i} className="hover:bg-[#202020]">
-                              <td className="py-2.5 px-3 font-semibold text-[#F5F5F5]">
+                            <tr key={i} className="hover:bg-[#1E1E24]">
+                              <td className="py-2.5 px-3 font-semibold text-[#F5F5F7]">
                                 {bp.branchId?.city || 'HQ Hub'}
                               </td>
                               <td className="py-2.5 px-3">
                                 <span
-                                  className={`px-2 py-0.5 rounded text-[10px] ${
+                                  className={`px-2 py-0.5 rounded text-[11px] ${
                                     bp.isAvailable
                                       ? 'bg-emerald-500/10 text-emerald-400'
                                       : 'bg-[#F03B2E]/10 text-[#FF493B]'
@@ -1880,8 +1874,8 @@ export default function MembershipPlans() {
                                 </span>
                               </td>
                               <td className="py-2.5 px-3 text-[#CCCCCC]">{formatINR(bp.basePrice)}</td>
-                              <td className="py-2.5 px-3 text-[#B8B8B8]">{formatINR(bp.joiningFee)}</td>
-                              <td className="py-2.5 px-3 text-[#B8B8B8]">
+                              <td className="py-2.5 px-3 text-[#9CA0A8]">{formatINR(bp.joiningFee)}</td>
+                              <td className="py-2.5 px-3 text-[#9CA0A8]">
                                 {bp.discountType === 'NONE'
                                   ? 'None'
                                   : bp.discountType === 'PERCENTAGE'
@@ -1901,14 +1895,14 @@ export default function MembershipPlans() {
                       {(viewingPlanData.plan.branchPricing || []).map((bp, i) => (
                         <div
                           key={i}
-                          className="p-3 rounded-xl bg-[#111111] border border-[#252525] space-y-1.5 font-mono text-xs"
+                          className="p-3 rounded-xl bg-[#111114] border border-[#1E1E24] space-y-1.5 font-mono text-xs"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-bold text-[#F5F5F5]">
+                            <span className="font-bold text-[#F5F5F7]">
                               {bp.branchId?.city || 'HQ Hub'}
                             </span>
                             <span
-                              className={`px-2 py-0.5 rounded text-[10px] ${
+                              className={`px-2 py-0.5 rounded text-[11px] ${
                                 bp.isAvailable
                                   ? 'bg-emerald-500/10 text-emerald-400'
                                   : 'bg-[#F03B2E]/10 text-[#FF493B]'
@@ -1918,7 +1912,7 @@ export default function MembershipPlans() {
                             </span>
                           </div>
                           {bp.isAvailable && (
-                            <div className="grid grid-cols-2 gap-1.5 text-[11px] text-[#B8B8B8] pt-1">
+                            <div className="grid grid-cols-2 gap-1.5 text-[11px] text-[#9CA0A8] pt-1">
                               <span>Base: {formatINR(bp.basePrice)}</span>
                               <span>Fee: {formatINR(bp.joiningFee)}</span>
                               <span>
@@ -1943,14 +1937,14 @@ export default function MembershipPlans() {
             </div>
 
             {viewingPlanData?.plan && (
-              <div className="px-5 py-3.5 border-t border-[#303030] bg-[#181818] flex flex-col-reverse sm:flex-row justify-end gap-2 shrink-0">
+              <div className="px-5 py-3.5 border-t border-[#2A2A32] bg-[#16161A] flex flex-col-reverse sm:flex-row justify-end gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => {
                     setViewingPlanId(null);
                     setViewingPlanData(null);
                   }}
-                  className="min-h-[44px] px-4 py-2 bg-[#202020] hover:bg-[#303030] text-[#B8B8B8] rounded-xl text-xs font-bold uppercase cursor-pointer w-full sm:w-auto"
+                  className="min-h-[44px] px-4 py-2 bg-[#1E1E24] hover:bg-[#2A2A32] text-[#9CA0A8] rounded-xl text-xs font-bold uppercase cursor-pointer w-full sm:w-auto"
                 >
                   Close
                 </button>
@@ -1983,7 +1977,7 @@ export default function MembershipPlans() {
           onClick={() => setDeleteWarningModal(null)}
         >
           <div
-            className="bg-[#181818] border-t sm:border border-amber-500/40 rounded-t-2xl sm:rounded-2xl w-full sm:max-w-md p-5 sm:p-6 shadow-2xl pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
+            className="bg-[#16161A] border-t sm:border border-amber-500/40 rounded-t-2xl sm:rounded-2xl w-full sm:max-w-md p-5 sm:p-6 shadow-2xl pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3 mb-3">
@@ -1994,7 +1988,7 @@ export default function MembershipPlans() {
                 type="button"
                 onClick={() => setDeleteWarningModal(null)}
                 aria-label="Close protection modal"
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#202020] text-[#B8B8B8] hover:text-white border border-[#303030] cursor-pointer"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#1E1E24] text-[#9CA0A8] hover:text-white border border-[#2A2A32] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2003,11 +1997,11 @@ export default function MembershipPlans() {
             <h3 className="mm-page-title text-lg mb-2">Safe Delete Protection</h3>
 
             <p className="text-xs text-[#CCCCCC] leading-relaxed mb-3">
-              Cannot delete <strong className="text-[#F5F5F5]">"{deleteWarningModal.plan.name}"</strong> because it is linked to existing or historical athlete memberships or payment transactions.
+              Cannot delete <strong className="text-[#F5F5F7]">"{deleteWarningModal.plan.name}"</strong> because it is linked to existing or historical athlete memberships or payment transactions.
             </p>
 
-            <div className="p-3.5 rounded-xl bg-[#111111] border border-[#303030] text-[11px] text-[#B8B8B8] mb-5 space-y-1">
-              <div className="text-[#F03B2E] font-semibold uppercase tracking-wider text-[10px]">
+            <div className="p-3.5 rounded-xl bg-[#111114] border border-[#2A2A32] text-[11px] text-[#9CA0A8] mb-5 space-y-1">
+              <div className="text-[#F03B2E] font-semibold uppercase tracking-wider text-[11px]">
                 ✓ Database Integrity Rule
               </div>
               <p>
@@ -2019,7 +2013,7 @@ export default function MembershipPlans() {
               <button
                 type="button"
                 onClick={() => setDeleteWarningModal(null)}
-                className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#202020] hover:bg-[#303030] text-[#B8B8B8] hover:text-[#F5F5F5] cursor-pointer w-full sm:w-auto"
+                className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#1E1E24] hover:bg-[#2A2A32] text-[#9CA0A8] hover:text-[#F5F5F7] cursor-pointer w-full sm:w-auto"
               >
                 Keep Current Status
               </button>
