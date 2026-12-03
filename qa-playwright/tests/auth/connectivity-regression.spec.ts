@@ -108,6 +108,21 @@ test.describe('Page Connectivity, Role Protection & 404 Regressions', () => {
 
     await page.goto('/platform/dashboard', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('body')).toContainText(/Platform Overview/i);
+    await expect(page.locator('body')).toContainText(/Total Branches/i);
+    await expect(page.locator('body')).toContainText(/Total Members/i);
+    await expect(page.locator('body')).toContainText(/Active Memberships/i);
+    await expect(page.locator('body')).toContainText(/Employees & Trainers/i);
+    await expect(page.locator('body')).toContainText(/Today's Attendance/i);
+    await expect(page.locator('body')).toContainText(/Revenue Collected/i);
+    await expect(page.locator('body')).toContainText(/Platform Trends/i);
+    await expect(page.locator('body')).toContainText(/Kovilpatti Main/i);
+    await expect(page.locator('body')).toContainText(/Requires Attention/i);
+    await expect(page.locator('body')).toContainText(/Recent Activity/i);
+    await expect(page.locator('body')).toContainText(/Quick Actions/i);
+
+    // Period filter toggle (7 days)
+    await page.getByRole('button', { name: '7 days', exact: true }).click();
+    await expect(page.locator('body')).toContainText(/\(7d\)/);
 
     // Clickable KPI card -> Tenants
     await page.getByRole('button', { name: /Total Gyms \/ Active/i }).click();

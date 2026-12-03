@@ -5,7 +5,11 @@ const Tenant = require('../models/Tenant');
 const Branch = require('../models/Branch');
 const ClientProfile = require('../models/ClientProfile');
 const Employee = require('../models/Employee');
+const TrainerProfile = require('../models/TrainerProfile');
+const Membership = require('../models/Membership');
 const MembershipPlan = require('../models/MembershipPlan');
+const Payment = require('../models/Payment');
+const Attendance = require('../models/Attendance');
 const BiometricDevice = require('../models/BiometricDevice');
 const BiometricDeviceCommand = require('../models/BiometricDeviceCommand');
 const BridgeRegistration = require('../models/BridgeRegistration');
@@ -105,20 +109,129 @@ async function platformLogin({ email, password, req = null }) {
   };
 }
 
-async function getPlatformDashboard() {
+function buildDateBuckets(days) {
+  const buckets = [];
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  for (let i = days - 1; i >= 0; i -= 1) {
+    const d = new Date(today);
+    d.setDate(d.getDate() - i);
+    const key = d.toISOString().slice(0, 10);
+    buckets.push({
+      date: key,
+      label: d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }),
+    });
+  }
+  return buckets;
+}
+
+async function getPlatformDashboard({ days = 30 } = {}) {
+  const safeDays = [7, 30, 90].includes(Number(days)) ? Number(days) : 30;
+  const now = new Date();
+  const startOfToday = new Date(now);
+  startOfToday.setHours(0, 0, 0, 0);
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const expiringCutoff = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const trendStart = new Date(startOfToday);
+  trendStart.setDate(trendStart.getDate() - (safeDays - 1));
+
   const [
     saasAnalytics,
     tenantStatusAgg,
-    totalBranches,
-    totalActiveMembers,
+    allBranches,
+    memberStatusAgg,
+    membershipAgg,
+    totalEmployees,
+    activeEmployees,
+    totalTrainers,
+    todayAttendanceAgg,
+    gymRevenueAgg,
     deviceAgg,
     failedPaymentsCount,
     openTicketsCount,
+    branchMembersAgg,
+    branchMembershipsAgg,
+    branchTodayAttendanceAgg,
+    branchMonthRevenueAgg,
+    membershipTrendAgg,
+    revenueTrendAgg,
+    attendanceTrendAgg,
+    recentClients,
+    recentMemberships,
+    recentPayments,
+    recentEmployees,
   ] = await Promise.all([
     saasSubscriptionService.getPlatformAnalytics(),
     Tenant.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
-    Branch.countDocuments({ isActive: true }),
-    ClientProfile.countDocuments({ status: 'ACTIVE' }),
+    Branch.find({})
+      .select('name city code isActive tenantId createdAt')
+      .populate('tenantId', 'name slug status')
+      .sort({ isActive: -1, createdAt: 1 })
+      .lean(),
+    ClientProfile.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+    Membership.aggregate([
+      {
+        $group: {
+          _id: null,
+          active: { $sum: { $cond: [{ $eq: ['$status', 'ACTIVE'] }, 1, 0] } },
+          expiringSoon: {
+            $sum: {
+              $cond: [
+                {
+                  $and: [
+                    { $eq: ['$status', 'ACTIVE'] },
+                    { $gte: ['$expiryDate', now] },
+                    { $lte: ['$expiryDate', expiringCutoff] },
+                  ],
+                },
+                1,
+                0,
+              ],
+            },
+          },
+          expired: { $sum: { $cond: [{ $eq: ['$status', 'EXPIRED'] }, 1, 0] } },
+        },
+      },
+    ]),
+    Employee.countDocuments({}),
+    Employee.countDocuments({ status: { $ne: 'INACTIVE' } }),
+    TrainerProfile.countDocuments({}),
+    Attendance.aggregate([
+      { $match: { checkInTime: { $gte: startOfToday } } },
+      {
+        $group: {
+          _id: null,
+          totalCheckIns: { $sum: 1 },
+          uniqueMembers: { $addToSet: { $ifNull: ['$clientProfileId', '$userId'] } },
+          currentlyActive: {
+            $sum: {
+              $cond: [
+                {
+                  $and: [
+                    { $eq: ['$checkOutTime', null] },
+                    { $ne: ['$eventType', 'CHECK_OUT'] },
+                  ],
+                },
+                1,
+                0,
+              ],
+            },
+          },
+        },
+      },
+    ]),
+    Payment.aggregate([
+      { $match: { status: 'PAID' } },
+      {
+        $group: {
+          _id: null,
+          totalCollected: { $sum: '$amount' },
+          currentMonthCollected: {
+            $sum: { $cond: [{ $gte: ['$date', startOfMonth] }, '$amount', 0] },
+          },
+        },
+      },
+    ]),
     BiometricDevice.aggregate([
       {
         $group: {
@@ -131,6 +244,75 @@ async function getPlatformDashboard() {
     ]),
     SaasPayment.countDocuments({ status: 'FAILED' }),
     SupportTicket.countDocuments({ status: { $in: ['OPEN', 'IN_PROGRESS'] } }),
+    ClientProfile.aggregate([
+      { $match: { status: 'ACTIVE', branchId: { $ne: null } } },
+      { $group: { _id: '$branchId', count: { $sum: 1 } } },
+    ]),
+    Membership.aggregate([
+      { $match: { status: 'ACTIVE', branchId: { $ne: null } } },
+      { $group: { _id: '$branchId', count: { $sum: 1 } } },
+    ]),
+    Attendance.aggregate([
+      { $match: { checkInTime: { $gte: startOfToday }, branchId: { $ne: null } } },
+      { $group: { _id: '$branchId', count: { $sum: 1 } } },
+    ]),
+    Payment.aggregate([
+      { $match: { status: 'PAID', date: { $gte: startOfMonth }, branchId: { $ne: null } } },
+      { $group: { _id: '$branchId', total: { $sum: '$amount' } } },
+    ]),
+    Membership.aggregate([
+      { $match: { createdAt: { $gte: trendStart } } },
+      {
+        $group: {
+          _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
+          count: { $sum: 1 },
+        },
+      },
+    ]),
+    Payment.aggregate([
+      { $match: { status: 'PAID', date: { $gte: trendStart } } },
+      {
+        $group: {
+          _id: { $dateToString: { format: '%Y-%m-%d', date: '$date' } },
+          amount: { $sum: '$amount' },
+        },
+      },
+    ]),
+    Attendance.aggregate([
+      { $match: { checkInTime: { $gte: trendStart } } },
+      {
+        $group: {
+          _id: { $dateToString: { format: '%Y-%m-%d', date: '$checkInTime' } },
+          count: { $sum: 1 },
+        },
+      },
+    ]),
+    ClientProfile.find({})
+      .select('name branchId createdAt')
+      .populate('branchId', 'name city')
+      .sort({ createdAt: -1 })
+      .limit(4)
+      .lean(),
+    Membership.find({})
+      .select('planName status branchId userId createdAt')
+      .populate('branchId', 'name city')
+      .populate('userId', 'name')
+      .sort({ createdAt: -1 })
+      .limit(4)
+      .lean(),
+    Payment.find({ status: 'PAID' })
+      .select('amount description branchId userId date createdAt')
+      .populate('branchId', 'name city')
+      .populate('userId', 'name')
+      .sort({ date: -1 })
+      .limit(4)
+      .lean(),
+    Employee.find({})
+      .select('name role branchId createdAt')
+      .populate('branchId', 'name city')
+      .sort({ createdAt: -1 })
+      .limit(3)
+      .lean(),
   ]);
 
   const tenantCounts = { ACTIVE: 0, SUSPENDED: 0, INACTIVE: 0 };
@@ -138,16 +320,208 @@ async function getPlatformDashboard() {
     if (tenantCounts[row._id] !== undefined) tenantCounts[row._id] = row.count;
   }
 
+  const memberCounts = { total: 0, active: 0, inactive: 0 };
+  for (const row of memberStatusAgg) {
+    memberCounts.total += row.count;
+    if (row._id === 'ACTIVE') memberCounts.active += row.count;
+    else memberCounts.inactive += row.count;
+  }
+
+  const activeBranches = allBranches.filter((b) => b.isActive !== false).length;
+  const inactiveBranches = allBranches.length - activeBranches;
+
+  const branchMemberMap = new Map(branchMembersAgg.map((r) => [String(r._id), r.count]));
+  const branchMembershipMap = new Map(branchMembershipsAgg.map((r) => [String(r._id), r.count]));
+  const branchAttendanceMap = new Map(branchTodayAttendanceAgg.map((r) => [String(r._id), r.count]));
+  const branchRevenueMap = new Map(branchMonthRevenueAgg.map((r) => [String(r._id), r.total]));
+
+  const branches = allBranches.map((b) => ({
+    id: b._id,
+    name: b.name,
+    location: b.city || b.code || '—',
+    code: b.code || '',
+    tenantId: b.tenantId?._id || null,
+    tenantName: b.tenantId?.name || 'Man & Machine',
+    activeMembers: branchMemberMap.get(String(b._id)) || 0,
+    activeMemberships: branchMembershipMap.get(String(b._id)) || 0,
+    todayCheckIns: branchAttendanceMap.get(String(b._id)) || 0,
+    monthRevenue: branchRevenueMap.get(String(b._id)) || 0,
+    status: b.isActive === false ? 'Inactive' : 'Active',
+    isActive: b.isActive !== false,
+  }));
+
+  const buckets = buildDateBuckets(safeDays);
+  const membershipTrendMap = new Map(membershipTrendAgg.map((r) => [r._id, r.count]));
+  const revenueTrendMap = new Map(revenueTrendAgg.map((r) => [r._id, r.amount]));
+  const attendanceTrendMap = new Map(attendanceTrendAgg.map((r) => [r._id, r.count]));
+
+  const membershipTrends = buckets.map((b) => ({
+    ...b,
+    value: membershipTrendMap.get(b.date) || 0,
+  }));
+  const revenueTrends = buckets.map((b) => ({
+    ...b,
+    value: revenueTrendMap.get(b.date) || 0,
+  }));
+  const attendanceTrends = buckets.map((b) => ({
+    ...b,
+    value: attendanceTrendMap.get(b.date) || 0,
+  }));
+
+  const attendanceToday = todayAttendanceAgg[0] || {
+    totalCheckIns: 0,
+    uniqueMembers: [],
+    currentlyActive: 0,
+  };
+  const uniqueMembersToday = (attendanceToday.uniqueMembers || []).filter(Boolean).length;
+
+  const membershipsSummary = membershipAgg[0] || { active: 0, expiringSoon: 0, expired: 0 };
+  const gymRevenue = gymRevenueAgg[0] || { totalCollected: 0, currentMonthCollected: 0 };
+  const devicesSummary = deviceAgg[0] || { total: 0, online: 0, offline: 0 };
+
+  const alerts = [];
+  if (membershipsSummary.expiringSoon > 0) {
+    alerts.push({
+      id: 'expiring-memberships',
+      severity: 'warning',
+      title: `${membershipsSummary.expiringSoon} membership${membershipsSummary.expiringSoon === 1 ? '' : 's'} expiring within 7 days`,
+      section: 'tenants',
+    });
+  }
+  if (inactiveBranches > 0) {
+    alerts.push({
+      id: 'inactive-branches',
+      severity: 'warning',
+      title: `${inactiveBranches} inactive branch${inactiveBranches === 1 ? '' : 'es'} detected`,
+      section: 'tenants',
+    });
+  }
+  if (devicesSummary.offline > 0) {
+    alerts.push({
+      id: 'offline-devices',
+      severity: 'danger',
+      title: `${devicesSummary.offline} biometric device${devicesSummary.offline === 1 ? '' : 's'} offline`,
+      section: 'devices',
+    });
+  }
+  if (failedPaymentsCount > 0) {
+    alerts.push({
+      id: 'failed-saas-payments',
+      severity: 'danger',
+      title: `${failedPaymentsCount} failed SaaS payment${failedPaymentsCount === 1 ? '' : 's'} require review`,
+      section: 'revenue',
+    });
+  }
+  if (openTicketsCount > 0) {
+    alerts.push({
+      id: 'open-support-tickets',
+      severity: 'info',
+      title: `${openTicketsCount} open support ticket${openTicketsCount === 1 ? '' : 's'} awaiting action`,
+      section: 'support',
+    });
+  }
+
+  const recentActivity = [
+    ...recentClients.map((c) => ({
+      id: `client-${c._id}`,
+      type: 'Member Registered',
+      name: c.name || 'Member',
+      branch: c.branchId?.name || c.branchId?.city || 'Main',
+      timestamp: c.createdAt,
+    })),
+    ...recentMemberships.map((m) => ({
+      id: `membership-${m._id}`,
+      type: `Membership ${m.status === 'ACTIVE' ? 'Activated' : m.status}`,
+      name: m.userId?.name ? `${m.userId.name} • ${m.planName}` : m.planName,
+      branch: m.branchId?.name || m.branchId?.city || 'Main',
+      timestamp: m.createdAt,
+    })),
+    ...recentPayments.map((p) => ({
+      id: `payment-${p._id}`,
+      type: 'Payment Received',
+      name: `₹${Number(p.amount || 0).toLocaleString('en-IN')}${p.userId?.name ? ` • ${p.userId.name}` : ''}`,
+      branch: p.branchId?.name || p.branchId?.city || 'Main',
+      timestamp: p.date || p.createdAt,
+    })),
+    ...recentEmployees.map((e) => ({
+      id: `employee-${e._id}`,
+      type: 'Staff Added',
+      name: `${e.name}${e.role ? ` (${e.role})` : ''}`,
+      branch: e.branchId?.name || e.branchId?.city || 'Main',
+      timestamp: e.createdAt,
+    })),
+    ...allBranches.slice(-2).map((b) => ({
+      id: `branch-${b._id}`,
+      type: 'Branch Active',
+      name: b.name,
+      branch: b.city || b.name,
+      timestamp: b.createdAt,
+    })),
+  ]
+    .filter((item) => item.timestamp)
+    .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
+    .slice(0, 10);
+
   return {
+    periodDays: safeDays,
+    summary: {
+      branches: {
+        total: allBranches.length,
+        active: activeBranches,
+        inactive: inactiveBranches,
+      },
+      members: memberCounts,
+      memberships: {
+        active: membershipsSummary.active,
+        expiringSoon: membershipsSummary.expiringSoon,
+        expired: membershipsSummary.expired,
+      },
+      staff: {
+        totalEmployees,
+        activeEmployees,
+        trainers: totalTrainers,
+      },
+      attendanceToday: {
+        checkIns: attendanceToday.totalCheckIns || 0,
+        uniqueMembers: uniqueMembersToday,
+        currentlyActive: attendanceToday.currentlyActive || 0,
+      },
+      revenue: {
+        gymCollectedTotal: gymRevenue.totalCollected || 0,
+        gymCurrentMonth: gymRevenue.currentMonthCollected || 0,
+        saasCollectedTotal: saasAnalytics.collectedRevenue || 0,
+        mrr: saasAnalytics.mrr || 0,
+        arr: saasAnalytics.arr || 0,
+      },
+      devices: devicesSummary,
+    },
+    branches,
+    attendance: {
+      todayCheckIns: attendanceToday.totalCheckIns || 0,
+      uniqueMembers: uniqueMembersToday,
+      currentlyActive: attendanceToday.currentlyActive || 0,
+    },
+    revenue: {
+      gymCollectedTotal: gymRevenue.totalCollected || 0,
+      gymCurrentMonth: gymRevenue.currentMonthCollected || 0,
+      mrr: saasAnalytics.mrr || 0,
+      arr: saasAnalytics.arr || 0,
+      saasCollectedTotal: saasAnalytics.collectedRevenue || 0,
+    },
+    membershipTrends,
+    revenueTrends,
+    attendanceTrends,
+    alerts,
+    recentActivity,
     businessOverview: {
       totalTenants: saasAnalytics.totalGyms,
       tenantStatusCounts: tenantCounts,
       subscriptionStatusCounts: saasAnalytics.statusCounts,
-      totalBranches,
-      totalActiveGymMembers: totalActiveMembers,
-      totalBiometricDevices: deviceAgg[0]?.total || 0,
-      onlineDevices: deviceAgg[0]?.online || 0,
-      offlineDevices: deviceAgg[0]?.offline || 0,
+      totalBranches: activeBranches,
+      totalActiveGymMembers: memberCounts.active,
+      totalBiometricDevices: devicesSummary.total,
+      onlineDevices: devicesSummary.online,
+      offlineDevices: devicesSummary.offline,
       openSupportTickets: openTicketsCount,
     },
     revenueOverview: {

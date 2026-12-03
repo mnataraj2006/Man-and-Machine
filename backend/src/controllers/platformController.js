@@ -31,7 +31,7 @@ const getMe = async (req, res) => {
 
 const getDashboard = async (req, res, next) => {
   try {
-    const data = await platformService.getPlatformDashboard();
+    const data = await platformService.getPlatformDashboard({ days: req.query?.days });
     res.status(200).json({ success: true, ...data });
   } catch (err) {
     next(err);

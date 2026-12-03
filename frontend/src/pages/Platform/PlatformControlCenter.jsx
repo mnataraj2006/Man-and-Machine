@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Download, RefreshCw, Send } from 'lucide-react';
 import PlatformLayout from '../../components/Platform/PlatformLayout';
+import PlatformDashboardView from '../../components/Platform/PlatformDashboardView';
 import platformService from '../../services/platformService';
 import PlatformBillingAdmin from '../Admin/PlatformBillingAdmin';
 import NotFound from '../../components/UI/NotFound';
@@ -52,6 +53,8 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
   const [toast, setToast] = useState(null);
 
   const [dashboard, setDashboard] = useState(null);
+  const [dashboardPeriod, setDashboardPeriod] = useState(30);
+  const [dashboardError, setDashboardError] = useState('');
   const [tenantsData, setTenantsData] = useState({ items: [], pagination: {} });
   const [tenantSearch, setTenantSearch] = useState('');
   const [selectedTenantDetail, setSelectedTenantDetail] = useState(null);
@@ -77,7 +80,8 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
     setLoading(true);
     try {
       if (section === 'dashboard') {
-        const res = await platformService.getDashboard();
+        setDashboardError('');
+        const res = await platformService.getDashboard({ days: dashboardPeriod });
         setDashboard(res);
       } else if (section === 'tenants') {
         const res = await platformService.listTenants({ search: tenantSearch, limit: 25 });
@@ -124,11 +128,14 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
         setSettings(res.settings);
       }
     } catch (err) {
+      if (section === 'dashboard') {
+        setDashboardError(err.message || 'Unable to load platform dashboard');
+      }
       showNotice('error', err.message || 'Failed to load section');
     } finally {
       setLoading(false);
     }
-  }, [section, tenantSearch, showNotice]);
+  }, [section, tenantSearch, dashboardPeriod, showNotice]);
 
   useEffect(() => {
     if (section !== 'plans' && section !== 'not_found') {
@@ -226,78 +233,27 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
           <NotFound compact path={currentPath || window.location.pathname} onNavigate={onNavigate} />
         )}
 
-        {section === 'dashboard' && dashboard && (
-          <div className="space-y-6">
-            <div className="flex items-center justify-between">
-              <h1 className="text-2xl font-bold uppercase tracking-wider">Platform Overview</h1>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={async () => {
-                    try {
-                      await platformService.exportRevenueCsv();
-                    } catch (err) {
-                      showNotice('error', err.message || 'Failed to export SaaS CSV');
-                    }
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#303030] bg-[#181818] px-3.5 py-2 text-xs font-semibold text-[#D0D0D0] cursor-pointer hover:border-[#EB3E2E]"
-                >
-                  <Download className="h-3.5 w-3.5" /> Export SaaS CSV
-                </button>
-                <button
-                  type="button"
-                  onClick={loadSection}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#EB3E2E] px-3.5 py-2 text-xs font-bold uppercase text-white"
-                >
-                  <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <button
-                type="button"
-                onClick={() => handleSelectSection('tenants')}
-                className="text-left rounded-2xl border border-[#282828] bg-[#141414] p-4 hover:border-[#EB3E2E]/60 transition-colors cursor-pointer"
-              >
-                <div className="text-[11px] uppercase text-[#888]">Total Gyms / Active</div>
-                <div className="mt-1 text-2xl font-bold font-mono">
-                  {dashboard.businessOverview.totalTenants} / {dashboard.businessOverview.tenantStatusCounts.ACTIVE}
-                </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSelectSection('revenue')}
-                className="text-left rounded-2xl border border-[#282828] bg-[#141414] p-4 hover:border-[#EB3E2E]/60 transition-colors cursor-pointer"
-              >
-                <div className="text-[11px] uppercase text-[#888]">SaaS MRR / ARR</div>
-                <div className="mt-1 text-2xl font-bold font-mono text-emerald-400">
-                  ₹{dashboard.revenueOverview.mrr}
-                </div>
-                <div className="text-[11px] text-[#888]">ARR: ₹{dashboard.revenueOverview.arr}</div>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSelectSection('devices')}
-                className="text-left rounded-2xl border border-[#282828] bg-[#141414] p-4 hover:border-[#EB3E2E]/60 transition-colors cursor-pointer"
-              >
-                <div className="text-[11px] uppercase text-[#888]">Biometric Devices (Online/Total)</div>
-                <div className="mt-1 text-2xl font-bold font-mono">
-                  {dashboard.businessOverview.onlineDevices} / {dashboard.businessOverview.totalBiometricDevices}
-                </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSelectSection('support')}
-                className="text-left rounded-2xl border border-[#282828] bg-[#141414] p-4 hover:border-[#EB3E2E]/60 transition-colors cursor-pointer"
-              >
-                <div className="text-[11px] uppercase text-[#888]">Open Support Tickets</div>
-                <div className="mt-1 text-2xl font-bold font-mono text-amber-400">
-                  {dashboard.businessOverview.openSupportTickets}
-                </div>
-              </button>
-            </div>
-          </div>
+        {section === 'dashboard' && (
+          <PlatformDashboardView
+            dashboard={dashboard}
+            loading={loading}
+            error={dashboardError}
+            periodDays={dashboardPeriod}
+            onChangePeriod={setDashboardPeriod}
+            onRefresh={loadSection}
+            onExportCsv={async () => {
+              try {
+                await platformService.exportRevenueCsv();
+              } catch (err) {
+                showNotice('error', err.message || 'Failed to export SaaS CSV');
+              }
+            }}
+            onSelectSection={handleSelectSection}
+            onOpenTenant={(tenantId) => {
+              if (onNavigate && tenantId) onNavigate(`/platform/tenants/${tenantId}`);
+              else handleSelectSection('tenants');
+            }}
+          />
         )}
 
         {section === 'tenants' && (

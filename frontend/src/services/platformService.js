@@ -47,8 +47,9 @@ class PlatformService {
     return data;
   }
 
-  getDashboard() {
-    return this.request('/dashboard');
+  getDashboard(params = {}) {
+    const qs = new URLSearchParams(params).toString();
+    return this.request(`/dashboard${qs ? `?${qs}` : ''}`);
   }
 
   getFeatureCatalog() {
