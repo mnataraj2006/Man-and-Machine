@@ -26,6 +26,12 @@ const saasInvoiceSchema = new mongoose.Schema(
       default: null,
     },
     planName: { type: String, required: true, trim: true },
+    environment: {
+      type: String,
+      enum: ['SANDBOX', 'LIVE', 'UNKNOWN'],
+      default: 'SANDBOX',
+      index: true,
+    },
     billingInterval: {
       type: String,
       enum: ['MONTHLY', 'QUARTERLY', 'ANNUAL'],

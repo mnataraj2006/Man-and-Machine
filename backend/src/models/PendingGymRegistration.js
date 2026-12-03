@@ -24,6 +24,12 @@ const pendingGymRegistrationSchema = new mongoose.Schema(
       enum: ['MONTHLY', 'QUARTERLY', 'ANNUAL'],
       default: 'MONTHLY',
     },
+    environment: {
+      type: String,
+      enum: ['SANDBOX', 'LIVE', 'UNKNOWN'],
+      default: 'SANDBOX',
+      index: true,
+    },
     gym: {
       name: { type: String, required: true, trim: true },
       legalName: { type: String, trim: true, default: '' },

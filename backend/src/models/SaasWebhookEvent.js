@@ -7,6 +7,12 @@ const saasWebhookEventSchema = new mongoose.Schema(
       enum: ['RAZORPAY', 'SANDBOX'],
       required: true,
     },
+    environment: {
+      type: String,
+      enum: ['SANDBOX', 'LIVE', 'UNKNOWN'],
+      default: 'SANDBOX',
+      index: true,
+    },
     eventId: {
       type: String,
       required: true,

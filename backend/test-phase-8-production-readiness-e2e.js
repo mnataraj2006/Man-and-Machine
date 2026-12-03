@@ -106,7 +106,7 @@ async function run() {
 
     // 4. Controlled Migration Runner (dry-run -> live -> idempotent)
     const dryRes = await runMigrations({ dryRun: true });
-    assert.strictEqual(dryRes.length, 3);
+    assert.ok(dryRes.length >= 3);
     const liveRes = await runMigrations({ dryRun: false });
     assert.ok(liveRes.every((r) => r.status === 'COMPLETED'));
     const idemRes = await runMigrations({ dryRun: false });

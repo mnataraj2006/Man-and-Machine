@@ -28,8 +28,11 @@ const connectDB = async () => {
       process.env.MONGODB_TLS_ALLOW_INVALID_CERTS === 'true';
 
     // Use MONGODB_DB_NAME when set (e.g., for isolated staging) while keeping 'man_and_machine' as the backward-compatible default
+    const isProd = process.env.NODE_ENV === 'production';
     const conn = await mongoose.connect(uri, {
       dbName: process.env.MONGODB_DB_NAME || 'man_and_machine',
+      autoIndex: !isProd,
+      autoCreate: !isProd,
       ...(allowInvalidCertsInDev ? { tlsAllowInvalidCertificates: true } : {}),
       serverSelectionTimeoutMS: 10000,
       socketTimeoutMS: 45000,

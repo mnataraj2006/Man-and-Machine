@@ -1,0 +1,9 @@
+# Man & Machine — Phase 3 Transaction Coverage Matrix
+
+| Operation | Route | Controller / Service | Affected Models | Transaction Boundary | Idempotency Mechanism | Verification Status |
+|---|---|---|---|---|---|---|
+| Walk-in / Admin Membership Purchase | `POST /api/admin/memberships` | `adminController.createClientMembership` | `Membership`, `Payment`, `Invoice`, `ClientProfile` | `runWithOptionalTransaction` | Tenant-scoped `Payment.idempotencyKey` | Verified (`test-phase-9`, `test-phase-3-financial-integrity-e2e.js`) |
+| Invoice Payment Recording | `POST /api/admin/finance/invoices/:id/payments` | `financeController.recordInvoicePayment` / `financeService` | `Invoice`, `Payment`, `FinanceCounter` | `runWithOptionalTransaction` | `Payment.idempotencyKey` + `receiptNumber` | Verified (`test-phase-9`) |
+| Invoice Refund | `PATCH /api/admin/finance/invoices/:id/refund` | `financeController.refundInvoice` / `financeService` | `Invoice`, `Payment` | `runWithOptionalTransaction` | `status` transition guard | Static + `test-phase-6` |
+| Public Gym Registration & Payment | `POST /api/billing/public/register/verify` | `saasBillingController` / `publicGymRegistrationService` | `PendingGymRegistration`, `Tenant`, `Branch`, `User`, `SaasSubscription`, `SaasPayment`, `SaasInvoice` | `runWithOptionalTransaction` (`PROCESSING` -> `COMPLETED`/`RECOVERY_REQUIRED`) | `idempotencyKey` + `paymentId` uniqueness + signature-before-replay | Verified (`test-phase-1-security-remediation-e2e.js`, `test-public-registration-entitlements-e2e.js`) |
+| SaaS Subscription Checkout | `POST /api/billing/checkout/verify` | `saasBillingController` / `saasSubscriptionService` | `SaasSubscription`, `SaasPayment`, `SaasInvoice` | Atomic conditional updates | `providerOrderId` / `providerPaymentId` | Verified (`test-phase-6-saas-billing-e2e.js`, `test-phase-9`) |

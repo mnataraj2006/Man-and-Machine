@@ -59,6 +59,11 @@ const paymentSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    idempotencyKey: {
+      type: String,
+      trim: true,
+      default: undefined,
+    },
     description: {
       type: String,
       required: true,
@@ -165,6 +170,10 @@ paymentSchema.plugin(tenantPlugin, { compoundDateIndex: true });
 paymentSchema.index(
   { tenantId: 1, receiptNumber: 1 },
   { unique: true, partialFilterExpression: { receiptNumber: { $type: 'string' } } }
+);
+paymentSchema.index(
+  { tenantId: 1, idempotencyKey: 1 },
+  { unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string', $gt: '' } } }
 );
 
 const Payment = mongoose.model('Payment', paymentSchema);

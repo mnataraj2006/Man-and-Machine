@@ -1,0 +1,145 @@
+const os = require('os');
+const crypto = require('crypto');
+const OutboxEvent = require('../models/OutboxEvent');
+const Tenant = require('../models/Tenant');
+const { getActiveTenantContext, runWithSystemTenantContext } = require('../utils/tenantContext');
+
+const WORKER_ID = `${os.hostname()}-${process.pid}-${crypto.randomBytes(3).toString('hex')}`;
+
+async function enqueueOutboxEvent({
+  tenantId,
+  eventType,
+  entityType,
+  entityId = null,
+  idempotencyKey,
+  payload = {},
+  session = null,
+}) {
+  const opts = session ? { session } : {};
+  try {
+    const [doc] = await OutboxEvent.create(
+      [
+        {
+          tenantId,
+          eventType,
+          entityType,
+          entityId,
+          idempotencyKey,
+          payload,
+          status: 'PENDING',
+          nextRetryAt: new Date(),
+        },
+      ],
+      opts
+    );
+    return doc;
+  } catch (err) {
+    if (err.code === 11000) {
+      return OutboxEvent.findOne({ tenantId, eventType, idempotencyKey }, null, opts);
+    }
+    throw err;
+  }
+}
+
+async function processOutboxBatch({ limit = 10, handlerMap = {}, leaseMs = 60000 } = {}) {
+  if (!getActiveTenantContext()) {
+    const tenants = await Tenant.find({ status: 'ACTIVE' }).select('_id').lean();
+    const totals = { claimed: 0, completed: 0, retried: 0, deadLettered: 0 };
+    for (const t of tenants) {
+      const res = await runWithSystemTenantContext(t._id, 'outbox-worker', () =>
+        processOutboxBatch({ limit, handlerMap, leaseMs })
+      );
+      totals.claimed += res.claimed;
+      totals.completed += res.completed;
+      totals.retried += res.retried;
+      totals.deadLettered += res.deadLettered;
+    }
+    return totals;
+  }
+
+  const now = new Date();
+  const leaseUntil = new Date(now.getTime() + leaseMs);
+  const stats = { claimed: 0, completed: 0, retried: 0, deadLettered: 0 };
+
+  for (let i = 0; i < limit; i += 1) {
+    const event = await OutboxEvent.findOneAndUpdate(
+      {
+        $or: [
+          { status: 'PENDING', nextRetryAt: { $lte: now } },
+          { status: 'PROCESSING', leaseExpiresAt: { $lte: now } },
+        ],
+      },
+      {
+        $set: {
+          status: 'PROCESSING',
+          lockedBy: WORKER_ID,
+          leaseExpiresAt: leaseUntil,
+        },
+      },
+      { sort: { nextRetryAt: 1, createdAt: 1 }, returnDocument: 'after' }
+    );
+
+    if (!event) break;
+    stats.claimed += 1;
+
+    const handler = handlerMap[event.eventType];
+    if (typeof handler !== 'function') {
+      await OutboxEvent.updateOne(
+        { _id: event._id },
+        {
+          $set: {
+            status: 'COMPLETED',
+            completedAt: new Date(),
+            leaseExpiresAt: null,
+            lockedBy: '',
+          },
+        }
+      );
+      stats.completed += 1;
+      continue;
+    }
+
+    try {
+      await handler(event);
+      await OutboxEvent.updateOne(
+        { _id: event._id },
+        {
+          $set: {
+            status: 'COMPLETED',
+            completedAt: new Date(),
+            leaseExpiresAt: null,
+            lockedBy: '',
+            lastError: '',
+          },
+        }
+      );
+      stats.completed += 1;
+    } catch (err) {
+      const nextAttempt = (event.attemptCount || 0) + 1;
+      const isDead = nextAttempt >= (event.maxAttempts || 5);
+      const backoffMs = Math.min(30 * 60 * 1000, 5000 * Math.pow(2, nextAttempt - 1));
+      await OutboxEvent.updateOne(
+        { _id: event._id },
+        {
+          $set: {
+            status: isDead ? 'DEAD_LETTER' : 'PENDING',
+            attemptCount: nextAttempt,
+            nextRetryAt: isDead ? null : new Date(Date.now() + backoffMs),
+            leaseExpiresAt: null,
+            lockedBy: '',
+            lastError: String(err.message || 'Outbox handler error').slice(0, 500),
+          },
+        }
+      );
+      if (isDead) stats.deadLettered += 1;
+      else stats.retried += 1;
+    }
+  }
+
+  return stats;
+}
+
+module.exports = {
+  enqueueOutboxEvent,
+  processOutboxBatch,
+};

@@ -17,6 +17,41 @@ function releaseUserPurchaseLock(userId) {
 }
 
 /**
+ * Mandatory MongoDB replica-set transaction wrapper for critical financial operations.
+ * Never falls back to unsafe non-transactional writes.
+ */
+async function runStrictTransaction(fn) {
+  let session = null;
+  try {
+    session = await mongoose.startSession();
+    let result;
+    await session.withTransaction(async () => {
+      result = await fn(session);
+    });
+    return result;
+  } catch (err) {
+    const msg = String(err?.message || '');
+    if (
+      msg.includes('Transaction numbers are only allowed on a replica set') ||
+      msg.includes('sessions are not supported') ||
+      msg.includes('does not support retryable writes') ||
+      msg.includes('Transactions are not supported') ||
+      (msg.includes('transaction') && msg.includes('standalone'))
+    ) {
+      const txErr = new Error('MongoDB replica-set transactions are required for this financial operation.');
+      txErr.statusCode = 503;
+      txErr.code = 'TRANSACTIONS_UNAVAILABLE';
+      throw txErr;
+    }
+    throw err;
+  } finally {
+    if (session) {
+      await session.endSession().catch(() => {});
+    }
+  }
+}
+
+/**
  * Run callback inside a MongoDB transaction if supported (Atlas / replica set),
  * falling back gracefully to non-transactional execution on standalone instances.
  */
@@ -190,6 +225,7 @@ function getKolkataEndOfToday(referenceDate = new Date()) {
 module.exports = {
   acquireUserPurchaseLock,
   releaseUserPurchaseLock,
+  runStrictTransaction,
   runWithOptionalTransaction,
   syncClientProfileMembership,
   resolveMembershipPlanPricing,

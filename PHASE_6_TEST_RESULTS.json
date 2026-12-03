@@ -1,0 +1,11 @@
+{
+  "phase": "6",
+  "generatedAt": "2026-12-03T16:51:00Z",
+  "productionDatabaseModified": false,
+  "livePaymentsTriggered": false,
+  "suites": [
+    { "name": "test-phase-6-saas-billing-e2e.js", "status": "PASSED", "passed": 28, "failed": 0 },
+    { "name": "test-public-registration-entitlements-e2e.js", "status": "PASSED" },
+    { "name": "test-platform-owner-control-e2e.js", "status": "PASSED" }
+  ]
+}

@@ -18,6 +18,12 @@ const branchSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    branchCode: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: '',
+    },
     city: {
       type: String,
       required: [true, 'Branch city is required'],
@@ -41,7 +47,7 @@ const branchSchema = new mongoose.Schema(
     openingHours: {
       type: String,
       trim: true,
-      default: 'Mon - Sat: 5:30 AM - 10:00 PM | Sun: 6:00 AM - 1:00 PM',
+      default: '',
     },
     weeklyHolidays: {
       type: [String],
@@ -59,7 +65,7 @@ const branchSchema = new mongoose.Schema(
     },
     facilities: {
       type: [String],
-      default: ['Fully Air-Conditioned Gym', 'Steam Bath', 'Clean Atmosphere', 'Bike Parking'],
+      default: [],
     },
     isActive: {
       type: Boolean,
@@ -72,7 +78,19 @@ const branchSchema = new mongoose.Schema(
   }
 );
 
-branchSchema.index({ tenantId: 1, city: 1 }, { unique: true });
+branchSchema.pre('validate', function syncBranchCode() {
+  const raw = String(this.branchCode || this.code || '').trim().toUpperCase();
+  if (raw) {
+    this.branchCode = raw;
+    if (!this.code) this.code = raw;
+  }
+});
+
+branchSchema.index(
+  { tenantId: 1, branchCode: 1 },
+  { unique: true, partialFilterExpression: { branchCode: { $type: 'string', $gt: '' } } }
+);
+branchSchema.index({ tenantId: 1, city: 1 });
 
 const Branch = mongoose.model('Branch', branchSchema);
 

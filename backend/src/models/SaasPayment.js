@@ -27,6 +27,12 @@ const saasPaymentSchema = new mongoose.Schema(
     amount: { type: Number, required: true, min: 0 },
     amountPaise: { type: Number, required: true, min: 0 },
     currency: { type: String, default: 'INR', uppercase: true },
+    environment: {
+      type: String,
+      enum: ['SANDBOX', 'LIVE', 'UNKNOWN'],
+      default: 'SANDBOX',
+      index: true,
+    },
     billingInterval: {
       type: String,
       enum: ['MONTHLY', 'QUARTERLY', 'ANNUAL'],

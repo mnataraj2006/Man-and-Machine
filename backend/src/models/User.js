@@ -53,8 +53,14 @@ const userSchema = new mongoose.Schema(
         'PLATFORM_SUPPORT',
         'PLATFORM_FINANCE',
         'PLATFORM_TECHNICAL_SUPPORT',
+        'GYM_OWNER',
         'ADMIN',
+        'GYM_ADMIN',
+        'BRANCH_MANAGER',
+        'RECEPTIONIST',
+        'ACCOUNTANT',
         'TRAINER',
+        'EMPLOYEE',
         'CLIENT',
       ],
       default: 'CLIENT',
@@ -75,6 +81,32 @@ const userSchema = new mongoose.Schema(
       ref: 'Branch',
       default: null,
       index: true,
+    },
+    authorizedBranchIds: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Branch',
+      },
+    ],
+    branchAccessScope: {
+      type: String,
+      enum: ['ALL_BRANCHES', 'SELECTED_BRANCHES', 'OWN_RECORD'],
+      default: 'ALL_BRANCHES',
+    },
+    customRoleId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'CustomRole',
+      default: null,
+    },
+    permissions: {
+      type: [String],
+      default: [],
+    },
+    mfa: {
+      enabled: { type: Boolean, default: false },
+      secretEncrypted: { type: String, default: '', select: false },
+      recoveryCodeHashes: { type: [String], default: [], select: false },
+      enrolledAt: { type: Date, default: null },
     },
     status: {
       type: String,

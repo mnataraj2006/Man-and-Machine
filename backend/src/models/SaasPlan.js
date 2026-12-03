@@ -56,6 +56,11 @@ const saasPlanSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    version: {
+      type: Number,
+      default: 1,
+      min: 1,
+    },
     status: {
       type: String,
       enum: ['DRAFT', 'PUBLISHED', 'ARCHIVED', 'INACTIVE'],

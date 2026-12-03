@@ -141,7 +141,7 @@ export default function App() {
       }
 
       if (path === '/settings/value-configuration') {
-        if (role !== 'ADMIN') {
+        if (!authService.isTenantAdminRole(role)) {
           return authService.getDashboardRoute(role);
         }
         return '/admin/settings/value-configuration';
@@ -162,14 +162,14 @@ export default function App() {
       }
 
       if (path.startsWith('/admin')) {
-        if (role !== 'ADMIN') {
+        if (!authService.isTenantAdminRole(role)) {
           return authService.getDashboardRoute(role);
         }
         return path;
       }
 
       if (path.startsWith('/trainer')) {
-        if (role !== 'TRAINER' && role !== 'ADMIN') {
+        if (role !== 'TRAINER' && role !== 'EMPLOYEE' && !authService.isTenantAdminRole(role)) {
           return authService.getDashboardRoute(role);
         }
         return path;

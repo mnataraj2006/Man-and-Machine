@@ -258,6 +258,9 @@ export const authService = {
   isPlatformRole: (role) =>
     ['PLATFORM_OWNER', 'PLATFORM_ADMIN', 'PLATFORM_SUPPORT', 'PLATFORM_FINANCE', 'PLATFORM_TECHNICAL_SUPPORT'].includes(role),
 
+  isTenantAdminRole: (role) =>
+    ['GYM_OWNER', 'ADMIN', 'GYM_ADMIN', 'BRANCH_MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'].includes(role),
+
   getDashboardRoute: (role) => {
     switch (role) {
       case 'PLATFORM_OWNER':
@@ -266,9 +269,15 @@ export const authService = {
       case 'PLATFORM_FINANCE':
       case 'PLATFORM_TECHNICAL_SUPPORT':
         return '/platform/dashboard';
+      case 'GYM_OWNER':
       case 'ADMIN':
+      case 'GYM_ADMIN':
+      case 'BRANCH_MANAGER':
+      case 'RECEPTIONIST':
+      case 'ACCOUNTANT':
         return '/admin/dashboard';
       case 'TRAINER':
+      case 'EMPLOYEE':
         return '/trainer/dashboard';
       case 'CLIENT':
       default:

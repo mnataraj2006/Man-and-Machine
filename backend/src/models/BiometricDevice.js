@@ -258,6 +258,7 @@ const biometricDeviceSchema = new mongoose.Schema(
   }
 );
 
+biometricDeviceSchema.index({ serialNumber: 1 }, { unique: true });
 biometricDeviceSchema.index({ tenantId: 1, serialNumber: 1 }, { unique: true });
 biometricDeviceSchema.index({ branchId: 1, deviceId: 1 }, { unique: true });
 biometricDeviceSchema.index(
