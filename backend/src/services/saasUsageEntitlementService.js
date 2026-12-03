@@ -83,23 +83,26 @@ async function getOrReconcileUsage(tenantId) {
 }
 
 async function getTenantEntitlements(tenantId) {
-  if (!tenantId) {
+  const zeroLimits = {
+    maxBranches: 0,
+    maxActiveMembers: 0,
+    maxEmployees: 0,
+    maxBiometricDevices: 0,
+    maxStorageMb: 0,
+  };
+  const zeroUsage = { activeMembers: 0, branches: 0, employees: 0, biometricDevices: 0, storageMb: 0 };
+
+  if (!tenantId || !mongoose.Types.ObjectId.isValid(tenantId)) {
     return {
       hasSubscription: false,
-      isLegacyUnassigned: true,
-      isEntitled: true,
-      status: 'LEGACY_ACTIVE',
+      isLegacyUnassigned: false,
+      isEntitled: false,
+      status: 'MISSING_TENANT',
       plan: null,
-      features: [...ALL_SAAS_FEATURES],
-      limits: {
-        maxBranches: -1,
-        maxActiveMembers: -1,
-        maxEmployees: -1,
-        maxBiometricDevices: -1,
-        maxStorageMb: -1,
-      },
-      usage: { activeMembers: 0, branches: 0, employees: 0, biometricDevices: 0, storageMb: 0 },
-      warnings: [],
+      features: [],
+      limits: zeroLimits,
+      usage: zeroUsage,
+      warnings: [{ resource: 'subscription', level: 'BLOCKED', message: 'Valid tenant context is required for feature entitlements.' }],
     };
   }
 
@@ -118,25 +121,44 @@ async function getTenantEntitlements(tenantId) {
       : []
   );
 
-  // Backward compatibility for legacy tenants before explicit SaaS subscription assignment
+  // Fail closed when no subscription exists unless tenant is explicitly marked LEGACY_APPROVED by platform migration
   if (!sub) {
-    const isLegacyActive = tenant && tenant.status === 'ACTIVE';
+    const isExplicitLegacyApproved =
+      Boolean(tenant) &&
+      tenant.status === 'ACTIVE' &&
+      tenant.subscriptionRef?.status === 'LEGACY_APPROVED';
+
+    if (isExplicitLegacyApproved) {
+      return {
+        hasSubscription: false,
+        isLegacyUnassigned: true,
+        isEntitled: true,
+        status: 'LEGACY_APPROVED',
+        legacyNote: tenant.subscriptionRef?.externalId || 'Explicitly approved legacy tenant pending plan assignment',
+        plan: null,
+        features: ALL_SAAS_FEATURES.filter((f) => !globalDisabledSet.has(f)),
+        limits: {
+          maxBranches: -1,
+          maxActiveMembers: -1,
+          maxEmployees: -1,
+          maxBiometricDevices: -1,
+          maxStorageMb: -1,
+        },
+        usage: usage || zeroUsage,
+        warnings: [],
+      };
+    }
+
     return {
       hasSubscription: false,
-      isLegacyUnassigned: true,
-      isEntitled: Boolean(isLegacyActive),
-      status: isLegacyActive ? 'LEGACY_ACTIVE' : 'SUSPENDED',
+      isLegacyUnassigned: false,
+      isEntitled: false,
+      status: !tenant ? 'MISSING_TENANT' : tenant.status === 'SUSPENDED' ? 'SUSPENDED' : 'NO_SUBSCRIPTION',
       plan: null,
-      features: isLegacyActive ? ALL_SAAS_FEATURES.filter((f) => !globalDisabledSet.has(f)) : [],
-      limits: {
-        maxBranches: -1,
-        maxActiveMembers: -1,
-        maxEmployees: -1,
-        maxBiometricDevices: -1,
-        maxStorageMb: -1,
-      },
-      usage: usage || { activeMembers: 0, branches: 0, employees: 0, biometricDevices: 0, storageMb: 0 },
-      warnings: [],
+      features: [],
+      limits: zeroLimits,
+      usage: usage || zeroUsage,
+      warnings: [{ resource: 'subscription', level: 'BLOCKED', message: 'Active SaaS subscription required.' }],
     };
   }
 
@@ -198,6 +220,12 @@ async function getTenantEntitlements(tenantId) {
 }
 
 async function assertFeatureEntitled(tenantId, featureCode) {
+  if (featureCode && !ALL_SAAS_FEATURES.includes(featureCode)) {
+    const err = new Error(`Unknown feature capability: ${featureCode}`);
+    err.statusCode = 403;
+    err.code = 'UNKNOWN_FEATURE';
+    throw err;
+  }
   const ent = await getTenantEntitlements(tenantId);
   if (!ent.isEntitled) {
     const err = new Error(

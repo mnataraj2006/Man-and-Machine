@@ -10,10 +10,20 @@ function getConfiguredProvider() {
 }
 
 function getRazorpaySecret() {
+  if (getConfiguredProvider() === 'RAZORPAY') {
+    const s = String(process.env.RAZORPAY_KEY_SECRET || '').trim();
+    if (!s) throw new Error('RAZORPAY_KEY_SECRET must be configured in live billing mode.');
+    return s;
+  }
   return String(process.env.RAZORPAY_KEY_SECRET || 'sandbox_razorpay_secret_key_for_dev').trim();
 }
 
 function getWebhookSecret() {
+  if (getConfiguredProvider() === 'RAZORPAY') {
+    const s = String(process.env.RAZORPAY_WEBHOOK_SECRET || process.env.SAAS_WEBHOOK_SECRET || '').trim();
+    if (!s) throw new Error('RAZORPAY_WEBHOOK_SECRET must be configured in live billing mode.');
+    return s;
+  }
   return String(
     process.env.RAZORPAY_WEBHOOK_SECRET ||
       process.env.SAAS_WEBHOOK_SECRET ||

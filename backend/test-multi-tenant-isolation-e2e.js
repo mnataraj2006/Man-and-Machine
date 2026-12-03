@@ -73,12 +73,14 @@ function httpReq(server, { method = 'GET', path, body = null, headers = {}, rawB
         slug: 'iron-peak-gym',
         status: 'ACTIVE',
         config: { admsBridgeKey: 'bridge-key-tenant-a' },
+        subscriptionRef: { plan: 'LEGACY', status: 'LEGACY_APPROVED' },
       },
       {
         name: 'Apex Fitness',
         slug: 'apex-fitness',
         status: 'ACTIVE',
         config: { admsBridgeKey: 'bridge-key-tenant-b' },
+        subscriptionRef: { plan: 'LEGACY', status: 'LEGACY_APPROVED' },
       },
     ]);
 

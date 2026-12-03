@@ -15,6 +15,8 @@ const TenantUsageCounter = require('../models/TenantUsageCounter');
 const paymentGateway = require('./saasPaymentGatewayService');
 const saasSubscriptionService = require('./saasSubscriptionService');
 const entitlementService = require('./saasUsageEntitlementService');
+const { runWithOptionalTransaction } = require('../utils/membershipSync');
+const { logSecurityEvent } = require('../utils/securityAudit');
 const generateToken = require('../utils/generateToken');
 
 const INTERVAL_MONTHS = {
@@ -208,21 +210,27 @@ async function initiatePublicRegistration(payload = {}) {
 
   const idempotencyKey = String(rawKey || '').trim() || `reg_${crypto.randomBytes(12).toString('hex')}`;
 
-  // Idempotent return if same registration request is retried
+  // Idempotent return if same registration request is retried (never issue auth token on unauthenticated retry)
   const existingByKey = await PendingGymRegistration.findOne({ idempotencyKey }).lean();
   if (existingByKey) {
     if (existingByKey.status === 'COMPLETED' && existingByKey.activatedTenantId) {
-      const [tenant, user, sub] = await Promise.all([
-        Tenant.findById(existingByKey.activatedTenantId).lean(),
-        User.findById(existingByKey.activatedOwnerUserId).lean(),
-        SaasSubscription.findById(existingByKey.activatedSubscriptionId).populate('planId').lean(),
-      ]);
       return {
         alreadyCompleted: true,
         registrationRef: existingByKey.registrationRef,
-        tenant,
-        user,
-        subscription: sub,
+        gymName: existingByKey.gym?.name || '',
+        message: 'Registration already completed. Please sign in to access your gym dashboard.',
+      };
+    }
+    if (existingByKey.status === 'RECOVERY_REQUIRED') {
+      return {
+        recoveryRequired: true,
+        alreadyPaid: existingByKey.payment?.status === 'CAPTURED',
+        registrationRef: existingByKey.registrationRef,
+        order: {
+          provider: existingByKey.payment.provider,
+          orderId: existingByKey.payment.orderId,
+        },
+        message: 'Payment was verified and provisioning recovery can be retried safely.',
       };
     }
     if (existingByKey.status === 'PENDING_PAYMENT') {
@@ -333,275 +341,429 @@ async function initiatePublicRegistration(payload = {}) {
   };
 }
 
-async function finalizePendingRegistration({ pendingReg, paymentId, signature, source = 'CHECKOUT_VERIFY' }) {
-  // Atomic claim so concurrent webhook + checkout callback never double-create a tenant
+function timingSafeTextEqual(a, b) {
+  if (!a || !b) return false;
+  const bufA = Buffer.from(String(a), 'utf8');
+  const bufB = Buffer.from(String(b), 'utf8');
+  return bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB);
+}
+
+async function finalizePendingRegistration({ pendingReg, paymentId, signature = '', source = 'CHECKOUT_VERIFY' }) {
+  // Re-fetch authoritative state
+  const current = await PendingGymRegistration.findById(pendingReg._id).select('+payment.signature +owner.passwordHash');
+  if (!current) {
+    const err = new Error('Pending registration record not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  // Prevent paymentId reuse across different orders/registrations
+  if (paymentId) {
+    const [reusedPayment, reusedPending] = await Promise.all([
+      SaasPayment.findOne({ providerPaymentId: paymentId, providerOrderId: { $ne: current.payment.orderId } }).select('_id').lean(),
+      PendingGymRegistration.findOne({ 'payment.paymentId': paymentId, _id: { $ne: current._id } }).select('_id').lean(),
+    ]);
+    if (reusedPayment || reusedPending) {
+      logSecurityEvent({
+        action: 'PAYMENT_ID_REUSE_REJECTED',
+        outcome: 'DENIED',
+        reason: 'Attempted to reuse an existing paymentId for another registration',
+        metadata: { registrationRef: current.registrationRef, orderId: current.payment.orderId },
+      });
+      const err = new Error('This payment reference has already been used for another registration.');
+      err.statusCode = 409;
+      throw err;
+    }
+  }
+
+  if (current.status === 'COMPLETED' && current.activatedTenantId) {
+    const paymentMatches = current.payment?.paymentId ? timingSafeTextEqual(current.payment.paymentId, paymentId) : true;
+    if (!paymentMatches) {
+      logSecurityEvent({
+        action: 'REGISTRATION_REPLAY_REJECTED',
+        tenantId: current.activatedTenantId,
+        outcome: 'DENIED',
+        reason: 'Completed registration replay attempted with mismatched paymentId',
+        metadata: { registrationRef: current.registrationRef },
+      });
+      const err = new Error('Registration has already been completed with a different payment reference.');
+      err.statusCode = 409;
+      throw err;
+    }
+    const [tenant, subscription] = await Promise.all([
+      Tenant.findById(current.activatedTenantId).select('_id name slug status').lean(),
+      SaasSubscription.findById(current.activatedSubscriptionId).populate('planId').lean(),
+    ]);
+    // Never issue a fresh JWT session token on replay
+    return {
+      alreadyCompleted: true,
+      registrationRef: current.registrationRef,
+      token: null,
+      tenant,
+      subscription,
+      message: 'Registration already completed. Please sign in to access your gym dashboard.',
+    };
+  }
+
+  // Atomically claim into PROCESSING (never mark COMPLETED before provisioning succeeds!)
   const claimed = await PendingGymRegistration.findOneAndUpdate(
     {
-      _id: pendingReg._id,
-      status: { $in: ['PENDING_PAYMENT', 'FAILED'] },
+      _id: current._id,
+      status: { $in: ['PENDING_PAYMENT', 'PAYMENT_VERIFIED', 'FAILED', 'RECOVERY_REQUIRED'] },
     },
     {
       $set: {
-        status: 'COMPLETED',
+        status: 'PROCESSING',
         'payment.status': 'CAPTURED',
-        'payment.paymentId': paymentId,
-        'payment.signature': signature || '',
-        'payment.paidAt': new Date(),
+        'payment.paymentId': paymentId || current.payment?.paymentId || '',
+        'payment.signature': signature || current.payment?.signature || '',
+        'payment.paidAt': current.payment?.paidAt || new Date(),
+        'payment.failureReason': '',
       },
     },
     { returnDocument: 'after' }
   ).select('+owner.passwordHash');
 
   if (!claimed) {
-    // Already completed by another concurrent request or webhook — return idempotently
-    const existing = await PendingGymRegistration.findById(pendingReg._id).lean();
-    if (existing?.status === 'COMPLETED' && existing.activatedTenantId) {
-      const [tenant, user, branch, subscription, invoice] = await Promise.all([
-        Tenant.findById(existing.activatedTenantId).lean(),
-        User.findById(existing.activatedOwnerUserId).lean(),
-        Branch.findById(existing.activatedBranchId).lean(),
-        SaasSubscription.findById(existing.activatedSubscriptionId).populate('planId').lean(),
-        SaasInvoice.findById(existing.activatedInvoiceId).lean(),
-      ]);
-      const token = user ? generateToken(user) : null;
+    const latest = await PendingGymRegistration.findById(current._id).lean();
+    if (latest?.status === 'COMPLETED' && latest.activatedTenantId) {
       return {
         alreadyCompleted: true,
-        registrationRef: existing.registrationRef,
-        token,
-        user,
-        tenant,
-        branch,
-        subscription,
-        invoice,
+        registrationRef: latest.registrationRef,
+        token: null,
+        tenant: { _id: latest.activatedTenantId },
+        message: 'Registration already completed. Please sign in to continue.',
       };
     }
-    const err = new Error('Registration could not be completed in its current state.');
+    const err = new Error('Registration is currently being processed or cannot be finalized in its current state.');
     err.statusCode = 409;
     throw err;
   }
 
-  const plan = await SaasPlan.findById(claimed.planId).lean();
-  if (!plan) {
-    const err = new Error('Subscription plan no longer exists.');
-    err.statusCode = 404;
-    throw err;
+  let provisioned = null;
+  try {
+    provisioned = await runWithOptionalTransaction(async (session) => {
+      const opts = session ? { session } : {};
+
+      const plan = await SaasPlan.findById(claimed.planId).session(session || null).lean();
+      if (!plan) {
+        const err = new Error('Subscription plan no longer exists.');
+        err.statusCode = 404;
+        throw err;
+      }
+
+      // Check whether a partial prior non-transactional attempt already created records (recovery safety)
+      let existingUser = await User.findOne({ email: claimed.owner.email }).session(session || null);
+      if (existingUser) {
+        const existingTenant = existingUser.tenantId ? await Tenant.findById(existingUser.tenantId).session(session || null) : null;
+        if (!existingTenant) {
+          const err = new Error('This owner email was already registered.');
+          err.statusCode = 409;
+          throw err;
+        }
+      }
+
+      const finalSlug = await generateUniqueSlug(claimed.gym.name, claimed.gym.slug);
+      const bridgeKey = crypto.randomBytes(24).toString('hex');
+      const currencySymbol = claimed.branch.currency === 'USD' ? '$' : '₹';
+
+      const [tenant] = await Tenant.create(
+        [
+          {
+            name: claimed.gym.name,
+            slug: finalSlug,
+            website: claimed.gym.website || '',
+            contactEmail: claimed.gym.email,
+            contactPhone: claimed.gym.phone,
+            address: claimed.gym.address,
+            country: claimed.gym.country,
+            state: claimed.gym.state,
+            city: claimed.gym.city,
+            gstin: claimed.gym.gstin || '',
+            status: 'ACTIVE',
+            config: {
+              timezone: claimed.branch.timezone || 'Asia/Kolkata',
+              currency: claimed.branch.currency || 'INR',
+              currencySymbol,
+              admsBridgeKey: bridgeKey,
+            },
+            onboarding: {
+              isCompleted: false,
+              currentStep: 3,
+              steps: {
+                gymDetails: 'COMPLETED',
+                firstBranch: 'COMPLETED',
+                businessHours: 'PENDING',
+                membershipPlans: 'PENDING',
+                paymentPreferences: 'PENDING',
+                notifications: 'PENDING',
+                completed: 'PENDING',
+              },
+            },
+          },
+        ],
+        opts
+      );
+
+      const branchCodeBase = (claimed.gym.city || 'MAIN').replace(/[^a-zA-Z0-9]/g, '').slice(0, 4).toUpperCase() || 'MAIN';
+      const [branch] = await Branch.create(
+        [
+          {
+            tenantId: tenant._id,
+            name: claimed.branch.name || `${claimed.gym.name} Main`,
+            city: claimed.gym.city,
+            code: `${branchCodeBase}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`,
+            address: claimed.branch.address || claimed.gym.address,
+            phone: claimed.branch.phone || claimed.gym.phone,
+            email: claimed.gym.email,
+            openingHours: claimed.branch.openingHours,
+            timezone: claimed.branch.timezone || 'Asia/Kolkata',
+            isActive: true,
+          },
+        ],
+        opts
+      );
+
+      // Create owner ADMIN user directly with verified pre-hashed passwordHash (zero shared temporary password!)
+      const ownerUser = new User({
+        tenantId: tenant._id,
+        branchId: branch._id,
+        name: claimed.owner.name,
+        email: claimed.owner.email,
+        phone: claimed.owner.phone,
+        password: claimed.owner.passwordHash,
+        role: 'ADMIN',
+        status: 'ACTIVE',
+        activationUsedAt: new Date(),
+      });
+      ownerUser.$locals.skipPasswordHash = true;
+      await ownerUser.save(opts);
+
+      await FinanceConfig.create(
+        [
+          {
+            tenantId: tenant._id,
+            invoiceSettings: { prefix: 'MM', gstEnabled: Boolean(claimed.gym.gstin), gstNumber: claimed.gym.gstin || '' },
+          },
+        ],
+        opts
+      );
+      await SmsSettings.create(
+        [
+          {
+            tenantId: tenant._id,
+            ownerName: claimed.owner.name,
+            ownerPhone: claimed.owner.phone,
+            ownerEmail: claimed.owner.email,
+            smsEnabled: false,
+            emailEnabled: true,
+          },
+        ],
+        opts
+      );
+      await TenantUsageCounter.create(
+        [
+          {
+            tenantId: tenant._id,
+            branches: 1,
+            activeMembers: 0,
+            employees: 0,
+            biometricDevices: 0,
+            lastReconciledAt: new Date(),
+          },
+        ],
+        opts
+      );
+
+      const now = new Date();
+      const months = INTERVAL_MONTHS[claimed.billingInterval] || 1;
+      const periodEnd = addMonths(now, months);
+      const subscriptionNumber = `SUB-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}-${crypto
+        .randomBytes(3)
+        .toString('hex')
+        .toUpperCase()}`;
+
+      const [subscription] = await SaasSubscription.create(
+        [
+          {
+            subscriptionNumber,
+            tenantId: tenant._id,
+            planId: plan._id,
+            billingInterval: claimed.billingInterval,
+            status: 'ACTIVE',
+            startDate: now,
+            currentPeriodStart: now,
+            currentPeriodEnd: periodEnd,
+            nextBillingDate: periodEnd,
+            autoRenew: true,
+            planHistory: [
+              {
+                fromPlanId: null,
+                toPlanId: plan._id,
+                action: 'INITIAL',
+                reason: `Public registration (${claimed.registrationRef})`,
+                effectiveAt: now,
+              },
+            ],
+          },
+        ],
+        opts
+      );
+
+      const invoiceNumber = `SAAS-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}-${crypto
+        .randomBytes(3)
+        .toString('hex')
+        .toUpperCase()}`;
+
+      const [invoice] = await SaasInvoice.create(
+        [
+          {
+            tenantId: tenant._id,
+            subscriptionId: subscription._id,
+            planId: plan._id,
+            invoiceNumber,
+            planName: plan.name,
+            billingInterval: claimed.billingInterval,
+            customerInfo: {
+              name: tenant.name,
+              email: tenant.contactEmail,
+              phone: tenant.contactPhone,
+              address: tenant.address,
+              city: tenant.city,
+              state: tenant.state,
+              country: tenant.country,
+              gstin: tenant.gstin || '',
+            },
+            subtotal: claimed.pricing.baseAmount,
+            discountAmount: 0,
+            taxableAmount: claimed.pricing.baseAmount,
+            taxConfig: {
+              gstEnabled: claimed.pricing.taxRate > 0,
+              gstRatePercent: claimed.pricing.taxRate,
+              igstAmount: claimed.pricing.taxAmount,
+            },
+            taxAmount: claimed.pricing.taxAmount,
+            totalAmount: claimed.pricing.totalAmount,
+            currency: claimed.pricing.currency,
+            status: 'PAID',
+            periodStart: now,
+            periodEnd,
+            paidAt: now,
+            lineItems: [
+              {
+                description: `${plan.name} (${claimed.billingInterval}) — Initial Gym Subscription`,
+                quantity: 1,
+                unitPrice: claimed.pricing.baseAmount,
+                amount: claimed.pricing.baseAmount,
+              },
+            ],
+          },
+        ],
+        opts
+      );
+
+      await SaasPayment.create(
+        [
+          {
+            tenantId: tenant._id,
+            subscriptionId: subscription._id,
+            invoiceId: invoice._id,
+            planId: plan._id,
+            billingInterval: claimed.billingInterval,
+            amount: claimed.pricing.totalAmount,
+            amountPaise: Math.round(claimed.pricing.totalAmount * 100),
+            currency: claimed.pricing.currency,
+            provider: claimed.payment.provider,
+            providerOrderId: claimed.payment.orderId,
+            providerPaymentId: paymentId,
+            providerSignature: signature || '',
+            status: 'CAPTURED',
+            paidAt: now,
+            metadata: { source, registrationRef: claimed.registrationRef },
+          },
+        ],
+        opts
+      );
+
+      await Tenant.updateOne(
+        { _id: tenant._id },
+        {
+          $set: {
+            subscriptionRef: {
+              plan: plan.name,
+              status: subscription.status,
+              externalId: subscription.subscriptionNumber || '',
+              subscriptionId: subscription._id,
+              trialEndsAt: subscription.trialEndsAt || null,
+              currentPeriodEnd: subscription.currentPeriodEnd || null,
+              gracePeriodEnd: subscription.gracePeriodEnd || null,
+            },
+          },
+        },
+        opts
+      );
+
+      // ONLY mark COMPLETED once every tenant/branch/owner/subscription/invoice/payment record succeeds
+      await PendingGymRegistration.updateOne(
+        { _id: claimed._id },
+        {
+          $set: {
+            status: 'COMPLETED',
+            activatedTenantId: tenant._id,
+            activatedOwnerUserId: ownerUser._id,
+            activatedBranchId: branch._id,
+            activatedSubscriptionId: subscription._id,
+            activatedInvoiceId: invoice._id,
+          },
+        },
+        opts
+      );
+
+      return { tenant, branch, ownerUser, subscription, invoice, plan };
+    });
+  } catch (provErr) {
+    // Preserve verified payment evidence and allow safe recovery without double charging
+    await PendingGymRegistration.updateOne(
+      { _id: claimed._id },
+      {
+        $set: {
+          status: 'RECOVERY_REQUIRED',
+          'payment.status': 'CAPTURED',
+          'payment.failureReason': String(provErr.message || 'Provisioning interrupted').slice(0, 500),
+        },
+      }
+    ).catch(() => {});
+
+    logSecurityEvent({
+      action: 'REGISTRATION_RECOVERY_REQUIRED',
+      outcome: 'FAILURE',
+      reason: provErr.message || 'Provisioning failed after payment capture',
+      metadata: { registrationRef: claimed.registrationRef, orderId: claimed.payment.orderId },
+    });
+    throw provErr;
   }
 
-  // Ensure owner email was not claimed between initiation and payment
-  const duplicateUser = await User.findOne({ email: claimed.owner.email }).select('_id').lean();
-  if (duplicateUser) {
-    const err = new Error('This owner email was already registered.');
-    err.statusCode = 409;
-    throw err;
-  }
-
-  const finalSlug = await generateUniqueSlug(claimed.gym.name, claimed.gym.slug);
-  const bridgeKey = crypto.randomBytes(24).toString('hex');
-  const currencySymbol = claimed.branch.currency === 'USD' ? '$' : '₹';
-
-  const tenant = await Tenant.create({
-    name: claimed.gym.name,
-    slug: finalSlug,
-    website: claimed.gym.website || '',
-    contactEmail: claimed.gym.email,
-    contactPhone: claimed.gym.phone,
-    address: claimed.gym.address,
-    country: claimed.gym.country,
-    state: claimed.gym.state,
-    city: claimed.gym.city,
-    gstin: claimed.gym.gstin || '',
-    status: 'ACTIVE',
-    config: {
-      timezone: claimed.branch.timezone || 'Asia/Kolkata',
-      currency: claimed.branch.currency || 'INR',
-      currencySymbol,
-      admsBridgeKey: bridgeKey,
-    },
-    onboarding: {
-      isCompleted: false,
-      currentStep: 3,
-      steps: {
-        gymDetails: 'COMPLETED',
-        firstBranch: 'COMPLETED',
-        businessHours: 'PENDING',
-        membershipPlans: 'PENDING',
-        paymentPreferences: 'PENDING',
-        notifications: 'PENDING',
-        completed: 'PENDING',
-      },
-    },
-  });
-
-  const branchCodeBase = (claimed.gym.city || 'MAIN').replace(/[^a-zA-Z0-9]/g, '').slice(0, 4).toUpperCase() || 'MAIN';
-  const branch = await Branch.create({
-    tenantId: tenant._id,
-    name: claimed.branch.name || `${claimed.gym.name} Main`,
-    city: claimed.gym.city,
-    code: `${branchCodeBase}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`,
-    address: claimed.branch.address || claimed.gym.address,
-    phone: claimed.branch.phone || claimed.gym.phone,
-    email: claimed.gym.email,
-    openingHours: claimed.branch.openingHours,
-    timezone: claimed.branch.timezone || 'Asia/Kolkata',
-    isActive: true,
-  });
-
-  // Create owner ADMIN user with pre-hashed passwordHash (avoid double hashing in User pre-save)
-  const ownerUser = new User({
-    tenantId: tenant._id,
-    branchId: branch._id,
-    name: claimed.owner.name,
-    email: claimed.owner.email,
-    phone: claimed.owner.phone,
-    password: 'TempPassword123!',
-    role: 'ADMIN',
-    status: 'ACTIVE',
-    activationUsedAt: new Date(),
-  });
-  await ownerUser.save();
-  await User.updateOne({ _id: ownerUser._id }, { $set: { password: claimed.owner.passwordHash } });
-
-  await Promise.all([
-    FinanceConfig.create({
-      tenantId: tenant._id,
-      invoiceSettings: { prefix: 'MM', gstEnabled: Boolean(claimed.gym.gstin), gstNumber: claimed.gym.gstin || '' },
-    }),
-    SmsSettings.create({
-      tenantId: tenant._id,
-      ownerName: claimed.owner.name,
-      ownerPhone: claimed.owner.phone,
-      ownerEmail: claimed.owner.email,
-      smsEnabled: false,
-      emailEnabled: true,
-    }),
-    TenantUsageCounter.create({
-      tenantId: tenant._id,
-      branches: 1,
-      activeMembers: 0,
-      employees: 0,
-      biometricDevices: 0,
-      lastReconciledAt: new Date(),
-    }),
-  ]);
-
-  const now = new Date();
-  const months = INTERVAL_MONTHS[claimed.billingInterval] || 1;
-  const periodEnd = addMonths(now, months);
-  const subscriptionNumber = `SUB-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}-${crypto
-    .randomBytes(3)
-    .toString('hex')
-    .toUpperCase()}`;
-
-  const subscription = await SaasSubscription.create({
-    subscriptionNumber,
-    tenantId: tenant._id,
-    planId: plan._id,
-    billingInterval: claimed.billingInterval,
-    status: 'ACTIVE',
-    startDate: now,
-    currentPeriodStart: now,
-    currentPeriodEnd: periodEnd,
-    nextBillingDate: periodEnd,
-    autoRenew: true,
-    planHistory: [
-      {
-        fromPlanId: null,
-        toPlanId: plan._id,
-        action: 'INITIAL',
-        reason: `Public registration (${claimed.registrationRef})`,
-        effectiveAt: now,
-      },
-    ],
-  });
-
-  const invoiceNumber = `SAAS-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}-${crypto
-    .randomBytes(3)
-    .toString('hex')
-    .toUpperCase()}`;
-
-  const invoice = await SaasInvoice.create({
-    tenantId: tenant._id,
-    subscriptionId: subscription._id,
-    planId: plan._id,
-    invoiceNumber,
-    planName: plan.name,
-    billingInterval: claimed.billingInterval,
-    customerInfo: {
-      name: tenant.name,
-      email: tenant.contactEmail,
-      phone: tenant.contactPhone,
-      address: tenant.address,
-      city: tenant.city,
-      state: tenant.state,
-      country: tenant.country,
-      gstin: tenant.gstin || '',
-    },
-    subtotal: claimed.pricing.baseAmount,
-    discountAmount: 0,
-    taxableAmount: claimed.pricing.baseAmount,
-    taxConfig: {
-      gstEnabled: claimed.pricing.taxRate > 0,
-      gstRatePercent: claimed.pricing.taxRate,
-      igstAmount: claimed.pricing.taxAmount,
-    },
-    taxAmount: claimed.pricing.taxAmount,
-    totalAmount: claimed.pricing.totalAmount,
-    currency: claimed.pricing.currency,
-    status: 'PAID',
-    periodStart: now,
-    periodEnd,
-    paidAt: now,
-    lineItems: [
-      {
-        description: `${plan.name} (${claimed.billingInterval}) — Initial Gym Subscription`,
-        quantity: 1,
-        unitPrice: claimed.pricing.baseAmount,
-        amount: claimed.pricing.baseAmount,
-      },
-    ],
-  });
-
-  await SaasPayment.create({
-    tenantId: tenant._id,
-    subscriptionId: subscription._id,
-    invoiceId: invoice._id,
-    planId: plan._id,
-    billingInterval: claimed.billingInterval,
-    amount: claimed.pricing.totalAmount,
-    amountPaise: Math.round(claimed.pricing.totalAmount * 100),
-    currency: claimed.pricing.currency,
-    provider: claimed.payment.provider,
-    providerOrderId: claimed.payment.orderId,
-    providerPaymentId: paymentId,
-    providerSignature: signature || '',
-    status: 'CAPTURED',
-    paidAt: now,
-    metadata: { source, registrationRef: claimed.registrationRef },
-  });
-
-  await saasSubscriptionService.syncTenantSubscriptionSnapshot(tenant._id, subscription, plan.name);
-
-  await PendingGymRegistration.updateOne(
-    { _id: claimed._id },
-    {
-      $set: {
-        activatedTenantId: tenant._id,
-        activatedOwnerUserId: ownerUser._id,
-        activatedBranchId: branch._id,
-        activatedSubscriptionId: subscription._id,
-        activatedInvoiceId: invoice._id,
-      },
-    }
-  );
-
+  const { tenant, branch, ownerUser, subscription, invoice, plan } = provisioned;
   const entitlements = await entitlementService.getTenantEntitlements(tenant._id);
   const freshUser = await User.findById(ownerUser._id)
-    .select('-password')
+    .select('-password -activationTokenHash -passwordResetTokenHash -passwordResetTokenExpiresAt')
     .populate('branchId', 'name city address phone')
     .populate('tenantId', 'name slug logoUrl faviconUrl branding config.timezone config.currency config.currencySymbol status')
     .lean();
 
-  const token = generateToken(ownerUser);
+  const token = generateToken(ownerUser._id, ownerUser.tokenVersion || 0, tenant._id);
+
+  logSecurityEvent({
+    action: 'GYM_REGISTRATION_COMPLETED',
+    actorUserId: ownerUser._id,
+    actorRole: 'ADMIN',
+    tenantId: tenant._id,
+    targetEntity: 'Tenant',
+    targetId: tenant._id,
+    outcome: 'SUCCESS',
+    reason: `Provisioned via ${source}`,
+    metadata: { registrationRef: claimed.registrationRef },
+  });
 
   return {
     registrationRef: claimed.registrationRef,
@@ -619,7 +781,7 @@ async function finalizePendingRegistration({ pendingReg, paymentId, signature, s
   };
 }
 
-async function verifyAndCompleteRegistration({ orderId, paymentId, signature }) {
+async function verifyAndCompleteRegistration({ orderId, paymentId, signature, amountPaise = null, currency = null }) {
   if (!orderId || !paymentId || !signature) {
     const err = new Error('orderId, paymentId, and signature are required.');
     err.statusCode = 400;
@@ -633,19 +795,42 @@ async function verifyAndCompleteRegistration({ orderId, paymentId, signature }) 
     throw err;
   }
 
-  if (pendingReg.status === 'COMPLETED') {
-    return finalizePendingRegistration({ pendingReg, paymentId, signature, source: 'IDEMPOTENT_REPLAY' });
-  }
-
+  // Always verify cryptographic payment signature FIRST — even for already-completed orders (prevents unauthenticated replay!)
   const validSig = paymentGateway.verifyPaymentSignature({ orderId, paymentId, signature });
   if (!validSig) {
-    await PendingGymRegistration.updateOne(
-      { _id: pendingReg._id },
-      { $set: { status: 'FAILED', 'payment.status': 'FAILED', 'payment.failureReason': 'Invalid payment signature' } }
-    );
+    logSecurityEvent({
+      action: pendingReg.status === 'COMPLETED' ? 'REGISTRATION_REPLAY_REJECTED' : 'PAYMENT_VERIFICATION_FAILED',
+      tenantId: pendingReg.activatedTenantId || null,
+      outcome: 'DENIED',
+      reason: 'Invalid payment signature provided on registration verification',
+      metadata: { orderId, registrationRef: pendingReg.registrationRef },
+    });
+    if (pendingReg.status === 'PENDING_PAYMENT') {
+      await PendingGymRegistration.updateOne(
+        { _id: pendingReg._id },
+        { $set: { status: 'FAILED', 'payment.status': 'FAILED', 'payment.failureReason': 'Invalid payment signature' } }
+      );
+    }
     const err = new Error('Payment signature verification failed.');
     err.statusCode = 400;
     throw err;
+  }
+
+  // Validate expected amount/currency when provided by client/gateway payload
+  const expectedPaise = Math.round(Number(pendingReg.pricing?.totalAmount || 0) * 100);
+  if (amountPaise !== null && amountPaise !== undefined && Number(amountPaise) !== expectedPaise) {
+    const err = new Error('Payment amount mismatch for this registration order.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (currency && String(currency).toUpperCase() !== String(pendingReg.pricing?.currency || 'INR').toUpperCase()) {
+    const err = new Error('Payment currency mismatch for this registration order.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  if (pendingReg.status === 'COMPLETED') {
+    return finalizePendingRegistration({ pendingReg, paymentId, signature, source: 'IDEMPOTENT_REPLAY' });
   }
 
   return finalizePendingRegistration({ pendingReg, paymentId, signature, source: 'CHECKOUT_VERIFY' });

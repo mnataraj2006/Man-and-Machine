@@ -1,21 +1,46 @@
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
+const mongoose = require('mongoose');
 
 /**
- * Generate a signed JWT embedding user ID, tokenVersion, and validated tenantId.
+ * Generate a signed JWT embedding user ID, tokenVersion, jti, and validated tenantId.
+ * Accepts either `(userId, tokenVersion, tenantId)` or `(userDocument)`.
  */
-const generateToken = (userId, tokenVersion = 0, tenantId = null) => {
+const generateToken = (userOrId, tokenVersion, tenantId) => {
   const secret = process.env.JWT_SECRET;
   if (!secret) {
     throw new Error('JWT_SECRET is not configured in environment variables');
   }
 
+  let resolvedId = userOrId;
+  let resolvedVersion = tokenVersion;
+  let resolvedTenantId = tenantId;
+
+  if (
+    userOrId &&
+    typeof userOrId === 'object' &&
+    userOrId._id &&
+    !(userOrId instanceof mongoose.Types.ObjectId)
+  ) {
+    resolvedId = userOrId._id;
+    if (resolvedVersion === undefined) resolvedVersion = userOrId.tokenVersion || 0;
+    if (resolvedTenantId === undefined) {
+      resolvedTenantId = userOrId.tenantId?._id || userOrId.tenantId || null;
+    }
+  }
+
   const expiresIn = process.env.JWT_EXPIRES_IN || '7d';
-  const payload = { id: userId, tokenVersion };
-  if (tenantId) {
-    payload.tenantId = String(tenantId._id || tenantId);
+  const payload = {
+    id: String(resolvedId),
+    tokenVersion: Number(resolvedVersion || 0),
+    jti: crypto.randomUUID(),
+  };
+  if (resolvedTenantId) {
+    payload.tenantId = String(resolvedTenantId._id || resolvedTenantId);
   }
 
   return jwt.sign(payload, secret, {
+    algorithm: 'HS256',
     expiresIn,
   });
 };

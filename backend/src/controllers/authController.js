@@ -1,6 +1,10 @@
+const jwt = require('jsonwebtoken');
 const authService = require('../services/authService');
 const onboardingService = require('../services/onboardingService');
 const tenantConfigService = require('../services/tenantConfigService');
+const RevokedToken = require('../models/RevokedToken');
+const User = require('../models/User');
+const { logSecurityEvent } = require('../utils/securityAudit');
 
 /**
  * Validate Indian phone numbers: 10 digits starting with 6, 7, 8, or 9
@@ -172,6 +176,15 @@ const login = async (req, res, next) => {
       },
     });
   } catch (error) {
+    if (error.statusCode === 401 || error.statusCode === 403) {
+      logSecurityEvent({
+        action: 'AUTH_LOGIN_FAILED',
+        targetEntity: 'User',
+        outcome: 'FAILURE',
+        reason: error.message || 'Authentication failed',
+        req,
+      });
+    }
     next(error);
   }
 };
@@ -212,10 +225,37 @@ const getMe = async (req, res, next) => {
 
 /**
  * @route   POST /api/auth/logout
- * @desc    Clear session
- * @access  Public
+ * @desc    Revoke the caller's active JWT session token (per-session revocation)
+ * @access  Public / Bearer Token
  */
 const logout = async (req, res) => {
+  try {
+    const authHeader = req.headers.authorization || '';
+    const token = authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1] : null;
+    const secret = process.env.JWT_SECRET;
+    if (token && secret) {
+      const decoded = jwt.verify(token, secret, { algorithms: ['HS256'], ignoreExpiration: true });
+      if (decoded?.jti) {
+        const expMs = decoded.exp ? decoded.exp * 1000 : Date.now() + 7 * 24 * 60 * 60 * 1000;
+        await RevokedToken.updateOne(
+          { jti: decoded.jti },
+          {
+            $setOnInsert: {
+              jti: decoded.jti,
+              userId: decoded.id || null,
+              reason: 'LOGOUT',
+              expiresAt: new Date(Math.max(expMs, Date.now() + 60 * 1000)),
+            },
+          },
+          { upsert: true }
+        );
+      } else if (decoded?.id) {
+        await User.updateOne({ _id: decoded.id }, { $inc: { tokenVersion: 1 } });
+      }
+    }
+  } catch {
+    // Do not fail client logout on malformed/expired tokens
+  }
   return res.status(200).json({
     success: true,
     message: 'Logged out successfully',

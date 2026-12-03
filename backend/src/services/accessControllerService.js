@@ -5,13 +5,25 @@ const AccessControlEvent = require('../models/AccessControlEvent');
 const ClientProfile = require('../models/ClientProfile');
 const { evaluateFacilityAccessEligibility } = require('./membershipEligibilityService');
 const {
+  getTenantFilter,
+  requireTenantId,
+  assertSameTenant,
+  assertBranchBelongsToTenant,
+} = require('../utils/tenantContext');
+const {
   ADAPTER_CATALOG,
   HARDWARE_DISCOVERY_CHECKLIST,
   createAdapterForController,
 } = require('./accessControllers/adapterRegistry');
 
 const getEncryptionKey = () => {
-  const secret = process.env.ACCESS_CONTROLLER_SECRET || process.env.JWT_SECRET || 'mm-dev-controller-key';
+  const secret =
+    process.env.ACCESS_CONTROLLER_SECRET ||
+    process.env.JWT_SECRET ||
+    (process.env.NODE_ENV !== 'production' ? 'mm-dev-controller-key' : '');
+  if (!secret) {
+    throw new Error('ACCESS_CONTROLLER_SECRET or JWT_SECRET must be configured in production.');
+  }
   return crypto.createHash('sha256').update(String(secret)).digest();
 };
 
@@ -62,11 +74,12 @@ const assertBranchScope = (adminUser, targetBranchId) => {
 };
 
 const listControllers = async (adminUser, { branchId = 'ALL' } = {}) => {
-  const filter = {};
+  const filter = { ...getTenantFilter(adminUser) };
   const adminBranch = adminUser?.branchId?._id || adminUser?.branchId;
   if (adminBranch) {
     filter.branchId = adminBranch;
   } else if (branchId && branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(branchId)) {
+    await assertBranchBelongsToTenant(branchId, adminUser);
     filter.branchId = branchId;
   }
 
@@ -100,6 +113,8 @@ const registerController = async (payload, adminUser) => {
     err.statusCode = 400;
     throw err;
   }
+  const tenantId = requireTenantId(adminUser);
+  await assertBranchBelongsToTenant(branchId, adminUser, { requireActive: true });
   assertBranchScope(adminUser, branchId);
 
   const encryptedCredentials = encryptCredentials(credentials);
@@ -116,6 +131,7 @@ const registerController = async (payload, adminUser) => {
   }
 
   const doc = await AccessController.create({
+    tenantId,
     branchId,
     name,
     doorName,
@@ -134,7 +150,7 @@ const registerController = async (payload, adminUser) => {
 };
 
 const updateController = async (id, payload, adminUser) => {
-  const doc = await AccessController.findById(id).select('+encryptedCredentials');
+  const doc = await AccessController.findOne({ _id: id, ...getTenantFilter(adminUser) }).select('+encryptedCredentials');
   if (!doc) {
     const err = new Error('Access controller not found.');
     err.statusCode = 404;
@@ -177,7 +193,7 @@ const toggleController = async (id, isEnabled, adminUser) => {
 };
 
 const testControllerConnection = async (id, adminUser) => {
-  const doc = await AccessController.findById(id).select('+encryptedCredentials');
+  const doc = await AccessController.findOne({ _id: id, ...getTenantFilter(adminUser) }).select('+encryptedCredentials');
   if (!doc) {
     const err = new Error('Access controller not found.');
     err.statusCode = 404;
@@ -246,7 +262,8 @@ const authorizeControllerAccess = async ({
   biometricUserId = '',
   actorUser = null,
 }) => {
-  const controller = await AccessController.findById(controllerId).select('+encryptedCredentials');
+  const filter = actorUser ? { _id: controllerId, ...getTenantFilter(actorUser) } : { _id: controllerId };
+  const controller = await AccessController.findOne(filter).select('+encryptedCredentials');
   if (!controller) {
     return { decision: 'UNKNOWN', reason: 'CONTROLLER_NOT_FOUND', unlocked: false };
   }
@@ -272,13 +289,19 @@ const authorizeControllerAccess = async ({
     };
   }
 
-  const profile = clientProfileId ? await ClientProfile.findById(clientProfileId).lean() : null;
+  const profile = clientProfileId
+    ? await ClientProfile.findOne({ _id: clientProfileId, ...(controller.tenantId ? { tenantId: controller.tenantId } : {}) }).lean()
+    : null;
+  if (clientProfileId && !profile) {
+    return { decision: 'DENIED', reason: 'CLIENT_TENANT_MISMATCH', commandId: effectiveCommandId, unlocked: false };
+  }
   const eligibility = await evaluateFacilityAccessEligibility(profile, {
     branchId: controller.branchId,
   });
 
   // Record membership authorization stage
   await AccessControlEvent.create({
+    tenantId: controller.tenantId || null,
     controllerId: controller._id,
     branchId: controller.branchId,
     clientProfileId: profile?._id || null,
@@ -431,7 +454,8 @@ const authorizeControllerAccess = async ({
 };
 
 const listControllerEvents = async (controllerId, adminUser, { limit = 50 } = {}) => {
-  const controller = await AccessController.findById(controllerId).lean();
+  const tenantFilter = getTenantFilter(adminUser);
+  const controller = await AccessController.findOne({ _id: controllerId, ...tenantFilter }).lean();
   if (!controller) {
     const err = new Error('Access controller not found.');
     err.statusCode = 404;
@@ -440,7 +464,7 @@ const listControllerEvents = async (controllerId, adminUser, { limit = 50 } = {}
   assertBranchScope(adminUser, controller.branchId);
 
   const parsedLimit = Math.min(200, Math.max(1, parseInt(limit, 10) || 50));
-  const events = await AccessControlEvent.find({ controllerId })
+  const events = await AccessControlEvent.find({ ...tenantFilter, controllerId })
     .populate('clientProfileId', 'clientId name')
     .sort({ createdAt: -1 })
     .limit(parsedLimit)

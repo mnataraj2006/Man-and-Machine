@@ -1,7 +1,10 @@
 const mongoose = require('mongoose');
+const { getActiveTenantContext } = require('../../utils/tenantContext');
 
 /**
- * Adds a validated, indexed `tenantId` ownership reference to gym-owned schemas.
+ * Adds a validated, indexed `tenantId` ownership reference to gym-owned schemas
+ * and enforces runtime fail-closed isolation when an authenticated tenant request or
+ * system tenant context is active.
  */
 function tenantPlugin(schema, options = {}) {
   if (!schema.path('tenantId')) {
@@ -18,6 +21,146 @@ function tenantPlugin(schema, options = {}) {
   if (options.compoundDateIndex) {
     schema.index({ tenantId: 1, createdAt: -1 });
   }
+
+  const enforceQueryScope = function () {
+    const ctx = getActiveTenantContext();
+    if (!ctx) return; // Unauthenticated public routes / standalone scripts handle scope explicitly
+    if (ctx.isPlatform === true) return; // Explicit Platform Context
+
+    if (!ctx.tenantId || !mongoose.Types.ObjectId.isValid(ctx.tenantId)) {
+      const err = new Error('Forbidden: Active tenant context is missing or invalid.');
+      err.statusCode = 403;
+      throw err;
+    }
+
+    const ctxTenantId = new mongoose.Types.ObjectId(String(ctx.tenantId));
+    const filter = this.getFilter ? this.getFilter() : {};
+
+    if (filter && Object.prototype.hasOwnProperty.call(filter, 'tenantId')) {
+      const fVal = filter.tenantId;
+      if (fVal === null || typeof fVal === 'object' && !(fVal instanceof mongoose.Types.ObjectId)) {
+        // Reject operator-based tenant bypasses ($ne, $in across tenants, $exists: false, etc.)
+        const err = new Error('Forbidden: Invalid tenant filter operator.');
+        err.statusCode = 403;
+        throw err;
+      }
+      if (String(fVal) !== String(ctxTenantId)) {
+        const err = new Error('Forbidden: Cross-tenant query rejected.');
+        err.statusCode = 403;
+        throw err;
+      }
+    } else {
+      this.where({ tenantId: ctxTenantId });
+    }
+
+    // Prevent mass-assignment mutation of tenantId on update queries
+    if (typeof this.getUpdate === 'function') {
+      const upd = this.getUpdate();
+      if (upd && typeof upd === 'object') {
+        if (upd.tenantId !== undefined && String(upd.tenantId) !== String(ctxTenantId)) {
+          delete upd.tenantId;
+        }
+        if (upd.$set && upd.$set.tenantId !== undefined && String(upd.$set.tenantId) !== String(ctxTenantId)) {
+          delete upd.$set.tenantId;
+        }
+        if (upd.$unset && upd.$unset.tenantId !== undefined) {
+          delete upd.$unset.tenantId;
+        }
+      }
+    }
+  };
+
+  const queryOps = [
+    'find',
+    'findOne',
+    'countDocuments',
+    'exists',
+    'distinct',
+    'updateOne',
+    'updateMany',
+    'findOneAndUpdate',
+    'replaceOne',
+    'deleteOne',
+    'deleteMany',
+    'findOneAndDelete',
+  ];
+
+  queryOps.forEach((op) => {
+    schema.pre(op, enforceQueryScope);
+  });
+
+  schema.pre('aggregate', function () {
+    const ctx = getActiveTenantContext();
+    if (!ctx || ctx.isPlatform === true) return;
+
+    if (!ctx.tenantId || !mongoose.Types.ObjectId.isValid(ctx.tenantId)) {
+      const err = new Error('Forbidden: Active tenant context is missing for aggregation.');
+      err.statusCode = 403;
+      throw err;
+    }
+    const ctxTenantId = new mongoose.Types.ObjectId(String(ctx.tenantId));
+    const pipeline = this.pipeline();
+    const first = pipeline[0];
+    if (first && first.$match && first.$match.tenantId) {
+      if (String(first.$match.tenantId) !== String(ctxTenantId)) {
+        const err = new Error('Forbidden: Cross-tenant aggregation rejected.');
+        err.statusCode = 403;
+        throw err;
+      }
+    } else if (!first || !first.$geoNear) {
+      pipeline.unshift({ $match: { tenantId: ctxTenantId } });
+    }
+  });
+
+  schema.pre('save', function () {
+    const ctx = getActiveTenantContext();
+    if (!ctx || ctx.isPlatform === true) return;
+
+    if (!ctx.tenantId || !mongoose.Types.ObjectId.isValid(ctx.tenantId)) {
+      const err = new Error('Forbidden: Cannot persist tenant-owned document without tenant context.');
+      err.statusCode = 403;
+      throw err;
+    }
+    const ctxTenantId = new mongoose.Types.ObjectId(String(ctx.tenantId));
+
+    if (this.isNew && !this.tenantId) {
+      this.tenantId = ctxTenantId;
+      return;
+    }
+    if (this.tenantId && String(this.tenantId) !== String(ctxTenantId)) {
+      const err = new Error('Forbidden: Cannot write document belonging to another tenant.');
+      err.statusCode = 403;
+      throw err;
+    }
+    if (!this.isNew && this.isModified('tenantId')) {
+      const err = new Error('Forbidden: Reassigning tenantId is not permitted.');
+      err.statusCode = 403;
+      throw err;
+    }
+  });
+
+  schema.pre('insertMany', function (docs) {
+    const ctx = getActiveTenantContext();
+    if (!ctx || ctx.isPlatform === true) return;
+
+    if (!ctx.tenantId || !mongoose.Types.ObjectId.isValid(ctx.tenantId)) {
+      const err = new Error('Forbidden: Active tenant context is required for insertMany.');
+      err.statusCode = 403;
+      throw err;
+    }
+    const ctxTenantId = new mongoose.Types.ObjectId(String(ctx.tenantId));
+    if (Array.isArray(docs)) {
+      for (const d of docs) {
+        if (!d.tenantId) {
+          d.tenantId = ctxTenantId;
+        } else if (String(d.tenantId) !== String(ctxTenantId)) {
+          const err = new Error('Forbidden: Cross-tenant document in insertMany.');
+          err.statusCode = 403;
+          throw err;
+        }
+      }
+    }
+  });
 }
 
 module.exports = tenantPlugin;

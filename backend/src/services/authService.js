@@ -181,6 +181,7 @@ const loginUser = async ({ email, password, tenantSlug = '' }) => {
 
   // Find user by email and populate branch & tenant
   const user = await User.findOne({ email: normalizedEmail })
+    .select('+password')
     .populate('branchId', 'name city address tenantId')
     .populate('tenantId', 'name slug logoUrl faviconUrl branding config.timezone config.currency config.currencySymbol config.dateFormat config.timeFormat config.language documentBranding status');
   if (!user) {

@@ -9,7 +9,7 @@ const TrainerBooking = require('../models/TrainerBooking');
 const TrainerProfile = require('../models/TrainerProfile');
 const SchedulerLock = require('../models/SchedulerLock');
 const Tenant = require('../models/Tenant');
-const { getTenantId } = require('../utils/tenantContext');
+const { getTenantId, runWithSystemTenantContext } = require('../utils/tenantContext');
 const smsService = require('./smsService');
 const emailService = require('./emailService');
 const communicationService = require('./communicationService');
@@ -842,7 +842,9 @@ const runScheduledSmsPass = async (now = new Date(), actorUser = null) => {
     if (scopedTenantId) {
       const tenant = await Tenant.findOne({ _id: scopedTenantId, status: 'ACTIVE' }).select('_id name slug').lean();
       if (tenant) {
-        await runTenantSmsPass({ tenant, now: safeNow, assertLockStillHeld, summary });
+        await runWithSystemTenantContext(tenant._id, () =>
+          runTenantSmsPass({ tenant, now: safeNow, assertLockStillHeld, summary })
+        );
         summary.tenantsProcessed += 1;
       }
     } else {
@@ -850,7 +852,9 @@ const runScheduledSmsPass = async (now = new Date(), actorUser = null) => {
       if (activeTenants.length > 0) {
         for (const tenant of activeTenants) {
           try {
-            await runTenantSmsPass({ tenant, now: safeNow, assertLockStillHeld, summary });
+            await runWithSystemTenantContext(tenant._id, () =>
+              runTenantSmsPass({ tenant, now: safeNow, assertLockStillHeld, summary })
+            );
             summary.tenantsProcessed += 1;
           } catch (tenantErr) {
             if (lockLost) throw tenantErr;

@@ -102,6 +102,18 @@ async function run() {
     const tokenA = regA.data.token;
     const tenantAId = regA.data.tenant._id;
 
+    // Activate PROFESSIONAL trial subscription right after gym registration (fail-closed SaaS entitlement)
+    const plansRes = await httpReq(server, { path: '/api/billing/plans' });
+    const proPlan = plansRes.data.plans.find((p) => p.code === 'PROFESSIONAL') || plansRes.data.plans[0];
+    const trialRes = await httpReq(server, {
+      method: 'POST',
+      path: '/api/billing/trial/start',
+      headers: { Authorization: `Bearer ${tokenA}` },
+      body: { planId: proPlan._id },
+    });
+    assert.strictEqual(trialRes.status, 201, `Scenario A trial start failed: ${trialRes.raw}`);
+    const subAId = trialRes.data.subscription._id;
+
     // Complete onboarding + branch + branding
     const obBranch = await httpReq(server, {
       method: 'POST',
@@ -301,17 +313,7 @@ async function run() {
     console.log('PASS [Scenario B]: Biometric device onboarding, ADMS attendance, expiry denial, and renewal recovery verified');
 
     // ── SCENARIO C: SaaS Subscription Failure & Recovery ──────────────────────
-    const plansRes = await httpReq(server, { path: '/api/billing/plans' });
-    const proPlan = plansRes.data.plans.find((p) => p.code === 'PROFESSIONAL') || plansRes.data.plans[0];
-
-    const trialRes = await httpReq(server, {
-      method: 'POST',
-      path: '/api/billing/trial/start',
-      headers: { Authorization: `Bearer ${tokenA}` },
-      body: { planId: proPlan._id },
-    });
-    assert.strictEqual(trialRes.status, 201);
-    const subAId = trialRes.data.subscription._id;
+    // subAId & proPlan were activated in Scenario A right after registration
 
     // Checkout & activate
     const ordRes = await httpReq(server, {

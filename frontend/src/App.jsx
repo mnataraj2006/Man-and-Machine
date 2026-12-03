@@ -206,17 +206,23 @@ export default function App() {
       });
     };
 
-    // Check initial path on load
-    const initialPath = window.location.pathname;
-    const initialValid = checkRoutePermission(initialPath);
-    if (initialValid !== initialPath) {
-      window.history.replaceState({}, '', `${initialValid}${window.location.search || ''}`);
-      setCurrentPath(initialValid);
-    }
-
+    handleLocationChange();
     window.addEventListener('popstate', handleLocationChange);
-    return () => window.removeEventListener('popstate', handleLocationChange);
+    window.addEventListener('mm-auth-changed', handleLocationChange);
+    return () => {
+      window.removeEventListener('popstate', handleLocationChange);
+      window.removeEventListener('mm-auth-changed', handleLocationChange);
+    };
   }, []);
+
+  // Enforce permission synchronously on render so unauthorized frames never mount lazy routes
+  const resolvedPath = checkRoutePermission(currentPath);
+  if (resolvedPath !== currentPath) {
+    if (typeof window !== 'undefined') {
+      window.history.replaceState({}, '', `${resolvedPath}${window.location.search || ''}`);
+    }
+    return <RouteFallback />;
+  }
 
   const navigate = (rawPath) => {
     const { pathname, search } = splitPathAndSearch(rawPath);

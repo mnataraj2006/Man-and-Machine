@@ -127,7 +127,7 @@ router.post('/invoices/:id/record-payment', adminController.recordInvoicePayment
 router.get('/clients/:id/invoices', adminController.getClientInvoices);
 
 // 9. Reports & Analytics
-router.get('/reports', adminController.getReportsData);
+router.get('/reports', requireFeature('ADVANCED_REPORTS'), adminController.getReportsData);
 
 // 10. Notifications & Announcements
 router.get('/notifications/announcements', adminController.getAnnouncements);

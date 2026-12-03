@@ -30,8 +30,10 @@ const { generateSecureToken, hashToken, getFrontendBaseUrl } = require('../utils
 const { sendTrainerInvitation, sendClientInvitation, sendPasswordResetEmail, sendAnnouncementEmail, isEmailConfigured } = require('../utils/emailService');
 const { normalizeIndianPhone } = require('../utils/phone');
 const dashboardCache = require('../utils/dashboardCache');
+const { logSecurityEvent } = require('../utils/securityAudit');
 const {
   getTenantId,
+  requireTenantId,
   getTenantFilter,
   assertSameTenant,
   assertBranchBelongsToTenant,
@@ -1307,27 +1309,35 @@ const createClient = async (req, res, next) => {
     const cleanEmail = email ? String(email).trim().toLowerCase() : '';
     if (createLoginAccess && !cleanEmail) return res.status(400).json({ success: false, message: 'A valid email is required to create login access and send a secure invitation.' });
 
+    const clientTenantId = requireTenantId(req);
+    const tenantFilter = { tenantId: clientTenantId };
+    await assertBranchBelongsToTenant(targetBranchId, req, { requireActive: true });
+
+    let validatedTrainerId = null;
+    if (trainerId && mongoose.Types.ObjectId.isValid(trainerId)) {
+      const tUser = await User.findOne({ _id: trainerId, ...tenantFilter, role: 'TRAINER', status: 'ACTIVE' }).select('_id').lean();
+      if (!tUser) return res.status(400).json({ success: false, message: 'Selected trainer does not belong to your organization or is inactive.' });
+      validatedTrainerId = tUser._id;
+    }
+
     const orConditions = [
       ...(normalizedPhone ? [{ phone: normalizedPhone }] : []),
       ...(cleanEmail ? [{ email: cleanEmail }] : []),
     ];
     const [duplicate, existingUser, branchDoc] = await Promise.all([
       orConditions.length > 0
-        ? ClientProfile.findOne({ $or: orConditions }).populate('userId', 'name email phone')
+        ? ClientProfile.findOne({ ...tenantFilter, $or: orConditions }).populate('userId', 'name email phone')
         : Promise.resolve(null),
       createLoginAccess ? User.findOne({ email: cleanEmail }).select('_id').lean() : Promise.resolve(null),
-      createLoginAccess ? Branch.findById(targetBranchId).select('city name').lean() : Promise.resolve(null),
+      createLoginAccess ? Branch.findOne({ _id: targetBranchId, ...tenantFilter }).select('city name').lean() : Promise.resolve(null),
     ]);
     if (duplicate) return res.status(409).json({ success: false, message: 'A matching client profile already exists. Verify the existing client before registering again.', existingClient: { id: duplicate._id, name: duplicate.name || duplicate.userId?.name, phone: duplicate.phone || duplicate.userId?.phone, email: duplicate.email || duplicate.userId?.email } });
     if (existingUser) return res.status(409).json({ success: false, message: 'This email is already linked to an account.' });
 
-    const clientTenantId = req.tenantId || null;
     const { assertWithinPlanLimit, releaseReservedSlot } = require('../services/saasUsageEntitlementService');
     let reservedMemberSlot = false;
-    if (clientTenantId) {
-      await assertWithinPlanLimit(clientTenantId, 'activeMembers', { increment: true });
-      reservedMemberSlot = true;
-    }
+    await assertWithinPlanLimit(clientTenantId, 'activeMembers', { increment: true });
+    reservedMemberSlot = true;
 
     let user = null;
     let rawActivationToken = null;
@@ -1338,7 +1348,7 @@ const createClient = async (req, res, next) => {
         user = await User.create({ tenantId: clientTenantId, name: name.trim(), email: cleanEmail, phone: normalizedPhone || '', branchId: targetBranchId, role: 'CLIENT', status: 'PENDING_ACTIVATION', activationTokenHash: hashToken(rawActivationToken), activationTokenExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000), activationSentAt: new Date() });
       }
       const parsedAge = age !== undefined && age !== '' && age !== null ? Number(age) : null;
-      profile = await ClientProfile.create({ tenantId: clientTenantId, userId: user?._id || null, name: name.trim(), email: cleanEmail, phone: normalizedPhone || '', branchId: targetBranchId, gender, age: Number.isFinite(parsedAge) ? parsedAge : null, dateOfBirth: dateOfBirth || null, address, emergencyContact, notes, fitnessGoal: fitnessGoal || 'General Fitness', experienceLevel: experienceLevel || 'Beginner', trainerId: trainerId && mongoose.Types.ObjectId.isValid(trainerId) ? trainerId : null, joiningDate: registrationDate ? new Date(registrationDate) : new Date(), registrationSource: 'ADMIN_REGISTERED', accountAccessStatus: user ? 'INVITATION_PENDING' : 'NOT_CREATED' });
+      profile = await ClientProfile.create({ tenantId: clientTenantId, userId: user?._id || null, name: name.trim(), email: cleanEmail, phone: normalizedPhone || '', branchId: targetBranchId, gender, age: Number.isFinite(parsedAge) ? parsedAge : null, dateOfBirth: dateOfBirth || null, address, emergencyContact, notes, fitnessGoal: fitnessGoal || 'General Fitness', experienceLevel: experienceLevel || 'Beginner', trainerId: validatedTrainerId, joiningDate: registrationDate ? new Date(registrationDate) : new Date(), registrationSource: 'ADMIN_REGISTERED', accountAccessStatus: user ? 'INVITATION_PENDING' : 'NOT_CREATED' });
     } catch (createErr) {
       if (reservedMemberSlot) await releaseReservedSlot(clientTenantId, 'activeMembers');
       throw createErr;
@@ -1439,11 +1449,23 @@ const createClient = async (req, res, next) => {
 const updateClient = async (req, res, next) => {
   try {
     const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid client ID.' });
+    }
+    const tenantFilter = getTenantFilter(req);
     const { name, phone, email, branchId, fitnessGoal, experienceLevel, whatsappOptIn, gender, age, dateOfBirth, address, emergencyContact, notes } = req.body;
 
-    const user = await User.findOne({ _id: id, role: 'CLIENT' });
-    const walkInProfile = user ? null : await ClientProfile.findOne({ _id: id, userId: null });
+    const user = await User.findOne({ _id: id, ...tenantFilter, role: 'CLIENT' });
+    const walkInProfile = user ? null : await ClientProfile.findOne({ _id: id, ...tenantFilter, userId: null });
     if (!user && !walkInProfile) return res.status(404).json({ success: false, message: 'Client not found' });
+
+    const existingBranchId = walkInProfile?.branchId || user?.branchId;
+    enforceAdminBranchAccess(req.user, existingBranchId);
+
+    if (branchId !== undefined && branchId !== null && branchId !== '') {
+      await assertBranchBelongsToTenant(branchId, req, { requireActive: true });
+      enforceAdminBranchAccess(req.user, branchId);
+    }
 
     if (user && name) user.name = name.trim();
     if (user && phone) user.phone = phone.trim();
@@ -1456,7 +1478,7 @@ const updateClient = async (req, res, next) => {
     }
     if (user) await user.save();
 
-    let profile = walkInProfile || await ClientProfile.findOne({ userId: id });
+    let profile = walkInProfile || await ClientProfile.findOne({ userId: id, ...tenantFilter });
     if (profile) {
       if (name) profile.name = name.trim();
       if (phone !== undefined) profile.phone = phone ? String(phone).trim() : '';
@@ -1491,8 +1513,14 @@ const updateClient = async (req, res, next) => {
 
 const createClientLoginAccess = async (req, res, next) => {
   try {
-    const profile = await ClientProfile.findById(req.params.id);
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid client ID.' });
+    }
+    const tenantId = requireTenantId(req);
+    const tenantFilter = { tenantId };
+    const profile = await ClientProfile.findOne({ _id: req.params.id, ...tenantFilter });
     if (!profile) return res.status(404).json({ success: false, message: 'Client profile not found.' });
+    enforceAdminBranchAccess(req.user, profile.branchId);
     if (profile.userId) return res.status(409).json({ success: false, message: 'Login access already exists for this client.' });
     if (!profile.email) return res.status(400).json({ success: false, message: 'A valid email is required for the current secure activation method.' });
     if (await User.findOne({ email: profile.email })) return res.status(409).json({ success: false, message: 'This email is already linked to an account.' });
@@ -1503,6 +1531,7 @@ const createClientLoginAccess = async (req, res, next) => {
       const [user] = await User.create(
         [
           {
+            tenantId,
             name: profile.name,
             email: profile.email,
             phone: profile.phone || '',
@@ -1521,21 +1550,21 @@ const createClientLoginAccess = async (req, res, next) => {
       profile.accountAccessStatus = 'INVITATION_PENDING';
       await profile.save(opts);
 
-      // Safely link walk-in historical records belonging to this profile & branch without overwriting existing refs
+      // Safely link walk-in historical records belonging to this profile, tenant & branch without overwriting existing refs
       const branchScope = profile.branchId ? { branchId: profile.branchId } : {};
       await Promise.all([
         Membership.updateMany(
-          { clientProfileId: profile._id, userId: null, ...branchScope },
+          { ...tenantFilter, clientProfileId: profile._id, userId: null, ...branchScope },
           { $set: { userId: user._id } },
           opts
         ),
         Payment.updateMany(
-          { clientProfileId: profile._id, userId: null, ...branchScope },
+          { ...tenantFilter, clientProfileId: profile._id, userId: null, ...branchScope },
           { $set: { userId: user._id } },
           opts
         ),
         Invoice.updateMany(
-          { clientProfileId: profile._id, clientId: null, ...branchScope },
+          { ...tenantFilter, clientProfileId: profile._id, clientId: null, ...branchScope },
           { $set: { clientId: user._id } },
           opts
         ),
@@ -1544,8 +1573,20 @@ const createClientLoginAccess = async (req, res, next) => {
       await syncClientProfileMembership({ userId: user._id, clientProfileId: profile._id, session });
     });
 
+    logSecurityEvent({
+      action: 'CLIENT_LOGIN_CREATED',
+      actorUserId: req.user._id,
+      actorRole: req.user.role,
+      tenantId,
+      targetEntity: 'ClientProfile',
+      targetId: profile._id,
+      outcome: 'SUCCESS',
+      reason: 'Created invitation-based login access for walk-in client',
+      req,
+    });
+
     const activationUrl = `${getFrontendBaseUrl()}/activate-account/${rawToken}`;
-    const branchDoc = profile.branchId ? await Branch.findById(profile.branchId).select('city name').lean() : null;
+    const branchDoc = profile.branchId ? await Branch.findOne({ _id: profile.branchId, ...tenantFilter }).select('city name').lean() : null;
     const emailResult = await sendClientInvitation({
       to: profile.email,
       clientName: profile.name,
@@ -1569,16 +1610,18 @@ const createClientLoginAccess = async (req, res, next) => {
 
 const resendClientInvitation = async (req, res, next) => {
   try {
-    const profile = await ClientProfile.findById(req.params.id).populate('branchId', 'name city');
-    if (!profile) return res.status(404).json({ success: false, message: 'Client profile not found.' });
-    if (req.user?.branchId && profile.branchId?._id?.toString() !== req.user.branchId.toString()) {
-      return res.status(403).json({ success: false, message: 'Access denied for this branch client.' });
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid client ID.' });
     }
+    const tenantFilter = getTenantFilter(req);
+    const profile = await ClientProfile.findOne({ _id: req.params.id, ...tenantFilter }).populate('branchId', 'name city');
+    if (!profile) return res.status(404).json({ success: false, message: 'Client profile not found.' });
+    enforceAdminBranchAccess(req.user, profile.branchId?._id || profile.branchId);
     if (!profile.userId) {
       return res.status(400).json({ success: false, message: 'Client does not have login access yet. Use Create Login Access instead.' });
     }
 
-    const user = await User.findById(profile.userId);
+    const user = await User.findOne({ _id: profile.userId, ...tenantFilter, role: 'CLIENT' });
     if (!user) return res.status(404).json({ success: false, message: 'Linked user account not found.' });
     if (user.status !== 'PENDING_ACTIVATION') {
       return res.status(400).json({
@@ -1621,33 +1664,30 @@ const resendClientInvitation = async (req, res, next) => {
 const updateClientStatus = async (req, res, next) => {
   try {
     const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid client ID.' });
+    }
+    const tenantFilter = getTenantFilter(req);
     const { status } = req.body;
 
     if (!['ACTIVE', 'SUSPENDED', 'INACTIVE'].includes(status)) {
       return res.status(400).json({ success: false, message: 'Invalid status value' });
     }
 
-    let user = await User.findById(id);
+    let user = await User.findOne({ _id: id, ...tenantFilter, role: 'CLIENT' });
     let profile = user
-      ? await ClientProfile.findOne({ userId: user._id })
-      : await ClientProfile.findById(id);
+      ? await ClientProfile.findOne({ userId: user._id, ...tenantFilter })
+      : await ClientProfile.findOne({ _id: id, ...tenantFilter });
 
     if (!user && profile?.userId) {
-      user = await User.findById(profile.userId);
+      user = await User.findOne({ _id: profile.userId, ...tenantFilter, role: 'CLIENT' });
     }
 
     if (!user && !profile) {
       return res.status(404).json({ success: false, message: 'Client not found' });
     }
 
-    const adminBranch = req.user?.branchId?._id || req.user?.branchId;
-    const targetBranch = profile?.branchId || user?.branchId;
-    if (adminBranch && targetBranch && String(adminBranch) !== String(targetBranch)) {
-      return res.status(403).json({
-        success: false,
-        message: 'Access denied: cannot modify client status for another branch.',
-      });
-    }
+    enforceAdminBranchAccess(req.user, profile?.branchId || user?.branchId);
 
     if (user) {
       user.status = status;
@@ -1664,6 +1704,18 @@ const updateClientStatus = async (req, res, next) => {
       await syncBiometricAccessForClient(profile, { actorUserId: req.user?._id || null });
     }
 
+    logSecurityEvent({
+      action: status === 'ACTIVE' ? 'CLIENT_ACTIVATED' : 'CLIENT_SUSPENDED',
+      actorUserId: req.user._id,
+      actorRole: req.user.role,
+      tenantId: getTenantId(req),
+      targetEntity: 'ClientProfile',
+      targetId: profile?._id || user?._id,
+      outcome: 'SUCCESS',
+      reason: `Client status updated to ${status}`,
+      req,
+    });
+
     res.status(200).json({
       success: true,
       message: `Account status updated to ${status}`,
@@ -1678,28 +1730,39 @@ const assignTrainer = async (req, res, next) => {
   try {
     const { id } = req.params;
     const { trainerId } = req.body;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid client ID.' });
+    }
+    const tenantFilter = getTenantFilter(req);
 
-    // Support both userId (regular clients) and profileId (walk-in clients)
-    let profile = await ClientProfile.findOne({ userId: id });
-    if (!profile && mongoose.Types.ObjectId.isValid(id)) {
-      profile = await ClientProfile.findById(id);
+    // Support both userId (regular clients) and profileId (walk-in clients) within the caller's tenant
+    let profile = await ClientProfile.findOne({ userId: id, ...tenantFilter });
+    if (!profile) {
+      profile = await ClientProfile.findOne({ _id: id, ...tenantFilter });
     }
     if (!profile) {
       return res.status(404).json({ success: false, message: 'Client profile not found' });
     }
+    enforceAdminBranchAccess(req.user, profile.branchId);
 
     let nextTrainerId = null;
     if (trainerId) {
       if (!mongoose.Types.ObjectId.isValid(trainerId)) {
         return res.status(400).json({ success: false, message: 'Invalid trainer ID provided.' });
       }
-      const activeTrainer = await User.findOne({ _id: trainerId, role: 'TRAINER', status: 'ACTIVE' });
+      const activeTrainer = await User.findOne({
+        _id: trainerId,
+        ...tenantFilter,
+        role: 'TRAINER',
+        status: 'ACTIVE',
+      });
       if (!activeTrainer) {
         return res.status(400).json({
           success: false,
-          message: 'Selected trainer must have an ACTIVE account before assignment.',
+          message: 'Selected trainer must belong to your gym and have an ACTIVE account.',
         });
       }
+      enforceAdminBranchAccess(req.user, activeTrainer.branchId);
       nextTrainerId = activeTrainer._id;
     }
 
@@ -1712,21 +1775,21 @@ const assignTrainer = async (req, res, next) => {
     }
     await profile.save();
 
-    // Update active clients counts on trainers
+    // Update active clients counts on trainers (tenant-scoped)
     if (oldTrainerId) {
-      const countOld = await ClientProfile.countDocuments({ trainerId: oldTrainerId });
-      await TrainerProfile.updateOne({ userId: oldTrainerId }, { activeClientsCount: countOld });
+      const countOld = await ClientProfile.countDocuments({ ...tenantFilter, trainerId: oldTrainerId });
+      await TrainerProfile.updateOne({ ...tenantFilter, userId: oldTrainerId }, { activeClientsCount: countOld });
     }
     if (profile.trainerId) {
-      const countNew = await ClientProfile.countDocuments({ trainerId: profile.trainerId });
-      await TrainerProfile.updateOne({ userId: profile.trainerId }, { activeClientsCount: countNew });
+      const countNew = await ClientProfile.countDocuments({ ...tenantFilter, trainerId: profile.trainerId });
+      await TrainerProfile.updateOne({ ...tenantFilter, userId: profile.trainerId }, { activeClientsCount: countNew });
     }
 
     if (profile.trainerId) {
       setImmediate(async () => {
         const communicationService = require('../services/communicationService');
-        const tUser = await User.findById(profile.trainerId).select('name phone email').lean();
-        const tProf = await TrainerProfile.findOne({ userId: profile.trainerId })
+        const tUser = await User.findOne({ _id: profile.trainerId, ...tenantFilter }).select('name phone email').lean();
+        const tProf = await TrainerProfile.findOne({ userId: profile.trainerId, ...tenantFilter })
           .select('contactPhone contactEmail')
           .lean();
         if (tUser) {
@@ -1754,24 +1817,23 @@ const changeClientBranch = async (req, res, next) => {
   try {
     const { id } = req.params;
     const { branchId } = req.body;
-
-    if (!branchId || !mongoose.Types.ObjectId.isValid(branchId)) {
-      return res.status(400).json({ success: false, message: 'Valid branch ID is required' });
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid client ID.' });
     }
+    const tenantFilter = getTenantFilter(req);
 
-    const targetBranch = await Branch.findOne({ _id: branchId, isActive: true });
-    if (!targetBranch) {
-      return res.status(404).json({ success: false, message: 'Target branch not found or inactive' });
-    }
+    await assertBranchBelongsToTenant(branchId, req, { requireActive: true });
+    enforceAdminBranchAccess(req.user, branchId);
 
-    const user = await User.findById(id);
+    const user = await User.findOne({ _id: id, ...tenantFilter, role: 'CLIENT' });
     const profile = user
-      ? await ClientProfile.findOne({ userId: id })
-      : await ClientProfile.findOne({ _id: id, userId: null });
+      ? await ClientProfile.findOne({ userId: id, ...tenantFilter })
+      : await ClientProfile.findOne({ _id: id, ...tenantFilter, userId: null });
 
     if (!user && !profile) {
       return res.status(404).json({ success: false, message: 'Client not found' });
     }
+    enforceAdminBranchAccess(req.user, profile?.branchId || user?.branchId);
 
     if (user) {
       user.branchId = branchId;
@@ -1780,9 +1842,9 @@ const changeClientBranch = async (req, res, next) => {
 
     if (profile) {
       profile.branchId = branchId;
-      // Clear trainer assignment if the trainer does not belong to the new branch
+      // Clear trainer assignment if the trainer does not belong to the new branch or tenant
       if (profile.trainerId) {
-        const assignedTrainer = await User.findById(profile.trainerId).select('branchId').lean();
+        const assignedTrainer = await User.findOne({ _id: profile.trainerId, ...tenantFilter }).select('branchId').lean();
         if (!assignedTrainer || String(assignedTrainer.branchId) !== String(branchId)) {
           profile.trainerId = null;
           profile.trainingPreference = 'SELF_TRAINED';
@@ -1800,18 +1862,49 @@ const changeClientBranch = async (req, res, next) => {
 const resetClientPassword = async (req, res, next) => {
   try {
     const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid client user ID.' });
+    }
+    const tenantFilter = getTenantFilter(req);
     const { newPassword } = req.body;
 
-    if (!newPassword || newPassword.length < 8) {
+    if (!newPassword || typeof newPassword !== 'string' || newPassword.length < 8) {
       return res.status(400).json({ success: false, message: 'Password must be at least 8 characters long' });
     }
 
-    const user = await User.findById(id);
-    if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+    const user = await User.findOne({ _id: id, ...tenantFilter, role: 'CLIENT' });
+    if (!user) {
+      logSecurityEvent({
+        action: 'UNAUTHORIZED_PASSWORD_RESET_ATTEMPT',
+        actorUserId: req.user._id,
+        actorRole: req.user.role,
+        tenantId: getTenantId(req),
+        targetEntity: 'User',
+        targetId: id,
+        outcome: 'DENIED',
+        reason: 'Target user not found in tenant CLIENT scope',
+        req,
+      });
+      return res.status(404).json({ success: false, message: 'Client user not found' });
+    }
+
+    enforceAdminBranchAccess(req.user, user.branchId);
 
     user.password = newPassword; // Handled by pre-save hash
     user.tokenVersion = (user.tokenVersion || 0) + 1; // Revoke active sessions on admin password reset
     await user.save();
+
+    logSecurityEvent({
+      action: 'CLIENT_PASSWORD_RESET',
+      actorUserId: req.user._id,
+      actorRole: req.user.role,
+      tenantId: getTenantId(req),
+      targetEntity: 'User',
+      targetId: user._id,
+      outcome: 'SUCCESS',
+      reason: 'Gym admin reset client password and revoked existing sessions',
+      req,
+    });
 
     res.status(200).json({ success: true, message: `Password reset successfully for ${user.name}` });
   } catch (err) {
@@ -2168,7 +2261,7 @@ const updateTrainer = async (req, res, next) => {
       status,
     } = req.body;
 
-    const user = await User.findOne({ _id: id, role: 'TRAINER' });
+    const user = await User.findOne({ _id: id, ...getTenantFilter(req), role: 'TRAINER' }).select('+password');
     if (!user) return res.status(404).json({ success: false, message: 'Trainer not found' });
     assertSameTenant(req, user.tenantId, 'Trainer');
 
@@ -2271,7 +2364,7 @@ const updateTrainerStatus = async (req, res, next) => {
       });
     }
 
-    const user = await User.findOne({ _id: id, role: 'TRAINER' });
+    const user = await User.findOne({ _id: id, ...getTenantFilter(req), role: 'TRAINER' }).select('+password');
     if (!user) return res.status(404).json({ success: false, message: 'Trainer not found' });
     assertSameTenant(req, user.tenantId, 'Trainer');
 
@@ -2513,7 +2606,7 @@ const resendTrainerInvitation = async (req, res, next) => {
 const resetTrainerPassword = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const user = await User.findOne({ _id: id, role: 'TRAINER' });
+    const user = await User.findOne({ _id: id, ...getTenantFilter(req), role: 'TRAINER' }).select('+password');
     if (!user) return res.status(404).json({ success: false, message: 'Trainer not found' });
     assertSameTenant(req, user.tenantId, 'Trainer');
 
@@ -3253,9 +3346,18 @@ const createClientMembership = async (req, res, next) => {
     }
 
     try {
-      const profile = clientProfileId ? await ClientProfile.findById(clientProfileId) : await ClientProfile.findOne({ userId });
-      const user = userId ? await User.findById(userId) : profile?.userId ? await User.findById(profile.userId) : null;
+      const tenantId = requireTenantId(req);
+      const tenantFilter = { tenantId };
+      const profile = clientProfileId
+        ? await ClientProfile.findOne({ _id: clientProfileId, ...tenantFilter })
+        : await ClientProfile.findOne({ userId, ...tenantFilter });
+      const user = userId
+        ? await User.findOne({ _id: userId, ...tenantFilter, role: 'CLIENT' })
+        : profile?.userId
+          ? await User.findOne({ _id: profile.userId, ...tenantFilter, role: 'CLIENT' })
+          : null;
       if (!profile && !user) return res.status(404).json({ success: false, message: 'Client not found.' });
+      enforceAdminBranchAccess(req.user, profile?.branchId || user?.branchId);
 
       // Prevent accidental duplicate double-submit for same plan within 2 minutes
       if (planId) {
@@ -3284,12 +3386,14 @@ const createClientMembership = async (req, res, next) => {
     if (!targetBranchId) {
       return res.status(400).json({ success: false, message: 'Client must be associated with a valid gym branch.' });
     }
+    await assertBranchBelongsToTenant(targetBranchId, req, { requireActive: true });
+    enforceAdminBranchAccess(req.user, targetBranchId);
 
     let plan = null;
     if (planId) {
-      plan = await MembershipPlan.findById(planId);
+      plan = await MembershipPlan.findOne({ _id: planId, ...getTenantFilter(req) });
     } else if (planName) {
-      plan = await MembershipPlan.findOne({ name: planName });
+      plan = await MembershipPlan.findOne({ name: planName, ...getTenantFilter(req) });
     }
 
     let snapshot = {
@@ -3815,13 +3919,15 @@ const recordAttendance = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Employee ID, Client ID, or Profile ID is required' });
     }
 
+    const tenantId = requireTenantId(req);
+    const tenantFilter = { tenantId };
     const Employee = require('../models/Employee');
-    const employee = employeeId ? await Employee.findById(employeeId) : null;
-    let user = !employee && userId ? await User.findById(userId) : null;
+    const employee = employeeId ? await Employee.findOne({ _id: employeeId, ...tenantFilter }) : null;
+    let user = !employee && userId ? await User.findOne({ _id: userId, ...tenantFilter }) : null;
     let profile = !employee
       ? (clientProfileId
-          ? await ClientProfile.findById(clientProfileId)
-          : (!user && userId ? await ClientProfile.findById(userId) : await ClientProfile.findOne({ userId })))
+          ? await ClientProfile.findOne({ _id: clientProfileId, ...tenantFilter })
+          : (!user && userId ? await ClientProfile.findOne({ _id: userId, ...tenantFilter }) : await ClientProfile.findOne({ userId, ...tenantFilter })))
       : null;
 
     if (!employee && !user && !profile) {
@@ -3829,11 +3935,14 @@ const recordAttendance = async (req, res, next) => {
     }
 
     if (!user && profile?.userId) {
-      user = await User.findById(profile.userId);
+      user = await User.findOne({ _id: profile.userId, ...tenantFilter });
     }
 
     const subjectName = employee?.fullName || user?.name || profile?.name || 'Member';
     const targetBranchId = branchId || employee?.branchId || user?.branchId || profile?.branchId;
+    if (targetBranchId) {
+      await assertBranchBelongsToTenant(targetBranchId, req);
+    }
 
     const eventTs = checkInTime ? new Date(checkInTime) : new Date();
     const attDate = date ? new Date(date) : eventTs;
@@ -4036,7 +4145,8 @@ const assignWorkoutToClient = async (req, res, next) => {
 
     if (!clientId) return res.status(400).json({ success: false, message: 'Target client is required' });
 
-    const client = await User.findById(clientId);
+    const tenantFilter = getTenantFilter(req);
+    const client = await User.findOne({ _id: clientId, ...tenantFilter, role: 'CLIENT' });
     if (!client) return res.status(404).json({ success: false, message: 'Client not found' });
 
     let planData = {
@@ -4049,7 +4159,7 @@ const assignWorkoutToClient = async (req, res, next) => {
     };
 
     if (templateId) {
-      const template = await WorkoutPlan.findById(templateId);
+      const template = await WorkoutPlan.findOne({ _id: templateId, ...tenantFilter });
       if (template) {
         planData.title = customTitle || template.title;
         planData.description = template.description;
@@ -4060,7 +4170,7 @@ const assignWorkoutToClient = async (req, res, next) => {
     }
 
     // Deactivate previous active plans for this client
-    await WorkoutPlan.updateMany({ assignedTo: clientId }, { isActive: false });
+    await WorkoutPlan.updateMany({ ...tenantFilter, assignedTo: clientId }, { isActive: false });
 
     const assignedPlan = await WorkoutPlan.create({
       ...planData,
@@ -4661,37 +4771,58 @@ const updateEnquiry = async (req, res, next) => {
 const convertEnquiryToClient = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { password = 'Password@123' } = req.body;
+    const { password } = req.body || {};
+    const tenantId = requireTenantId(req);
+    const tenantFilter = { tenantId };
 
-    const enquiry = await Enquiry.findById(id);
+    const enquiry = await Enquiry.findOne({ _id: id, ...tenantFilter });
     if (!enquiry) return res.status(404).json({ success: false, message: 'Enquiry not found' });
 
     if (enquiry.status === 'CONVERTED' && enquiry.convertedUserId) {
       return res.status(400).json({ success: false, message: 'This enquiry has already been converted to a client.' });
     }
 
-    const userEmail = enquiry.email || `client_${enquiry.phone.slice(-6)}@manandmachine.com`;
+    const userEmail = (enquiry.email || `client_${String(enquiry.phone || '').slice(-6)}@manandmachine.com`).toLowerCase().trim();
     const existing = await User.findOne({ email: userEmail });
 
     let clientUser = existing;
     if (!clientUser) {
+      if (password !== undefined && String(password).length < 8) {
+        return res.status(400).json({ success: false, message: 'Password must be at least 8 characters long.' });
+      }
+      const useInvite = !password;
+      const rawToken = useInvite ? generateSecureToken(32) : null;
       clientUser = await User.create({
+        tenantId,
         name: enquiry.name,
         email: userEmail,
         phone: enquiry.phone,
-        password,
+        ...(useInvite ? {} : { password: String(password) }),
         branchId: enquiry.branchId,
         role: 'CLIENT',
-        status: 'ACTIVE',
+        status: useInvite ? 'PENDING_ACTIVATION' : 'ACTIVE',
+        ...(useInvite
+          ? {
+              activationTokenHash: hashToken(rawToken),
+              activationTokenExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+              activationSentAt: new Date(),
+            }
+          : {}),
       });
 
       await ClientProfile.create({
-        tenantId: enquiry.tenantId || req.tenantId || null,
+        tenantId,
         userId: clientUser._id,
+        name: enquiry.name,
+        phone: enquiry.phone,
+        email: userEmail,
         branchId: enquiry.branchId,
+        accountAccessStatus: useInvite ? 'INVITATION_PENDING' : 'ACTIVE',
         fitnessGoal: enquiry.fitnessGoal || 'General Fitness',
         experienceLevel: 'Beginner',
       });
+    } else {
+      assertSameTenant(req, clientUser.tenantId, 'Client');
     }
 
     enquiry.status = 'CONVERTED';
@@ -4741,7 +4872,7 @@ const getSettings = async (req, res, next) => {
 const changeAdminPassword = async (req, res, next) => {
   try {
     const { currentPassword, newPassword } = req.body;
-    const admin = await User.findById(req.user._id);
+    const admin = await User.findById(req.user._id).select('+password');
 
     if (!currentPassword || !newPassword) {
       return res.status(400).json({ success: false, message: 'Current and new password are required' });
@@ -4757,6 +4888,7 @@ const changeAdminPassword = async (req, res, next) => {
     }
 
     admin.password = newPassword;
+    admin.tokenVersion = (admin.tokenVersion || 0) + 1;
     await admin.save();
 
     res.status(200).json({ success: true, message: 'Admin password updated successfully.' });
@@ -4783,7 +4915,7 @@ const recordInvoicePayment = async (req, res, next) => {
     }
 
     const Invoice = require('../models/Invoice');
-    const invoice = await Invoice.findById(id);
+    const invoice = await Invoice.findOne({ _id: id, ...getTenantFilter(req) });
     if (!invoice) {
       return res.status(404).json({ success: false, message: 'Invoice not found.' });
     }
@@ -4850,8 +4982,9 @@ const getClientInvoices = async (req, res, next) => {
     const { id } = req.params;
     const Invoice = require('../models/Invoice');
 
-    // id may be a userId or clientProfileId
+    // id may be a userId or clientProfileId (strictly tenant-scoped)
     const query = {
+      ...getTenantFilter(req),
       $or: [
         { clientId: mongoose.Types.ObjectId.isValid(id) ? id : null },
         { clientProfileId: mongoose.Types.ObjectId.isValid(id) ? id : null },

@@ -328,9 +328,17 @@ router.post(['/cdata', '/cdata.aspx'], async (req, res) => {
       return res.status(200).type('text/plain').send('OK: 1');
     }
 
+    const targetDev = await biometricDeviceService.findActiveDeviceBySN(sn);
+    if (!targetDev) {
+      await biometricDeviceService.recordUnregisteredAdmsAttempt({ tenantId: req.admsTenantId || null, serialNumber: sn, networkAddress, requestPath }).catch(() => {});
+      return res.status(404).type('text/plain').send('ERROR: Device not registered');
+    }
+    if (!isBridgeAuthorizedForDevice(req, targetDev)) {
+      return res.status(403).type('text/plain').send('ERROR: Device belongs to another tenant or bridge');
+    }
+
     const hbDevice = await biometricDeviceService.handleAdmsHeartbeat(sn, { networkAddress, requestPath });
     if (!hbDevice) {
-      await biometricDeviceService.recordUnregisteredAdmsAttempt({ serialNumber: sn, networkAddress, requestPath }).catch(() => {});
       return res.status(404).type('text/plain').send('ERROR: Device not registered');
     }
     console.info(`[ADMS] SN=${cleanSn} table=${explicitTable || 'NONE'} processed=0 rejected=0 duplicates=0`);
@@ -350,16 +358,20 @@ router.get(['/getrequest', '/getrequest.aspx'], async (req, res) => {
     const sn = req.query.SN || req.query.sn;
     const networkAddress = extractDeviceNetworkAddress(req);
     const requestPath = `${req.method} ${req.path}`;
+    const preCheck = await biometricDeviceService.findActiveDeviceBySN(sn);
+    if (!preCheck) {
+      await biometricDeviceService.recordUnregisteredAdmsAttempt({ tenantId: req.admsTenantId || null, serialNumber: sn, networkAddress, requestPath }).catch(() => {});
+      return res.status(404).type('text/plain').send('ERROR: Device not registered');
+    }
+    if (!isBridgeAuthorizedForDevice(req, preCheck)) {
+      return res.status(403).type('text/plain').send('ERROR: Device belongs to another tenant or bridge');
+    }
     const device = await biometricDeviceService.handleAdmsHeartbeat(sn, {
       networkAddress,
       requestPath,
     });
     if (!device) {
-      await biometricDeviceService.recordUnregisteredAdmsAttempt({ tenantId: req.admsTenantId || null, serialNumber: sn, networkAddress, requestPath }).catch(() => {});
       return res.status(404).type('text/plain').send('ERROR: Device not registered');
-    }
-    if (!isBridgeAuthorizedForDevice(req, device)) {
-      return res.status(403).type('text/plain').send('ERROR: Device belongs to another tenant or bridge');
     }
     if (!device.isActive || device.status === 'DISABLED' || device.status === 'REPLACED') {
       return res.status(403).type('text/plain').send('ERROR: Device disabled');
@@ -383,16 +395,20 @@ router.post(['/devicecmd', '/devicecmd.aspx'], async (req, res) => {
     const sn = req.query.SN || req.query.sn;
     const networkAddress = extractDeviceNetworkAddress(req);
     const requestPath = `${req.method} ${req.path}`;
+    const preCheck = await biometricDeviceService.findActiveDeviceBySN(sn);
+    if (!preCheck) {
+      await biometricDeviceService.recordUnregisteredAdmsAttempt({ tenantId: req.admsTenantId || null, serialNumber: sn, networkAddress, requestPath }).catch(() => {});
+      return res.status(404).type('text/plain').send('ERROR: Device not registered');
+    }
+    if (!isBridgeAuthorizedForDevice(req, preCheck)) {
+      return res.status(403).type('text/plain').send('ERROR: Device belongs to another tenant or bridge');
+    }
     const device = await biometricDeviceService.handleAdmsHeartbeat(sn, {
       networkAddress,
       requestPath,
     });
     if (!device) {
-      await biometricDeviceService.recordUnregisteredAdmsAttempt({ tenantId: req.admsTenantId || null, serialNumber: sn, networkAddress, requestPath }).catch(() => {});
       return res.status(404).type('text/plain').send('ERROR: Device not registered');
-    }
-    if (!isBridgeAuthorizedForDevice(req, device)) {
-      return res.status(403).type('text/plain').send('ERROR: Device belongs to another tenant or bridge');
     }
     if (!device.isActive || device.status === 'DISABLED' || device.status === 'REPLACED') {
       return res.status(403).type('text/plain').send('ERROR: Device disabled');

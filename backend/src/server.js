@@ -57,10 +57,12 @@ const corsOptions = {
     const normalizedOrigin = origin.replace(/\/+$/, '');
 
     let isVercel = false;
-    try {
-      isVercel = /\.vercel\.app$/.test(new URL(origin).hostname);
-    } catch (e) {
-      // ignore invalid URL format
+    if (process.env.ALLOW_VERCEL_PREVIEWS === 'true') {
+      try {
+        isVercel = /\.vercel\.app$/.test(new URL(origin).hostname);
+      } catch (e) {
+        // ignore invalid URL format
+      }
     }
 
     if (
@@ -117,8 +119,36 @@ app.use(
   })
 );
 // Preserve the exact bytes used to validate signed WhatsApp, communication & SaaS billing webhook callbacks.
-app.use(express.json({ verify: (req, res, buffer) => { if (req.originalUrl === '/api/whatsapp/webhook' || req.originalUrl.startsWith('/api/webhooks/communications') || req.originalUrl.startsWith('/api/billing/webhook')) req.rawBody = Buffer.from(buffer); } }));
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '1mb', verify: (req, res, buffer) => { if (req.originalUrl === '/api/whatsapp/webhook' || req.originalUrl.startsWith('/api/webhooks/communications') || req.originalUrl.startsWith('/api/billing/webhook')) req.rawBody = Buffer.from(buffer); } }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+
+// Strip MongoDB $-operators & prototype pollution keys from parsed JSON/query inputs
+const sanitizeUnsafeObject = (val) => {
+  if (Array.isArray(val)) return val.map(sanitizeUnsafeObject);
+  if (!val || typeof val !== 'object' || val instanceof Date || Buffer.isBuffer(val)) return val;
+  for (const key of Object.keys(val)) {
+    if (key.startsWith('$') || key === '__proto__' || key === 'constructor' || key === 'prototype') {
+      delete val[key];
+    } else if (key.includes('.') && !reqAllowsDots(key)) {
+      // keep dotted keys only if harmless? Better leave harmless dots alone, focus on $-operators & proto
+      val[key] = sanitizeUnsafeObject(val[key]);
+    } else {
+      val[key] = sanitizeUnsafeObject(val[key]);
+    }
+  }
+  return val;
+};
+const reqAllowsDots = () => true;
+app.use((req, _res, next) => {
+  if (req.originalUrl && req.originalUrl.startsWith('/iclock')) return next();
+  try {
+    if (req.body && typeof req.body === 'object') sanitizeUnsafeObject(req.body);
+    if (req.query && typeof req.query === 'object') sanitizeUnsafeObject(req.query);
+  } catch {
+    // ignore read-only getter queries
+  }
+  next();
+});
 
 // Serve uploaded media files with browser caching & nosniff security header
 app.use(

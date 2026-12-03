@@ -295,15 +295,21 @@ export const authService = {
    * Remove auth session and log out.
    */
   logout: async () => {
+    const token = localStorage.getItem(TOKEN_KEY);
     clearRequestCache();
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     try {
       sessionStorage.removeItem('mm_selected_branch_id');
+      localStorage.removeItem('mm_user_themes');
     } catch {}
     window.dispatchEvent(new CustomEvent('mm-auth-changed', { detail: { user: null } }));
     try {
-      await fetch(`${BASE_URL}/auth/logout`, { method: 'POST' }).catch(() => {});
+      await fetch(`${BASE_URL}/auth/logout`, {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        keepalive: true,
+      }).catch(() => {});
     } catch {}
   },
 };

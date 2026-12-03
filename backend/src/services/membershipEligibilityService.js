@@ -8,6 +8,7 @@ const BiometricEnrollment = require('../models/BiometricEnrollment');
 const BiometricUserMapping = require('../models/BiometricUserMapping');
 const SchedulerLock = require('../models/SchedulerLock');
 const { getKolkataEndOfToday, syncClientProfileMembership } = require('../utils/membershipSync');
+const { runWithSystemTenantContext } = require('../utils/tenantContext');
 
 const INSTANCE_ID = `${os.hostname()}-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
 const EXPIRY_LOCK_KEY = 'MEMBERSHIP_EXPIRY_SWEEP';
@@ -310,13 +311,20 @@ const runMembershipExpirySweep = async ({ now = new Date() } = {}) => {
         seenProfiles.add(key);
 
         try {
-          const synced = await syncClientProfileMembership({
-            userId: m.userId,
-            clientProfileId: m.clientProfileId,
-          });
-          if (synced?.profile) {
-            await syncBiometricAccessForClient(synced.profile, { now });
-            summary.clientsSynced += 1;
+          const runSync = async () => {
+            const synced = await syncClientProfileMembership({
+              userId: m.userId,
+              clientProfileId: m.clientProfileId,
+            });
+            if (synced?.profile) {
+              await syncBiometricAccessForClient(synced.profile, { now });
+              summary.clientsSynced += 1;
+            }
+          };
+          if (m.tenantId) {
+            await runWithSystemTenantContext(m.tenantId, 'membership-expiry-sweep', runSync);
+          } else {
+            await runSync();
           }
         } catch (err) {
           summary.errors.push(err.message);

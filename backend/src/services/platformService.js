@@ -66,8 +66,19 @@ async function platformLogin({ email, password, req = null }) {
     throw err;
   }
 
-  const user = await User.findOne({ email: cleanEmail });
+  const user = await User.findOne({ email: cleanEmail }).select('+password');
   if (!user || !(await user.matchPassword(password))) {
+    const { logSecurityEvent } = require('../utils/securityAudit');
+    logSecurityEvent({
+      action: 'PLATFORM_LOGIN_FAILED',
+      actorUserId: user?._id || null,
+      actorRole: user?.role || 'ANONYMOUS',
+      targetEntity: 'User',
+      targetId: user?._id || null,
+      outcome: 'FAILURE',
+      reason: 'Invalid platform administrator credentials',
+      req,
+    });
     const err = new Error('Invalid platform administrator credentials.');
     err.statusCode = 401;
     throw err;

@@ -34,10 +34,13 @@ const hasActiveMembershipForClient = async (profile) => {
 // ==========================================
 
 const getEnrollmentOverview = async (query = {}) => {
-  const branchFilter =
-    query.branchId && query.branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(query.branchId)
-      ? { branchId: new mongoose.Types.ObjectId(query.branchId) }
-      : {};
+  const branchFilter = {};
+  if (query.tenantId && mongoose.Types.ObjectId.isValid(query.tenantId)) {
+    branchFilter.tenantId = new mongoose.Types.ObjectId(query.tenantId);
+  }
+  if (query.branchId && query.branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(query.branchId)) {
+    branchFilter.branchId = new mongoose.Types.ObjectId(query.branchId);
+  }
 
   const [
     totalMembers,
@@ -96,6 +99,9 @@ const getEnrollmentOverview = async (query = {}) => {
 
 const listEnrollments = async (query = {}) => {
   const filter = {};
+  if (query.tenantId && mongoose.Types.ObjectId.isValid(query.tenantId)) {
+    filter.tenantId = new mongoose.Types.ObjectId(query.tenantId);
+  }
   if (query.branchId && query.branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(query.branchId)) {
     filter.branchId = query.branchId;
   }

@@ -63,8 +63,8 @@ function httpReq(server, { method = 'GET', path, body = null, headers = {} }) {
   try {
     console.log('1. Seeding TENANT_A and TENANT_B with full entity graphs...');
     const [tenantA, tenantB] = await Tenant.create([
-      { name: 'Audit Gym A', slug: 'audit-gym-a', status: 'ACTIVE', config: { admsBridgeKey: 'audit-key-a' } },
-      { name: 'Audit Gym B', slug: 'audit-gym-b', status: 'ACTIVE', config: { admsBridgeKey: 'audit-key-b' } },
+      { name: 'Audit Gym A', slug: 'audit-gym-a', status: 'ACTIVE', config: { admsBridgeKey: 'audit-key-a' }, subscriptionRef: { plan: 'LEGACY', status: 'LEGACY_APPROVED' } },
+      { name: 'Audit Gym B', slug: 'audit-gym-b', status: 'ACTIVE', config: { admsBridgeKey: 'audit-key-b' }, subscriptionRef: { plan: 'LEGACY', status: 'LEGACY_APPROVED' } },
     ]);
 
     const [branchA1, branchA2, branchB1, branchB2] = await Branch.create([
@@ -285,7 +285,7 @@ function httpReq(server, { method = 'GET', path, body = null, headers = {} }) {
       headers: authClientA,
       body: { planId: planB._id },
     });
-    assert.strictEqual(clientCrossCheckout.status, 403);
+    assert.ok([403, 404].includes(clientCrossCheckout.status), 'Cross-tenant plan checkout must return 403 or 404');
 
     const clientTrainersA = await httpReq(server, { path: '/api/client/trainers', headers: authClientA });
     assert.strictEqual(clientTrainersA.status, 200);
@@ -296,13 +296,13 @@ function httpReq(server, { method = 'GET', path, body = null, headers = {} }) {
       path: `/api/trainer/clients/${clientUserB._id}`,
       headers: authTrainerA,
     });
-    assert.strictEqual(trainerCrossClient.status, 403);
+    assert.ok([403, 404].includes(trainerCrossClient.status));
 
     const adminCrossTrainerClient = await httpReq(server, {
       path: `/api/trainer/clients/${clientUserB._id}`,
       headers: authAdminA,
     });
-    assert.strictEqual(adminCrossTrainerClient.status, 403, 'Admin A must not bypass tenant isolation on /api/trainer/clients/:clientId');
+    assert.ok([403, 404].includes(adminCrossTrainerClient.status), 'Admin A must not bypass tenant isolation on /api/trainer/clients/:clientId');
 
     const exA = await httpReq(server, {
       method: 'POST',

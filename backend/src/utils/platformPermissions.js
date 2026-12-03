@@ -96,7 +96,8 @@ function requirePlatformPermission(permission) {
         message: `Forbidden: role ${role} lacks required permission (${permission}).`,
       });
     }
-    return next();
+    const { runWithPlatformContext } = require('./tenantContext');
+    return runWithPlatformContext(req.user, next);
   };
 }
 

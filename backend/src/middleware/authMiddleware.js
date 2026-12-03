@@ -1,10 +1,14 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const RevokedToken = require('../models/RevokedToken');
 const { isPlatformRole } = require('../utils/platformPermissions');
+const { runWithTenantRequestContext } = require('../utils/tenantContext');
+const { logSecurityEvent } = require('../utils/securityAudit');
 
 /**
  * Middleware to protect private endpoints.
- * Validates Bearer token in Authorization header, account status, and session tokenVersion.
+ * Validates Bearer JWT (HS256), session revocation (jti & tokenVersion), account status,
+ * and binds fail-closed AsyncLocalStorage tenant/platform execution context.
  */
 const protect = async (req, res, next) => {
   let token;
@@ -29,9 +33,20 @@ const protect = async (req, res, next) => {
       throw new Error('JWT_SECRET is missing');
     }
 
-    const decoded = jwt.verify(token, secret);
+    const decoded = jwt.verify(token, secret, { algorithms: ['HS256'] });
+
+    if (decoded.jti) {
+      const revoked = await RevokedToken.exists({ jti: decoded.jti });
+      if (revoked) {
+        return res.status(401).json({
+          success: false,
+          message: 'Session has been logged out or revoked. Please log in again.',
+        });
+      }
+    }
+
     const user = await User.findById(decoded.id)
-      .select('-password')
+      .select('-password -activationTokenHash -passwordResetTokenHash -passwordResetTokenExpiresAt')
       .populate('branchId', 'name city address phone tenantId')
       .populate('tenantId', 'name slug logoUrl faviconUrl branding config.timezone config.currency config.currencySymbol config.dateFormat config.timeFormat config.language documentBranding status');
 
@@ -52,17 +67,43 @@ const protect = async (req, res, next) => {
       });
     }
 
+    const isPlatform = isPlatformRole(user.role);
     const resolvedTenantId = user.tenantId?._id || user.tenantId || user.branchId?.tenantId || null;
+
     if (decoded.tenantId && resolvedTenantId && String(decoded.tenantId) !== String(resolvedTenantId)) {
+      logSecurityEvent({
+        action: 'TENANT_CONTEXT_MISMATCH',
+        actorUserId: user._id,
+        actorRole: user.role,
+        tenantId: resolvedTenantId,
+        outcome: 'DENIED',
+        reason: 'JWT tenantId claim mismatched user tenantId',
+        req,
+      });
       return res.status(401).json({
         success: false,
         message: 'Tenant context mismatch. Please log in again.',
       });
     }
-    if (decoded.tenantId && !resolvedTenantId && !isPlatformRole(user.role)) {
+    if (decoded.tenantId && !resolvedTenantId && !isPlatform) {
       return res.status(401).json({
         success: false,
         message: 'Tenant context mismatch. Please log in again.',
+      });
+    }
+    if (!isPlatform && !resolvedTenantId) {
+      logSecurityEvent({
+        action: 'MISSING_TENANT_CONTEXT',
+        actorUserId: user._id,
+        actorRole: user.role,
+        outcome: 'DENIED',
+        reason: 'Non-platform user lacks tenantId assignment',
+        req,
+      });
+      return res.status(403).json({
+        success: false,
+        code: 'MISSING_TENANT_CONTEXT',
+        message: 'Forbidden: Gym tenant ownership is not configured for this account.',
       });
     }
 
@@ -70,7 +111,7 @@ const protect = async (req, res, next) => {
       const reqUrl = String(req.originalUrl || '');
       const isBillingOrMe =
         user.role === 'ADMIN' &&
-        (reqUrl.startsWith('/api/billing') || reqUrl.startsWith('/api/auth/me'));
+        (reqUrl.startsWith('/api/billing') || reqUrl.startsWith('/api/auth/me') || reqUrl.startsWith('/api/auth/logout'));
       if (!isBillingOrMe) {
         return res.status(403).json({
           success: false,
@@ -95,9 +136,21 @@ const protect = async (req, res, next) => {
     }
 
     req.user = user;
-    req.tenantId = resolvedTenantId;
+    req.authJti = decoded.jti || null;
+    req.authExp = decoded.exp || null;
+    req.tenantId = isPlatform ? null : resolvedTenantId;
     req.tenant = user.tenantId && typeof user.tenantId === 'object' ? user.tenantId : null;
-    next();
+
+    return runWithTenantRequestContext(
+      {
+        tenantId: isPlatform ? null : resolvedTenantId,
+        userId: user._id,
+        role: user.role,
+        isPlatform,
+        scopeType: isPlatform ? 'PLATFORM_HTTP' : 'TENANT_HTTP',
+      },
+      next
+    );
   } catch (error) {
     return res.status(401).json({
       success: false,

@@ -13,6 +13,10 @@ process.env.PORT = process.env.QA_API_PORT || '5055';
 process.env.CLIENT_URL = 'http://127.0.0.1:4173,http://localhost:4173';
 process.env.FRONTEND_URL = 'http://127.0.0.1:4173';
 
+const Tenant = require(path.join(backendRoot, 'src/models/Tenant'));
+const SaasPlan = require(path.join(backendRoot, 'src/models/SaasPlan'));
+const SaasSubscription = require(path.join(backendRoot, 'src/models/SaasSubscription'));
+const saasSubscriptionService = require(path.join(backendRoot, 'src/services/saasSubscriptionService'));
 const Branch = require(path.join(backendRoot, 'src/models/Branch'));
 const User = require(path.join(backendRoot, 'src/models/User'));
 const ClientProfile = require(path.join(backendRoot, 'src/models/ClientProfile'));
@@ -27,7 +31,34 @@ const { initSocketServer } = require(path.join(backendRoot, 'src/services/socket
 const app = require(path.join(backendRoot, 'src/server'));
 
 async function seedTestData() {
+  await saasSubscriptionService.ensureDefaultPlans();
+  const proPlan = await SaasPlan.findOne({ code: 'ENTERPRISE' }).lean() || await SaasPlan.findOne({ code: 'PROFESSIONAL' }).lean() || await SaasPlan.findOne().lean();
+
+  const tenant = await Tenant.create({
+    name: 'Man & Machine QA Gym',
+    slug: 'qa-gym',
+    contactEmail: 'qa.admin@manandmachine.test',
+    contactPhone: '9876500010',
+    city: 'Kovilpatti',
+    status: 'ACTIVE',
+  });
+
+  if (proPlan) {
+    await SaasSubscription.create({
+      subscriptionNumber: `SUB-QA-${Date.now()}`,
+      tenantId: tenant._id,
+      planId: proPlan._id,
+      billingInterval: 'ANNUAL',
+      status: 'ACTIVE',
+      startDate: new Date(),
+      currentPeriodStart: new Date(),
+      currentPeriodEnd: new Date(Date.now() + 365 * 86400000),
+      nextBillingDate: new Date(Date.now() + 365 * 86400000),
+    });
+  }
+
   const branch = await Branch.create({
+    tenantId: tenant._id,
     name: 'Kovilpatti Main',
     city: 'Kovilpatti',
     code: 'KVP',
@@ -37,6 +68,7 @@ async function seedTestData() {
   });
 
   await Branch.create({
+    tenantId: tenant._id,
     name: 'Karur Branch',
     city: 'Karur',
     code: 'KRR',
@@ -46,6 +78,7 @@ async function seedTestData() {
   });
 
   await FinanceConfig.create({
+    tenantId: tenant._id,
     branchId: branch._id,
     gstEnabled: false,
     gstRate: 18,
@@ -55,6 +88,7 @@ async function seedTestData() {
   const password = 'QaPassword@123';
 
   const adminUser = await User.create({
+    tenantId: tenant._id,
     name: 'QA Super Admin',
     email: 'qa.admin@manandmachine.test',
     phone: '9876500010',
@@ -76,6 +110,7 @@ async function seedTestData() {
   });
 
   const trainerUser = await User.create({
+    tenantId: tenant._id,
     name: 'QA Coach Vikram',
     email: 'qa.trainer@manandmachine.test',
     phone: '9876500011',
@@ -86,6 +121,7 @@ async function seedTestData() {
   });
 
   const trainerProfile = await TrainerProfile.create({
+    tenantId: tenant._id,
     userId: trainerUser._id,
     branchId: branch._id,
     specialization: 'Strength & Conditioning',
@@ -95,6 +131,7 @@ async function seedTestData() {
   });
 
   const clientUser = await User.create({
+    tenantId: tenant._id,
     name: 'QA Client Arjun',
     email: 'qa.client@manandmachine.test',
     phone: '9876500012',
@@ -105,6 +142,7 @@ async function seedTestData() {
   });
 
   const clientProfile = await ClientProfile.create({
+    tenantId: tenant._id,
     userId: clientUser._id,
     name: 'QA Client Arjun',
     email: 'qa.client@manandmachine.test',
@@ -116,6 +154,7 @@ async function seedTestData() {
   });
 
   const plan = await MembershipPlan.create({
+    tenantId: tenant._id,
     name: 'QA Pro Monthly',
     code: 'QA-M1',
     description: 'Isolated QA Monthly Plan',
@@ -139,6 +178,7 @@ async function seedTestData() {
   });
 
   await Membership.create({
+    tenantId: tenant._id,
     userId: clientUser._id,
     clientProfileId: clientProfile._id,
     branchId: branch._id,
@@ -153,6 +193,7 @@ async function seedTestData() {
   });
 
   const employee = await Employee.create({
+    tenantId: tenant._id,
     employeeId: 'EMP001',
     fullName: 'QA Employee Suresh',
     phone: '9876500013',
@@ -165,6 +206,7 @@ async function seedTestData() {
   });
 
   await BiometricDevice.create({
+    tenantId: tenant._id,
     deviceId: 1,
     deviceName: 'Kovilpatti QA X2008',
     serialNumber: 'QA-X2008-001',
@@ -177,7 +219,7 @@ async function seedTestData() {
 
   await SupportTicket.create({
     ticketNumber: 'TKT-QA001',
-    tenantId: adminUser.tenantId || new mongoose.Types.ObjectId(),
+    tenantId: tenant._id,
     createdByUserId: adminUser._id,
     subject: 'QA Biometric Sync Inquiry',
     description: 'Need verification on X2008 ADMS push interval.',

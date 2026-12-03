@@ -1,4 +1,6 @@
 const mongoose = require('mongoose');
+const Tenant = require('../models/Tenant');
+const { getActiveTenantContext, runWithSystemTenantContext } = require('../utils/tenantContext');
 const BiometricDevice = require('../models/BiometricDevice');
 const BiometricEnrollment = require('../models/BiometricEnrollment');
 const BiometricUserMapping = require('../models/BiometricUserMapping');
@@ -528,6 +530,21 @@ const computeBackoffDelayMs = (attemptCount) =>
  */
 const processRetryableSyncJobs = async ({ limit = 10, remoteAdapter = null } = {}) => {
   if (!isRemoteUserSyncEnabled()) return { processed: 0, retried: 0, skipped: 0 };
+
+  if (!getActiveTenantContext()) {
+    const activeTenants = await Tenant.find({ status: 'ACTIVE' }).select('_id').lean();
+    const totals = { processed: 0, retried: 0, skipped: 0 };
+    for (const tenant of activeTenants) {
+      const res = await runWithSystemTenantContext(tenant._id, () =>
+        processRetryableSyncJobs({ limit, remoteAdapter })
+      );
+      totals.processed += res.processed;
+      totals.retried += res.retried;
+      totals.skipped += res.skipped;
+    }
+    return totals;
+  }
+
   const now = new Date();
   const candidates = await BiometricDeviceSyncJob.find({
     status: 'FAILED',

@@ -5,7 +5,7 @@ const platformAuditLogSchema = new mongoose.Schema(
     actorUserId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: true,
+      default: null,
       index: true,
     },
     actorRole: {
@@ -68,14 +68,7 @@ platformAuditLogSchema.index({ createdAt: -1 });
 platformAuditLogSchema.index({ tenantId: 1, createdAt: -1 });
 platformAuditLogSchema.index({ actorUserId: 1, createdAt: -1 });
 
-// Enforce append-only semantics from application layer
-platformAuditLogSchema.pre('updateOne', function () {
-  throw new Error('PlatformAuditLog records are immutable and append-only.');
-});
-platformAuditLogSchema.pre('findOneAndUpdate', function () {
-  throw new Error('PlatformAuditLog records are immutable and append-only.');
-});
-platformAuditLogSchema.pre('deleteOne', function () {
+platformAuditLogSchema.pre(['updateOne', 'updateMany', 'findOneAndUpdate', 'deleteOne', 'deleteMany', 'findOneAndDelete'], function () {
   throw new Error('PlatformAuditLog records are immutable and append-only.');
 });
 

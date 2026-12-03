@@ -43,6 +43,7 @@ const userSchema = new mongoose.Schema(
       ],
       minlength: [8, 'Password must be at least 8 characters'],
       default: undefined,
+      select: false,
     },
     role: {
       type: String,
@@ -138,6 +139,12 @@ userSchema.pre('save', async function () {
   if (!this.isModified('password') || !this.password) {
     return;
   }
+  if (
+    this.$locals?.skipPasswordHash === true &&
+    /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/.test(this.password)
+  ) {
+    return;
+  }
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password, salt);
 });
@@ -150,7 +157,7 @@ userSchema.methods.matchPassword = async function (enteredPassword) {
 
 // Derive public invitation status without exposing token hashes
 userSchema.methods.getInvitationStatus = function () {
-  if (this.activationUsedAt || (this.status === 'ACTIVE' && this.password)) {
+  if (this.activationUsedAt || this.status === 'ACTIVE') {
     return 'ACTIVATED';
   }
   if (this.status === 'PENDING_ACTIVATION') {
@@ -161,6 +168,19 @@ userSchema.methods.getInvitationStatus = function () {
   }
   return this.status;
 };
+
+function sanitizeUserTransform(_doc, ret) {
+  if (ret && typeof ret === 'object') {
+    delete ret.password;
+    delete ret.activationTokenHash;
+    delete ret.passwordResetTokenHash;
+    delete ret.passwordResetTokenExpiresAt;
+  }
+  return ret;
+}
+
+userSchema.set('toJSON', { transform: sanitizeUserTransform });
+userSchema.set('toObject', { transform: sanitizeUserTransform });
 
 // Safe JSON representation: never include password or cryptographic token hashes
 userSchema.methods.toSafeObject = function () {

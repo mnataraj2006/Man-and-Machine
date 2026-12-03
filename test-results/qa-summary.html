@@ -17,23 +17,34 @@
 </head>
 <body>
   <h1>Man &amp; Machine — Automated QA Summary Report</h1>
-  <p>Status: <strong>PASSED</strong> • Duration: <strong>30.51s</strong></p>
+  <p>Status: <strong>FAILED</strong> • Duration: <strong>70.14s</strong></p>
   <div class="cards">
-    <div class="card"><div class="label">Total</div><div class="val">3</div></div>
-    <div class="card"><div class="label">Passed</div><div class="val" style="color:#34d399">3</div></div>
-    <div class="card"><div class="label">Failed</div><div class="val" style="color:#f87171">0</div></div>
+    <div class="card"><div class="label">Total</div><div class="val">5</div></div>
+    <div class="card"><div class="label">Passed</div><div class="val" style="color:#34d399">4</div></div>
+    <div class="card"><div class="label">Failed</div><div class="val" style="color:#f87171">1</div></div>
     <div class="card"><div class="label">Skipped</div><div class="val" style="color:#fbbf24">0</div></div>
-    <div class="card"><div class="label">Pass %</div><div class="val">100.0%</div></div>
+    <div class="card"><div class="label">Pass %</div><div class="val">80.0%</div></div>
   </div>
   <h2>Results by Module</h2>
   <table>
     <thead><tr><th>Module</th><th>Passed</th><th>Failed</th><th>Skipped</th></tr></thead>
-    <tbody><tr><td>Responsive & Performance</td><td>3</td><td>0</td><td>0</td></tr></tbody>
+    <tbody><tr><td>Authentication</td><td>4</td><td>1</td><td>0</td></tr></tbody>
   </table>
-  <h2>Failures &amp; Artifacts (0)</h2>
+  <h2>Failures &amp; Artifacts (1)</h2>
   <table>
     <thead><tr><th>Severity</th><th>Category</th><th>File</th><th>Test</th><th>Error Details</th><th>Attachments</th></tr></thead>
-    <tbody><tr><td colspan="6">No failures recorded.</td></tr></tbody>
+    <tbody><tr>
+            <td><strong>CRITICAL</strong></td>
+            <td>Authentication</td>
+            <td>qa-playwright\tests\auth\connectivity-regression.spec.ts</td>
+            <td>chromium › auth\connectivity-regression.spec.ts › Page Connectivity, Role Protection & 404 Regressions › Platform Owner Control Center workflow: dashboard cards, support reply/status, platform user toggle, 404</td>
+            <td><pre style="white-space:pre-wrap;max-width:480px">TimeoutError: page.waitForURL: Timeout 20000ms exceeded.
+=========================== logs ===========================
+waiting for navigation until "load"
+  navigated to "http://127.0.0.1:4173/platform/login"
+============================================================</pre></td>
+            <td>D:\temp-qa\pw-results\auth-connectivity-regressi-d8ad0-us-platform-user-toggle-404-chromium\test-failed-1.png<br/>D:\temp-qa\pw-results\auth-connectivity-regressi-d8ad0-us-platform-user-toggle-404-chromium\video.webm<br/>D:\temp-qa\pw-results\auth-connectivity-regressi-d8ad0-us-platform-user-toggle-404-chromium\error-context.md<br/>D:\temp-qa\pw-results\auth-connectivity-regressi-d8ad0-us-platform-user-toggle-404-chromium\trace.zip</td>
+          </tr></tbody>
   </table>
 </body>
 </html>

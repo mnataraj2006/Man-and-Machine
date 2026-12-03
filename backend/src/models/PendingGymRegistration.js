@@ -84,7 +84,16 @@ const pendingGymRegistrationSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['PENDING_PAYMENT', 'COMPLETED', 'FAILED', 'CANCELLED', 'EXPIRED'],
+      enum: [
+        'PENDING_PAYMENT',
+        'PAYMENT_VERIFIED',
+        'PROCESSING',
+        'COMPLETED',
+        'FAILED',
+        'RECOVERY_REQUIRED',
+        'CANCELLED',
+        'EXPIRED',
+      ],
       default: 'PENDING_PAYMENT',
       index: true,
     },

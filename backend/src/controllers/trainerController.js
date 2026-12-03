@@ -1690,7 +1690,7 @@ const changePassword = async (req, res, next) => {
       });
     }
 
-    const user = await User.findById(trainerId);
+    const user = await User.findById(trainerId).select('+password');
     if (!user) {
       return res.status(404).json({
         success: false,
@@ -1698,7 +1698,7 @@ const changePassword = async (req, res, next) => {
       });
     }
 
-    const isMatch = await bcrypt.compare(currentPassword, user.password);
+    const isMatch = await user.matchPassword(currentPassword);
     if (!isMatch) {
       return res.status(400).json({
         success: false,
@@ -1706,8 +1706,8 @@ const changePassword = async (req, res, next) => {
       });
     }
 
-    const salt = await bcrypt.genSalt(10);
-    user.password = await bcrypt.hash(newPassword, salt);
+    user.password = newPassword;
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
     await user.save();
 
     res.status(200).json({
