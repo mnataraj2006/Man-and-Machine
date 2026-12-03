@@ -147,11 +147,11 @@ test.describe('Page Connectivity, Role Protection & 404 Regressions', () => {
     await page.goto('/platform/nonexistent-platform-404', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('body')).toContainText(/404|route does not exist/i);
 
-    // Sign Out from Platform Control Center -> /platform/login
+    // Sign Out from Platform Control Center -> Public Landing Page (/)
     await page.goto('/platform/dashboard', { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: /Sign Out/i }).click();
-    await page.waitForURL(/\/platform\/login/);
-    await expect(page.locator('body')).toContainText(/Control Center Login/i);
+    await page.waitForURL((url) => url.pathname === '/');
+    await expect(page.locator('body')).toContainText(/Start Your Gym/i);
 
     expect(telemetry.pageErrors).toEqual([]);
     expect(telemetry.serverErrors).toEqual([]);

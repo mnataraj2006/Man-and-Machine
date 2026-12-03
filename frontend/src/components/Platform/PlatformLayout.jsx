@@ -35,8 +35,8 @@ export default function PlatformLayout({ activeSection, onSelectSection, onNavig
 
   const handleLogout = async () => {
     await authService.logout();
-    if (onNavigate) onNavigate('/platform/login');
-    else window.location.href = '/platform/login';
+    if (onNavigate) onNavigate('/');
+    else window.location.href = '/';
   };
 
   return (
