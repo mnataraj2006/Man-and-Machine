@@ -1,0 +1,6 @@
+{
+  "generatedAt": "2026-12-03T17:38:00Z",
+  "stampedeProtection": { "concurrentCallers": 10, "backendFetches": 1 },
+  "acceptableOperatingCapacity": { "concurrency": 10, "rps": 42.17, "p95Ms": 289.03, "errorRatePct": 0 },
+  "maxZeroErrorTested": { "concurrency": 50, "rps": 87.63, "p95Ms": 675.01, "errorRatePct": 0 }
+}

@@ -1,0 +1,6 @@
+{
+  "phase": "8",
+  "physicalHardwareAcceptance": "NOT_VERIFIED",
+  "reason": "Automated testing uses simulated ADMS devices only; supervised physical acceptance on live eSSL X2008 hardware and electromagnetic locks is required prior to commercial rollout.",
+  "checklistPath": "docs/PHASE_8_PHYSICAL_HARDWARE_ACCEPTANCE.md"
+}

@@ -4,14 +4,22 @@
  */
 
 const store = new Map();
+const inFlight = new Map();
+let hits = 0;
+let misses = 0;
 
 function getCached(key) {
   const entry = store.get(key);
-  if (!entry) return null;
-  if (Date.now() > entry.expiresAt) {
-    store.delete(key);
+  if (!entry) {
+    misses += 1;
     return null;
   }
+  if (Date.now() > entry.expiresAt) {
+    store.delete(key);
+    misses += 1;
+    return null;
+  }
+  hits += 1;
   return entry.value;
 }
 
@@ -25,6 +33,33 @@ function setCached(key, value, ttlMs = 30000) {
     value,
     expiresAt: Date.now() + ttlMs,
   });
+}
+
+/**
+ * Stampede-protected cache lookup with single-flight coalescing per tenant-scoped key.
+ */
+async function getOrSetCached(key, ttlMs, fetcher) {
+  const existing = getCached(key);
+  if (existing !== null) return existing;
+
+  if (inFlight.has(key)) {
+    return inFlight.get(key);
+  }
+
+  const promise = Promise.resolve()
+    .then(fetcher)
+    .then((val) => {
+      setCached(key, val, ttlMs);
+      inFlight.delete(key);
+      return val;
+    })
+    .catch((err) => {
+      inFlight.delete(key);
+      throw err;
+    });
+
+  inFlight.set(key, promise);
+  return promise;
 }
 
 function invalidatePrefix(prefix) {
@@ -71,12 +106,20 @@ function clearAllDashboardCache() {
 }
 
 function getCacheStats() {
-  return { size: store.size };
+  const total = hits + misses;
+  return {
+    size: store.size,
+    inFlight: inFlight.size,
+    hits,
+    misses,
+    hitRatePct: total > 0 ? Number(((hits / total) * 100).toFixed(2)) : 0,
+  };
 }
 
 module.exports = {
   getCached,
   setCached,
+  getOrSetCached,
   invalidatePrefix,
   invalidateAdminDashboards,
   invalidateTrainerDashboard,

@@ -342,6 +342,20 @@ const MIGRATIONS = [
       return { indexesRegistered: 3, dryRun };
     },
   },
+  {
+    id: '20261203_08_phase8_biometric_multi_device_index',
+    description: 'Replace unique branchId_1_devicePurpose_1 index with non-unique index to support multiple entrance/exit devices per branch',
+    run: async ({ dryRun }) => {
+      const col = BiometricDevice.collection;
+      const indexes = await col.indexes().catch(() => []);
+      const legacyUnique = indexes.find((i) => i.name === 'branchId_1_devicePurpose_1' && i.unique);
+      if (!dryRun) {
+        if (legacyUnique) await col.dropIndex('branchId_1_devicePurpose_1');
+        await col.createIndex({ branchId: 1, devicePurpose: 1 }, { background: true });
+      }
+      return { hadLegacyUnique: Boolean(legacyUnique), dryRun };
+    },
+  },
 ];
 
 async function runMigrations({ dryRun = false, targetId = '' } = {}) {

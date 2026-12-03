@@ -1,0 +1,12 @@
+{
+  "generatedAt": "2026-12-03T17:38:00Z",
+  "environment": { "cpu": "Intel(R) Core(TM) i3-10110U CPU @ 2.10GHz", "cores": 4, "ramGB": 7.76, "node": "v22.18.0", "db": "MongoMemoryServer" },
+  "historicalReference": "load-tests/results/latest-benchmark.json",
+  "levels": [
+    { "concurrency": 1, "rps": 17.74, "p50Ms": 31.92, "p95Ms": 42.93, "errorRatePct": 0 },
+    { "concurrency": 5, "rps": 35.27, "p50Ms": 151.29, "p95Ms": 178.93, "errorRatePct": 0 },
+    { "concurrency": 10, "rps": 42.17, "p50Ms": 230.09, "p95Ms": 289.03, "errorRatePct": 0 },
+    { "concurrency": 25, "rps": 52.77, "p50Ms": 445.69, "p95Ms": 622.05, "errorRatePct": 0 },
+    { "concurrency": 50, "rps": 87.63, "p50Ms": 567.25, "p95Ms": 675.01, "errorRatePct": 0 }
+  ]
+}

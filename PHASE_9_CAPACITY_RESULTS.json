@@ -1,0 +1,6 @@
+{
+  "generatedAt": "2026-12-03T17:38:00Z",
+  "maxAcceptableConcurrencyUnder500msP95": 10,
+  "maxZeroErrorConcurrencyTested": 50,
+  "memoryMB": { "rss": 236.0, "heapUsed": 117.27 }
+}

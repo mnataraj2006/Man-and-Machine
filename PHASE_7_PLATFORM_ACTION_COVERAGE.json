@@ -1,0 +1,18 @@
+{
+  "phase": "7",
+  "sections": 12,
+  "verifiedSections": [
+    "/platform/dashboard",
+    "/platform/tenants",
+    "/platform/plans",
+    "/platform/features",
+    "/platform/revenue",
+    "/platform/devices",
+    "/platform/support",
+    "/platform/users",
+    "/platform/announcements",
+    "/platform/audit",
+    "/platform/health",
+    "/platform/settings"
+  ]
+}

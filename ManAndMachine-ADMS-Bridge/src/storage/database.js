@@ -59,7 +59,24 @@ function openDatabase(dbPath) {
       model TEXT,
       updated_at INTEGER NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      version TEXT PRIMARY KEY,
+      applied_at INTEGER NOT NULL
+    );
   `);
+
+  const applied = db.prepare('SELECT 1 FROM schema_migrations WHERE version = ?').get('v1_registry_tenant_id');
+  if (!applied) {
+    const cols = db.prepare('PRAGMA table_info(registry_cache)').all();
+    if (!cols.some((c) => c.name === 'tenant_id')) {
+      db.exec('ALTER TABLE registry_cache ADD COLUMN tenant_id TEXT;');
+    }
+    db.prepare('INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (?, ?)').run(
+      'v1_registry_tenant_id',
+      Date.now()
+    );
+  }
 
   return db;
 }

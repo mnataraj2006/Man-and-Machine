@@ -45,7 +45,6 @@ const biometricDeviceSchema = new mongoose.Schema(
       required: [true, 'Serial number is required'],
       trim: true,
       uppercase: true,
-      index: true,
     },
     macAddress: {
       type: String,
@@ -261,10 +260,7 @@ const biometricDeviceSchema = new mongoose.Schema(
 biometricDeviceSchema.index({ serialNumber: 1 }, { unique: true });
 biometricDeviceSchema.index({ tenantId: 1, serialNumber: 1 }, { unique: true });
 biometricDeviceSchema.index({ branchId: 1, deviceId: 1 }, { unique: true });
-biometricDeviceSchema.index(
-  { branchId: 1, devicePurpose: 1 },
-  { unique: true, partialFilterExpression: { isActive: true } }
-);
+biometricDeviceSchema.index({ branchId: 1, devicePurpose: 1 });
 
 const BiometricDevice = mongoose.model('BiometricDevice', biometricDeviceSchema);
 

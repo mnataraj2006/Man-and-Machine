@@ -1,0 +1,4 @@
+{
+  "generatedAt": "2026-12-03T17:38:00Z",
+  "comparisonNote": "Historical uncached mixed RPS ~35-36 vs Phase 9 paginated authenticated client listing 42.17 RPS @ 10 concurrent (0% errors, p95 289.03ms) with full Phase 1-4 security & ALS isolation active."
+}
