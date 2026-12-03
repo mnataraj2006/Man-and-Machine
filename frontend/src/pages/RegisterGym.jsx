@@ -48,7 +48,25 @@ const FEATURE_LABELS = {
 const createIdempotencyKey = () =>
   `reg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 
-export default function RegisterGym({ onNavigate }) {
+const STEP_PATHS = {
+  1: '/register/plan',
+  2: '/register/business',
+  3: '/register/owner',
+  4: '/register/review',
+  5: '/register/success',
+};
+
+const stepFromPath = (path) => {
+  if (!path) return null;
+  if (path === '/register/plan') return 1;
+  if (path === '/register/business') return 2;
+  if (path === '/register/owner') return 3;
+  if (path === '/register/review' || path === '/register/payment') return 4;
+  if (path === '/register/success') return 5;
+  return null;
+};
+
+export default function RegisterGym({ currentPath, onNavigate }) {
   const params = new URLSearchParams(window.location.search);
   const initialPlanId = params.get('planId') || '';
   const initialInterval = (params.get('interval') || 'MONTHLY').toUpperCase();
@@ -63,7 +81,10 @@ export default function RegisterGym({ onNavigate }) {
   };
   const draft = loadDraft();
 
-  const [step, setStep] = useState(draft?.step && draft.step <= 4 ? draft.step : initialPlanId ? 2 : 1);
+  const pathStep = stepFromPath(currentPath || window.location.pathname);
+  const [step, setStep] = useState(
+    pathStep && pathStep <= 4 ? pathStep : draft?.step && draft.step <= 4 ? draft.step : initialPlanId ? 2 : 1
+  );
   const [plans, setPlans] = useState([]);
   const [loadingPlans, setLoadingPlans] = useState(true);
   const [selectedPlanId, setSelectedPlanId] = useState(initialPlanId || draft?.selectedPlanId || '');
@@ -132,6 +153,21 @@ export default function RegisterGym({ onNavigate }) {
       window.dispatchEvent(new PopStateEvent('popstate'));
     }
   };
+
+  const goToStep = (nextStep) => {
+    setStep(nextStep);
+    const targetPath = STEP_PATHS[nextStep];
+    if (targetPath && (currentPath || window.location.pathname) !== targetPath) {
+      go(targetPath);
+    }
+  };
+
+  useEffect(() => {
+    const s = stepFromPath(currentPath);
+    if (s && s <= 4 && s !== step) {
+      setStep(s);
+    }
+  }, [currentPath]);
 
   useEffect(() => {
     try {
@@ -230,7 +266,7 @@ export default function RegisterGym({ onNavigate }) {
         setServerError('Please select a subscription plan.');
         return;
       }
-      setStep(2);
+      goToStep(2);
     } else if (step === 2) {
       const e = validateStep2();
       if (Object.keys(e).length > 0) {
@@ -247,14 +283,14 @@ export default function RegisterGym({ onNavigate }) {
         email: o.email || gym.email,
         phone: o.phone || gym.phone,
       }));
-      setStep(3);
+      goToStep(3);
     } else if (step === 3) {
       const e = validateStep3();
       if (Object.keys(e).length > 0) {
         setErrors(e);
         return;
       }
-      setStep(4);
+      goToStep(4);
     }
   };
 
@@ -262,7 +298,7 @@ export default function RegisterGym({ onNavigate }) {
     sessionStorage.removeItem(DRAFT_KEY);
     setActivationResult(res);
     setPendingOrder(null);
-    setStep(5);
+    goToStep(5);
   };
 
   const handleInitiatePayment = async () => {

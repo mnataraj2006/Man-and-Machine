@@ -3,6 +3,7 @@ import { Download, RefreshCw, Send } from 'lucide-react';
 import PlatformLayout from '../../components/Platform/PlatformLayout';
 import platformService from '../../services/platformService';
 import PlatformBillingAdmin from '../Admin/PlatformBillingAdmin';
+import NotFound from '../../components/UI/NotFound';
 
 const VALID_SECTIONS = new Set([
   'dashboard',
@@ -20,11 +21,12 @@ const VALID_SECTIONS = new Set([
 ]);
 
 const resolveSectionFromPath = (path) => {
-  if (!path) return 'dashboard';
+  if (!path || path === '/platform' || path === '/platform/') return 'dashboard';
   const sub = path.replace(/^\/platform\/?/, '').split('/')[0];
+  if (!sub) return 'dashboard';
   if (sub === 'billing' || sub === 'subscriptions') return 'plans';
   if (sub === 'system-health') return 'health';
-  return VALID_SECTIONS.has(sub) ? sub : 'dashboard';
+  return VALID_SECTIONS.has(sub) ? sub : 'not_found';
 };
 
 const resolveTenantIdFromPath = (path) => {
@@ -128,7 +130,7 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
   }, [section, tenantSearch, showNotice]);
 
   useEffect(() => {
-    if (section !== 'plans') {
+    if (section !== 'plans' && section !== 'not_found') {
       loadSection();
     }
   }, [section, loadSection]);
@@ -183,6 +185,10 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
           >
             {toast.msg}
           </div>
+        )}
+
+        {section === 'not_found' && (
+          <NotFound compact path={currentPath || window.location.pathname} onNavigate={onNavigate} />
         )}
 
         {section === 'dashboard' && dashboard && (
@@ -298,13 +304,14 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
                           type="button"
                           onClick={async () => {
                             try {
+                              if (onNavigate) onNavigate(`/platform/tenants/${t._id}`);
                               const detail = await platformService.getTenantDetails(t._id);
                               setSelectedTenantDetail(detail);
                             } catch (err) {
                               showNotice('error', err.message || 'Failed to load tenant details');
                             }
                           }}
-                          className="rounded-lg border border-[#343434] px-2.5 py-1 text-[11px]"
+                          className="rounded-lg border border-[#343434] px-2.5 py-1 text-[11px] cursor-pointer"
                         >
                           Details
                         </button>
@@ -340,8 +347,11 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
                   </h3>
                   <button
                     type="button"
-                    onClick={() => setSelectedTenantDetail(null)}
-                    className="text-[#9A9A9A] hover:text-white"
+                    onClick={() => {
+                      setSelectedTenantDetail(null);
+                      if (onNavigate) onNavigate('/platform/tenants');
+                    }}
+                    className="text-[#9A9A9A] hover:text-white cursor-pointer"
                   >
                     Close
                   </button>

@@ -3,6 +3,7 @@ import React, { useState, useEffect, Suspense, lazy, startTransition } from 'rea
 const LandingPage = lazy(() => import('./pages/LandingPage.jsx'));
 const LegalPage = lazy(() => import('./pages/LegalPage.jsx'));
 const FeatureUpgradeGate = lazy(() => import('./components/Admin/FeatureUpgradeGate.jsx'));
+const NotFound = lazy(() => import('./components/UI/NotFound.jsx'));
 const Login = lazy(() => import('./pages/Login.jsx'));
 const Signup = lazy(() => import('./pages/Signup.jsx'));
 const RegisterGym = lazy(() => import('./pages/RegisterGym.jsx'));
@@ -107,8 +108,10 @@ export default function App() {
   const splitPathAndSearch = (rawPath) => {
     const str = String(rawPath || '/');
     const qIdx = str.indexOf('?');
-    if (qIdx === -1) return { pathname: str || '/', search: '' };
-    return { pathname: str.slice(0, qIdx) || '/', search: str.slice(qIdx) };
+    const rawPathname = qIdx === -1 ? str : str.slice(0, qIdx);
+    const search = qIdx === -1 ? '' : str.slice(qIdx);
+    const pathname = rawPathname.length > 1 ? rawPathname.replace(/\/+$/, '') || '/' : rawPathname || '/';
+    return { pathname, search };
   };
 
   // Route Guard: verify authentication and role permissions
@@ -151,16 +154,25 @@ export default function App() {
         return path;
       }
 
-      if (path.startsWith('/admin')) {
-        if (role !== 'ADMIN' && !authService.isPlatformRole(role)) {
+      if (path.startsWith('/client')) {
+        if (role !== 'CLIENT') {
           return authService.getDashboardRoute(role);
         }
+        return path;
+      }
+
+      if (path.startsWith('/admin')) {
+        if (role !== 'ADMIN') {
+          return authService.getDashboardRoute(role);
+        }
+        return path;
       }
 
       if (path.startsWith('/trainer')) {
         if (role !== 'TRAINER' && role !== 'ADMIN') {
           return authService.getDashboardRoute(role);
         }
+        return path;
       }
 
       if (path === '/account') {
@@ -179,26 +191,6 @@ export default function App() {
       return path === '' ? '/' : path;
     }
 
-    const isKnownPublicAuthRoute =
-      path === '/' ||
-      path === '/pricing' ||
-      path === '/terms' ||
-      path === '/privacy' ||
-      path === '/login' ||
-      path === '/platform/login' ||
-      path.startsWith('/login/') ||
-      path === '/register-gym' ||
-      path === '/signup' ||
-      path === '/register' ||
-      path.startsWith('/signup/') ||
-      path.startsWith('/register/') ||
-      path === '/forgot-password' ||
-      path.startsWith('/activate-account/') ||
-      path.startsWith('/reset-password/');
-
-    if (!isKnownPublicAuthRoute && !path.startsWith('/client') && !path.startsWith('/admin') && !path.startsWith('/trainer') && !path.startsWith('/platform') && path !== '/account') {
-      return isAuthed ? authService.getDashboardRoute(role) : '/';
-    }
     return path;
   };
 
@@ -282,7 +274,7 @@ export default function App() {
         />
       );
     } else {
-      clientContent = <DashboardHome onNavigate={navigate} />;
+      clientContent = <NotFound compact path={currentPath} onNavigate={navigate} />;
     }
 
     return (
@@ -422,7 +414,7 @@ export default function App() {
     } else if (currentPath === '/admin/settings/whatsapp/logs' || currentPath === '/admin/whatsapp/logs') {
       adminContent = gateIfMissing('WHATSAPP_NOTIFICATIONS', 'WhatsApp Business', <WhatsAppSettings initialTab="logs" />);
     } else {
-      adminContent = <AdminDashboardHome onNavigate={navigate} />;
+      adminContent = <NotFound compact path={currentPath} onNavigate={navigate} />;
     }
 
     return (
@@ -484,7 +476,7 @@ export default function App() {
         />
       );
     } else {
-      trainerContent = <TrainerDashboardHome onNavigate={navigate} />;
+      trainerContent = <NotFound compact path={currentPath} onNavigate={navigate} />;
     }
 
     return (
@@ -536,7 +528,7 @@ export default function App() {
   if (isGymRegSubpath) {
     return (
       <Suspense fallback={<RouteFallback />}>
-        <RegisterGym onNavigate={navigate} />
+        <RegisterGym currentPath={currentPath} onNavigate={navigate} />
       </Suspense>
     );
   }
@@ -591,10 +583,10 @@ export default function App() {
     );
   }
 
-  // Dedicated Login page & safe fallback
+  // Unknown top-level route: render 404 Not Found
   return (
     <Suspense fallback={<RouteFallback />}>
-      <Login onNavigate={navigate} />
+      <NotFound path={currentPath} onNavigate={navigate} />
     </Suspense>
   );
 }

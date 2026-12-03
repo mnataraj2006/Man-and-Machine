@@ -57,9 +57,11 @@ const WhatsAppMessage = require('../models/WhatsAppMessage');
 const WebsiteContent = require('../models/WebsiteContent');
 const WebsiteMedia = require('../models/WebsiteMedia');
 
+const { PLATFORM_ROLES } = require('../utils/platformPermissions');
+
 const TENANT_OWNED_MODELS = [
   { name: 'Branch', model: Branch },
-  { name: 'User', model: User, extraFilter: { role: { $ne: 'PLATFORM_ADMIN' } } },
+  { name: 'User', model: User, extraFilter: { role: { $nin: PLATFORM_ROLES } } },
   { name: 'ClientProfile', model: ClientProfile },
   { name: 'TrainerProfile', model: TrainerProfile },
   { name: 'Employee', model: Employee },
