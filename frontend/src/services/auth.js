@@ -295,9 +295,6 @@ export const authService = {
    * Remove auth session and log out.
    */
   logout: async () => {
-    try {
-      await fetch(`${BASE_URL}/auth/logout`, { method: 'POST' }).catch(() => {});
-    } catch {}
     clearRequestCache();
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
@@ -305,6 +302,9 @@ export const authService = {
       sessionStorage.removeItem('mm_selected_branch_id');
     } catch {}
     window.dispatchEvent(new CustomEvent('mm-auth-changed', { detail: { user: null } }));
+    try {
+      await fetch(`${BASE_URL}/auth/logout`, { method: 'POST' }).catch(() => {});
+    } catch {}
   },
 };
 

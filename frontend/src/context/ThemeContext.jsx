@@ -9,6 +9,7 @@ const USER_KEY = 'mm_auth_user';
 const normalizeTheme = (val) => (ALLOWED_THEMES.includes(val) ? val : 'dark');
 
 const isDashboardPath = (path = '') => /^\/(admin|trainer|client|account)(\/|$)/.test(path);
+const isPlatformPath = (path = '') => /^\/platform(\/|$)/.test(path);
 
 const getSystemTheme = () => {
   if (typeof window === 'undefined' || !window.matchMedia) return 'dark';
@@ -108,14 +109,14 @@ export function ThemeProvider({ children }) {
     return () => mediaQuery.removeListener(handleChange);
   }, []);
 
-  // Keep DOM attribute synchronized: public pages stay dark, dashboards apply resolvedTheme
+  // Keep DOM attribute synchronized: public/auth pages stay light, platform stays dark, dashboards apply resolvedTheme
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const root = document.documentElement;
-    const effective = isDashboardRoute ? resolvedTheme : 'dark';
+    const effective = isDashboardRoute ? resolvedTheme : isPlatformPath(routePath) ? 'dark' : 'light';
     root.dataset.theme = effective;
     root.classList.toggle('dark', effective === 'dark');
-  }, [isDashboardRoute, resolvedTheme]);
+  }, [isDashboardRoute, routePath, resolvedTheme]);
 
   // Sync from localStorage auth user and remote MongoDB /api/settings
   const syncFromAuth = useCallback(async () => {

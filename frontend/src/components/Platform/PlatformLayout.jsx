@@ -33,8 +33,8 @@ const NAV_ITEMS = [
 export default function PlatformLayout({ activeSection, onSelectSection, onNavigate, children }) {
   const user = authService.getUser();
 
-  const handleLogout = () => {
-    authService.logout();
+  const handleLogout = async () => {
+    await authService.logout();
     if (onNavigate) onNavigate('/platform/login');
     else window.location.href = '/platform/login';
   };

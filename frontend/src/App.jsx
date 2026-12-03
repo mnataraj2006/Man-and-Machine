@@ -495,21 +495,21 @@ export default function App() {
     );
   }
 
+  const renderPublicLight = (node) => (
+    <div className="mm-dashboard-theme min-h-screen">
+      <Suspense fallback={<RouteFallback />}>{node}</Suspense>
+    </div>
+  );
+
   // Public Landing Page (/ and /pricing)
   if (currentPath === '/' || currentPath === '/pricing') {
-    return (
-      <Suspense fallback={<RouteFallback />}>
-        <LandingPage onNavigate={navigate} />
-      </Suspense>
-    );
+    return renderPublicLight(<LandingPage onNavigate={navigate} />);
   }
 
   // Legal Pages (/terms and /privacy)
   if (currentPath === '/terms' || currentPath === '/privacy') {
-    return (
-      <Suspense fallback={<RouteFallback />}>
-        <LegalPage type={currentPath === '/privacy' ? 'privacy' : 'terms'} onNavigate={navigate} />
-      </Suspense>
+    return renderPublicLight(
+      <LegalPage type={currentPath === '/privacy' ? 'privacy' : 'terms'} onNavigate={navigate} />
     );
   }
 
@@ -526,20 +526,12 @@ export default function App() {
   ].includes(currentPath);
 
   if (isGymRegSubpath) {
-    return (
-      <Suspense fallback={<RouteFallback />}>
-        <RegisterGym currentPath={currentPath} onNavigate={navigate} />
-      </Suspense>
-    );
+    return renderPublicLight(<RegisterGym currentPath={currentPath} onNavigate={navigate} />);
   }
 
   // Dedicated Tenant Login (/login/:tenantSlug)
   if (currentPath === '/login' || currentPath.startsWith('/login/')) {
-    return (
-      <Suspense fallback={<RouteFallback />}>
-        <Login onNavigate={navigate} />
-      </Suspense>
-    );
+    return renderPublicLight(<Login onNavigate={navigate} />);
   }
 
   // Dedicated Member Signup routes (/signup, /signup/:tenantSlug, /register/:tenantSlug)
@@ -548,45 +540,25 @@ export default function App() {
     currentPath.startsWith('/signup/') ||
     currentPath.startsWith('/register/')
   ) {
-    return (
-      <Suspense fallback={<RouteFallback />}>
-        <Signup onNavigate={navigate} />
-      </Suspense>
-    );
+    return renderPublicLight(<Signup onNavigate={navigate} />);
   }
 
   // Dedicated Account Activation route (/activate-account/:token)
   if (currentPath.startsWith('/activate-account/')) {
     const token = currentPath.replace('/activate-account/', '').split('?')[0];
-    return (
-      <Suspense fallback={<RouteFallback />}>
-        <ActivateAccount token={token} onNavigate={navigate} />
-      </Suspense>
-    );
+    return renderPublicLight(<ActivateAccount token={token} onNavigate={navigate} />);
   }
 
   // Forgot & Reset Password routes
   if (currentPath === '/forgot-password') {
-    return (
-      <Suspense fallback={<RouteFallback />}>
-        <ForgotPassword onNavigate={navigate} />
-      </Suspense>
-    );
+    return renderPublicLight(<ForgotPassword onNavigate={navigate} />);
   }
 
   if (currentPath.startsWith('/reset-password/')) {
     const token = currentPath.replace('/reset-password/', '').split('?')[0];
-    return (
-      <Suspense fallback={<RouteFallback />}>
-        <ResetPassword token={token} onNavigate={navigate} />
-      </Suspense>
-    );
+    return renderPublicLight(<ResetPassword token={token} onNavigate={navigate} />);
   }
 
   // Unknown top-level route: render 404 Not Found
-  return (
-    <Suspense fallback={<RouteFallback />}>
-      <NotFound path={currentPath} onNavigate={navigate} />
-    </Suspense>
-  );
+  return renderPublicLight(<NotFound path={currentPath} onNavigate={navigate} />);
 }

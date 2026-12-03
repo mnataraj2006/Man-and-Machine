@@ -205,6 +205,18 @@ html[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
   background-color: var(--bg-muted);
 }
 
+[data-theme="light"] .mm-dashboard-theme .from-\[\#090909\] {
+  --tw-gradient-from: var(--bg-primary) var(--tw-gradient-from-position);
+}
+
+[data-theme="light"] .mm-dashboard-theme .via-\[\#090909\]\/85 {
+  --tw-gradient-stops: var(--tw-gradient-from), rgba(248, 250, 252, 0.85) var(--tw-gradient-via-position), var(--tw-gradient-to);
+}
+
+[data-theme="light"] .mm-dashboard-theme .to-\[\#090909\]\/90 {
+  --tw-gradient-to: rgba(248, 250, 252, 0.9) var(--tw-gradient-to-position);
+}
+
 [data-theme="light"] .mm-dashboard-theme .from-\[\#181818\] {
   --tw-gradient-from: var(--bg-card) var(--tw-gradient-from-position);
 }
@@ -271,7 +283,8 @@ html[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
   color: var(--text-primary);
 }
 
-[data-theme="light"] .mm-dashboard-theme .hover\:text-\[\#F5F5F5\]:hover {
+[data-theme="light"] .mm-dashboard-theme .hover\:text-\[\#F5F5F5\]:hover,
+[data-theme="light"] .mm-dashboard-theme .hover\:text-white:hover:not(.bg-\[\#EB3E2E\]):not(.bg-\[\#F03B2E\]) {
   color: var(--text-primary);
 }
 
