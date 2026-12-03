@@ -56,6 +56,24 @@ class PlatformService {
     return this.request('/features');
   }
 
+  getFeatureDetail(key) {
+    return this.request(`/features/${encodeURIComponent(key)}`);
+  }
+
+  updateFeature(key, payload) {
+    return this.request(`/features/${encodeURIComponent(key)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  updateFeatureStatus(key, payload) {
+    return this.request(`/features/${encodeURIComponent(key)}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  }
+
   listTenants(params = {}) {
     const qs = new URLSearchParams(params).toString();
     return this.request(`/tenants${qs ? `?${qs}` : ''}`);
@@ -65,6 +83,20 @@ class PlatformService {
     return this.request(`/tenants/${tenantId}`);
   }
 
+  createTenant(payload) {
+    return this.request('/tenants', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  updateTenant(tenantId, payload) {
+    return this.request(`/tenants/${tenantId}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  }
+
   updateTenantStatus(tenantId, payload) {
     return this.request(`/tenants/${tenantId}/status`, {
       method: 'PATCH',
@@ -72,8 +104,10 @@ class PlatformService {
     });
   }
 
-  getRevenueReport() {
-    return this.request('/billing/revenue-report');
+  getRevenueReport(params = {}) {
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+    const qs = new URLSearchParams(clean).toString();
+    return this.request(`/billing/revenue-report${qs ? `?${qs}` : ''}`);
   }
 
   listPayments(params = {}) {
@@ -90,8 +124,12 @@ class PlatformService {
     return `${API_BASE_URL}/platform/billing/export-csv`;
   }
 
-  async exportRevenueCsv(filename = 'saas-revenue-report.csv') {
-    const response = await fetch(`${API_BASE_URL}/platform/billing/export-csv`, {
+  async exportRevenueCsv(params = {}, filename = 'saas-revenue-report.csv') {
+    const safeParams = typeof params === 'string' ? {} : params;
+    const safeFilename = typeof params === 'string' ? params : filename;
+    const clean = Object.fromEntries(Object.entries(safeParams).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+    const qs = new URLSearchParams(clean).toString();
+    const response = await fetch(`${API_BASE_URL}/platform/billing/export-csv${qs ? `?${qs}` : ''}`, {
       headers: { Authorization: this.getAuthHeaders().Authorization },
     });
     if (!response.ok) {
@@ -106,7 +144,7 @@ class PlatformService {
     const url = window.URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', filename);
+    link.setAttribute('download', safeFilename);
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -114,8 +152,28 @@ class PlatformService {
   }
 
   listDeviceFleet(params = {}) {
-    const qs = new URLSearchParams(params).toString();
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+    const qs = new URLSearchParams(clean).toString();
     return this.request(`/devices${qs ? `?${qs}` : ''}`);
+  }
+
+  getDeviceDetail(id) {
+    return this.request(`/devices/${id}`);
+  }
+
+  queueDeviceCommand(id, commandType) {
+    return this.request(`/devices/${id}/commands`, {
+      method: 'POST',
+      body: JSON.stringify({ commandType }),
+    });
+  }
+
+  retryDeviceCommand(commandId) {
+    return this.request(`/commands/${commandId}/retry`, { method: 'POST' });
+  }
+
+  enableDevice(id, reason) {
+    return this.request(`/devices/${id}/enable`, { method: 'POST', body: JSON.stringify({ reason }) });
   }
 
   disableDevice(id, reason) {
@@ -155,12 +213,42 @@ class PlatformService {
     return this.request('/onboarding');
   }
 
-  listAnnouncements() {
-    return this.request('/announcements');
+  listAnnouncements(params = {}) {
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+    const qs = new URLSearchParams(clean).toString();
+    return this.request(`/announcements${qs ? `?${qs}` : ''}`);
   }
 
   sendAnnouncement(payload) {
     return this.request('/announcements', { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  updateAnnouncement(id, payload) {
+    return this.request(`/announcements/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+  }
+
+  publishAnnouncement(id) {
+    return this.request(`/announcements/${id}/publish`, { method: 'POST' });
+  }
+
+  cancelAnnouncement(id) {
+    return this.request(`/announcements/${id}/cancel`, { method: 'POST' });
+  }
+
+  duplicateAnnouncement(id) {
+    return this.request(`/announcements/${id}/duplicate`, { method: 'POST' });
+  }
+
+  archiveAnnouncement(id) {
+    return this.request(`/announcements/${id}/archive`, { method: 'POST' });
+  }
+
+  restoreAnnouncement(id) {
+    return this.request(`/announcements/${id}/restore`, { method: 'POST' });
+  }
+
+  deleteAnnouncement(id) {
+    return this.request(`/announcements/${id}`, { method: 'DELETE' });
   }
 
   listAuditLogs(params = {}) {
@@ -178,6 +266,22 @@ class PlatformService {
 
   updateSettings(payload) {
     return this.request('/settings', { method: 'PUT', body: JSON.stringify(payload) });
+  }
+
+  testIntegration(provider) {
+    return this.request('/settings/test-integration', {
+      method: 'POST',
+      body: JSON.stringify({ provider }),
+    });
+  }
+
+  getSettingsHistory(params = {}) {
+    const qs = new URLSearchParams(params).toString();
+    return this.request(`/settings/history${qs ? `?${qs}` : ''}`);
+  }
+
+  runBackupNow() {
+    return this.request('/backups/run', { method: 'POST' });
   }
 }
 

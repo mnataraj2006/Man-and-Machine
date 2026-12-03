@@ -103,6 +103,7 @@ test.describe('Page Connectivity, Role Protection & 404 Regressions', () => {
     page,
     request,
   }) => {
+    test.setTimeout(90_000);
     const telemetry = attachTelemetry(page);
     await loginViaApiAndHydrate(page, request, 'PLATFORM_OWNER');
 
@@ -127,7 +128,148 @@ test.describe('Page Connectivity, Role Protection & 404 Regressions', () => {
     // Clickable KPI card -> Tenants
     await page.getByRole('button', { name: /Total Gyms \/ Active/i }).click();
     await page.waitForURL(/\/platform\/tenants/);
-    await expect(page.locator('body')).toContainText(/Registered Gym Tenants/i);
+    await expect(page.locator('body')).toContainText(/Manage and monitor all branches and tenant organizations/i);
+
+    // Add Tenant -> verify in list
+    await page.getByRole('button', { name: /Add Tenant/i }).click();
+    await page.getByPlaceholder('Tenant / Gym Name *').fill('QA Fitness Hub');
+    await page.getByPlaceholder('City / Location').fill('Madurai');
+    await page.getByRole('button', { name: /Create Tenant/i }).click();
+    await expect(page.locator('body')).toContainText('QA Fitness Hub');
+
+    // Search no-results + clear search
+    await page.getByPlaceholder(/Search by tenant name/i).fill('nonexistent-xyz-999');
+    await page.getByRole('button', { name: 'Search', exact: true }).click();
+    await expect(page.locator('body')).toContainText(/No tenants found/i);
+    await page.getByRole('button', { name: /Clear search/i }).last().click();
+    await expect(page.locator('body')).toContainText('QA Fitness Hub');
+
+    // Deactivate with confirmation + Activate back
+    const qaRow = page.locator('tr', { hasText: 'QA Fitness Hub' });
+    await qaRow.getByRole('button', { name: 'Deactivate' }).click();
+    await expect(page.locator('body')).toContainText(/Deactivate QA Fitness Hub tenant\?/i);
+    await page.getByPlaceholder(/Reason for status change/i).fill('Routine QA check');
+    await page.getByRole('button', { name: 'Confirm' }).click();
+    await expect(qaRow).toContainText('Inactive');
+
+    await qaRow.getByRole('button', { name: 'Activate' }).click();
+    await page.getByPlaceholder(/Reason for status change/i).fill('Re-enabling after QA');
+    await page.getByRole('button', { name: 'Confirm' }).click();
+    await expect(qaRow).toContainText('Active');
+
+    // View Tenant Details (/platform/tenants/:tenantId) -> Back to Tenants
+    await qaRow.getByRole('button', { name: 'View' }).click();
+    await page.waitForURL(/\/platform\/tenants\/[a-f0-9]{24}/i);
+    await expect(page.locator('body')).toContainText(/Connected Branches/i);
+    await page.getByRole('button', { name: /Back to Tenants/i }).click();
+    await page.waitForURL(/\/platform\/tenants$/);
+
+    // /platform/plans -> summary cards, search, create, view details, deactivate/activate, delete unused
+    await page.goto('/platform/plans', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('body')).toContainText(/Plans & Subscriptions/i);
+    await expect(page.locator('body')).toContainText(/Total Plans/i);
+    await expect(page.locator('body')).toContainText(/Active Plans/i);
+
+    await page.getByRole('button', { name: /Add Plan/i }).click();
+    await page.locator('form input').nth(0).fill('QA_GROWTH');
+    await page.locator('form input').nth(1).fill('QA Growth Tier');
+    await page.getByRole('button', { name: /Save Plan/i }).click();
+    await expect(page.locator('body')).toContainText('QA Growth Tier');
+
+    await page.getByPlaceholder(/Search by plan name/i).fill('nonexistent-plan-999');
+    await expect(page.locator('body')).toContainText(/No plans found/i);
+    await page.getByRole('button', { name: /Reset search/i }).last().click();
+    await expect(page.locator('body')).toContainText('QA Growth Tier');
+
+    const planRow = page.locator('tr', { hasText: 'QA Growth Tier' });
+    await planRow.getByRole('button', { name: 'Deactivate' }).click();
+    await expect(page.locator('body')).toContainText(/Existing subscriptions will not be deleted/i);
+    await page.getByRole('button', { name: 'Confirm' }).click();
+    await expect(planRow).toContainText('Inactive');
+
+    await planRow.getByRole('button', { name: 'Delete QA Growth Tier' }).click();
+    await page.getByRole('button', { name: 'Delete Plan' }).click();
+    await expect(page.locator('body')).not.toContainText('QA Growth Tier');
+
+    // /platform/features -> summary, search, view details, deactivate/activate
+    await page.goto('/platform/features', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('body')).toContainText(/Platform Features/i);
+    await expect(page.locator('body')).toContainText(/Total Features/i);
+    await expect(page.locator('body')).toContainText(/Plan Coverage/i);
+    await expect(page.locator('body')).toContainText('BIOMETRIC_INTEGRATION');
+
+    await page.getByPlaceholder(/Search by feature name/i).fill('nonexistent-feature-999');
+    await expect(page.locator('body')).toContainText(/No features found/i);
+    await page.getByRole('button', { name: /Clear search/i }).last().click();
+    await expect(page.locator('body')).toContainText('BIOMETRIC_INTEGRATION');
+
+    const featRow = page.locator('tr', { hasText: 'BIOMETRIC_INTEGRATION' });
+    await featRow.getByRole('button', { name: 'View' }).click();
+    await expect(page.locator('body')).toContainText(/Plans Using This Feature/i);
+    await expect(page.locator('body')).toContainText(/Controlled by SaaS subscription plans/i);
+    await page.locator('div.fixed button').first().click();
+
+    await featRow.getByRole('button', { name: 'Deactivate' }).click();
+    await expect(page.locator('body')).toContainText(/Deactivate Biometric ADMS & Access Control\?/i);
+    await page.getByRole('button', { name: 'Confirm' }).click();
+    await expect(featRow).toContainText('Inactive');
+
+    await featRow.getByRole('button', { name: 'Activate' }).click();
+    await page.getByRole('button', { name: 'Confirm' }).click();
+    await expect(featRow).toContainText('Active');
+
+    // /platform/revenue -> header, KPI cards, date range switch, transactions
+    await page.goto('/platform/revenue', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('body')).toContainText(/Platform Revenue/i);
+    await expect(page.locator('body')).toContainText(/Total Revenue/i);
+    await expect(page.locator('body')).toContainText(/Net Revenue/i);
+    await expect(page.locator('body')).toContainText(/Transactions/i);
+    await page.getByLabel('Revenue date range').selectOption('thisYear');
+    await expect(page.getByLabel('Revenue date range')).toHaveValue('thisYear');
+
+    // /platform/devices -> inventory, search/reset, device detail, safe INFO command
+    await page.goto('/platform/devices', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('body')).toContainText(/Device Management/i);
+    await expect(page.locator('body')).toContainText(/Total Devices/i);
+    await expect(page.locator('body')).toContainText('QA-X2008-001');
+
+    await page.getByPlaceholder(/Search device name/i).fill('NO-SUCH-DEVICE-999');
+    await expect(page.locator('body')).toContainText(/No devices match your search\./i);
+    await page.getByRole('button', { name: /Reset search/i }).click();
+    await expect(page.locator('body')).toContainText('QA-X2008-001');
+
+    const devRow = page.locator('tr', { hasText: 'QA-X2008-001' });
+    await devRow.getByRole('button', { name: 'View' }).click();
+    await expect(page.locator('body')).toContainText(/Connectivity & ADMS/i);
+    await page.getByRole('button', { name: /Request Device Info/i }).click();
+    await expect(page.locator('body')).toContainText(/Queued INFO command/i);
+    await page.locator('div.fixed button').first().click();
+
+    // Platform Announcements (/platform/announcements)
+    await page.goto('/platform/announcements', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('body')).toContainText(/Total Announcements/i);
+    await page.getByRole('button', { name: /Create Announcement/i }).first().click();
+    await page.getByPlaceholder(/Announcement Title \*/i).fill('QA Scheduled Maintenance Notice');
+    await page.getByPlaceholder(/Full announcement message \*/i).fill('Biometric ADMS maintenance window tonight at 02:00 IST.');
+    await page.getByRole('button', { name: /Save as Draft/i }).click();
+    await expect(page.locator('body')).toContainText('QA Scheduled Maintenance Notice');
+
+    const annRow = page.locator('tr', { hasText: 'QA Scheduled Maintenance Notice' });
+    await annRow.getByRole('button', { name: 'Publish' }).click();
+    await expect(page.locator('body')).toContainText(/Announcement published/i);
+
+    await annRow.getByTitle('Duplicate').click();
+    await expect(page.locator('body')).toContainText('QA Scheduled Maintenance Notice (Copy)');
+
+    const copyRow = page.locator('tr', { hasText: 'QA Scheduled Maintenance Notice (Copy)' });
+    await copyRow.getByRole('button', { name: /Delete QA Scheduled Maintenance Notice \(Copy\)/i }).click();
+    await page.getByRole('button', { name: /^Delete$/i }).click();
+    await expect(page.locator('body')).toContainText(/Announcement deleted/i);
+
+    await page.getByPlaceholder(/Search announcement title or message/i).fill('NO-SUCH-ANN-999');
+    await expect(page.locator('body')).toContainText(/No announcements found/i);
+    await page.getByRole('button', { name: /Reset filters/i }).click();
+    await expect(page.locator('body')).toContainText('QA Scheduled Maintenance Notice');
 
     // Back to Dashboard -> Click Open Support Tickets KPI card -> Support
     await page.goto('/platform/dashboard', { waitUntil: 'domcontentloaded' });
@@ -157,6 +299,31 @@ test.describe('Page Connectivity, Role Protection & 404 Regressions', () => {
       .first()
       .click();
     await expect(page.locator('body')).toContainText(/SUSPENDED/);
+
+    // Platform Settings (/platform/settings)
+    await page.goto('/platform/settings', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('body')).toContainText(/General Platform Settings/i);
+    await expect(page.locator('body')).toContainText(/Config v1/i);
+
+    const phoneInput = page.getByPlaceholder('+91 98765 43210');
+    await phoneInput.fill('+91 98765 00001');
+    await expect(page.locator('body')).toContainText(/Unsaved Changes/i);
+    await page.getByRole('button', { name: /Reset Unsaved Changes/i }).click();
+    await expect(page.locator('body')).not.toContainText(/Unsaved Changes/i);
+
+    await phoneInput.fill('+91 98765 00002');
+    await page.getByRole('button', { name: /Save Changes/i }).click();
+    await expect(page.locator('body')).toContainText(/Platform settings updated/i);
+    await expect(page.locator('body')).toContainText(/Config v2/i);
+
+    await page.getByRole('button', { name: 'Integrations' }).click();
+    await expect(page.locator('body')).toContainText(/Biometric & ADMS Infrastructure/i);
+    await page.getByRole('button', { name: 'Advanced' }).click();
+    await expect(page.locator('body')).toContainText(/Environment-Managed Secrets/i);
+
+    await page.getByRole('button', { name: /Configuration History/i }).click();
+    await expect(page.locator('body')).toContainText(/PLATFORM_SETTINGS_UPDATED/i);
+    await page.locator('div.fixed button').first().click();
 
     // Unknown platform route -> 404 Not Found
     await page.goto('/platform/nonexistent-platform-404', { waitUntil: 'domcontentloaded' });

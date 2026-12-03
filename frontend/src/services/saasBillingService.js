@@ -23,7 +23,7 @@ class SaasBillingService {
     if (!response.ok) {
       if (response.status === 401) {
         authService.logout();
-        window.location.href = '/login';
+        window.location.href = window.location.pathname.startsWith('/platform') ? '/platform/login' : '/login';
       }
       throw new Error(data.message || `Request failed (${response.status})`);
     }
@@ -141,7 +141,7 @@ class SaasBillingService {
     if (!response.ok) {
       if (response.status === 401) {
         authService.logout();
-        window.location.href = '/login';
+        window.location.href = window.location.pathname.startsWith('/platform') ? '/platform/login' : '/login';
       }
       const data = await response.json().catch(() => ({}));
       throw new Error(data.message || `Failed to download invoice (${response.status})`);
@@ -170,12 +170,24 @@ class SaasBillingService {
     return this.request('/platform/plans');
   }
 
+  getPlanDetails(id) {
+    return this.request(`/platform/plans/${id}`);
+  }
+
   createPlan(payload) {
     return this.request('/platform/plans', { method: 'POST', body: JSON.stringify(payload) });
   }
 
   updatePlan(id, payload) {
     return this.request(`/platform/plans/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+  }
+
+  updatePlanStatus(id, payload) {
+    return this.request(`/platform/plans/${id}/status`, { method: 'PATCH', body: JSON.stringify(payload) });
+  }
+
+  deletePlan(id) {
+    return this.request(`/platform/plans/${id}`, { method: 'DELETE' });
   }
 
   assignPlan(tenantId, payload) {

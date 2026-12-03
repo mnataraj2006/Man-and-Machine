@@ -48,8 +48,11 @@ router.get('/invoices/:id/download', authorize('ADMIN'), saasBillingController.d
 router.get('/platform/analytics', requirePlatformPermission('VIEW_BILLING'), saasBillingController.getPlatformAnalytics);
 router.get('/platform/tenants', requirePlatformPermission('MANAGE_TENANTS'), saasBillingController.listPlatformTenants);
 router.get('/platform/plans', requirePlatformPermission('MANAGE_PLANS'), saasBillingController.listAllPlans);
+router.get('/platform/plans/:id', requirePlatformPermission('MANAGE_PLANS'), saasBillingController.getPlanDetails);
 router.post('/platform/plans', requirePlatformPermission('MANAGE_PLANS'), saasBillingController.createPlan);
 router.put('/platform/plans/:id', requirePlatformPermission('MANAGE_PLANS'), saasBillingController.updatePlan);
+router.patch('/platform/plans/:id/status', requirePlatformPermission('MANAGE_PLANS'), saasBillingController.updatePlanStatus);
+router.delete('/platform/plans/:id', requirePlatformPermission('MANAGE_PLANS'), saasBillingController.deletePlan);
 router.post('/platform/tenants/:tenantId/assign-plan', requirePlatformPermission('MANAGE_SUBSCRIPTIONS'), saasBillingController.assignPlan);
 router.post('/platform/subscriptions/:id/extend-trial', requirePlatformPermission('MANAGE_SUBSCRIPTIONS'), saasBillingController.extendTrial);
 router.post('/platform/subscriptions/:id/suspend', requirePlatformPermission('MANAGE_SUBSCRIPTIONS'), saasBillingController.suspendSubscription);

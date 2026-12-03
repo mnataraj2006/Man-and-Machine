@@ -2,6 +2,12 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Download, RefreshCw, Send } from 'lucide-react';
 import PlatformLayout from '../../components/Platform/PlatformLayout';
 import PlatformDashboardView from '../../components/Platform/PlatformDashboardView';
+import PlatformTenantsView from '../../components/Platform/PlatformTenantsView';
+import PlatformFeaturesView from '../../components/Platform/PlatformFeaturesView';
+import PlatformRevenueView from '../../components/Platform/PlatformRevenueView';
+import PlatformDevicesView from '../../components/Platform/PlatformDevicesView';
+import PlatformAnnouncementsView from '../../components/Platform/PlatformAnnouncementsView';
+import PlatformSettingsView from '../../components/Platform/PlatformSettingsView';
 import platformService from '../../services/platformService';
 import PlatformBillingAdmin from '../Admin/PlatformBillingAdmin';
 import NotFound from '../../components/UI/NotFound';
@@ -57,17 +63,65 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
   const [dashboardError, setDashboardError] = useState('');
   const [tenantsData, setTenantsData] = useState({ items: [], pagination: {} });
   const [tenantSearch, setTenantSearch] = useState('');
+  const [tenantStatusFilter, setTenantStatusFilter] = useState('ALL');
+  const [tenantPage, setTenantPage] = useState(1);
+  const [tenantLimit, setTenantLimit] = useState(25);
+  const [tenantsError, setTenantsError] = useState('');
   const [selectedTenantDetail, setSelectedTenantDetail] = useState(null);
+  const [tenantDetailLoading, setTenantDetailLoading] = useState(false);
   const [devicesData, setDevicesData] = useState({ items: [] });
+  const [devicesError, setDevicesError] = useState('');
+  const [devicesRefreshedAt, setDevicesRefreshedAt] = useState(null);
+  const [deviceDetail, setDeviceDetail] = useState(null);
+  const [deviceDetailLoading, setDeviceDetailLoading] = useState(false);
+  const [deviceFilters, setDeviceFilters] = useState({
+    search: '',
+    status: 'ALL',
+    tenantId: '',
+    branchId: '',
+    model: 'ALL',
+    protocol: 'ALL',
+    syncStatus: 'ALL',
+    page: 1,
+    limit: 25,
+  });
   const [ticketsData, setTicketsData] = useState({ items: [] });
   const [platformUsers, setPlatformUsers] = useState([]);
-  const [announcements, setAnnouncements] = useState([]);
+  const [announcementsData, setAnnouncementsData] = useState(null);
+  const [announcementsError, setAnnouncementsError] = useState('');
+  const [announcementFilters, setAnnouncementFilters] = useState({
+    search: '',
+    status: 'ALL',
+    category: 'ALL',
+    priority: 'ALL',
+    targetScope: 'ALL',
+    sort: 'newest',
+    page: 1,
+    limit: 20,
+  });
   const [auditLogs, setAuditLogs] = useState({ items: [] });
   const [health, setHealth] = useState(null);
   const [settings, setSettings] = useState(null);
+  const [settingsWorkspace, setSettingsWorkspace] = useState(null);
+  const [settingsError, setSettingsError] = useState('');
   const [featuresCatalog, setFeaturesCatalog] = useState([]);
-  const [revenueData, setRevenueData] = useState({ report: null, payments: [], invoices: [] });
-  const [annForm, setAnnForm] = useState({ title: '', message: '', targetScope: 'ALL_ACTIVE' });
+  const [featuresSummary, setFeaturesSummary] = useState(null);
+  const [featuresError, setFeaturesError] = useState('');
+  const [revenueData, setRevenueData] = useState({ report: null, paymentsData: { items: [], pagination: {} }, invoices: [] });
+  const [revenueError, setRevenueError] = useState('');
+  const [revenueFilters, setRevenueFilters] = useState({
+    preset: '30d',
+    from: '',
+    to: '',
+    granularity: 'daily',
+    tenantId: '',
+    planId: '',
+    status: 'ALL',
+    provider: 'ALL',
+    search: '',
+    page: 1,
+    limit: 25,
+  });
   const [userForm, setUserForm] = useState({ name: '', email: '', password: '', role: 'PLATFORM_SUPPORT' });
   const [replyDrafts, setReplyDrafts] = useState({});
 
@@ -84,30 +138,54 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
         const res = await platformService.getDashboard({ days: dashboardPeriod });
         setDashboard(res);
       } else if (section === 'tenants') {
-        const res = await platformService.listTenants({ search: tenantSearch, limit: 25 });
+        setTenantsError('');
+        const res = await platformService.listTenants({
+          search: tenantSearch,
+          status: tenantStatusFilter,
+          page: tenantPage,
+          limit: tenantLimit,
+        });
         setTenantsData(res);
         const deepTenantId = resolveTenantIdFromPath(currentPath || window.location.pathname);
         if (deepTenantId) {
+          setTenantDetailLoading(true);
           const detail = await platformService.getTenantDetails(deepTenantId).catch(() => null);
-          if (detail) setSelectedTenantDetail(detail);
+          setSelectedTenantDetail(detail);
+          setTenantDetailLoading(false);
+        } else {
+          setSelectedTenantDetail(null);
         }
       } else if (section === 'features') {
+        setFeaturesError('');
         const res = await platformService.getFeatureCatalog();
         setFeaturesCatalog(res.features || []);
+        setFeaturesSummary(res.summary || null);
       } else if (section === 'revenue') {
+        setRevenueError('');
         const [rep, pay, inv] = await Promise.all([
-          platformService.getRevenueReport(),
-          platformService.listPayments({ limit: 25 }),
+          platformService.getRevenueReport({
+            preset: revenueFilters.preset,
+            from: revenueFilters.from,
+            to: revenueFilters.to,
+            granularity: revenueFilters.granularity,
+            tenantId: revenueFilters.tenantId,
+            planId: revenueFilters.planId,
+            status: revenueFilters.status,
+            provider: revenueFilters.provider,
+          }),
+          platformService.listPayments(revenueFilters),
           platformService.listInvoices({ limit: 25 }),
         ]);
         setRevenueData({
           report: rep,
-          payments: pay.items || [],
+          paymentsData: pay,
           invoices: inv.items || [],
         });
       } else if (section === 'devices') {
-        const res = await platformService.listDeviceFleet({ limit: 30 });
+        setDevicesError('');
+        const res = await platformService.listDeviceFleet(deviceFilters);
         setDevicesData(res);
+        setDevicesRefreshedAt(new Date());
       } else if (section === 'support') {
         const res = await platformService.listSupportTickets({ limit: 30 });
         setTicketsData(res);
@@ -115,8 +193,9 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
         const res = await platformService.listPlatformUsers();
         setPlatformUsers(res.users || []);
       } else if (section === 'announcements') {
-        const res = await platformService.listAnnouncements();
-        setAnnouncements(res.announcements || []);
+        setAnnouncementsError('');
+        const res = await platformService.listAnnouncements(announcementFilters);
+        setAnnouncementsData(res);
       } else if (section === 'audit') {
         const res = await platformService.listAuditLogs({ limit: 40 });
         setAuditLogs(res);
@@ -124,18 +203,32 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
         const res = await platformService.getSystemHealth();
         setHealth(res.health);
       } else if (section === 'settings') {
+        setSettingsError('');
         const res = await platformService.getSettings();
         setSettings(res.settings);
+        setSettingsWorkspace(res.workspace || null);
       }
     } catch (err) {
       if (section === 'dashboard') {
         setDashboardError(err.message || 'Unable to load platform dashboard');
+      } else if (section === 'tenants') {
+        setTenantsError(err.message || 'Unable to load tenants');
+      } else if (section === 'features') {
+        setFeaturesError(err.message || 'Unable to load platform features');
+      } else if (section === 'revenue') {
+        setRevenueError(err.message || 'Unable to load revenue data');
+      } else if (section === 'devices') {
+        setDevicesError(err.message || 'Unable to load device information');
+      } else if (section === 'announcements') {
+        setAnnouncementsError(err.message || 'Unable to load announcements');
+      } else if (section === 'settings') {
+        setSettingsError(err.message || 'Unable to load platform settings');
       }
       showNotice('error', err.message || 'Failed to load section');
     } finally {
       setLoading(false);
     }
-  }, [section, tenantSearch, dashboardPeriod, showNotice]);
+  }, [section, tenantSearch, tenantStatusFilter, tenantPage, tenantLimit, dashboardPeriod, revenueFilters, deviceFilters, announcementFilters, currentPath, showNotice]);
 
   useEffect(() => {
     if (section !== 'plans' && section !== 'not_found') {
@@ -156,15 +249,104 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
     }
   };
 
-  const handleSendAnnouncement = async (e) => {
-    e.preventDefault();
+  const handleSaveAnnouncement = async (payload) => {
     try {
-      await platformService.sendAnnouncement(annForm);
-      setAnnForm({ title: '', message: '', targetScope: 'ALL_ACTIVE' });
-      showNotice('success', 'Platform announcement sent.');
+      const res = await platformService.sendAnnouncement(payload);
+      const statusLabel = res.announcement?.status === 'DRAFT'
+        ? 'Announcement saved as draft.'
+        : res.announcement?.status === 'SCHEDULED'
+        ? 'Announcement scheduled.'
+        : 'Platform announcement published.';
+      showNotice('success', statusLabel);
       loadSection();
+      return res;
     } catch (err) {
-      showNotice('error', err.message || 'Failed to send announcement');
+      showNotice('error', err.message || 'Failed to save announcement');
+      throw err;
+    }
+  };
+
+  const handleUpdateAnnouncement = async (id, payload) => {
+    try {
+      const res = await platformService.updateAnnouncement(id, payload);
+      showNotice('success', 'Announcement updated.');
+      loadSection();
+      return res;
+    } catch (err) {
+      showNotice('error', err.message || 'Failed to update announcement');
+      throw err;
+    }
+  };
+
+  const handlePublishAnnouncement = async (id) => {
+    try {
+      const res = await platformService.publishAnnouncement(id);
+      showNotice('success', 'Announcement published.');
+      loadSection();
+      return res;
+    } catch (err) {
+      showNotice('error', err.message || 'Failed to publish announcement');
+      throw err;
+    }
+  };
+
+  const handleCancelAnnouncement = async (id) => {
+    try {
+      const res = await platformService.cancelAnnouncement(id);
+      showNotice('success', 'Scheduled announcement cancelled and reverted to draft.');
+      loadSection();
+      return res;
+    } catch (err) {
+      showNotice('error', err.message || 'Failed to cancel scheduled announcement');
+      throw err;
+    }
+  };
+
+  const handleDuplicateAnnouncement = async (id) => {
+    try {
+      const res = await platformService.duplicateAnnouncement(id);
+      showNotice('success', 'Announcement duplicated as draft.');
+      loadSection();
+      return res;
+    } catch (err) {
+      showNotice('error', err.message || 'Failed to duplicate announcement');
+      throw err;
+    }
+  };
+
+  const handleArchiveAnnouncement = async (id) => {
+    try {
+      const res = await platformService.archiveAnnouncement(id);
+      showNotice('success', 'Announcement archived.');
+      loadSection();
+      return res;
+    } catch (err) {
+      showNotice('error', err.message || 'Failed to archive announcement');
+      throw err;
+    }
+  };
+
+  const handleRestoreAnnouncement = async (id) => {
+    try {
+      const res = await platformService.restoreAnnouncement(id);
+      showNotice('success', 'Announcement restored to draft.');
+      loadSection();
+      return res;
+    } catch (err) {
+      showNotice('error', err.message || 'Failed to restore announcement');
+      throw err;
+    }
+  };
+
+  const handleDeleteAnnouncement = async (id) => {
+    try {
+      const res = await platformService.deleteAnnouncement(id);
+      showNotice('success', 'Announcement deleted.');
+      loadSection();
+      return res;
+    } catch (err) {
+      showNotice('error', err.message || 'Failed to delete announcement');
+      throw err;
     }
   };
 
@@ -257,221 +439,224 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
         )}
 
         {section === 'tenants' && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h1 className="text-xl font-bold uppercase">Registered Gym Tenants</h1>
-              <div className="flex gap-2">
-                <input
-                  value={tenantSearch}
-                  onChange={(e) => setTenantSearch(e.target.value)}
-                  placeholder="Search gym, slug, email..."
-                  className="rounded-xl border border-[#303030] bg-[#181818] px-3 py-2 text-xs text-white"
-                />
-                <button
-                  type="button"
-                  onClick={loadSection}
-                  className="rounded-xl bg-[#EB3E2E] px-4 py-2 text-xs font-bold uppercase text-white"
-                >
-                  Search
-                </button>
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-[#282828] bg-[#141414] p-4 overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="border-b border-[#262626] text-left text-[#888]">
-                    <th className="py-2">Gym / Slug</th>
-                    <th className="py-2">Owner</th>
-                    <th className="py-2">Plan / Status</th>
-                    <th className="py-2">Branches / Members / Devices</th>
-                    <th className="py-2 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(tenantsData.items || []).map((t) => (
-                    <tr key={t._id} className="border-b border-[#202020]">
-                      <td className="py-2.5">
-                        <div className="font-semibold text-white">{t.name}</div>
-                        <div className="font-mono text-[11px] text-[#777]">{t.slug}</div>
-                      </td>
-                      <td className="py-2.5">
-                        <div>{t.owner?.name || '—'}</div>
-                        <div className="text-[11px] text-[#888]">{t.owner?.email || t.contactEmail}</div>
-                      </td>
-                      <td className="py-2.5">
-                        <div>{t.subscription?.planId?.name || 'Legacy'}</div>
-                        <div className="font-mono text-[11px] text-[#EB3E2E]">{t.status}</div>
-                      </td>
-                      <td className="py-2.5 font-mono">
-                        {t.counts?.branches || 0} / {t.counts?.activeMembers || 0} / {t.counts?.devices || 0}
-                      </td>
-                      <td className="py-2.5 text-right space-x-2">
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            try {
-                              if (onNavigate) onNavigate(`/platform/tenants/${t._id}`);
-                              const detail = await platformService.getTenantDetails(t._id);
-                              setSelectedTenantDetail(detail);
-                            } catch (err) {
-                              showNotice('error', err.message || 'Failed to load tenant details');
-                            }
-                          }}
-                          className="rounded-lg border border-[#343434] px-2.5 py-1 text-[11px] cursor-pointer"
-                        >
-                          Details
-                        </button>
-                        {t.status !== 'SUSPENDED' ? (
-                          <button
-                            type="button"
-                            onClick={() => handleToggleTenantStatus(t._id, 'SUSPENDED')}
-                            className="rounded-lg border border-rose-500/30 px-2.5 py-1 text-[11px] text-rose-400"
-                          >
-                            Suspend
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => handleToggleTenantStatus(t._id, 'ACTIVE')}
-                            className="rounded-lg border border-emerald-500/30 px-2.5 py-1 text-[11px] text-emerald-400"
-                          >
-                            Activate
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {selectedTenantDetail && (
-              <div className="rounded-2xl border border-[#333] bg-[#181818] p-5 space-y-3 text-xs">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold uppercase text-white">
-                    Tenant Overview: {selectedTenantDetail.tenant?.name}
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedTenantDetail(null);
-                      if (onNavigate) onNavigate('/platform/tenants');
-                    }}
-                    className="text-[#9A9A9A] hover:text-white cursor-pointer"
-                  >
-                    Close
-                  </button>
-                </div>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                  <div>Branches: {selectedTenantDetail.branches?.length || 0}</div>
-                  <div>Active Members: {selectedTenantDetail.usage?.activeMembers || 0}</div>
-                  <div>Devices: {selectedTenantDetail.devices?.length || 0}</div>
-                  <div>Support Tickets: {selectedTenantDetail.supportHistory?.length || 0}</div>
-                </div>
-              </div>
-            )}
-          </div>
+          <PlatformTenantsView
+            tenantsData={tenantsData}
+            loading={loading}
+            error={tenantsError}
+            search={tenantSearch}
+            statusFilter={tenantStatusFilter}
+            page={tenantPage}
+            limit={tenantLimit}
+            selectedDetail={selectedTenantDetail}
+            detailLoading={tenantDetailLoading}
+            onSearchChange={(val) => {
+              setTenantSearch(val);
+              setTenantPage(1);
+            }}
+            onSearchSubmit={loadSection}
+            onClearSearch={() => {
+              setTenantSearch('');
+              setTenantStatusFilter('ALL');
+              setTenantPage(1);
+            }}
+            onStatusChange={(val) => {
+              setTenantStatusFilter(val);
+              setTenantPage(1);
+            }}
+            onPageChange={(nextPage) => setTenantPage(nextPage)}
+            onLimitChange={(nextLimit) => {
+              setTenantLimit(nextLimit);
+              setTenantPage(1);
+            }}
+            onRefresh={loadSection}
+            onOpenDetail={async (tenantId) => {
+              if (onNavigate) onNavigate(`/platform/tenants/${tenantId}`);
+              setTenantDetailLoading(true);
+              try {
+                const detail = await platformService.getTenantDetails(tenantId);
+                setSelectedTenantDetail(detail);
+              } catch (err) {
+                showNotice('error', err.message || 'Failed to load tenant details');
+              } finally {
+                setTenantDetailLoading(false);
+              }
+            }}
+            onCloseDetail={() => {
+              setSelectedTenantDetail(null);
+              if (onNavigate) onNavigate('/platform/tenants');
+            }}
+            onCreateTenant={async (payload) => {
+              await platformService.createTenant(payload);
+              showNotice('success', 'Tenant created successfully.');
+              await loadSection();
+            }}
+            onUpdateTenant={async (tenantId, payload) => {
+              await platformService.updateTenant(tenantId, payload);
+              showNotice('success', 'Tenant updated successfully.');
+              await loadSection();
+            }}
+            onUpdateStatus={async (tenantId, status, reason) => {
+              await platformService.updateTenantStatus(tenantId, { status, reason });
+              showNotice('success', `Tenant status updated to ${status}.`);
+              await loadSection();
+            }}
+          />
         )}
 
         {section === 'plans' && <PlatformBillingAdmin />}
 
         {section === 'features' && (
-          <div className="rounded-2xl border border-[#282828] bg-[#141414] p-5 space-y-4">
-            <h1 className="text-xl font-bold uppercase">Platform Feature Catalog</h1>
-            <p className="text-xs text-[#9A9A9A]">
-              Centralized capability keys enforced by the backend entitlement service across all plans.
-            </p>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-              {featuresCatalog.map((f) => (
-                <div key={f.key} className="rounded-xl border border-[#2A2A2A] bg-[#181818] p-4 space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-white">{f.displayName}</span>
-                    <span className="font-mono text-[10px] text-[#EB3E2E]">{f.category}</span>
-                  </div>
-                  <div className="font-mono text-[11px] text-[#888]">{f.key}</div>
-                  <p className="text-[#A5A5A5]">{f.description}</p>
-                </div>
-              ))}
-            </div>
-          </div>
+          <PlatformFeaturesView
+            features={featuresCatalog}
+            summary={featuresSummary}
+            loading={loading}
+            error={featuresError}
+            onRefresh={loadSection}
+            onUpdateFeature={async (key, payload) => {
+              await platformService.updateFeature(key, payload);
+              showNotice('success', `Feature ${key} updated.`);
+              await loadSection();
+            }}
+            onToggleStatus={async (key, nextActive) => {
+              await platformService.updateFeatureStatus(key, { isActive: nextActive });
+              showNotice('success', `Feature ${key} ${nextActive ? 'activated' : 'deactivated'}.`);
+              await loadSection();
+            }}
+            onNavigateSection={(sec) => handleSelectSection(sec)}
+            onOpenTenant={(tenantId) => {
+              if (onNavigate && tenantId) onNavigate(`/platform/tenants/${tenantId}`);
+              else handleSelectSection('tenants');
+            }}
+          />
         )}
 
         {section === 'revenue' && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h1 className="text-xl font-bold uppercase">SaaS Revenue, Payments &amp; Invoices</h1>
-              <button
-                type="button"
-                onClick={async () => {
-                  try {
-                    await platformService.exportRevenueCsv();
-                  } catch (err) {
-                    showNotice('error', err.message || 'Failed to export CSV');
-                  }
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#EB3E2E] px-3.5 py-2 text-xs font-bold uppercase text-white cursor-pointer"
-              >
-                <Download className="h-3.5 w-3.5" /> Export CSV
-              </button>
-            </div>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-              <div className="rounded-2xl border border-[#282828] bg-[#141414] p-5 space-y-2">
-                <h2 className="font-bold uppercase text-[#B8B8B8]">Recent SaaS Payments ({revenueData.payments.length})</h2>
-                {revenueData.payments.map((p) => (
-                  <div key={p._id} className="flex justify-between border-b border-[#222] py-2">
-                    <span>{p.tenantId?.name || 'Tenant'} • {p.provider}</span>
-                    <span className="font-mono text-white">{p.currency} {p.amount} ({p.status})</span>
-                  </div>
-                ))}
-              </div>
-              <div className="rounded-2xl border border-[#282828] bg-[#141414] p-5 space-y-2">
-                <h2 className="font-bold uppercase text-[#B8B8B8]">Recent SaaS Invoices ({revenueData.invoices.length})</h2>
-                {revenueData.invoices.map((inv) => (
-                  <div key={inv._id} className="flex justify-between border-b border-[#222] py-2">
-                    <span className="font-mono">{inv.invoiceNumber} • {inv.planName}</span>
-                    <span className="font-mono text-white">{inv.currency} {inv.totalAmount} ({inv.status})</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
+          <PlatformRevenueView
+            report={revenueData.report}
+            paymentsData={revenueData.paymentsData}
+            invoices={revenueData.invoices}
+            loading={loading}
+            error={revenueError}
+            filters={revenueFilters}
+            onChangeFilter={(patch) => setRevenueFilters((prev) => ({ ...prev, ...patch }))}
+            onResetFilters={() =>
+              setRevenueFilters({
+                preset: '30d',
+                from: '',
+                to: '',
+                granularity: 'daily',
+                tenantId: '',
+                planId: '',
+                status: 'ALL',
+                provider: 'ALL',
+                search: '',
+                page: 1,
+                limit: 25,
+              })
+            }
+            onRefresh={loadSection}
+            onExportCsv={async () => {
+              try {
+                await platformService.exportRevenueCsv(revenueFilters);
+              } catch (err) {
+                showNotice('error', err.message || 'Failed to export CSV');
+              }
+            }}
+            onOpenTenant={(tenantId) => {
+              if (onNavigate && tenantId) onNavigate(`/platform/tenants/${tenantId}`);
+              else handleSelectSection('tenants');
+            }}
+          />
         )}
 
         {section === 'devices' && (
-          <div className="rounded-2xl border border-[#282828] bg-[#141414] p-5 space-y-3">
-            <h1 className="text-xl font-bold uppercase">Global Biometric Device Fleet</h1>
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="border-b border-[#262626] text-left text-[#888]">
-                    <th className="py-2">Tenant / Branch</th>
-                    <th className="py-2">Device / Model</th>
-                    <th className="py-2">Serial</th>
-                    <th className="py-2">Status</th>
-                    <th className="py-2">Pending / Failed</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(devicesData.items || []).map((d) => (
-                    <tr key={d._id} className="border-b border-[#202020]">
-                      <td className="py-2">
-                        {d.tenantId?.name || 'Legacy'} • {d.branchId?.name || '—'}
-                      </td>
-                      <td className="py-2">
-                        {d.deviceName} ({d.manufacturer} {d.model})
-                      </td>
-                      <td className="py-2 font-mono">{d.serialNumber}</td>
-                      <td className="py-2 font-mono">{d.status}</td>
-                      <td className="py-2 font-mono">
-                        {d.pendingCommands || 0} / {d.failedCommands || 0}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <PlatformDevicesView
+            devicesData={devicesData}
+            loading={loading}
+            error={devicesError}
+            lastRefreshedAt={devicesRefreshedAt}
+            filters={deviceFilters}
+            onChangeFilter={(patch) => setDeviceFilters((prev) => ({ ...prev, ...patch }))}
+            onResetFilters={() =>
+              setDeviceFilters({
+                search: '',
+                status: 'ALL',
+                tenantId: '',
+                branchId: '',
+                model: 'ALL',
+                protocol: 'ALL',
+                syncStatus: 'ALL',
+                page: 1,
+                limit: 25,
+              })
+            }
+            onRefresh={loadSection}
+            deviceDetail={deviceDetail}
+            detailLoading={deviceDetailLoading}
+            onOpenDeviceDetail={async (deviceId) => {
+              setDeviceDetailLoading(true);
+              try {
+                const detail = await platformService.getDeviceDetail(deviceId);
+                setDeviceDetail(detail);
+              } catch (err) {
+                showNotice('error', err.message || 'Failed to load device details');
+              } finally {
+                setDeviceDetailLoading(false);
+              }
+            }}
+            onCloseDeviceDetail={() => setDeviceDetail(null)}
+            onQueueCommand={async (deviceId, commandType) => {
+              try {
+                await platformService.queueDeviceCommand(deviceId, commandType);
+                showNotice('success', `Queued ${commandType} command.`);
+                const detail = await platformService.getDeviceDetail(deviceId);
+                setDeviceDetail(detail);
+                await loadSection();
+              } catch (err) {
+                showNotice('error', err.message || 'Failed to queue command');
+              }
+            }}
+            onRetryCommand={async (commandId) => {
+              try {
+                await platformService.retryDeviceCommand(commandId);
+                showNotice('success', 'Failed command re-queued.');
+                await loadSection();
+              } catch (err) {
+                showNotice('error', err.message || 'Failed to retry command');
+              }
+            }}
+            onDisableDevice={async (deviceId, reason) => {
+              try {
+                await platformService.disableDevice(deviceId, reason);
+                showNotice('success', 'Device disabled.');
+                await loadSection();
+              } catch (err) {
+                showNotice('error', err.message || 'Failed to disable device');
+              }
+            }}
+            onEnableDevice={async (deviceId, reason) => {
+              try {
+                await platformService.enableDevice(deviceId, reason);
+                showNotice('success', 'Device enabled.');
+                await loadSection();
+              } catch (err) {
+                showNotice('error', err.message || 'Failed to enable device');
+              }
+            }}
+            onRevokeBridge={async (bridgeId) => {
+              try {
+                await platformService.revokeBridge(bridgeId, 'Revoked from Platform Device Management');
+                showNotice('success', 'Bridge revoked.');
+                await loadSection();
+              } catch (err) {
+                showNotice('error', err.message || 'Failed to revoke bridge');
+              }
+            }}
+            onOpenTenant={(tenantId) => {
+              if (onNavigate && tenantId) onNavigate(`/platform/tenants/${tenantId}`);
+              else handleSelectSection('tenants');
+            }}
+          />
         )}
 
         {section === 'support' && (
@@ -619,40 +804,40 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
         )}
 
         {section === 'announcements' && (
-          <div className="space-y-4">
-            <form onSubmit={handleSendAnnouncement} className="rounded-2xl border border-[#282828] bg-[#141414] p-5 space-y-3">
-              <h2 className="text-sm font-bold uppercase">Broadcast Platform Announcement</h2>
-              <input
-                required
-                placeholder="Announcement Title"
-                value={annForm.title}
-                onChange={(e) => setAnnForm((f) => ({ ...f, title: e.target.value }))}
-                className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2 text-xs text-white"
-              />
-              <textarea
-                required
-                rows={3}
-                placeholder="Message to gym owners..."
-                value={annForm.message}
-                onChange={(e) => setAnnForm((f) => ({ ...f, message: e.target.value }))}
-                className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] p-3 text-xs text-white"
-              />
-              <button
-                type="submit"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#EB3E2E] px-4 py-2 text-xs font-bold uppercase text-white"
-              >
-                <Send className="h-3.5 w-3.5" /> Send Announcement
-              </button>
-            </form>
-            <div className="rounded-2xl border border-[#282828] bg-[#141414] p-5 space-y-2 text-xs">
-              {announcements.map((a) => (
-                <div key={a._id} className="border-b border-[#222] py-2">
-                  <div className="font-bold text-white">{a.title}</div>
-                  <div className="text-[#888]">Recipients: {a.recipientCount} • {new Date(a.createdAt).toLocaleString()}</div>
-                </div>
-              ))}
-            </div>
-          </div>
+          <PlatformAnnouncementsView
+            data={announcementsData}
+            loading={loading}
+            error={announcementsError}
+            filters={announcementFilters}
+            onChangeFilter={(patch) =>
+              setAnnouncementFilters((prev) => ({
+                ...prev,
+                ...patch,
+                page: Object.prototype.hasOwnProperty.call(patch, 'page') ? patch.page : 1,
+              }))
+            }
+            onResetFilters={() =>
+              setAnnouncementFilters({
+                search: '',
+                status: 'ALL',
+                category: 'ALL',
+                priority: 'ALL',
+                targetScope: 'ALL',
+                sort: 'newest',
+                page: 1,
+                limit: 20,
+              })
+            }
+            onRefresh={loadSection}
+            onSaveAnnouncement={handleSaveAnnouncement}
+            onUpdateAnnouncement={handleUpdateAnnouncement}
+            onPublishAnnouncement={handlePublishAnnouncement}
+            onCancelAnnouncement={handleCancelAnnouncement}
+            onDuplicateAnnouncement={handleDuplicateAnnouncement}
+            onArchiveAnnouncement={handleArchiveAnnouncement}
+            onRestoreAnnouncement={handleRestoreAnnouncement}
+            onDeleteAnnouncement={handleDeleteAnnouncement}
+          />
         )}
 
         {section === 'audit' && (
@@ -684,54 +869,22 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
           </div>
         )}
 
-        {section === 'settings' && settings && (
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              try {
-                const res = await platformService.updateSettings({
-                  businessName: settings.businessName,
-                  supportEmail: settings.supportEmail,
-                  defaultCurrency: settings.defaultCurrency,
-                });
-                setSettings(res.settings);
-                showNotice('success', 'Platform settings updated.');
-              } catch (err) {
-                showNotice('error', err.message || 'Failed to update settings');
-              }
+        {section === 'settings' && (
+          <PlatformSettingsView
+            settings={settings}
+            workspace={settingsWorkspace}
+            loading={loading}
+            error={settingsError}
+            onRefresh={loadSection}
+            onNotify={showNotice}
+            onSaveSettings={async (payload) => {
+              const res = await platformService.updateSettings(payload);
+              setSettings(res.settings);
+              if (res.workspace) setSettingsWorkspace(res.workspace);
+              showNotice('success', 'Platform settings updated.');
+              return res;
             }}
-            className="rounded-2xl border border-[#282828] bg-[#141414] p-5 space-y-4 text-xs max-w-xl"
-          >
-            <h1 className="text-xl font-bold uppercase">Platform Settings</h1>
-            <div>
-              <label className="block text-[#888] uppercase text-[10px] mb-1">Platform Business Name</label>
-              <input
-                value={settings.businessName || ''}
-                onChange={(e) => setSettings((s) => ({ ...s, businessName: e.target.value }))}
-                className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2 text-white"
-              />
-            </div>
-            <div>
-              <label className="block text-[#888] uppercase text-[10px] mb-1">Support Email</label>
-              <input
-                value={settings.supportEmail || ''}
-                onChange={(e) => setSettings((s) => ({ ...s, supportEmail: e.target.value }))}
-                className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2 text-white"
-              />
-            </div>
-            <div>
-              <label className="block text-[#888] uppercase text-[10px] mb-1">Default Currency</label>
-              <input
-                value={settings.defaultCurrency || 'INR'}
-                onChange={(e) => setSettings((s) => ({ ...s, defaultCurrency: e.target.value }))}
-                className="w-full rounded-xl border border-[#303030] bg-[#1C1C1C] px-3 py-2 text-white"
-              />
-            </div>
-            <div>Maintenance Mode: <strong>{settings.maintenanceMode?.enabled ? 'ENABLED' : 'OFF'}</strong></div>
-            <button type="submit" className="rounded-xl bg-[#EB3E2E] px-5 py-2.5 text-xs font-bold uppercase text-white cursor-pointer">
-              Save Platform Settings
-            </button>
-          </form>
+          />
         )}
       </div>
     </PlatformLayout>

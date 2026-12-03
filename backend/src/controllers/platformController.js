@@ -56,6 +56,24 @@ const getTenantDetails = async (req, res, next) => {
   }
 };
 
+const createTenant = async (req, res, next) => {
+  try {
+    const result = await platformService.createTenant(req.body || {}, req.user, req);
+    res.status(201).json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const updateTenant = async (req, res, next) => {
+  try {
+    const tenant = await platformService.updateTenant(req.params.tenantId, req.body || {}, req.user, req);
+    res.status(200).json({ success: true, tenant });
+  } catch (err) {
+    next(err);
+  }
+};
+
 const updateTenantStatus = async (req, res, next) => {
   try {
     const tenant = await platformService.updateTenantStatus(
@@ -90,7 +108,7 @@ const listInvoices = async (req, res, next) => {
 
 const getRevenueReport = async (req, res, next) => {
   try {
-    const data = await platformService.getRevenueReport();
+    const data = await platformService.getRevenueReport(req.query);
     res.status(200).json({ success: true, ...data });
   } catch (err) {
     next(err);
@@ -112,6 +130,42 @@ const listDeviceFleet = async (req, res, next) => {
   try {
     const data = await platformService.listGlobalDeviceFleet(req.query);
     res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getDeviceDetail = async (req, res, next) => {
+  try {
+    const data = await platformService.getFleetDeviceDetail(req.params.id);
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const queueDeviceCommand = async (req, res, next) => {
+  try {
+    const command = await platformService.queueFleetDeviceCommand(req.params.id, req.body || {}, req.user, req);
+    res.status(201).json({ success: true, command });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const retryDeviceCommand = async (req, res, next) => {
+  try {
+    const command = await platformService.retryFleetCommand(req.params.id, req.user, req);
+    res.status(200).json({ success: true, command });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const enableDevice = async (req, res, next) => {
+  try {
+    const device = await platformService.enableFleetDevice(req.params.id, req.body?.reason, req.user, req);
+    res.status(200).json({ success: true, device });
   } catch (err) {
     next(err);
   }
@@ -220,8 +274,8 @@ const getOnboardingOverview = async (req, res, next) => {
 
 const listAnnouncements = async (req, res, next) => {
   try {
-    const announcements = await platformService.listAnnouncements();
-    res.status(200).json({ success: true, announcements });
+    const data = await platformService.listAnnouncements(req.query);
+    res.status(200).json({ success: true, ...data });
   } catch (err) {
     next(err);
   }
@@ -231,6 +285,69 @@ const sendAnnouncement = async (req, res, next) => {
   try {
     const announcement = await platformService.sendPlatformAnnouncement(req.body || {}, req.user, req);
     res.status(201).json({ success: true, announcement });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const updateAnnouncement = async (req, res, next) => {
+  try {
+    const announcement = await platformService.updateAnnouncement(req.params.id, req.body || {}, req.user, req);
+    res.status(200).json({ success: true, announcement });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const publishAnnouncement = async (req, res, next) => {
+  try {
+    const announcement = await platformService.publishAnnouncement(req.params.id, req.user, req);
+    res.status(200).json({ success: true, announcement });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const cancelAnnouncement = async (req, res, next) => {
+  try {
+    const announcement = await platformService.cancelScheduledAnnouncement(req.params.id, req.user, req);
+    res.status(200).json({ success: true, announcement });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const duplicateAnnouncement = async (req, res, next) => {
+  try {
+    const announcement = await platformService.duplicateAnnouncement(req.params.id, req.user, req);
+    res.status(201).json({ success: true, announcement });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const archiveAnnouncement = async (req, res, next) => {
+  try {
+    const announcement = await platformService.archiveAnnouncement(req.params.id, req.user, req);
+    res.status(200).json({ success: true, announcement });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const restoreAnnouncement = async (req, res, next) => {
+  try {
+    const announcement = await platformService.restoreAnnouncement(req.params.id, req.user, req);
+    res.status(200).json({ success: true, announcement });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const deleteAnnouncement = async (req, res, next) => {
+  try {
+    const result = await platformService.deleteAnnouncement(req.params.id, req.user, req);
+    res.status(200).json({ success: true, ...result });
   } catch (err) {
     next(err);
   }
@@ -256,8 +373,8 @@ const getSystemHealth = async (req, res, next) => {
 
 const getPlatformSettings = async (req, res, next) => {
   try {
-    const settings = await platformService.getPlatformSettings();
-    res.status(200).json({ success: true, settings });
+    const result = await platformService.getPlatformSettingsWithWorkspace();
+    res.status(200).json({ success: true, ...result });
   } catch (err) {
     next(err);
   }
@@ -265,8 +382,26 @@ const getPlatformSettings = async (req, res, next) => {
 
 const updatePlatformSettings = async (req, res, next) => {
   try {
-    const settings = await platformService.updatePlatformSettings(req.body || {}, req.user, req);
-    res.status(200).json({ success: true, settings });
+    const result = await platformService.updatePlatformSettings(req.body || {}, req.user, req);
+    res.status(200).json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const testPlatformIntegration = async (req, res, next) => {
+  try {
+    const result = await platformService.testPlatformIntegration(req.body?.provider, req.user, req);
+    res.status(200).json({ success: true, result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getPlatformSettingsHistory = async (req, res, next) => {
+  try {
+    const data = await platformService.getPlatformSettingsHistory(req.query || {});
+    res.status(200).json({ success: true, ...data });
   } catch (err) {
     next(err);
   }
@@ -328,13 +463,47 @@ const runBackupNow = async (req, res, next) => {
   }
 };
 
-const getFeatureCatalog = async (req, res) => {
-  const { FEATURE_CATALOG } = require('../services/saasUsageEntitlementService');
-  res.status(200).json({ success: true, features: FEATURE_CATALOG });
+const getFeatureCatalog = async (req, res, next) => {
+  try {
+    const data = await platformService.getPlatformFeaturesCatalog();
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getFeatureDetail = async (req, res, next) => {
+  try {
+    const data = await platformService.getPlatformFeatureDetail(req.params.key);
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const updateFeature = async (req, res, next) => {
+  try {
+    const feature = await platformService.updatePlatformFeature(req.params.key, req.body || {}, req.user, req);
+    res.status(200).json({ success: true, feature });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const updateFeatureStatus = async (req, res, next) => {
+  try {
+    const feature = await platformService.updatePlatformFeatureStatus(req.params.key, req.body || {}, req.user, req);
+    res.status(200).json({ success: true, feature });
+  } catch (err) {
+    next(err);
+  }
 };
 
 module.exports = {
   getFeatureCatalog,
+  getFeatureDetail,
+  updateFeature,
+  updateFeatureStatus,
   getBackupStatus,
   runBackupNow,
   login,
@@ -342,12 +511,18 @@ module.exports = {
   getDashboard,
   listTenants,
   getTenantDetails,
+  createTenant,
+  updateTenant,
   updateTenantStatus,
   listPayments,
   listInvoices,
   getRevenueReport,
   exportRevenueCsv,
   listDeviceFleet,
+  getDeviceDetail,
+  queueDeviceCommand,
+  retryDeviceCommand,
+  enableDevice,
   disableDevice,
   revokeBridge,
   listSupportTickets,
@@ -359,10 +534,19 @@ module.exports = {
   getOnboardingOverview,
   listAnnouncements,
   sendAnnouncement,
+  updateAnnouncement,
+  publishAnnouncement,
+  cancelAnnouncement,
+  duplicateAnnouncement,
+  archiveAnnouncement,
+  restoreAnnouncement,
+  deleteAnnouncement,
   listAuditLogs,
   getSystemHealth,
   getPlatformSettings,
   updatePlatformSettings,
+  testPlatformIntegration,
+  getPlatformSettingsHistory,
   startSupportAccess,
   revokeSupportAccess,
   listActiveSupportAccess,

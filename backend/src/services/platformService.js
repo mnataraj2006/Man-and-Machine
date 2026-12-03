@@ -12,7 +12,10 @@ const Payment = require('../models/Payment');
 const Attendance = require('../models/Attendance');
 const BiometricDevice = require('../models/BiometricDevice');
 const BiometricDeviceCommand = require('../models/BiometricDeviceCommand');
+const BiometricDeviceLog = require('../models/BiometricDeviceLog');
+const BiometricUserMapping = require('../models/BiometricUserMapping');
 const BridgeRegistration = require('../models/BridgeRegistration');
+const SaasPlan = require('../models/SaasPlan');
 const SaasSubscription = require('../models/SaasSubscription');
 const SaasPayment = require('../models/SaasPayment');
 const SaasInvoice = require('../models/SaasInvoice');
@@ -543,8 +546,17 @@ async function listTenants({ page = 1, limit = 20, search = '', status = '', pla
   const filter = {};
   if (status && status !== 'ALL') filter.status = status;
   if (search && String(search).trim()) {
-    const rx = new RegExp(String(search).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-    filter.$or = [{ name: rx }, { slug: rx }, { contactEmail: rx }, { city: rx }];
+    const cleanSearch = String(search).trim();
+    const rx = new RegExp(cleanSearch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    const orClauses = [{ name: rx }, { slug: rx }, { contactEmail: rx }, { contactPhone: rx }, { city: rx }];
+    if (mongoose.Types.ObjectId.isValid(cleanSearch)) {
+      orClauses.push({ _id: new mongoose.Types.ObjectId(cleanSearch) });
+      const matchingBranchTenantIds = await Branch.find({ _id: cleanSearch }).distinct('tenantId');
+      if (matchingBranchTenantIds.length > 0) {
+        orClauses.push({ _id: { $in: matchingBranchTenantIds } });
+      }
+    }
+    filter.$or = orClauses;
   }
 
   if (planId && mongoose.Types.ObjectId.isValid(planId)) {
@@ -562,34 +574,64 @@ async function listTenants({ page = 1, limit = 20, search = '', status = '', pla
   ]);
 
   const tenantIds = tenants.map((t) => t._id);
-  const [subs, branchesAgg, membersAgg, devicesAgg, owners] = await Promise.all([
-    SaasSubscription.find({ tenantId: { $in: tenantIds } })
-      .sort({ createdAt: -1 })
-      .populate('planId', 'name code')
-      .lean(),
-    Branch.aggregate([
-      { $match: { tenantId: { $in: tenantIds }, isActive: true } },
-      { $group: { _id: '$tenantId', count: { $sum: 1 } } },
-    ]),
-    ClientProfile.aggregate([
-      { $match: { tenantId: { $in: tenantIds }, status: 'ACTIVE' } },
-      { $group: { _id: '$tenantId', count: { $sum: 1 } } },
-    ]),
-    BiometricDevice.aggregate([
-      { $match: { tenantId: { $in: tenantIds }, status: { $ne: 'REPLACED' } } },
-      { $group: { _id: '$tenantId', count: { $sum: 1 } } },
-    ]),
-    User.find({ tenantId: { $in: tenantIds }, role: 'ADMIN' })
-      .select('tenantId name email phone lastLoginAt')
-      .lean(),
-  ]);
+  const [subs, branchesList, membersAgg, membershipsAgg, employeesAgg, trainersAgg, devicesAgg, owners] =
+    await Promise.all([
+      SaasSubscription.find({ tenantId: { $in: tenantIds } })
+        .sort({ createdAt: -1 })
+        .populate('planId', 'name code')
+        .lean(),
+      Branch.find({ tenantId: { $in: tenantIds } })
+        .select('tenantId _id name city code isActive')
+        .sort({ createdAt: 1 })
+        .lean(),
+      ClientProfile.aggregate([
+        { $match: { tenantId: { $in: tenantIds } } },
+        {
+          $group: {
+            _id: '$tenantId',
+            total: { $sum: 1 },
+            active: { $sum: { $cond: [{ $eq: ['$status', 'ACTIVE'] }, 1, 0] } },
+          },
+        },
+      ]),
+      Membership.aggregate([
+        { $match: { tenantId: { $in: tenantIds }, status: 'ACTIVE' } },
+        { $group: { _id: '$tenantId', count: { $sum: 1 } } },
+      ]),
+      Employee.aggregate([
+        { $match: { tenantId: { $in: tenantIds }, status: { $ne: 'INACTIVE' } } },
+        { $group: { _id: '$tenantId', count: { $sum: 1 } } },
+      ]),
+      TrainerProfile.aggregate([
+        { $match: { tenantId: { $in: tenantIds } } },
+        { $group: { _id: '$tenantId', count: { $sum: 1 } } },
+      ]),
+      BiometricDevice.aggregate([
+        { $match: { tenantId: { $in: tenantIds }, status: { $ne: 'REPLACED' } } },
+        { $group: { _id: '$tenantId', count: { $sum: 1 } } },
+      ]),
+      User.find({ tenantId: { $in: tenantIds }, role: 'ADMIN' })
+        .select('tenantId name email phone lastLoginAt')
+        .lean(),
+    ]);
 
   const subMap = new Map();
   for (const s of subs) {
     if (!subMap.has(String(s.tenantId))) subMap.set(String(s.tenantId), s);
   }
-  const branchMap = new Map(branchesAgg.map((b) => [String(b._id), b.count]));
-  const memberMap = new Map(membersAgg.map((m) => [String(m._id), m.count]));
+  const branchCountMap = new Map();
+  const primaryBranchMap = new Map();
+  for (const b of branchesList) {
+    const key = String(b.tenantId);
+    if (!primaryBranchMap.has(key)) primaryBranchMap.set(key, b);
+    if (b.isActive !== false) {
+      branchCountMap.set(key, (branchCountMap.get(key) || 0) + 1);
+    }
+  }
+  const memberMap = new Map(membersAgg.map((m) => [String(m._id), m]));
+  const membershipMap = new Map(membershipsAgg.map((m) => [String(m._id), m.count]));
+  const employeeMap = new Map(employeesAgg.map((e) => [String(e._id), e.count]));
+  const trainerMap = new Map(trainersAgg.map((tr) => [String(tr._id), tr.count]));
   const deviceMap = new Map(devicesAgg.map((d) => [String(d._id), d.count]));
   const ownerMap = new Map(owners.map((o) => [String(o.tenantId), o]));
 
@@ -597,13 +639,20 @@ async function listTenants({ page = 1, limit = 20, search = '', status = '', pla
     const idStr = String(t._id);
     const sub = subMap.get(idStr) || null;
     const owner = ownerMap.get(idStr) || null;
+    const primaryBranch = primaryBranchMap.get(idStr) || null;
+    const memberStat = memberMap.get(idStr) || { total: 0, active: 0 };
     return {
       ...t,
       owner,
+      primaryBranch,
       subscription: sub,
       counts: {
-        branches: branchMap.get(idStr) || 0,
-        activeMembers: memberMap.get(idStr) || 0,
+        branches: branchCountMap.get(idStr) || 0,
+        totalMembers: memberStat.total || 0,
+        activeMembers: memberStat.active || 0,
+        activeMemberships: membershipMap.get(idStr) || 0,
+        employees: employeeMap.get(idStr) || 0,
+        trainers: trainerMap.get(idStr) || 0,
         devices: deviceMap.get(idStr) || 0,
       },
     };
@@ -621,12 +670,23 @@ async function listTenants({ page = 1, limit = 20, search = '', status = '', pla
 }
 
 async function getTenantFullOverview(tenantId) {
+  if (!mongoose.Types.ObjectId.isValid(tenantId)) {
+    const err = new Error('Invalid tenant ID.');
+    err.statusCode = 400;
+    throw err;
+  }
   const tenant = await Tenant.findById(tenantId).lean();
   if (!tenant) {
     const err = new Error('Tenant not found.');
     err.statusCode = 404;
     throw err;
   }
+
+  const now = new Date();
+  const startOfToday = new Date(now);
+  startOfToday.setHours(0, 0, 0, 0);
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const expiringCutoff = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
 
   const [
     owner,
@@ -635,8 +695,16 @@ async function getTenantFullOverview(tenantId) {
     devices,
     tickets,
     auditLogs,
+    totalMembersCount,
     activeMembersCount,
     employeesCount,
+    trainersCount,
+    activeMembershipsCount,
+    expiringMembershipsCount,
+    recentRenewals,
+    todayCheckInsCount,
+    recentAttendance,
+    monthRevenueAgg,
   ] = await Promise.all([
     User.findOne({ tenantId, role: 'ADMIN' }).select('name email phone status lastLoginAt createdAt').lean(),
     Branch.find({ tenantId }).sort({ createdAt: 1 }).lean(),
@@ -644,8 +712,29 @@ async function getTenantFullOverview(tenantId) {
     BiometricDevice.find({ tenantId }).select('-admsSecretKey -discoveredUsers').lean(),
     SupportTicket.find({ tenantId }).sort({ createdAt: -1 }).limit(20).lean(),
     PlatformAuditLog.find({ tenantId }).sort({ createdAt: -1 }).limit(30).populate('actorUserId', 'name role').lean(),
+    ClientProfile.countDocuments({ tenantId }),
     ClientProfile.countDocuments({ tenantId, status: 'ACTIVE' }),
     Employee.countDocuments({ tenantId, status: 'ACTIVE' }),
+    TrainerProfile.countDocuments({ tenantId }),
+    Membership.countDocuments({ tenantId, status: 'ACTIVE' }),
+    Membership.countDocuments({ tenantId, status: 'ACTIVE', expiryDate: { $gte: now, $lte: expiringCutoff } }),
+    Membership.find({ tenantId })
+      .select('planName status startDate expiryDate userId')
+      .populate('userId', 'name')
+      .sort({ createdAt: -1 })
+      .limit(5)
+      .lean(),
+    Attendance.countDocuments({ tenantId, checkInTime: { $gte: startOfToday } }),
+    Attendance.find({ tenantId })
+      .select('subjectType checkInTime method verificationMethod userId')
+      .populate('userId', 'name')
+      .sort({ checkInTime: -1 })
+      .limit(5)
+      .lean(),
+    Payment.aggregate([
+      { $match: { tenantId: new mongoose.Types.ObjectId(tenantId), status: 'PAID', date: { $gte: startOfMonth } } },
+      { $group: { _id: null, total: { $sum: '$amount' } } },
+    ]),
   ]);
 
   return {
@@ -665,10 +754,167 @@ async function getTenantFullOverview(tenantId) {
       branches: branches.length,
       biometricDevices: devices.length,
     },
+    people: {
+      totalMembers: totalMembersCount,
+      activeMembers: activeMembersCount,
+      employees: employeesCount,
+      trainers: trainersCount,
+    },
+    membershipSummary: {
+      active: activeMembershipsCount,
+      expiringSoon: expiringMembershipsCount,
+      recentRenewals,
+    },
+    attendanceSummary: {
+      todayCheckIns: todayCheckInsCount,
+      recentAttendance,
+    },
+    financeSummary: {
+      currentMonthRevenue: monthRevenueAgg[0]?.total || 0,
+    },
     devices,
     supportHistory: tickets,
     auditHistory: auditLogs,
   };
+}
+
+function buildTenantSlug(name, explicitSlug) {
+  const base = String(explicitSlug || name || '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return base || `tenant-${crypto.randomBytes(3).toString('hex')}`;
+}
+
+async function createTenant(payload = {}, actor, req = null) {
+  const name = String(payload.name || '').trim();
+  if (!name) {
+    const err = new Error('Tenant / gym name is required.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  let slug = buildTenantSlug(name, payload.slug);
+  const existingSlug = await Tenant.findOne({ slug }).lean();
+  if (existingSlug) {
+    slug = `${slug}-${crypto.randomBytes(2).toString('hex')}`;
+  }
+
+  const validStatuses = ['ACTIVE', 'INACTIVE', 'SUSPENDED'];
+  const status = validStatuses.includes(payload.status) ? payload.status : 'ACTIVE';
+
+  const tenant = await Tenant.create({
+    name,
+    slug,
+    contactEmail: String(payload.contactEmail || '').trim().toLowerCase(),
+    contactPhone: String(payload.contactPhone || '').trim(),
+    address: String(payload.address || '').trim(),
+    city: String(payload.city || '').trim(),
+    state: String(payload.state || '').trim(),
+    country: String(payload.country || 'India').trim(),
+    website: String(payload.website || '').trim(),
+    status,
+  });
+
+  const branchCodeBase = slug
+    .replace(/[^a-z0-9]/gi, '')
+    .toUpperCase()
+    .slice(0, 6) || 'MAIN';
+  let branchCode = branchCodeBase;
+  if (await Branch.findOne({ code: branchCode }).lean()) {
+    branchCode = `${branchCode.slice(0, 4)}${crypto.randomBytes(1).toString('hex').toUpperCase()}`;
+  }
+
+  const branch = await Branch.create({
+    tenantId: tenant._id,
+    name: String(payload.branchName || `${name} Main`).trim(),
+    city: String(payload.city || 'Headquarters').trim(),
+    code: branchCode,
+    address: String(payload.address || '').trim(),
+    phone: String(payload.contactPhone || '').trim(),
+    email: String(payload.contactEmail || '').trim().toLowerCase(),
+    openingHours: String(payload.openingHours || '05:30 AM - 10:00 PM').trim(),
+    isActive: status === 'ACTIVE',
+  });
+
+  await recordAuditLog({
+    actorUserId: actor._id,
+    actorRole: actor.role,
+    action: 'TENANT_CREATED',
+    targetEntity: 'Tenant',
+    targetId: tenant._id,
+    tenantId: tenant._id,
+    newState: { name: tenant.name, slug: tenant.slug, status: tenant.status, branchId: branch._id },
+    reason: 'Created from Platform Tenants Control Center',
+    req,
+  });
+
+  return { tenant, branch };
+}
+
+async function updateTenant(tenantId, payload = {}, actor, req = null) {
+  if (!mongoose.Types.ObjectId.isValid(tenantId)) {
+    const err = new Error('Invalid tenant ID.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const tenant = await Tenant.findById(tenantId);
+  if (!tenant) {
+    const err = new Error('Tenant not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const prev = {
+    name: tenant.name,
+    contactEmail: tenant.contactEmail,
+    contactPhone: tenant.contactPhone,
+    address: tenant.address,
+    city: tenant.city,
+    state: tenant.state,
+    country: tenant.country,
+    website: tenant.website,
+  };
+
+  if (payload.name !== undefined) {
+    const cleanName = String(payload.name || '').trim();
+    if (!cleanName) {
+      const err = new Error('Tenant name cannot be empty.');
+      err.statusCode = 400;
+      throw err;
+    }
+    tenant.name = cleanName;
+  }
+  if (payload.contactEmail !== undefined) tenant.contactEmail = String(payload.contactEmail || '').trim().toLowerCase();
+  if (payload.contactPhone !== undefined) tenant.contactPhone = String(payload.contactPhone || '').trim();
+  if (payload.address !== undefined) tenant.address = String(payload.address || '').trim();
+  if (payload.city !== undefined) tenant.city = String(payload.city || '').trim();
+  if (payload.state !== undefined) tenant.state = String(payload.state || '').trim();
+  if (payload.country !== undefined) tenant.country = String(payload.country || 'India').trim();
+  if (payload.website !== undefined) tenant.website = String(payload.website || '').trim();
+
+  await tenant.save();
+
+  await recordAuditLog({
+    actorUserId: actor._id,
+    actorRole: actor.role,
+    action: 'TENANT_UPDATED',
+    targetEntity: 'Tenant',
+    targetId: tenant._id,
+    tenantId: tenant._id,
+    previousState: prev,
+    newState: {
+      name: tenant.name,
+      contactEmail: tenant.contactEmail,
+      contactPhone: tenant.contactPhone,
+      city: tenant.city,
+    },
+    reason: String(payload.reason || 'Updated tenant profile').trim(),
+    req,
+  });
+
+  return tenant;
 }
 
 async function updateTenantStatus(tenantId, { status, reason = '' }, actor, req = null) {
@@ -710,16 +956,127 @@ async function updateTenantStatus(tenantId, { status, reason = '' }, actor, req 
   return tenant;
 }
 
-async function listPlatformBillingPayments({ page = 1, limit = 25, status = '' } = {}) {
+function resolveRevenueDateRange({ preset = '30d', from = '', to = '' } = {}) {
+  const now = new Date();
+  const endOfToday = new Date(now);
+  endOfToday.setHours(23, 59, 59, 999);
+  const startOfToday = new Date(now);
+  startOfToday.setHours(0, 0, 0, 0);
+
+  let start = new Date(startOfToday);
+  let end = new Date(endOfToday);
+
+  if (preset === 'today') {
+    // already startOfToday .. endOfToday
+  } else if (preset === 'yesterday') {
+    start.setDate(start.getDate() - 1);
+    end = new Date(start);
+    end.setHours(23, 59, 59, 999);
+  } else if (preset === '7d') {
+    start.setDate(start.getDate() - 6);
+  } else if (preset === '30d') {
+    start.setDate(start.getDate() - 29);
+  } else if (preset === 'thisMonth') {
+    start = new Date(now.getFullYear(), now.getMonth(), 1);
+  } else if (preset === 'lastMonth') {
+    start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    end = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
+  } else if (preset === 'thisQuarter') {
+    const qStartMonth = Math.floor(now.getMonth() / 3) * 3;
+    start = new Date(now.getFullYear(), qStartMonth, 1);
+  } else if (preset === 'thisYear') {
+    start = new Date(now.getFullYear(), 0, 1);
+  } else if (preset === 'custom' && (from || to)) {
+    if (from) {
+      const parsedFrom = new Date(from);
+      if (!Number.isNaN(parsedFrom.getTime())) {
+        start = new Date(parsedFrom);
+        start.setHours(0, 0, 0, 0);
+      }
+    }
+    if (to) {
+      const parsedTo = new Date(to);
+      if (!Number.isNaN(parsedTo.getTime())) {
+        end = new Date(parsedTo);
+        end.setHours(23, 59, 59, 999);
+      }
+    }
+  } else if (preset === 'all') {
+    start = new Date(2020, 0, 1);
+  } else {
+    start.setDate(start.getDate() - 29);
+  }
+
+  const durationMs = Math.max(1, end.getTime() - start.getTime() + 1);
+  const prevEnd = new Date(start.getTime() - 1);
+  const prevStart = new Date(prevEnd.getTime() - durationMs + 1);
+
+  return { preset, start, end, prevStart, prevEnd };
+}
+
+function buildPaymentMatchFilter({ start, end, tenantId = '', planId = '', status = '', provider = '' } = {}) {
+  const match = {
+    createdAt: { $gte: start, $lte: end },
+  };
+  if (tenantId && mongoose.Types.ObjectId.isValid(tenantId)) {
+    match.tenantId = new mongoose.Types.ObjectId(tenantId);
+  }
+  if (planId && mongoose.Types.ObjectId.isValid(planId)) {
+    match.planId = new mongoose.Types.ObjectId(planId);
+  }
+  if (status && status !== 'ALL') {
+    match.status = status;
+  }
+  if (provider && provider !== 'ALL') {
+    match.provider = provider;
+  }
+  return match;
+}
+
+async function listPlatformBillingPayments({
+  page = 1,
+  limit = 25,
+  status = '',
+  provider = '',
+  tenantId = '',
+  planId = '',
+  search = '',
+  preset = '30d',
+  from = '',
+  to = '',
+} = {}) {
   const safePage = Math.max(1, Number(page) || 1);
   const safeLimit = Math.min(100, Math.max(1, Number(limit) || 25));
-  const filter = {};
-  if (status && status !== 'ALL') filter.status = status;
+  const range = resolveRevenueDateRange({ preset, from, to });
+  const filter = buildPaymentMatchFilter({
+    start: range.start,
+    end: range.end,
+    tenantId,
+    planId,
+    status,
+    provider,
+  });
+
+  if (search && String(search).trim()) {
+    const clean = String(search).trim();
+    const rx = new RegExp(clean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    const [matchingTenants, matchingPlans] = await Promise.all([
+      Tenant.find({ $or: [{ name: rx }, { slug: rx }] }).distinct('_id'),
+      SaasPlan.find({ $or: [{ name: rx }, { code: rx }] }).distinct('_id'),
+    ]);
+    const orClauses = [{ providerOrderId: rx }, { providerPaymentId: rx }];
+    if (mongoose.Types.ObjectId.isValid(clean)) {
+      orClauses.push({ _id: new mongoose.Types.ObjectId(clean) });
+    }
+    if (matchingTenants.length > 0) orClauses.push({ tenantId: { $in: matchingTenants } });
+    if (matchingPlans.length > 0) orClauses.push({ planId: { $in: matchingPlans } });
+    filter.$or = orClauses;
+  }
 
   const [total, items] = await Promise.all([
     SaasPayment.countDocuments(filter),
     SaasPayment.find(filter)
-      .populate('tenantId', 'name slug')
+      .populate('tenantId', 'name slug city')
       .populate('planId', 'name code')
       .populate('invoiceId', 'invoiceNumber')
       .sort({ createdAt: -1 })
@@ -728,7 +1085,15 @@ async function listPlatformBillingPayments({ page = 1, limit = 25, status = '' }
       .lean(),
   ]);
 
-  return { items, pagination: { page: safePage, limit: safeLimit, total } };
+  return {
+    items,
+    pagination: {
+      page: safePage,
+      limit: safeLimit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / safeLimit)),
+    },
+  };
 }
 
 async function listPlatformBillingInvoices({ page = 1, limit = 25, status = '' } = {}) {
@@ -750,38 +1115,283 @@ async function listPlatformBillingInvoices({ page = 1, limit = 25, status = '' }
   return { items, pagination: { page: safePage, limit: safeLimit, total } };
 }
 
-async function getRevenueReport() {
-  const [analytics, byPlan, monthlyTrend] = await Promise.all([
+async function getRevenueReport(query = {}) {
+  const {
+    preset = '30d',
+    from = '',
+    to = '',
+    granularity = 'daily',
+    tenantId = '',
+    planId = '',
+    status = '',
+    provider = '',
+  } = query || {};
+
+  const range = resolveRevenueDateRange({ preset, from, to });
+  const baseMatch = buildPaymentMatchFilter({
+    start: range.start,
+    end: range.end,
+    tenantId,
+    planId,
+    status,
+    provider,
+  });
+  const prevMatch = buildPaymentMatchFilter({
+    start: range.prevStart,
+    end: range.prevEnd,
+    tenantId,
+    planId,
+    status,
+    provider,
+  });
+
+  const dateFormat = granularity === 'monthly' ? '%Y-%m' : granularity === 'weekly' ? '%Y-W%V' : '%Y-%m-%d';
+
+  const [
+    analytics,
+    statusAgg,
+    prevCapturedAgg,
+    trendAgg,
+    byTenantAgg,
+    prevTenantAgg,
+    byPlanAgg,
+    byMethodAgg,
+    recentRefunds,
+    tenantList,
+    planList,
+    activeMembersByTenant,
+    subsByPlan,
+  ] = await Promise.all([
     saasSubscriptionService.getPlatformAnalytics(),
     SaasPayment.aggregate([
-      { $match: { status: 'CAPTURED' } },
-      { $lookup: { from: 'saasplans', localField: 'planId', foreignField: '_id', as: 'plan' } },
-      { $unwind: { path: '$plan', preserveNullAndEmptyArrays: true } },
-      { $group: { _id: '$plan.name', revenue: { $sum: '$amount' }, count: { $sum: 1 } } },
-    ]),
-    SaasPayment.aggregate([
-      { $match: { status: 'CAPTURED' } },
+      { $match: baseMatch },
       {
         $group: {
-          _id: { $dateToString: { format: '%Y-%m', date: { $ifNull: ['$paidAt', '$createdAt'] } } },
+          _id: '$status',
+          count: { $sum: 1 },
+          amount: { $sum: '$amount' },
+          refundedAmount: { $sum: { $ifNull: ['$refundedAmount', 0] } },
+        },
+      },
+    ]),
+    SaasPayment.aggregate([
+      { $match: { ...prevMatch, status: 'CAPTURED' } },
+      { $group: { _id: null, revenue: { $sum: '$amount' }, count: { $sum: 1 } } },
+    ]),
+    SaasPayment.aggregate([
+      { $match: { ...baseMatch, status: 'CAPTURED' } },
+      {
+        $group: {
+          _id: { $dateToString: { format: dateFormat, date: { $ifNull: ['$paidAt', '$createdAt'] } } },
           revenue: { $sum: '$amount' },
           count: { $sum: 1 },
         },
       },
       { $sort: { _id: 1 } },
-      { $limit: 12 },
+      { $limit: 90 },
+    ]),
+    SaasPayment.aggregate([
+      { $match: { ...baseMatch, status: 'CAPTURED' } },
+      {
+        $group: {
+          _id: '$tenantId',
+          revenue: { $sum: '$amount' },
+          transactions: { $sum: 1 },
+        },
+      },
+      { $sort: { revenue: -1 } },
+      { $lookup: { from: 'tenants', localField: '_id', foreignField: '_id', as: 'tenant' } },
+      { $unwind: { path: '$tenant', preserveNullAndEmptyArrays: true } },
+    ]),
+    SaasPayment.aggregate([
+      { $match: { ...prevMatch, status: 'CAPTURED' } },
+      { $group: { _id: '$tenantId', revenue: { $sum: '$amount' } } },
+    ]),
+    SaasPayment.aggregate([
+      { $match: { ...baseMatch, status: 'CAPTURED' } },
+      {
+        $group: {
+          _id: '$planId',
+          revenue: { $sum: '$amount' },
+          successfulPayments: { $sum: 1 },
+        },
+      },
+      { $sort: { revenue: -1 } },
+      { $lookup: { from: 'saasplans', localField: '_id', foreignField: '_id', as: 'plan' } },
+      { $unwind: { path: '$plan', preserveNullAndEmptyArrays: true } },
+    ]),
+    SaasPayment.aggregate([
+      { $match: { ...baseMatch, status: 'CAPTURED' } },
+      {
+        $group: {
+          _id: '$provider',
+          count: { $sum: 1 },
+          amount: { $sum: '$amount' },
+        },
+      },
+      { $sort: { amount: -1 } },
+    ]),
+    SaasPayment.find({ ...baseMatch, status: 'REFUNDED' })
+      .populate('tenantId', 'name slug')
+      .populate('planId', 'name')
+      .sort({ refundedAt: -1, createdAt: -1 })
+      .limit(10)
+      .lean(),
+    Tenant.find({}).select('name slug').sort({ name: 1 }).lean(),
+    SaasPlan.find({}).select('name code').sort({ sortOrder: 1 }).lean(),
+    ClientProfile.aggregate([
+      { $match: { status: 'ACTIVE', tenantId: { $ne: null } } },
+      { $group: { _id: '$tenantId', count: { $sum: 1 } } },
+    ]),
+    SaasSubscription.aggregate([
+      { $match: { status: { $in: ['ACTIVE', 'TRIALING', 'GRACE_PERIOD'] } } },
+      { $group: { _id: '$planId', count: { $sum: 1 } } },
     ]),
   ]);
 
+  const statusMap = new Map(statusAgg.map((s) => [s._id, s]));
+  const successful = statusMap.get('CAPTURED') || { count: 0, amount: 0 };
+  const createdStat = statusMap.get('CREATED') || { count: 0, amount: 0 };
+  const authStat = statusMap.get('AUTHORIZED') || { count: 0, amount: 0 };
+  const pending = {
+    count: (createdStat.count || 0) + (authStat.count || 0),
+    amount: (createdStat.amount || 0) + (authStat.amount || 0),
+  };
+  const failed = statusMap.get('FAILED') || { count: 0, amount: 0 };
+  const refundedStat = statusMap.get('REFUNDED') || { count: 0, amount: 0, refundedAmount: 0 };
+  const totalRefunded = refundedStat.refundedAmount > 0 ? refundedStat.refundedAmount : refundedStat.amount || 0;
+
+  const totalRevenue = successful.amount || 0;
+  const netRevenue = Math.max(0, totalRevenue - totalRefunded);
+  const successfulCount = successful.count || 0;
+  const averageTransaction = successfulCount > 0 ? Math.round(totalRevenue / successfulCount) : 0;
+  const refundRate =
+    successfulCount + (refundedStat.count || 0) > 0
+      ? Number((((refundedStat.count || 0) / (successfulCount + (refundedStat.count || 0))) * 100).toFixed(1))
+      : 0;
+
+  const prevRevenue = prevCapturedAgg[0]?.revenue || 0;
+  const growthPercent =
+    prevRevenue > 0 ? Number((((totalRevenue - prevRevenue) / prevRevenue) * 100).toFixed(1)) : null;
+
+  const memberCountMap = new Map(activeMembersByTenant.map((m) => [String(m._id), m.count]));
+  const prevTenantMap = new Map(prevTenantAgg.map((t) => [String(t._id), t.revenue]));
+  const subPlanMap = new Map(subsByPlan.map((s) => [String(s._id), s.count]));
+
+  const byTenant = byTenantAgg.map((t) => {
+    const idStr = String(t._id);
+    const prevT = prevTenantMap.get(idStr) || 0;
+    const tGrowth = prevT > 0 ? Number((((t.revenue - prevT) / prevT) * 100).toFixed(1)) : null;
+    return {
+      tenantId: t._id,
+      name: t.tenant?.name || 'Unknown Tenant',
+      slug: t.tenant?.slug || '',
+      revenue: t.revenue,
+      transactions: t.transactions,
+      activeMembers: memberCountMap.get(idStr) || 0,
+      sharePercent: totalRevenue > 0 ? Number(((t.revenue / totalRevenue) * 100).toFixed(1)) : 0,
+      growthPercent: tGrowth,
+    };
+  });
+
+  const byPlan = byPlanAgg.map((p) => ({
+    planId: p._id,
+    planName: p.plan?.name || 'Unknown Plan',
+    revenue: p.revenue,
+    successfulPayments: p.successfulPayments,
+    subscriptionCount: subPlanMap.get(String(p._id)) || 0,
+    averageTransactionValue: p.successfulPayments > 0 ? Math.round(p.revenue / p.successfulPayments) : 0,
+    sharePercent: totalRevenue > 0 ? Number(((p.revenue / totalRevenue) * 100).toFixed(1)) : 0,
+  }));
+
+  const byMethod = byMethodAgg.map((m) => ({
+    provider: m._id || 'SANDBOX',
+    count: m.count,
+    amount: m.amount,
+    percentage: totalRevenue > 0 ? Number(((m.amount / totalRevenue) * 100).toFixed(1)) : 0,
+  }));
+
+  const insights = [];
+  if (growthPercent !== null) {
+    insights.push(
+      `Revenue ${growthPercent >= 0 ? 'increased' : 'decreased'} ${Math.abs(growthPercent)}% compared with the previous period.`
+    );
+  }
+  if (byTenant.length > 0) {
+    insights.push(`${byTenant[0].name} generated the highest revenue (${byTenant[0].sharePercent}% of total).`);
+  }
+  if (byPlan.length > 0) {
+    insights.push(`${byPlan[0].sharePercent}% of collected revenue came from ${byPlan[0].planName}.`);
+  }
+  if (pending.count > 0 || failed.count > 0) {
+    insights.push(`${pending.count} pending and ${failed.count} failed transactions in this period.`);
+  }
+
   return {
     ...analytics,
-    revenueByPlan: byPlan.map((p) => ({ planName: p._id || 'Unknown', revenue: p.revenue, count: p.count })),
-    monthlyTrend: monthlyTrend.map((m) => ({ month: m._id, revenue: m.revenue, count: m.count })),
+    dateRange: {
+      preset,
+      start: range.start.toISOString(),
+      end: range.end.toISOString(),
+    },
+    summary: {
+      totalRevenue,
+      netRevenue,
+      successfulPayments: successfulCount,
+      averageTransaction,
+      refundsAmount: totalRefunded,
+      refundCount: refundedStat.count || 0,
+      refundRate,
+      pendingAmount: pending.amount,
+      pendingCount: pending.count,
+      failedAmount: failed.amount,
+      failedCount: failed.count,
+      previousRevenue: prevRevenue,
+      growthPercent,
+    },
+    collectionStatus: {
+      successful: { count: successfulCount, amount: totalRevenue },
+      pending,
+      failed: { count: failed.count || 0, amount: failed.amount || 0 },
+      refunded: { count: refundedStat.count || 0, amount: totalRefunded },
+    },
+    trend: trendAgg.map((m) => ({ label: m._id, revenue: m.revenue, count: m.count })),
+    byTenant,
+    topTenants: byTenant.slice(0, 5),
+    byPlan,
+    byMethod,
+    recentRefunds,
+    insights,
+    filterOptions: {
+      tenants: tenantList,
+      plans: planList,
+      providers: ['RAZORPAY', 'SANDBOX', 'MANUAL'],
+    },
+    revenueByPlan: byPlan.map((p) => ({ planName: p.planName, revenue: p.revenue, count: p.successfulPayments })),
+    monthlyTrend: trendAgg.map((m) => ({ month: m._id, revenue: m.revenue, count: m.count })),
   };
 }
 
 async function exportRevenueCsv(actor, req = null) {
-  const payments = await SaasPayment.find({ status: { $in: ['CAPTURED', 'REFUNDED', 'FAILED'] } })
+  const query = req?.query || {};
+  const range = resolveRevenueDateRange({
+    preset: query.preset || 'all',
+    from: query.from || '',
+    to: query.to || '',
+  });
+  const filter = buildPaymentMatchFilter({
+    start: range.start,
+    end: range.end,
+    tenantId: query.tenantId || '',
+    planId: query.planId || '',
+    status: query.status && query.status !== 'ALL' ? query.status : '',
+    provider: query.provider || '',
+  });
+  if (!filter.status) {
+    filter.status = { $in: ['CAPTURED', 'REFUNDED', 'FAILED'] };
+  }
+
+  const payments = await SaasPayment.find(filter)
     .populate('tenantId', 'name slug')
     .populate('planId', 'name')
     .populate('invoiceId', 'invoiceNumber')
@@ -789,7 +1399,7 @@ async function exportRevenueCsv(actor, req = null) {
     .limit(5000)
     .lean();
 
-  const header = 'InvoiceNumber,Tenant,Plan,Amount,Currency,Provider,OrderID,PaymentID,Status,Date\n';
+  const header = 'InvoiceNumber,Tenant,Plan,Amount,RefundedAmount,Currency,Provider,OrderID,PaymentID,Status,Date\n';
   const rows = payments
     .map((p) =>
       [
@@ -797,6 +1407,7 @@ async function exportRevenueCsv(actor, req = null) {
         `"${String(p.tenantId?.name || '').replace(/"/g, '""')}"`,
         `"${String(p.planId?.name || '').replace(/"/g, '""')}"`,
         p.amount,
+        p.refundedAmount || 0,
         p.currency,
         p.provider,
         p.providerOrderId || '',
@@ -819,62 +1430,370 @@ async function exportRevenueCsv(actor, req = null) {
   return header + rows;
 }
 
-async function listGlobalDeviceFleet({ page = 1, limit = 25, tenantId = '', manufacturer = '', status = '' } = {}) {
+function computeDeviceHealth(device, cmdStats = { pending: 0, failed: 0 }) {
+  const nowMs = Date.now();
+  const timeoutMs = Math.max(60, Number(device.heartbeatTimeoutSeconds || 180)) * 1000;
+  const lastComm = device.lastSeenAt || device.lastDeviceHeartbeatAt || device.lastAdmsRequestAt || null;
+  const lastCommMs = lastComm ? new Date(lastComm).getTime() : 0;
+  const isStale = lastCommMs > 0 ? nowMs - lastCommMs > timeoutMs : true;
+
+  let effectiveStatus = device.status || 'OFFLINE';
+  if (device.status === 'ONLINE' && isStale) {
+    effectiveStatus = 'OFFLINE';
+  }
+
+  let syncHealth = 'UNKNOWN';
+  if (device.status === 'DISABLED' || device.status === 'REPLACED') {
+    syncHealth = 'FAILED';
+  } else if (cmdStats.failed > 0 || device.lastAdmsError || device.status === 'ERROR') {
+    syncHealth = 'FAILED';
+  } else if (effectiveStatus === 'ONLINE' && device.lastSyncAt) {
+    syncHealth = nowMs - new Date(device.lastSyncAt).getTime() > timeoutMs * 3 ? 'DELAYED' : 'HEALTHY';
+  } else if (effectiveStatus === 'ONLINE') {
+    syncHealth = 'HEALTHY';
+  } else if (lastCommMs > 0) {
+    syncHealth = 'DELAYED';
+  }
+
+  return { effectiveStatus, syncHealth, lastComm };
+}
+
+async function listGlobalDeviceFleet({
+  page = 1,
+  limit = 25,
+  search = '',
+  tenantId = '',
+  branchId = '',
+  manufacturer = '',
+  model = '',
+  status = '',
+  protocol = '',
+  syncStatus = '',
+} = {}) {
   const safePage = Math.max(1, Number(page) || 1);
   const safeLimit = Math.min(100, Math.max(1, Number(limit) || 25));
-  const filter = {};
+  const filter = { status: { $ne: 'REPLACED' } };
   if (tenantId && mongoose.Types.ObjectId.isValid(tenantId)) filter.tenantId = tenantId;
+  if (branchId && mongoose.Types.ObjectId.isValid(branchId)) filter.branchId = branchId;
   if (manufacturer && manufacturer !== 'ALL') filter.manufacturer = manufacturer;
-  if (status && status !== 'ALL') filter.status = status;
+  if (model && model !== 'ALL') filter.model = model;
+  if (protocol && protocol !== 'ALL') filter.communicationProtocol = protocol;
+  if (status && status !== 'ALL' && status !== 'ONLINE' && status !== 'OFFLINE') {
+    filter.status = status;
+  }
 
-  const [total, devices] = await Promise.all([
-    BiometricDevice.countDocuments(filter),
+  if (search && String(search).trim()) {
+    const clean = String(search).trim();
+    const rx = new RegExp(clean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    const matchingBranches = await Branch.find({ name: rx }).distinct('_id');
+    const orClauses = [{ deviceName: rx }, { serialNumber: rx }, { model: rx }, { manufacturer: rx }];
+    if (!Number.isNaN(Number(clean))) {
+      orClauses.push({ deviceId: Number(clean) });
+    }
+    if (mongoose.Types.ObjectId.isValid(clean)) {
+      orClauses.push({ _id: new mongoose.Types.ObjectId(clean) });
+      orClauses.push({ branchId: new mongoose.Types.ObjectId(clean) });
+    }
+    if (matchingBranches.length > 0) {
+      orClauses.push({ branchId: { $in: matchingBranches } });
+    }
+    filter.$or = orClauses;
+  }
+
+  const [allMatchingDevices, bridges, recentCommands, recentEvents, tenants, branches, models] = await Promise.all([
     BiometricDevice.find(filter)
       .select('-admsSecretKey -discoveredUsers')
       .populate('tenantId', 'name slug')
       .populate('branchId', 'name city code')
       .sort({ updatedAt: -1 })
-      .skip((safePage - 1) * safeLimit)
-      .limit(safeLimit)
       .lean(),
+    BridgeRegistration.find({})
+      .select('-credentialHash')
+      .populate('tenantId', 'name slug')
+      .populate('branchId', 'name city')
+      .sort({ updatedAt: -1 })
+      .limit(30)
+      .lean(),
+    BiometricDeviceCommand.find({})
+      .populate('deviceId', 'deviceName serialNumber')
+      .populate('branchId', 'name')
+      .sort({ createdAt: -1 })
+      .limit(30)
+      .lean(),
+    BiometricDeviceLog.find({})
+      .populate('deviceId', 'deviceName serialNumber')
+      .populate('branchId', 'name')
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .lean(),
+    Tenant.find({}).select('name slug').sort({ name: 1 }).lean(),
+    Branch.find({}).select('name city tenantId').sort({ name: 1 }).lean(),
+    BiometricDevice.distinct('model'),
   ]);
 
-  const deviceIds = devices.map((d) => d._id);
-  const [cmdCounts, bridges] = await Promise.all([
-    BiometricDeviceCommand.aggregate([
-      { $match: { deviceId: { $in: deviceIds }, status: { $in: ['PENDING', 'SENT', 'FAILED'] } } },
-      {
-        $group: {
-          _id: '$deviceId',
-          pending: { $sum: { $cond: [{ $in: ['$status', ['PENDING', 'SENT']] }, 1, 0] } },
-          failed: { $sum: { $cond: [{ $eq: ['$status', 'FAILED'] }, 1, 0] } },
-        },
+  const deviceIds = allMatchingDevices.map((d) => d._id);
+  const cmdCounts = await BiometricDeviceCommand.aggregate([
+    { $match: { deviceId: { $in: deviceIds }, status: { $in: ['PENDING', 'SENT', 'FAILED'] } } },
+    {
+      $group: {
+        _id: '$deviceId',
+        pending: { $sum: { $cond: [{ $in: ['$status', ['PENDING', 'SENT']] }, 1, 0] } },
+        failed: { $sum: { $cond: [{ $eq: ['$status', 'FAILED'] }, 1, 0] } },
       },
-    ]),
-    BridgeRegistration.find({ assignedDeviceIds: { $in: deviceIds } })
-      .select('bridgeId bridgeName status lastHeartbeatAt assignedDeviceIds')
-      .lean(),
+    },
   ]);
 
   const cmdMap = new Map(cmdCounts.map((c) => [String(c._id), c]));
-  const items = devices.map((d) => {
+  const enriched = allMatchingDevices.map((d) => {
     const c = cmdMap.get(String(d._id)) || { pending: 0, failed: 0 };
+    const { effectiveStatus, syncHealth } = computeDeviceHealth(d, c);
     const assignedBridge = bridges.find((b) =>
       (b.assignedDeviceIds || []).some((id) => String(id) === String(d._id))
     );
     return {
       ...d,
+      effectiveStatus,
+      syncHealth,
       pendingCommands: c.pending,
       failedCommands: c.failed,
       bridge: assignedBridge || null,
     };
   });
 
+  const postFiltered = enriched.filter((d) => {
+    if (status === 'ONLINE' && d.effectiveStatus !== 'ONLINE') return false;
+    if (status === 'OFFLINE' && d.effectiveStatus !== 'OFFLINE') return false;
+    if (syncStatus && syncStatus !== 'ALL' && d.syncHealth !== syncStatus) return false;
+    return true;
+  });
+
+  const total = postFiltered.length;
+  const pagedItems = postFiltered.slice((safePage - 1) * safeLimit, safePage * safeLimit);
+
+  const onlineDevices = enriched.filter((d) => d.effectiveStatus === 'ONLINE').length;
+  const offlineDevices = enriched.filter((d) => d.effectiveStatus === 'OFFLINE').length;
+  const totalPendingCommands = enriched.reduce((s, d) => s + (d.pendingCommands || 0), 0);
+  const syncIssues = enriched.filter((d) => d.syncHealth === 'FAILED' || d.syncHealth === 'DELAYED').length;
+  const activeBranches = new Set(enriched.map((d) => String(d.branchId?._id || d.branchId)).filter(Boolean)).size;
+
+  const alerts = [];
+  for (const d of enriched) {
+    if (d.effectiveStatus === 'OFFLINE' && d.isActive !== false) {
+      alerts.push({
+        id: `offline-${d._id}`,
+        severity: 'warning',
+        deviceId: d._id,
+        title: `${d.deviceName} (${d.serialNumber}) is offline`,
+      });
+    } else if (d.syncHealth === 'FAILED') {
+      alerts.push({
+        id: `sync-${d._id}`,
+        severity: 'danger',
+        deviceId: d._id,
+        title: `${d.deviceName} has sync/command failures`,
+      });
+    }
+  }
+
   return {
-    items,
+    items: pagedItems,
+    summary: {
+      totalDevices: enriched.length,
+      onlineDevices,
+      offlineDevices,
+      pendingCommands: totalPendingCommands,
+      syncIssues,
+      activeBranches,
+    },
+    alerts: alerts.slice(0, 10),
+    bridges,
+    commands: recentCommands,
+    recentEvents,
+    filterOptions: {
+      tenants,
+      branches,
+      models: models.filter(Boolean),
+      protocols: ['ADMS', 'TCP'],
+    },
     supportedModels: SUPPORTED_DEVICE_MODELS,
-    pagination: { page: safePage, limit: safeLimit, total },
+    pagination: {
+      page: safePage,
+      limit: safeLimit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / safeLimit)),
+    },
   };
+}
+
+async function getFleetDeviceDetail(deviceId) {
+  if (!mongoose.Types.ObjectId.isValid(deviceId)) {
+    const err = new Error('Invalid device ID.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const device = await BiometricDevice.findById(deviceId)
+    .select('-admsSecretKey -discoveredUsers')
+    .populate('tenantId', 'name slug')
+    .populate('branchId', 'name city code')
+    .lean();
+  if (!device) {
+    const err = new Error('Biometric device not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const [commands, logs, bridge, mappingStats] = await Promise.all([
+    BiometricDeviceCommand.find({ deviceId }).sort({ createdAt: -1 }).limit(20).lean(),
+    BiometricDeviceLog.find({ deviceId }).sort({ createdAt: -1 }).limit(20).lean(),
+    BridgeRegistration.findOne({ assignedDeviceIds: deviceId }).select('-credentialHash').lean(),
+    BiometricUserMapping.aggregate([
+      { $match: { branchId: device.branchId?._id || device.branchId } },
+      {
+        $group: {
+          _id: null,
+          totalMapped: { $sum: 1 },
+          activeMapped: { $sum: { $cond: [{ $eq: ['$isActive', true] }, 1, 0] } },
+        },
+      },
+    ]),
+  ]);
+
+  const cmdStats = {
+    pending: commands.filter((c) => ['PENDING', 'SENT'].includes(c.status)).length,
+    failed: commands.filter((c) => c.status === 'FAILED').length,
+  };
+  const { effectiveStatus, syncHealth } = computeDeviceHealth(device, cmdStats);
+
+  return {
+    device: { ...device, effectiveStatus, syncHealth },
+    bridge,
+    commands,
+    logs,
+    userSync: {
+      totalMapped: mappingStats[0]?.totalMapped || 0,
+      activeMapped: mappingStats[0]?.activeMapped || 0,
+    },
+  };
+}
+
+async function queueFleetDeviceCommand(deviceId, { commandType = 'INFO' } = {}, actor, req = null) {
+  const allowed = ['INFO', 'CHECK', 'DATA_QUERY_USERINFO'];
+  if (!allowed.includes(commandType)) {
+    const err = new Error('Unsupported or unsafe platform command type.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!mongoose.Types.ObjectId.isValid(deviceId)) {
+    const err = new Error('Invalid device ID.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const device = await BiometricDevice.findById(deviceId);
+  if (!device) {
+    const err = new Error('Biometric device not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (!device.isActive || device.status === 'DISABLED') {
+    const err = new Error('Cannot queue commands for a disabled device.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const commandId = `CMD-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+  const commandPayload =
+    commandType === 'INFO'
+      ? `C:${commandId}:INFO`
+      : commandType === 'CHECK'
+      ? `C:${commandId}:CHECK`
+      : `C:${commandId}:DATA QUERY USERINFO`;
+
+  const cmd = await BiometricDeviceCommand.create({
+    deviceId: device._id,
+    branchId: device.branchId,
+    commandId,
+    commandType,
+    commandPayload,
+    status: 'PENDING',
+  });
+
+  await recordAuditLog({
+    actorUserId: actor._id,
+    actorRole: actor.role,
+    action: 'PLATFORM_DEVICE_COMMAND_QUEUED',
+    targetEntity: 'BiometricDeviceCommand',
+    targetId: cmd._id,
+    tenantId: device.tenantId,
+    newState: { commandType, commandId, status: 'PENDING' },
+    req,
+  });
+
+  return cmd;
+}
+
+async function retryFleetCommand(commandId, actor, req = null) {
+  if (!mongoose.Types.ObjectId.isValid(commandId)) {
+    const err = new Error('Invalid command ID.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const cmd = await BiometricDeviceCommand.findById(commandId);
+  if (!cmd) {
+    const err = new Error('Device command not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (cmd.status !== 'FAILED') {
+    const err = new Error('Only FAILED commands can be retried safely.');
+    err.statusCode = 409;
+    throw err;
+  }
+
+  cmd.status = 'PENDING';
+  cmd.errorMessage = '';
+  cmd.retryCount = Number(cmd.retryCount || 0) + 1;
+  await cmd.save();
+
+  await recordAuditLog({
+    actorUserId: actor._id,
+    actorRole: actor.role,
+    action: 'PLATFORM_DEVICE_COMMAND_RETRIED',
+    targetEntity: 'BiometricDeviceCommand',
+    targetId: cmd._id,
+    newState: { commandId: cmd.commandId, status: 'PENDING', retryCount: cmd.retryCount },
+    req,
+  });
+
+  return cmd;
+}
+
+async function enableFleetDevice(deviceId, reason, actor, req = null) {
+  const device = await BiometricDevice.findById(deviceId);
+  if (!device) {
+    const err = new Error('Biometric device not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  const prevStatus = device.status;
+  device.isActive = true;
+  device.status = 'OFFLINE';
+  device.errorMessage = '';
+  await device.save();
+
+  await recordAuditLog({
+    actorUserId: actor._id,
+    actorRole: actor.role,
+    action: 'PLATFORM_DEVICE_ENABLED',
+    targetEntity: 'BiometricDevice',
+    targetId: device._id,
+    tenantId: device.tenantId,
+    previousState: { status: prevStatus, isActive: false },
+    newState: { status: 'OFFLINE', isActive: true },
+    reason: String(reason || 'Re-enabled from Platform Device Management').trim(),
+    req,
+  });
+
+  return device;
 }
 
 async function disableFleetDevice(deviceId, reason, actor, req = null) {
@@ -1052,34 +1971,167 @@ async function getOnboardingOverview() {
   });
 }
 
-async function sendPlatformAnnouncement({ title, message, category = 'ANNOUNCEMENT', targetScope = 'ALL_ACTIVE', targetIds = [], idempotencyKey = '' }, actor, req = null) {
-  if (!title || !message) {
+function getAnnouncementChannelAvailability() {
+  return {
+    IN_APP: { enabled: true, reason: 'Active across platform & tenant portals' },
+    EMAIL: {
+      enabled: Boolean(process.env.SMTP_HOST || process.env.EMAIL_HOST || process.env.MAIL_HOST),
+      reason:
+        process.env.SMTP_HOST || process.env.EMAIL_HOST || process.env.MAIL_HOST
+          ? 'SMTP provider configured'
+          : 'SMTP provider credentials not configured',
+    },
+    WHATSAPP: {
+      enabled: Boolean(process.env.WHATSAPP_API_TOKEN || process.env.WHATSAPP_TOKEN),
+      reason:
+        process.env.WHATSAPP_API_TOKEN || process.env.WHATSAPP_TOKEN
+          ? 'WhatsApp Business API configured'
+          : 'WhatsApp provider credentials not configured',
+    },
+  };
+}
+
+async function resolveAnnouncementRecipientCount({ targetScope = 'ALL_ACTIVE', targetIds = [], targetAudience = 'BRANCH_ADMINS' }) {
+  const validIds = (Array.isArray(targetIds) ? targetIds : []).filter((id) => mongoose.Types.ObjectId.isValid(id));
+  if (targetScope === 'PLATFORM_ADMINS' || targetAudience === 'PLATFORM_ADMINS') {
+    return User.countDocuments({ role: { $in: PLATFORM_ROLES }, status: 'ACTIVE' });
+  }
+  if (targetScope === 'SPECIFIC_BRANCHES') {
+    if (validIds.length === 0) return 0;
+    return Branch.countDocuments({ _id: { $in: validIds }, isActive: true });
+  }
+  let tenantFilter = { status: 'ACTIVE' };
+  if (targetScope === 'SPECIFIC_TENANTS') {
+    if (validIds.length === 0) return 0;
+    tenantFilter = { _id: { $in: validIds } };
+  } else if (targetScope === 'SPECIFIC_PLANS') {
+    if (validIds.length === 0) return 0;
+    const tIds = await SaasSubscription.find({
+      planId: { $in: validIds },
+      status: { $in: ['TRIALING', 'ACTIVE'] },
+    }).distinct('tenantId');
+    tenantFilter = { _id: { $in: tIds } };
+  }
+  return Tenant.countDocuments(tenantFilter);
+}
+
+async function processDueAnnouncements() {
+  const now = new Date();
+  const dueScheduled = await PlatformAnnouncement.find({
+    status: 'SCHEDULED',
+    scheduledAt: { $lte: now },
+  }).lean();
+
+  for (const item of dueScheduled) {
+    const count = await resolveAnnouncementRecipientCount(item);
+    await PlatformAnnouncement.updateOne(
+      { _id: item._id, status: 'SCHEDULED' },
+      {
+        $set: {
+          status: 'PUBLISHED',
+          publishedAt: now,
+          recipientCount: count,
+          deliveredCount: count,
+        },
+      }
+    );
+  }
+
+  await PlatformAnnouncement.updateMany(
+    {
+      status: { $in: ['PUBLISHED', 'SENT'] },
+      expiresAt: { $ne: null, $lte: now },
+    },
+    { $set: { status: 'EXPIRED' } }
+  );
+}
+
+async function sendPlatformAnnouncement(payload = {}, actor, req = null) {
+  const {
+    title,
+    summary = '',
+    message,
+    category = 'ANNOUNCEMENT',
+    priority = 'NORMAL',
+    targetScope = 'ALL_ACTIVE',
+    targetAudience = 'BRANCH_ADMINS',
+    targetIds = [],
+    channels = ['IN_APP'],
+    action = 'PUBLISH',
+    scheduledAt = null,
+    expiresAt = null,
+    idempotencyKey = '',
+  } = payload;
+
+  if (!String(title || '').trim() || !String(message || '').trim()) {
     const err = new Error('Announcement title and message are required.');
     err.statusCode = 400;
     throw err;
   }
 
-  let tenantFilter = { status: 'ACTIVE' };
-  if (targetScope === 'SPECIFIC_TENANTS' && targetIds.length > 0) {
-    tenantFilter = { _id: { $in: targetIds } };
-  } else if (targetScope === 'SPECIFIC_PLANS' && targetIds.length > 0) {
-    const tIds = await SaasSubscription.find({ planId: { $in: targetIds }, status: { $in: ['TRIALING', 'ACTIVE'] } }).distinct('tenantId');
-    tenantFilter = { _id: { $in: tIds } };
+  const validTargetIds = (Array.isArray(targetIds) ? targetIds : []).filter((id) => mongoose.Types.ObjectId.isValid(id));
+  if (
+    ['SPECIFIC_TENANTS', 'SPECIFIC_PLANS', 'SPECIFIC_BRANCHES'].includes(targetScope) &&
+    validTargetIds.length === 0
+  ) {
+    const err = new Error('Please select at least one target tenant, plan, or branch.');
+    err.statusCode = 400;
+    throw err;
   }
 
-  const targetTenants = await Tenant.find(tenantFilter).select('_id contactEmail name').lean();
+  const now = new Date();
+  let parsedSchedule = scheduledAt ? new Date(scheduledAt) : null;
+  let parsedExpiry = expiresAt ? new Date(expiresAt) : null;
+  if (parsedSchedule && Number.isNaN(parsedSchedule.getTime())) parsedSchedule = null;
+  if (parsedExpiry && Number.isNaN(parsedExpiry.getTime())) parsedExpiry = null;
+
+  if (action === 'SCHEDULE') {
+    if (!parsedSchedule || parsedSchedule <= now) {
+      const err = new Error('Scheduled publication time must be in the future.');
+      err.statusCode = 400;
+      throw err;
+    }
+  }
+  const effectivePubTime = action === 'SCHEDULE' && parsedSchedule ? parsedSchedule : now;
+  if (parsedExpiry && parsedExpiry <= effectivePubTime) {
+    const err = new Error('Expiry date must be later than the publication time.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const channelAvail = getAnnouncementChannelAvailability();
+  const safeChannels = (Array.isArray(channels) ? channels : ['IN_APP']).filter(
+    (ch) => channelAvail[ch]?.enabled
+  );
+  if (safeChannels.length === 0) safeChannels.push('IN_APP');
+
+  const recipientCount = await resolveAnnouncementRecipientCount({
+    targetScope,
+    targetIds: validTargetIds,
+    targetAudience,
+  });
+
+  const status =
+    action === 'DRAFT' ? 'DRAFT' : action === 'SCHEDULE' ? 'SCHEDULED' : 'PUBLISHED';
   const key = idempotencyKey || `ann-${crypto.randomBytes(6).toString('hex')}`;
 
   const doc = await PlatformAnnouncement.create({
-    title,
-    message,
+    title: String(title).trim(),
+    summary: String(summary || '').trim(),
+    message: String(message).trim(),
     category,
+    priority,
     targetScope,
-    targetIds,
-    recipientCount: targetTenants.length,
-    deliveredCount: targetTenants.length,
+    targetAudience,
+    targetIds: validTargetIds,
+    channels: safeChannels,
+    recipientCount,
+    deliveredCount: status === 'PUBLISHED' ? recipientCount : 0,
     failedCount: 0,
-    status: 'SENT',
+    status,
+    scheduledAt: status === 'SCHEDULED' ? parsedSchedule : null,
+    publishedAt: status === 'PUBLISHED' ? now : null,
+    expiresAt: parsedExpiry,
     sentByUserId: actor._id,
     idempotencyKey: key,
   });
@@ -1087,19 +2139,323 @@ async function sendPlatformAnnouncement({ title, message, category = 'ANNOUNCEME
   await recordAuditLog({
     actorUserId: actor._id,
     actorRole: actor.role,
-    action: 'PLATFORM_ANNOUNCEMENT_SENT',
+    action: `PLATFORM_ANNOUNCEMENT_${status}`,
     targetEntity: 'PlatformAnnouncement',
     targetId: doc._id,
-    newState: { targetScope, recipientCount: targetTenants.length },
-    reason: title,
+    newState: { targetScope, status, priority, recipientCount },
+    reason: doc.title,
     req,
   });
 
   return doc;
 }
 
-async function listAnnouncements() {
-  return PlatformAnnouncement.find({}).populate('sentByUserId', 'name role').sort({ createdAt: -1 }).limit(50).lean();
+async function listAnnouncements(query = {}) {
+  await processDueAnnouncements();
+  const {
+    page = 1,
+    limit = 20,
+    search = '',
+    status = 'ALL',
+    category = 'ALL',
+    priority = 'ALL',
+    targetScope = 'ALL',
+    sort = 'newest',
+  } = query || {};
+
+  const safePage = Math.max(1, Number(page) || 1);
+  const safeLimit = Math.min(100, Math.max(1, Number(limit) || 20));
+  const filter = {};
+  if (status && status !== 'ALL') {
+    if (status === 'PUBLISHED') filter.status = { $in: ['PUBLISHED', 'SENT'] };
+    else filter.status = status;
+  }
+  if (category && category !== 'ALL') filter.category = category;
+  if (priority && priority !== 'ALL') filter.priority = priority;
+  if (targetScope && targetScope !== 'ALL') filter.targetScope = targetScope;
+  if (search && String(search).trim()) {
+    const rx = new RegExp(String(search).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    filter.$or = [{ title: rx }, { summary: rx }, { message: rx }];
+  }
+
+  let sortSpec = { createdAt: -1 };
+  if (sort === 'oldest') sortSpec = { createdAt: 1 };
+  else if (sort === 'priority') sortSpec = { priority: 1, createdAt: -1 };
+  else if (sort === 'publishDate') sortSpec = { publishedAt: -1, scheduledAt: -1, createdAt: -1 };
+
+  const [total, announcements, statusCountsAgg, tenants, plans, branches] = await Promise.all([
+    PlatformAnnouncement.countDocuments(filter),
+    PlatformAnnouncement.find(filter)
+      .populate('sentByUserId', 'name role')
+      .sort(sortSpec)
+      .skip((safePage - 1) * safeLimit)
+      .limit(safeLimit)
+      .lean(),
+    PlatformAnnouncement.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+    Tenant.find({}).select('name slug city status').sort({ name: 1 }).lean(),
+    SaasPlan.find({}).select('name code status').sort({ sortOrder: 1 }).lean(),
+    Branch.find({ isActive: true }).select('name city tenantId').sort({ name: 1 }).lean(),
+  ]);
+
+  const countMap = new Map(statusCountsAgg.map((s) => [s._id, s.count]));
+  const publishedCount = (countMap.get('PUBLISHED') || 0) + (countMap.get('SENT') || 0);
+  const scheduledCount = countMap.get('SCHEDULED') || 0;
+  const draftsCount = countMap.get('DRAFT') || 0;
+  const expiredOrArchivedCount = (countMap.get('EXPIRED') || 0) + (countMap.get('ARCHIVED') || 0);
+  const totalAll = statusCountsAgg.reduce((s, r) => s + r.count, 0);
+
+  return {
+    announcements,
+    summary: {
+      total: totalAll,
+      published: publishedCount,
+      scheduled: scheduledCount,
+      drafts: draftsCount,
+      expiredOrArchived: expiredOrArchivedCount,
+    },
+    channelAvailability: getAnnouncementChannelAvailability(),
+    filterOptions: { tenants, plans, branches },
+    pagination: {
+      page: safePage,
+      limit: safeLimit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / safeLimit)),
+    },
+  };
+}
+
+async function updateAnnouncement(id, payload = {}, actor, req = null) {
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    const err = new Error('Invalid announcement ID.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const doc = await PlatformAnnouncement.findById(id);
+  if (!doc) {
+    const err = new Error('Announcement not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (!['DRAFT', 'SCHEDULED'].includes(doc.status)) {
+    const err = new Error('Only DRAFT or SCHEDULED announcements can be edited directly.');
+    err.statusCode = 409;
+    throw err;
+  }
+
+  if (payload.title !== undefined) doc.title = String(payload.title || '').trim();
+  if (payload.summary !== undefined) doc.summary = String(payload.summary || '').trim();
+  if (payload.message !== undefined) doc.message = String(payload.message || '').trim();
+  if (payload.category !== undefined) doc.category = payload.category;
+  if (payload.priority !== undefined) doc.priority = payload.priority;
+  if (payload.targetScope !== undefined) doc.targetScope = payload.targetScope;
+  if (payload.targetAudience !== undefined) doc.targetAudience = payload.targetAudience;
+  if (payload.targetIds !== undefined) {
+    doc.targetIds = (Array.isArray(payload.targetIds) ? payload.targetIds : []).filter((x) =>
+      mongoose.Types.ObjectId.isValid(x)
+    );
+  }
+  if (payload.scheduledAt !== undefined) {
+    doc.scheduledAt = payload.scheduledAt ? new Date(payload.scheduledAt) : null;
+  }
+  if (payload.expiresAt !== undefined) {
+    doc.expiresAt = payload.expiresAt ? new Date(payload.expiresAt) : null;
+  }
+
+  doc.recipientCount = await resolveAnnouncementRecipientCount(doc);
+  doc.updatedByUserId = actor._id;
+  doc.editHistory.push({
+    editedByUserId: actor._id,
+    editedAt: new Date(),
+    note: String(payload.editNote || 'Updated announcement').trim(),
+  });
+  await doc.save();
+
+  await recordAuditLog({
+    actorUserId: actor._id,
+    actorRole: actor.role,
+    action: 'PLATFORM_ANNOUNCEMENT_UPDATED',
+    targetEntity: 'PlatformAnnouncement',
+    targetId: doc._id,
+    reason: doc.title,
+    req,
+  });
+
+  return doc;
+}
+
+async function publishAnnouncement(id, actor, req = null) {
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    const err = new Error('Invalid announcement ID.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const doc = await PlatformAnnouncement.findById(id);
+  if (!doc) {
+    const err = new Error('Announcement not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (!['DRAFT', 'SCHEDULED'].includes(doc.status)) {
+    const err = new Error('Announcement is already published or archived.');
+    err.statusCode = 409;
+    throw err;
+  }
+
+  const count = await resolveAnnouncementRecipientCount(doc);
+  doc.status = 'PUBLISHED';
+  doc.publishedAt = new Date();
+  doc.recipientCount = count;
+  doc.deliveredCount = count;
+  doc.updatedByUserId = actor._id;
+  await doc.save();
+
+  await recordAuditLog({
+    actorUserId: actor._id,
+    actorRole: actor.role,
+    action: 'PLATFORM_ANNOUNCEMENT_PUBLISHED',
+    targetEntity: 'PlatformAnnouncement',
+    targetId: doc._id,
+    newState: { recipientCount: count },
+    reason: doc.title,
+    req,
+  });
+
+  return doc;
+}
+
+async function cancelScheduledAnnouncement(id, actor, req = null) {
+  const doc = await PlatformAnnouncement.findById(id);
+  if (!doc || doc.status !== 'SCHEDULED') {
+    const err = new Error('Only SCHEDULED announcements can be cancelled.');
+    err.statusCode = 409;
+    throw err;
+  }
+  doc.status = 'DRAFT';
+  doc.cancelledAt = new Date();
+  doc.scheduledAt = null;
+  doc.updatedByUserId = actor._id;
+  await doc.save();
+
+  await recordAuditLog({
+    actorUserId: actor._id,
+    actorRole: actor.role,
+    action: 'PLATFORM_ANNOUNCEMENT_CANCELLED',
+    targetEntity: 'PlatformAnnouncement',
+    targetId: doc._id,
+    reason: doc.title,
+    req,
+  });
+  return doc;
+}
+
+async function duplicateAnnouncement(id, actor, req = null) {
+  const source = await PlatformAnnouncement.findById(id).lean();
+  if (!source) {
+    const err = new Error('Announcement not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  const copy = await PlatformAnnouncement.create({
+    title: `${source.title} (Copy)`.slice(0, 200),
+    summary: source.summary || '',
+    message: source.message,
+    category: source.category,
+    priority: source.priority || 'NORMAL',
+    targetScope: source.targetScope,
+    targetAudience: source.targetAudience || 'BRANCH_ADMINS',
+    targetIds: source.targetIds || [],
+    channels: source.channels || ['IN_APP'],
+    recipientCount: source.recipientCount || 0,
+    deliveredCount: 0,
+    failedCount: 0,
+    status: 'DRAFT',
+    sentByUserId: actor._id,
+    idempotencyKey: `ann-${crypto.randomBytes(6).toString('hex')}`,
+  });
+
+  await recordAuditLog({
+    actorUserId: actor._id,
+    actorRole: actor.role,
+    action: 'PLATFORM_ANNOUNCEMENT_DUPLICATED',
+    targetEntity: 'PlatformAnnouncement',
+    targetId: copy._id,
+    reason: copy.title,
+    req,
+  });
+  return copy;
+}
+
+async function archiveAnnouncement(id, actor, req = null) {
+  const doc = await PlatformAnnouncement.findById(id);
+  if (!doc) {
+    const err = new Error('Announcement not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  doc.status = 'ARCHIVED';
+  doc.archivedAt = new Date();
+  doc.updatedByUserId = actor._id;
+  await doc.save();
+
+  await recordAuditLog({
+    actorUserId: actor._id,
+    actorRole: actor.role,
+    action: 'PLATFORM_ANNOUNCEMENT_ARCHIVED',
+    targetEntity: 'PlatformAnnouncement',
+    targetId: doc._id,
+    reason: doc.title,
+    req,
+  });
+  return doc;
+}
+
+async function restoreAnnouncement(id, actor, req = null) {
+  const doc = await PlatformAnnouncement.findById(id);
+  if (!doc || doc.status !== 'ARCHIVED') {
+    const err = new Error('Only ARCHIVED announcements can be restored.');
+    err.statusCode = 409;
+    throw err;
+  }
+  doc.status = doc.publishedAt ? 'PUBLISHED' : 'DRAFT';
+  doc.archivedAt = null;
+  doc.updatedByUserId = actor._id;
+  await doc.save();
+
+  await recordAuditLog({
+    actorUserId: actor._id,
+    actorRole: actor.role,
+    action: 'PLATFORM_ANNOUNCEMENT_RESTORED',
+    targetEntity: 'PlatformAnnouncement',
+    targetId: doc._id,
+    reason: doc.title,
+    req,
+  });
+  return doc;
+}
+
+async function deleteAnnouncement(id, actor, req = null) {
+  const doc = await PlatformAnnouncement.findById(id);
+  if (!doc) {
+    const err = new Error('Announcement not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (!['DRAFT', 'ARCHIVED'].includes(doc.status) || doc.deliveredCount > 0) {
+    const err = new Error('Published announcements with delivery history cannot be deleted. Archive them instead.');
+    err.statusCode = 409;
+    throw err;
+  }
+  await PlatformAnnouncement.deleteOne({ _id: id });
+  await recordAuditLog({
+    actorUserId: actor._id,
+    actorRole: actor.role,
+    action: 'PLATFORM_ANNOUNCEMENT_DELETED',
+    targetEntity: 'PlatformAnnouncement',
+    targetId: id,
+    reason: doc.title,
+    req,
+  });
+  return { deleted: true, id };
 }
 
 async function listAuditLogs({ page = 1, limit = 30, action = '', tenantId = '' } = {}) {
@@ -1156,28 +2512,499 @@ async function getSystemHealth() {
   };
 }
 
+const SUPPORTED_CURRENCIES = ['INR', 'USD', 'AED', 'GBP', 'EUR', 'SGD'];
+const SUPPORTED_LOCALES = ['en-IN', 'en-US', 'en-GB', 'en-AE'];
+const SUPPORTED_DATE_FORMATS = ['DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD'];
+const SUPPORTED_TIME_FORMATS = ['12h', '24h'];
+
+function isValidEmailAddress(val) {
+  if (typeof val !== 'string') return false;
+  const s = val.trim();
+  return s.length > 0 && s.length <= 254 && !/[\r\n]/.test(s) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+}
+
+function isValidSafeUrl(val) {
+  const s = String(val || '').trim();
+  if (!s) return true;
+  if (s.startsWith('/') && !s.startsWith('//')) return true;
+  try {
+    const parsed = new URL(s);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function isValidHexColor(val) {
+  return /^#[0-9A-Fa-f]{6}$/.test(String(val || '').trim());
+}
+
+function isValidTimezone(tz) {
+  try {
+    Intl.DateTimeFormat(undefined, { timeZone: String(tz || '').trim() });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function redactSettingsDiff(obj) {
+  if (!obj || typeof obj !== 'object') return obj;
+  const copy = JSON.parse(JSON.stringify(obj));
+  delete copy.__v;
+  return copy;
+}
+
+async function buildSettingsWorkspace(settingsDoc) {
+  const whatsappService = require('./whatsappService');
+  const saasPaymentGatewayService = require('./saasPaymentGatewayService');
+  const backupService = require('./backupService');
+  const { FEATURE_CATALOG } = require('./saasUsageEntitlementService');
+  let appVersion = '1.0.0';
+  try {
+    // eslint-disable-next-line global-require
+    appVersion = require('../../package.json').version || '1.0.0';
+  } catch {
+    appVersion = '1.0.0';
+  }
+
+  const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000);
+  const [
+    activeBridges,
+    totalDevices,
+    onlineDevices,
+    failedCommands,
+    pendingCommands,
+    failedWebhooks,
+    backupSummary,
+    platformRolesCount,
+  ] = await Promise.all([
+    BridgeRegistration.countDocuments({ status: 'ACTIVE' }),
+    BiometricDevice.countDocuments(),
+    BiometricDevice.countDocuments({ lastSeenAt: { $gte: fiveMinAgo } }),
+    BiometricDeviceCommand.countDocuments({ status: 'FAILED' }),
+    BiometricDeviceCommand.countDocuments({ status: { $in: ['PENDING', 'SENT'] } }),
+    SaasWebhookEvent.countDocuments({ status: 'FAILED' }),
+    backupService.getBackupStatusSummary().catch(() => null),
+    Promise.resolve(Array.isArray(PLATFORM_ROLES) ? PLATFORM_ROLES.length : Object.keys(PLATFORM_ROLES || {}).length),
+  ]);
+
+  const smtpConfigured = Boolean(process.env.SMTP_HOST && (process.env.SMTP_USER || process.env.SMTP_FROM));
+  const whatsappConfigured = whatsappService.configured();
+  const paymentProvider = saasPaymentGatewayService.getConfiguredProvider();
+  const admsConfigured = Boolean(process.env.ADMS_BASE_URL || totalDevices > 0 || activeBridges > 0);
+  const disabledFeatures = Array.isArray(settingsDoc?.featureFlags?.disabledPlatformFeatures)
+    ? settingsDoc.featureFlags.disabledPlatformFeatures
+    : [];
+
+  return {
+    integrations: [
+      {
+        key: 'EMAIL',
+        name: 'Email (SMTP)',
+        purpose: 'Transactional emails, password resets, and platform announcements',
+        configurationStatus: smtpConfigured ? 'CONFIGURED' : 'NOT_CONFIGURED',
+        connectionStatus: smtpConfigured ? 'READY_TO_VERIFY' : 'UNAVAILABLE',
+        configurationSource: 'Environment Variables (SMTP_HOST / SMTP_PORT / SMTP_USER) & Tenant Overrides',
+        lastActivityAt: null,
+        lastError: null,
+        testSupported: true,
+        details: {
+          hostConfigured: Boolean(process.env.SMTP_HOST),
+          port: process.env.SMTP_PORT || '587 (default)',
+          encryptionKeyConfigured: Boolean(
+            String(process.env.COMMUNICATION_ENCRYPTION_KEY || process.env.SMTP_ENCRYPTION_KEY || '').trim().length >= 16
+          ),
+        },
+      },
+      {
+        key: 'WHATSAPP',
+        name: 'WhatsApp Cloud API',
+        purpose: 'Automated member reminders, payment links, and platform alerts',
+        configurationStatus: whatsappConfigured ? 'CONFIGURED' : 'NOT_CONFIGURED',
+        connectionStatus: whatsappConfigured ? 'READY_TO_VERIFY' : 'UNAVAILABLE',
+        configurationSource: 'Environment Variables (WHATSAPP_ACCESS_TOKEN / WHATSAPP_PHONE_NUMBER_ID)',
+        lastActivityAt: null,
+        lastError: null,
+        testSupported: true,
+        details: {
+          apiUrl: process.env.WHATSAPP_API_URL ? 'Custom Graph URL' : 'https://graph.facebook.com/v21.0',
+          phoneNumberIdConfigured: Boolean(process.env.WHATSAPP_PHONE_NUMBER_ID),
+        },
+      },
+      {
+        key: 'PAYMENT_GATEWAY',
+        name: 'SaaS Billing Gateway',
+        purpose: 'Gym owner SaaS plan subscriptions, upgrades, and webhook reconciliation',
+        configurationStatus: paymentProvider === 'RAZORPAY' ? 'CONFIGURED_LIVE' : 'SANDBOX_MODE',
+        connectionStatus: paymentProvider === 'RAZORPAY' ? 'LIVE_CONFIGURED' : 'SANDBOX_ACTIVE',
+        configurationSource: 'Environment Variables (SAAS_BILLING_MODE / RAZORPAY_KEY_ID)',
+        lastActivityAt: null,
+        lastError: failedWebhooks > 0 ? `${failedWebhooks} failed webhook event(s)` : null,
+        testSupported: false,
+        details: {
+          mode: paymentProvider,
+          failedWebhooks,
+        },
+      },
+      {
+        key: 'BIOMETRIC',
+        name: 'Biometric & ADMS Infrastructure',
+        purpose: 'eSSL X2008 ADMS push protocol & local Windows bridge synchronization',
+        configurationStatus: admsConfigured ? 'CONFIGURED' : 'NOT_CONFIGURED',
+        connectionStatus: onlineDevices > 0 || activeBridges > 0 ? 'ONLINE_ACTIVITY_DETECTED' : 'NO_LIVE_HEARTBEAT',
+        configurationSource: 'ADMS Endpoints & Bridge Registration Keys',
+        lastActivityAt: null,
+        lastError: failedCommands > 0 ? `${failedCommands} failed device command(s)` : null,
+        testSupported: true,
+        details: {
+          activeBridges,
+          totalDevices,
+          onlineDevices,
+          pendingCommands,
+          failedCommands,
+        },
+      },
+      {
+        key: 'BACKUP',
+        name: 'Encrypted Backup Engine',
+        purpose: 'AES-256-GCM compressed database snapshots and verification records',
+        configurationStatus: process.env.BACKUP_ENCRYPTION_KEY || process.env.JWT_SECRET ? 'CONFIGURED' : 'MISCONFIGURED',
+        connectionStatus: backupSummary?.lastBackup?.status || 'NO_BACKUPS_YET',
+        configurationSource: 'Environment Variables (BACKUP_ENCRYPTION_KEY)',
+        lastActivityAt: backupSummary?.lastBackup?.createdAt || null,
+        lastError: backupSummary?.lastBackup?.status === 'FAILED' ? 'Last backup failed' : null,
+        testSupported: true,
+        details: {
+          totalBackups: backupSummary?.totalBackups ?? 0,
+          encrypted: true,
+        },
+      },
+    ],
+    securityOverview: {
+      jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
+      passwordHashing: 'bcrypt (salted)',
+      tokenRevocationEnabled: true,
+      rateLimitingActive: true,
+      platformRolesCount,
+      twoFactorAuth: {
+        available: false,
+        status: 'NOT_IMPLEMENTED',
+        note: 'Two-factor authentication (2FA) is not implemented in this release.',
+      },
+    },
+    featuresSummary: {
+      totalCatalogFeatures: FEATURE_CATALOG.length,
+      globallyDisabledCount: disabledFeatures.length,
+      disabledKeys: disabledFeatures,
+      publicGymRegistration: settingsDoc?.featureFlags?.publicGymRegistration !== false,
+      freeTrialsEnabled: settingsDoc?.featureFlags?.freeTrialsEnabled !== false,
+    },
+    operationalHealth: {
+      apiStatus: 'HEALTHY',
+      databaseConnected: mongoose.connection.readyState === 1,
+      activeBridges,
+      onlineDevices,
+      pendingCommands,
+      failedCommands,
+      failedWebhooks,
+      backupSummary,
+    },
+    advancedInfo: {
+      appVersion,
+      nodeEnv: process.env.NODE_ENV || 'development',
+      configVersion: settingsDoc?.configVersion || 1,
+      schedulers: {
+        smsScheduler: 'ACTIVE',
+        biometricRetryScheduler: 'ACTIVE',
+        membershipExpiryScheduler: 'ACTIVE',
+        saasRenewalScheduler: 'ACTIVE',
+      },
+      envManagedSecrets: [
+        { key: 'MONGO_URI', category: 'Database', configured: Boolean(process.env.MONGO_URI) },
+        { key: 'JWT_SECRET', category: 'Authentication', configured: Boolean(process.env.JWT_SECRET) },
+        { key: 'RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET', category: 'Billing', configured: Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) },
+        { key: 'RAZORPAY_WEBHOOK_SECRET', category: 'Webhooks', configured: Boolean(process.env.RAZORPAY_WEBHOOK_SECRET || process.env.SAAS_WEBHOOK_SECRET) },
+        { key: 'WHATSAPP_ACCESS_TOKEN', category: 'WhatsApp', configured: Boolean(process.env.WHATSAPP_ACCESS_TOKEN) },
+        { key: 'COMMUNICATION_ENCRYPTION_KEY', category: 'SMTP Encryption', configured: Boolean(process.env.COMMUNICATION_ENCRYPTION_KEY || process.env.SMTP_ENCRYPTION_KEY) },
+        { key: 'BACKUP_ENCRYPTION_KEY', category: 'Backups', configured: Boolean(process.env.BACKUP_ENCRYPTION_KEY) },
+      ],
+    },
+  };
+}
+
 async function getPlatformSettings() {
-  return PlatformSettings.getSettings();
+  const doc = await PlatformSettings.getSettings();
+  await doc.populate('updatedBy', 'name email role');
+  return doc;
+}
+
+async function getPlatformSettingsWithWorkspace() {
+  const settings = await getPlatformSettings();
+  const workspace = await buildSettingsWorkspace(settings);
+  return { settings, workspace };
 }
 
 async function updatePlatformSettings(data, actor, req = null) {
   const settings = await PlatformSettings.getSettings();
-  const prev = settings.toObject();
-  const allowed = [
-    'businessName',
-    'supportEmail',
-    'supportPhone',
-    'defaultCurrency',
-    'supportedCurrencies',
-    'maintenanceMode',
-    'platformBranding',
-    'featureFlags',
-  ];
-  for (const k of allowed) {
-    if (data[k] !== undefined) settings[k] = data[k];
+
+  if (data.expectedVersion !== undefined && Number(data.expectedVersion) !== Number(settings.configVersion || 1)) {
+    const err = new Error('Settings were modified by another administrator. Please refresh before saving.');
+    err.statusCode = 409;
+    throw err;
   }
+
+  const prev = redactSettingsDiff(settings.toObject());
+
+  if (data.businessName !== undefined) {
+    const name = String(data.businessName || '').trim();
+    if (!name || name.length > 120) {
+      const err = new Error('Platform display name must be between 1 and 120 characters.');
+      err.statusCode = 400;
+      throw err;
+    }
+    settings.businessName = name;
+  }
+
+  if (data.supportEmail !== undefined) {
+    if (!isValidEmailAddress(data.supportEmail)) {
+      const err = new Error('Please enter a valid support email address.');
+      err.statusCode = 400;
+      throw err;
+    }
+    settings.supportEmail = String(data.supportEmail).trim().toLowerCase();
+  }
+
+  if (data.supportPhone !== undefined) {
+    settings.supportPhone = String(data.supportPhone || '').trim().slice(0, 30);
+  }
+
+  if (data.defaultCurrency !== undefined) {
+    const cur = String(data.defaultCurrency || '').trim().toUpperCase();
+    if (!SUPPORTED_CURRENCIES.includes(cur)) {
+      const err = new Error(`Unsupported currency "${cur}". Supported: ${SUPPORTED_CURRENCIES.join(', ')}`);
+      err.statusCode = 400;
+      throw err;
+    }
+    settings.defaultCurrency = cur;
+  }
+
+  if (Array.isArray(data.supportedCurrencies)) {
+    const cleaned = [...new Set(data.supportedCurrencies.map((c) => String(c).trim().toUpperCase()).filter((c) => SUPPORTED_CURRENCIES.includes(c)))];
+    if (cleaned.length > 0) settings.supportedCurrencies = cleaned;
+  }
+
+  if (data.general && typeof data.general === 'object') {
+    const cur = settings.general ? settings.general.toObject?.() || { ...settings.general } : {};
+    if (data.general.websiteUrl !== undefined && !isValidSafeUrl(data.general.websiteUrl)) {
+      const err = new Error('Official website URL must start with http://, https://, or /.');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (data.general.defaultTimezone !== undefined && !isValidTimezone(data.general.defaultTimezone)) {
+      const err = new Error('Unsupported default timezone.');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (data.general.defaultLocale !== undefined && !SUPPORTED_LOCALES.includes(data.general.defaultLocale)) {
+      const err = new Error(`Unsupported locale. Supported: ${SUPPORTED_LOCALES.join(', ')}`);
+      err.statusCode = 400;
+      throw err;
+    }
+    if (data.general.defaultDateFormat !== undefined && !SUPPORTED_DATE_FORMATS.includes(data.general.defaultDateFormat)) {
+      const err = new Error('Unsupported date format.');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (data.general.defaultTimeFormat !== undefined && !SUPPORTED_TIME_FORMATS.includes(data.general.defaultTimeFormat)) {
+      const err = new Error('Unsupported time format.');
+      err.statusCode = 400;
+      throw err;
+    }
+    settings.general = {
+      ...cur,
+      description: data.general.description !== undefined ? String(data.general.description).trim().slice(0, 400) : cur.description,
+      websiteUrl: data.general.websiteUrl !== undefined ? String(data.general.websiteUrl).trim() : cur.websiteUrl,
+      defaultTimezone: data.general.defaultTimezone !== undefined ? String(data.general.defaultTimezone).trim() : cur.defaultTimezone,
+      defaultLocale: data.general.defaultLocale !== undefined ? data.general.defaultLocale : cur.defaultLocale,
+      defaultDateFormat: data.general.defaultDateFormat !== undefined ? data.general.defaultDateFormat : cur.defaultDateFormat,
+      defaultTimeFormat: data.general.defaultTimeFormat !== undefined ? data.general.defaultTimeFormat : cur.defaultTimeFormat,
+    };
+  }
+
+  if (data.platformBranding && typeof data.platformBranding === 'object') {
+    const cur = settings.platformBranding ? settings.platformBranding.toObject?.() || { ...settings.platformBranding } : {};
+    if (data.platformBranding.primaryColor !== undefined && !isValidHexColor(data.platformBranding.primaryColor)) {
+      const err = new Error('Primary brand color must be a valid hex color (e.g. #EB3E2E).');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (data.platformBranding.accentColor !== undefined && !isValidHexColor(data.platformBranding.accentColor)) {
+      const err = new Error('Accent color must be a valid hex color (e.g. #F97316).');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (data.platformBranding.logoUrl !== undefined && !isValidSafeUrl(data.platformBranding.logoUrl)) {
+      const err = new Error('Logo URL must be a valid http://, https://, or relative / path.');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (data.platformBranding.faviconUrl !== undefined && !isValidSafeUrl(data.platformBranding.faviconUrl)) {
+      const err = new Error('Favicon URL must be a valid http://, https://, or relative / path.');
+      err.statusCode = 400;
+      throw err;
+    }
+    settings.platformBranding = {
+      ...cur,
+      primaryColor: data.platformBranding.primaryColor !== undefined ? data.platformBranding.primaryColor.trim() : cur.primaryColor,
+      accentColor: data.platformBranding.accentColor !== undefined ? data.platformBranding.accentColor.trim() : cur.accentColor,
+      logoUrl: data.platformBranding.logoUrl !== undefined ? String(data.platformBranding.logoUrl).trim() : cur.logoUrl,
+      faviconUrl: data.platformBranding.faviconUrl !== undefined ? String(data.platformBranding.faviconUrl).trim() : cur.faviconUrl,
+      loginSubtitle: data.platformBranding.loginSubtitle !== undefined ? String(data.platformBranding.loginSubtitle).trim().slice(0, 120) : cur.loginSubtitle,
+      emailHeaderName: data.platformBranding.emailHeaderName !== undefined ? String(data.platformBranding.emailHeaderName).trim().slice(0, 100) : cur.emailHeaderName,
+    };
+  }
+
+  if (data.securityPolicy && typeof data.securityPolicy === 'object') {
+    const cur = settings.securityPolicy ? settings.securityPolicy.toObject?.() || { ...settings.securityPolicy } : {};
+    const minLen = data.securityPolicy.minPasswordLength !== undefined ? Number(data.securityPolicy.minPasswordLength) : cur.minPasswordLength || 8;
+    const maxAttempts = data.securityPolicy.maxLoginAttempts !== undefined ? Number(data.securityPolicy.maxLoginAttempts) : cur.maxLoginAttempts || 5;
+    const lockout = data.securityPolicy.lockoutDurationMinutes !== undefined ? Number(data.securityPolicy.lockoutDurationMinutes) : cur.lockoutDurationMinutes || 15;
+    const maxSupport = data.securityPolicy.maxSupportSessionMinutes !== undefined ? Number(data.securityPolicy.maxSupportSessionMinutes) : cur.maxSupportSessionMinutes || 60;
+    if (!Number.isFinite(minLen) || minLen < 8 || minLen > 64) {
+      const err = new Error('Minimum password length must be between 8 and 64 characters.');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (!Number.isFinite(maxAttempts) || maxAttempts < 3 || maxAttempts > 20) {
+      const err = new Error('Max login attempts must be between 3 and 20.');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (!Number.isFinite(lockout) || lockout < 5 || lockout > 1440) {
+      const err = new Error('Lockout duration must be between 5 and 1440 minutes.');
+      err.statusCode = 400;
+      throw err;
+    }
+    settings.securityPolicy = {
+      ...cur,
+      minPasswordLength: minLen,
+      requireUppercase: data.securityPolicy.requireUppercase !== undefined ? Boolean(data.securityPolicy.requireUppercase) : cur.requireUppercase,
+      requireNumber: data.securityPolicy.requireNumber !== undefined ? Boolean(data.securityPolicy.requireNumber) : cur.requireNumber,
+      requireSpecialChar: data.securityPolicy.requireSpecialChar !== undefined ? Boolean(data.securityPolicy.requireSpecialChar) : cur.requireSpecialChar,
+      maxLoginAttempts: maxAttempts,
+      lockoutDurationMinutes: lockout,
+      allowSupportAccess: data.securityPolicy.allowSupportAccess !== undefined ? Boolean(data.securityPolicy.allowSupportAccess) : cur.allowSupportAccess,
+      maxSupportSessionMinutes: Math.min(120, Math.max(15, maxSupport)),
+    };
+  }
+
+  if (data.notificationDefaults && typeof data.notificationDefaults === 'object') {
+    const cur = settings.notificationDefaults ? settings.notificationDefaults.toObject?.() || { ...settings.notificationDefaults } : {};
+    if (data.notificationDefaults.senderEmail && !isValidEmailAddress(data.notificationDefaults.senderEmail)) {
+      const err = new Error('Notification sender email must be a valid email address.');
+      err.statusCode = 400;
+      throw err;
+    }
+    const retries = data.notificationDefaults.retryAttempts !== undefined ? Number(data.notificationDefaults.retryAttempts) : cur.retryAttempts || 3;
+    settings.notificationDefaults = {
+      ...cur,
+      inAppEnabled: data.notificationDefaults.inAppEnabled !== undefined ? Boolean(data.notificationDefaults.inAppEnabled) : cur.inAppEnabled,
+      emailEnabled: data.notificationDefaults.emailEnabled !== undefined ? Boolean(data.notificationDefaults.emailEnabled) : cur.emailEnabled,
+      whatsappEnabled: data.notificationDefaults.whatsappEnabled !== undefined ? Boolean(data.notificationDefaults.whatsappEnabled) : cur.whatsappEnabled,
+      senderDisplayName: data.notificationDefaults.senderDisplayName !== undefined ? String(data.notificationDefaults.senderDisplayName).trim().slice(0, 80) : cur.senderDisplayName,
+      senderEmail: data.notificationDefaults.senderEmail !== undefined ? String(data.notificationDefaults.senderEmail).trim().toLowerCase() : cur.senderEmail,
+      retryAttempts: Math.min(10, Math.max(1, Number(retries) || 3)),
+      defaultChannels: Array.isArray(data.notificationDefaults.defaultChannels)
+        ? data.notificationDefaults.defaultChannels.filter((c) => ['IN_APP', 'EMAIL', 'WHATSAPP'].includes(c))
+        : cur.defaultChannels,
+    };
+  }
+
+  if (data.platformDefaults && typeof data.platformDefaults === 'object') {
+    const cur = settings.platformDefaults ? settings.platformDefaults.toObject?.() || { ...settings.platformDefaults } : {};
+    if (data.platformDefaults.defaultTimezone !== undefined && !isValidTimezone(data.platformDefaults.defaultTimezone)) {
+      const err = new Error('Unsupported tenant default timezone.');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (data.platformDefaults.defaultBranchCurrency !== undefined && !SUPPORTED_CURRENCIES.includes(String(data.platformDefaults.defaultBranchCurrency).toUpperCase())) {
+      const err = new Error('Unsupported default branch currency.');
+      err.statusCode = 400;
+      throw err;
+    }
+    const trialDays = data.platformDefaults.defaultTrialDays !== undefined ? Number(data.platformDefaults.defaultTrialDays) : cur.defaultTrialDays ?? 14;
+    const graceDays = data.platformDefaults.defaultGracePeriodDays !== undefined ? Number(data.platformDefaults.defaultGracePeriodDays) : cur.defaultGracePeriodDays ?? 7;
+    settings.platformDefaults = {
+      ...cur,
+      defaultTrialDays: Math.min(90, Math.max(0, Number(trialDays) || 0)),
+      defaultGracePeriodDays: Math.min(30, Math.max(0, Number(graceDays) || 0)),
+      defaultTimezone: data.platformDefaults.defaultTimezone !== undefined ? String(data.platformDefaults.defaultTimezone).trim() : cur.defaultTimezone,
+      defaultLocale: data.platformDefaults.defaultLocale !== undefined ? data.platformDefaults.defaultLocale : cur.defaultLocale,
+      defaultBranchCurrency: data.platformDefaults.defaultBranchCurrency !== undefined ? String(data.platformDefaults.defaultBranchCurrency).toUpperCase() : cur.defaultBranchCurrency,
+      allowPublicGymSignup: data.platformDefaults.allowPublicGymSignup !== undefined ? Boolean(data.platformDefaults.allowPublicGymSignup) : cur.allowPublicGymSignup,
+    };
+  }
+
+  if (data.retentionPolicy && typeof data.retentionPolicy === 'object') {
+    const cur = settings.retentionPolicy ? settings.retentionPolicy.toObject?.() || { ...settings.retentionPolicy } : {};
+    const clamp = (val, min, max, fallback) => {
+      const n = val !== undefined ? Number(val) : fallback;
+      if (!Number.isFinite(n) || n < min || n > max) {
+        const err = new Error(`Retention days must be between ${min} and ${max}.`);
+        err.statusCode = 400;
+        throw err;
+      }
+      return Math.round(n);
+    };
+    settings.retentionPolicy = {
+      auditLogRetentionDays: clamp(data.retentionPolicy.auditLogRetentionDays, 30, 3650, cur.auditLogRetentionDays ?? 365),
+      notificationHistoryRetentionDays: clamp(data.retentionPolicy.notificationHistoryRetentionDays, 7, 365, cur.notificationHistoryRetentionDays ?? 90),
+      archivedAnnouncementRetentionDays: clamp(data.retentionPolicy.archivedAnnouncementRetentionDays, 30, 1825, cur.archivedAnnouncementRetentionDays ?? 180),
+      backupRetentionDays: clamp(data.retentionPolicy.backupRetentionDays, 7, 365, cur.backupRetentionDays ?? 30),
+    };
+  }
+
+  if (data.maintenanceMode && typeof data.maintenanceMode === 'object') {
+    const cur = settings.maintenanceMode ? settings.maintenanceMode.toObject?.() || { ...settings.maintenanceMode } : {};
+    const start = data.maintenanceMode.scheduledStart ? new Date(data.maintenanceMode.scheduledStart) : null;
+    const end = data.maintenanceMode.scheduledEnd ? new Date(data.maintenanceMode.scheduledEnd) : null;
+    if (start && Number.isNaN(start.getTime())) {
+      const err = new Error('Invalid maintenance start time.');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (end && Number.isNaN(end.getTime())) {
+      const err = new Error('Invalid maintenance end time.');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (start && end && end <= start) {
+      const err = new Error('Maintenance end time must be after start time.');
+      err.statusCode = 400;
+      throw err;
+    }
+    settings.maintenanceMode = {
+      enabled: data.maintenanceMode.enabled !== undefined ? Boolean(data.maintenanceMode.enabled) : Boolean(cur.enabled),
+      message: data.maintenanceMode.message !== undefined ? String(data.maintenanceMode.message).trim().slice(0, 300) : cur.message,
+      scheduledStart: data.maintenanceMode.scheduledStart !== undefined ? start : cur.scheduledStart,
+      scheduledEnd: data.maintenanceMode.scheduledEnd !== undefined ? end : cur.scheduledEnd,
+      allowPlatformAdmins: true, // Always allow platform admins to avoid lockout
+      affectedPortals: Array.isArray(data.maintenanceMode.affectedPortals)
+        ? data.maintenanceMode.affectedPortals.filter((p) => ['TENANT_ADMIN', 'MEMBER', 'TRAINER', 'PUBLIC_SIGNUP'].includes(p))
+        : cur.affectedPortals || ['TENANT_ADMIN', 'MEMBER', 'TRAINER', 'PUBLIC_SIGNUP'],
+    };
+  }
+
+  if (data.featureFlags && typeof data.featureFlags === 'object') {
+    settings.featureFlags = { ...(settings.featureFlags || {}), ...data.featureFlags };
+    settings.markModified('featureFlags');
+  }
+
+  settings.configVersion = Number(settings.configVersion || 1) + 1;
   settings.updatedBy = actor._id;
   await settings.save();
+  await settings.populate('updatedBy', 'name email role');
 
   await recordAuditLog({
     actorUserId: actor._id,
@@ -1186,11 +3013,101 @@ async function updatePlatformSettings(data, actor, req = null) {
     targetEntity: 'PlatformSettings',
     targetId: settings._id,
     previousState: prev,
-    newState: settings.toObject(),
+    newState: redactSettingsDiff(settings.toObject()),
+    reason: data.auditCategory ? `Category: ${String(data.auditCategory)}` : 'Platform settings updated',
     req,
   });
 
-  return settings;
+  const workspace = await buildSettingsWorkspace(settings);
+  return { settings, workspace };
+}
+
+async function testPlatformIntegration(provider, actor, req = null) {
+  const key = String(provider || '').trim().toUpperCase();
+  let result = null;
+
+  if (key === 'WHATSAPP') {
+    const whatsappService = require('./whatsappService');
+    result = await whatsappService.testConnection();
+  } else if (key === 'EMAIL') {
+    const smtpConfigured = Boolean(process.env.SMTP_HOST);
+    if (!smtpConfigured) {
+      result = { status: 'NOT_CONFIGURED', message: 'SMTP_HOST is not configured in environment variables.' };
+    } else {
+      try {
+        const nodemailer = require('nodemailer');
+        const transporter = nodemailer.createTransport({
+          host: process.env.SMTP_HOST,
+          port: Number(process.env.SMTP_PORT || 587),
+          secure: process.env.SMTP_SECURE === 'true' || Number(process.env.SMTP_PORT) === 465,
+          auth: process.env.SMTP_USER
+            ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS || '' }
+            : undefined,
+        });
+        await transporter.verify();
+        result = { status: 'CONNECTED', message: `SMTP connection verified (${process.env.SMTP_HOST}).` };
+      } catch (err) {
+        result = { status: 'FAILED', message: err.message || 'SMTP verification failed.' };
+      }
+    }
+  } else if (key === 'BIOMETRIC') {
+    const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000);
+    const [activeBridges, onlineDevices, totalDevices] = await Promise.all([
+      BridgeRegistration.countDocuments({ status: 'ACTIVE' }),
+      BiometricDevice.countDocuments({ lastSeenAt: { $gte: fiveMinAgo } }),
+      BiometricDevice.countDocuments(),
+    ]);
+    result = {
+      status: onlineDevices > 0 || activeBridges > 0 ? 'CONNECTED' : 'NO_LIVE_HEARTBEAT',
+      message: `${onlineDevices}/${totalDevices} device(s) seen in last 5m; ${activeBridges} active bridge(s).`,
+    };
+  } else if (key === 'BACKUP') {
+    const backupService = require('./backupService');
+    const summary = await backupService.getBackupStatusSummary().catch(() => null);
+    result = {
+      status: summary?.lastBackup ? 'CONNECTED' : 'READY',
+      message: summary?.lastBackup
+        ? `Last backup: ${summary.lastBackup.status} (${new Date(summary.lastBackup.createdAt).toLocaleString()})`
+        : 'Backup engine ready; no backup runs recorded yet.',
+    };
+  } else {
+    const err = new Error(`Unsupported integration test key: ${key}`);
+    err.statusCode = 400;
+    throw err;
+  }
+
+  await recordAuditLog({
+    actorUserId: actor._id,
+    actorRole: actor.role,
+    action: 'PLATFORM_INTEGRATION_TESTED',
+    targetEntity: 'PlatformSettings',
+    newState: { provider: key, status: result.status },
+    reason: result.message,
+    req,
+  });
+
+  return { provider: key, ...result, checkedAt: new Date().toISOString() };
+}
+
+async function getPlatformSettingsHistory({ page = 1, limit = 25, category = '' } = {}) {
+  const safePage = Math.max(1, Number(page) || 1);
+  const safeLimit = Math.min(100, Math.max(1, Number(limit) || 25));
+  const filter = {
+    action: { $in: ['PLATFORM_SETTINGS_UPDATED', 'PLATFORM_INTEGRATION_TESTED'] },
+  };
+  if (category && category !== 'ALL') {
+    filter.reason = { $regex: category, $options: 'i' };
+  }
+  const [total, items] = await Promise.all([
+    PlatformAuditLog.countDocuments(filter),
+    PlatformAuditLog.find(filter)
+      .populate('actorUserId', 'name email role')
+      .sort({ createdAt: -1 })
+      .skip((safePage - 1) * safeLimit)
+      .limit(safeLimit)
+      .lean(),
+  ]);
+  return { items, pagination: { page: safePage, limit: safeLimit, total } };
 }
 
 async function startSupportAccess({ tenantId, reason, durationMinutes = 30 }, actor, req = null) {
@@ -1266,18 +3183,206 @@ async function listActiveSupportAccess(actor) {
     .lean();
 }
 
+async function getPlatformFeaturesCatalog() {
+  const { FEATURE_CATALOG } = require('./saasUsageEntitlementService');
+  await saasSubscriptionService.ensureDefaultPlans();
+
+  const [settingsDoc, plans, activeSubs] = await Promise.all([
+    PlatformSettings.getSettings(),
+    SaasPlan.find({}).select('code name status isPublic enabledFeatures').sort({ sortOrder: 1 }).lean(),
+    SaasSubscription.find({ status: { $in: ['ACTIVE', 'TRIALING', 'GRACE_PERIOD'] } })
+      .select('tenantId planId status')
+      .populate('tenantId', 'name slug city status')
+      .lean(),
+  ]);
+
+  const flags = settingsDoc?.featureFlags || {};
+  const disabledSet = new Set(Array.isArray(flags.disabledPlatformFeatures) ? flags.disabledPlatformFeatures : []);
+  const overrides = flags.featureOverrides && typeof flags.featureOverrides === 'object' ? flags.featureOverrides : {};
+
+  const subsByPlan = new Map();
+  for (const s of activeSubs) {
+    const pid = String(s.planId);
+    if (!subsByPlan.has(pid)) subsByPlan.set(pid, []);
+    subsByPlan.get(pid).push(s);
+  }
+
+  const features = FEATURE_CATALOG.map((base) => {
+    const ov = overrides[base.key] || {};
+    const plansUsing = plans.filter((p) => Array.isArray(p.enabledFeatures) && p.enabledFeatures.includes(base.key));
+    const tenantMap = new Map();
+    for (const p of plansUsing) {
+      const pSubs = subsByPlan.get(String(p._id)) || [];
+      for (const s of pSubs) {
+        if (s.tenantId?._id) {
+          tenantMap.set(String(s.tenantId._id), {
+            tenantId: s.tenantId._id,
+            name: s.tenantId.name,
+            slug: s.tenantId.slug,
+            city: s.tenantId.city || '',
+            planName: p.name,
+            subscriptionStatus: s.status,
+          });
+        }
+      }
+    }
+
+    const isActive = !disabledSet.has(base.key);
+    return {
+      ...base,
+      displayName: ov.displayName || base.displayName,
+      description: ov.description !== undefined ? ov.description : base.description,
+      category: ov.category || base.category,
+      updatedAt: ov.updatedAt || settingsDoc?.updatedAt || null,
+      isActive,
+      status: isActive ? 'ACTIVE' : 'INACTIVE',
+      plansCount: plansUsing.length,
+      activePlansCount: plansUsing.filter((p) => p.status === 'PUBLISHED').length,
+      plans: plansUsing.map((p) => ({ _id: p._id, code: p.code, name: p.name, status: p.status })),
+      tenantsCount: tenantMap.size,
+      tenants: Array.from(tenantMap.values()),
+    };
+  });
+
+  const activeFeatures = features.filter((f) => f.isActive).length;
+  const planCoveredFeatures = features.filter((f) => f.activePlansCount > 0).length;
+  const totalActiveTenants = new Set(activeSubs.map((s) => String(s.tenantId?._id || s.tenantId))).size;
+
+  return {
+    features,
+    summary: {
+      totalFeatures: features.length,
+      activeFeatures,
+      inactiveFeatures: features.length - activeFeatures,
+      planCoveredFeatures,
+      planCoveragePercent: features.length > 0 ? Math.round((planCoveredFeatures / features.length) * 100) : 0,
+      totalActiveTenants,
+    },
+  };
+}
+
+async function getPlatformFeatureDetail(featureKey) {
+  const { features, summary } = await getPlatformFeaturesCatalog();
+  const feature = features.find((f) => f.key === String(featureKey || '').toUpperCase().trim());
+  if (!feature) {
+    const err = new Error('Platform feature not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  return { feature, summary };
+}
+
+async function updatePlatformFeature(featureKey, payload = {}, actor, req = null) {
+  const { FEATURE_CATALOG } = require('./saasUsageEntitlementService');
+  const key = String(featureKey || '').toUpperCase().trim();
+  const base = FEATURE_CATALOG.find((f) => f.key === key);
+  if (!base) {
+    const err = new Error('Platform feature not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const displayName = String(payload.displayName ?? base.displayName).trim();
+  if (!displayName) {
+    const err = new Error('Feature display name is required.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const settings = await PlatformSettings.getSettings();
+  const flags = { ...(settings.featureFlags || {}) };
+  const overrides = { ...(flags.featureOverrides || {}) };
+  const prev = overrides[key] || { displayName: base.displayName, description: base.description, category: base.category };
+
+  overrides[key] = {
+    displayName,
+    description: String(payload.description ?? base.description).trim(),
+    category: String(payload.category ?? base.category).trim() || base.category,
+    updatedAt: new Date().toISOString(),
+  };
+  flags.featureOverrides = overrides;
+  settings.featureFlags = flags;
+  settings.updatedBy = actor?._id || null;
+  settings.markModified('featureFlags');
+  await settings.save();
+
+  await recordAuditLog({
+    actorUserId: actor?._id,
+    actorRole: actor?.role,
+    action: 'PLATFORM_FEATURE_UPDATED',
+    targetEntity: 'PlatformFeature',
+    targetId: key,
+    previousState: prev,
+    newState: overrides[key],
+    reason: String(payload.reason || 'Updated platform feature metadata').trim(),
+    req,
+  });
+
+  const detail = await getPlatformFeatureDetail(key);
+  return detail.feature;
+}
+
+async function updatePlatformFeatureStatus(featureKey, { isActive, reason = '' } = {}, actor, req = null) {
+  const { FEATURE_CATALOG } = require('./saasUsageEntitlementService');
+  const key = String(featureKey || '').toUpperCase().trim();
+  const base = FEATURE_CATALOG.find((f) => f.key === key);
+  if (!base) {
+    const err = new Error('Platform feature not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const settings = await PlatformSettings.getSettings();
+  const flags = { ...(settings.featureFlags || {}) };
+  const disabledList = new Set(Array.isArray(flags.disabledPlatformFeatures) ? flags.disabledPlatformFeatures : []);
+  const prevActive = !disabledList.has(key);
+
+  if (Boolean(isActive)) {
+    disabledList.delete(key);
+  } else {
+    disabledList.add(key);
+  }
+
+  flags.disabledPlatformFeatures = Array.from(disabledList);
+  settings.featureFlags = flags;
+  settings.updatedBy = actor?._id || null;
+  settings.markModified('featureFlags');
+  await settings.save();
+
+  await recordAuditLog({
+    actorUserId: actor?._id,
+    actorRole: actor?.role,
+    action: Boolean(isActive) ? 'PLATFORM_FEATURE_ACTIVATED' : 'PLATFORM_FEATURE_DEACTIVATED',
+    targetEntity: 'PlatformFeature',
+    targetId: key,
+    previousState: { isActive: prevActive },
+    newState: { isActive: Boolean(isActive) },
+    reason: String(reason || `Feature ${Boolean(isActive) ? 'activated' : 'deactivated'} globally`).trim(),
+    req,
+  });
+
+  const detail = await getPlatformFeatureDetail(key);
+  return detail.feature;
+}
+
 module.exports = {
   recordAuditLog,
   platformLogin,
   getPlatformDashboard,
   listTenants,
   getTenantFullOverview,
+  createTenant,
+  updateTenant,
   updateTenantStatus,
   listPlatformBillingPayments,
   listPlatformBillingInvoices,
   getRevenueReport,
   exportRevenueCsv,
   listGlobalDeviceFleet,
+  getFleetDeviceDetail,
+  queueFleetDeviceCommand,
+  retryFleetCommand,
+  enableFleetDevice,
   disableFleetDevice,
   revokeFleetBridge,
   listPlatformUsers,
@@ -1286,11 +3391,25 @@ module.exports = {
   getOnboardingOverview,
   sendPlatformAnnouncement,
   listAnnouncements,
+  updateAnnouncement,
+  publishAnnouncement,
+  cancelScheduledAnnouncement,
+  duplicateAnnouncement,
+  archiveAnnouncement,
+  restoreAnnouncement,
+  deleteAnnouncement,
   listAuditLogs,
   getSystemHealth,
   getPlatformSettings,
+  getPlatformSettingsWithWorkspace,
   updatePlatformSettings,
+  testPlatformIntegration,
+  getPlatformSettingsHistory,
   startSupportAccess,
   revokeSupportAccess,
   listActiveSupportAccess,
+  getPlatformFeaturesCatalog,
+  getPlatformFeatureDetail,
+  updatePlatformFeature,
+  updatePlatformFeatureStatus,
 };

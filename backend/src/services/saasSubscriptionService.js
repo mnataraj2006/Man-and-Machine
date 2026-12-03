@@ -8,6 +8,7 @@ const SaasBillingConfig = require('../models/SaasBillingConfig');
 const SaasWebhookEvent = require('../models/SaasWebhookEvent');
 const Tenant = require('../models/Tenant');
 const User = require('../models/User');
+const PlatformAuditLog = require('../models/PlatformAuditLog');
 const paymentGateway = require('./saasPaymentGatewayService');
 const entitlementService = require('./saasUsageEntitlementService');
 
@@ -176,13 +177,134 @@ async function ensureDefaultPlans() {
   }
 }
 
-async function listPlans({ publicOnly = false } = {}) {
+async function logPlanAudit({ actorUser, action, planId, previousState = null, newState = null, reason = '' }) {
+  if (!actorUser?._id) return;
+  await PlatformAuditLog.create({
+    actorUserId: actorUser._id,
+    actorRole: actorUser.role || 'PLATFORM_ADMIN',
+    action,
+    targetEntity: 'SaasPlan',
+    targetId: String(planId || ''),
+    previousState,
+    newState,
+    reason: String(reason || '').trim(),
+  }).catch(() => {});
+}
+
+function validatePlanPayload(data = {}, { isUpdate = false } = {}) {
+  if (!isUpdate && !String(data.name || '').trim()) {
+    const err = new Error('Plan name is required.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (data.name !== undefined && !String(data.name || '').trim()) {
+    const err = new Error('Plan name cannot be empty.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (data.pricing !== undefined) {
+    for (const k of ['monthly', 'quarterly', 'annual']) {
+      if (data.pricing[k] !== undefined && Number(data.pricing[k]) < 0) {
+        const err = new Error(`Pricing (${k}) cannot be negative.`);
+        err.statusCode = 400;
+        throw err;
+      }
+    }
+  }
+  if (data.trialDays !== undefined && (Number(data.trialDays) < 0 || Number(data.trialDays) > 365)) {
+    const err = new Error('Trial days must be between 0 and 365.');
+    err.statusCode = 400;
+    throw err;
+  }
+}
+
+async function listPlans({ publicOnly = false, includeUsage = false } = {}) {
   await ensureDefaultPlans();
   const filter = publicOnly ? { isPublic: true, status: 'PUBLISHED' } : {};
-  return SaasPlan.find(filter).sort({ sortOrder: 1, createdAt: 1 }).lean();
+  const plans = await SaasPlan.find(filter).sort({ sortOrder: 1, createdAt: 1 }).lean();
+  if (!includeUsage) return plans;
+
+  const planIds = plans.map((p) => p._id);
+  const usageAgg = await SaasSubscription.aggregate([
+    { $match: { planId: { $in: planIds } } },
+    {
+      $group: {
+        _id: '$planId',
+        totalSubscriptions: { $sum: 1 },
+        activeSubscriptions: {
+          $sum: { $cond: [{ $in: ['$status', ['ACTIVE', 'TRIALING', 'GRACE_PERIOD']] }, 1, 0] },
+        },
+        trialSubscriptions: { $sum: { $cond: [{ $eq: ['$status', 'TRIALING'] }, 1, 0] } },
+        tenants: { $addToSet: '$tenantId' },
+      },
+    },
+  ]);
+
+  const usageMap = new Map(
+    usageAgg.map((u) => [
+      String(u._id),
+      {
+        totalSubscriptions: u.totalSubscriptions || 0,
+        activeSubscriptions: u.activeSubscriptions || 0,
+        trialSubscriptions: u.trialSubscriptions || 0,
+        tenantCount: (u.tenants || []).filter(Boolean).length,
+      },
+    ])
+  );
+
+  return plans.map((p) => ({
+    ...p,
+    usage: usageMap.get(String(p._id)) || {
+      totalSubscriptions: 0,
+      activeSubscriptions: 0,
+      trialSubscriptions: 0,
+      tenantCount: 0,
+    },
+  }));
+}
+
+async function getPlanDetails(planId) {
+  if (!mongoose.Types.ObjectId.isValid(planId)) {
+    const err = new Error('Invalid SaaS plan ID.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const plan = await SaasPlan.findById(planId).lean();
+  if (!plan) {
+    const err = new Error('SaaS plan not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const subs = await SaasSubscription.find({ planId })
+    .populate('tenantId', 'name slug city status')
+    .sort({ createdAt: -1 })
+    .lean();
+
+  const activeStatuses = new Set(['ACTIVE', 'TRIALING', 'GRACE_PERIOD']);
+  const usage = {
+    totalSubscriptions: subs.length,
+    activeSubscriptions: subs.filter((s) => activeStatuses.has(s.status)).length,
+    trialSubscriptions: subs.filter((s) => s.status === 'TRIALING').length,
+    expiredOrCancelled: subs.filter((s) => ['EXPIRED', 'CANCELLED', 'SUSPENDED'].includes(s.status)).length,
+  };
+
+  const tenants = subs.map((s) => ({
+    subscriptionId: s._id,
+    tenantId: s.tenantId?._id || null,
+    tenantName: s.tenantId?.name || 'Unknown Tenant',
+    tenantSlug: s.tenantId?.slug || '',
+    tenantCity: s.tenantId?.city || '',
+    subscriptionStatus: s.status,
+    billingInterval: s.billingInterval,
+    currentPeriodEnd: s.currentPeriodEnd,
+  }));
+
+  return { plan, usage, tenants };
 }
 
 async function createPlan(data, adminUser) {
+  validatePlanPayload(data, { isUpdate: false });
   const code = String(data.code || data.name || '')
     .trim()
     .toUpperCase()
@@ -193,21 +315,44 @@ async function createPlan(data, adminUser) {
     throw err;
   }
 
-  return SaasPlan.create({
+  const existing = await SaasPlan.findOne({ code }).lean();
+  if (existing) {
+    const err = new Error(`A SaaS plan with code "${code}" already exists.`);
+    err.statusCode = 409;
+    throw err;
+  }
+
+  const plan = await SaasPlan.create({
     ...data,
     code,
     createdBy: adminUser?._id || null,
     updatedBy: adminUser?._id || null,
   });
+
+  await logPlanAudit({
+    actorUser: adminUser,
+    action: 'SAAS_PLAN_CREATED',
+    planId: plan._id,
+    newState: { code: plan.code, name: plan.name, status: plan.status },
+  });
+
+  return plan;
 }
 
 async function updatePlan(planId, data, adminUser) {
+  if (!mongoose.Types.ObjectId.isValid(planId)) {
+    const err = new Error('Invalid SaaS plan ID.');
+    err.statusCode = 400;
+    throw err;
+  }
+  validatePlanPayload(data, { isUpdate: true });
   const plan = await SaasPlan.findById(planId);
   if (!plan) {
     const err = new Error('SaaS plan not found.');
     err.statusCode = 404;
     throw err;
   }
+  const prev = { name: plan.name, status: plan.status, pricing: plan.pricing };
   const allowed = [
     'name',
     'description',
@@ -226,7 +371,81 @@ async function updatePlan(planId, data, adminUser) {
   }
   plan.updatedBy = adminUser?._id || null;
   await plan.save();
+
+  await logPlanAudit({
+    actorUser: adminUser,
+    action: 'SAAS_PLAN_UPDATED',
+    planId: plan._id,
+    previousState: prev,
+    newState: { name: plan.name, status: plan.status, pricing: plan.pricing },
+  });
+
   return plan;
+}
+
+async function updatePlanStatus(planId, { status, reason = '' } = {}, adminUser) {
+  if (!mongoose.Types.ObjectId.isValid(planId)) {
+    const err = new Error('Invalid SaaS plan ID.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const valid = ['PUBLISHED', 'INACTIVE', 'DRAFT', 'ARCHIVED'];
+  if (!valid.includes(status)) {
+    const err = new Error('Invalid plan status. Use PUBLISHED, INACTIVE, DRAFT, or ARCHIVED.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const plan = await SaasPlan.findById(planId);
+  if (!plan) {
+    const err = new Error('SaaS plan not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  const prevStatus = plan.status;
+  plan.status = status;
+  plan.updatedBy = adminUser?._id || null;
+  await plan.save();
+
+  await logPlanAudit({
+    actorUser: adminUser,
+    action: 'SAAS_PLAN_STATUS_CHANGED',
+    planId: plan._id,
+    previousState: { status: prevStatus },
+    newState: { status },
+    reason,
+  });
+
+  return plan;
+}
+
+async function deletePlan(planId, adminUser) {
+  if (!mongoose.Types.ObjectId.isValid(planId)) {
+    const err = new Error('Invalid SaaS plan ID.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const plan = await SaasPlan.findById(planId);
+  if (!plan) {
+    const err = new Error('SaaS plan not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  const refCount = await SaasSubscription.countDocuments({ planId });
+  if (refCount > 0) {
+    const err = new Error('Cannot delete a plan referenced by existing tenant subscriptions. Deactivate it instead.');
+    err.statusCode = 409;
+    throw err;
+  }
+
+  await SaasPlan.deleteOne({ _id: planId });
+  await logPlanAudit({
+    actorUser: adminUser,
+    action: 'SAAS_PLAN_DELETED',
+    planId,
+    previousState: { code: plan.code, name: plan.name },
+  });
+
+  return { deleted: true, planId };
 }
 
 async function startTrialForTenant(tenantId, planCodeOrId = null, { actorUserId = null } = {}) {
@@ -1213,8 +1432,11 @@ module.exports = {
   VALID_TRANSITIONS,
   ensureDefaultPlans,
   listPlans,
+  getPlanDetails,
   createPlan,
   updatePlan,
+  updatePlanStatus,
+  deletePlan,
   startTrialForTenant,
   extendTrial,
   createBillingCheckoutOrder,

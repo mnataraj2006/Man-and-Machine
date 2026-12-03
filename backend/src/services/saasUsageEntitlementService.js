@@ -7,6 +7,7 @@ const ClientProfile = require('../models/ClientProfile');
 const Branch = require('../models/Branch');
 const Employee = require('../models/Employee');
 const BiometricDevice = require('../models/BiometricDevice');
+const PlatformSettings = require('../models/PlatformSettings');
 
 const ALL_SAAS_FEATURES = [
   'MULTI_BRANCH',
@@ -102,14 +103,20 @@ async function getTenantEntitlements(tenantId) {
     };
   }
 
-  const [sub, tenant, usage] = await Promise.all([
+  const [sub, tenant, usage, platformSettings] = await Promise.all([
     SaasSubscription.findOne({ tenantId })
       .sort({ createdAt: -1 })
       .populate('planId')
       .lean(),
     Tenant.findById(tenantId).select('status subscriptionRef').lean(),
     getOrReconcileUsage(tenantId),
+    PlatformSettings.findOne({ key: 'PLATFORM_SETTINGS' }).select('featureFlags.disabledPlatformFeatures').lean(),
   ]);
+  const globalDisabledSet = new Set(
+    Array.isArray(platformSettings?.featureFlags?.disabledPlatformFeatures)
+      ? platformSettings.featureFlags.disabledPlatformFeatures
+      : []
+  );
 
   // Backward compatibility for legacy tenants before explicit SaaS subscription assignment
   if (!sub) {
@@ -120,7 +127,7 @@ async function getTenantEntitlements(tenantId) {
       isEntitled: Boolean(isLegacyActive),
       status: isLegacyActive ? 'LEGACY_ACTIVE' : 'SUSPENDED',
       plan: null,
-      features: isLegacyActive ? [...ALL_SAAS_FEATURES] : [],
+      features: isLegacyActive ? ALL_SAAS_FEATURES.filter((f) => !globalDisabledSet.has(f)) : [],
       limits: {
         maxBranches: -1,
         maxActiveMembers: -1,
@@ -135,7 +142,7 @@ async function getTenantEntitlements(tenantId) {
 
   const plan = sub.planId || {};
   const isEntitled = ENTITLED_STATUSES.has(sub.status) && tenant?.status !== 'SUSPENDED';
-  const disabledSet = new Set(plan.disabledFeatures || []);
+  const disabledSet = new Set([...(plan.disabledFeatures || []), ...globalDisabledSet]);
   const features = isEntitled
     ? (plan.enabledFeatures || []).filter((f) => !disabledSet.has(f))
     : [];

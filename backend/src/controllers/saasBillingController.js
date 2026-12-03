@@ -176,8 +176,34 @@ const listPlatformTenants = async (req, res, next) => {
 
 const listAllPlans = async (req, res, next) => {
   try {
-    const plans = await saasSubscriptionService.listPlans({ publicOnly: false });
-    res.status(200).json({ success: true, plans });
+    const plans = await saasSubscriptionService.listPlans({ publicOnly: false, includeUsage: true });
+    const activePlans = plans.filter((p) => p.status === 'PUBLISHED').length;
+    const mostUsedPlan = plans.reduce(
+      (best, curr) =>
+        (curr.usage?.activeSubscriptions || 0) > (best?.usage?.activeSubscriptions || 0) ? curr : best,
+      null
+    );
+    const totalActiveSubscriptions = plans.reduce((sum, p) => sum + (p.usage?.activeSubscriptions || 0), 0);
+    res.status(200).json({
+      success: true,
+      plans,
+      summary: {
+        totalPlans: plans.length,
+        activePlans,
+        inactivePlans: plans.length - activePlans,
+        mostUsedPlan: mostUsedPlan ? { _id: mostUsedPlan._id, name: mostUsedPlan.name, count: mostUsedPlan.usage?.activeSubscriptions || 0 } : null,
+        totalActiveSubscriptions,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getPlanDetails = async (req, res, next) => {
+  try {
+    const data = await saasSubscriptionService.getPlanDetails(req.params.id);
+    res.status(200).json({ success: true, ...data });
   } catch (err) {
     next(err);
   }
@@ -196,6 +222,24 @@ const updatePlan = async (req, res, next) => {
   try {
     const plan = await saasSubscriptionService.updatePlan(req.params.id, req.body || {}, req.user);
     res.status(200).json({ success: true, plan });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const updatePlanStatus = async (req, res, next) => {
+  try {
+    const plan = await saasSubscriptionService.updatePlanStatus(req.params.id, req.body || {}, req.user);
+    res.status(200).json({ success: true, plan });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const deletePlan = async (req, res, next) => {
+  try {
+    const result = await saasSubscriptionService.deletePlan(req.params.id, req.user);
+    res.status(200).json({ success: true, ...result });
   } catch (err) {
     next(err);
   }
@@ -378,8 +422,11 @@ module.exports = {
   getPlatformAnalytics,
   listPlatformTenants,
   listAllPlans,
+  getPlanDetails,
   createPlan,
   updatePlan,
+  updatePlanStatus,
+  deletePlan,
   assignPlan,
   extendTrial,
   suspendSubscription,

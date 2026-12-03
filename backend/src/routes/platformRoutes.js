@@ -29,10 +29,15 @@ router.use(
 router.get('/auth/me', requirePlatformPermission(null), platformController.getMe);
 router.get('/dashboard', requirePlatformPermission('VIEW_DASHBOARD'), platformController.getDashboard);
 router.get('/features', requirePlatformPermission('VIEW_DASHBOARD'), platformController.getFeatureCatalog);
+router.get('/features/:key', requirePlatformPermission('VIEW_DASHBOARD'), platformController.getFeatureDetail);
+router.put('/features/:key', requirePlatformPermission('MANAGE_PLANS'), platformController.updateFeature);
+router.patch('/features/:key/status', requirePlatformPermission('MANAGE_PLANS'), platformController.updateFeatureStatus);
 
 // Tenant Management
 router.get('/tenants', requirePlatformPermission('MANAGE_TENANTS'), platformController.listTenants);
+router.post('/tenants', requirePlatformPermission('MANAGE_TENANTS'), platformController.createTenant);
 router.get('/tenants/:tenantId', requirePlatformPermission('MANAGE_TENANTS'), platformController.getTenantDetails);
+router.put('/tenants/:tenantId', requirePlatformPermission('MANAGE_TENANTS'), platformController.updateTenant);
 router.patch('/tenants/:tenantId/status', requirePlatformPermission('MANAGE_TENANTS'), platformController.updateTenantStatus);
 
 // Central Billing & Revenue
@@ -43,7 +48,11 @@ router.get('/billing/export-csv', requirePlatformPermission('EXPORT_REVENUE'), p
 
 // Global Biometric Fleet
 router.get('/devices', requirePlatformPermission('VIEW_DEVICE_FLEET'), platformController.listDeviceFleet);
+router.get('/devices/:id', requirePlatformPermission('VIEW_DEVICE_FLEET'), platformController.getDeviceDetail);
+router.post('/devices/:id/commands', requirePlatformPermission('MANAGE_DEVICE_FLEET'), platformController.queueDeviceCommand);
+router.post('/devices/:id/enable', requirePlatformPermission('MANAGE_DEVICE_FLEET'), platformController.enableDevice);
 router.post('/devices/:id/disable', requirePlatformPermission('MANAGE_DEVICE_FLEET'), platformController.disableDevice);
+router.post('/commands/:id/retry', requirePlatformPermission('MANAGE_DEVICE_FLEET'), platformController.retryDeviceCommand);
 router.post('/bridges/:id/revoke', requirePlatformPermission('MANAGE_DEVICE_FLEET'), platformController.revokeBridge);
 
 // Support Tickets
@@ -67,6 +76,13 @@ router.get('/onboarding', requirePlatformPermission('VIEW_DASHBOARD'), platformC
 // Announcements
 router.get('/announcements', requirePlatformPermission('SEND_ANNOUNCEMENTS'), platformController.listAnnouncements);
 router.post('/announcements', requirePlatformPermission('SEND_ANNOUNCEMENTS'), platformController.sendAnnouncement);
+router.put('/announcements/:id', requirePlatformPermission('SEND_ANNOUNCEMENTS'), platformController.updateAnnouncement);
+router.post('/announcements/:id/publish', requirePlatformPermission('SEND_ANNOUNCEMENTS'), platformController.publishAnnouncement);
+router.post('/announcements/:id/cancel', requirePlatformPermission('SEND_ANNOUNCEMENTS'), platformController.cancelAnnouncement);
+router.post('/announcements/:id/duplicate', requirePlatformPermission('SEND_ANNOUNCEMENTS'), platformController.duplicateAnnouncement);
+router.post('/announcements/:id/archive', requirePlatformPermission('SEND_ANNOUNCEMENTS'), platformController.archiveAnnouncement);
+router.post('/announcements/:id/restore', requirePlatformPermission('SEND_ANNOUNCEMENTS'), platformController.restoreAnnouncement);
+router.delete('/announcements/:id', requirePlatformPermission('SEND_ANNOUNCEMENTS'), platformController.deleteAnnouncement);
 
 // Audit Logs & System Health & Backups & Settings
 router.get('/audit-logs', requirePlatformPermission('VIEW_AUDIT_LOGS'), platformController.listAuditLogs);
@@ -75,5 +91,7 @@ router.get('/backups', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platform
 router.post('/backups/run', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.runBackupNow);
 router.get('/settings', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.getPlatformSettings);
 router.put('/settings', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.updatePlatformSettings);
+router.post('/settings/test-integration', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.testPlatformIntegration);
+router.get('/settings/history', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.getPlatformSettingsHistory);
 
 module.exports = router;
