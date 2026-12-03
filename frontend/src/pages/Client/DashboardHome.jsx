@@ -129,7 +129,10 @@ export default function DashboardHome({ onNavigate }) {
       {/* ── 2. QUICK STATISTICS (4 CARDS) ── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* Stat 1: Monthly Attendance */}
-        <div className="p-4 sm:p-5 rounded-2xl bg-[#181818] border border-[#303030] flex flex-col justify-between hover:border-[#EB3E2E]/40 transition-colors">
+        <div
+          onClick={() => handleNav('/client/attendance')}
+          className="p-4 sm:p-5 rounded-2xl bg-[#181818] border border-[#303030] flex flex-col justify-between hover:border-[#EB3E2E]/40 transition-colors cursor-pointer"
+        >
           <div className="flex items-center justify-between mb-2">
             <span className="text-[10px] font-mono text-[#B8B8B8] uppercase tracking-wider">MONTHLY VISITS</span>
             <div className="w-7 h-7 rounded-lg bg-[#EB3E2E]/10 flex items-center justify-center text-[#EB3E2E]">
@@ -146,7 +149,10 @@ export default function DashboardHome({ onNavigate }) {
 
         {/* Stat 2: Conditional Workouts Done (Coached) vs Training Track (Self-Trained) */}
         {isTrainerAssigned ? (
-          <div className="p-4 sm:p-5 rounded-2xl bg-[#181818] border border-[#303030] flex flex-col justify-between hover:border-[#EB3E2E]/40 transition-colors">
+          <div
+            onClick={() => handleNav('/client/workouts')}
+            className="p-4 sm:p-5 rounded-2xl bg-[#181818] border border-[#303030] flex flex-col justify-between hover:border-[#EB3E2E]/40 transition-colors cursor-pointer"
+          >
             <div className="flex items-center justify-between mb-2">
               <span className="text-[10px] font-mono text-[#B8B8B8] uppercase tracking-wider">WORKOUTS DONE</span>
               <div className="w-7 h-7 rounded-lg bg-[#EB3E2E]/10 flex items-center justify-center text-[#EB3E2E]">
@@ -213,7 +219,10 @@ export default function DashboardHome({ onNavigate }) {
         </div>
 
         {/* Stat 4: Training Streak */}
-        <div className="p-4 sm:p-5 rounded-2xl bg-[#181818] border border-[#303030] flex flex-col justify-between hover:border-[#EB3E2E]/40 transition-colors">
+        <div
+          onClick={() => handleNav('/client/progress')}
+          className="p-4 sm:p-5 rounded-2xl bg-[#181818] border border-[#303030] flex flex-col justify-between hover:border-[#EB3E2E]/40 transition-colors cursor-pointer"
+        >
           <div className="flex items-center justify-between mb-2">
             <span className="text-[10px] font-mono text-[#B8B8B8] uppercase tracking-wider">CURRENT STREAK</span>
             <div className="w-7 h-7 rounded-lg bg-[#EB3E2E]/10 flex items-center justify-center text-[#EB3E2E]">

@@ -19,6 +19,10 @@ export const TEST_USERS = {
     email: process.env.E2E_CLIENT_EMAIL || 'qa.client@manandmachine.test',
     password: process.env.E2E_CLIENT_PASSWORD || 'QaPassword@123',
   },
+  PLATFORM_OWNER: {
+    email: process.env.E2E_PLATFORM_EMAIL || 'qa.platform@manandmachine.test',
+    password: process.env.E2E_PLATFORM_PASSWORD || 'QaPassword@123',
+  },
 };
 
 export interface PageTelemetry {

@@ -22,6 +22,7 @@ const MembershipPlan = require(path.join(backendRoot, 'src/models/MembershipPlan
 const Membership = require(path.join(backendRoot, 'src/models/Membership'));
 const BiometricDevice = require(path.join(backendRoot, 'src/models/BiometricDevice'));
 const FinanceConfig = require(path.join(backendRoot, 'src/models/FinanceConfig'));
+const SupportTicket = require(path.join(backendRoot, 'src/models/SupportTicket'));
 const { initSocketServer } = require(path.join(backendRoot, 'src/services/socketService'));
 const app = require(path.join(backendRoot, 'src/server'));
 
@@ -60,6 +61,17 @@ async function seedTestData() {
     password,
     role: 'ADMIN',
     status: 'ACTIVE',
+    branchId: null,
+  });
+
+  const platformOwner = await User.create({
+    name: 'QA Platform Owner',
+    email: 'qa.platform@manandmachine.test',
+    phone: '9876500099',
+    password,
+    role: 'PLATFORM_OWNER',
+    status: 'ACTIVE',
+    tenantId: null,
     branchId: null,
   });
 
@@ -163,7 +175,27 @@ async function seedTestData() {
     lastSeenAt: new Date(),
   });
 
-  return { branch, adminUser, trainerUser, trainerProfile, clientUser, clientProfile, employee, plan };
+  await SupportTicket.create({
+    ticketNumber: 'TKT-QA001',
+    tenantId: adminUser.tenantId || new mongoose.Types.ObjectId(),
+    createdByUserId: adminUser._id,
+    subject: 'QA Biometric Sync Inquiry',
+    description: 'Need verification on X2008 ADMS push interval.',
+    category: 'BIOMETRIC',
+    priority: 'MEDIUM',
+    status: 'OPEN',
+    messages: [
+      {
+        senderUserId: adminUser._id,
+        senderRole: 'ADMIN',
+        senderName: adminUser.name,
+        body: 'Need verification on X2008 ADMS push interval.',
+        isInternalNote: false,
+      },
+    ],
+  });
+
+  return { branch, adminUser, platformOwner, trainerUser, trainerProfile, clientUser, clientProfile, employee, plan };
 }
 
 async function start() {

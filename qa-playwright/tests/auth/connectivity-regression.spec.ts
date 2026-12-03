@@ -98,4 +98,56 @@ test.describe('Page Connectivity, Role Protection & 404 Regressions', () => {
     const tokenAfter = await page.evaluate(() => localStorage.getItem('mm_auth_token'));
     expect(tokenAfter).toBeNull();
   });
+
+  test('Platform Owner Control Center workflow: dashboard cards, support reply/status, platform user toggle, 404', async ({
+    page,
+    request,
+  }) => {
+    const telemetry = attachTelemetry(page);
+    await loginViaApiAndHydrate(page, request, 'PLATFORM_OWNER');
+
+    await page.goto('/platform/dashboard', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('body')).toContainText(/Platform Overview/i);
+
+    // Clickable KPI card -> Tenants
+    await page.getByRole('button', { name: /Total Gyms \/ Active/i }).click();
+    await page.waitForURL(/\/platform\/tenants/);
+    await expect(page.locator('body')).toContainText(/Registered Gym Tenants/i);
+
+    // Back to Dashboard -> Click Open Support Tickets KPI card -> Support
+    await page.goto('/platform/dashboard', { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: /Open Support Tickets/i }).click();
+    await page.waitForURL(/\/platform\/support/);
+    await expect(page.locator('body')).toContainText(/TKT-QA001/);
+
+    // Reply to ticket & update status
+    await page.getByPlaceholder(/Write a platform support reply/i).fill('ADMS push interval verified at 30s.');
+    await page.getByRole('button', { name: /Reply/i }).first().click();
+    await expect(page.locator('body')).toContainText(/ADMS push interval verified at 30s\./);
+
+    await page.getByLabel('Status for TKT-QA001').selectOption('RESOLVED');
+    await expect(page.getByLabel('Status for TKT-QA001')).toHaveValue('RESOLVED');
+
+    // Platform Users -> Create & Deactivate
+    await page.goto('/platform/users', { waitUntil: 'domcontentloaded' });
+    await page.getByPlaceholder('Full Name').fill('QA Support Agent');
+    await page.getByPlaceholder('Email').fill('qa.support.agent@manandmachine.test');
+    await page.getByPlaceholder(/Password/i).fill('QaPassword@123');
+    await page.getByRole('button', { name: /Create Platform User/i }).click();
+    await expect(page.locator('body')).toContainText('qa.support.agent@manandmachine.test');
+
+    await page
+      .locator('div', { hasText: 'qa.support.agent@manandmachine.test' })
+      .getByRole('button', { name: 'Deactivate' })
+      .first()
+      .click();
+    await expect(page.locator('body')).toContainText(/SUSPENDED/);
+
+    // Unknown platform route -> 404 Not Found
+    await page.goto('/platform/nonexistent-platform-404', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('body')).toContainText(/404|route does not exist/i);
+
+    expect(telemetry.pageErrors).toEqual([]);
+    expect(telemetry.serverErrors).toEqual([]);
+  });
 });

@@ -404,7 +404,10 @@ export default function DashboardHome({ onNavigate }) {
       {/* ── CORE OPERATIONAL SUMMARY STRIP ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
         {/* Total Trainers */}
-        <div className="bg-[#181818] border border-[#303030] rounded-2xl p-4 sm:p-5 flex flex-col justify-between hover:border-[#EB3E2E]/40 transition-colors">
+        <div
+          onClick={() => onNavigate && onNavigate('/admin/trainers')}
+          className="bg-[#181818] border border-[#303030] rounded-2xl p-4 sm:p-5 flex flex-col justify-between hover:border-[#EB3E2E]/60 transition-all cursor-pointer"
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs font-mono uppercase text-[#B8B8B8]">TOTAL TRAINERS</span>
             <div className="w-8 h-8 rounded-lg bg-[#EB3E2E]/10 border border-[#EB3E2E]/30 flex items-center justify-center text-[#EB3E2E]">

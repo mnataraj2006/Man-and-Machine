@@ -66,6 +66,7 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
   const [revenueData, setRevenueData] = useState({ report: null, payments: [], invoices: [] });
   const [annForm, setAnnForm] = useState({ title: '', message: '', targetScope: 'ALL_ACTIVE' });
   const [userForm, setUserForm] = useState({ name: '', email: '', password: '', role: 'PLATFORM_SUPPORT' });
+  const [replyDrafts, setReplyDrafts] = useState({});
 
   const showNotice = useCallback((type, msg) => {
     setToast({ type, msg });
@@ -172,6 +173,40 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
     }
   };
 
+  const handleTogglePlatformUserStatus = async (userItem) => {
+    const nextStatus = userItem.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
+    try {
+      await platformService.updatePlatformUser(userItem._id, { status: nextStatus });
+      showNotice('success', `User ${userItem.name} marked ${nextStatus}.`);
+      loadSection();
+    } catch (err) {
+      showNotice('error', err.message || 'Failed to update platform user');
+    }
+  };
+
+  const handleReplyTicket = async (ticketId) => {
+    const body = (replyDrafts[ticketId] || '').trim();
+    if (!body) return;
+    try {
+      await platformService.replySupportTicket(ticketId, { body });
+      setReplyDrafts((prev) => ({ ...prev, [ticketId]: '' }));
+      showNotice('success', 'Support reply sent.');
+      loadSection();
+    } catch (err) {
+      showNotice('error', err.message || 'Failed to send reply');
+    }
+  };
+
+  const handleUpdateTicketStatus = async (ticketId, status) => {
+    try {
+      await platformService.updateSupportTicket(ticketId, { status });
+      showNotice('success', `Ticket updated to ${status}.`);
+      loadSection();
+    } catch (err) {
+      showNotice('error', err.message || 'Failed to update ticket status');
+    }
+  };
+
   return (
     <PlatformLayout activeSection={section} onSelectSection={handleSelectSection} onNavigate={onNavigate}>
       <div className="space-y-6">
@@ -220,31 +255,47 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
             </div>
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div className="rounded-2xl border border-[#282828] bg-[#141414] p-4">
+              <button
+                type="button"
+                onClick={() => handleSelectSection('tenants')}
+                className="text-left rounded-2xl border border-[#282828] bg-[#141414] p-4 hover:border-[#EB3E2E]/60 transition-colors cursor-pointer"
+              >
                 <div className="text-[11px] uppercase text-[#888]">Total Gyms / Active</div>
                 <div className="mt-1 text-2xl font-bold font-mono">
                   {dashboard.businessOverview.totalTenants} / {dashboard.businessOverview.tenantStatusCounts.ACTIVE}
                 </div>
-              </div>
-              <div className="rounded-2xl border border-[#282828] bg-[#141414] p-4">
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectSection('revenue')}
+                className="text-left rounded-2xl border border-[#282828] bg-[#141414] p-4 hover:border-[#EB3E2E]/60 transition-colors cursor-pointer"
+              >
                 <div className="text-[11px] uppercase text-[#888]">SaaS MRR / ARR</div>
                 <div className="mt-1 text-2xl font-bold font-mono text-emerald-400">
                   ₹{dashboard.revenueOverview.mrr}
                 </div>
                 <div className="text-[11px] text-[#888]">ARR: ₹{dashboard.revenueOverview.arr}</div>
-              </div>
-              <div className="rounded-2xl border border-[#282828] bg-[#141414] p-4">
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectSection('devices')}
+                className="text-left rounded-2xl border border-[#282828] bg-[#141414] p-4 hover:border-[#EB3E2E]/60 transition-colors cursor-pointer"
+              >
                 <div className="text-[11px] uppercase text-[#888]">Biometric Devices (Online/Total)</div>
                 <div className="mt-1 text-2xl font-bold font-mono">
                   {dashboard.businessOverview.onlineDevices} / {dashboard.businessOverview.totalBiometricDevices}
                 </div>
-              </div>
-              <div className="rounded-2xl border border-[#282828] bg-[#141414] p-4">
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectSection('support')}
+                className="text-left rounded-2xl border border-[#282828] bg-[#141414] p-4 hover:border-[#EB3E2E]/60 transition-colors cursor-pointer"
+              >
                 <div className="text-[11px] uppercase text-[#888]">Open Support Tickets</div>
                 <div className="mt-1 text-2xl font-bold font-mono text-amber-400">
                   {dashboard.businessOverview.openSupportTickets}
                 </div>
-              </div>
+              </button>
             </div>
           </div>
         )}
@@ -470,16 +521,58 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
         {section === 'support' && (
           <div className="rounded-2xl border border-[#282828] bg-[#141414] p-5 space-y-3">
             <h1 className="text-xl font-bold uppercase">Customer Support Tickets</h1>
+            {(ticketsData.items || []).length === 0 && (
+              <div className="text-xs text-[#888]">No support tickets found.</div>
+            )}
             {(ticketsData.items || []).map((t) => (
-              <div key={t._id} className="rounded-xl border border-[#2A2A2A] bg-[#181818] p-4 space-y-1 text-xs">
-                <div className="flex justify-between">
+              <div key={t._id} className="rounded-xl border border-[#2A2A2A] bg-[#181818] p-4 space-y-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-bold text-white">
                     [{t.ticketNumber}] {t.subject}
                   </span>
-                  <span className="font-mono text-[#EB3E2E]">{t.status}</span>
+                  <div className="flex items-center gap-2">
+                    <select
+                      aria-label={`Status for ${t.ticketNumber}`}
+                      value={t.status}
+                      onChange={(e) => handleUpdateTicketStatus(t._id, e.target.value)}
+                      className="rounded-lg border border-[#333] bg-[#141414] px-2 py-1 text-[11px] font-mono text-[#EB3E2E]"
+                    >
+                      <option value="OPEN">OPEN</option>
+                      <option value="IN_PROGRESS">IN_PROGRESS</option>
+                      <option value="WAITING_FOR_CUSTOMER">WAITING_FOR_CUSTOMER</option>
+                      <option value="RESOLVED">RESOLVED</option>
+                      <option value="CLOSED">CLOSED</option>
+                    </select>
+                  </div>
                 </div>
                 <div className="text-[#888]">
                   Tenant: {t.tenantId?.name || '—'} • Priority: {t.priority} • Category: {t.category}
+                </div>
+                {(t.messages || []).length > 0 && (
+                  <div className="space-y-1.5 rounded-lg border border-[#242424] bg-[#121212] p-2.5 max-h-40 overflow-y-auto">
+                    {t.messages.map((m, idx) => (
+                      <div key={m._id || idx} className="text-[11px]">
+                        <span className="font-semibold text-white">{m.senderName || m.senderRole}: </span>
+                        <span className="text-[#CFCFCF]">{m.body}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="Write a platform support reply..."
+                    value={replyDrafts[t._id] || ''}
+                    onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [t._id]: e.target.value }))}
+                    className="flex-1 rounded-lg border border-[#303030] bg-[#141414] px-3 py-1.5 text-xs text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleReplyTicket(t._id)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#EB3E2E] px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+                  >
+                    <Send className="h-3 w-3" /> Reply
+                  </button>
                 </div>
               </div>
             ))}
@@ -532,14 +625,39 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
             </form>
 
             <div className="rounded-2xl border border-[#282828] bg-[#141414] p-5 space-y-2 text-xs">
-              {platformUsers.map((u) => (
-                <div key={u._id} className="flex items-center justify-between border-b border-[#222] py-2">
-                  <div>
-                    <span className="font-semibold text-white">{u.name}</span> ({u.email})
+              {platformUsers.map((u) => {
+                const currentUser = (() => {
+                  try {
+                    return JSON.parse(localStorage.getItem('mm_auth_user') || 'null');
+                  } catch {
+                    return null;
+                  }
+                })();
+                const isSelf =
+                  (currentUser?._id && String(u._id) === String(currentUser._id)) ||
+                  (currentUser?.id && String(u._id) === String(currentUser.id)) ||
+                  (currentUser?.email && u.email === currentUser.email);
+
+                return (
+                  <div key={u._id} className="flex items-center justify-between border-b border-[#222] py-2 gap-3">
+                    <div>
+                      <span className="font-semibold text-white">{u.name}</span> ({u.email})
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <div className="font-mono text-[#EB3E2E]">{u.role} • {u.status}</div>
+                      {!isSelf && (
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePlatformUserStatus(u)}
+                          className="rounded-lg border border-[#333] bg-[#1A1A1A] px-2.5 py-1 text-[11px] font-semibold text-[#D0D0D0] hover:border-[#EB3E2E] cursor-pointer"
+                        >
+                          {u.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <div className="font-mono text-[#EB3E2E]">{u.role} • {u.status}</div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
