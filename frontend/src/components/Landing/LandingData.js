@@ -27,85 +27,71 @@ export const BILLING_INTERVALS = [
 ];
 
 export const CORE_CAPABILITIES = [
-  { icon: 'badge', title: 'Member management' },
-  { icon: 'event_repeat', title: 'Membership automation' },
-  { icon: 'sensor_occupied', title: 'Biometric attendance' },
-  { icon: 'account_balance_wallet', title: 'Finance and billing' },
-  { icon: 'hub', title: 'Multi-branch operations' },
+  { id: 'members', title: 'Member management' },
+  { id: 'automation', title: 'Membership automation' },
+  { id: 'biometric', title: 'Biometric attendance' },
+  { id: 'finance', title: 'Finance and billing' },
+  { id: 'branches', title: 'Multi-branch operations' },
 ];
 
 export const WORKFLOW_STAGES = [
   {
-    stage: 'Stage 01',
-    shortNum: '01',
-    icon: 'person_add',
+    num: '01',
     title: 'Register member',
     detail: 'Capture member details and branch assignment once.',
-    highlight: 'start',
   },
   {
-    stage: 'Stage 02',
-    shortNum: '02',
-    icon: 'assignment_turned_in',
+    num: '02',
     title: 'Assign membership',
     detail: 'Attach plan duration, access rules, and trainer.',
   },
   {
-    stage: 'Stage 03',
-    shortNum: '03',
-    icon: 'payments',
+    num: '03',
     title: 'Collect payment',
     detail: 'Record INR payment and generate instant invoice.',
   },
   {
-    stage: 'Stage 04',
-    shortNum: '04',
-    icon: 'face_retouching_natural',
+    num: '04',
     title: 'Biometric enrollment',
     detail: 'Sync member profile to branch facial terminal.',
   },
   {
-    stage: 'Stage 05',
-    shortNum: '05',
-    icon: 'fact_check',
+    num: '05',
     title: 'Track attendance',
     detail: 'Verify eligibility and log real-time check-ins.',
   },
   {
-    stage: 'Stage 06',
-    shortNum: '06',
-    icon: 'analytics',
+    num: '06',
     title: 'View reports',
     detail: 'Monitor renewals, revenue, and branch growth.',
-    highlight: 'end',
   },
 ];
 
 export const ONBOARDING_STEPS = [
   {
     num: '01',
-    title: 'Choose your subscription.',
+    title: 'Choose your subscription',
     detail: 'Pick the plan and billing interval that fits your member count and branch footprint.',
     mobileDetail: 'Select your plan and billing cycle.',
     accent: 'primary',
   },
   {
     num: '02',
-    title: 'Register your gym.',
+    title: 'Register your gym',
     detail: 'Create your dedicated multi-tenant workspace with your business name and GST details.',
     mobileDetail: 'Set up your isolated tenant workspace.',
     accent: 'graphite',
   },
   {
     num: '03',
-    title: 'Configure your branches, staff and devices.',
+    title: 'Configure branches, staff and devices',
     detail: 'Add locations, invite trainers with role permissions, and pair biometric terminals.',
     mobileDetail: 'Add locations, roles, and terminals.',
     accent: 'graphite',
   },
   {
     num: '04',
-    title: 'Start managing your business.',
+    title: 'Start managing your business',
     detail: 'Onboard members, collect INR payments, and track attendance in real time.',
     mobileDetail: 'Run daily operations from one system.',
     accent: 'rose',
@@ -114,22 +100,22 @@ export const ONBOARDING_STEPS = [
 
 export const SECURITY_CARDS = [
   {
-    icon: 'workspaces',
+    id: 'isolation',
     title: 'Tenant-level data isolation',
     detail: 'Each gym business operates in its own isolated tenant workspace.',
   },
   {
-    icon: 'admin_panel_settings',
+    id: 'rbac',
     title: 'Role-based permissions',
     detail: 'Control what owners, branch managers, trainers, and desk staff can view or edit.',
   },
   {
-    icon: 'location_city',
+    id: 'branch',
     title: 'Branch-level access control',
     detail: 'Scope staff and biometric devices strictly to their assigned gym branches.',
   },
   {
-    icon: 'tune',
+    id: 'entitlements',
     title: 'Subscription-based feature access',
     detail: 'Modules and capacity limits unlock cleanly with your active subscription plan.',
   },

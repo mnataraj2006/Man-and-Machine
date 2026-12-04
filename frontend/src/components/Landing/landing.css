@@ -1,288 +1,214 @@
-/* Pixel-perfect scoped tokens & utilities from Google Stitch GymOS Editorial SaaS */
+/* Mature Enterprise SaaS Design System for GymOS Public Landing Page */
 .gymos-landing {
-  --stitch-crimson: #C51D35;
-  --stitch-crimson-deep: #A8102A;
-  --stitch-graphite: #19191F;
-  --stitch-ivory: #F9F7F4;
-  --stitch-white: #FFFFFF;
-  --stitch-rose: #FBECEF;
-  --stitch-on-rose: #680013;
-  --stitch-muted: #62626D;
-  --stitch-outline: #E4DDE0;
-  --stitch-outline-strong: #C8C5CE;
-  --stitch-success: #15803D;
-  --stitch-success-bg: #DCFCE7;
-  --stitch-on-success: #14532D;
+  /* Palette (preserved) */
+  --gl-crimson: #C51D35;
+  --gl-crimson-hover: #A8102A;
+  --gl-graphite: #19191F;
+  --gl-ivory: #F9F7F4;
+  --gl-white: #FFFFFF;
+  --gl-rose: #FBECEF;
+  --gl-on-rose: #680013;
+  --gl-muted: #62626D;
+  --gl-border: #E4DDE0;
+  --gl-border-strong: #C8C5CE;
+  --gl-success: #15803D;
+  --gl-success-bg: #DCFCE7;
+  --gl-on-success: #14532D;
 
-  background-color: var(--stitch-ivory);
-  color: var(--stitch-graphite);
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  /* Controlled Radius System */
+  --gl-r-sm: 4px;
+  --gl-r-btn: 6px;
+  --gl-r-card: 8px;
+  --gl-r-preview: 10px;
+
+  /* Restrained Shadows */
+  --gl-shadow-subtle: 0 1px 2px rgba(25, 25, 31, 0.04);
+  --gl-shadow-preview: 0 1px 3px rgba(25, 25, 31, 0.05), 0 14px 36px -14px rgba(25, 25, 31, 0.1);
+
+  /* Typography */
+  --gl-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  background-color: var(--gl-ivory);
+  color: var(--gl-graphite);
+  font-family: var(--gl-font);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   min-height: 100vh;
   overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
 
-.gymos-landing .font-display,
-.gymos-landing .font-headline {
-  font-family: 'Manrope', 'Inter', sans-serif;
+.gymos-landing h1,
+.gymos-landing h2,
+.gymos-landing h3,
+.gymos-landing h4,
+.gymos-landing p,
+.gymos-landing span,
+.gymos-landing button,
+.gymos-landing a {
+  font-family: var(--gl-font);
 }
 
-.gymos-landing .font-body,
-.gymos-landing .font-title,
-.gymos-landing .font-label {
-  font-family: 'Inter', sans-serif;
-}
+/* Scope color protection against .mm-dashboard-theme global overrides */
+.gymos-landing .text-white { color: #FFFFFF !important; }
+.gymos-landing .text-white\/90 { color: rgba(255, 255, 255, 0.9) !important; }
+.gymos-landing .text-white\/70 { color: rgba(255, 255, 255, 0.7) !important; }
+.gymos-landing .text-white\/50 { color: rgba(255, 255, 255, 0.5) !important; }
+.gymos-landing .text-\[\#19191F\] { color: #19191F !important; }
+.gymos-landing .text-\[\#C51D35\] { color: #C51D35 !important; }
+.gymos-landing .text-\[\#62626D\] { color: #62626D !important; }
+.gymos-landing .text-\[\#FBECEF\] { color: #FBECEF !important; }
+.gymos-landing .text-\[\#C8C5CE\] { color: #C8C5CE !important; }
+.gymos-landing .text-\[\#15803D\] { color: #15803D !important; }
+.gymos-landing .text-\[\#14532D\] { color: #14532D !important; }
+.gymos-landing .text-\[\#680013\] { color: #680013 !important; }
 
-/* Override any global mm-dashboard-theme heading/button text-color inheritance inside .gymos-landing */
-.gymos-landing .text-white {
-  color: #FFFFFF !important;
-}
-
-.gymos-landing .text-white\/90 {
-  color: rgba(255, 255, 255, 0.9) !important;
-}
-
-.gymos-landing .text-white\/70 {
-  color: rgba(255, 255, 255, 0.7) !important;
-}
-
-.gymos-landing .text-white\/50 {
-  color: rgba(255, 255, 255, 0.5) !important;
-}
-
-.gymos-landing .text-\[\#19191F\] {
-  color: #19191F !important;
-}
-
-.gymos-landing .text-\[\#C51D35\] {
-  color: #C51D35 !important;
-}
-
-.gymos-landing .text-\[\#62626D\] {
-  color: #62626D !important;
-}
-
-.gymos-landing .text-\[\#FBECEF\] {
-  color: #FBECEF !important;
-}
-
-.gymos-landing .text-\[\#C8C5CE\] {
-  color: #C8C5CE !important;
-}
-
-.gymos-landing .text-\[\#15803D\] {
-  color: #15803D !important;
-}
-
-.gymos-landing .text-\[\#14532D\] {
-  color: #14532D !important;
-}
-
-.gymos-landing .text-\[\#680013\] {
-  color: #680013 !important;
-}
-
-.gymos-landing .material-symbols-outlined {
-  display: inline-block;
-  width: 1em;
-  height: 1em;
-  line-height: 1 !important;
-  box-sizing: content-box;
-  overflow: hidden;
-  white-space: nowrap;
-  direction: ltr;
-  vertical-align: middle;
-}
-
-/* Architectural grid & glow textures from Stitch */
-.gymos-landing .arch-grid-bg {
-  background-image:
-    linear-gradient(to right, rgba(228, 221, 224, 0.45) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(228, 221, 224, 0.45) 1px, transparent 1px);
-  background-size: 40px 40px;
-}
-
-@media (min-width: 1024px) {
-  .gymos-landing .arch-grid-bg {
-    background-size: 56px 56px;
-  }
-}
-
-.gymos-landing .hero-crimson-glow {
-  background: radial-gradient(circle at 50% 65%, rgba(197, 29, 53, 0.08) 0%, rgba(251, 236, 239, 0.3) 40%, transparent 72%);
-}
-
-@media (min-width: 1024px) {
-  .gymos-landing .hero-crimson-glow {
-    background: radial-gradient(circle at 68% 45%, rgba(197, 29, 53, 0.09) 0%, rgba(251, 236, 239, 0.35) 36%, transparent 68%);
-  }
-}
-
-.gymos-landing .cta-crimson-surface {
-  background: linear-gradient(135deg, #A8102A 0%, #C51D35 55%, #92001F 100%);
-}
-
-.gymos-landing .cta-geo-pattern {
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.07) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
-  background-size: 48px 48px;
-}
-
-/* Exact Stitch editorial typography scale */
-.gymos-landing .text-display-hero-stitch {
-  font-size: 32px;
-  line-height: 36px;
-  letter-spacing: -0.8px;
-  font-weight: 800;
-}
-
-@media (min-width: 640px) {
-  .gymos-landing .text-display-hero-stitch {
-    font-size: 52px;
-    line-height: 56px;
-    letter-spacing: -1.5px;
-  }
-}
-
-@media (min-width: 1280px) {
-  .gymos-landing .text-display-hero-stitch {
-    font-size: 76px;
-    line-height: 80px;
-    letter-spacing: -2.2px;
-  }
-}
-
-.gymos-landing .text-display-lg-stitch {
-  font-size: 30px;
-  line-height: 35px;
-  letter-spacing: -0.7px;
-  font-weight: 800;
-}
-
-@media (min-width: 1024px) {
-  .gymos-landing .text-display-lg-stitch {
-    font-size: 48px;
-    line-height: 54px;
-    letter-spacing: -1.4px;
-  }
-}
-
-.gymos-landing .text-headline-lg-stitch {
-  font-size: 26px;
-  line-height: 32px;
-  letter-spacing: -0.5px;
+/* Responsive Typography Scale via clamp() */
+.gymos-landing .gl-h1 {
+  font-size: clamp(2.125rem, 4.1vw, 3.5rem); /* 34px -> 56px */
+  line-height: 1.08;
+  letter-spacing: -0.032em;
   font-weight: 700;
 }
 
-@media (min-width: 1024px) {
-  .gymos-landing .text-headline-lg-stitch {
-    font-size: 36px;
-    line-height: 42px;
-    letter-spacing: -0.9px;
-  }
-}
-
-.gymos-landing .text-headline-md-stitch {
-  font-size: 24px;
-  line-height: 30px;
-  letter-spacing: -0.4px;
-  font-weight: 700;
-}
-
-.gymos-landing .text-headline-sm-stitch {
-  font-size: 20px;
-  line-height: 26px;
-  letter-spacing: -0.3px;
-  font-weight: 700;
-}
-
-.gymos-landing .text-title-lg-stitch {
-  font-size: 18px;
-  line-height: 24px;
-  letter-spacing: -0.2px;
-  font-weight: 700;
-}
-
-.gymos-landing .text-title-md-stitch {
-  font-size: 15px;
-  line-height: 22px;
-  letter-spacing: -0.1px;
+.gymos-landing .gl-h2 {
+  font-size: clamp(1.625rem, 2.7vw, 2.375rem); /* 26px -> 38px */
+  line-height: 1.15;
+  letter-spacing: -0.025em;
   font-weight: 600;
 }
 
-.gymos-landing .text-body-lg-stitch {
-  font-size: 18px;
-  line-height: 28px;
-  letter-spacing: -0.1px;
-  font-weight: 400;
-}
-
-.gymos-landing .text-body-md-stitch {
-  font-size: 15px;
-  line-height: 24px;
-  letter-spacing: 0px;
-  font-weight: 400;
-}
-
-.gymos-landing .text-body-sm-stitch {
-  font-size: 13px;
-  line-height: 19px;
-  letter-spacing: 0px;
-  font-weight: 400;
-}
-
-.gymos-landing .text-label-lg-stitch {
-  font-size: 14px;
-  line-height: 20px;
-  letter-spacing: 0px;
+.gymos-landing .gl-h3 {
+  font-size: clamp(1.0625rem, 1.3vw, 1.25rem); /* 17px -> 20px */
+  line-height: 1.3;
+  letter-spacing: -0.015em;
   font-weight: 600;
 }
 
-.gymos-landing .text-label-md-stitch {
-  font-size: 12px;
-  line-height: 16px;
-  letter-spacing: 0.4px;
+.gymos-landing .gl-lead {
+  font-size: clamp(1rem, 1.2vw, 1.0625rem); /* 16px -> 17px */
+  line-height: 1.55;
+  letter-spacing: -0.005em;
+  font-weight: 400;
+}
+
+.gymos-landing .gl-body {
+  font-size: 0.9375rem; /* 15px */
+  line-height: 1.55;
+  font-weight: 400;
+}
+
+.gymos-landing .gl-body-sm {
+  font-size: 0.8125rem; /* 13px */
+  line-height: 1.45;
+  font-weight: 400;
+}
+
+.gymos-landing .gl-kicker {
+  font-size: 0.8125rem; /* 13px */
+  line-height: 1.3;
+  letter-spacing: -0.005em;
   font-weight: 600;
+  color: var(--gl-crimson);
 }
 
-/* Section vertical padding rhythm */
-.gymos-landing .py-stitch-section {
-  padding-top: 56px;
-  padding-bottom: 56px;
+.gymos-landing .gl-label {
+  font-size: 0.75rem; /* 12px */
+  line-height: 1.35;
+  font-weight: 500;
 }
 
-@media (min-width: 1024px) {
-  .gymos-landing .py-stitch-section {
-    padding-top: 88px;
-    padding-bottom: 88px;
-  }
-}
-
-.gymos-landing .px-stitch-margin {
+/* Architectural Container & Section Rhythm (4, 8, 12, 16, 24, 32, 48, 64, 96) */
+.gymos-landing .gl-container {
+  max-width: 1240px;
+  margin-left: auto;
+  margin-right: auto;
   padding-left: 20px;
   padding-right: 20px;
 }
 
-@media (min-width: 1024px) {
-  .gymos-landing .px-stitch-margin {
-    padding-left: 40px;
-    padding-right: 40px;
+@media (min-width: 768px) {
+  .gymos-landing .gl-container {
+    padding-left: 32px;
+    padding-right: 32px;
   }
 }
 
-/* FAQ accordion transition */
-.gymos-landing .stitch-faq-content {
+.gymos-landing .gl-section {
+  padding-top: 64px;
+  padding-bottom: 64px;
+}
+
+@media (min-width: 1024px) {
+  .gymos-landing .gl-section {
+    padding-top: 96px;
+    padding-bottom: 96px;
+  }
+}
+
+/* Surfaces & Elevation */
+.gymos-landing .gl-card {
+  border-radius: var(--gl-r-card);
+  border: 1px solid var(--gl-border);
+  box-shadow: var(--gl-shadow-subtle);
+}
+
+.gymos-landing .gl-preview-frame {
+  border-radius: var(--gl-r-preview);
+  border: 1px solid var(--gl-border);
+  box-shadow: var(--gl-shadow-preview);
+}
+
+/* Professional SaaS Buttons (6px radius, 40px/44px heights, crisp states) */
+.gymos-landing .gl-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: var(--gl-r-btn);
+  background-color: var(--gl-crimson);
+  color: #FFFFFF !important;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1;
+  transition: background-color 150ms ease;
+}
+
+.gymos-landing .gl-btn-primary:hover {
+  background-color: var(--gl-crimson-hover);
+}
+
+.gymos-landing .gl-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: var(--gl-r-btn);
+  background-color: var(--gl-white);
+  border: 1px solid var(--gl-border-strong);
+  color: var(--gl-graphite) !important;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.gymos-landing .gl-btn-secondary:hover {
+  background-color: var(--gl-rose);
+  border-color: var(--gl-crimson);
+}
+
+/* FAQ Accordion Transition */
+.gymos-landing .gl-faq-content {
   display: grid;
   grid-template-rows: 0fr;
   transition: grid-template-rows 180ms ease-out;
 }
 
-.gymos-landing .stitch-faq-content[data-open='true'] {
+.gymos-landing .gl-faq-content[data-open='true'] {
   grid-template-rows: 1fr;
 }
 
-.gymos-landing .stitch-faq-inner {
+.gymos-landing .gl-faq-inner {
   overflow: hidden;
 }
 

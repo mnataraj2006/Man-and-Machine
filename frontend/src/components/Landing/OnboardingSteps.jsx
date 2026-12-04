@@ -3,19 +3,15 @@ import { ONBOARDING_STEPS } from './LandingData.js';
 
 export default function OnboardingSteps() {
   return (
-    <section className="py-stitch-section border-y border-[#E4DDE0] bg-white lg:border-y-0 lg:bg-[#F9F7F4]">
-      <div className="px-stitch-margin mx-auto flex max-w-7xl flex-col gap-8 lg:gap-12">
-        <div className="flex max-w-2xl flex-col gap-2 lg:gap-3">
-          <span className="hidden font-label text-label-md-stitch uppercase text-[#C51D35] lg:block">
-            Onboarding
-          </span>
-          <h2 className="font-display text-display-lg-stitch text-[#19191F]">
-            Your gym. Up and running.
-          </h2>
+    <section className="gl-section border-y border-[#E4DDE0] bg-white lg:border-y-0 lg:bg-[#F9F7F4]">
+      <div className="gl-container flex flex-col gap-8 lg:gap-10">
+        <div className="flex max-w-2xl flex-col gap-2">
+          <span className="gl-kicker hidden lg:block">Onboarding</span>
+          <h2 className="gl-h2 text-[#19191F]">Your gym. Up and running.</h2>
         </div>
 
-        {/* Desktop 4-Column Cards */}
-        <div className="hidden grid-cols-4 gap-6 lg:grid">
+        {/* Desktop 4-Column Architectural Cards */}
+        <div className="hidden grid-cols-4 gap-5 lg:grid">
           {ONBOARDING_STEPS.map((step) => {
             const isRose = step.accent === 'rose';
             const numColor =
@@ -23,24 +19,22 @@ export default function OnboardingSteps() {
             return (
               <div
                 key={step.num}
-                className={`flex flex-col gap-4 rounded-[16px] border p-6 ${
-                  isRose
-                    ? 'border-[#C51D35]/25 bg-[#FBECEF]'
-                    : 'border-[#E4DDE0] bg-white'
+                className={`gl-card flex flex-col gap-3 p-6 ${
+                  isRose ? 'border-[#C51D35]/25 bg-[#FBECEF]' : 'bg-white'
                 }`}
               >
-                <span className={`font-display text-display-lg-stitch tabular-nums ${numColor}`}>
+                <span className={`text-[18px] font-semibold tabular-nums ${numColor}`}>
                   {step.num}
                 </span>
-                <h3 className="font-headline text-title-md-stitch text-[#19191F]">{step.title}</h3>
-                <p className="font-body text-body-md-stitch text-[#62626D]">{step.detail}</p>
+                <h3 className="text-[15px] font-semibold text-[#19191F]">{step.title}</h3>
+                <p className="gl-body-sm text-[#62626D]">{step.detail}</p>
               </div>
             );
           })}
         </div>
 
-        {/* Mobile Stacked Numbered Cards */}
-        <div className="grid grid-cols-1 gap-4 lg:hidden">
+        {/* Mobile Stacked Cards */}
+        <div className="grid grid-cols-1 gap-3 lg:hidden">
           {ONBOARDING_STEPS.map((step) => {
             const isRose = step.accent === 'rose';
             const numColor =
@@ -48,20 +42,16 @@ export default function OnboardingSteps() {
             return (
               <div
                 key={step.num}
-                className={`flex items-start gap-4 rounded-[16px] border p-5 ${
-                  isRose
-                    ? 'border-[#C51D35]/25 bg-[#FBECEF]'
-                    : 'border-[#E4DDE0] bg-[#F9F7F4]'
+                className={`gl-card flex items-start gap-3.5 p-4 ${
+                  isRose ? 'border-[#C51D35]/25 bg-[#FBECEF]' : 'bg-[#F9F7F4]'
                 }`}
               >
-                <span className={`font-display text-headline-lg-stitch tabular-nums ${numColor}`}>
+                <span className={`text-[16px] font-semibold tabular-nums ${numColor}`}>
                   {step.num}
                 </span>
                 <div>
-                  <h3 className="font-headline text-title-md-stitch text-[#19191F]">{step.title}</h3>
-                  <p className="font-body text-body-sm-stitch text-[#62626D]">
-                    {step.mobileDetail}
-                  </p>
+                  <h3 className="text-[15px] font-semibold text-[#19191F]">{step.title}</h3>
+                  <p className="gl-body-sm mt-0.5 text-[#62626D]">{step.mobileDetail}</p>
                 </div>
               </div>
             );
