@@ -1,35 +1,27 @@
 import React from 'react';
-import { Building2, CreditCard, Fingerprint, Repeat, Users } from 'lucide-react';
 import { CORE_CAPABILITIES } from './LandingData.js';
-
-const ICON_MAP = {
-  members: Users,
-  memberships: Repeat,
-  biometric: Fingerprint,
-  finance: CreditCard,
-  branches: Building2,
-};
 
 export default function CapabilitiesStrip() {
   return (
-    <section className="border-b border-[#E4DDE0] bg-white">
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-5 lg:gap-5">
-          {CORE_CAPABILITIES.map((cap) => {
-            const Icon = ICON_MAP[cap.id] || Users;
-            return (
-              <div
-                key={cap.id}
-                className="flex flex-col gap-2.5 rounded-xl border border-[#E4DDE0] bg-[#F9F7F4] p-4 transition-colors hover:border-[#D2C7CB]"
+    <section id="product" className="border-b border-[#E4DDE0] bg-white">
+      <div className="px-stitch-margin mx-auto max-w-7xl py-6 lg:py-8">
+        <div className="flex flex-col gap-3 lg:grid lg:grid-cols-5 lg:gap-6">
+          {CORE_CAPABILITIES.map((cap) => (
+            <div key={cap.title} className="flex items-center gap-3 py-1 lg:py-0">
+              <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-[8px] border border-[#E4DDE0] bg-[#F9F7F4] lg:flex">
+                <span className="material-symbols-outlined text-[20px] text-[#C51D35]" aria-hidden="true">
+                  {cap.icon}
+                </span>
+              </span>
+              <span
+                className="material-symbols-outlined text-[20px] text-[#C51D35] lg:hidden"
+                aria-hidden="true"
               >
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#FBECEF] text-[#C51D35]">
-                  <Icon className="h-4 w-4" />
-                </div>
-                <h2 className="text-sm font-bold text-[#19191F]">{cap.title}</h2>
-                <p className="text-xs leading-relaxed text-[#62626D]">{cap.description}</p>
-              </div>
-            );
-          })}
+                {cap.icon}
+              </span>
+              <span className="font-title text-title-md-stitch text-[#19191F]">{cap.title}</span>
+            </div>
+          ))}
         </div>
       </div>
     </section>

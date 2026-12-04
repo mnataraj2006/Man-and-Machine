@@ -1,5 +1,4 @@
 import React from 'react';
-import { ArrowRight, Check, RefreshCw } from 'lucide-react';
 import { BILLING_INTERVALS, FEATURE_LABELS, formatLimit } from './LandingData.js';
 
 export default function PricingSection({
@@ -30,106 +29,119 @@ export default function PricingSection({
   };
 
   return (
-    <section id="pricing" className="border-b border-[#E4DDE0] bg-[#F9F7F4] py-20 sm:py-24">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="text-xs font-bold uppercase tracking-wider text-[#C51D35]">
-            Transparent pricing
-          </p>
-          <h2 className="mt-3 text-3xl font-bold text-[#19191F] sm:text-4xl">
-            Plans built for every stage of your gym.
+    <section
+      id="pricing"
+      className="py-stitch-section border-y border-[#E4DDE0] bg-[#F9F7F4] lg:bg-white"
+    >
+      <div className="px-stitch-margin mx-auto flex max-w-7xl flex-col gap-6 lg:gap-10">
+        {/* Heading + Billing Interval Selector */}
+        <div className="flex flex-col gap-3 lg:mx-auto lg:max-w-2xl lg:items-center lg:gap-4 lg:text-center">
+          <span className="font-label text-label-md-stitch uppercase text-[#C51D35]">
+            Subscription plans
+          </span>
+          <h2 className="font-display text-display-lg-stitch text-[#19191F]">
+            Powerful software. Straightforward pricing.
           </h2>
-          <p className="mt-4 text-base text-[#62626D]">
-            Select a billing cycle to compare live subscription plans, member limits, and included modules.
+          <p className="font-body text-body-sm-stitch text-[#62626D] lg:text-body-md-stitch">
+            Actual subscription plans, prices in INR, and feature limits are dynamically supplied
+            by the GymOS platform.
           </p>
 
-          {/* Interval switcher */}
           <div
-            className="mt-8 inline-flex flex-wrap justify-center gap-1 rounded-xl border border-[#E4DDE0] bg-white p-1.5 shadow-xs"
-            role="group"
+            role="tablist"
             aria-label="Billing interval"
+            className="mt-2 grid grid-cols-2 gap-1.5 rounded-[8px] border border-[#E4DDE0] bg-white p-1.5 sm:inline-flex sm:items-center sm:gap-1 sm:bg-[#F9F7F4] sm:p-1"
           >
             {BILLING_INTERVALS.map((item) => {
               const selected = interval === item.id;
               return (
                 <button
                   key={item.id}
+                  role="tab"
                   type="button"
-                  aria-pressed={selected}
+                  aria-selected={selected}
                   onClick={() => setInterval(item.id)}
-                  className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+                  className={`rounded-[4px] px-3 py-2 transition-colors duration-150 sm:px-4 ${
                     selected
-                      ? 'bg-[#C51D35] text-white shadow-xs'
-                      : 'text-[#62626D] hover:bg-[#F3EFEB] hover:text-[#19191F]'
+                      ? 'bg-[#19191F] text-white'
+                      : 'text-[#62626D] hover:text-[#19191F]'
                   }`}
                 >
-                  {item.label}
+                  <span className="text-label-md-stitch sm:text-label-lg-stitch">{item.label}</span>
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* Loading state */}
+        {/* Loading State */}
         {loadingPlans && (
-          <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
             {[0, 1, 2].map((idx) => (
               <div
                 key={idx}
-                className="h-[420px] animate-pulse rounded-2xl border border-[#E4DDE0] bg-white p-8"
+                className="h-[420px] animate-pulse rounded-[16px] border border-[#E4DDE0] bg-[#F9F7F4] p-8"
               >
-                <div className="h-5 w-28 rounded bg-[#F3EFEB]" />
-                <div className="mt-4 h-10 w-40 rounded bg-[#F3EFEB]" />
+                <div className="h-4 w-24 rounded bg-[#E4DDE0]" />
+                <div className="mt-3 h-7 w-36 rounded bg-[#E4DDE0]" />
+                <div className="mt-6 h-10 w-32 rounded bg-[#E4DDE0]" />
                 <div className="mt-6 space-y-3">
-                  <div className="h-4 w-full rounded bg-[#F3EFEB]" />
-                  <div className="h-4 w-5/6 rounded bg-[#F3EFEB]" />
-                  <div className="h-4 w-4/6 rounded bg-[#F3EFEB]" />
+                  <div className="h-4 w-full rounded bg-[#E4DDE0]" />
+                  <div className="h-4 w-5/6 rounded bg-[#E4DDE0]" />
+                  <div className="h-4 w-4/6 rounded bg-[#E4DDE0]" />
                 </div>
               </div>
             ))}
           </div>
         )}
 
-        {/* Error state */}
+        {/* Error State */}
         {!loadingPlans && plansError && (
-          <div className="mx-auto mt-12 max-w-lg rounded-2xl border border-[#F3C5CE] bg-white p-8 text-center">
-            <p className="text-base font-bold text-[#19191F]">Unable to load subscription plans</p>
-            <p className="mt-2 text-sm text-[#62626D]">{plansError}</p>
+          <div className="mx-auto max-w-lg rounded-[16px] border border-[#C51D35]/30 bg-[#FBECEF] p-8 text-center">
+            <p className="font-headline text-title-lg-stitch text-[#19191F]">
+              Unable to load subscription plans
+            </p>
+            <p className="mt-2 font-body text-body-sm-stitch text-[#62626D]">{plansError}</p>
             <button
               type="button"
               onClick={onRetryPlans}
-              className="gl-btn-primary mt-5 inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold"
+              className="mt-5 inline-flex items-center gap-2 rounded-[8px] bg-[#C51D35] px-5 py-2.5 text-label-lg-stitch text-white transition-colors hover:bg-[#A8102A]"
             >
-              <RefreshCw className="h-4 w-4" />
-              Retry loading plans
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                refresh
+              </span>
+              Retry
             </button>
           </div>
         )}
 
-        {/* Empty state */}
+        {/* Empty State */}
         {!loadingPlans && !plansError && plans.length === 0 && (
-          <div className="mx-auto mt-12 max-w-lg rounded-2xl border border-[#E4DDE0] bg-white p-8 text-center">
-            <p className="text-base font-bold text-[#19191F]">No public plans available</p>
-            <p className="mt-2 text-sm text-[#62626D]">
-              Subscription plans are not currently published. Please check back shortly or contact support.
+          <div className="mx-auto max-w-lg rounded-[16px] border border-[#E4DDE0] bg-[#F9F7F4] p-8 text-center">
+            <p className="font-headline text-title-lg-stitch text-[#19191F]">
+              No public plans available
+            </p>
+            <p className="mt-2 font-body text-body-sm-stitch text-[#62626D]">
+              Subscription plans are not currently published. Please check back shortly or contact
+              support.
             </p>
           </div>
         )}
 
-        {/* Plan cards */}
+        {/* Dynamic Plan Cards */}
         {!loadingPlans && !plansError && plans.length > 0 && (
           <div
-            className={`mt-12 grid gap-6 ${
+            className={`grid grid-cols-1 items-stretch gap-5 lg:gap-6 ${
               plans.length === 1
-                ? 'mx-auto max-w-md'
+                ? 'mx-auto w-full max-w-md'
                 : plans.length === 2
-                  ? 'mx-auto max-w-4xl md:grid-cols-2'
+                  ? 'mx-auto w-full max-w-4xl md:grid-cols-2'
                   : 'md:grid-cols-2 lg:grid-cols-3'
             }`}
           >
             {plans.map((plan) => {
               const { raw, discountPct, net } = getPriceForInterval(plan);
-              const isHighlighted = Boolean(plan.isPopular || plan.code === 'PREMIUM');
+              const isFeatured = Boolean(plan.isPopular || plan.code === 'PREMIUM');
               const enabledFeatures = Array.isArray(plan.features)
                 ? plan.features
                 : Object.entries(plan.features || {})
@@ -137,102 +149,128 @@ export default function PricingSection({
                     .map(([key]) => key);
 
               return (
-                <div
+                <article
                   key={plan._id || plan.code}
-                  className={`gl-shadow-card relative flex flex-col justify-between rounded-2xl bg-white p-7 sm:p-8 ${
-                    isHighlighted
-                      ? 'border-2 border-[#C51D35]'
-                      : 'border border-[#E4DDE0]'
+                  className={`flex flex-col justify-between gap-6 rounded-[16px] p-6 lg:gap-8 lg:p-8 ${
+                    isFeatured
+                      ? 'border-2 border-[#C51D35] bg-[#FBECEF] shadow-lg'
+                      : 'border border-[#E4DDE0] bg-white lg:bg-[#F9F7F4]'
                   }`}
                 >
-                  <div>
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <h3 className="text-xl font-bold text-[#19191F]">{plan.name}</h3>
-                        {plan.description && (
-                          <p className="mt-1.5 text-sm text-[#62626D]">{plan.description}</p>
-                        )}
-                      </div>
-                      {isHighlighted && (
-                        <span className="shrink-0 rounded-full bg-[#FBECEF] px-3 py-1 text-[11px] font-bold text-[#C51D35]">
-                          Recommended
-                        </span>
+                  <div className="flex flex-col gap-5">
+                    <header className="flex flex-col gap-1">
+                      <span
+                        className={`font-label text-label-md-stitch uppercase ${
+                          isFeatured ? 'text-[#C51D35]' : 'text-[#62626D]'
+                        }`}
+                      >
+                        {isFeatured ? 'Most popular' : 'GymOS Plan'}
+                      </span>
+                      <h3 className="font-headline text-headline-md-stitch text-[#19191F]">
+                        {plan.name}
+                      </h3>
+                      {plan.description && (
+                        <p className="font-body text-body-sm-stitch text-[#62626D]">
+                          {plan.description}
+                        </p>
                       )}
-                    </div>
+                    </header>
 
-                    <div className="mt-6 border-b border-[#E4DDE0] pb-6">
-                      <div className="flex flex-wrap items-baseline gap-2">
-                        <span className="text-4xl font-bold tracking-tight text-[#19191F]">
+                    <div
+                      className={`border-y py-4 lg:py-5 ${
+                        isFeatured ? 'border-[#C51D35]/20' : 'border-[#E4DDE0]'
+                      }`}
+                    >
+                      <div className="flex items-baseline gap-2">
+                        <span className="font-display text-headline-lg-stitch text-[#19191F] tabular-nums">
                           ₹{net.toLocaleString('en-IN')}
                         </span>
-                        <span className="text-sm font-medium text-[#62626D]">
+                        <span className="font-body text-body-sm-stitch text-[#62626D]">
                           {activeIntervalMeta.suffix}
                         </span>
                       </div>
-
                       {discountPct > 0 && raw > net && (
-                        <div className="mt-2 flex items-center gap-2">
-                          <span className="text-xs text-[#62626D] line-through">
+                        <div className="mt-1.5 flex items-center gap-2">
+                          <span className="font-body text-body-sm-stitch text-[#62626D] line-through tabular-nums">
                             ₹{raw.toLocaleString('en-IN')}
                           </span>
-                          <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[11px] font-semibold text-[#166534]">
+                          <span className="rounded bg-[#DCFCE7] px-2 py-0.5 font-label text-label-md-stitch text-[#14532D]">
                             Save {discountPct}%
                           </span>
                         </div>
                       )}
                     </div>
 
-                    {/* Limits */}
-                    <div className="mt-6 space-y-2.5 text-sm text-[#19191F]">
-                      <div className="flex items-center gap-2.5">
-                        <Check className="h-4 w-4 shrink-0 text-[#C51D35]" />
-                        <span>{formatLimit(plan.limits?.maxBranches, 'branches')}</span>
+                    {/* 3-Column Limits Box */}
+                    <div
+                      className={`grid grid-cols-3 gap-2 rounded-[8px] border bg-white p-3 text-center ${
+                        isFeatured ? 'border-[#C51D35]/20' : 'border-[#E4DDE0]'
+                      }`}
+                    >
+                      <div>
+                        <p className="font-label text-label-md-stitch text-[#62626D]">Members</p>
+                        <p className="font-title text-title-md-stitch text-[#19191F] tabular-nums">
+                          {formatLimit(plan.limits?.maxMembers, 'Members')}
+                        </p>
                       </div>
-                      <div className="flex items-center gap-2.5">
-                        <Check className="h-4 w-4 shrink-0 text-[#C51D35]" />
-                        <span>{formatLimit(plan.limits?.maxMembers, 'members')}</span>
+                      <div className="border-x border-[#E4DDE0]">
+                        <p className="font-label text-label-md-stitch text-[#62626D]">Branches</p>
+                        <p className="font-title text-title-md-stitch text-[#19191F] tabular-nums">
+                          {formatLimit(plan.limits?.maxBranches, 'Branches')}
+                        </p>
                       </div>
-                      <div className="flex items-center gap-2.5">
-                        <Check className="h-4 w-4 shrink-0 text-[#C51D35]" />
-                        <span>{formatLimit(plan.limits?.maxTrainers, 'trainers')}</span>
-                      </div>
-                      <div className="flex items-center gap-2.5">
-                        <Check className="h-4 w-4 shrink-0 text-[#C51D35]" />
-                        <span>{formatLimit(plan.limits?.maxStaff, 'staff')}</span>
+                      <div>
+                        <p className="font-label text-label-md-stitch text-[#62626D]">Staff</p>
+                        <p className="font-title text-title-md-stitch text-[#19191F] tabular-nums">
+                          {formatLimit(plan.limits?.maxStaff, 'Staff')}
+                        </p>
                       </div>
                     </div>
 
-                    {/* Feature entitlements */}
+                    {/* Feature List */}
                     {enabledFeatures.length > 0 && (
-                      <div className="mt-5 border-t border-[#E4DDE0] pt-5">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#62626D]">
-                          Included modules
-                        </p>
-                        <ul className="mt-3 space-y-2 text-sm text-[#62626D]">
-                          {enabledFeatures.map((feat) => (
-                            <li key={feat} className="flex items-start gap-2.5">
-                              <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#15803D]" />
-                              <span>{FEATURE_LABELS[feat] || feat.replace(/_/g, ' ')}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
+                      <ul className="flex flex-col gap-3">
+                        {enabledFeatures.map((feat) => (
+                          <li
+                            key={feat}
+                            className="flex items-center gap-2.5 font-body text-body-sm-stitch text-[#19191F]"
+                          >
+                            <span
+                              className="material-symbols-outlined shrink-0 text-[18px] text-[#C51D35]"
+                              aria-hidden="true"
+                            >
+                              check_circle
+                            </span>
+                            <span>{FEATURE_LABELS[feat] || feat.replace(/_/g, ' ')}</span>
+                          </li>
+                        ))}
+                      </ul>
                     )}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      go(`/register-gym?plan=${encodeURIComponent(plan.code)}&interval=${interval}`)
-                    }
-                    className={`mt-8 inline-flex w-full items-center justify-center gap-2 rounded-lg px-5 py-3 text-sm font-semibold ${
-                      isHighlighted ? 'gl-btn-primary' : 'gl-btn-secondary'
-                    }`}
-                  >
-                    Choose {plan.name}
-                    <ArrowRight className="h-4 w-4" />
-                  </button>
-                </div>
+                  <footer>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        go(
+                          `/register-gym?plan=${encodeURIComponent(plan.code)}&interval=${interval}`
+                        )
+                      }
+                      className={`inline-flex w-full items-center justify-center gap-2 rounded-[8px] px-5 py-3 font-body transition-colors duration-150 ${
+                        isFeatured
+                          ? 'bg-[#C51D35] text-white hover:bg-[#A8102A]'
+                          : 'border border-[#C8C5CE] bg-[#F9F7F4] text-[#19191F] hover:border-[#C51D35] hover:bg-[#FBECEF] lg:bg-white'
+                      }`}
+                    >
+                      <span className="text-label-lg-stitch">Get started</span>
+                      {isFeatured && (
+                        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                          arrow_forward
+                        </span>
+                      )}
+                    </button>
+                  </footer>
+                </article>
               );
             })}
           </div>

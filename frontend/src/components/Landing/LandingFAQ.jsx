@@ -1,51 +1,72 @@
 import React, { useState } from 'react';
-import { ChevronDown } from 'lucide-react';
 import { LANDING_FAQS } from './LandingData.js';
 
 export default function LandingFAQ() {
   const [openIndex, setOpenIndex] = useState(0);
 
   return (
-    <section className="border-b border-[#E4DDE0] bg-[#F3EFEB] py-20 sm:py-24">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="max-w-2xl">
-          <p className="text-xs font-bold uppercase tracking-wider text-[#C51D35]">
-            Common questions
-          </p>
-          <h2 className="mt-3 text-3xl font-bold text-[#19191F] sm:text-4xl">
-            Frequently asked questions
+    <section className="py-stitch-section border-t border-[#E4DDE0] bg-white">
+      <div className="px-stitch-margin mx-auto flex max-w-4xl flex-col gap-8 lg:gap-10">
+        {/* Mobile Enterprise Control Lead-in (matches mobile Stitch screen) */}
+        <div className="flex flex-col gap-2 lg:hidden">
+          <span className="font-label text-label-md-stitch uppercase text-[#C51D35]">
+            Enterprise control
+          </span>
+          <h2 className="font-display text-display-lg-stitch text-[#19191F]">
+            Built for serious businesses.
           </h2>
-          <p className="mt-3 text-base text-[#62626D]">
-            Key details on multi-branch setups, ADMS biometric support, portals, and plans.
+          <p className="font-body text-body-sm-stitch text-[#62626D]">
+            Tenant-level data isolation, role-based permissions, branch-level access control, and
+            subscription-based feature access.
           </p>
         </div>
 
-        <div className="mt-10 grid gap-4 lg:grid-cols-2">
+        {/* Desktop Centered Heading */}
+        <div className="hidden flex-col gap-3 text-center lg:flex">
+          <span className="font-label text-label-md-stitch uppercase text-[#C51D35]">
+            Questions &amp; answers
+          </span>
+          <h2 className="font-display text-display-lg-stitch text-[#19191F]">
+            Frequently asked questions
+          </h2>
+        </div>
+
+        {/* Mobile Subheading */}
+        <h3 className="font-headline text-headline-md-stitch text-[#19191F] lg:hidden">
+          Frequently asked questions
+        </h3>
+
+        {/* Accordion Group */}
+        <div className="divide-y divide-[#E4DDE0] border-y border-[#E4DDE0] bg-white">
           {LANDING_FAQS.map((faq, idx) => {
             const isOpen = openIndex === idx;
             return (
-              <div
-                key={faq.q}
-                className={`rounded-2xl border bg-white transition-colors ${
-                  isOpen ? 'border-[#C51D35]' : 'border-[#E4DDE0]'
-                }`}
-              >
+              <div key={faq.q}>
                 <button
                   type="button"
                   aria-expanded={isOpen}
                   onClick={() => setOpenIndex(isOpen ? -1 : idx)}
-                  className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left"
+                  className="flex w-full items-center justify-between gap-4 py-4 text-left select-none lg:py-6"
                 >
-                  <span className="text-sm font-bold text-[#19191F] sm:text-base">{faq.q}</span>
-                  <ChevronDown
-                    className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
+                  <span
+                    className={`font-headline text-title-md-stitch lg:text-title-lg-stitch ${
+                      isOpen ? 'text-[#C51D35]' : 'text-[#19191F]'
+                    }`}
+                  >
+                    {faq.q}
+                  </span>
+                  <span
+                    className={`material-symbols-outlined shrink-0 text-[20px] transition-transform duration-150 ${
                       isOpen ? 'rotate-180 text-[#C51D35]' : 'text-[#62626D]'
                     }`}
-                  />
+                    aria-hidden="true"
+                  >
+                    expand_more
+                  </span>
                 </button>
-                <div className="gl-accordion-content" data-open={isOpen ? 'true' : 'false'}>
-                  <div className="gl-accordion-inner">
-                    <p className="border-t border-[#E4DDE0] px-5 py-4 text-sm leading-relaxed text-[#62626D]">
+                <div className="stitch-faq-content" data-open={isOpen ? 'true' : 'false'}>
+                  <div className="stitch-faq-inner">
+                    <p className="pb-4 font-body text-body-sm-stitch text-[#62626D] lg:pb-6 lg:text-body-md-stitch">
                       {faq.a}
                     </p>
                   </div>

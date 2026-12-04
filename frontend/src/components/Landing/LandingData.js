@@ -1,164 +1,163 @@
 export const FEATURE_LABELS = {
-  MEMBER_MANAGEMENT: 'Member directory & profiles',
-  BILLING_INVOICING: 'Billing, invoices & GST receipts',
+  MEMBER_MANAGEMENT: 'Member & membership management',
+  BILLING_INVOICING: 'INR billing & invoice history',
   ATTENDANCE_TRACKING: 'Attendance & check-in tracking',
-  TRAINER_PORTAL: 'Trainer portal & client assignments',
+  TRAINER_PORTAL: 'Trainer portal & client rosters',
   CLIENT_PORTAL: 'Member self-service portal',
-  BIOMETRIC_ACCESS: 'ADMS biometric access control',
-  MULTI_BRANCH: 'Multi-branch operations',
-  ANALYTICS_REPORTS: 'Revenue & analytics reports',
+  BIOMETRIC_ACCESS: 'Biometric terminal attendance sync',
+  MULTI_BRANCH: 'Multi-branch analytics & role access',
+  ANALYTICS_REPORTS: 'Centralized finance & expense reports',
   CUSTOM_BRANDING: 'Custom gym branding',
   API_ACCESS: 'API & webhook integrations',
 };
 
 export const formatLimit = (value, unit) => {
-  if (value === null || value === undefined) return `Unlimited ${unit}`;
+  if (value === null || value === undefined) return 'Unlimited';
   const num = Number(value);
-  if (!Number.isFinite(num) || num < 0) return `Unlimited ${unit}`;
-  return `Up to ${num.toLocaleString('en-IN')} ${unit}`;
+  if (!Number.isFinite(num) || num < 0) return 'Unlimited';
+  if (unit === 'Branches' && num === 1) return '1 Branch';
+  return `Up to ${num.toLocaleString('en-IN')}`;
 };
 
 export const BILLING_INTERVALS = [
-  { id: 'MONTHLY', label: 'Monthly', suffix: '/mo' },
-  { id: 'QUARTERLY', label: 'Quarterly', suffix: '/quarter' },
-  { id: 'HALF_YEARLY', label: 'Half-Yearly', suffix: '/6 mo' },
-  { id: 'ANNUAL', label: 'Annual', suffix: '/yr' },
+  { id: 'MONTHLY', label: 'Monthly', suffix: '/ month' },
+  { id: 'QUARTERLY', label: 'Quarterly', suffix: '/ quarter' },
+  { id: 'HALF_YEARLY', label: 'Half-yearly', suffix: '/ 6 months' },
+  { id: 'ANNUAL', label: 'Annually', suffix: '/ year' },
 ];
 
 export const CORE_CAPABILITIES = [
-  {
-    id: 'members',
-    title: 'Member management',
-    description: 'Centralized profiles, documents, emergency contacts, and status history.',
-  },
-  {
-    id: 'memberships',
-    title: 'Membership automation',
-    description: 'Plan assignments, renewals, freezes, and automated expiry status tracking.',
-  },
-  {
-    id: 'biometric',
-    title: 'Biometric attendance',
-    description: 'ADMS-supported device sync with live check-in logs and access enforcement.',
-  },
-  {
-    id: 'finance',
-    title: 'Finance and billing',
-    description: 'Collections, GST-ready invoices, expense ledgers, and outstanding dues.',
-  },
-  {
-    id: 'branches',
-    title: 'Multi-branch operations',
-    description: 'Branch-scoped staff, revenue separation, and consolidated owner visibility.',
-  },
+  { icon: 'badge', title: 'Member management' },
+  { icon: 'event_repeat', title: 'Membership automation' },
+  { icon: 'sensor_occupied', title: 'Biometric attendance' },
+  { icon: 'account_balance_wallet', title: 'Finance and billing' },
+  { icon: 'hub', title: 'Multi-branch operations' },
 ];
 
-export const WORKFLOW_STEPS = [
+export const WORKFLOW_STAGES = [
   {
-    step: '01',
-    title: 'Register a member',
-    detail: 'Capture profile, branch assignment, and contact details in seconds.',
+    stage: 'Stage 01',
+    shortNum: '01',
+    icon: 'person_add',
+    title: 'Register member',
+    detail: 'Capture member details and branch assignment once.',
+    highlight: 'start',
   },
   {
-    step: '02',
-    title: 'Assign a membership',
-    detail: 'Select plan duration, start date, and applicable trainer allocation.',
+    stage: 'Stage 02',
+    shortNum: '02',
+    icon: 'assignment_turned_in',
+    title: 'Assign membership',
+    detail: 'Attach plan duration, access rules, and trainer.',
   },
   {
-    step: '03',
-    title: 'Record payment',
-    detail: 'Log payment mode, generate an invoice, and settle ledger balances.',
+    stage: 'Stage 03',
+    shortNum: '03',
+    icon: 'payments',
+    title: 'Collect payment',
+    detail: 'Record INR payment and generate instant invoice.',
   },
   {
-    step: '04',
-    title: 'Configure biometric enrollment',
-    detail: 'Sync user ID to ADMS-supported biometric hardware when applicable.',
+    stage: 'Stage 04',
+    shortNum: '04',
+    icon: 'face_retouching_natural',
+    title: 'Biometric enrollment',
+    detail: 'Sync member profile to branch facial terminal.',
   },
   {
-    step: '05',
+    stage: 'Stage 05',
+    shortNum: '05',
+    icon: 'fact_check',
     title: 'Track attendance',
-    detail: 'Monitor real-time check-ins, expired access blocks, and peak hours.',
+    detail: 'Verify eligibility and log real-time check-ins.',
   },
   {
-    step: '06',
-    title: 'View business reports',
-    detail: 'Inspect branch collections, active renewals, and monthly cashflow.',
+    stage: 'Stage 06',
+    shortNum: '06',
+    icon: 'analytics',
+    title: 'View reports',
+    detail: 'Monitor renewals, revenue, and branch growth.',
+    highlight: 'end',
   },
 ];
 
 export const ONBOARDING_STEPS = [
   {
-    number: '01',
-    title: 'Create your gym workspace',
-    description: 'Register your organization, configure branches, and select the subscription plan that matches your scale.',
-    caption: 'Isolated tenant workspace provisioned automatically',
+    num: '01',
+    title: 'Choose your subscription.',
+    detail: 'Pick the plan and billing interval that fits your member count and branch footprint.',
+    mobileDetail: 'Select your plan and billing cycle.',
+    accent: 'primary',
   },
   {
-    number: '02',
-    title: 'Configure plans & staff roles',
-    description: 'Set up membership packages, pricing tiers, and invite trainers or front-desk managers with scoped permissions.',
-    caption: 'Role-based access across Owner, Trainer & Staff',
+    num: '02',
+    title: 'Register your gym.',
+    detail: 'Create your dedicated multi-tenant workspace with your business name and GST details.',
+    mobileDetail: 'Set up your isolated tenant workspace.',
+    accent: 'graphite',
   },
   {
-    number: '03',
-    title: 'Onboard members & devices',
-    description: 'Add members, issue invoices, and connect ADMS-supported biometric terminals per branch when enabled.',
-    caption: 'Direct member portal access + ADMS device sync',
+    num: '03',
+    title: 'Configure your branches, staff and devices.',
+    detail: 'Add locations, invite trainers with role permissions, and pair biometric terminals.',
+    mobileDetail: 'Add locations, roles, and terminals.',
+    accent: 'graphite',
   },
   {
-    number: '04',
-    title: 'Run daily operations with clarity',
-    description: 'Track attendance, overdue renewals, trainer schedules, and branch revenue from one unified system.',
-    caption: 'Real-time operational & financial visibility',
+    num: '04',
+    title: 'Start managing your business.',
+    detail: 'Onboard members, collect INR payments, and track attendance in real time.',
+    mobileDetail: 'Run daily operations from one system.',
+    accent: 'rose',
   },
 ];
 
-export const SECURITY_ITEMS = [
+export const SECURITY_CARDS = [
   {
-    title: 'Strict tenant isolation',
-    description: 'Every gym organization operates in an isolated tenant boundary. Queries, member records, and financial ledgers are scoped strictly to your tenant.',
+    icon: 'workspaces',
+    title: 'Tenant-level data isolation',
+    detail: 'Each gym business operates in its own isolated tenant workspace.',
   },
   {
-    title: 'Role-based access control',
-    description: 'Separate portals and permission guards for Gym Owners, Branch Staff, Trainers, and Members prevent unauthorized actions.',
+    icon: 'admin_panel_settings',
+    title: 'Role-based permissions',
+    detail: 'Control what owners, branch managers, trainers, and desk staff can view or edit.',
   },
   {
-    title: 'Branch-scoped operations',
-    description: 'Assign managers and trainers to specific branches so staff only see and act on members within their authorized location.',
+    icon: 'location_city',
+    title: 'Branch-level access control',
+    detail: 'Scope staff and biometric devices strictly to their assigned gym branches.',
   },
   {
-    title: 'Subscription entitlement enforcement',
-    description: 'Feature access, member limits, and branch quotas are enforced consistently at both the API and workspace UI layers.',
-  },
-  {
-    title: 'Biometric integration architecture',
-    description: 'ADMS-supported hardware communicates with branch-linked device records, logging access events and respecting active membership status.',
+    icon: 'tune',
+    title: 'Subscription-based feature access',
+    detail: 'Modules and capacity limits unlock cleanly with your active subscription plan.',
   },
 ];
 
 export const LANDING_FAQS = [
   {
-    q: 'How does multi-tenant workspace isolation work?',
-    a: 'Each gym registers its own isolated tenant workspace with separate members, invoices, branches, staff roles, and attendance logs.',
+    q: 'What is GymOS?',
+    a: 'GymOS is an all-in-one, multi-tenant gym management operating system built for independent gym owners, fitness businesses, and multi-branch gym chains to manage members, memberships, INR billing, biometric attendance, and staff.',
   },
   {
-    q: 'Can we manage multiple branches under one account?',
-    a: 'Yes, when multi-branch support is included in your subscription plan, you can create and switch between branches while keeping branch-level data scoped.',
+    q: 'How do I register my gym?',
+    a: 'Click Register your gym, choose a subscription plan and billing interval, enter your gym details, and set up your branches, staff roles, and devices in minutes.',
   },
   {
-    q: 'Which biometric devices are supported?',
-    a: 'Plans with biometric access support compatible eSSL / ZKTeco ADMS-protocol attendance and access-control devices.',
+    q: 'Can I manage multiple branches?',
+    a: 'Yes. GymOS lets you compare branch performance, track branch-specific revenue and attendance, and assign staff access per location from a single owner account.',
   },
   {
-    q: 'Do trainers and members get their own portals?',
-    a: 'Yes. Trainers have a dedicated portal for assigned members, workouts, and attendance, while members get self-service access to plans, invoices, and progress.',
+    q: 'Does GymOS support biometric attendance?',
+    a: 'Yes. Supported wall-mounted facial recognition terminals connect directly to GymOS to record check-ins and check-outs and verify active membership eligibility.',
   },
   {
-    q: 'How are subscription plans and billing intervals handled?',
-    a: 'Plans are configured dynamically with Monthly, Quarterly, Half-Yearly, and Annual billing options. You can compare exact pricing and limits directly in the Pricing section.',
+    q: 'Can my members access their own accounts?',
+    a: 'Yes. Members can sign in via the Join your gym link to view their active membership details, attendance logs, workout information, and renewal options.',
   },
   {
-    q: 'How quickly can a gym get started?',
-    a: 'Choose a plan, complete gym registration, and your owner workspace is provisioned immediately so you can configure branches, plans, and members.',
+    q: 'Can I upgrade my subscription?',
+    a: 'Yes. You can upgrade your GymOS subscription anytime as your member base or branch count grows.',
   },
 ];

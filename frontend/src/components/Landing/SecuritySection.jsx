@@ -1,43 +1,56 @@
 import React from 'react';
-import { Building2, Fingerprint, KeyRound, Lock, ShieldCheck } from 'lucide-react';
-import { SECURITY_ITEMS } from './LandingData.js';
-
-const ICONS = [Lock, ShieldCheck, Building2, KeyRound, Fingerprint];
+import { SECURITY_CARDS } from './LandingData.js';
 
 export default function SecuritySection() {
   return (
-    <section className="border-b border-[#E4DDE0] bg-white py-20 sm:py-24">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid gap-12 lg:grid-cols-12">
-          <div className="lg:col-span-5">
-            <p className="text-xs font-bold uppercase tracking-wider text-[#C51D35]">
-              Architecture & isolation
-            </p>
-            <h2 className="mt-3 text-3xl font-bold text-[#19191F] sm:text-4xl">
-              Built with multi-tenant data boundaries from the ground up.
-            </h2>
-            <p className="mt-4 text-base leading-relaxed text-[#62626D]">
-              Every organization runs in an isolated tenant context with role-scoped portals,
-              branch-level access rules, and subscription entitlement verification.
-            </p>
-          </div>
+    <section className="py-stitch-section bg-[#F9F7F4] hidden lg:block">
+      <div className="px-stitch-margin mx-auto grid max-w-7xl grid-cols-12 items-start gap-10">
+        <div className="col-span-5 flex flex-col gap-3">
+          <span className="font-label text-label-md-stitch uppercase text-[#C51D35]">
+            Architecture &amp; governance
+          </span>
+          <h2 className="font-display text-display-lg-stitch text-[#19191F]">
+            Built for serious businesses.
+          </h2>
+          <p className="font-body text-body-lg-stitch text-[#62626D]">
+            GymOS separates every gym tenant, branch, and staff role with clear operational
+            boundaries.
+          </p>
+        </div>
 
-          <div className="grid gap-5 sm:grid-cols-2 lg:col-span-7">
-            {SECURITY_ITEMS.map((item, idx) => {
-              const Icon = ICONS[idx % ICONS.length];
-              return (
-                <div
-                  key={item.title}
-                  className="rounded-2xl border border-[#E4DDE0] bg-[#F9F7F4] p-5"
-                >
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#FBECEF] text-[#C51D35]">
-                    <Icon className="h-4 w-4" />
-                  </div>
-                  <h3 className="mt-4 text-base font-bold text-[#19191F]">{item.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[#62626D]">{item.description}</p>
-                </div>
-              );
-            })}
+        <div className="col-span-7 grid grid-cols-2 gap-4">
+          {SECURITY_CARDS.map((item) => (
+            <div
+              key={item.title}
+              className="flex flex-col gap-2 rounded-[16px] border border-[#E4DDE0] bg-white p-6"
+            >
+              <span
+                className="material-symbols-outlined text-[20px] text-[#C51D35]"
+                aria-hidden="true"
+              >
+                {item.icon}
+              </span>
+              <h3 className="font-headline text-title-md-stitch text-[#19191F]">{item.title}</h3>
+              <p className="font-body text-body-sm-stitch text-[#62626D]">{item.detail}</p>
+            </div>
+          ))}
+
+          <div className="col-span-2 flex items-center gap-4 rounded-[16px] border border-[#E4DDE0] bg-white p-6">
+            <span
+              className="material-symbols-outlined shrink-0 text-[24px] text-[#C51D35]"
+              aria-hidden="true"
+            >
+              corporate_fare
+            </span>
+            <div>
+              <h3 className="font-headline text-title-md-stitch text-[#19191F]">
+                Centralized business management
+              </h3>
+              <p className="font-body text-body-sm-stitch text-[#62626D]">
+                Oversee revenue, member growth, attendance, and staff operations across your entire
+                business from one owner dashboard.
+              </p>
+            </div>
           </div>
         </div>
       </div>

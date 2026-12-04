@@ -1,34 +1,32 @@
 import React from 'react';
-import { ArrowRight } from 'lucide-react';
 
 export default function FinalCTA({ go, scrollToSection }) {
   return (
-    <section className="bg-gradient-to-br from-[#C51D35] to-[#A8102A] py-16 text-white sm:py-20">
-      <div className="mx-auto max-w-5xl px-4 text-center sm:px-6 lg:px-8">
-        <h2 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
-          Your gym deserves a better operating system.
-        </h2>
-        <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-white/90">
-          Bring memberships, GST billing, ADMS biometric attendance, trainers, and multi-branch
-          reporting into one clean SaaS platform.
-        </p>
-
-        <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-          <button
-            type="button"
-            onClick={() => go('/register-gym')}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-white px-6 py-3 text-sm font-bold text-[#C51D35] shadow-sm transition-colors hover:bg-[#F9F7F4]"
-          >
-            Register your gym
-            <ArrowRight className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => scrollToSection('pricing')}
-            className="inline-flex items-center justify-center rounded-lg border border-white/40 bg-white/10 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-white/20"
-          >
-            View subscription plans
-          </button>
+    <section className="cta-crimson-surface relative overflow-hidden">
+      <div className="cta-geo-pattern py-stitch-section">
+        <div className="px-stitch-margin mx-auto flex max-w-4xl flex-col items-center gap-5 text-center lg:gap-6">
+          <h2 className="font-display text-display-lg-stitch text-balance text-white">
+            Your gym deserves a better operating system.
+          </h2>
+          <p className="max-w-2xl font-body text-body-md-stitch text-pretty text-white/90 lg:text-body-lg-stitch">
+            Bring your members, team, payments and daily operations together with GymOS.
+          </p>
+          <div className="flex w-full flex-col justify-center gap-3 pt-1 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:gap-4 sm:pt-2">
+            <button
+              type="button"
+              onClick={() => go('/register-gym')}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-[8px] bg-white px-7 py-3.5 font-body text-[#19191F] transition-colors duration-150 hover:bg-[#FBECEF] sm:w-auto"
+            >
+              <span className="text-label-lg-stitch font-semibold">Register your gym →</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('pricing')}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-[8px] border border-white/40 bg-transparent px-7 py-3.5 font-body text-white transition-colors duration-150 hover:bg-white/10 sm:w-auto"
+            >
+              <span className="text-label-lg-stitch font-semibold">View subscription plans</span>
+            </button>
+          </div>
         </div>
       </div>
     </section>

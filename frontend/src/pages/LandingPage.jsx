@@ -6,6 +6,8 @@ import LandingHero from '../components/Landing/LandingHero.jsx';
 import CapabilitiesStrip from '../components/Landing/CapabilitiesStrip.jsx';
 import FeatureShowcase from '../components/Landing/FeatureShowcase.jsx';
 import OperationalWorkflow from '../components/Landing/OperationalWorkflow.jsx';
+import BiometricSpotlight from '../components/Landing/BiometricSpotlight.jsx';
+import MultiBranchShowcase from '../components/Landing/MultiBranchShowcase.jsx';
 import OnboardingSteps from '../components/Landing/OnboardingSteps.jsx';
 import PricingSection from '../components/Landing/PricingSection.jsx';
 import SecuritySection from '../components/Landing/SecuritySection.jsx';
@@ -62,14 +64,16 @@ export default function LandingPage({ onNavigate }) {
   }, [loadPlans]);
 
   return (
-    <div className="gymos-landing">
+    <div id="top" className="gymos-landing flex flex-col">
       <LandingHeader go={go} scrollToSection={scrollToSection} />
-      <main>
+      <main className="flex-1">
         <LandingHero go={go} scrollToSection={scrollToSection} />
         <CapabilitiesStrip />
         <FeatureShowcase />
         <OperationalWorkflow />
-        <OnboardingSteps go={go} />
+        <BiometricSpotlight />
+        <MultiBranchShowcase />
+        <OnboardingSteps />
         <PricingSection
           plans={plans}
           loadingPlans={loadingPlans}
