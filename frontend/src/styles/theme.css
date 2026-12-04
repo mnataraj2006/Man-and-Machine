@@ -257,15 +257,30 @@ html[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
 }
 
 /* Hover Backgrounds */
+[data-theme="light"] .mm-dashboard-theme .hover\:bg-\[\#111114\]:hover,
+[data-theme="light"] .mm-dashboard-theme .hover\:bg-\[\#141414\]:hover,
+[data-theme="light"] .mm-dashboard-theme .hover\:bg-\[\#16161A\]:hover,
 [data-theme="light"] .mm-dashboard-theme .hover\:bg-\[\#181818\]:hover,
 [data-theme="light"] .mm-dashboard-theme .hover\:bg-\[\#191919\]:hover,
+[data-theme="light"] .mm-dashboard-theme .hover\:bg-\[\#1A1A1A\]:hover,
+[data-theme="light"] .mm-dashboard-theme .hover\:bg-\[\#1B1B1B\]:hover,
 [data-theme="light"] .mm-dashboard-theme .hover\:bg-\[\#1C1C1C\]:hover,
+[data-theme="light"] .mm-dashboard-theme .hover\:bg-\[\#1E1E1E\]:hover,
+[data-theme="light"] .mm-dashboard-theme .hover\:bg-\[\#1E1E24\]:hover,
 [data-theme="light"] .mm-dashboard-theme .hover\:bg-\[\#202020\]:hover,
+[data-theme="light"] .mm-dashboard-theme .hover\:bg-\[\#24242C\]:hover,
 [data-theme="light"] .mm-dashboard-theme .hover\:bg-\[\#252525\]:hover,
+[data-theme="light"] .mm-dashboard-theme .hover\:bg-\[\#26262E\]:hover,
 [data-theme="light"] .mm-dashboard-theme .hover\:bg-\[\#282828\]:hover,
 [data-theme="light"] .mm-dashboard-theme .hover\:bg-\[\#2A2A2A\]:hover,
+[data-theme="light"] .mm-dashboard-theme .hover\:bg-\[\#2A2A32\]:hover,
 [data-theme="light"] .mm-dashboard-theme .hover\:bg-\[\#303030\]:hover {
   background-color: var(--bg-hover);
+}
+
+/* Hover Text */
+[data-theme="light"] .mm-dashboard-theme .hover\:text-\[\#F5F5F7\]:hover {
+  color: var(--text-primary);
 }
 
 /* Brand Accent Overrides for WCAG AA Contrast on Light Surfaces */
