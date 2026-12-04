@@ -1,0 +1,15 @@
+{
+  "before": {
+    "assetCount": 128,
+    "totalBytes": 2109736,
+    "mainJsBytes": 327452,
+    "cssBytes": 99205
+  },
+  "after": {
+    "assetCount": 128,
+    "totalBytes": 2110762,
+    "mainJsBytes": 327530,
+    "cssBytes": 99804
+  },
+  "deltaBytes": 1026
+}

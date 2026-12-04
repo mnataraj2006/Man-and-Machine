@@ -60,12 +60,14 @@ async function syncTenantSubscriptionSnapshot(tenantId, subscription, planName =
     {
       $set: {
         status: tenantStatus,
-        'subscriptionRef.plan': planName || 'STANDARD',
-        'subscriptionRef.status': subscription.status,
-        'subscriptionRef.subscriptionId': subscription._id,
-        'subscriptionRef.trialEndsAt': subscription.trialEndDate || null,
-        'subscriptionRef.currentPeriodEnd': subscription.currentPeriodEnd || null,
-        'subscriptionRef.gracePeriodEnd': subscription.gracePeriodEnd || null,
+        subscriptionRef: {
+          plan: planName || 'STANDARD',
+          status: subscription.status,
+          subscriptionId: subscription._id,
+          trialEndsAt: subscription.trialEndDate || null,
+          currentPeriodEnd: subscription.currentPeriodEnd || null,
+          gracePeriodEnd: subscription.gracePeriodEnd || null,
+        },
       },
     }
   );

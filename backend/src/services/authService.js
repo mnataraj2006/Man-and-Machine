@@ -310,16 +310,20 @@ const loginUser = async ({ email, password, tenantSlug = '', mfaCode = '', recov
 
   // Enforce TOTP MFA if enabled on account
   if (user.mfa && user.mfa.enabled) {
-    const { verifyTotpCode, hashRecoveryCode } = require('../utils/totpMfa');
+    const { verifyTotpCode, hashRecoveryCode, decryptMfaSecret } = require('../utils/totpMfa');
     let mfaOk = false;
     if (mfaCode && user.mfa.secretEncrypted) {
-      mfaOk = verifyTotpCode(user.mfa.secretEncrypted, mfaCode);
+      const activeSecret = decryptMfaSecret(user.mfa.secretEncrypted);
+      mfaOk = verifyTotpCode(activeSecret, mfaCode);
     } else if (recoveryCode && Array.isArray(user.mfa.recoveryCodeHashes)) {
       const rHash = hashRecoveryCode(recoveryCode);
-      const idx = user.mfa.recoveryCodeHashes.indexOf(rHash);
-      if (idx !== -1) {
+      const consumed = await User.findOneAndUpdate(
+        { _id: user._id, 'mfa.recoveryCodeHashes': rHash },
+        { $pull: { 'mfa.recoveryCodeHashes': rHash } },
+        { new: true }
+      );
+      if (consumed) {
         mfaOk = true;
-        user.mfa.recoveryCodeHashes.splice(idx, 1);
       }
     }
     if (!mfaOk) {

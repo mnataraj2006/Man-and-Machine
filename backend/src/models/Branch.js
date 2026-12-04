@@ -79,6 +79,9 @@ const branchSchema = new mongoose.Schema(
 );
 
 branchSchema.pre('validate', function syncBranchCode() {
+  if (!this.tenantId) {
+    this.invalidate('tenantId', 'Branch must belong to a gym tenant.');
+  }
   const raw = String(this.branchCode || this.code || '').trim().toUpperCase();
   if (raw) {
     this.branchCode = raw;

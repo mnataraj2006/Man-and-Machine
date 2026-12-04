@@ -6,7 +6,7 @@ const { handleWebsiteMediaUpload } = require('../services/websiteMediaService');
 
 // Strict defense-in-depth: all website CMS/Gallery mutations require ADMIN role
 router.use(protect);
-router.use(authorize('ADMIN'));
+router.use(authorize('GYM_OWNER', 'GYM_ADMIN', 'ADMIN'));
 
 // Gym Gallery Management
 router.get('/gallery', websiteController.getAdminGallery);

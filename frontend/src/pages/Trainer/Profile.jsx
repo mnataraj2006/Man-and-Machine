@@ -24,7 +24,7 @@ export default function Profile() {
     contactPhone: '',
     contactEmail: '',
     specialization: '',
-    experienceYears: 5,
+    experienceYears: '',
     bio: '',
   });
 
@@ -39,8 +39,9 @@ export default function Profile() {
           name: res.user?.name || '',
           contactPhone: res.profile?.contactPhone || res.user?.phone || '',
           contactEmail: res.profile?.contactEmail || res.user?.email || '',
-          specialization: res.profile?.specialization || 'Strength & Hypertrophy Conditioning',
-          experienceYears: res.profile?.experienceYears || 5,
+          specialization: res.profile?.specialization || '',
+          experienceYears: res.profile?.experienceYears ?? '',
+          isPubliclyVisible: res.profile?.isPubliclyVisible === true,
           bio: res.profile?.bio || '',
         });
       } catch (err) {
@@ -154,7 +155,7 @@ export default function Profile() {
               min="0"
               max="50"
               value={form.experienceYears}
-              onChange={(e) => setForm({ ...form, experienceYears: Number(e.target.value) })}
+              onChange={(e) => setForm({ ...form, experienceYears: e.target.value === '' ? '' : Number(e.target.value) })}
               className="p-3 rounded-xl bg-[#16161A] border border-[#2A2A32] text-xs text-white"
             />
           </div>
@@ -170,6 +171,11 @@ export default function Profile() {
             />
           </div>
         </div>
+
+        <label className="flex items-start gap-3 rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 text-xs text-[#C6C6CC]">
+          <input type="checkbox" checked={form.isPubliclyVisible === true} onChange={(e) => setForm({ ...form, isPubliclyVisible: e.target.checked })} className="mt-0.5 accent-[#D62E1F]" />
+          <span><strong className="block text-white">Show my profile in public trainer listings</strong><span className="mt-1 block text-[#9CA0A8]">You can change this setting at any time. Only the profile details above are shown.</span></span>
+        </label>
 
         <div className="flex items-center justify-end pt-4 border-t border-[#2A2A32]">
           <button

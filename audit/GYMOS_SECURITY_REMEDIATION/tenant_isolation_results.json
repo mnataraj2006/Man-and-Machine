@@ -1,0 +1,9 @@
+{
+  "finABranchNames": [
+    "Branch A1"
+  ],
+  "noCrossTenantBranchLeak": true,
+  "customPlanBlocksBiometric": true,
+  "suspendedLoginStatus": 403,
+  "passed": true
+}

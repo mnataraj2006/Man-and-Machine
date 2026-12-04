@@ -65,8 +65,8 @@ export default function DashboardHome({ onNavigate }) {
     phone: '',
     password: 'Password@123',
     branchId: '',
-    specialization: 'Strength & Conditioning',
-    experienceYears: 3,
+    specialization: '',
+    experienceYears: '',
   });
 
   const [membershipForm, setMembershipForm] = useState({
@@ -888,7 +888,7 @@ export default function DashboardHome({ onNavigate }) {
                   <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Experience (Years)</label>
                   <input
                     type="number"
-                    min="1"
+                    min="0"
                     value={trainerForm.experienceYears}
                     onChange={(e) => setTrainerForm({ ...trainerForm, experienceYears: e.target.value })}
                     className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"

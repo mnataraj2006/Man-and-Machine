@@ -738,10 +738,17 @@ const buildBranchFilter = (branchId) => {
 };
 
 const computeFinanceSummary = async ({ tenantId = null, branchId = 'ALL', startDate = null, endDate = null } = {}) => {
+  if (!tenantId || !mongoose.Types.ObjectId.isValid(tenantId)) {
+    const err = new Error('Tenant context is required for finance summary');
+    err.statusCode = 403;
+    throw err;
+  }
+
   await ensureLegacyInvoicesSynced();
 
+  const tenantObjectId = new mongoose.Types.ObjectId(tenantId);
   const branchFilter = {
-    ...(tenantId && mongoose.Types.ObjectId.isValid(tenantId) ? { tenantId: new mongoose.Types.ObjectId(tenantId) } : {}),
+    tenantId: tenantObjectId,
     ...buildBranchFilter(branchId),
   };
   const { dateStr: todayStr, year: currentYear, month: currentMonth } = getKolkataParts();
@@ -796,8 +803,12 @@ const computeFinanceSummary = async ({ tenantId = null, branchId = 'ALL', startD
     Expense.find({ ...branchFilter, status: 'ACTIVE', expenseDate: { $gte: monthRange.start, $lte: monthRange.end } }).lean(),
     Expense.find({ ...branchFilter, status: 'ACTIVE', expenseDate: { $gte: yearRange.start, $lte: yearRange.end } }).lean(),
     Expense.find({ ...branchFilter, status: 'ACTIVE', expenseDate: { $gte: todayRange.start, $lte: todayRange.end } }).lean(),
-    Branch.find({ isActive: true }).lean(),
-    FinanceConfig.getOrCreateConfig(),
+    Branch.find({
+      tenantId: tenantObjectId,
+      isActive: true,
+      ...(branchFilter.branchId ? { _id: branchFilter.branchId } : {}),
+    }).lean(),
+    FinanceConfig.getOrCreateConfig(tenantObjectId),
   ]);
 
   const sumAmounts = (arr, field = 'amount') =>
@@ -851,11 +862,11 @@ const computeFinanceSummary = async ({ tenantId = null, branchId = 'ALL', startD
   const branchBreakdown = await Promise.all(
     branches.map(async (b) => {
       const [bPaid, bRefunds, bActiveInv, bPendingInv, bExpenses] = await Promise.all([
-        Payment.find({ branchId: b._id, status: 'PAID', ...paymentDateCond }).lean(),
-        Payment.find({ branchId: b._id, status: 'REFUNDED', ...paymentDateCond }).lean(),
-        Invoice.find({ branchId: b._id, status: { $nin: ['CANCELLED', 'REFUNDED'] }, ...invoiceDateCond }).lean(),
-        Invoice.find({ branchId: b._id, status: { $in: ['PENDING', 'PARTIALLY_PAID'] }, balanceAmount: { $gt: 0 } }).lean(),
-        Expense.find({ branchId: b._id, status: 'ACTIVE', ...expenseDateCond }).lean(),
+        Payment.find({ tenantId: tenantObjectId, branchId: b._id, status: 'PAID', ...paymentDateCond }).lean(),
+        Payment.find({ tenantId: tenantObjectId, branchId: b._id, status: 'REFUNDED', ...paymentDateCond }).lean(),
+        Invoice.find({ tenantId: tenantObjectId, branchId: b._id, status: { $nin: ['CANCELLED', 'REFUNDED'] }, ...invoiceDateCond }).lean(),
+        Invoice.find({ tenantId: tenantObjectId, branchId: b._id, status: { $in: ['PENDING', 'PARTIALLY_PAID'] }, balanceAmount: { $gt: 0 } }).lean(),
+        Expense.find({ tenantId: tenantObjectId, branchId: b._id, status: 'ACTIVE', ...expenseDateCond }).lean(),
       ]);
 
       const bCollected = sumAmounts(bPaid);

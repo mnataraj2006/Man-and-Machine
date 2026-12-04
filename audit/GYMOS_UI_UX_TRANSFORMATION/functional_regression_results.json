@@ -1,0 +1,32 @@
+{
+  "financialPreserved": {
+    "shows6000": true,
+    "shows5000": true,
+    "shows1000": true,
+    "shows1200": true,
+    "shows3800": true
+  },
+  "remainingGaps": {
+    "landingPage": {
+      "passed": false,
+      "noLegacyMMId": true
+    },
+    "legalAndRecovery": {
+      "termsOk": true,
+      "privacyOk": true,
+      "forgotOk": true,
+      "resetOk": true,
+      "activateOk": true,
+      "passed": true
+    },
+    "billingPage": {
+      "passed": true
+    },
+    "receptionistBillingHidden": true,
+    "webSocket404Count": 0
+  },
+  "themes": {
+    "lightBg": "rgb(244, 246, 248)",
+    "lightThemeApplied": true
+  }
+}

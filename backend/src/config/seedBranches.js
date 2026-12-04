@@ -32,17 +32,7 @@ const initialBranches = [
  * Never creates duplicate branches.
  */
 const seedBranches = async () => {
-  try {
-    for (const b of initialBranches) {
-      const exists = await Branch.findOne({ city: b.city });
-      if (!exists) {
-        await Branch.create(b);
-        console.log(`Branch seeded successfully: ${b.city}`);
-      }
-    }
-  } catch (err) {
-    console.error('Branch seeding notice:', err.message);
-  }
+  throw new Error('Legacy customer branches are never seeded at runtime. Use the explicit ownership migration.');
 };
 
 module.exports = seedBranches;

@@ -666,8 +666,8 @@ export default function DashboardHome({ onNavigate }) {
                 <TrainerAvatar trainer={trainer} size="lg" rounded="rounded-2xl" />
                 <div className="flex flex-col min-w-0">
                   <span className="text-sm font-bold uppercase text-[#F5F5F7] truncate">{trainer.name}</span>
-                  <span className="text-xs text-[#F24B3D] truncate">{trainer.specialization}</span>
-                  <span className="text-[11px] text-[#9CA0A8] truncate">{trainer.experienceYears} Years Experience</span>
+                  {trainer.specialization && <span className="text-xs text-[#F24B3D] truncate">{trainer.specialization}</span>}
+                  <span className="text-[11px] text-[#9CA0A8] truncate">{trainer.experienceYears == null ? 'Experience not provided' : `${trainer.experienceYears} Years Experience`}</span>
                 </div>
               </div>
             ) : (

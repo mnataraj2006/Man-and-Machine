@@ -242,6 +242,28 @@ const updateTenantSection = async (tenantId, section, payload = {}, adminUser = 
       if (payload.termsAndConditions !== undefined) {
         tenant.membershipSettings.termsAndConditions = String(payload.termsAndConditions).trim().slice(0, 5000);
       }
+      if (payload.memberRegistrationSettings && typeof payload.memberRegistrationSettings === 'object') {
+        if (!tenant.memberRegistrationSettings) tenant.memberRegistrationSettings = {};
+        const mrs = payload.memberRegistrationSettings;
+        if (mrs.isPubliclyListed !== undefined) {
+          tenant.memberRegistrationSettings.isPubliclyListed = Boolean(mrs.isPubliclyListed);
+        }
+        if (mrs.allowPublicSelfRegistration !== undefined) {
+          tenant.memberRegistrationSettings.allowPublicSelfRegistration = Boolean(mrs.allowPublicSelfRegistration);
+        }
+        if (mrs.approvalPolicy !== undefined) {
+          const policy = String(mrs.approvalPolicy).toUpperCase();
+          if (!['AUTO_APPROVE', 'ADMIN_APPROVAL'].includes(policy)) {
+            const err = new Error('approvalPolicy must be AUTO_APPROVE or ADMIN_APPROVAL.');
+            err.statusCode = 400;
+            throw err;
+          }
+          tenant.memberRegistrationSettings.approvalPolicy = policy;
+        }
+        if (mrs.publicRegistrationNote !== undefined) {
+          tenant.memberRegistrationSettings.publicRegistrationNote = String(mrs.publicRegistrationNote).trim().slice(0, 300);
+        }
+      }
       pushAuditLog(tenant, 'membership', 'Updated membership preferences', adminUser?._id);
       await tenant.save();
       break;

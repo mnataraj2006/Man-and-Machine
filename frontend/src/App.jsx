@@ -40,7 +40,6 @@ const AdminPayments = lazy(() => import('./pages/Admin/Payments.jsx'));
 const AdminNotifications = lazy(() => import('./pages/Admin/Notifications.jsx'));
 const AdminSettings = lazy(() => import('./pages/Admin/Settings.jsx'));
 const AdminSubscriptionBilling = lazy(() => import('./pages/Admin/SubscriptionBilling.jsx'));
-const PlatformBillingAdmin = lazy(() => import('./pages/Admin/PlatformBillingAdmin.jsx'));
 const AdminSupportTickets = lazy(() => import('./pages/Admin/SupportTickets.jsx'));
 const PlatformControlCenter = lazy(() => import('./pages/Platform/PlatformControlCenter.jsx'));
 const AdminValueConfiguration = lazy(() => import('./pages/Admin/ValueConfiguration.jsx'));
@@ -161,10 +160,10 @@ export default function App() {
       }
 
       if (path === '/admin/platform-billing') {
-        if (!authService.isPlatformRole(authSubject)) {
-          return authService.getDashboardRoute(authSubject);
+        if (authService.isPlatformRole(authSubject)) {
+          return '/platform/plans';
         }
-        return path;
+        return authService.getDashboardRoute(authSubject);
       }
 
       if (path.startsWith('/client')) {
@@ -262,30 +261,52 @@ export default function App() {
 
   // Client Application Area: Unified Layout with Dedicated Pages
   if (currentPath.startsWith('/client') || currentPath === '/account') {
+    const clientUser = authService.getUser();
+    const clientEnt = clientUser?.entitlements || null;
+    const gateClientIfMissing = (featureCode, featureLabel, node) => {
+      if (
+        clientEnt &&
+        !clientEnt.isLegacyUnassigned &&
+        (!Array.isArray(clientEnt.features) || !clientEnt.features.includes(featureCode))
+      ) {
+        return (
+          <FeatureUpgradeGate
+            featureCode={featureCode}
+            featureLabel={featureLabel}
+            entitlements={clientEnt}
+            onNavigate={navigate}
+            portalType="client"
+            dashboardPath="/client/dashboard"
+          />
+        );
+      }
+      return node;
+    };
+
     let clientContent = null;
 
     if (currentPath === '/client/dashboard' || currentPath === '/client' || currentPath === '/account') {
       clientContent = <DashboardHome onNavigate={navigate} />;
     } else if (currentPath === '/client/workouts') {
-      clientContent = <Workouts onNavigate={navigate} />;
+      clientContent = gateClientIfMissing('WORKOUT_MANAGEMENT', 'Workout Plans & Sessions', <Workouts onNavigate={navigate} />);
     } else if (currentPath.startsWith('/client/workouts/')) {
       const workoutId = currentPath.replace('/client/workouts/', '');
-      clientContent = <WorkoutDetail workoutId={workoutId} onNavigate={navigate} />;
+      clientContent = gateClientIfMissing('WORKOUT_MANAGEMENT', 'Workout Plans & Sessions', <WorkoutDetail workoutId={workoutId} onNavigate={navigate} />);
     } else if (currentPath === '/client/attendance') {
-      clientContent = <Attendance onNavigate={navigate} />;
+      clientContent = gateClientIfMissing('ATTENDANCE_TRACKING', 'Attendance Tracking', <Attendance onNavigate={navigate} />);
     } else if (currentPath === '/client/biometric') {
-      clientContent = <ClientBiometricAccess onNavigate={navigate} />;
+      clientContent = gateClientIfMissing('BIOMETRIC_INTEGRATION', 'Biometric Access', <ClientBiometricAccess onNavigate={navigate} />);
     } else if (currentPath === '/client/progress') {
-      clientContent = <Progress onNavigate={navigate} />;
+      clientContent = gateClientIfMissing('FITNESS_PROGRESS', 'Fitness Progress Tracking', <Progress onNavigate={navigate} />);
     } else if (currentPath === '/client/membership' || currentPath === '/client/membership/plans') {
-      clientContent = <Membership onNavigate={navigate} />;
+      clientContent = gateClientIfMissing('MEMBERSHIP_MANAGEMENT', 'Membership Plans', <Membership onNavigate={navigate} />);
     } else if (currentPath === '/client/payments') {
-      clientContent = <Payments onNavigate={navigate} />;
+      clientContent = gateClientIfMissing('FINANCIAL_ANALYTICS', 'Payments & Invoices', <Payments onNavigate={navigate} />);
     } else if (currentPath === '/client/my-trainer' || currentPath === '/client/trainer') {
-      clientContent = <Trainer onNavigate={navigate} />;
+      clientContent = gateClientIfMissing('TRAINER_MANAGEMENT', 'Personal Trainer & Bookings', <Trainer onNavigate={navigate} />);
     } else if (currentPath.startsWith('/client/my-trainer/')) {
       const selectedTrainerId = currentPath.replace('/client/my-trainer/', '');
-      clientContent = <Trainer selectedTrainerId={selectedTrainerId} onNavigate={navigate} />;
+      clientContent = gateClientIfMissing('TRAINER_MANAGEMENT', 'Personal Trainer & Bookings', <Trainer selectedTrainerId={selectedTrainerId} onNavigate={navigate} />);
     } else if (currentPath === '/client/notifications') {
       clientContent = <Notifications onNavigate={navigate} />;
     } else if (currentPath === '/client/profile') {
@@ -361,8 +382,6 @@ export default function App() {
       adminContent = <AdminTenantConfiguration onNavigate={navigate} />;
     } else if (currentPath === '/admin/settings/billing') {
       adminContent = <AdminSubscriptionBilling onNavigate={navigate} />;
-    } else if (currentPath === '/admin/platform-billing') {
-      adminContent = <PlatformBillingAdmin onNavigate={navigate} />;
     } else if (currentPath === '/admin/support') {
       adminContent = <AdminSupportTickets onNavigate={navigate} />;
     } else if (currentPath === '/admin/branches') {
@@ -455,30 +474,52 @@ export default function App() {
 
   // Trainer Application Area: Unified Multi-Page Trainer Portal
   if (currentPath.startsWith('/trainer')) {
+    const trainerUser = authService.getUser();
+    const trainerEnt = trainerUser?.entitlements || null;
+    const gateTrainerIfMissing = (featureCode, featureLabel, node) => {
+      if (
+        trainerEnt &&
+        !trainerEnt.isLegacyUnassigned &&
+        (!Array.isArray(trainerEnt.features) || !trainerEnt.features.includes(featureCode))
+      ) {
+        return (
+          <FeatureUpgradeGate
+            featureCode={featureCode}
+            featureLabel={featureLabel}
+            entitlements={trainerEnt}
+            onNavigate={navigate}
+            portalType={authService.isAdminRole(trainerUser) ? 'admin' : 'trainer'}
+            dashboardPath="/trainer/dashboard"
+          />
+        );
+      }
+      return node;
+    };
+
     let trainerContent = null;
 
     if (currentPath === '/trainer/dashboard' || currentPath === '/trainer') {
-      trainerContent = <TrainerDashboardHome onNavigate={navigate} />;
+      trainerContent = gateTrainerIfMissing('TRAINER_MANAGEMENT', 'Trainer Portal', <TrainerDashboardHome onNavigate={navigate} />);
     } else if (currentPath.startsWith('/trainer/clients/')) {
       const clientId = currentPath.replace('/trainer/clients/', '');
-      trainerContent = <TrainerClientDetail clientId={clientId} onNavigate={navigate} />;
+      trainerContent = gateTrainerIfMissing('TRAINER_MANAGEMENT', 'Trainer Client Dossier', <TrainerClientDetail clientId={clientId} onNavigate={navigate} />);
     } else if (currentPath === '/trainer/clients') {
-      trainerContent = <TrainerClients onNavigate={navigate} />;
+      trainerContent = gateTrainerIfMissing('TRAINER_MANAGEMENT', 'Trainer Clients', <TrainerClients onNavigate={navigate} />);
     } else if (currentPath === '/trainer/workouts/create') {
-      trainerContent = <TrainerWorkoutCreate workoutId="create" onNavigate={navigate} />;
+      trainerContent = gateTrainerIfMissing('WORKOUT_MANAGEMENT', 'Workout Plans', <TrainerWorkoutCreate workoutId="create" onNavigate={navigate} />);
     } else if (currentPath.startsWith('/trainer/workouts/')) {
       const workoutId = currentPath.replace('/trainer/workouts/', '');
-      trainerContent = <TrainerWorkoutCreate workoutId={workoutId} onNavigate={navigate} />;
+      trainerContent = gateTrainerIfMissing('WORKOUT_MANAGEMENT', 'Workout Plans', <TrainerWorkoutCreate workoutId={workoutId} onNavigate={navigate} />);
     } else if (currentPath === '/trainer/workouts') {
-      trainerContent = <TrainerWorkouts onNavigate={navigate} />;
+      trainerContent = gateTrainerIfMissing('WORKOUT_MANAGEMENT', 'Workout Plans', <TrainerWorkouts onNavigate={navigate} />);
     } else if (currentPath === '/trainer/schedule') {
-      trainerContent = <TrainerSchedule onNavigate={navigate} />;
+      trainerContent = gateTrainerIfMissing('TRAINER_MANAGEMENT', 'Trainer Schedule', <TrainerSchedule onNavigate={navigate} />);
     } else if (currentPath === '/trainer/sessions') {
-      trainerContent = <TrainerSessions onNavigate={navigate} />;
+      trainerContent = gateTrainerIfMissing('TRAINER_MANAGEMENT', 'Trainer Sessions', <TrainerSessions onNavigate={navigate} />);
     } else if (currentPath === '/trainer/progress') {
-      trainerContent = <TrainerProgress onNavigate={navigate} />;
+      trainerContent = gateTrainerIfMissing('FITNESS_PROGRESS', 'Fitness Progress Tracking', <TrainerProgress onNavigate={navigate} />);
     } else if (currentPath === '/trainer/attendance') {
-      trainerContent = <TrainerAttendance onNavigate={navigate} />;
+      trainerContent = gateTrainerIfMissing('ATTENDANCE_TRACKING', 'Attendance Tracking', <TrainerAttendance onNavigate={navigate} />);
     } else if (currentPath === '/trainer/notifications') {
       trainerContent = <TrainerNotifications onNavigate={navigate} />;
     } else if (currentPath === '/trainer/profile') {

@@ -1,0 +1,63 @@
+{
+  "ownerB": {
+    "expected": 200,
+    "actual": 200,
+    "passed": true
+  },
+  "adminB": {
+    "expected": 200,
+    "actual": 200,
+    "passed": true
+  },
+  "gymAdminB": {
+    "expected": 403,
+    "actual": 403,
+    "passed": true
+  },
+  "customWithSub": {
+    "expected": 200,
+    "actual": 200,
+    "passed": true
+  },
+  "customNoSub": {
+    "expected": 403,
+    "actual": 403,
+    "passed": true
+  },
+  "managerB": {
+    "expected": 403,
+    "actual": 403,
+    "passed": true
+  },
+  "receptionB": {
+    "expected": 403,
+    "actual": 403,
+    "passed": true
+  },
+  "accountantB": {
+    "expected": 403,
+    "actual": 403,
+    "passed": true
+  },
+  "trainerB": {
+    "expected": 403,
+    "actual": 403,
+    "passed": true
+  },
+  "employeeB": {
+    "expected": 403,
+    "actual": 403,
+    "passed": true
+  },
+  "clientB": {
+    "expected": 403,
+    "actual": 403,
+    "passed": true
+  },
+  "plat": {
+    "expected": 403,
+    "actual": 403,
+    "passed": true
+  },
+  "allPassed": true
+}

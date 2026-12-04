@@ -33,35 +33,35 @@ router.get('/profile', clientController.getClientProfile);
 router.put('/profile', clientController.updateClientProfile);
 
 // 3. Workouts
-router.get('/workouts', clientController.getClientWorkouts);
-router.get('/workouts/:id', clientController.getWorkoutById);
-router.post('/workouts/:id/sessions', clientController.logWorkoutSession);
-router.get('/workout-sessions', clientController.getWorkoutSessions);
+router.get('/workouts', requireFeature('WORKOUT_MANAGEMENT'), clientController.getClientWorkouts);
+router.get('/workouts/:id', requireFeature('WORKOUT_MANAGEMENT'), clientController.getWorkoutById);
+router.post('/workouts/:id/sessions', requireFeature('WORKOUT_MANAGEMENT'), clientController.logWorkoutSession);
+router.get('/workout-sessions', requireFeature('WORKOUT_MANAGEMENT'), clientController.getWorkoutSessions);
 
 // 4. Attendance
-router.get('/attendance', clientController.getAttendance);
+router.get('/attendance', requireFeature('ATTENDANCE_TRACKING'), clientController.getAttendance);
 
 // 5. Progress Records
-router.get('/progress', clientController.getProgress);
-router.post('/progress', clientController.addProgressRecord);
+router.get('/progress', requireFeature('FITNESS_PROGRESS'), clientController.getProgress);
+router.post('/progress', requireFeature('FITNESS_PROGRESS'), clientController.addProgressRecord);
 
 // 6. Membership
-router.get('/membership', clientController.getMembership);
-router.get('/membership/plans', clientController.getAvailableMembershipPlans);
-router.post('/membership/checkout', clientController.checkoutMembership);
-router.post('/membership/purchase', clientController.purchaseMembership);
-router.post('/membership/renewal-request', clientController.requestMembershipRenewal);
+router.get('/membership', requireFeature('MEMBERSHIP_MANAGEMENT'), clientController.getMembership);
+router.get('/membership/plans', requireFeature('MEMBERSHIP_MANAGEMENT'), clientController.getAvailableMembershipPlans);
+router.post('/membership/checkout', requireFeature('MEMBERSHIP_MANAGEMENT'), clientController.checkoutMembership);
+router.post('/membership/purchase', requireFeature('MEMBERSHIP_MANAGEMENT'), clientController.purchaseMembership);
+router.post('/membership/renewal-request', requireFeature('MEMBERSHIP_MANAGEMENT'), clientController.requestMembershipRenewal);
 
 // 7. Payments
-router.get('/payments', clientController.getPayments);
+router.get('/payments', requireFeature('FINANCIAL_ANALYTICS'), clientController.getPayments);
 
 // 8. Trainer & Coaching Discovery
-router.get('/trainer', clientController.getTrainer);
-router.get('/trainers', clientController.getAvailableTrainers);
-router.get('/trainers/:trainerId', clientController.getTrainerPublicProfile);
-router.get('/trainers/:trainerId/availability', clientController.getTrainerAvailability);
-router.post('/trainers/:trainerId/book', clientController.bookTrainerSession);
-router.get('/my-trainer-bookings', clientController.getClientBookings);
+router.get('/trainer', requireFeature('TRAINER_MANAGEMENT'), clientController.getTrainer);
+router.get('/trainers', requireFeature('TRAINER_MANAGEMENT'), clientController.getAvailableTrainers);
+router.get('/trainers/:trainerId', requireFeature('TRAINER_MANAGEMENT'), clientController.getTrainerPublicProfile);
+router.get('/trainers/:trainerId/availability', requireFeature('TRAINER_MANAGEMENT'), clientController.getTrainerAvailability);
+router.post('/trainers/:trainerId/book', requireFeature('TRAINER_MANAGEMENT'), clientController.bookTrainerSession);
+router.get('/my-trainer-bookings', requireFeature('TRAINER_MANAGEMENT'), clientController.getClientBookings);
 
 // 9. Notifications
 router.get('/notifications', clientController.getNotifications);
@@ -72,9 +72,9 @@ router.put('/notifications/read-all', clientController.markAllNotificationsAsRea
 router.put('/settings/password', clientController.changePassword);
 
 // 11. Biometric Self-Enrollment
-router.get('/biometric/status', clientBioLimiter, clientController.getBiometricStatus);
-router.post('/biometric/consent', authorize('CLIENT'), clientBioLimiter, clientController.recordBiometricConsent);
-router.post('/biometric/consent/withdraw', authorize('CLIENT'), clientBioLimiter, clientController.withdrawBiometricConsent);
+router.get('/biometric/status', requireFeature('BIOMETRIC_INTEGRATION'), clientBioLimiter, clientController.getBiometricStatus);
+router.post('/biometric/consent', requireFeature('BIOMETRIC_INTEGRATION'), authorize('CLIENT'), clientBioLimiter, clientController.recordBiometricConsent);
+router.post('/biometric/consent/withdraw', requireFeature('BIOMETRIC_INTEGRATION'), authorize('CLIENT'), clientBioLimiter, clientController.withdrawBiometricConsent);
 router.post('/biometric/capture', clientCaptureLimiter, clientController.submitBiometricCapture);
 
 module.exports = router;

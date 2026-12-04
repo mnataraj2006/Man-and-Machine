@@ -1,0 +1,11 @@
+{
+  "removedFiles": [
+    "frontend/src/pages/AdminDashboard.jsx",
+    "frontend/src/pages/ClientDashboard.jsx",
+    "frontend/src/pages/TrainerDashboard.jsx",
+    "frontend/src/pages/Register.jsx",
+    "frontend/src/pages/Account.jsx"
+  ],
+  "activeImportCountBeforeRemoval": 0,
+  "productionBuildPassedAfterRemoval": true
+}

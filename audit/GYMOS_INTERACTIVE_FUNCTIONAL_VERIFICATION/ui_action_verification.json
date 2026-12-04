@@ -1,0 +1,75 @@
+{
+  "roleFormLogins": {
+    "invalidShowsError": true,
+    "PLATFORM_OWNER": {
+      "passed": true,
+      "landedPath": "/platform/dashboard"
+    },
+    "PLATFORM_ADMIN": {
+      "passed": true,
+      "landedPath": "/platform/dashboard"
+    },
+    "PLATFORM_SUPPORT": {
+      "passed": true,
+      "landedPath": "/platform/dashboard"
+    },
+    "PLATFORM_FINANCE": {
+      "passed": true,
+      "landedPath": "/platform/dashboard"
+    },
+    "PLATFORM_TECHNICAL_SUPPORT": {
+      "passed": true,
+      "landedPath": "/platform/dashboard"
+    },
+    "GYM_OWNER": {
+      "passed": true,
+      "landedPath": "/admin/dashboard"
+    },
+    "GYM_ADMIN": {
+      "passed": true,
+      "landedPath": "/admin/dashboard"
+    },
+    "ADMIN": {
+      "passed": true,
+      "landedPath": "/admin/dashboard"
+    },
+    "BRANCH_MANAGER": {
+      "passed": true,
+      "landedPath": "/admin/dashboard"
+    },
+    "RECEPTIONIST": {
+      "passed": true,
+      "landedPath": "/admin/dashboard"
+    },
+    "ACCOUNTANT": {
+      "passed": true,
+      "landedPath": "/admin/dashboard"
+    },
+    "TRAINER": {
+      "passed": true,
+      "landedPath": "/trainer/dashboard"
+    },
+    "EMPLOYEE": {
+      "passed": true,
+      "landedPath": "/client/dashboard"
+    },
+    "CLIENT": {
+      "passed": true,
+      "landedPath": "/client/dashboard"
+    }
+  },
+  "publicSearchAndLabel": {
+    "landingLoaded": false,
+    "signupHasBothPaths": true,
+    "ui002VisibleLabel": true,
+    "searchFindsPublicTitan": true,
+    "searchHidesPrivateFlex": true,
+    "searchEmptyState": true,
+    "legalAndForgotOk": false
+  },
+  "tenantConfigPersistence": true,
+  "entitlementGateUI": {
+    "customPlanBlocksBiometricUI": true
+  },
+  "nav001Redirect": true
+}

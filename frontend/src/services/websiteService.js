@@ -35,22 +35,6 @@ class WebsiteService {
     return data;
   }
 
-  // Public APIs
-  async getPublicGallery(category = 'ALL') {
-    const qs = category && category !== 'ALL' ? `?category=${encodeURIComponent(category)}` : '';
-    const res = await fetch(`${API_BASE_URL}/public/gallery${qs}`);
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.message || 'Failed to load gallery');
-    return data;
-  }
-
-  async getPublicContent() {
-    const res = await fetch(`${API_BASE_URL}/public/website-content`);
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.message || 'Failed to load website content');
-    return data;
-  }
-
   // Admin Gallery APIs
   getAdminGallery(params = {}) {
     const clean = {};

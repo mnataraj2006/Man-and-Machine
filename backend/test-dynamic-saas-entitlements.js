@@ -1,22 +1,12 @@
 const assert = require('assert');
 const http = require('http');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { createTestEnvironment, assertFixture, markTestServer } = require('./src/testing/testEnvironment');
 
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test_dynamic_saas_secret';
 
-const app = require('./src/server');
-const SaasPlan = require('./src/models/SaasPlan');
-const SaasPlanVersion = require('./src/models/SaasPlanVersion');
-const SaasFeature = require('./src/models/SaasFeature');
-const SaasSubscription = require('./src/models/SaasSubscription');
-const Tenant = require('./src/models/Tenant');
-const Branch = require('./src/models/Branch');
-const User = require('./src/models/User');
-const ClientProfile = require('./src/models/ClientProfile');
-const saasSubscriptionService = require('./src/services/saasSubscriptionService');
-const entitlementService = require('./src/services/saasUsageEntitlementService');
+let app, SaasPlan, SaasPlanVersion, SaasFeature, SaasSubscription, Tenant, Branch, User, ClientProfile, saasSubscriptionService, entitlementService;
 
 async function reqJson(baseUrl, method, path, body = null, token = null) {
   const headers = { 'Content-Type': 'application/json' };
@@ -31,11 +21,23 @@ async function reqJson(baseUrl, method, path, body = null, token = null) {
 }
 
 async function run() {
-  const mongod = await MongoMemoryServer.create();
-  await mongoose.connect(mongod.getUri());
+  const fixture = await createTestEnvironment({ name: 'dynamic_saas_entitlements' });
+  await assertFixture(fixture);
+  app = require('./src/server');
+  SaasPlan = require('./src/models/SaasPlan');
+  SaasPlanVersion = require('./src/models/SaasPlanVersion');
+  SaasFeature = require('./src/models/SaasFeature');
+  SaasSubscription = require('./src/models/SaasSubscription');
+  Tenant = require('./src/models/Tenant');
+  Branch = require('./src/models/Branch');
+  User = require('./src/models/User');
+  ClientProfile = require('./src/models/ClientProfile');
+  saasSubscriptionService = require('./src/services/saasSubscriptionService');
+  entitlementService = require('./src/services/saasUsageEntitlementService');
 
-  const server = http.createServer(app);
+  const server = markTestServer(http.createServer(app), fixture);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await fixture.verifyServer(server);
   const { port } = server.address();
   const baseUrl = `http://127.0.0.1:${port}`;
 
@@ -399,13 +401,11 @@ async function run() {
 
     console.log('ALL DYNAMIC SAAS SUBSCRIPTION & ENTITLEMENT TESTS PASSED!');
   } finally {
-    await new Promise((resolve) => server.close(resolve));
-    await mongoose.disconnect();
-    await mongod.stop();
+    await fixture.cleanup();
   }
 }
 
 run().catch((err) => {
   console.error('TEST FAILED:', err);
-  process.exit(1);
+  process.exitCode = 1;
 });

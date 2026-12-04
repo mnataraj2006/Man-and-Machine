@@ -1,0 +1,512 @@
+[
+  {
+    "from": "frontend/src/components/Platform/PlatformSettingsView.jsx",
+    "to": "/platform/features",
+    "location": "frontend/src/components/Platform/PlatformSettingsView.jsx:1180"
+  },
+  {
+    "from": "frontend/src/components/Platform/PlatformSettingsView.jsx",
+    "to": "/platform/health",
+    "location": "frontend/src/components/Platform/PlatformSettingsView.jsx:1425"
+  },
+  {
+    "from": "frontend/src/components/Platform/PlatformLayout.jsx",
+    "to": "/login",
+    "location": "frontend/src/components/Platform/PlatformLayout.jsx:76"
+  },
+  {
+    "from": "frontend/src/pages/TrainerDashboard.jsx",
+    "to": "/login",
+    "location": "frontend/src/pages/TrainerDashboard.jsx:31"
+  },
+  {
+    "from": "frontend/src/components/Client/ClientLayout.jsx",
+    "to": "/client/dashboard",
+    "location": "frontend/src/components/Client/ClientLayout.jsx:162"
+  },
+  {
+    "from": "frontend/src/pages/Signup.jsx",
+    "to": "/",
+    "location": "frontend/src/pages/Signup.jsx:22"
+  },
+  {
+    "from": "frontend/src/pages/Signup.jsx",
+    "to": "/",
+    "location": "frontend/src/pages/Signup.jsx:22"
+  },
+  {
+    "from": "frontend/src/pages/Signup.jsx",
+    "to": "/",
+    "location": "frontend/src/pages/Signup.jsx:28"
+  },
+  {
+    "from": "frontend/src/pages/Signup.jsx",
+    "to": "/",
+    "location": "frontend/src/pages/Signup.jsx:29"
+  },
+  {
+    "from": "frontend/src/pages/Signup.jsx",
+    "to": "/login",
+    "location": "frontend/src/pages/Signup.jsx:36"
+  },
+  {
+    "from": "frontend/src/pages/Signup.jsx",
+    "to": "/login",
+    "location": "frontend/src/pages/Signup.jsx:37"
+  },
+  {
+    "from": "frontend/src/pages/Signup.jsx",
+    "to": "/register-gym",
+    "location": "frontend/src/pages/Signup.jsx:85"
+  },
+  {
+    "from": "frontend/src/pages/Signup.jsx",
+    "to": "/register-member",
+    "location": "frontend/src/pages/Signup.jsx:119"
+  },
+  {
+    "from": "frontend/src/pages/Signup.jsx",
+    "to": "/login",
+    "location": "frontend/src/pages/Signup.jsx:131"
+  },
+  {
+    "from": "frontend/src/pages/Signup.jsx",
+    "to": "/login",
+    "location": "frontend/src/pages/Signup.jsx:132"
+  },
+  {
+    "from": "frontend/src/pages/ResetPassword.jsx",
+    "to": "/login?reset=1",
+    "location": "frontend/src/pages/ResetPassword.jsx:69"
+  },
+  {
+    "from": "frontend/src/pages/ResetPassword.jsx",
+    "to": "/login",
+    "location": "frontend/src/pages/ResetPassword.jsx:82"
+  },
+  {
+    "from": "frontend/src/pages/ResetPassword.jsx",
+    "to": "/login",
+    "location": "frontend/src/pages/ResetPassword.jsx:82"
+  },
+  {
+    "from": "frontend/src/pages/ResetPassword.jsx",
+    "to": "/login",
+    "location": "frontend/src/pages/ResetPassword.jsx:87"
+  },
+  {
+    "from": "frontend/src/pages/ResetPassword.jsx",
+    "to": "/login",
+    "location": "frontend/src/pages/ResetPassword.jsx:90"
+  },
+  {
+    "from": "frontend/src/pages/ResetPassword.jsx",
+    "to": "/forgot-password",
+    "location": "frontend/src/pages/ResetPassword.jsx:119"
+  },
+  {
+    "from": "frontend/src/pages/RegisterMember.jsx",
+    "to": "/client/membership",
+    "location": "frontend/src/pages/RegisterMember.jsx:172"
+  },
+  {
+    "from": "frontend/src/pages/RegisterMember.jsx",
+    "to": "/",
+    "location": "frontend/src/pages/RegisterMember.jsx:223"
+  },
+  {
+    "from": "frontend/src/pages/RegisterMember.jsx",
+    "to": "/",
+    "location": "frontend/src/pages/RegisterMember.jsx:223"
+  },
+  {
+    "from": "frontend/src/pages/RegisterMember.jsx",
+    "to": "/signup",
+    "location": "frontend/src/pages/RegisterMember.jsx:229"
+  },
+  {
+    "from": "frontend/src/pages/RegisterMember.jsx",
+    "to": "/signup",
+    "location": "frontend/src/pages/RegisterMember.jsx:230"
+  },
+  {
+    "from": "frontend/src/pages/RegisterMember.jsx",
+    "to": "/login",
+    "location": "frontend/src/pages/RegisterMember.jsx:237"
+  },
+  {
+    "from": "frontend/src/pages/RegisterMember.jsx",
+    "to": "/login",
+    "location": "frontend/src/pages/RegisterMember.jsx:238"
+  },
+  {
+    "from": "frontend/src/pages/RegisterMember.jsx",
+    "to": "/terms",
+    "location": "frontend/src/pages/RegisterMember.jsx:651"
+  },
+  {
+    "from": "frontend/src/pages/RegisterMember.jsx",
+    "to": "/terms",
+    "location": "frontend/src/pages/RegisterMember.jsx:651"
+  },
+  {
+    "from": "frontend/src/pages/RegisterMember.jsx",
+    "to": "/privacy",
+    "location": "frontend/src/pages/RegisterMember.jsx:653"
+  },
+  {
+    "from": "frontend/src/pages/RegisterMember.jsx",
+    "to": "/privacy",
+    "location": "frontend/src/pages/RegisterMember.jsx:653"
+  },
+  {
+    "from": "frontend/src/pages/RegisterMember.jsx",
+    "to": "/client/membership",
+    "location": "frontend/src/pages/RegisterMember.jsx:690"
+  },
+  {
+    "from": "frontend/src/pages/RegisterMember.jsx",
+    "to": "/login",
+    "location": "frontend/src/pages/RegisterMember.jsx:698"
+  },
+  {
+    "from": "frontend/src/pages/RegisterGym.jsx",
+    "to": "/admin/onboarding",
+    "location": "frontend/src/pages/RegisterGym.jsx:407"
+  },
+  {
+    "from": "frontend/src/pages/RegisterGym.jsx",
+    "to": "/login",
+    "location": "frontend/src/pages/RegisterGym.jsx:409"
+  },
+  {
+    "from": "frontend/src/pages/RegisterGym.jsx",
+    "to": "/",
+    "location": "frontend/src/pages/RegisterGym.jsx:422"
+  },
+  {
+    "from": "frontend/src/pages/RegisterGym.jsx",
+    "to": "/login",
+    "location": "frontend/src/pages/RegisterGym.jsx:430"
+  },
+  {
+    "from": "frontend/src/pages/Platform/PlatformControlCenter.jsx",
+    "to": "/platform/tenants",
+    "location": "frontend/src/pages/Platform/PlatformControlCenter.jsx:489"
+  },
+  {
+    "from": "frontend/src/pages/Login.jsx",
+    "to": "/",
+    "location": "frontend/src/pages/Login.jsx:129"
+  },
+  {
+    "from": "frontend/src/pages/Login.jsx",
+    "to": "/",
+    "location": "frontend/src/pages/Login.jsx:179"
+  },
+  {
+    "from": "frontend/src/pages/Login.jsx",
+    "to": "/",
+    "location": "frontend/src/pages/Login.jsx:180"
+  },
+  {
+    "from": "frontend/src/pages/Login.jsx",
+    "to": "/forgot-password",
+    "location": "frontend/src/pages/Login.jsx:257"
+  },
+  {
+    "from": "frontend/src/pages/Login.jsx",
+    "to": "/terms",
+    "location": "frontend/src/pages/Login.jsx:367"
+  },
+  {
+    "from": "frontend/src/pages/Login.jsx",
+    "to": "/terms",
+    "location": "frontend/src/pages/Login.jsx:367"
+  },
+  {
+    "from": "frontend/src/pages/Login.jsx",
+    "to": "/privacy",
+    "location": "frontend/src/pages/Login.jsx:368"
+  },
+  {
+    "from": "frontend/src/pages/Login.jsx",
+    "to": "/privacy",
+    "location": "frontend/src/pages/Login.jsx:368"
+  },
+  {
+    "from": "frontend/src/pages/Login.jsx",
+    "to": "/register",
+    "location": "frontend/src/pages/Login.jsx:369"
+  },
+  {
+    "from": "frontend/src/pages/Login.jsx",
+    "to": "/register",
+    "location": "frontend/src/pages/Login.jsx:369"
+  },
+  {
+    "from": "frontend/src/pages/LegalPage.jsx",
+    "to": "/",
+    "location": "frontend/src/pages/LegalPage.jsx:21"
+  },
+  {
+    "from": "frontend/src/pages/LandingPage.jsx",
+    "to": "/",
+    "location": "frontend/src/pages/LandingPage.jsx:172"
+  },
+  {
+    "from": "frontend/src/pages/LandingPage.jsx",
+    "to": "/login",
+    "location": "frontend/src/pages/LandingPage.jsx:203"
+  },
+  {
+    "from": "frontend/src/pages/LandingPage.jsx",
+    "to": "/signup",
+    "location": "frontend/src/pages/LandingPage.jsx:210"
+  },
+  {
+    "from": "frontend/src/pages/LandingPage.jsx",
+    "to": "/login",
+    "location": "frontend/src/pages/LandingPage.jsx:250"
+  },
+  {
+    "from": "frontend/src/pages/LandingPage.jsx",
+    "to": "/register",
+    "location": "frontend/src/pages/LandingPage.jsx:257"
+  },
+  {
+    "from": "frontend/src/pages/LandingPage.jsx",
+    "to": "/register",
+    "location": "frontend/src/pages/LandingPage.jsx:284"
+  },
+  {
+    "from": "frontend/src/pages/LandingPage.jsx",
+    "to": "/login",
+    "location": "frontend/src/pages/LandingPage.jsx:292"
+  },
+  {
+    "from": "frontend/src/pages/LandingPage.jsx",
+    "to": "/register",
+    "location": "frontend/src/pages/LandingPage.jsx:754"
+  },
+  {
+    "from": "frontend/src/pages/LandingPage.jsx",
+    "to": "/terms",
+    "location": "frontend/src/pages/LandingPage.jsx:772"
+  },
+  {
+    "from": "frontend/src/pages/LandingPage.jsx",
+    "to": "/privacy",
+    "location": "frontend/src/pages/LandingPage.jsx:775"
+  },
+  {
+    "from": "frontend/src/pages/LandingPage.jsx",
+    "to": "/login",
+    "location": "frontend/src/pages/LandingPage.jsx:778"
+  },
+  {
+    "from": "frontend/src/pages/ForgotPassword.jsx",
+    "to": "/login",
+    "location": "frontend/src/pages/ForgotPassword.jsx:48"
+  },
+  {
+    "from": "frontend/src/pages/ForgotPassword.jsx",
+    "to": "/login",
+    "location": "frontend/src/pages/ForgotPassword.jsx:55"
+  },
+  {
+    "from": "frontend/src/pages/ForgotPassword.jsx",
+    "to": "/login",
+    "location": "frontend/src/pages/ForgotPassword.jsx:60"
+  },
+  {
+    "from": "frontend/src/pages/ClientDashboard.jsx",
+    "to": "/login",
+    "location": "frontend/src/pages/ClientDashboard.jsx:46"
+  },
+  {
+    "from": "frontend/src/pages/ClientDashboard.jsx",
+    "to": "/",
+    "location": "frontend/src/pages/ClientDashboard.jsx:56"
+  },
+  {
+    "from": "frontend/src/pages/ClientDashboard.jsx",
+    "to": "/",
+    "location": "frontend/src/pages/ClientDashboard.jsx:79"
+  },
+  {
+    "from": "frontend/src/components/Admin/FeatureUpgradeGate.jsx",
+    "to": "/admin/settings/billing",
+    "location": "frontend/src/components/Admin/FeatureUpgradeGate.jsx:35"
+  },
+  {
+    "from": "frontend/src/components/Admin/FeatureUpgradeGate.jsx",
+    "to": "/admin/dashboard",
+    "location": "frontend/src/components/Admin/FeatureUpgradeGate.jsx:43"
+  },
+  {
+    "from": "frontend/src/components/Admin/ConfiguredRemindersPanel.jsx",
+    "to": "/admin/settings/value-configuration",
+    "location": "frontend/src/components/Admin/ConfiguredRemindersPanel.jsx:133"
+  },
+  {
+    "from": "frontend/src/components/Admin/ConfiguredKpiGrid.jsx",
+    "to": "/admin/settings/value-configuration",
+    "location": "frontend/src/components/Admin/ConfiguredKpiGrid.jsx:62"
+  },
+  {
+    "from": "frontend/src/App.jsx",
+    "to": "/login",
+    "location": "frontend/src/App.jsx:299"
+  },
+  {
+    "from": "frontend/src/App.jsx",
+    "to": "/login",
+    "location": "frontend/src/App.jsx:313"
+  },
+  {
+    "from": "frontend/src/App.jsx",
+    "to": "/login",
+    "location": "frontend/src/App.jsx:420"
+  },
+  {
+    "from": "frontend/src/App.jsx",
+    "to": "/login",
+    "location": "frontend/src/App.jsx:446"
+  },
+  {
+    "from": "frontend/src/App.jsx",
+    "to": "/login",
+    "location": "frontend/src/App.jsx:492"
+  },
+  {
+    "from": "frontend/src/App.jsx",
+    "to": "/login",
+    "location": "frontend/src/App.jsx:506"
+  },
+  {
+    "from": "frontend/src/pages/Client/Settings.jsx",
+    "to": "/login",
+    "location": "frontend/src/pages/Client/Settings.jsx:75"
+  },
+  {
+    "from": "frontend/src/pages/Client/BiometricAccess.jsx",
+    "to": "/client/membership",
+    "location": "frontend/src/pages/Client/BiometricAccess.jsx:135"
+  },
+  {
+    "from": "frontend/src/pages/AdminDashboard.jsx",
+    "to": "/login",
+    "location": "frontend/src/pages/AdminDashboard.jsx:32"
+  },
+  {
+    "from": "frontend/src/pages/Admin/ValueConfiguration.jsx",
+    "to": "/admin/dashboard",
+    "location": "frontend/src/pages/Admin/ValueConfiguration.jsx:282"
+  },
+  {
+    "from": "frontend/src/pages/Admin/Settings.jsx",
+    "to": "/admin/settings/value-configuration",
+    "location": "frontend/src/pages/Admin/Settings.jsx:121"
+  },
+  {
+    "from": "frontend/src/pages/Admin/Memberships.jsx",
+    "to": "/admin/membership-plans",
+    "location": "frontend/src/pages/Admin/Memberships.jsx:234"
+  },
+  {
+    "from": "frontend/src/pages/Admin/Finance/FinanceSummary.jsx",
+    "to": "/admin/finance/invoices/today",
+    "location": "frontend/src/pages/Admin/Finance/FinanceSummary.jsx:181"
+  },
+  {
+    "from": "frontend/src/pages/Admin/Finance/FinanceSummary.jsx",
+    "to": "/admin/finance/collections/monthly",
+    "location": "frontend/src/pages/Admin/Finance/FinanceSummary.jsx:196"
+  },
+  {
+    "from": "frontend/src/pages/Admin/Finance/FinanceSummary.jsx",
+    "to": "/admin/finance/collections/monthly",
+    "location": "frontend/src/pages/Admin/Finance/FinanceSummary.jsx:211"
+  },
+  {
+    "from": "frontend/src/pages/Admin/Finance/FinanceSummary.jsx",
+    "to": "/admin/finance/expenses",
+    "location": "frontend/src/pages/Admin/Finance/FinanceSummary.jsx:239"
+  },
+  {
+    "from": "frontend/src/pages/Admin/Finance/FinanceSummary.jsx",
+    "to": "/admin/finance/invoices",
+    "location": "frontend/src/pages/Admin/Finance/FinanceSummary.jsx:269"
+  },
+  {
+    "from": "frontend/src/pages/Admin/Finance/FinanceSummary.jsx",
+    "to": "/admin/finance/cash-approvals",
+    "location": "frontend/src/pages/Admin/Finance/FinanceSummary.jsx:315"
+  },
+  {
+    "from": "frontend/src/pages/Admin/EmployeeProfile.jsx",
+    "to": "/admin/employees",
+    "location": "frontend/src/pages/Admin/EmployeeProfile.jsx:107"
+  },
+  {
+    "from": "frontend/src/pages/Admin/DashboardHome.jsx",
+    "to": "/admin/trainers",
+    "location": "frontend/src/pages/Admin/DashboardHome.jsx:413"
+  },
+  {
+    "from": "frontend/src/pages/Admin/DashboardHome.jsx",
+    "to": "/admin/finance/expenses",
+    "location": "frontend/src/pages/Admin/DashboardHome.jsx:425"
+  },
+  {
+    "from": "frontend/src/pages/Admin/DashboardHome.jsx",
+    "to": "/admin/finance/summary",
+    "location": "frontend/src/pages/Admin/DashboardHome.jsx:435"
+  },
+  {
+    "from": "frontend/src/pages/Admin/DashboardHome.jsx",
+    "to": "/admin/membership-plans",
+    "location": "frontend/src/pages/Admin/DashboardHome.jsx:445"
+  },
+  {
+    "from": "frontend/src/pages/Admin/DashboardHome.jsx",
+    "to": "/admin/branches",
+    "location": "frontend/src/pages/Admin/DashboardHome.jsx:579"
+  },
+  {
+    "from": "frontend/src/pages/ActivateAccount.jsx",
+    "to": "/login?activated=1",
+    "location": "frontend/src/pages/ActivateAccount.jsx:95"
+  },
+  {
+    "from": "frontend/src/pages/ActivateAccount.jsx",
+    "to": "/login",
+    "location": "frontend/src/pages/ActivateAccount.jsx:109"
+  },
+  {
+    "from": "frontend/src/pages/ActivateAccount.jsx",
+    "to": "/login",
+    "location": "frontend/src/pages/ActivateAccount.jsx:116"
+  },
+  {
+    "from": "frontend/src/pages/ActivateAccount.jsx",
+    "to": "/login",
+    "location": "frontend/src/pages/ActivateAccount.jsx:121"
+  },
+  {
+    "from": "frontend/src/pages/Account.jsx",
+    "to": "/login",
+    "location": "frontend/src/pages/Account.jsx:33"
+  },
+  {
+    "from": "frontend/src/pages/Account.jsx",
+    "to": "/",
+    "location": "frontend/src/pages/Account.jsx:43"
+  },
+  {
+    "from": "frontend/src/pages/Account.jsx",
+    "to": "/",
+    "location": "frontend/src/pages/Account.jsx:55"
+  }
+]

@@ -1,0 +1,6 @@
+{
+  "finABranchNames": [
+    "Branch A1"
+  ],
+  "noCrossTenantBranchLeak": true
+}

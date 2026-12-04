@@ -3,7 +3,7 @@ const router = express.Router();
 const supportTicketService = require('../services/supportTicketService');
 const { protect, authorize } = require('../middleware/authMiddleware');
 
-router.use(protect, authorize('ADMIN'));
+router.use(protect, authorize('GYM_OWNER', 'GYM_ADMIN', 'ADMIN'));
 
 router.get('/tickets', async (req, res, next) => {
   try {

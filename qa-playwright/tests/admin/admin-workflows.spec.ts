@@ -1,6 +1,25 @@
 import { test, expect, API_URL } from '../../fixtures/auth.fixture';
 
 test.describe('Admin Business Workflows (CRUD & Persistence)', () => {
+  test('Website content configuration loads, saves, and persists through the tenant admin UI', async ({ adminPage, adminToken, request }) => {
+    const headline = `Fixture CMS ${Date.now()}`;
+    await adminPage.goto('/admin/website/content', { waitUntil: 'domcontentloaded' });
+    await expect(adminPage.getByRole('heading', { name: /WEBSITE CONTENT MANAGER/i })).toBeVisible();
+    const headlineInput = adminPage.locator('form input[type="text"]').nth(1);
+    await expect(headlineInput).toBeVisible();
+    await headlineInput.fill(headline);
+    await adminPage.getByRole('button', { name: /Publish Hero/i }).click();
+    await expect(adminPage.getByText(/Hero section saved and published/i)).toBeVisible();
+
+    const persisted = await request.get(`${API_URL}/admin/website/content`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    expect(persisted.ok()).toBeTruthy();
+    const { content } = await persisted.json();
+    expect(content.hero.headline).toBe(headline);
+    expect(content.tenantId).toBeTruthy();
+  });
+
   test('Create walk-in client, verify in table, search, and persist across reload', async ({ adminPage }) => {
     const uniqueSuffix = Date.now().toString().slice(-6);
     const clientName = `QA WalkIn ${uniqueSuffix}`;

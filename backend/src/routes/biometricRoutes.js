@@ -20,7 +20,7 @@ router.use(
 // Platform-level fleet health (no biometric templates or credentials exposed)
 router.get('/platform/fleet', protect, requirePlatformPermission('VIEW_DEVICE_FLEET'), bridgeController.getPlatformFleet);
 
-router.use(protect, authorize('ADMIN'), requireFeature('BIOMETRIC_INTEGRATION'));
+router.use(protect, authorize('GYM_OWNER', 'GYM_ADMIN', 'ADMIN'), requireFeature('BIOMETRIC_INTEGRATION'));
 
 // Supported device catalog & setup guides
 router.get('/supported-models', biometricController.getSupportedModels);

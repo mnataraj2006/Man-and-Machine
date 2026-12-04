@@ -1,0 +1,13 @@
+{
+  "api": {
+    "basicClientBiometricBlocked": true,
+    "basicClientBiometricStatus": 403,
+    "basicOwnerClientsAllowed": true,
+    "passed": true
+  },
+  "browser": {
+    "showsGate": true,
+    "hidesAdminBillingButton": true,
+    "passed": true
+  }
+}

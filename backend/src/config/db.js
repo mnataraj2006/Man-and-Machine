@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 const path = require('path');
 
 // Ensure environment variables from backend/.env are loaded regardless of current working directory
-require('dotenv').config({ path: path.join(__dirname, '../../.env') });
+if (process.env.NODE_ENV !== 'test') require('dotenv').config({ path: path.join(__dirname, '../../.env') });
 
 /**
  * Connect to MongoDB safely.
@@ -10,6 +10,20 @@ require('dotenv').config({ path: path.join(__dirname, '../../.env') });
  */
 const connectDB = async () => {
   let uri = process.env.MONGODB_URI;
+
+  if (process.env.NODE_ENV === 'test' || process.env.APP_ENV === 'test') {
+    if (!process.env.GYMOS_TEST_FIXTURE_ID || !process.env.GYMOS_TEST_FIXTURE_TOKEN || !uri) {
+      throw new Error('Refusing test database connection without a verified GymOS disposable fixture.');
+    }
+    const parsed = new URL(uri);
+    const dbName = process.env.MONGODB_DB_NAME || decodeURIComponent(parsed.pathname.replace(/^\//, ''));
+    if (!/^gymos_test_[a-z0-9_]+_\d+-[a-f0-9]{16}$/i.test(dbName) || !['127.0.0.1', 'localhost'].includes(parsed.hostname)) {
+      throw new Error('Refusing test database target that is not a local GymOS disposable fixture.');
+    }
+    if (process.env.MONGODB_URI !== uri || process.env.MONGO_URI !== uri) {
+      throw new Error('Test database URI aliases do not match the verified fixture.');
+    }
+  }
 
   const isPlaceholder = !uri || uri.includes('PASTE_THE_MONGODB_ATLAS_CONNECTION_STRING_HERE');
 
@@ -30,7 +44,7 @@ const connectDB = async () => {
     // Use MONGODB_DB_NAME when set (e.g., for isolated staging) while keeping 'man_and_machine' as the backward-compatible default
     const isProd = process.env.NODE_ENV === 'production';
     const conn = await mongoose.connect(uri, {
-      dbName: process.env.MONGODB_DB_NAME || 'man_and_machine',
+      dbName: process.env.MONGODB_DB_NAME || (process.env.NODE_ENV === 'test' ? undefined : 'man_and_machine'),
       autoIndex: !isProd,
       autoCreate: !isProd,
       ...(allowInvalidCertsInDev ? { tlsAllowInvalidCertificates: true } : {}),

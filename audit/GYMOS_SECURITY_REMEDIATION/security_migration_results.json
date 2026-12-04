@@ -1,0 +1,24 @@
+{
+  "dryRun": {
+    "totalScanned": 1,
+    "alreadyEncrypted": 0,
+    "migratedPlaintext": 1,
+    "rotated": 0,
+    "errors": 0
+  },
+  "apply": {
+    "totalScanned": 1,
+    "alreadyEncrypted": 0,
+    "migratedPlaintext": 1,
+    "rotated": 0,
+    "errors": 0
+  },
+  "keyRotation": {
+    "totalScanned": 1,
+    "alreadyEncrypted": 0,
+    "migratedPlaintext": 0,
+    "rotated": 1,
+    "errors": 0
+  },
+  "rotatedLoginStatus": 200
+}

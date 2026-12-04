@@ -1,23 +1,22 @@
 const assert = require('assert');
 const mongoose = require('mongoose');
-const { MongoMemoryReplSet } = require('mongodb-memory-server');
-
-const Tenant = require('./src/models/Tenant');
-const Branch = require('./src/models/Branch');
-const Payment = require('./src/models/Payment');
-const Invoice = require('./src/models/Invoice');
-const IdempotencyRecord = require('./src/models/IdempotencyRecord');
-const OutboxEvent = require('./src/models/OutboxEvent');
-const RefundRecord = require('./src/models/RefundRecord');
-const { runWithSystemTenantContext } = require('./src/utils/tenantContext');
-const { runStrictTransaction } = require('./src/utils/membershipSync');
-const { executeIdempotentOperation } = require('./src/utils/idempotency');
-const { enqueueOutboxEvent, processOutboxBatch } = require('./src/services/outboxService');
-const { reconcileTenantFinance } = require('./src/scripts/financialReconciliation');
+const { createTestEnvironment, assertFixture } = require('./src/testing/testEnvironment');
 
 (async () => {
-  const replset = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
-  await mongoose.connect(replset.getUri());
+  const fixture = await createTestEnvironment({ name: 'phase3_1_financial_completion' });
+  await assertFixture(fixture);
+  const Tenant = require('./src/models/Tenant');
+  const Branch = require('./src/models/Branch');
+  const Payment = require('./src/models/Payment');
+  const Invoice = require('./src/models/Invoice');
+  const IdempotencyRecord = require('./src/models/IdempotencyRecord');
+  const OutboxEvent = require('./src/models/OutboxEvent');
+  const RefundRecord = require('./src/models/RefundRecord');
+  const { runWithSystemTenantContext } = require('./src/utils/tenantContext');
+  const { runStrictTransaction } = require('./src/utils/membershipSync');
+  const { executeIdempotentOperation } = require('./src/utils/idempotency');
+  const { enqueueOutboxEvent, processOutboxBatch } = require('./src/services/outboxService');
+  const { reconcileTenantFinance } = require('./src/scripts/financialReconciliation');
   await Promise.all([
     IdempotencyRecord.init(),
     OutboxEvent.init(),
@@ -236,7 +235,6 @@ const { reconcileTenantFinance } = require('./src/scripts/financialReconciliatio
 
     console.log(`\nALL ${passed} PHASE 3.1 COMPLETION TESTS PASSED!`);
   } finally {
-    await mongoose.disconnect();
-    await replset.stop();
+    await fixture.cleanup();
   }
 })();

@@ -854,7 +854,7 @@ async function createTenant(payload = {}, actor, req = null) {
     .toUpperCase()
     .slice(0, 6) || 'MAIN';
   let branchCode = branchCodeBase;
-  if (await Branch.findOne({ code: branchCode }).lean()) {
+  if (await Branch.findOne({ tenantId: tenant._id, code: branchCode }).lean()) {
     branchCode = `${branchCode.slice(0, 4)}${crypto.randomBytes(1).toString('hex').toUpperCase()}`;
   }
 

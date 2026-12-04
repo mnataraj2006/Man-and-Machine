@@ -1,0 +1,17 @@
+# End To End Workflow Audit
+
+| Journey | Expected steps | Evidence | Remaining verification |
+|---|---|---|---|
+| A Gym registration | Landing → signup → owner registration → plan quote → sandbox payment → tenant, owner, branch, subscription → onboarding → dashboard | Both signup buttons work. Current-plan variant reached sandbox provisioning and duplicate callback handling. Onboarding suite passed rollback and completion. | Authenticated browser handoff and interrupted checkout. |
+| B Staff-managed member | Admin → operational client → membership → payment → enrollment → attendance | Dynamic suite covers Basic operational clients without login. Finance and device suites cover separate downstream stages. | One member across payment, device enrollment and attendance. |
+| C Client self-registration | Signup → join → eligible gym → branch → registration → approval → portal | Join button, eligibility, branch validation and approval cases covered across separate checks. | Contact verification and final dashboard in one browser session. |
+| D Existing client activation | Existing record → verify contacts → link account → login → dashboard | Dynamic suite exercises eligible client linking and login. | Password recovery, duplicate identities and browser completion. |
+| E Renewal | Renew → settle payment → update eligibility → sync device → access | Phase 5 verifies simulated eligibility restoration. Finance suite covers scoped payment idempotency. | Physical entry and end-to-end settlement to device. |
+| F Expiry | Expire membership → revoke → acknowledge → reconcile | Phase 5 covers suspension and simulated command behavior. | Time-driven expiry through physical denial. |
+| G Upgrade | Assign upgraded plan → refresh rights → activate client → portal | Dynamic suite covers Basic-to-Premium transition and activation. | Separate replicas and active browser refresh. |
+| H Downgrade | Remove features → restrict login and session → retain record | Dynamic suite covers downgrade denial; client router requires both CLIENT_LOGIN and CLIENT_PORTAL. | Every transport, cache replica and historical member record. |
+| I Plan configuration | Edit plan → publish → pricing page → registration → enforcement | Dynamic suite covers duplicate, edit, version, quote and dependencies. | Published prices reflected across a live browser and multiple instances. |
+| J Device attendance | Scan → bridge → API → mapping → event → notification → client history | Local bridge and backend simulations cover persistence, deduplication and check-in/out. | Actual scan, notification delivery and client-visible record for same event. |
+| K Staff and trainer | Create staff → role → branch → login → dashboard → permitted work | RBAC suite covers custom roles and branch scope. Employee dashboard has a role-specific branch. | Complete staff lifecycle in browser and trainer assignment revocation. |
+| L Payment recovery | Initiate → fail or timeout → retry → settle once | Sandbox registration variant rejected invalid signature and processed replay once. Finance tests pass. | Original billing lifecycle test fails before later assertions. Production provider settlement excluded. |
+| M Tenant suspension | Suspend → restrict access → preserve records → reactivate | authMiddleware reads current tenant status. Platform suite covers administrative controls. | All background jobs, existing sessions, reactivation and physical access as one journey. |

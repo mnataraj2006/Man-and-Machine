@@ -6,7 +6,7 @@ const DEFAULT_CONTENT = {
   hero: {
     eyebrow: 'FITNESS COMMUNITY',
     headline: 'TRAIN HARD. STAY STRONG.',
-    subheadline: 'Built for people who show up. Kovilpatti’s dedicated strength & conditioning training ground.',
+    subheadline: 'Built for people who show up. A dedicated strength and conditioning training ground.',
     primaryCtaText: 'JOIN MAN & MACHINE',
     secondaryCtaText: 'EXPLORE FACILITIES',
     backgroundImageUrl: '/images/hero/Man & Machine_ Train Hard, Stay Strong.png',
@@ -60,11 +60,11 @@ const DEFAULT_CONTENT = {
     backgroundStorageKey: '',
   },
   footer: {
-    tagline: 'Built for strength, conditioning, and long-term discipline in Kovilpatti.',
-    phone: '+91 98765 43210',
-    email: 'contact@manandmachine.in',
-    address: 'Kovilpatti, Tamil Nadu',
-    copyrightText: '© Man & Machine Fitness Centre. All rights reserved.',
+    tagline: 'Built for strength, conditioning, and long-term discipline.',
+    phone: '',
+    email: '',
+    address: '',
+    copyrightText: '© GymOS. All rights reserved.',
   },
   testimonials: [
     {
@@ -86,10 +86,15 @@ const DEFAULT_CONTENT = {
 
 const websiteContentSchema = new mongoose.Schema(
   {
+    tenantId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Tenant',
+      required: false,
+      index: true,
+    },
     key: {
       type: String,
       default: 'main',
-      unique: true,
       index: true,
     },
     hero: {
@@ -176,10 +181,23 @@ const websiteContentSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-websiteContentSchema.statics.getOrCreateMain = async function () {
-  let doc = await this.findOne({ key: 'main' });
+websiteContentSchema.index({ tenantId: 1, key: 1 }, { unique: true, partialFilterExpression: { tenantId: { $type: 'objectId' } } });
+
+websiteContentSchema.statics.getOrCreateMain = async function (tenantId) {
+  if (!tenantId || !mongoose.Types.ObjectId.isValid(tenantId)) {
+    const err = new Error('Valid tenant context is required for gym website content.');
+    err.statusCode = 403;
+    throw err;
+  }
+  let doc = await this.findOne({ tenantId, key: 'main' });
   if (!doc) {
-    doc = await this.create(DEFAULT_CONTENT);
+    try {
+      doc = await this.create({ ...DEFAULT_CONTENT, tenantId });
+    } catch (error) {
+      if (error.code !== 11000) throw error;
+      doc = await this.findOne({ tenantId, key: 'main' });
+      if (!doc) throw error;
+    }
   }
   return doc;
 };

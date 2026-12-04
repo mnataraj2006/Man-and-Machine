@@ -655,9 +655,13 @@ const createBranch = async (req, res, next) => {
 
     const tenantId = getTenantId(req);
     const tenantFilter = getTenantFilter(req);
-    const existing = await Branch.findOne({ ...tenantFilter, city: { $regex: new RegExp(`^${city}$`, 'i') } });
+    const normalizedCode = String(code || city.slice(0, 3)).trim().toUpperCase();
+    const existing = await Branch.findOne({ ...tenantFilter, $or: [
+      { branchCode: normalizedCode },
+      { code: normalizedCode },
+    ] });
     if (existing) {
-      return res.status(400).json({ success: false, message: `Branch in ${city} already exists` });
+      return res.status(400).json({ success: false, code: 'DUPLICATE_BRANCH', message: 'A branch with this code already exists in your organization.' });
     }
 
     const { assertWithinPlanLimit, assertFeatureEntitled, releaseReservedSlot } = require('../services/saasUsageEntitlementService');
@@ -674,10 +678,11 @@ const createBranch = async (req, res, next) => {
     let branch;
     try {
       branch = await Branch.create({
-        tenantId: tenantId || null,
+        tenantId,
         name: name.trim(),
         city: city.trim(),
-        code: code ? code.trim().toUpperCase() : city.slice(0, 3).toUpperCase(),
+        code: normalizedCode,
+        branchCode: normalizedCode,
         address: address ? address.trim() : '',
         phone: phone ? phone.trim() : '',
         email: email ? email.trim() : '',
@@ -1969,8 +1974,8 @@ const getTrainers = async (req, res, next) => {
           activationSentAt: t.activationSentAt,
           activationUsedAt: t.activationUsedAt,
           branch: t.branchId,
-          specialization: prof?.specialization || 'Strength & Conditioning',
-          experienceYears: prof?.experienceYears ?? 3,
+          specialization: prof?.specialization || '',
+          experienceYears: prof?.experienceYears ?? null,
           qualification: prof?.qualification || '',
           ...serializeTrainerPhoto(prof),
           employmentStatus: prof?.employmentStatus || 'FULL_TIME',
@@ -2057,8 +2062,8 @@ const getTrainerDetails = async (req, res, next) => {
         activationUsedAt: trainer.activationUsedAt,
         createdAt: trainer.createdAt,
         branch: trainer.branchId,
-        specialization: profile?.specialization || 'Strength Training',
-        experienceYears: profile?.experienceYears ?? 3,
+        specialization: profile?.specialization || '',
+        experienceYears: profile?.experienceYears ?? null,
         qualification: profile?.qualification || '',
         ...serializeTrainerPhoto(profile),
         employmentStatus: profile?.employmentStatus || 'FULL_TIME',
@@ -2216,8 +2221,8 @@ const createTrainer = async (req, res, next) => {
           tenantId: getTenantId(req) || branch.tenantId || null,
           userId: user._id,
           branchId: branch._id,
-          specialization: specialization?.trim() || 'Strength & Conditioning',
-          experienceYears: Number(experienceYears) >= 0 ? Number(experienceYears) : 3,
+          specialization: specialization?.trim() || '',
+          experienceYears: experienceYears !== undefined && experienceYears !== '' && Number.isFinite(Number(experienceYears)) && Number(experienceYears) >= 0 ? Number(experienceYears) : null,
           qualification: qualification?.trim() || '',
           profileImage: savedPhoto ? savedPhoto.url : '',
           profilePhoto: savedPhoto || emptyProfilePhoto(),

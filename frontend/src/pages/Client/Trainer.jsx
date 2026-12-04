@@ -245,8 +245,8 @@ export default function Trainer({ onNavigate, selectedTrainerId }) {
 
         <p className="text-xs sm:text-sm text-[#9CA0A8] max-w-2xl leading-relaxed">
           {assigned && trainer
-            ? 'Certified 1-on-1 coaching guidance, prescribed workout progressions, and upcoming training floor sessions.'
-            : "You're currently training independently. If you want professional guidance, choose a certified trainer based on their availability, specialization, and schedule."}
+            ? 'Coaching guidance, workout progressions, and upcoming training floor sessions.'
+          : "You're currently training independently. If you want coaching, compare available trainers and choose one based on their profile and schedule."}
         </p>
       </div>
 
@@ -275,9 +275,9 @@ export default function Trainer({ onNavigate, selectedTrainerId }) {
                       ACTIVE COACH
                     </span>
                   </div>
-                  <span className="text-xs text-[#F24B3D] font-semibold">{trainer.specialization}</span>
+                  {trainer.specialization && <span className="text-xs text-[#F24B3D] font-semibold">{trainer.specialization}</span>}
                   <span className="text-[11px] text-[#9CA0A8]">
-                    {trainer.experienceYears} Years Certified Experience • {trainer.branch?.city || 'HQ'} Branch
+                    {trainer.experienceYears == null ? 'Experience not provided' : `${trainer.experienceYears} Years Experience`} • {trainer.branch?.city || 'Branch'}
                   </span>
                 </div>
               </div>
@@ -317,24 +317,17 @@ export default function Trainer({ onNavigate, selectedTrainerId }) {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="p-3.5 rounded-xl bg-[#1E1E24] border border-[#2A2A32] flex flex-col gap-1">
                 <span className="text-[11px] font-mono text-[#9CA0A8] uppercase">FACILITY BRANCH</span>
-                <span className="text-xs font-bold text-[#F5F5F7]">{trainer.branch?.name || 'Main Facility'}</span>
-                <span className="text-[11px] text-[#9CA0A8]">{trainer.branch?.city || 'Assigned Branch'}</span>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-[#1E1E24] border border-[#2A2A32] flex flex-col gap-1">
-                <span className="text-[11px] font-mono text-[#9CA0A8] uppercase">COACHING METHODOLOGY</span>
-                <span className="text-xs font-bold text-[#F24B3D]">Biomechanical Progressive Overload</span>
-                <span className="text-[11px] text-[#9CA0A8]">Form Calibration &amp; Hypertrophy</span>
+                <span className="text-xs font-bold text-[#F5F5F7]">{trainer.branch?.name || 'Branch not provided'}</span>
+                <span className="text-[11px] text-[#9CA0A8]">{trainer.branch?.city || 'City not provided'}</span>
               </div>
 
               <div className="p-3.5 rounded-xl bg-[#1E1E24] border border-[#2A2A32] flex flex-col gap-1">
                 <span className="text-[11px] font-mono text-[#9CA0A8] uppercase">RATING &amp; REPUTATION</span>
                 <div className="flex items-center gap-1.5 text-xs font-bold text-[#F5F5F7]">
-                  <Star className="w-3.5 h-3.5 fill-[#F24B3D] text-[#F24B3D]" />
-                  <span>4.9 / 5.0</span>
-                  <span className="text-[11px] font-normal text-[#9CA0A8]">(18 verified reviews)</span>
+                  {trainer.rating != null && <><Star className="w-3.5 h-3.5 fill-[#F24B3D] text-[#F24B3D]" /><span>{trainer.rating} / 5.0</span></>}
+                  {trainer.ratingCount > 0 && <span className="text-[11px] font-normal text-[#9CA0A8]">({trainer.ratingCount} reviews)</span>}
+                  {trainer.rating == null && <span>No rating recorded</span>}
                 </div>
-                <span className="text-[11px] text-emerald-400">Top Rated Master Coach</span>
               </div>
             </div>
 
@@ -488,7 +481,7 @@ export default function Trainer({ onNavigate, selectedTrainerId }) {
                 className="text-2xl sm:text-3xl font-bold uppercase text-[#F5F5F7]"
                 style={{ fontFamily: "'Barlow', sans-serif" }}
               >
-                ELEVATE YOUR GAINS WITH A CERTIFIED COACH.
+                ELEVATE YOUR GAINS WITH A COACH.
               </h2>
               <p className="text-xs sm:text-sm text-[#9CA0A8] leading-relaxed">
                 As a self-trained client, you have unrestricted gym floor access. When you're ready to accelerate muscle hypertrophy, perfect your form, or prepare for powerlifting, book an expert coach below.
@@ -563,22 +556,19 @@ export default function Trainer({ onNavigate, selectedTrainerId }) {
                               >
                                 {t.name}
                               </h4>
-                              <span className="px-2 py-0.5 rounded text-[11px] font-bold uppercase bg-[#D62E1F]/10 text-[#F24B3D] border border-[#F24B3D]/30 shrink-0">
-                                CERTIFIED
-                              </span>
                             </div>
-                            <span className="text-xs text-[#F24B3D] truncate font-medium">{t.specialization}</span>
+                            {t.specialization && <span className="text-xs text-[#F24B3D] truncate font-medium">{t.specialization}</span>}
                             <span className="text-[11px] text-[#9CA0A8]">
-                              {t.experienceYears} Years Exp • {t.branch?.city || 'Main'} Branch
+                              {t.experienceYears == null ? 'Experience not provided' : `${t.experienceYears} Years Exp`} • {t.branch?.city || 'Branch'}
                             </span>
                           </div>
                         </div>
 
                         {/* Rating Badge */}
-                        <div className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-xs font-bold text-[#F5F5F7] shrink-0">
+                        {t.rating != null && <div className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-xs font-bold text-[#F5F5F7] shrink-0">
                           <Star className="w-3.5 h-3.5 fill-[#F24B3D] text-[#F24B3D]" />
-                          <span>{t.rating || 4.9}</span>
-                        </div>
+                          <span>{t.rating == null ? 'No rating' : t.rating}</span>
+                        </div>}
                       </div>
 
                       {/* Bio */}

@@ -10,9 +10,17 @@ import {
   XCircle,
 } from 'lucide-react';
 import saasBillingService from '../../services/saasBillingService';
+import authService from '../../services/auth.js';
 import { DEFAULT_SAAS_BRAND } from '../../config/branding.js';
 
 export default function SubscriptionBilling() {
+  const currentUser = authService.getUser();
+  const canManageSubscription =
+    ['GYM_OWNER', 'ADMIN'].includes(currentUser?.role) ||
+    (Array.isArray(currentUser?.effectivePermissions) &&
+      currentUser.effectivePermissions.includes('subscription.manage')) ||
+    (Array.isArray(currentUser?.customRole?.permissions) &&
+      currentUser.customRole.permissions.includes('subscription.manage'));
   const [loading, setLoading] = useState(true);
   const [overview, setOverview] = useState(null);
   const [interval, setInterval] = useState('MONTHLY');
@@ -162,6 +170,26 @@ export default function SubscriptionBilling() {
         </div>
       )}
 
+      {!loading && !overview && (
+        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h3 className="text-sm font-bold text-rose-200">Unable to load subscription billing details</h3>
+            <p className="text-xs text-rose-200/80 mt-1">
+              {canManageSubscription
+                ? 'Please retry loading your SaaS subscription overview.'
+                : 'Only gym owners or administrators can manage SaaS subscription billing.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={loadData}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-400/40 bg-rose-500/20 px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+          >
+            <RefreshCw className="h-3.5 w-3.5" /> Retry
+          </button>
+        </div>
+      )}
+
       {/* Current Subscription Summary */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="lg:col-span-2 rounded-2xl border border-[#282828] bg-[#141414] p-5 space-y-4">
@@ -175,7 +203,7 @@ export default function SubscriptionBilling() {
                 </span>
               </h3>
             </div>
-            {overview?.trialDaysRemaining !== null && (
+            {typeof overview?.trialDaysRemaining === 'number' && (
               <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-300 font-semibold">
                 {overview.trialDaysRemaining} trial day(s) remaining
               </div>
@@ -205,7 +233,7 @@ export default function SubscriptionBilling() {
             </div>
           </div>
 
-          {sub && !['CANCELLED', 'EXPIRED'].includes(sub.status) && (
+          {canManageSubscription && sub && !['CANCELLED', 'EXPIRED'].includes(sub.status) && (
             <div className="flex flex-wrap gap-2 pt-2">
               {plan?._id && (
                 <button

@@ -3,12 +3,11 @@ const http = require('http');
 const cors = require('cors');
 const compression = require('compression');
 const path = require('path');
-require('dotenv').config({ path: path.join(__dirname, '../.env') });
+if (process.env.NODE_ENV !== 'test') require('dotenv').config({ path: path.join(__dirname, '../.env') });
 
 const connectDB = require('./config/db');
 const { validateEnvironment, getReleaseMetadata } = require('./config/envValidator');
 const { monitoringMiddleware } = require('./services/monitoringService');
-const seedBranches = require('./config/seedBranches');
 const seedAdmin = require('./scripts/seedAdmin');
 const bootstrapPlatformOwner = require('./scripts/bootstrapPlatformOwner');
 const { initSocketServer } = require('./services/socketService');
@@ -36,6 +35,14 @@ const dashboardCache = require('./utils/dashboardCache');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+
+// SEC-001: Explicit trusted proxy configuration for req.ip resolution
+const rawTrustProxy = process.env.TRUST_PROXY;
+if (rawTrustProxy !== undefined && rawTrustProxy !== '') {
+  app.set('trust proxy', rawTrustProxy === 'true' ? 1 : rawTrustProxy === 'false' ? false : Number(rawTrustProxy) || rawTrustProxy);
+} else {
+  app.set('trust proxy', process.env.NODE_ENV === 'production' ? 1 : false);
+}
 
 // Allowed Origins for CORS
 const clientUrls = (process.env.CLIENT_URL || '')
@@ -186,17 +193,30 @@ app.get('/api/health/ready', (req, res) => {
 // Available Membership Plans public / branch endpoint
 app.get('/api/membership-plans/available', async (req, res, next) => {
   try {
-    const { branchId } = req.query;
+    const { branchId, tenantId: requestedTenantId } = req.query;
     const MembershipPlan = require('./models/MembershipPlan');
     const Branch = require('./models/Branch');
 
-    let targetBranchId = branchId;
-    if (!targetBranchId) {
-      const defaultBranch = (await Branch.findOne({ city: 'Kovilpatti' })) || (await Branch.findOne());
-      targetBranchId = defaultBranch ? defaultBranch._id : null;
+    if (!branchId || !require('mongoose').Types.ObjectId.isValid(branchId)) {
+      return res.status(400).json({ success: false, code: 'BRANCH_SELECTION_REQUIRED', message: 'Select a gym branch to view membership plans.' });
+    }
+    const branch = await Branch.findOne({ _id: branchId, isActive: true }).select('_id tenantId name city code').lean();
+    if (!branch || !branch.tenantId) {
+      return res.status(404).json({ success: false, code: 'BRANCH_NOT_AVAILABLE', message: 'Selected branch is unavailable.' });
+    }
+    const Tenant = require('./models/Tenant');
+    const tenant = await Tenant.findOne({ _id: branch.tenantId, status: 'ACTIVE', 'memberRegistrationSettings.isPubliclyListed': { $ne: false } }).select('_id').lean();
+    if (!tenant) return res.status(404).json({ success: false, code: 'GYM_NOT_AVAILABLE', message: 'Selected gym is unavailable.' });
+    if (requestedTenantId && String(requestedTenantId) !== String(branch.tenantId)) {
+      return res.status(404).json({ success: false, code: 'BRANCH_NOT_AVAILABLE', message: 'Selected branch is unavailable.' });
+    }
+    const entitlementService = require('./services/saasUsageEntitlementService');
+    const entitlements = await entitlementService.getTenantEntitlements(tenant._id);
+    if (!entitlements.isEntitled || !entitlements.features.includes('MEMBERSHIP_MANAGEMENT')) {
+      return res.status(404).json({ success: false, code: 'GYM_NOT_AVAILABLE', message: 'Selected gym is unavailable.' });
     }
 
-    const plans = await MembershipPlan.find({ isActive: true })
+    const plans = await MembershipPlan.find({ tenantId: branch.tenantId, isActive: true })
       .sort({ displayOrder: 1, durationDays: 1, createdAt: 1 })
       .populate('branchPricing.branchId', 'name city code');
 
@@ -205,8 +225,8 @@ app.get('/api/membership-plans/available', async (req, res, next) => {
       const branchConfig = (plan.branchPricing || []).find(
         (bp) =>
           bp.branchId &&
-          (bp.branchId._id?.toString() === targetBranchId?.toString() ||
-            bp.branchId.toString() === targetBranchId?.toString())
+          (bp.branchId._id?.toString() === branch._id.toString() ||
+            bp.branchId.toString() === branch._id.toString())
       );
 
       if (branchConfig && branchConfig.isAvailable) {
@@ -230,12 +250,10 @@ app.get('/api/membership-plans/available', async (req, res, next) => {
       }
     }
 
-    const branch = targetBranchId ? await Branch.findById(targetBranchId).select('name city code') : null;
-
     res.status(200).json({
       success: true,
       count: availablePlans.length,
-      branch,
+      branch: { _id: branch._id, name: branch.name, city: branch.city, code: branch.code },
       plans: availablePlans,
     });
   } catch (err) {
@@ -247,32 +265,42 @@ app.get('/api/membership-plans/available', async (req, res, next) => {
 app.get('/api/public/trainers', async (req, res, next) => {
   try {
     const User = require('./models/User');
+    const Branch = require('./models/Branch');
     const TrainerProfile = require('./models/TrainerProfile');
+    const Tenant = require('./models/Tenant');
+    const candidateTenants = await Tenant.find({ status: 'ACTIVE', 'memberRegistrationSettings.isPubliclyListed': { $ne: false } }).distinct('_id');
+    const entitlementService = require('./services/saasUsageEntitlementService');
+    const entitledTenants = await Promise.all(candidateTenants.map(async (tenantId) => {
+      const entitlements = await entitlementService.getTenantEntitlements(tenantId);
+      return entitlements.isEntitled && entitlements.features.includes('TRAINER_MANAGEMENT') ? tenantId : null;
+    }));
+    const eligibleTenants = entitledTenants.filter(Boolean);
+    if (!eligibleTenants.length) return res.status(200).json({ success: true, count: 0, trainers: [] });
+    const eligibleBranches = await Branch.find({ tenantId: { $in: eligibleTenants }, isActive: true }).distinct('_id');
 
-    const trainerUsers = await User.find({ role: 'TRAINER', status: 'ACTIVE' })
+    const trainerUsers = await User.find({ role: 'TRAINER', status: 'ACTIVE', tenantId: { $in: eligibleTenants }, branchId: { $in: eligibleBranches } })
       .select('name branchId')
       .populate('branchId', 'name city')
       .sort({ createdAt: 1 });
 
     const trainerIds = trainerUsers.map((u) => u._id);
-    const profiles = await TrainerProfile.find({ userId: { $in: trainerIds } });
+    const profiles = await TrainerProfile.find({ userId: { $in: trainerIds }, isPubliclyVisible: true }).select('userId specialization experienceYears bio rating ratingCount acceptingClients profilePhoto profileImage');
     const profileMap = new Map();
     profiles.forEach((p) => profileMap.set(p.userId.toString(), p));
 
-    const trainers = trainerUsers.map((u) => {
+    const trainers = trainerUsers.filter((u) => profileMap.has(u._id.toString())).map((u) => {
       const prof = profileMap.get(u._id.toString());
       const photoUrl = prof?.profilePhoto?.url || prof?.profileImage || '';
       return {
         _id: u._id,
         name: u.name,
         branch: u.branchId,
-        specialization: prof?.specialization || 'STRENGTH & CONDITIONING',
-        experienceYears: prof?.experienceYears || 5,
-        bio:
-          prof?.bio ||
-          'Purposeful coaching built around your movement, consistency and long-term progress.',
-        rating: prof?.rating || 4.9,
-        acceptingClients: prof?.acceptingClients !== false,
+        specialization: prof?.specialization || null,
+        experienceYears: prof?.experienceYears ?? null,
+        bio: prof?.bio || null,
+        rating: prof?.rating ?? null,
+        ratingCount: prof?.ratingCount ?? 0,
+        acceptingClients: Boolean(prof?.acceptingClients),
         image: photoUrl,
         profileImage: photoUrl,
         profilePhoto: {
@@ -424,7 +452,7 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Start server only after validating environment, connecting to MongoDB, and seeding branches
+// Start server only after validating environment and initializing platform accounts.
 const startServer = async () => {
   try {
     const envCheck = validateEnvironment(process.env);
@@ -439,7 +467,6 @@ const startServer = async () => {
     }
 
     await connectDB();
-    await seedBranches();
     await seedAdmin();
     await bootstrapPlatformOwner();
     const httpServer = http.createServer(app);

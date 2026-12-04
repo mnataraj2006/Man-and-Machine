@@ -784,8 +784,8 @@ export default function Membership({ onNavigate }) {
                             </div>
                             <div className="flex flex-col min-w-0">
                               <span className="text-sm font-bold text-white uppercase truncate">{t.name}</span>
-                              <span className="text-xs text-[#F24B3D] truncate">{t.specialization}</span>
-                              <span className="text-[11px] text-[#9CA0A8]">{t.experienceYears || 5} Yrs Exp • {t.branch?.city || 'Home'}</span>
+                              {t.specialization && <span className="text-xs text-[#F24B3D] truncate">{t.specialization}</span>}
+                              <span className="text-[11px] text-[#9CA0A8]">{t.experienceYears == null ? 'Experience not provided' : `${t.experienceYears} Yrs Exp`} • {t.branch?.city || 'Branch'}</span>
                             </div>
                           </div>
 

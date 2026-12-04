@@ -1,0 +1,26 @@
+{
+  "indexed_source_files": 451,
+  "inventory_files": 727,
+  "route_patterns_or_guard_literals": 117,
+  "public_routes_runtime_rendered": 7,
+  "mounted_endpoint_declarations": 413,
+  "model_files": 72,
+  "query_candidates_indexed": 1321,
+  "feature_catalog_entries": 22,
+  "workflow_count": 13,
+  "complete_end_to_end_journeys_verified": 0,
+  "backend_scripts_run": 9,
+  "backend_scripts_passed": 7,
+  "backend_scripts_failed": 2,
+  "bridge_cases_passed": 4,
+  "manual_source_coverage": "Unmeasured",
+  "endpoints_runtime_tested": "Uninstrumented",
+  "scope_limits": {
+    "browser": "Authenticated portal pages, keyboard/focus and assistive technology journeys incomplete. Seven public route renders only.",
+    "database": "Nested lookups, raw writes, legacy migrations, production index inventory and restore rehearsal lack exhaustive proof.",
+    "runtime": "Existing tests validate selected fixtures. Endpoint hit counts were not instrumented.",
+    "hardware": "No hardware-in-loop evidence for enrollment, relay, offline revocation or post-reset reconciliation.",
+    "external": "Provider settlement, notification delivery, deployed replicas and recovery time were not observed.",
+    "source": "Lexical inventory indexes source but does not establish manual review of each action, controller, model or query."
+  }
+}

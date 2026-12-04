@@ -1,7 +1,7 @@
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
-require('dotenv').config({ path: path.join(__dirname, '../../.env') });
+if (process.env.NODE_ENV !== 'test') require('dotenv').config({ path: path.join(__dirname, '../../.env') });
 const mongoose = require('mongoose');
 const connectDB = require('../config/db');
 const MigrationRecord = require('../models/MigrationRecord');
@@ -15,11 +15,63 @@ const BiometricEnrollment = require('../models/BiometricEnrollment');
 const Tenant = require('../models/Tenant');
 const saasSubscriptionService = require('../services/saasSubscriptionService');
 const entitlementService = require('../services/saasUsageEntitlementService');
+const WebsiteContent = require('../models/WebsiteContent');
 
 const MIGRATION_LOCK_KEY = 'DATABASE_MIGRATION_RUNNER';
 const MIGRATION_INSTANCE_ID = `${os.hostname()}-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
 
 const MIGRATIONS = [
+  {
+    id: '20261204_01_tenant_website_content_index',
+    description: 'Replace WebsiteContent global key uniqueness with tenant-qualified key uniqueness after reporting ownership conflicts',
+    run: async ({ dryRun }) => {
+      const col = WebsiteContent.collection;
+      const docs = await col.find({}).toArray();
+      const unresolved = docs.filter((d) => !d.tenantId).map((d) => ({ id: String(d._id), key: d.key || 'main' }));
+      const duplicateGroups = await col.aggregate([
+        { $match: { tenantId: { $type: 'objectId' } } },
+        { $group: { _id: { tenantId: '$tenantId', key: '$key' }, count: { $sum: 1 } } },
+        { $match: { count: { $gt: 1 } } },
+      ]).toArray();
+      if (duplicateGroups.length) {
+        throw new Error(`Duplicate tenant website content keys found (${duplicateGroups.length} groups). Resolve before index migration.`);
+      }
+      const indexes = await col.indexes().catch(() => []);
+      const globalUnique = indexes.find((i) => i.name === 'key_1' && i.unique);
+      if (unresolved.length) {
+        return { documentsInspected: docs.length, unresolved, duplicateGroups, droppedGlobalIndex: false, tenantIndexEnsured: false, dryRun, mutated: false, blocked: 'EXPLICIT_TENANT_MAPPING_REQUIRED' };
+      }
+      if (!dryRun) {
+        if (globalUnique) await col.dropIndex('key_1');
+        await col.createIndex({ tenantId: 1, key: 1 }, { unique: true, partialFilterExpression: { tenantId: { $type: 'objectId' } }, background: true });
+      }
+      return { documentsInspected: docs.length, unresolved, duplicateGroups, droppedGlobalIndex: Boolean(globalUnique && !dryRun), tenantIndexEnsured: !dryRun, dryRun, mutated: !dryRun };
+    },
+  },
+  {
+    id: '20261204_02_unowned_branch_review',
+    description: 'Report unowned legacy branches and dependency counts without assigning or mutating ownership',
+    run: async ({ dryRun }) => {
+      const docs = await Branch.collection.find({ $or: [{ tenantId: null }, { tenantId: { $exists: false } }] }).toArray();
+      const dependencies = [];
+      for (const b of docs) {
+        const item = { branchId: String(b._id), name: b.name, city: b.city, dependents: {} };
+        for (const [modelName, field] of [
+          ['User', 'branchId'], ['ClientProfile', 'branchId'], ['Membership', 'branchId'],
+          ['MembershipPlan', 'branchId'], ['Payment', 'branchId'], ['Invoice', 'branchId'],
+          ['Attendance', 'branchId'], ['Employee', 'branchId'], ['TrainerProfile', 'branchId'],
+          ['BiometricDevice', 'branchId'], ['BiometricUserMapping', 'branchId'], ['BiometricEnrollment', 'branchId'],
+        ]) {
+          try {
+            const Model = mongoose.models[modelName] || require(`../models/${modelName}`);
+            item.dependents[modelName] = await Model.countDocuments({ [field]: b._id });
+          } catch { item.dependents[modelName] = null; }
+        }
+        dependencies.push(item);
+      }
+      return { unownedBranches: dependencies, dryRun, mutated: false, note: 'No ownership is inferred. Use migrateLegacyBranchOwnership.js with explicit reviewed mappings.' };
+    },
+  },
   {
     id: '20261202_01_biometric_tenant_serial_index',
     description: 'Safely replace global serialNumber_1 unique index with tenant-scoped { tenantId: 1, serialNumber: 1 }',
@@ -382,6 +434,10 @@ async function runMigrations({ dryRun = false, targetId = '' } = {}) {
       const start = Date.now();
       try {
         const summary = await m.run({ dryRun });
+        if (!dryRun && summary?.blocked) {
+          results.push({ migrationId: m.id, status: 'BLOCKED', dryRun, summary });
+          continue;
+        }
         const durationMs = Date.now() - start;
         if (!dryRun) {
           await MigrationRecord.findOneAndUpdate(
@@ -432,8 +488,15 @@ async function runMigrations({ dryRun = false, targetId = '' } = {}) {
 if (require.main === module) {
   const applyMode = process.argv.includes('--apply');
   const dryRun = !applyMode || process.argv.includes('--dry-run');
-  if (!dryRun && process.env.NODE_ENV === 'production' && !process.argv.includes('--confirm-production')) {
-    console.error('Refusing production migration without explicit --apply --confirm-production flags.');
+  const mongoUri = process.env.MONGODB_URI || '';
+  const mongoHost = (() => { try { return new URL(mongoUri).hostname; } catch { return ''; } })();
+  const isLocalMongo = ['127.0.0.1', 'localhost'].includes(mongoHost);
+  if (!mongoUri || !process.env.MONGODB_DB_NAME) {
+    console.error('Refusing migration without explicit MONGODB_URI and MONGODB_DB_NAME.');
+    process.exit(1);
+  }
+  if (!dryRun && (process.env.NODE_ENV === 'production' || !isLocalMongo) && !process.argv.includes('--confirm-production')) {
+    console.error('Refusing remote/production migration without explicit --apply --confirm-production flags.');
     process.exit(1);
   }
   const idArg = process.argv.find((a) => a.startsWith('--id='));

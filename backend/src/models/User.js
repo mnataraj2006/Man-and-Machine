@@ -107,6 +107,9 @@ const userSchema = new mongoose.Schema(
       secretEncrypted: { type: String, default: '', select: false },
       recoveryCodeHashes: { type: [String], default: [], select: false },
       enrolledAt: { type: Date, default: null },
+      pendingSecretEncrypted: { type: String, default: '', select: false },
+      pendingRecoveryCodeHashes: { type: [String], default: [], select: false },
+      pendingExpiresAt: { type: Date, default: null },
     },
     status: {
       type: String,

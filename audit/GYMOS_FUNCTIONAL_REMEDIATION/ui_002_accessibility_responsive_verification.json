@@ -1,0 +1,29 @@
+{
+  "exists": true,
+  "hasLabelFor": true,
+  "ariaLabel": "Search gym by name or city",
+  "overflowByWidth": {
+    "320": {
+      "scrollWidth": 320,
+      "innerWidth": 320,
+      "hasOverflow": false
+    },
+    "390": {
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "hasOverflow": false
+    },
+    "768": {
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "hasOverflow": false
+    },
+    "1440": {
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "hasOverflow": false
+    }
+  },
+  "consoleErrors": [],
+  "passed": true
+}

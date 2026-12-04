@@ -1,0 +1,22 @@
+{
+  "frontendProductionBuild": {
+    "command": "npm --prefix frontend run build",
+    "status": "PASSED",
+    "modules": 2299,
+    "durationSeconds": 11.33
+  },
+  "isolatedInteractiveSuite": {
+    "script": "interactive_verify_all.mjs",
+    "status": "PASSED_WITH_DEFECTS_FIXED_IN_FOLLOWUP"
+  },
+  "isolatedJourneysAndFixesSuite": {
+    "script": "interactive_journeys_and_mutations.mjs",
+    "status": "PASSED",
+    "journeysPassed": 13,
+    "journeysTotal": 13
+  },
+  "fullPlaywrightSuite": {
+    "status": "NOT EXECUTED",
+    "reason": "Per risk-based testing policy; targeted Chromium verification executed instead."
+  }
+}

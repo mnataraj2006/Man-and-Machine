@@ -164,11 +164,11 @@ export function MetricStrip({ items = [], className = '' }) {
 
 export function StatItem({ label, value, hint, tone = 'neutral', onClick }) {
   const toneClasses = {
-    neutral: 'text-[#F5F5F7]',
-    accent: 'text-[#F24B3D]',
-    success: 'text-emerald-400',
-    warning: 'text-amber-400',
-    danger: 'text-red-400',
+    neutral: 'text-[var(--text-primary)]',
+    accent: 'text-[var(--accent-primary)]',
+    success: 'text-[var(--success)]',
+    warning: 'text-[var(--warning)]',
+    danger: 'text-[var(--danger)]',
   };
   const Wrapper = onClick ? 'button' : 'div';
   return (
@@ -180,7 +180,7 @@ export function StatItem({ label, value, hint, tone = 'neutral', onClick }) {
       }`}
     >
       <span className="text-xs font-medium text-[#9CA0A8]">{label}</span>
-      <span className={`mm-kpi-value ${toneClasses[tone] || toneClasses.neutral}`}>{value}</span>
+      <span className={`mm-kpi-value mm-tabular ${toneClasses[tone] || toneClasses.neutral}`}>{value}</span>
       {hint && <span className="text-xs text-[#C2C5CC] truncate">{hint}</span>}
     </Wrapper>
   );

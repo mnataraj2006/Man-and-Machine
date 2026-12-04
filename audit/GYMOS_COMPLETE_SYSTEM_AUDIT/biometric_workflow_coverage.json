@@ -1,0 +1,31 @@
+{
+  "bridge": {
+    "selected": 4,
+    "passed": 4,
+    "failed": 0,
+    "cases": [
+      "authorized ATTLOG durable forwarding",
+      "duplicate ATTLOG deduplication",
+      "restart and stuck PROCESSING recovery",
+      "localhost diagnostics"
+    ]
+  },
+  "simulated_backend": {
+    "phase_5_checks_passed": 21,
+    "phase_8_checks_passed": 3
+  },
+  "verified_cases": [
+    "device identity and heartbeat",
+    "multi-punch attendance and duplicate events",
+    "device-scoped PINs",
+    "suspension and renewal eligibility",
+    "bounded retries",
+    "bridge migration and restart"
+  ],
+  "unverified": [
+    "door relay behavior",
+    "device template enrollment on real hardware",
+    "expired member denied during device/network outage",
+    "actual device firmware behavior after reboot"
+  ]
+}

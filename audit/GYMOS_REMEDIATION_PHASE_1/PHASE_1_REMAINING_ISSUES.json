@@ -1,0 +1,9 @@
+[
+  { "id": "DB-001-PRODUCTION", "severity": "P1", "status": "PENDING_APPROVED_MAPPING_AND_INDEX_MIGRATION", "details": "Production CMS owner evidence and approval are unavailable. Keep CMS writes/public retrieval restricted during the global-to-tenant index transition; do not guess ownership." },
+  { "id": "DB-002-PRODUCTION", "severity": "P1", "status": "PENDING_APPROVED_MAPPING", "details": "Production branch ownership evidence is unavailable. Related records are preserved; map only with explicit administrator approval." },
+  { "id": "TEST-003-LEGACY-WORKFLOW", "severity": "P1", "status": "PARTIALLY_RESOLVED", "details": "Eight unsafe standalone scripts remain fail-closed; their full existing business assertions/workflows still need shared fixture rewrites." },
+  { "id": "BUSINESS-REGRESSION", "severity": "P1", "status": "PARTIALLY_VERIFIED", "details": "SaaS entitlements, admin-managed clients, public registration, quotas, financial integrity and transaction recovery passed. Trainer booking/assignment and complete membership purchase/renewal flows remain unverified." },
+  { "id": "BIOMETRIC-REGRESSION", "severity": "P1", "status": "NOT_EXECUTED", "details": "Biometric enrollment, device mapping, check-in/check-out and membership-based access eligibility simulation were not run. No live device was contacted." },
+  { "id": "PUBLIC-FRONTEND-CMS", "severity": "P2", "status": "RESOLVED_UNUSED_FRONTEND_RETIRED", "details": "Public tenant CMS retrieval is unnecessary for the unified discovery/registration flow. Unused frontend methods removed; platform landing remains common and tenant admin CMS remains isolated." },
+  { "id": "BROWSER-VERIFICATION", "severity": "P2", "status": "TARGETED_SMOKE_PASSED", "details": "Chromium sign-up/payment, member discovery/registration, admin CMS save, admin/client/trainer routes, and five public responsive sizes passed. Full Playwright suite was not run." }
+]

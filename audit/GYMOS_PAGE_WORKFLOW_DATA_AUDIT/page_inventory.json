@@ -1,0 +1,1275 @@
+[
+  {
+    "route": "/",
+    "component": "frontend/src/pages/LandingPage.jsx",
+    "title": "GymOS Landing & Live Pricing",
+    "type": "PAGE",
+    "roles": [
+      "PUBLIC"
+    ],
+    "features": [],
+    "layout": "PublicLight",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/pricing",
+    "component": "frontend/src/pages/LandingPage.jsx",
+    "title": "GymOS Pricing Alias",
+    "type": "ALIAS",
+    "roles": [
+      "PUBLIC"
+    ],
+    "features": [],
+    "layout": "PublicLight",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/terms",
+    "component": "frontend/src/pages/LegalPage.jsx",
+    "title": "Terms of Service",
+    "type": "PAGE",
+    "roles": [
+      "PUBLIC"
+    ],
+    "features": [],
+    "layout": "PublicLight",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/privacy",
+    "component": "frontend/src/pages/LegalPage.jsx",
+    "title": "Privacy Policy",
+    "type": "PAGE",
+    "roles": [
+      "PUBLIC"
+    ],
+    "features": [],
+    "layout": "PublicLight",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/signup",
+    "component": "frontend/src/pages/Signup.jsx",
+    "title": "GymOS Registration Hub",
+    "type": "PAGE",
+    "roles": [
+      "PUBLIC"
+    ],
+    "features": [],
+    "layout": "PublicLight",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/register-member",
+    "component": "frontend/src/pages/RegisterMember.jsx",
+    "title": "Join Your Gym (Member Registration)",
+    "type": "PAGE",
+    "roles": [
+      "PUBLIC"
+    ],
+    "features": [
+      "CLIENT_SELF_REGISTRATION"
+    ],
+    "layout": "PublicLight",
+    "status": "PARTIALLY VERIFIED"
+  },
+  {
+    "route": "/register-member/:tenantSlug",
+    "component": "frontend/src/pages/RegisterMember.jsx",
+    "title": "Join Specific Gym",
+    "type": "DYNAMIC",
+    "roles": [
+      "PUBLIC"
+    ],
+    "features": [
+      "CLIENT_SELF_REGISTRATION"
+    ],
+    "layout": "PublicLight",
+    "status": "VERIFIED — SOURCE"
+  },
+  {
+    "route": "/register-gym",
+    "component": "frontend/src/pages/RegisterGym.jsx",
+    "title": "Register Your Gym",
+    "type": "PAGE",
+    "roles": [
+      "PUBLIC"
+    ],
+    "features": [],
+    "layout": "PublicLight",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/register",
+    "component": "frontend/src/pages/RegisterGym.jsx",
+    "title": "Register Gym Alias",
+    "type": "ALIAS",
+    "roles": [
+      "PUBLIC"
+    ],
+    "features": [],
+    "layout": "PublicLight",
+    "status": "VERIFIED — SOURCE"
+  },
+  {
+    "route": "/login",
+    "component": "frontend/src/pages/Login.jsx",
+    "title": "Unified GymOS Sign In",
+    "type": "PAGE",
+    "roles": [
+      "PUBLIC"
+    ],
+    "features": [],
+    "layout": "PublicLight",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/login/:tenantSlug",
+    "component": "frontend/src/pages/Login.jsx",
+    "title": "Tenant-Scoped Sign In",
+    "type": "DYNAMIC",
+    "roles": [
+      "PUBLIC"
+    ],
+    "features": [],
+    "layout": "PublicLight",
+    "status": "VERIFIED — SOURCE"
+  },
+  {
+    "route": "/platform/login",
+    "component": "frontend/src/App.jsx",
+    "title": "Legacy Platform Login Redirect",
+    "type": "REDIRECT",
+    "roles": [
+      "PUBLIC"
+    ],
+    "features": [],
+    "layout": "None",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/forgot-password",
+    "component": "frontend/src/pages/ForgotPassword.jsx",
+    "title": "Forgot Password",
+    "type": "PAGE",
+    "roles": [
+      "PUBLIC"
+    ],
+    "features": [],
+    "layout": "PublicLight",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/reset-password/:token",
+    "component": "frontend/src/pages/ResetPassword.jsx",
+    "title": "Reset Password",
+    "type": "DYNAMIC",
+    "roles": [
+      "PUBLIC"
+    ],
+    "features": [],
+    "layout": "PublicLight",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/activate-account/:token",
+    "component": "frontend/src/pages/ActivateAccount.jsx",
+    "title": "Activate Account",
+    "type": "DYNAMIC",
+    "roles": [
+      "PUBLIC"
+    ],
+    "features": [],
+    "layout": "PublicLight",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/platform/dashboard",
+    "component": "frontend/src/components/Platform/PlatformDashboardView.jsx",
+    "title": "Platform Dashboard",
+    "type": "PAGE",
+    "roles": [
+      "PLATFORM_*"
+    ],
+    "features": [],
+    "layout": "PlatformLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/platform/tenants",
+    "component": "frontend/src/components/Platform/PlatformTenantsView.jsx",
+    "title": "Platform Tenants",
+    "type": "PAGE",
+    "roles": [
+      "PLATFORM_*"
+    ],
+    "features": [],
+    "layout": "PlatformLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/platform/plans",
+    "component": "frontend/src/pages/Admin/PlatformBillingAdmin.jsx",
+    "title": "Platform Plans & Subscriptions",
+    "type": "PAGE",
+    "roles": [
+      "PLATFORM_*"
+    ],
+    "features": [],
+    "layout": "PlatformLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/platform/features",
+    "component": "frontend/src/components/Platform/PlatformFeaturesView.jsx",
+    "title": "Platform Feature Registry & Matrix",
+    "type": "PAGE",
+    "roles": [
+      "PLATFORM_*"
+    ],
+    "features": [],
+    "layout": "PlatformLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/platform/revenue",
+    "component": "frontend/src/components/Platform/PlatformRevenueView.jsx",
+    "title": "Platform Revenue & Invoices",
+    "type": "PAGE",
+    "roles": [
+      "PLATFORM_*"
+    ],
+    "features": [],
+    "layout": "PlatformLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/platform/devices",
+    "component": "frontend/src/components/Platform/PlatformDevicesView.jsx",
+    "title": "Platform Biometric Fleet",
+    "type": "PAGE",
+    "roles": [
+      "PLATFORM_*"
+    ],
+    "features": [],
+    "layout": "PlatformLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/platform/support",
+    "component": "frontend/src/pages/Platform/PlatformControlCenter.jsx",
+    "title": "Platform Support Tickets",
+    "type": "PAGE",
+    "roles": [
+      "PLATFORM_*"
+    ],
+    "features": [],
+    "layout": "PlatformLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/platform/users",
+    "component": "frontend/src/pages/Platform/PlatformControlCenter.jsx",
+    "title": "Platform Operators",
+    "type": "PAGE",
+    "roles": [
+      "PLATFORM_*"
+    ],
+    "features": [],
+    "layout": "PlatformLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/platform/announcements",
+    "component": "frontend/src/components/Platform/PlatformAnnouncementsView.jsx",
+    "title": "Platform Announcements",
+    "type": "PAGE",
+    "roles": [
+      "PLATFORM_*"
+    ],
+    "features": [],
+    "layout": "PlatformLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/platform/audit",
+    "component": "frontend/src/pages/Platform/PlatformControlCenter.jsx",
+    "title": "Platform Audit Logs",
+    "type": "PAGE",
+    "roles": [
+      "PLATFORM_*"
+    ],
+    "features": [],
+    "layout": "PlatformLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/platform/health",
+    "component": "frontend/src/pages/Platform/PlatformControlCenter.jsx",
+    "title": "Platform System Health",
+    "type": "PAGE",
+    "roles": [
+      "PLATFORM_*"
+    ],
+    "features": [],
+    "layout": "PlatformLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/platform/settings",
+    "component": "frontend/src/components/Platform/PlatformSettingsView.jsx",
+    "title": "Platform Settings",
+    "type": "PAGE",
+    "roles": [
+      "PLATFORM_*"
+    ],
+    "features": [],
+    "layout": "PlatformLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/admin/platform-billing",
+    "component": "frontend/src/pages/Admin/PlatformBillingAdmin.jsx",
+    "title": "Legacy Platform Billing Alias",
+    "type": "ALIAS",
+    "roles": [
+      "PLATFORM_*"
+    ],
+    "features": [],
+    "layout": "AdminLayout (BUG)",
+    "status": "CONFIRMED FAILURE"
+  },
+  {
+    "route": "/admin/dashboard",
+    "component": "frontend/src/pages/Admin/DashboardHome.jsx",
+    "title": "Admin Dashboard",
+    "type": "PAGE",
+    "roles": [
+      "ADMIN",
+      "GYM_OWNER",
+      "GYM_ADMIN",
+      "BRANCH_MANAGER",
+      "RECEPTIONIST",
+      "ACCOUNTANT"
+    ],
+    "features": [
+      "GYM_ADMINISTRATION"
+    ],
+    "layout": "AdminLayout",
+    "status": "CONFIRMED FAILURE"
+  },
+  {
+    "route": "/admin/onboarding",
+    "component": "frontend/src/pages/Admin/Onboarding.jsx",
+    "title": "Gym Onboarding Wizard",
+    "type": "PAGE",
+    "roles": [
+      "ADMIN",
+      "GYM_OWNER",
+      "GYM_ADMIN"
+    ],
+    "features": [
+      "GYM_ADMINISTRATION"
+    ],
+    "layout": "AdminLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/admin/branches",
+    "component": "frontend/src/pages/Admin/Branches.jsx",
+    "title": "Branches",
+    "type": "PAGE",
+    "roles": [
+      "ADMIN",
+      "GYM_OWNER",
+      "GYM_ADMIN",
+      "BRANCH_MANAGER"
+    ],
+    "features": [
+      "GYM_ADMINISTRATION"
+    ],
+    "layout": "AdminLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/admin/clients",
+    "component": "frontend/src/pages/Admin/Clients.jsx",
+    "title": "Clients",
+    "type": "PAGE",
+    "roles": [
+      "ADMIN",
+      "GYM_OWNER",
+      "GYM_ADMIN",
+      "BRANCH_MANAGER",
+      "RECEPTIONIST"
+    ],
+    "features": [
+      "CLIENT_MANAGEMENT"
+    ],
+    "layout": "AdminLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/admin/trainers",
+    "component": "frontend/src/pages/Admin/Trainers.jsx",
+    "title": "Trainers",
+    "type": "PAGE",
+    "roles": [
+      "ADMIN",
+      "GYM_OWNER",
+      "GYM_ADMIN",
+      "BRANCH_MANAGER"
+    ],
+    "features": [
+      "TRAINER_MANAGEMENT"
+    ],
+    "layout": "AdminLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/admin/employees",
+    "component": "frontend/src/pages/Admin/Employees.jsx",
+    "title": "Employees",
+    "type": "PAGE",
+    "roles": [
+      "ADMIN",
+      "GYM_OWNER",
+      "GYM_ADMIN",
+      "BRANCH_MANAGER"
+    ],
+    "features": [
+      "EMPLOYEE_MANAGEMENT"
+    ],
+    "layout": "AdminLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/admin/employees/:id",
+    "component": "frontend/src/pages/Admin/EmployeeProfile.jsx",
+    "title": "Employee Profile",
+    "type": "DYNAMIC",
+    "roles": [
+      "ADMIN",
+      "GYM_OWNER",
+      "GYM_ADMIN",
+      "BRANCH_MANAGER"
+    ],
+    "features": [
+      "EMPLOYEE_MANAGEMENT"
+    ],
+    "layout": "AdminLayout",
+    "status": "VERIFIED — SOURCE"
+  },
+  {
+    "route": "/admin/membership-plans",
+    "component": "frontend/src/pages/Admin/MembershipPlans.jsx",
+    "title": "Gym Membership Plans",
+    "type": "PAGE",
+    "roles": [
+      "ADMIN",
+      "GYM_OWNER",
+      "GYM_ADMIN",
+      "BRANCH_MANAGER"
+    ],
+    "features": [
+      "MEMBERSHIP_MANAGEMENT"
+    ],
+    "layout": "AdminLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/admin/memberships",
+    "component": "frontend/src/pages/Admin/Memberships.jsx",
+    "title": "Memberships",
+    "type": "PAGE",
+    "roles": [
+      "ADMIN",
+      "GYM_OWNER",
+      "GYM_ADMIN",
+      "BRANCH_MANAGER",
+      "RECEPTIONIST"
+    ],
+    "features": [
+      "MEMBERSHIP_MANAGEMENT"
+    ],
+    "layout": "AdminLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/admin/attendance",
+    "component": "frontend/src/pages/Admin/Attendance.jsx",
+    "title": "Attendance",
+    "type": "PAGE",
+    "roles": [
+      "ADMIN",
+      "GYM_OWNER",
+      "GYM_ADMIN",
+      "BRANCH_MANAGER",
+      "RECEPTIONIST"
+    ],
+    "features": [
+      "ATTENDANCE_TRACKING"
+    ],
+    "layout": "AdminLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/admin/biometric",
+    "component": "frontend/src/pages/Admin/BiometricDevices.jsx",
+    "title": "Biometric Devices",
+    "type": "PAGE",
+    "roles": [
+      "ADMIN",
+      "GYM_OWNER",
+      "GYM_ADMIN"
+    ],
+    "features": [
+      "BIOMETRIC_INTEGRATION"
+    ],
+    "layout": "AdminLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/admin/payments",
+    "component": "frontend/src/pages/Admin/Payments.jsx",
+    "title": "Payments",
+    "type": "PAGE",
+    "roles": [
+      "ADMIN",
+      "GYM_OWNER",
+      "GYM_ADMIN",
+      "BRANCH_MANAGER",
+      "ACCOUNTANT",
+      "RECEPTIONIST"
+    ],
+    "features": [
+      "FINANCIAL_ANALYTICS"
+    ],
+    "layout": "AdminLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/admin/finance/summary",
+    "component": "frontend/src/pages/Admin/Finance/FinanceSummary.jsx",
+    "title": "Finance Summary",
+    "type": "PAGE",
+    "roles": [
+      "ADMIN",
+      "GYM_OWNER",
+      "GYM_ADMIN",
+      "ACCOUNTANT"
+    ],
+    "features": [
+      "FINANCIAL_ANALYTICS"
+    ],
+    "layout": "AdminLayout",
+    "status": "CONFIRMED FAILURE"
+  },
+  {
+    "route": "/admin/finance/cash-approvals",
+    "component": "frontend/src/pages/Admin/Finance/CashApprovals.jsx",
+    "title": "Cash Approvals",
+    "type": "PAGE",
+    "roles": [
+      "ADMIN",
+      "GYM_OWNER",
+      "GYM_ADMIN",
+      "ACCOUNTANT"
+    ],
+    "features": [
+      "FINANCIAL_ANALYTICS"
+    ],
+    "layout": "AdminLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/admin/finance/invoices/today",
+    "component": "frontend/src/pages/Admin/Finance/TodayInvoices.jsx",
+    "title": "Today's Invoices",
+    "type": "PAGE",
+    "roles": [
+      "ADMIN",
+      "GYM_OWNER",
+      "GYM_ADMIN",
+      "ACCOUNTANT"
+    ],
+    "features": [
+      "FINANCIAL_ANALYTICS"
+    ],
+    "layout": "AdminLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/admin/finance/invoices",
+    "component": "frontend/src/pages/Admin/Finance/AllInvoices.jsx",
+    "title": "All Invoices",
+    "type": "PAGE",
+    "roles": [
+      "ADMIN",
+      "GYM_OWNER",
+      "GYM_ADMIN",
+      "ACCOUNTANT"
+    ],
+    "features": [
+      "FINANCIAL_ANALYTICS"
+    ],
+    "layout": "AdminLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/admin/finance/collections/daily",
+    "component": "frontend/src/pages/Admin/Finance/DailyCollections.jsx",
+    "title": "Daily Collections",
+    "type": "PAGE",
+    "roles": [
+      "ADMIN",
+      "GYM_OWNER",
+      "GYM_ADMIN",
+      "ACCOUNTANT"
+    ],
+    "features": [
+      "FINANCIAL_ANALYTICS"
+    ],
+    "layout": "AdminLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/admin/finance/collections/monthly",
+    "component": "frontend/src/pages/Admin/Finance/MonthlyCollections.jsx",
+    "title": "Monthly Collections",
+    "type": "PAGE",
+    "roles": [
+      "ADMIN",
+      "GYM_OWNER",
+      "GYM_ADMIN",
+      "ACCOUNTANT"
+    ],
+    "features": [
+      "FINANCIAL_ANALYTICS"
+    ],
+    "layout": "AdminLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/admin/finance/expenses",
+    "component": "frontend/src/pages/Admin/Finance/Expenses.jsx",
+    "title": "Expenses",
+    "type": "PAGE",
+    "roles": [
+      "ADMIN",
+      "GYM_OWNER",
+      "GYM_ADMIN",
+      "ACCOUNTANT"
+    ],
+    "features": [
+      "FINANCIAL_ANALYTICS"
+    ],
+    "layout": "AdminLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/admin/finance/config",
+    "component": "frontend/src/pages/Admin/Finance/FinanceConfigPage.jsx",
+    "title": "Finance Configuration",
+    "type": "PAGE",
+    "roles": [
+      "ADMIN",
+      "GYM_OWNER",
+      "GYM_ADMIN",
+      "ACCOUNTANT"
+    ],
+    "features": [
+      "FINANCIAL_ANALYTICS"
+    ],
+    "layout": "AdminLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/admin/reports",
+    "component": "frontend/src/pages/Admin/Reports.jsx",
+    "title": "Reports",
+    "type": "PAGE",
+    "roles": [
+      "ADMIN",
+      "GYM_OWNER",
+      "GYM_ADMIN",
+      "ACCOUNTANT"
+    ],
+    "features": [
+      "ADVANCED_REPORTS"
+    ],
+    "layout": "AdminLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/admin/notifications",
+    "component": "frontend/src/pages/Admin/Notifications.jsx",
+    "title": "Admin Notifications",
+    "type": "PAGE",
+    "roles": [
+      "ADMIN",
+      "GYM_OWNER",
+      "GYM_ADMIN"
+    ],
+    "features": [
+      "GYM_ADMINISTRATION"
+    ],
+    "layout": "AdminLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/admin/website/gallery",
+    "component": "frontend/src/pages/Admin/Website/GalleryManager.jsx",
+    "title": "Website Gallery Manager",
+    "type": "PAGE",
+    "roles": [
+      "ADMIN",
+      "GYM_OWNER",
+      "GYM_ADMIN"
+    ],
+    "features": [
+      "GYM_ADMINISTRATION"
+    ],
+    "layout": "AdminLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/admin/website/content",
+    "component": "frontend/src/pages/Admin/Website/ContentManager.jsx",
+    "title": "Website Content Manager",
+    "type": "PAGE",
+    "roles": [
+      "ADMIN",
+      "GYM_OWNER",
+      "GYM_ADMIN"
+    ],
+    "features": [
+      "GYM_ADMINISTRATION"
+    ],
+    "layout": "AdminLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/admin/support",
+    "component": "frontend/src/pages/Admin/SupportTickets.jsx",
+    "title": "Admin Support Tickets",
+    "type": "PAGE",
+    "roles": [
+      "ADMIN",
+      "GYM_OWNER",
+      "GYM_ADMIN"
+    ],
+    "features": [
+      "GYM_ADMINISTRATION"
+    ],
+    "layout": "AdminLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/admin/settings",
+    "component": "frontend/src/pages/Admin/Settings.jsx",
+    "title": "Admin Account Settings",
+    "type": "PAGE",
+    "roles": [
+      "ADMIN",
+      "GYM_OWNER",
+      "GYM_ADMIN"
+    ],
+    "features": [
+      "GYM_ADMINISTRATION"
+    ],
+    "layout": "AdminLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/admin/settings/tenant",
+    "component": "frontend/src/pages/Admin/TenantConfiguration.jsx",
+    "title": "Tenant Configuration",
+    "type": "PAGE",
+    "roles": [
+      "ADMIN",
+      "GYM_OWNER",
+      "GYM_ADMIN"
+    ],
+    "features": [
+      "GYM_ADMINISTRATION"
+    ],
+    "layout": "AdminLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/admin/settings/billing",
+    "component": "frontend/src/pages/Admin/SubscriptionBilling.jsx",
+    "title": "SaaS Subscription & Billing",
+    "type": "PAGE",
+    "roles": [
+      "ADMIN",
+      "GYM_OWNER",
+      "GYM_ADMIN"
+    ],
+    "features": [
+      "GYM_ADMINISTRATION"
+    ],
+    "layout": "AdminLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/admin/settings/value-configuration",
+    "component": "frontend/src/pages/Admin/ValueConfiguration.jsx",
+    "title": "Dashboard Value Configuration",
+    "type": "PAGE",
+    "roles": [
+      "ADMIN",
+      "GYM_OWNER",
+      "GYM_ADMIN"
+    ],
+    "features": [
+      "GYM_ADMINISTRATION"
+    ],
+    "layout": "AdminLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/admin/settings/sms",
+    "component": "frontend/src/pages/Admin/SmsSettings.jsx",
+    "title": "SMS & Email Settings",
+    "type": "PAGE",
+    "roles": [
+      "ADMIN",
+      "GYM_OWNER",
+      "GYM_ADMIN"
+    ],
+    "features": [
+      "SMS_NOTIFICATIONS",
+      "EMAIL_NOTIFICATIONS"
+    ],
+    "layout": "AdminLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/admin/settings/whatsapp",
+    "component": "frontend/src/pages/Admin/WhatsApp.jsx",
+    "title": "WhatsApp Settings",
+    "type": "PAGE",
+    "roles": [
+      "ADMIN",
+      "GYM_OWNER",
+      "GYM_ADMIN"
+    ],
+    "features": [
+      "WHATSAPP_NOTIFICATIONS"
+    ],
+    "layout": "AdminLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/trainer/dashboard",
+    "component": "frontend/src/pages/Trainer/DashboardHome.jsx",
+    "title": "Trainer Dashboard",
+    "type": "PAGE",
+    "roles": [
+      "TRAINER",
+      "ADMIN"
+    ],
+    "features": [
+      "TRAINER_MANAGEMENT"
+    ],
+    "layout": "TrainerLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/trainer/clients",
+    "component": "frontend/src/pages/Trainer/Clients.jsx",
+    "title": "Trainer Clients",
+    "type": "PAGE",
+    "roles": [
+      "TRAINER",
+      "ADMIN"
+    ],
+    "features": [
+      "TRAINER_MANAGEMENT"
+    ],
+    "layout": "TrainerLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/trainer/clients/:clientId",
+    "component": "frontend/src/pages/Trainer/ClientDetail.jsx",
+    "title": "Trainer Client Detail",
+    "type": "DYNAMIC",
+    "roles": [
+      "TRAINER",
+      "ADMIN"
+    ],
+    "features": [
+      "TRAINER_MANAGEMENT"
+    ],
+    "layout": "TrainerLayout",
+    "status": "VERIFIED — SOURCE"
+  },
+  {
+    "route": "/trainer/workouts",
+    "component": "frontend/src/pages/Trainer/Workouts.jsx",
+    "title": "Trainer Workouts",
+    "type": "PAGE",
+    "roles": [
+      "TRAINER",
+      "ADMIN"
+    ],
+    "features": [
+      "WORKOUT_MANAGEMENT"
+    ],
+    "layout": "TrainerLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/trainer/workouts/create",
+    "component": "frontend/src/pages/Trainer/WorkoutCreate.jsx",
+    "title": "Create Workout Plan",
+    "type": "PAGE",
+    "roles": [
+      "TRAINER",
+      "ADMIN"
+    ],
+    "features": [
+      "WORKOUT_MANAGEMENT"
+    ],
+    "layout": "TrainerLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/trainer/schedule",
+    "component": "frontend/src/pages/Trainer/Schedule.jsx",
+    "title": "Trainer Schedule",
+    "type": "PAGE",
+    "roles": [
+      "TRAINER",
+      "ADMIN"
+    ],
+    "features": [
+      "TRAINER_MANAGEMENT"
+    ],
+    "layout": "TrainerLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/trainer/sessions",
+    "component": "frontend/src/pages/Trainer/Sessions.jsx",
+    "title": "Trainer Sessions",
+    "type": "PAGE",
+    "roles": [
+      "TRAINER",
+      "ADMIN"
+    ],
+    "features": [
+      "TRAINER_MANAGEMENT"
+    ],
+    "layout": "TrainerLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/trainer/progress",
+    "component": "frontend/src/pages/Trainer/Progress.jsx",
+    "title": "Trainer Progress Assessments",
+    "type": "PAGE",
+    "roles": [
+      "TRAINER",
+      "ADMIN"
+    ],
+    "features": [
+      "FITNESS_PROGRESS"
+    ],
+    "layout": "TrainerLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/trainer/attendance",
+    "component": "frontend/src/pages/Trainer/Attendance.jsx",
+    "title": "Trainer Attendance",
+    "type": "PAGE",
+    "roles": [
+      "TRAINER",
+      "ADMIN"
+    ],
+    "features": [
+      "ATTENDANCE_TRACKING"
+    ],
+    "layout": "TrainerLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/trainer/notifications",
+    "component": "frontend/src/pages/Trainer/Notifications.jsx",
+    "title": "Trainer Notifications",
+    "type": "PAGE",
+    "roles": [
+      "TRAINER",
+      "ADMIN"
+    ],
+    "features": [
+      "TRAINER_MANAGEMENT"
+    ],
+    "layout": "TrainerLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/trainer/profile",
+    "component": "frontend/src/pages/Trainer/Profile.jsx",
+    "title": "Trainer Profile",
+    "type": "PAGE",
+    "roles": [
+      "TRAINER",
+      "ADMIN"
+    ],
+    "features": [
+      "TRAINER_MANAGEMENT"
+    ],
+    "layout": "TrainerLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/trainer/settings",
+    "component": "frontend/src/pages/Trainer/Settings.jsx",
+    "title": "Trainer Settings",
+    "type": "PAGE",
+    "roles": [
+      "TRAINER",
+      "ADMIN"
+    ],
+    "features": [
+      "TRAINER_MANAGEMENT"
+    ],
+    "layout": "TrainerLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/client/dashboard",
+    "component": "frontend/src/pages/Client/DashboardHome.jsx",
+    "title": "Client / Employee Dashboard",
+    "type": "PAGE",
+    "roles": [
+      "CLIENT",
+      "EMPLOYEE"
+    ],
+    "features": [
+      "CLIENT_PORTAL"
+    ],
+    "layout": "ClientLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/client/attendance",
+    "component": "frontend/src/pages/Client/Attendance.jsx",
+    "title": "Client Attendance",
+    "type": "PAGE",
+    "roles": [
+      "CLIENT"
+    ],
+    "features": [
+      "CLIENT_PORTAL",
+      "ATTENDANCE_TRACKING"
+    ],
+    "layout": "ClientLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/client/biometric",
+    "component": "frontend/src/pages/Client/BiometricAccess.jsx",
+    "title": "Client Biometric Access",
+    "type": "PAGE",
+    "roles": [
+      "CLIENT"
+    ],
+    "features": [
+      "CLIENT_PORTAL",
+      "BIOMETRIC_INTEGRATION"
+    ],
+    "layout": "ClientLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/client/membership",
+    "component": "frontend/src/pages/Client/Membership.jsx",
+    "title": "Client Membership",
+    "type": "PAGE",
+    "roles": [
+      "CLIENT"
+    ],
+    "features": [
+      "CLIENT_PORTAL",
+      "MEMBERSHIP_MANAGEMENT"
+    ],
+    "layout": "ClientLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/client/payments",
+    "component": "frontend/src/pages/Client/Payments.jsx",
+    "title": "Client Payments",
+    "type": "PAGE",
+    "roles": [
+      "CLIENT"
+    ],
+    "features": [
+      "CLIENT_PORTAL",
+      "FINANCIAL_ANALYTICS"
+    ],
+    "layout": "ClientLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/client/my-trainer",
+    "component": "frontend/src/pages/Client/Trainer.jsx",
+    "title": "My Trainer",
+    "type": "PAGE",
+    "roles": [
+      "CLIENT"
+    ],
+    "features": [
+      "CLIENT_PORTAL",
+      "TRAINER_MANAGEMENT"
+    ],
+    "layout": "ClientLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/client/workouts",
+    "component": "frontend/src/pages/Client/Workouts.jsx",
+    "title": "Client Workouts",
+    "type": "PAGE",
+    "roles": [
+      "CLIENT"
+    ],
+    "features": [
+      "CLIENT_PORTAL",
+      "WORKOUT_MANAGEMENT"
+    ],
+    "layout": "ClientLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/client/workouts/:id",
+    "component": "frontend/src/pages/Client/WorkoutDetail.jsx",
+    "title": "Workout Detail",
+    "type": "DYNAMIC",
+    "roles": [
+      "CLIENT"
+    ],
+    "features": [
+      "CLIENT_PORTAL",
+      "WORKOUT_MANAGEMENT"
+    ],
+    "layout": "ClientLayout",
+    "status": "VERIFIED — SOURCE"
+  },
+  {
+    "route": "/client/progress",
+    "component": "frontend/src/pages/Client/Progress.jsx",
+    "title": "Client Progress",
+    "type": "PAGE",
+    "roles": [
+      "CLIENT"
+    ],
+    "features": [
+      "CLIENT_PORTAL",
+      "FITNESS_PROGRESS"
+    ],
+    "layout": "ClientLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/client/notifications",
+    "component": "frontend/src/pages/Client/Notifications.jsx",
+    "title": "Client Notifications",
+    "type": "PAGE",
+    "roles": [
+      "CLIENT"
+    ],
+    "features": [
+      "CLIENT_PORTAL"
+    ],
+    "layout": "ClientLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/client/profile",
+    "component": "frontend/src/pages/Client/Profile.jsx",
+    "title": "Client Profile",
+    "type": "PAGE",
+    "roles": [
+      "CLIENT"
+    ],
+    "features": [
+      "CLIENT_PORTAL"
+    ],
+    "layout": "ClientLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/client/settings",
+    "component": "frontend/src/pages/Client/Settings.jsx",
+    "title": "Client / Employee Settings",
+    "type": "PAGE",
+    "roles": [
+      "CLIENT",
+      "EMPLOYEE"
+    ],
+    "features": [
+      "CLIENT_PORTAL"
+    ],
+    "layout": "ClientLayout",
+    "status": "VERIFIED — RUNTIME"
+  },
+  {
+    "route": "/account",
+    "component": "frontend/src/pages/Account.jsx",
+    "title": "Legacy Account Redirect",
+    "type": "REDIRECT",
+    "roles": [
+      "ALL"
+    ],
+    "features": [],
+    "layout": "None",
+    "status": "VERIFIED — SOURCE"
+  },
+  {
+    "route": "UNROUTED:AdminDashboard",
+    "component": "frontend/src/pages/AdminDashboard.jsx",
+    "title": "Legacy Unused AdminDashboard",
+    "type": "LEGACY",
+    "roles": [],
+    "features": [],
+    "layout": "None",
+    "status": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "UNROUTED:ClientDashboard",
+    "component": "frontend/src/pages/ClientDashboard.jsx",
+    "title": "Legacy Unused ClientDashboard",
+    "type": "LEGACY",
+    "roles": [],
+    "features": [],
+    "layout": "None",
+    "status": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "UNROUTED:TrainerDashboard",
+    "component": "frontend/src/pages/TrainerDashboard.jsx",
+    "title": "Legacy Unused TrainerDashboard",
+    "type": "LEGACY",
+    "roles": [],
+    "features": [],
+    "layout": "None",
+    "status": "NOT IMPLEMENTED"
+  },
+  {
+    "route": "UNROUTED:Register",
+    "component": "frontend/src/pages/Register.jsx",
+    "title": "Legacy Register Wrapper",
+    "type": "LEGACY",
+    "roles": [],
+    "features": [],
+    "layout": "None",
+    "status": "NOT IMPLEMENTED"
+  }
+]

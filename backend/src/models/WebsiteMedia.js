@@ -5,6 +5,12 @@ const GALLERY_CATEGORIES = ['GYM', 'EQUIPMENT', 'TRAINING', 'TRAINERS', 'EVENTS'
 
 const websiteMediaSchema = new mongoose.Schema(
   {
+    tenantId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Tenant',
+      required: true,
+      index: true,
+    },
     type: {
       type: String,
       enum: ['PHOTO', 'VIDEO'],

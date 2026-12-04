@@ -1,0 +1,6 @@
+{
+  "command": "npm --prefix frontend run build",
+  "status": "PASSED",
+  "modulesTransformed": 2299,
+  "durationSeconds": 20.92
+}

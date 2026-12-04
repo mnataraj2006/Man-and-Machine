@@ -1,0 +1,306 @@
+{
+  "totalPageFilesOnDisk": 66,
+  "runtimeTestedRoutes": 50,
+  "pages": [
+    {
+      "route": "/platform/dashboard",
+      "portal": "Platform Super Admin",
+      "identity": "PLATFORM_OWNER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/platform/tenants",
+      "portal": "Platform Super Admin",
+      "identity": "PLATFORM_OWNER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/platform/plans",
+      "portal": "Platform Super Admin",
+      "identity": "PLATFORM_OWNER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/platform/features",
+      "portal": "Platform Super Admin",
+      "identity": "PLATFORM_OWNER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/platform/revenue",
+      "portal": "Platform Super Admin",
+      "identity": "PLATFORM_OWNER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/platform/devices",
+      "portal": "Platform Super Admin",
+      "identity": "PLATFORM_OWNER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/platform/users",
+      "portal": "Platform Super Admin",
+      "identity": "PLATFORM_OWNER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/platform/announcements",
+      "portal": "Platform Super Admin",
+      "identity": "PLATFORM_OWNER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/platform/audit",
+      "portal": "Platform Super Admin",
+      "identity": "PLATFORM_OWNER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/platform/health",
+      "portal": "Platform Super Admin",
+      "identity": "PLATFORM_OWNER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/platform/settings",
+      "portal": "Platform Super Admin",
+      "identity": "PLATFORM_OWNER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/admin/clients",
+      "portal": "Gym Administration",
+      "identity": "GYM_OWNER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/admin/branches",
+      "portal": "Gym Administration",
+      "identity": "GYM_OWNER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/admin/plans",
+      "portal": "Gym Administration",
+      "identity": "GYM_OWNER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/admin/memberships",
+      "portal": "Gym Administration",
+      "identity": "GYM_OWNER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/admin/finance/invoices",
+      "portal": "Gym Administration",
+      "identity": "GYM_OWNER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/admin/finance/expenses",
+      "portal": "Gym Administration",
+      "identity": "GYM_OWNER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/admin/attendance",
+      "portal": "Gym Administration",
+      "identity": "GYM_OWNER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/admin/trainers",
+      "portal": "Gym Administration",
+      "identity": "GYM_OWNER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/admin/employees",
+      "portal": "Gym Administration",
+      "identity": "GYM_OWNER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/admin/reports",
+      "portal": "Gym Administration",
+      "identity": "GYM_OWNER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/admin/biometric",
+      "portal": "Gym Administration",
+      "identity": "GYM_OWNER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/admin/settings/tenant",
+      "portal": "Gym Administration",
+      "identity": "GYM_OWNER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/admin/settings/billing",
+      "portal": "Gym Administration",
+      "identity": "GYM_OWNER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/admin/notifications",
+      "portal": "Gym Administration",
+      "identity": "GYM_OWNER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/trainer/dashboard",
+      "portal": "Trainer Portal",
+      "identity": "TRAINER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/trainer/clients",
+      "portal": "Trainer Portal",
+      "identity": "TRAINER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/trainer/workouts",
+      "portal": "Trainer Portal",
+      "identity": "TRAINER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/trainer/schedule",
+      "portal": "Trainer Portal",
+      "identity": "TRAINER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/trainer/sessions",
+      "portal": "Trainer Portal",
+      "identity": "TRAINER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/trainer/progress",
+      "portal": "Trainer Portal",
+      "identity": "TRAINER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/trainer/attendance",
+      "portal": "Trainer Portal",
+      "identity": "TRAINER",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/client/dashboard",
+      "portal": "Client Portal",
+      "identity": "CLIENT",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/client/membership",
+      "portal": "Client Portal",
+      "identity": "CLIENT",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/client/payments",
+      "portal": "Client Portal",
+      "identity": "CLIENT",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/client/attendance",
+      "portal": "Client Portal",
+      "identity": "CLIENT",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/client/workouts",
+      "portal": "Client Portal",
+      "identity": "CLIENT",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/client/progress",
+      "portal": "Client Portal",
+      "identity": "CLIENT",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/client/my-trainer",
+      "portal": "Client Portal",
+      "identity": "CLIENT",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/client/biometric",
+      "portal": "Client Portal",
+      "identity": "CLIENT",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/client/profile",
+      "portal": "Client Portal",
+      "identity": "CLIENT",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/client/settings",
+      "portal": "Client Portal",
+      "identity": "CLIENT",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/",
+      "portal": "Public Website",
+      "identity": "ANONYMOUS",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/signup",
+      "portal": "Public Website",
+      "identity": "ANONYMOUS",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/register-gym",
+      "portal": "Public Website",
+      "identity": "ANONYMOUS",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/register-member",
+      "portal": "Public Website",
+      "identity": "ANONYMOUS",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/login",
+      "portal": "Public Website",
+      "identity": "ANONYMOUS",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/forgot-password",
+      "portal": "Public Website",
+      "identity": "ANONYMOUS",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/terms",
+      "portal": "Public Website",
+      "identity": "ANONYMOUS",
+      "status": "VERIFIED — BROWSER"
+    },
+    {
+      "route": "/privacy",
+      "portal": "Public Website",
+      "identity": "ANONYMOUS",
+      "status": "VERIFIED — BROWSER"
+    }
+  ]
+}

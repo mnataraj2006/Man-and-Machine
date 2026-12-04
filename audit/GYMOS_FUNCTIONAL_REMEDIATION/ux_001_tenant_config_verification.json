@@ -1,0 +1,13 @@
+{
+  "api": {
+    "updateStatus": 200,
+    "hiddenFromPublic": true,
+    "passed": true
+  },
+  "browser": {
+    "hasSectionHeading": true,
+    "hasPublicListingCheckbox": true,
+    "hasSelfRegCheckbox": true,
+    "passed": true
+  }
+}

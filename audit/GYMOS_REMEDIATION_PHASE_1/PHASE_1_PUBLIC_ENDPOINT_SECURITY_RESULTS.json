@@ -1,0 +1,17 @@
+{
+  "environment": "isolated local replica set",
+  "results": [
+    { "endpoint": "GET /api/membership-plans/available", "case": "missing/invalid branch selection", "status": "PASSED", "evidence": "missing returns 400; invalid ObjectId returns 400" },
+    { "endpoint": "GET /api/membership-plans/available", "case": "mismatched tenant and branch", "status": "PASSED", "evidence": "request is unavailable when supplied tenant differs from selected branch tenant" },
+    { "endpoint": "GET /api/membership-plans/available", "case": "unowned branch", "status": "PASSED", "evidence": "legacy branch without tenantId returns 404" },
+    { "endpoint": "GET /api/membership-plans/available", "case": "archived/inactive plans", "status": "PASSED", "evidence": "inactive plan is not included" },
+    { "endpoint": "GET /api/membership-plans/available", "case": "subscription eligibility", "status": "PASSED", "evidence": "endpoint requires active entitlement and MEMBERSHIP_MANAGEMENT feature" },
+    { "endpoint": "GET /api/public/website-content", "case": "missing/private/suspended/archived tenant", "status": "PASSED", "evidence": "missing selection returns 400; unavailable tenants return 404" },
+    { "endpoint": "GET /api/public/gallery", "case": "tenant scope and pagination", "status": "PASSED", "evidence": "tenant A cannot see tenant B media; page size is capped at 100 and later pages accepted" },
+    { "endpoint": "GET /api/public/trainers", "case": "unpublished/inactive/suspended trainers", "status": "PASSED", "evidence": "only active trainer with explicitly published profile in eligible tenant is listed" },
+    { "endpoint": "GET /api/public/trainers", "case": "sensitive fields and truthful values", "status": "PASSED", "evidence": "email, phone and tenant ID omitted; zero experience and rating remain zero" },
+    { "endpoint": "PUT /api/trainer/profile", "case": "publication control", "status": "PASSED", "evidence": "authenticated trainer may set boolean consent; invalid string is rejected" },
+    { "endpoint": "GET/PUT /api/admin/website/content", "case": "cross-tenant/admin isolation", "status": "PASSED", "evidence": "tenant query/body injection cannot redirect; tenant B edit leaves A unchanged; platform owner denied" }
+  ],
+  "limits": ["No live production API or payment provider was contacted."]
+}

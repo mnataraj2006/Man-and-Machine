@@ -2,33 +2,13 @@ const path = require('path');
 const http = require('http');
 
 const backendRoot = path.resolve(__dirname, '../../backend');
-const { MongoMemoryServer } = require(path.join(backendRoot, 'node_modules/mongodb-memory-server'));
 const mongoose = require(path.join(backendRoot, 'node_modules/mongoose'));
+const { createTestEnvironment, assertFixture, markTestServer } = require(path.join(backendRoot, 'src/testing/testEnvironment'));
 
 // Ensure isolated test environment variables before loading backend app
 process.env.NODE_ENV = 'test';
-process.env.JWT_SECRET = process.env.JWT_SECRET || 'qa-playwright-isolated-jwt-secret';
-process.env.ADMS_SHARED_SECRET = process.env.ADMS_SHARED_SECRET || 'qa-adms-test-secret';
-process.env.PORT = process.env.QA_API_PORT || '5055';
-process.env.CLIENT_URL = 'http://127.0.0.1:4173,http://localhost:4173';
-process.env.FRONTEND_URL = 'http://127.0.0.1:4173';
-
-const Tenant = require(path.join(backendRoot, 'src/models/Tenant'));
-const SaasPlan = require(path.join(backendRoot, 'src/models/SaasPlan'));
-const SaasSubscription = require(path.join(backendRoot, 'src/models/SaasSubscription'));
-const saasSubscriptionService = require(path.join(backendRoot, 'src/services/saasSubscriptionService'));
-const Branch = require(path.join(backendRoot, 'src/models/Branch'));
-const User = require(path.join(backendRoot, 'src/models/User'));
-const ClientProfile = require(path.join(backendRoot, 'src/models/ClientProfile'));
-const TrainerProfile = require(path.join(backendRoot, 'src/models/TrainerProfile'));
-const Employee = require(path.join(backendRoot, 'src/models/Employee'));
-const MembershipPlan = require(path.join(backendRoot, 'src/models/MembershipPlan'));
-const Membership = require(path.join(backendRoot, 'src/models/Membership'));
-const BiometricDevice = require(path.join(backendRoot, 'src/models/BiometricDevice'));
-const FinanceConfig = require(path.join(backendRoot, 'src/models/FinanceConfig'));
-const SupportTicket = require(path.join(backendRoot, 'src/models/SupportTicket'));
-const { initSocketServer } = require(path.join(backendRoot, 'src/services/socketService'));
-const app = require(path.join(backendRoot, 'src/server'));
+let Tenant, SaasPlan, SaasSubscription, saasSubscriptionService, Branch, User, ClientProfile, TrainerProfile;
+let Employee, MembershipPlan, Membership, BiometricDevice, FinanceConfig, SupportTicket, initSocketServer, app;
 
 async function seedTestData() {
   await saasSubscriptionService.ensureDefaultPlans();
@@ -244,21 +224,43 @@ async function seedTestData() {
 }
 
 async function start() {
-  const mongod = await MongoMemoryServer.create();
-  await mongoose.connect(mongod.getUri());
+  const fixture = await createTestEnvironment({ name: 'playwright_browser' });
+  await assertFixture(fixture);
+  process.env.ADMS_SHARED_SECRET = 'qa-adms-test-secret';
+  process.env.PORT = process.env.QA_API_PORT || '5055';
+  process.env.CLIENT_URL = 'http://127.0.0.1:4173,http://localhost:4173';
+  process.env.FRONTEND_URL = 'http://127.0.0.1:4173';
+  Tenant = require(path.join(backendRoot, 'src/models/Tenant'));
+  SaasPlan = require(path.join(backendRoot, 'src/models/SaasPlan'));
+  SaasSubscription = require(path.join(backendRoot, 'src/models/SaasSubscription'));
+  saasSubscriptionService = require(path.join(backendRoot, 'src/services/saasSubscriptionService'));
+  Branch = require(path.join(backendRoot, 'src/models/Branch'));
+  User = require(path.join(backendRoot, 'src/models/User'));
+  ClientProfile = require(path.join(backendRoot, 'src/models/ClientProfile'));
+  TrainerProfile = require(path.join(backendRoot, 'src/models/TrainerProfile'));
+  Employee = require(path.join(backendRoot, 'src/models/Employee'));
+  MembershipPlan = require(path.join(backendRoot, 'src/models/MembershipPlan'));
+  Membership = require(path.join(backendRoot, 'src/models/Membership'));
+  BiometricDevice = require(path.join(backendRoot, 'src/models/BiometricDevice'));
+  FinanceConfig = require(path.join(backendRoot, 'src/models/FinanceConfig'));
+  SupportTicket = require(path.join(backendRoot, 'src/models/SupportTicket'));
+  initSocketServer = require(path.join(backendRoot, 'src/services/socketService')).initSocketServer;
+  app = require(path.join(backendRoot, 'src/server'));
   await seedTestData();
 
   const port = Number(process.env.PORT || 5055);
-  const server = http.createServer(app);
+  const server = markTestServer(http.createServer(app), fixture);
   initSocketServer(server, { origin: true, credentials: true });
 
   await new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));
+  await fixture.verifyServer(server);
+  const health = await fetch(`http://127.0.0.1:${port}/api/health`);
+  if (!health.ok) throw new Error('Isolated API fixture identity check failed before browser tests.');
   console.log(`[QA-TEST-SERVER] Isolated API + MongoMemoryServer listening on http://127.0.0.1:${port}`);
 
   const shutdown = async () => {
     await new Promise((resolve) => server.close(resolve));
-    await mongoose.disconnect();
-    await mongod.stop();
+    await fixture.cleanup();
     process.exit(0);
   };
 

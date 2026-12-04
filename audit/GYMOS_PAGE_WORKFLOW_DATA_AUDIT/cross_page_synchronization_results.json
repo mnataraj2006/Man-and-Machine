@@ -1,0 +1,11 @@
+{
+  "verifiedViaBackend": [
+    "Dynamic SaaS plan -> Landing / Signup quote",
+    "Basic -> Premium upgrade client linking",
+    "Premium -> Basic downgrade denial + profile preservation"
+  ],
+  "confirmedSyncDefects": [
+    "CALC-001 (Admin Dashboard pendingBalance vs Finance Summary)",
+    "DATA-003 (Admin Dashboard client count vs ClientProfile)"
+  ]
+}

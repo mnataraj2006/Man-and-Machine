@@ -142,7 +142,7 @@ const getDashboardOverview = async (req, res, next) => {
         email: trainerUser.email,
         phone: trainerProfile?.contactPhone || trainerUser.phone,
         specialization: trainerProfile?.specialization || 'Strength & Hypertrophy Conditioning',
-        experienceYears: trainerProfile?.experienceYears || 5,
+        experienceYears: trainerProfile?.experienceYears ?? null,
         bio: trainerProfile?.bio || '',
         branch: trainerUser.branchId,
         ...serializeTrainerPhoto(trainerProfile),
@@ -1633,7 +1633,7 @@ const getProfile = async (req, res, next) => {
 const updateProfile = async (req, res, next) => {
   try {
     const trainerId = req.user._id;
-    const { name, bio, contactPhone, contactEmail, specialization, experienceYears } = req.body;
+    const { name, bio, contactPhone, contactEmail, specialization, experienceYears, isPubliclyVisible } = req.body;
 
     // Update user name if provided
     if (name) {
@@ -1653,6 +1653,10 @@ const updateProfile = async (req, res, next) => {
     if (contactEmail !== undefined) profile.contactEmail = contactEmail.trim();
     if (specialization !== undefined) profile.specialization = specialization.trim();
     if (experienceYears !== undefined) profile.experienceYears = Number(experienceYears);
+    if (isPubliclyVisible !== undefined) {
+      if (typeof isPubliclyVisible !== 'boolean') return res.status(400).json({ success: false, message: 'Public profile setting must be a boolean.' });
+      profile.isPubliclyVisible = isPubliclyVisible;
+    }
 
     await profile.save();
 

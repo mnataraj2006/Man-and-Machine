@@ -4,6 +4,9 @@
  */
 const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
+console.error('Unsafe legacy integration test disabled: use the verified isolated test fixture.');
+process.exit(1);
+/* Legacy test body retained for reference only.
 require('dotenv').config({ path: 'backend/.env' });
 
 const User = require('./src/models/User');
@@ -352,4 +355,4 @@ async function runTests() {
   }
 }
 
-runTests();
+runTests(); */

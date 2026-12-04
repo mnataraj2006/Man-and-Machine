@@ -1,8 +1,11 @@
 const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const Tenant = require('../models/Tenant');
+const RevokedToken = require('../models/RevokedToken');
 
 let io = null;
+const ALLOWED_SOCKET_ROLES = ['GYM_OWNER', 'GYM_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'RECEPTIONIST'];
 
 const initSocketServer = (httpServer, corsOptions = {}) => {
   if (io) return io;
@@ -13,7 +16,7 @@ const initSocketServer = (httpServer, corsOptions = {}) => {
     pingInterval: 25000,
   });
 
-  // Authenticate every socket connection; only active ADMIN users are permitted
+  // Authenticate every socket connection; enforce token revocation, active user, active tenant, and authorized role
   io.use(async (socket, next) => {
     try {
       const rawToken =
@@ -30,7 +33,12 @@ const initSocketServer = (httpServer, corsOptions = {}) => {
         return next(new Error('Server authentication configuration missing'));
       }
 
-      const decoded = jwt.verify(rawToken, secret);
+      const decoded = jwt.verify(rawToken, secret, { algorithms: ['HS256'] });
+      if (decoded.jti) {
+        const revoked = await RevokedToken.exists({ jti: decoded.jti });
+        if (revoked) return next(new Error('Unauthorized: Token has been revoked'));
+      }
+
       const user = await User.findById(decoded.id).select('-password').lean();
       if (!user) {
         return next(new Error('Unauthorized: User not found'));
@@ -46,8 +54,15 @@ const initSocketServer = (httpServer, corsOptions = {}) => {
         return next(new Error('Unauthorized: Account is not active'));
       }
 
-      if (user.role !== 'ADMIN') {
-        return next(new Error('Forbidden: Admin access required'));
+      if (!ALLOWED_SOCKET_ROLES.includes(user.role)) {
+        return next(new Error('Forbidden: Authorized gym administration role required'));
+      }
+
+      if (user.tenantId) {
+        const tenant = await Tenant.findById(user.tenantId).select('status').lean();
+        if (!tenant || tenant.status !== 'ACTIVE') {
+          return next(new Error('Forbidden: Tenant is not active'));
+        }
       }
 
       socket.user = {
@@ -64,8 +79,10 @@ const initSocketServer = (httpServer, corsOptions = {}) => {
   });
 
   io.on('connection', (socket) => {
-    const { tenantId, branchId } = socket.user;
+    const { id, tenantId, branchId } = socket.user;
+    socket.join(`user:${id}`);
     if (tenantId) {
+      socket.join(`tenant:${tenantId}`);
       if (branchId) {
         socket.join(`admin:tenant:${tenantId}:branch:${branchId}`);
       } else {
@@ -85,6 +102,16 @@ const initSocketServer = (httpServer, corsOptions = {}) => {
   });
 
   return io;
+};
+
+const disconnectUserSockets = (userId) => {
+  if (!io || !userId) return;
+  io.in(`user:${String(userId)}`).disconnectSockets(true);
+};
+
+const disconnectTenantSockets = (tenantId) => {
+  if (!io || !tenantId) return;
+  io.in(`tenant:${String(tenantId)}`).disconnectSockets(true);
 };
 
 const getIO = () => io;
@@ -140,6 +167,8 @@ module.exports = {
   initSocketServer,
   getIO,
   closeSocketServer,
+  disconnectUserSockets,
+  disconnectTenantSockets,
   emitEmployeeAttendanceNotification,
   emitClientAttendanceNotification,
   emitAttendanceUpdated,

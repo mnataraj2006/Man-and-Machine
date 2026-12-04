@@ -15,6 +15,14 @@ const CLIENT_ROUTES = [
 ];
 
 test.describe('Client Portal & Role Enforcement', () => {
+  test('Trainer information displays recorded experience and honest rating availability', async ({ clientPage }) => {
+    await clientPage.goto('/client/my-trainer', { waitUntil: 'domcontentloaded' });
+    await expect(clientPage.getByText('QA Coach Vikram', { exact: true })).toBeVisible();
+    await expect(clientPage.getByText(/6 Years Experience/)).toBeVisible();
+    await expect(clientPage.getByText('No rating recorded', { exact: true })).toBeVisible();
+    await expect(clientPage.getByText(/Biomechanical Progressive Overload|Form Calibration & Hypertrophy/)).toHaveCount(0);
+  });
+
   test('All Client routes load cleanly with zero JS or 5xx errors', async ({ clientPage }) => {
     const telemetry = attachTelemetry(clientPage);
 

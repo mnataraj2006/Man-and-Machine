@@ -76,7 +76,7 @@ const tenantSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['ACTIVE', 'SUSPENDED', 'INACTIVE'],
+      enum: ['ACTIVE', 'SUSPENDED', 'INACTIVE', 'ARCHIVED'],
       default: 'ACTIVE',
       index: true,
     },

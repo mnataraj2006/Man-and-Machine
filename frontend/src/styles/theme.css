@@ -1,5 +1,5 @@
 /* ==========================================================================
-   MAN & MACHINE — CENTRALIZED THEME DESIGN TOKENS (DARK / LIGHT)
+   GYMOS — CENTRALIZED THEME DESIGN TOKENS (DARK / LIGHT)
    Public routes stay dark; authenticated dashboards honor user theme.
    ========================================================================== */
 
@@ -132,6 +132,23 @@
 }
 
 /* Light-mode root body & scrollbars */
+::selection {
+  background: var(--accent-soft);
+  color: var(--text-primary);
+}
+
+.mm-tabular,
+.mm-kpi-value,
+table td,
+table th {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
 html[data-theme="light"] body {
   background-color: var(--bg-primary);
   color: var(--text-primary);

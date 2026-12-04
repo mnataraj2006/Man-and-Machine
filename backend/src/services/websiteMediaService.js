@@ -181,6 +181,10 @@ const validateVideoUrl = (rawUrl) => {
 
 let seededOnce = false;
 const seedInitialGalleryIfEmpty = async () => {
+  // Public platform gallery is explicitly managed as shared platform content.
+  // Tenant galleries are administered through tenant-scoped CMS routes and are
+  // never bootstrapped from a single customer's historic assets.
+  if (!process.env.PLATFORM_GALLERY_BOOTSTRAP_ENABLED) return;
   if (seededOnce) return;
   const count = await WebsiteMedia.countDocuments({});
   if (count > 0) {

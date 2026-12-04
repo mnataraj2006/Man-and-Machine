@@ -1,56 +1,96 @@
+const mongoose = require('mongoose');
+
+const rateLimitBucketSchema = new mongoose.Schema(
+  {
+    key: { type: String, required: true, unique: true },
+    count: { type: Number, default: 0 },
+    expiresAt: { type: Date, required: true, index: { expires: 0 } },
+  },
+  { versionKey: false }
+);
+
+const RateLimitBucket =
+  mongoose.models.RateLimitBucket || mongoose.model('RateLimitBucket', rateLimitBucketSchema);
+
 /**
- * Lightweight sliding-window in-memory rate limiter for auth-sensitive endpoints
- * (login, forgot-password, reset-password, account activation).
+ * SEC-001: Shared MongoDB-backed sliding-window rate limiter with trusted req.ip
+ * (governed by Express `trust proxy` configuration) and bounded in-memory fallback.
  */
 const createRateLimiter = ({
   windowMs = 15 * 60 * 1000,
   max = 25,
   message = 'Too many requests. Please wait a few minutes and try again.',
   keyPrefix = 'rl',
+  keyGenerator = null,
 } = {}) => {
-  const hits = new Map();
-
-  // Periodically prune expired windows to prevent unbounded memory growth
+  const fallbackHits = new Map();
   const pruneInterval = setInterval(() => {
     const now = Date.now();
-    for (const [k, record] of hits.entries()) {
-      if (now > record.resetAt) {
-        hits.delete(k);
-      }
+    for (const [k, record] of fallbackHits.entries()) {
+      if (now > record.resetAt) fallbackHits.delete(k);
     }
   }, Math.min(windowMs, 5 * 60 * 1000));
   if (pruneInterval.unref) pruneInterval.unref();
 
-  return (req, res, next) => {
-    const ip =
-      req.headers['x-forwarded-for']?.split(',')[0]?.trim() ||
-      req.ip ||
-      req.socket?.remoteAddress ||
-      'unknown';
-    const key = `${keyPrefix}:${ip}`;
+  return async (req, res, next) => {
+    // Use Express req.ip (never raw spoofable x-forwarded-for headers)
+    const clientIp = req.ip || req.socket?.remoteAddress || 'unknown';
+    const identity = typeof keyGenerator === 'function' ? keyGenerator(req, clientIp) : clientIp;
+    const key = `${keyPrefix}:${identity}`;
     const now = Date.now();
 
-    let record = hits.get(key);
-    if (!record || now > record.resetAt) {
-      record = { count: 0, resetAt: now + windowMs };
+    try {
+      let count;
+      if (mongoose.connection.readyState === 1) {
+        const expiresAt = new Date(now + windowMs);
+        // Reset expired bucket atomically or increment active bucket
+        await RateLimitBucket.deleteOne({ key, expiresAt: { $lte: new Date(now) } }).catch(() => {});
+        const doc = await RateLimitBucket.findOneAndUpdate(
+          { key },
+          {
+            $inc: { count: 1 },
+            $setOnInsert: { expiresAt },
+          },
+          { upsert: true, new: true }
+        ).lean();
+        count = doc?.count || 1;
+      } else {
+        let record = fallbackHits.get(key);
+        if (!record || now > record.resetAt) {
+          record = { count: 0, resetAt: now + windowMs };
+        }
+        record.count += 1;
+        fallbackHits.set(key, record);
+        count = record.count;
+      }
+
+      const remaining = Math.max(0, max - count);
+      res.setHeader('X-RateLimit-Limit', String(max));
+      res.setHeader('X-RateLimit-Remaining', String(remaining));
+
+      if (count > max) {
+        res.setHeader('Retry-After', String(Math.ceil(windowMs / 1000)));
+        return res.status(429).json({
+          success: false,
+          code: 'RATE_LIMIT_EXCEEDED',
+          message,
+        });
+      }
+      return next();
+    } catch {
+      // Safe fallback to in-memory counter if store encounters transient error
+      let record = fallbackHits.get(key);
+      if (!record || now > record.resetAt) {
+        record = { count: 0, resetAt: now + windowMs };
+      }
+      record.count += 1;
+      fallbackHits.set(key, record);
+      if (record.count > max) {
+        return res.status(429).json({ success: false, code: 'RATE_LIMIT_EXCEEDED', message });
+      }
+      return next();
     }
-
-    record.count += 1;
-    hits.set(key, record);
-
-    const remaining = Math.max(0, max - record.count);
-    res.setHeader('X-RateLimit-Limit', String(max));
-    res.setHeader('X-RateLimit-Remaining', String(remaining));
-
-    if (record.count > max) {
-      return res.status(429).json({
-        success: false,
-        message,
-      });
-    }
-
-    next();
   };
 };
 
-module.exports = { createRateLimiter };
+module.exports = { createRateLimiter, RateLimitBucket };

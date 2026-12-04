@@ -18,12 +18,12 @@ const trainerProfileSchema = new mongoose.Schema(
     },
     specialization: {
       type: String,
-      default: 'Strength & Hypertrophy Conditioning',
+      default: '',
       trim: true,
     },
     experienceYears: {
       type: Number,
-      default: 5,
+      default: null,
     },
     qualification: {
       type: String,
@@ -78,13 +78,18 @@ const trainerProfileSchema = new mongoose.Schema(
       default: true,
       index: true,
     },
+    isPubliclyVisible: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
     rating: {
       type: Number,
-      default: 4.9,
+      default: null,
     },
     ratingCount: {
       type: Number,
-      default: 18,
+      default: 0,
     },
     pricing: {
       singleSession: {

@@ -1,21 +1,9 @@
-const path = require('path');
-require('dotenv').config({ path: path.join(__dirname, '.env') });
-const mongoose = require('mongoose');
-const jwt = require('jsonwebtoken');
+console.error('This legacy suite depended on pre-existing customer data and a fixed localhost API, so it is disabled.');
+console.error('Use the isolated GymOS integration test fixture under backend/src/testing instead.');
+process.exit(1);
 
-const User = require('./src/models/User');
-const Branch = require('./src/models/Branch');
-const ClientProfile = require('./src/models/ClientProfile');
-const TrainerProfile = require('./src/models/TrainerProfile');
-const MembershipPlan = require('./src/models/MembershipPlan');
-const Membership = require('./src/models/Membership');
-const TrainerBooking = require('./src/models/TrainerBooking');
-const TrainingAppointment = require('./src/models/TrainingAppointment');
-const Payment = require('./src/models/Payment');
-
-const BASE_URL = 'http://localhost:5000/api';
-
-async function runTests() {
+/* Legacy test body retained for reference only. Never execute against an inherited database. */
+/* async function runTests() {
   console.log('====================================================');
   console.log('🧪 RUNNING COMPREHENSIVE E2E TEST SUITE:');
   console.log('   MEMBERSHIP PURCHASE + SELF-TRAINED / TRAINER FLOW');
@@ -376,4 +364,4 @@ async function runTests() {
 runTests().catch((err) => {
   console.error('\n❌ E2E TEST FAILED:', err);
   process.exit(1);
-});
+}); */

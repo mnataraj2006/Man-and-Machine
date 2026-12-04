@@ -1,0 +1,141 @@
+{
+  "auth001": {
+    "ownerB": {
+      "expected": 200,
+      "actual": 200,
+      "passed": true
+    },
+    "adminB": {
+      "expected": 200,
+      "actual": 200,
+      "passed": true
+    },
+    "gymAdminB": {
+      "expected": 403,
+      "actual": 403,
+      "passed": true
+    },
+    "customWithSub": {
+      "expected": 200,
+      "actual": 200,
+      "passed": true
+    },
+    "customNoSub": {
+      "expected": 403,
+      "actual": 403,
+      "passed": true
+    },
+    "managerB": {
+      "expected": 403,
+      "actual": 403,
+      "passed": true
+    },
+    "receptionB": {
+      "expected": 403,
+      "actual": 403,
+      "passed": true
+    },
+    "accountantB": {
+      "expected": 403,
+      "actual": 403,
+      "passed": true
+    },
+    "trainerB": {
+      "expected": 403,
+      "actual": 403,
+      "passed": true
+    },
+    "employeeB": {
+      "expected": 403,
+      "actual": 403,
+      "passed": true
+    },
+    "clientB": {
+      "expected": 403,
+      "actual": 403,
+      "passed": true
+    },
+    "plat": {
+      "expected": 403,
+      "actual": 403,
+      "passed": true
+    },
+    "allPassed": true
+  },
+  "auth002": {
+    "enrollStatus": 200,
+    "badVerifyStatus": 400,
+    "goodVerifyStatus": 200,
+    "loginNoMfaStatus": 401,
+    "loginGoodMfaStatus": 200,
+    "replaceNoReauthStatus": 403,
+    "replaceWithReauthStatus": 200,
+    "oldFactorStillWorksDuringPending": true,
+    "oldFactorWorksAfterCancel": true,
+    "newFactorWorks": true,
+    "recoverySingleUse": true,
+    "disableProtected": true,
+    "passed": true
+  },
+  "sec002": {
+    "encryptedAtRest": true,
+    "dryStats": {
+      "totalScanned": 1,
+      "alreadyEncrypted": 0,
+      "migratedPlaintext": 1,
+      "rotated": 0,
+      "errors": 0
+    },
+    "applyStats": {
+      "totalScanned": 1,
+      "alreadyEncrypted": 0,
+      "migratedPlaintext": 1,
+      "rotated": 0,
+      "errors": 0
+    },
+    "rotateStats": {
+      "totalScanned": 1,
+      "alreadyEncrypted": 0,
+      "migratedPlaintext": 0,
+      "rotated": 1,
+      "errors": 0
+    },
+    "rotatedKeyPrefixV1K2": true,
+    "rotatedLoginStatus": 200,
+    "passed": true
+  },
+  "sec001": {
+    "statuses": [
+      200,
+      200,
+      200,
+      429
+    ],
+    "passed": true
+  },
+  "flow002": {
+    "legacyStatus": 410,
+    "bypassTenantCreated": false,
+    "passed": true
+  },
+  "isolation": {
+    "finABranchNames": [
+      "Branch A1"
+    ],
+    "noCrossTenantBranchLeak": true,
+    "customPlanBlocksBiometric": true,
+    "suspendedLoginStatus": 403,
+    "passed": true
+  },
+  "session": {
+    "afterLogoutStatus": 401,
+    "passed": true
+  },
+  "websocket": {
+    "unauthRejected": true,
+    "clientRoleRejected": true,
+    "ownerConnected": true,
+    "ownerScopeTenantMatches": true,
+    "passed": true
+  }
+}

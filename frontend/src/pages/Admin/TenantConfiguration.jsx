@@ -27,7 +27,25 @@ export default function TenantConfiguration() {
   const [general, setGeneral] = useState({});
   const [branding, setBranding] = useState({ primaryColor: '#F24B3D', secondaryColor: '#16161A', accentColor: '#F59E0B', logoUrl: '', faviconUrl: '' });
   const [localization, setLocalization] = useState({ country: 'India', currency: 'INR', currencySymbol: '₹', dateFormat: 'DD/MM/YYYY', timeFormat: '12h', timezone: 'Asia/Kolkata', language: 'en' });
-  const [membership, setMembership] = useState({ defaultDurationDays: 30, gracePeriodDays: 0, autoRenewalReminderDays: 7, allowSelfRenewal: true, termsAndConditions: '' });
+  const [membership, setMembership] = useState({
+    defaultDurationDays: 30,
+    gracePeriodDays: 0,
+    autoRenewalReminderDays: 7,
+    allowSelfRenewal: true,
+    termsAndConditions: '',
+    memberRegistrationSettings: {
+      isPubliclyListed: true,
+      allowPublicSelfRegistration: true,
+      approvalPolicy: 'AUTO_APPROVE',
+      publicRegistrationNote: '',
+    },
+  });
+  const currentUser = authService.getUser();
+  const userEnt = currentUser?.entitlements || null;
+  const canConfigureSelfRegistration =
+    !userEnt ||
+    userEnt.isLegacyUnassigned ||
+    (Array.isArray(userEnt.features) && userEnt.features.includes('CLIENT_SELF_REGISTRATION'));
   const [documents, setDocuments] = useState({ headerTagline: '', showLogoOnInvoices: true, showBranchAddress: true, invoiceFooter: '', receiptFooter: '' });
   const [finance, setFinance] = useState({ prefix: 'MM', receiptPrefix: 'RCP', expensePrefix: 'EXP', gstEnabled: false, gstRate: 18, gstNumber: '', receiptFooter: '' });
   const [notifications, setNotifications] = useState({ smsEnabled: false, emailEnabled: true, ownerName: '', ownerPhone: '', ownerEmail: '' });
@@ -70,6 +88,12 @@ export default function TenantConfiguration() {
       autoRenewalReminderDays: t.membershipSettings?.autoRenewalReminderDays ?? 7,
       allowSelfRenewal: t.membershipSettings?.allowSelfRenewal !== false,
       termsAndConditions: t.membershipSettings?.termsAndConditions || '',
+      memberRegistrationSettings: {
+        isPubliclyListed: t.memberRegistrationSettings?.isPubliclyListed !== false,
+        allowPublicSelfRegistration: t.memberRegistrationSettings?.allowPublicSelfRegistration !== false,
+        approvalPolicy: t.memberRegistrationSettings?.approvalPolicy || 'AUTO_APPROVE',
+        publicRegistrationNote: t.memberRegistrationSettings?.publicRegistrationNote || '',
+      },
     });
     setDocuments({
       headerTagline: t.documentBranding?.headerTagline || '',
@@ -372,7 +396,7 @@ export default function TenantConfiguration() {
         )}
 
         {activeTab === 'membership' && (
-          <div className="space-y-3">
+          <div className="space-y-4">
             <h2 className="text-lg font-bold">Membership Rules</h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <input type="number" value={membership.defaultDurationDays} onChange={(e) => setMembership((p) => ({ ...p, defaultDurationDays: Number(e.target.value) }))} placeholder="Default Duration (days)" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
@@ -380,6 +404,88 @@ export default function TenantConfiguration() {
               <input type="number" value={membership.autoRenewalReminderDays} onChange={(e) => setMembership((p) => ({ ...p, autoRenewalReminderDays: Number(e.target.value) }))} placeholder="Reminder Days" className="px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
             </div>
             <textarea rows={3} value={membership.termsAndConditions} onChange={(e) => setMembership((p) => ({ ...p, termsAndConditions: e.target.value }))} placeholder="Membership terms and conditions" className="w-full px-3.5 py-2.5 rounded-xl bg-[#111] border border-[#2A2A32] text-sm" />
+
+            <div className="rounded-xl border border-[#2A2A32] bg-[#111] p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-white">Public Directory &amp; Member Self-Registration</h3>
+                {!canConfigureSelfRegistration && (
+                  <span className="rounded-full bg-[#F24B3D]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#F24B3D]">
+                    Requires CLIENT_SELF_REGISTRATION
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-6 text-xs text-[#D4D4D8]">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    disabled={!canConfigureSelfRegistration}
+                    checked={Boolean(membership.memberRegistrationSettings?.isPubliclyListed)}
+                    onChange={(e) =>
+                      setMembership((p) => ({
+                        ...p,
+                        memberRegistrationSettings: {
+                          ...p.memberRegistrationSettings,
+                          isPubliclyListed: e.target.checked,
+                        },
+                      }))
+                    }
+                  />
+                  List gym in public directory (`/register-member`)
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    disabled={!canConfigureSelfRegistration}
+                    checked={Boolean(membership.memberRegistrationSettings?.allowPublicSelfRegistration)}
+                    onChange={(e) =>
+                      setMembership((p) => ({
+                        ...p,
+                        memberRegistrationSettings: {
+                          ...p.memberRegistrationSettings,
+                          allowPublicSelfRegistration: e.target.checked,
+                        },
+                      }))
+                    }
+                  />
+                  Allow online member self-registration
+                </label>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <select
+                  disabled={!canConfigureSelfRegistration}
+                  value={membership.memberRegistrationSettings?.approvalPolicy || 'AUTO_APPROVE'}
+                  onChange={(e) =>
+                    setMembership((p) => ({
+                      ...p,
+                      memberRegistrationSettings: {
+                        ...p.memberRegistrationSettings,
+                        approvalPolicy: e.target.value,
+                      },
+                    }))
+                  }
+                  className="px-3.5 py-2.5 rounded-xl bg-[#18181B] border border-[#2A2A32] text-sm disabled:opacity-50"
+                >
+                  <option value="AUTO_APPROVE">Auto-Approve New Members</option>
+                  <option value="ADMIN_APPROVAL">Require Admin Approval</option>
+                </select>
+                <input
+                  disabled={!canConfigureSelfRegistration}
+                  value={membership.memberRegistrationSettings?.publicRegistrationNote || ''}
+                  onChange={(e) =>
+                    setMembership((p) => ({
+                      ...p,
+                      memberRegistrationSettings: {
+                        ...p.memberRegistrationSettings,
+                        publicRegistrationNote: e.target.value,
+                      },
+                    }))
+                  }
+                  placeholder="Public registration note (optional)"
+                  className="px-3.5 py-2.5 rounded-xl bg-[#18181B] border border-[#2A2A32] text-sm disabled:opacity-50"
+                />
+              </div>
+            </div>
+
             <button disabled={saving} onClick={() => saveSection('membership', membership)} className="px-5 py-2.5 rounded-xl bg-[#D62E1F] text-white text-sm font-semibold cursor-pointer">Save Membership Rules</button>
           </div>
         )}

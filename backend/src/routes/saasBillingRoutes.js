@@ -1,8 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const saasBillingController = require('../controllers/saasBillingController');
-const { protect, authorize } = require('../middleware/authMiddleware');
+const { protect, authorize, authorizeTenantAdminPortal } = require('../middleware/authMiddleware');
 const { requirePlatformPermission } = require('../utils/platformPermissions');
+const { requireTenantPermission } = require('../utils/tenantPermissions');
 const { createRateLimiter } = require('../middleware/rateLimitMiddleware');
 
 // Public SaaS Payment Webhook (authenticated via HMAC signature on rawBody)
@@ -35,14 +36,19 @@ router.use(
 );
 
 // Tenant Owner Billing Portal (ADMIN only)
-router.get('/overview', authorize('ADMIN'), saasBillingController.getBillingOverview);
-router.post('/trial/start', authorize('ADMIN'), saasBillingController.startTrial);
-router.post('/checkout/order', authorize('ADMIN'), saasBillingController.createCheckoutOrder);
-router.post('/checkout/verify', authorize('ADMIN'), saasBillingController.verifyCheckoutPayment);
-router.post('/plan-change', authorize('ADMIN'), saasBillingController.requestPlanChange);
-router.post('/cancel', authorize('ADMIN'), saasBillingController.cancelMySubscription);
-router.get('/invoices/:id', authorize('ADMIN'), saasBillingController.getInvoice);
-router.get('/invoices/:id/download', authorize('ADMIN'), saasBillingController.downloadInvoice);
+const requireBillingManage = [
+  authorizeTenantAdminPortal('GYM_OWNER', 'GYM_ADMIN', 'ADMIN'),
+  requireTenantPermission('subscription.manage'),
+];
+
+router.get('/overview', ...requireBillingManage, saasBillingController.getBillingOverview);
+router.post('/trial/start', ...requireBillingManage, saasBillingController.startTrial);
+router.post('/checkout/order', ...requireBillingManage, saasBillingController.createCheckoutOrder);
+router.post('/checkout/verify', ...requireBillingManage, saasBillingController.verifyCheckoutPayment);
+router.post('/plan-change', ...requireBillingManage, saasBillingController.requestPlanChange);
+router.post('/cancel', ...requireBillingManage, saasBillingController.cancelMySubscription);
+router.get('/invoices/:id', ...requireBillingManage, saasBillingController.getInvoice);
+router.get('/invoices/:id/download', ...requireBillingManage, saasBillingController.downloadInvoice);
 
 // Platform Administration (Platform RBAC)
 router.get('/platform/analytics', requirePlatformPermission('VIEW_BILLING'), saasBillingController.getPlatformAnalytics);

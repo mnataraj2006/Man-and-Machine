@@ -1,0 +1,9 @@
+{
+  "totalCurrentPageFiles": 66,
+  "runtimeTestedRoutes": 50,
+  "all14RolesLoginVerifiedInBrowser": true,
+  "journeysPassed": 13,
+  "journeysTotal": 13,
+  "fixedDefects": 5,
+  "responsiveViewportsPassed": true
+}

@@ -202,8 +202,8 @@ const getDashboardSummary = async (req, res, next) => {
           name: activeTrainerUser.name,
           email: activeTrainerUser.email,
           phone: activeTrainerUser.phone || trainerProf?.contactPhone || '',
-          specialization: trainerProf?.specialization || 'Strength & Conditioning',
-          experienceYears: trainerProf?.experienceYears || 5,
+          specialization: trainerProf?.specialization || '',
+          experienceYears: trainerProf?.experienceYears ?? null,
           bio: trainerProf?.bio || '',
           ...serializeTrainerPhoto(trainerProf),
         };
@@ -904,7 +904,7 @@ const checkoutMembership = async (req, res, next) => {
       trainerInfo = {
         id: trainerUser._id,
         name: trainerUser.name,
-        specialization: trainerProf?.specialization || 'Strength & Conditioning',
+        specialization: trainerProf?.specialization || '',
         sessionPrice: trainerPrice,
         date: date || null,
         startTime: startTime || null,
@@ -1385,11 +1385,11 @@ const getTrainer = async (req, res, next) => {
       name: trainerUser.name,
       email: trainerUser.email,
       phone: trainerProf?.contactPhone || trainerUser.phone,
-      specialization: trainerProf?.specialization || 'Strength & Conditioning',
-      experienceYears: trainerProf?.experienceYears || 5,
+      specialization: trainerProf?.specialization || '',
+      experienceYears: trainerProf?.experienceYears ?? null,
       bio: trainerProf?.bio || '',
       branch: trainerUser.branchId,
-      rating: trainerProf?.rating || 4.9,
+      rating: trainerProf?.rating ?? null,
       ...serializeTrainerPhoto(trainerProf),
       pricing: trainerProf?.pricing || {
         singleSession: { price: 500, enabled: true },
@@ -1472,6 +1472,7 @@ const getAvailableTrainers = async (req, res, next) => {
     const trainerIds = trainerUsers.map((u) => u._id);
     const profiles = await TrainerProfile.find({
       userId: { $in: trainerIds },
+      isPubliclyVisible: true,
       isAvailable: { $ne: false },
       acceptingClients: { $ne: false },
     });
@@ -1479,7 +1480,7 @@ const getAvailableTrainers = async (req, res, next) => {
     const profileMap = new Map();
     profiles.forEach((p) => profileMap.set(p.userId.toString(), p));
 
-    const result = trainerUsers.map((u) => {
+    const result = trainerUsers.filter((u) => profileMap.has(u._id.toString())).map((u) => {
       const prof = profileMap.get(u._id.toString());
       return {
         _id: u._id,
@@ -1487,11 +1488,11 @@ const getAvailableTrainers = async (req, res, next) => {
         email: u.email,
         phone: prof?.contactPhone || u.phone,
         branch: u.branchId,
-        specialization: prof?.specialization || 'Strength & Conditioning',
-        experienceYears: prof?.experienceYears || 5,
-        bio: prof?.bio || 'Certified fitness professional dedicated to biomechanical precision and progressive overload.',
-        rating: prof?.rating || 4.9,
-        ratingCount: prof?.ratingCount || 18,
+        specialization: prof?.specialization || '',
+        experienceYears: prof?.experienceYears ?? null,
+        bio: prof?.bio || '',
+        rating: prof?.rating ?? null,
+        ratingCount: prof?.ratingCount ?? 0,
         activeClientsCount: prof?.activeClientsCount || 0,
         isAvailable: prof?.isAvailable !== false,
         acceptingClients: prof?.acceptingClients !== false,
@@ -1551,10 +1552,10 @@ const getTrainerPublicProfile = async (req, res, next) => {
         phone: profile?.contactPhone || trainerUser.phone,
         branch: trainerUser.branchId,
         specialization: profile?.specialization || 'Strength & Hypertrophy Conditioning',
-        experienceYears: profile?.experienceYears || 5,
+        experienceYears: profile?.experienceYears ?? null,
         bio: profile?.bio || '',
-        rating: profile?.rating || 4.9,
-        ratingCount: profile?.ratingCount || 18,
+        rating: profile?.rating ?? null,
+        ratingCount: profile?.ratingCount ?? 0,
         ...serializeTrainerPhoto(profile),
         pricing: profile?.pricing || {
           singleSession: { price: 500, enabled: true },

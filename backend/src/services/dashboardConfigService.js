@@ -46,8 +46,11 @@ function invalidateConfigCache(scopeKey) {
  * - Branch-level ADMIN (reqUser.branchId != null) can ONLY access their own branch.
  * - HQ ADMIN (reqUser.branchId == null) can access GLOBAL (null) or any valid branchId.
  */
-async function resolveAuthorizedBranchScope(reqUser, requestedBranchId = null) {
-  if (!reqUser || !['GYM_OWNER', 'ADMIN', 'GYM_ADMIN', 'BRANCH_MANAGER'].includes(reqUser.role)) {
+async function resolveAuthorizedBranchScope(reqUser, requestedBranchId = null, { allowReadStaff = false } = {}) {
+  const allowedRoles = allowReadStaff
+    ? ['GYM_OWNER', 'ADMIN', 'GYM_ADMIN', 'BRANCH_MANAGER', 'RECEPTIONIST', 'ACCOUNTANT']
+    : ['GYM_OWNER', 'ADMIN', 'GYM_ADMIN', 'BRANCH_MANAGER'];
+  if (!reqUser || !allowedRoles.includes(reqUser.role)) {
     throw createHttpError('Forbidden: Only authorized administrators can access Value Configuration.', 403);
   }
 
@@ -276,7 +279,8 @@ function serializeConfig(doc) {
 async function getOrCreateConfiguration({ reqUser, requestedBranchId = null }) {
   const { tenantId, branchId, scopeKey, isBranchRestricted } = await resolveAuthorizedBranchScope(
     reqUser,
-    requestedBranchId
+    requestedBranchId,
+    { allowReadStaff: true }
   );
 
   const cacheKey = getConfigCacheKey(scopeKey);

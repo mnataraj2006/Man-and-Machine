@@ -8,7 +8,6 @@ const {
   saveProcessedWebsiteImage,
   deleteStoredWebsiteMedia,
   validateVideoUrl,
-  seedInitialGalleryIfEmpty,
 } = require('../services/websiteMediaService');
 
 const clearPublicWebsiteCache = () => {
@@ -17,34 +16,53 @@ const clearPublicWebsiteCache = () => {
   }
 };
 
+const validTenantCacheId = (tenantId) => (tenantId && mongoose.Types.ObjectId.isValid(tenantId) ? String(tenantId) : '');
+const requireGymAdminTenant = (req, res) => {
+  const tenantId = req.user?.tenantId?._id || req.user?.tenantId;
+  if (!tenantId || !mongoose.Types.ObjectId.isValid(tenantId)) {
+    res.status(403).json({ success: false, code: 'TENANT_REQUIRED', message: 'Gym tenant context is required.' });
+    return null;
+  }
+  return tenantId;
+};
+
 // ==========================================
 // PUBLIC ENDPOINTS
 // ==========================================
 
 const getPublicGallery = async (req, res, next) => {
   try {
+    const tenantId = validTenantCacheId(req.query.tenantId);
+    if (!tenantId) return res.status(400).json({ success: false, code: 'TENANT_SELECTION_REQUIRED', message: 'Select a gym to view its gallery.' });
+    const Tenant = require('../models/Tenant');
+    const eligible = await Tenant.findOne({ _id: tenantId, status: 'ACTIVE', 'memberRegistrationSettings.isPubliclyListed': { $ne: false } }).select('_id').lean();
+    if (!eligible) return res.status(404).json({ success: false, code: 'GYM_NOT_AVAILABLE', message: 'Selected gym is unavailable.' });
+    const entitlements = await require('../services/saasUsageEntitlementService').getTenantEntitlements(eligible._id);
+    if (!entitlements.isEntitled || !entitlements.features.includes('GYM_ADMINISTRATION')) return res.status(404).json({ success: false, code: 'GYM_NOT_AVAILABLE', message: 'Selected gym is unavailable.' });
     const category = String(req.query.category || 'ALL').toUpperCase().trim();
-    const cacheKey = `public:gallery:${category}`;
+    const cacheKey = `public:gallery:${tenantId}:${category}`;
     const cached = dashboardCache.getCached(cacheKey);
     if (cached) {
       return res.status(200).json(cached);
     }
 
-    await seedInitialGalleryIfEmpty();
-
-    const query = { active: true, isDeleted: false };
+    const query = { tenantId, active: true, isDeleted: false };
     if (category && category !== 'ALL') {
       query.category = category;
     }
 
-    const items = await WebsiteMedia.find(query)
+    const page = Math.max(1, Number.parseInt(req.query.page || '1', 10) || 1);
+    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit || '24', 10) || 24));
+    const [items, total] = await Promise.all([WebsiteMedia.find(query)
       .sort({ displayOrder: 1, createdAt: -1 })
       .select('type title description category mediaUrl thumbnailUrl width height durationSeconds displayOrder featured createdAt')
-      .lean();
+      .skip((page - 1) * limit).limit(limit)
+      .lean(),
+      WebsiteMedia.countDocuments(query)]);
 
     const categoriesPresent = Array.from(
       new Set(
-        (await WebsiteMedia.find({ active: true, isDeleted: false }).select('category').lean()).map(
+        (await WebsiteMedia.find({ tenantId, active: true, isDeleted: false }).select('category').lean()).map(
           (i) => i.category || 'OTHER'
         )
       )
@@ -53,6 +71,9 @@ const getPublicGallery = async (req, res, next) => {
     const payload = {
       success: true,
       count: items.length,
+      total,
+      page,
+      limit,
       categories: ['ALL', ...categoriesPresent],
       items,
     };
@@ -66,13 +87,19 @@ const getPublicGallery = async (req, res, next) => {
 
 const getPublicWebsiteContent = async (req, res, next) => {
   try {
-    const cacheKey = 'public:website-content';
-    const cached = dashboardCache.getCached(cacheKey);
-    if (cached) {
-      return res.status(200).json(cached);
+    const tenantId = validTenantCacheId(req.query.tenantId);
+    if (!tenantId || !mongoose.Types.ObjectId.isValid(tenantId)) {
+      return res.status(400).json({ success: false, code: 'TENANT_SELECTION_REQUIRED', message: 'Select a gym to view its website content.' });
     }
-
-    const doc = await WebsiteContent.getOrCreateMain();
+    const Tenant = require('../models/Tenant');
+    const tenant = await Tenant.findOne({ _id: tenantId, status: 'ACTIVE', 'memberRegistrationSettings.isPubliclyListed': { $ne: false } }).select('_id').lean();
+    if (!tenant) return res.status(404).json({ success: false, code: 'GYM_NOT_AVAILABLE', message: 'Selected gym is unavailable.' });
+    const entitlements = await require('../services/saasUsageEntitlementService').getTenantEntitlements(tenant._id);
+    if (!entitlements.isEntitled || !entitlements.features.includes('GYM_ADMINISTRATION')) return res.status(404).json({ success: false, code: 'GYM_NOT_AVAILABLE', message: 'Selected gym is unavailable.' });
+    const cacheKey = `public:website-content:${tenantId}`;
+    const cached = dashboardCache.getCached(cacheKey);
+    if (cached) return res.status(200).json(cached);
+    const doc = await WebsiteContent.getOrCreateMain(tenant._id);
     const plain = doc.toObject();
     delete plain.hero?.backgroundStorageKey;
     delete plain.about?.imageStorageKey;
@@ -100,9 +127,10 @@ const getPublicWebsiteContent = async (req, res, next) => {
 
 const getAdminGallery = async (req, res, next) => {
   try {
-    await seedInitialGalleryIfEmpty();
+    const tenantId = requireGymAdminTenant(req, res);
+    if (!tenantId) return;
     const { category, type, status } = req.query;
-    const query = { isDeleted: false };
+    const query = { tenantId, isDeleted: false };
 
     if (category && category !== 'ALL') query.category = String(category).toUpperCase().trim();
     if (type && type !== 'ALL') query.type = String(type).toUpperCase().trim();
@@ -183,6 +211,7 @@ const createGalleryMedia = async (req, res, next) => {
     let created;
     try {
       created = await WebsiteMedia.create({
+        tenantId: req.user?.tenantId?._id || req.user?.tenantId,
         type,
         title,
         description,
@@ -222,12 +251,14 @@ const createGalleryMedia = async (req, res, next) => {
 
 const updateGalleryMedia = async (req, res, next) => {
   try {
+    const tenantId = requireGymAdminTenant(req, res);
+    if (!tenantId) return;
     const { id } = req.params;
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({ success: false, message: 'Invalid media ID.' });
     }
 
-    const item = await WebsiteMedia.findOne({ _id: id, isDeleted: false });
+    const item = await WebsiteMedia.findOne({ _id: id, tenantId, isDeleted: false });
     if (!item) {
       return res.status(404).json({ success: false, message: 'Gallery item not found.' });
     }
@@ -324,12 +355,14 @@ const updateGalleryMedia = async (req, res, next) => {
 
 const toggleGalleryMediaStatus = async (req, res, next) => {
   try {
+    const tenantId = requireGymAdminTenant(req, res);
+    if (!tenantId) return;
     const { id } = req.params;
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({ success: false, message: 'Invalid media ID.' });
     }
 
-    const item = await WebsiteMedia.findOne({ _id: id, isDeleted: false });
+    const item = await WebsiteMedia.findOne({ _id: id, tenantId, isDeleted: false });
     if (!item) {
       return res.status(404).json({ success: false, message: 'Gallery item not found.' });
     }
@@ -357,6 +390,8 @@ const toggleGalleryMediaStatus = async (req, res, next) => {
 
 const reorderGalleryMedia = async (req, res, next) => {
   try {
+    const tenantId = requireGymAdminTenant(req, res);
+    if (!tenantId) return;
     const { items, orderedIds } = req.body || {};
     const updates = [];
 
@@ -365,7 +400,7 @@ const reorderGalleryMedia = async (req, res, next) => {
         if (entry?.id && mongoose.Types.ObjectId.isValid(entry.id) && Number.isFinite(Number(entry.displayOrder))) {
           updates.push({
             updateOne: {
-              filter: { _id: entry.id, isDeleted: false },
+              filter: { _id: entry.id, tenantId, isDeleted: false },
               update: { $set: { displayOrder: Number(entry.displayOrder), updatedBy: req.user?._id || null } },
             },
           });
@@ -376,7 +411,7 @@ const reorderGalleryMedia = async (req, res, next) => {
         if (mongoose.Types.ObjectId.isValid(id)) {
           updates.push({
             updateOne: {
-              filter: { _id: id, isDeleted: false },
+              filter: { _id: id, tenantId, isDeleted: false },
               update: { $set: { displayOrder: idx + 1, updatedBy: req.user?._id || null } },
             },
           });
@@ -402,12 +437,14 @@ const reorderGalleryMedia = async (req, res, next) => {
 
 const deleteGalleryMedia = async (req, res, next) => {
   try {
+    const tenantId = requireGymAdminTenant(req, res);
+    if (!tenantId) return;
     const { id } = req.params;
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({ success: false, message: 'Invalid media ID.' });
     }
 
-    const item = await WebsiteMedia.findOne({ _id: id, isDeleted: false });
+    const item = await WebsiteMedia.findOne({ _id: id, tenantId, isDeleted: false });
     if (!item) {
       return res.status(404).json({ success: false, message: 'Gallery item not found.' });
     }
@@ -464,7 +501,9 @@ const SECTION_IMAGE_FIELDS = {
 
 const getAdminWebsiteContent = async (req, res, next) => {
   try {
-    const doc = await WebsiteContent.getOrCreateMain();
+    const tenantId = requireGymAdminTenant(req, res);
+    if (!tenantId) return;
+    const doc = await WebsiteContent.getOrCreateMain(tenantId);
     res.status(200).json({
       success: true,
       content: doc,
@@ -481,7 +520,9 @@ const updateWebsiteContentSection = async (req, res, next) => {
       return res.status(400).json({ success: false, message: `Unsupported website section: ${section}` });
     }
 
-    const doc = await WebsiteContent.getOrCreateMain();
+    const tenantId = requireGymAdminTenant(req, res);
+    if (!tenantId) return;
+    const doc = await WebsiteContent.getOrCreateMain(tenantId);
     const imageFile = req.files?.image?.[0] || null;
 
     let processedImage = null;

@@ -1,0 +1,85 @@
+{
+  "remainingGaps": {
+    "landingPage": {
+      "passed": false,
+      "noLegacyMMId": true
+    },
+    "legalAndRecovery": {
+      "termsOk": true,
+      "privacyOk": true,
+      "forgotOk": true,
+      "resetOk": true,
+      "activateOk": true,
+      "passed": true
+    },
+    "billingPage": {
+      "passed": true
+    },
+    "receptionistBillingHidden": true,
+    "webSocket404Count": 0
+  },
+  "themes": {
+    "lightBg": "rgb(244, 246, 248)",
+    "lightThemeApplied": true
+  },
+  "responsive": {
+    "320": {
+      "scrollWidth": 320,
+      "innerWidth": 320,
+      "hasOverflow": false
+    },
+    "360": {
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "hasOverflow": false
+    },
+    "390": {
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "hasOverflow": false
+    },
+    "480": {
+      "scrollWidth": 480,
+      "innerWidth": 480,
+      "hasOverflow": false
+    },
+    "768": {
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "hasOverflow": false
+    },
+    "1024": {
+      "scrollWidth": 1024,
+      "innerWidth": 1024,
+      "hasOverflow": false
+    },
+    "1280": {
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "hasOverflow": false
+    },
+    "1440": {
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "hasOverflow": false
+    },
+    "1920": {
+      "scrollWidth": 1920,
+      "innerWidth": 1920,
+      "hasOverflow": false
+    }
+  },
+  "financialPreserved": {
+    "shows6000": true,
+    "shows5000": true,
+    "shows1000": true,
+    "shows1200": true,
+    "shows3800": true
+  },
+  "exportVerified": {},
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+}

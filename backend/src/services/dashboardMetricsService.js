@@ -102,11 +102,12 @@ async function computeConfiguredMetrics({ tenantId = null, branchId = null, enab
     'monthPlanExpiry',
   ].some((k) => kpiSet.has(k));
 
-  const needsUserAgg = [
+  const needsClientProfileCount = [
     'totalMemberCount',
     'inactiveMemberCount',
-    'activeStaffCount',
   ].some((k) => kpiSet.has(k));
+
+  const needsUserAgg = kpiSet.has('activeStaffCount');
 
   const needsInvoiceAgg = [
     'todayNewMembershipCount',
@@ -167,24 +168,24 @@ async function computeConfiguredMetrics({ tenantId = null, branchId = null, enab
       facets.activeMemberUsers = [
         {
           $match: {
-            userId: { $ne: null },
+            $or: [{ clientProfileId: { $ne: null } }, { userId: { $ne: null } }],
             status: 'ACTIVE',
             startDate: { $lte: w.endOfToday },
             expiryDate: { $gte: w.now },
           },
         },
-        { $group: { _id: '$userId' } },
+        { $group: { _id: { $ifNull: ['$clientProfileId', '$userId'] } } },
       ];
     }
     if (kpiSet.has('membershipExpiryCount')) {
       facets.expiredUsers = [
         {
           $match: {
-            userId: { $ne: null },
+            $or: [{ clientProfileId: { $ne: null } }, { userId: { $ne: null } }],
             $or: [{ status: 'EXPIRED' }, { expiryDate: { $lt: w.now } }],
           },
         },
-        { $group: { _id: '$userId' } },
+        { $group: { _id: { $ifNull: ['$clientProfileId', '$userId'] } } },
       ];
     }
     if (kpiSet.has('todayPlanExpiry')) {
@@ -208,21 +209,22 @@ async function computeConfiguredMetrics({ tenantId = null, branchId = null, enab
 
     tasks.membership = Membership.aggregate([
       { $match: branchMatch },
-      { $project: { userId: 1, status: 1, startDate: 1, expiryDate: 1, createdAt: 1 } },
+      { $project: { clientProfileId: 1, userId: 1, status: 1, startDate: 1, expiryDate: 1, createdAt: 1 } },
       { $facet: facets },
     ]);
   }
 
+  if (needsClientProfileCount) {
+    tasks.totalClientProfiles = ClientProfile.countDocuments({ ...branchMatch });
+  }
+
   if (needsUserAgg) {
     const facets = {};
-    if (kpiSet.has('totalMemberCount') || kpiSet.has('inactiveMemberCount')) {
-      facets.totalClients = [{ $match: { role: 'CLIENT' } }, { $count: 'count' }];
-    }
     if (kpiSet.has('activeStaffCount')) {
       facets.activeTrainers = [{ $match: { role: 'TRAINER', status: 'ACTIVE' } }, { $count: 'count' }];
     }
     tasks.users = User.aggregate([
-      { $match: { ...branchMatch, role: { $in: ['CLIENT', 'TRAINER'] } } },
+      { $match: { ...branchMatch, role: 'TRAINER' } },
       { $project: { role: 1, status: 1 } },
       { $facet: facets },
     ]);
@@ -274,45 +276,45 @@ async function computeConfiguredMetrics({ tenantId = null, branchId = null, enab
       facets.todayPendingCollection = [
         {
           $match: {
-            status: { $in: ['PENDING', 'PARTIAL', 'OVERDUE'] },
+            status: { $in: ['PENDING', 'PARTIALLY_PAID'] },
             createdAt: { $gte: w.startOfToday, $lte: w.endOfToday },
           },
         },
-        { $group: { _id: null, total: { $sum: { $ifNull: ['$balanceDue', 0] } } } },
+        { $group: { _id: null, total: { $sum: { $ifNull: ['$balanceAmount', 0] } } } },
       ];
     }
     if (kpiSet.has('weekPendingCollection')) {
       facets.weekPendingCollection = [
         {
           $match: {
-            status: { $in: ['PENDING', 'PARTIAL', 'OVERDUE'] },
+            status: { $in: ['PENDING', 'PARTIALLY_PAID'] },
             createdAt: { $gte: w.startOfWeek, $lte: w.endOfWeek },
           },
         },
-        { $group: { _id: null, total: { $sum: { $ifNull: ['$balanceDue', 0] } } } },
+        { $group: { _id: null, total: { $sum: { $ifNull: ['$balanceAmount', 0] } } } },
       ];
     }
     if (kpiSet.has('monthPendingCollection')) {
       facets.monthPendingCollection = [
         {
           $match: {
-            status: { $in: ['PENDING', 'PARTIAL', 'OVERDUE'] },
+            status: { $in: ['PENDING', 'PARTIALLY_PAID'] },
             createdAt: { $gte: w.startOfMonth, $lte: w.endOfMonth },
           },
         },
-        { $group: { _id: null, total: { $sum: { $ifNull: ['$balanceDue', 0] } } } },
+        { $group: { _id: null, total: { $sum: { $ifNull: ['$balanceAmount', 0] } } } },
       ];
     }
     if (kpiSet.has('pendingBalance')) {
       facets.pendingBalance = [
-        { $match: { status: { $in: ['PENDING', 'PARTIAL', 'OVERDUE'] } } },
-        { $group: { _id: null, total: { $sum: { $ifNull: ['$balanceDue', 0] } } } },
+        { $match: { status: { $in: ['PENDING', 'PARTIALLY_PAID'] } } },
+        { $group: { _id: null, total: { $sum: { $ifNull: ['$balanceAmount', 0] } } } },
       ];
     }
 
     tasks.invoices = Invoice.aggregate([
       { $match: branchMatch },
-      { $project: { category: 1, status: 1, balanceDue: 1, createdAt: 1 } },
+      { $project: { category: 1, status: 1, balanceAmount: 1, createdAt: 1 } },
       { $facet: facets },
     ]);
   }
@@ -446,13 +448,13 @@ async function computeConfiguredMetrics({ tenantId = null, branchId = null, enab
     const until = new Date(w.endOfToday.getTime() + (rCfg.pendingBalanceReminder.daysBefore ?? 10) * 86400000);
     reminderTasks.pendingBalanceReminder = Invoice.find({
       ...branchMatch,
-      status: { $in: ['PENDING', 'PARTIAL'] },
-      balanceDue: { $gt: 0 },
+      status: { $in: ['PENDING', 'PARTIALLY_PAID'] },
+      balanceAmount: { $gt: 0 },
       $or: [{ dueDate: { $gte: w.startOfToday, $lte: until } }, { dueDate: null }],
     })
       .sort({ dueDate: 1, createdAt: -1 })
       .limit(limit)
-      .select('invoiceNumber clientId clientProfileId branchId balanceDue totalAmount dueDate category description')
+      .select('invoiceNumber clientId clientProfileId branchId balanceAmount totalAmount dueDate category description')
       .populate('clientId', 'name phone')
       .populate('clientProfileId', 'name phone')
       .populate('branchId', 'city')
@@ -464,8 +466,8 @@ async function computeConfiguredMetrics({ tenantId = null, branchId = null, enab
     const daysAfter = rCfg.pendingBalanceOverdue.daysAfter ?? 10;
     const overdueQuery = {
       ...branchMatch,
-      status: { $in: ['PENDING', 'PARTIAL', 'OVERDUE'] },
-      balanceDue: { $gt: 0 },
+      status: { $in: ['PENDING', 'PARTIALLY_PAID'] },
+      balanceAmount: { $gt: 0 },
       dueDate: { $lt: w.startOfToday },
     };
     if (daysAfter > 0) {
@@ -474,7 +476,7 @@ async function computeConfiguredMetrics({ tenantId = null, branchId = null, enab
     reminderTasks.pendingBalanceOverdue = Invoice.find(overdueQuery)
       .sort({ dueDate: -1 })
       .limit(limit)
-      .select('invoiceNumber clientId clientProfileId branchId balanceDue totalAmount dueDate category description')
+      .select('invoiceNumber clientId clientProfileId branchId balanceAmount totalAmount dueDate category description')
       .populate('clientId', 'name phone')
       .populate('clientProfileId', 'name phone')
       .populate('branchId', 'city')
@@ -489,13 +491,13 @@ async function computeConfiguredMetrics({ tenantId = null, branchId = null, enab
     reminderTasks.storePendingBalanceUpcomingReminder = Invoice.find({
       ...branchMatch,
       category: 'OTHER_SERVICE',
-      status: { $in: ['PENDING', 'PARTIAL'] },
-      balanceDue: { $gt: 0 },
+      status: { $in: ['PENDING', 'PARTIALLY_PAID'] },
+      balanceAmount: { $gt: 0 },
       $or: [{ dueDate: { $gte: w.startOfToday, $lte: until } }, { dueDate: null }],
     })
       .sort({ dueDate: 1, createdAt: -1 })
       .limit(limit)
-      .select('invoiceNumber clientId clientProfileId branchId balanceDue totalAmount dueDate description')
+      .select('invoiceNumber clientId clientProfileId branchId balanceAmount totalAmount dueDate description')
       .populate('clientId', 'name phone')
       .populate('clientProfileId', 'name phone')
       .populate('branchId', 'city')
@@ -508,8 +510,8 @@ async function computeConfiguredMetrics({ tenantId = null, branchId = null, enab
     const storeOverdueQuery = {
       ...branchMatch,
       category: 'OTHER_SERVICE',
-      status: { $in: ['PENDING', 'PARTIAL', 'OVERDUE'] },
-      balanceDue: { $gt: 0 },
+      status: { $in: ['PENDING', 'PARTIALLY_PAID'] },
+      balanceAmount: { $gt: 0 },
       dueDate: { $lt: w.startOfToday },
     };
     if (daysAfter > 0) {
@@ -518,7 +520,7 @@ async function computeConfiguredMetrics({ tenantId = null, branchId = null, enab
     reminderTasks.storePendingBalanceOverdueReminder = Invoice.find(storeOverdueQuery)
       .sort({ dueDate: -1 })
       .limit(limit)
-      .select('invoiceNumber clientId clientProfileId branchId balanceDue totalAmount dueDate description')
+      .select('invoiceNumber clientId clientProfileId branchId balanceAmount totalAmount dueDate description')
       .populate('clientId', 'name phone')
       .populate('clientProfileId', 'name phone')
       .populate('branchId', 'city')
@@ -633,7 +635,7 @@ async function computeConfiguredMetrics({ tenantId = null, branchId = null, enab
 
   const activeUserIds = (mFacet.activeMemberUsers || []).map((x) => x._id).filter(Boolean);
   const activeUserSet = new Set(activeUserIds.map((id) => String(id)));
-  const totalClients = uFacet.totalClients?.[0]?.count || 0;
+  const totalClients = results.totalClientProfiles || 0;
 
   if (kpiSet.has('todayMembershipCount')) values.todayMembershipCount = mFacet.todayMembershipCount?.[0]?.count || 0;
   if (kpiSet.has('weekMembershipCount')) values.weekMembershipCount = mFacet.weekMembershipCount?.[0]?.count || 0;

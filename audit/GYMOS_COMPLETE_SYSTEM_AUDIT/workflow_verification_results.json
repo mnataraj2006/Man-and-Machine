@@ -1,0 +1,106 @@
+[
+  {
+    "journey": "A",
+    "name": "Gym registration",
+    "expected": "Landing → signup → owner registration → plan quote → sandbox payment → tenant, owner, branch, subscription → onboarding → dashboard",
+    "evidence": "Both signup buttons work. Current-plan variant reached sandbox provisioning and duplicate callback handling. Onboarding suite passed rollback and completion.",
+    "remaining": "Authenticated browser handoff and interrupted checkout.",
+    "status": "Partially verified"
+  },
+  {
+    "journey": "B",
+    "name": "Staff-managed member",
+    "expected": "Admin → operational client → membership → payment → enrollment → attendance",
+    "evidence": "Dynamic suite covers Basic operational clients without login. Finance and device suites cover separate downstream stages.",
+    "remaining": "One member across payment, device enrollment and attendance.",
+    "status": "Partially verified"
+  },
+  {
+    "journey": "C",
+    "name": "Client self-registration",
+    "expected": "Signup → join → eligible gym → branch → registration → approval → portal",
+    "evidence": "Join button, eligibility, branch validation and approval cases covered across separate checks.",
+    "remaining": "Contact verification and final dashboard in one browser session.",
+    "status": "Partially verified"
+  },
+  {
+    "journey": "D",
+    "name": "Existing client activation",
+    "expected": "Existing record → verify contacts → link account → login → dashboard",
+    "evidence": "Dynamic suite exercises eligible client linking and login.",
+    "remaining": "Password recovery, duplicate identities and browser completion.",
+    "status": "Partially verified"
+  },
+  {
+    "journey": "E",
+    "name": "Renewal",
+    "expected": "Renew → settle payment → update eligibility → sync device → access",
+    "evidence": "Phase 5 verifies simulated eligibility restoration. Finance suite covers scoped payment idempotency.",
+    "remaining": "Physical entry and end-to-end settlement to device.",
+    "status": "Partially verified"
+  },
+  {
+    "journey": "F",
+    "name": "Expiry",
+    "expected": "Expire membership → revoke → acknowledge → reconcile",
+    "evidence": "Phase 5 covers suspension and simulated command behavior.",
+    "remaining": "Time-driven expiry through physical denial.",
+    "status": "Partially verified"
+  },
+  {
+    "journey": "G",
+    "name": "Upgrade",
+    "expected": "Assign upgraded plan → refresh rights → activate client → portal",
+    "evidence": "Dynamic suite covers Basic-to-Premium transition and activation.",
+    "remaining": "Separate replicas and active browser refresh.",
+    "status": "Partially verified"
+  },
+  {
+    "journey": "H",
+    "name": "Downgrade",
+    "expected": "Remove features → restrict login and session → retain record",
+    "evidence": "Dynamic suite covers downgrade denial; client router requires both CLIENT_LOGIN and CLIENT_PORTAL.",
+    "remaining": "Every transport, cache replica and historical member record.",
+    "status": "Partially verified"
+  },
+  {
+    "journey": "I",
+    "name": "Plan configuration",
+    "expected": "Edit plan → publish → pricing page → registration → enforcement",
+    "evidence": "Dynamic suite covers duplicate, edit, version, quote and dependencies.",
+    "remaining": "Published prices reflected across a live browser and multiple instances.",
+    "status": "Partially verified"
+  },
+  {
+    "journey": "J",
+    "name": "Device attendance",
+    "expected": "Scan → bridge → API → mapping → event → notification → client history",
+    "evidence": "Local bridge and backend simulations cover persistence, deduplication and check-in/out.",
+    "remaining": "Actual scan, notification delivery and client-visible record for same event.",
+    "status": "Partially verified"
+  },
+  {
+    "journey": "K",
+    "name": "Staff and trainer",
+    "expected": "Create staff → role → branch → login → dashboard → permitted work",
+    "evidence": "RBAC suite covers custom roles and branch scope. Employee dashboard has a role-specific branch.",
+    "remaining": "Complete staff lifecycle in browser and trainer assignment revocation.",
+    "status": "Partially verified"
+  },
+  {
+    "journey": "L",
+    "name": "Payment recovery",
+    "expected": "Initiate → fail or timeout → retry → settle once",
+    "evidence": "Sandbox registration variant rejected invalid signature and processed replay once. Finance tests pass.",
+    "remaining": "Original billing lifecycle test fails before later assertions. Production provider settlement excluded.",
+    "status": "Partially verified"
+  },
+  {
+    "journey": "M",
+    "name": "Tenant suspension",
+    "expected": "Suspend → restrict access → preserve records → reactivate",
+    "evidence": "authMiddleware reads current tenant status. Platform suite covers administrative controls.",
+    "remaining": "All background jobs, existing sessions, reactivation and physical access as one journey.",
+    "status": "Partially verified"
+  }
+]

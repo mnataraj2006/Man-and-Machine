@@ -99,7 +99,11 @@ export default function AdminLayout({ children, currentPath, onNavigate, onLogou
         { label: 'Payments', path: '/admin/payments', icon: Receipt },
         { label: 'Finance', path: '/admin/finance', icon: Wallet, featureKey: 'FINANCIAL_ANALYTICS', children: financeSubItems },
         { label: 'Reports', path: '/admin/reports', icon: BarChart3, featureKey: 'ADVANCED_REPORTS' },
-        { label: 'Subscription & Billing', path: '/admin/settings/billing', icon: CreditCard },
+        ...((['GYM_OWNER', 'ADMIN'].includes(user?.role) ||
+          (Array.isArray(user?.effectivePermissions) && user.effectivePermissions.includes('subscription.manage')) ||
+          (Array.isArray(user?.customRole?.permissions) && user.customRole.permissions.includes('subscription.manage')))
+          ? [{ label: 'Subscription & Billing', path: '/admin/settings/billing', icon: CreditCard }]
+          : []),
       ],
     },
     {

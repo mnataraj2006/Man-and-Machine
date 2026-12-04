@@ -416,70 +416,14 @@ const resetPassword = async (req, res, next) => {
  * @desc    Public SaaS gym organization registration (creates Tenant + ADMIN owner + defaults)
  * @access  Public
  */
-const registerGym = async (req, res, next) => {
-  try {
-    const {
-      gymName,
-      ownerName,
-      email,
-      phone,
-      password,
-      confirmPassword,
-      country,
-      state,
-      city,
-      slug,
-    } = req.body || {};
-
-    if (!gymName || String(gymName).trim().length < 2) {
-      return res.status(400).json({ success: false, message: 'Gym / business name is required (min 2 characters).' });
-    }
-    if (!ownerName || String(ownerName).trim().length < 2) {
-      return res.status(400).json({ success: false, message: 'Owner full name is required (min 2 characters).' });
-    }
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!email || !emailRegex.test(String(email).trim())) {
-      return res.status(400).json({ success: false, message: 'Please enter a valid email address.' });
-    }
-    const phoneDigits = String(phone || '').replace(/\D/g, '');
-    if (phoneDigits.length < 7 || phoneDigits.length > 15) {
-      return res.status(400).json({ success: false, message: 'Please enter a valid phone number.' });
-    }
-    if (!password || !isStrongPassword(password)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Password must be at least 8 characters and include at least one letter and one number.',
-      });
-    }
-    if (confirmPassword !== undefined && password !== confirmPassword) {
-      return res.status(400).json({ success: false, message: 'Passwords do not match.' });
-    }
-    if (!country || !String(country).trim() || !state || !String(state).trim() || !city || !String(city).trim()) {
-      return res.status(400).json({ success: false, message: 'Country, state, and city are required.' });
-    }
-
-    const result = await onboardingService.registerGymTenant({
-      gymName,
-      ownerName,
-      email,
-      phone,
-      password,
-      country,
-      state,
-      city,
-      slug,
-    });
-
-    return res.status(201).json({
-      success: true,
-      message: 'Gym organization registered successfully.',
-      token: result.token,
-      user: result.user,
-      tenant: result.tenant,
-    });
-  } catch (error) {
-    next(error);
-  }
+const registerGym = async (req, res) => {
+  // FLOW-002: Retire unverified legacy gym signup bypass; enforce paid/trial registration lifecycle
+  return res.status(410).json({
+    success: false,
+    code: 'LEGACY_GYM_REGISTRATION_RETIRED',
+    message:
+      'Direct unverified gym registration is retired. Please complete registration via /api/billing/public/register/initiate and verified payment or trial activation.',
+  });
 };
 
 /**
@@ -509,24 +453,62 @@ const getTenantAsset = async (req, res, next) => {
 const enrollMfa = async (req, res, next) => {
   try {
     const User = require('../models/User');
-    const { generateBase32Secret, generateRecoveryCodes } = require('../utils/totpMfa');
+    const {
+      generateBase32Secret,
+      generateRecoveryCodes,
+      encryptMfaSecret,
+      decryptMfaSecret,
+      verifyTotpCode,
+    } = require('../utils/totpMfa');
+
+    const u = await User.findById(req.user._id).select('+password +mfa.secretEncrypted');
+    if (!u) {
+      return res.status(404).json({ success: false, message: 'Account not found.' });
+    }
+
+    // AUTH-002: Require recent reauthentication when replacing an already-active MFA factor
+    if (u.mfa?.enabled) {
+      const { currentPassword, currentCode } = req.body || {};
+      let reauthed = false;
+      if (currentPassword && (await u.matchPassword(String(currentPassword)))) {
+        reauthed = true;
+      } else if (currentCode && u.mfa.secretEncrypted) {
+        const activeSecret = decryptMfaSecret(u.mfa.secretEncrypted);
+        if (verifyTotpCode(activeSecret, currentCode)) reauthed = true;
+      }
+      if (!reauthed) {
+        return res.status(403).json({
+          success: false,
+          code: 'REAUTH_REQUIRED',
+          message: 'Recent password or active MFA verification is required to replace MFA.',
+        });
+      }
+    }
+
     const secret = generateBase32Secret();
     const { plain, hashes } = generateRecoveryCodes(6);
+    const pendingSecretEncrypted = encryptMfaSecret(secret);
+    const pendingExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+    // Keep existing mfa.enabled and mfa.secretEncrypted untouched until verification completes
     await User.updateOne(
       { _id: req.user._id },
       {
         $set: {
-          'mfa.secretEncrypted': secret,
-          'mfa.recoveryCodeHashes': hashes,
-          'mfa.enabled': false,
+          'mfa.pendingSecretEncrypted': pendingSecretEncrypted,
+          'mfa.pendingRecoveryCodeHashes': hashes,
+          'mfa.pendingExpiresAt': pendingExpiresAt,
         },
       }
     );
+
     return res.status(200).json({
       success: true,
+      pending: true,
+      expiresAt: pendingExpiresAt.toISOString(),
       secret,
       recoveryCodes: plain,
-      otpauthUri: `otpauth://totp/ManAndMachine:${encodeURIComponent(req.user.email)}?secret=${secret}&issuer=ManAndMachine`,
+      otpauthUri: `otpauth://totp/GymOS:${encodeURIComponent(req.user.email)}?secret=${secret}&issuer=GymOS`,
     });
   } catch (error) {
     next(error);
@@ -536,16 +518,104 @@ const enrollMfa = async (req, res, next) => {
 const verifyMfaEnrollment = async (req, res, next) => {
   try {
     const User = require('../models/User');
-    const { verifyTotpCode } = require('../utils/totpMfa');
-    const { code } = req.body;
-    const u = await User.findById(req.user._id).select('+mfa.secretEncrypted');
-    if (!u?.mfa?.secretEncrypted || !verifyTotpCode(u.mfa.secretEncrypted, code)) {
+    const { verifyTotpCode, decryptMfaSecret } = require('../utils/totpMfa');
+    const { code } = req.body || {};
+    const u = await User.findById(req.user._id).select('+mfa.pendingSecretEncrypted +mfa.pendingRecoveryCodeHashes');
+    if (!u?.mfa?.pendingSecretEncrypted) {
+      return res.status(400).json({ success: false, message: 'No pending MFA enrollment found.' });
+    }
+    if (!u.mfa.pendingExpiresAt || new Date(u.mfa.pendingExpiresAt).getTime() < Date.now()) {
+      await User.updateOne(
+        { _id: u._id },
+        { $set: { 'mfa.pendingSecretEncrypted': '', 'mfa.pendingRecoveryCodeHashes': [], 'mfa.pendingExpiresAt': null } }
+      );
+      return res.status(400).json({ success: false, code: 'MFA_ENROLLMENT_EXPIRED', message: 'Pending MFA enrollment expired. Please start again.' });
+    }
+
+    const pendingPlain = decryptMfaSecret(u.mfa.pendingSecretEncrypted);
+    if (!verifyTotpCode(pendingPlain, code)) {
       return res.status(400).json({ success: false, message: 'Invalid TOTP verification code.' });
     }
-    u.mfa.enabled = true;
-    u.mfa.enrolledAt = new Date();
-    await u.save();
+
+    await User.updateOne(
+      { _id: u._id },
+      {
+        $set: {
+          'mfa.secretEncrypted': u.mfa.pendingSecretEncrypted,
+          'mfa.recoveryCodeHashes': u.mfa.pendingRecoveryCodeHashes || [],
+          'mfa.enabled': true,
+          'mfa.enrolledAt': new Date(),
+          'mfa.pendingSecretEncrypted': '',
+          'mfa.pendingRecoveryCodeHashes': [],
+          'mfa.pendingExpiresAt': null,
+        },
+      }
+    );
+
     return res.status(200).json({ success: true, mfaEnabled: true });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const cancelMfaEnrollment = async (req, res, next) => {
+  try {
+    const User = require('../models/User');
+    await User.updateOne(
+      { _id: req.user._id },
+      {
+        $set: {
+          'mfa.pendingSecretEncrypted': '',
+          'mfa.pendingRecoveryCodeHashes': [],
+          'mfa.pendingExpiresAt': null,
+        },
+      }
+    );
+    return res.status(200).json({ success: true, cancelled: true });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const disableMfa = async (req, res, next) => {
+  try {
+    const User = require('../models/User');
+    const { decryptMfaSecret, verifyTotpCode, hashRecoveryCode } = require('../utils/totpMfa');
+    const { currentPassword, code, recoveryCode } = req.body || {};
+
+    const u = await User.findById(req.user._id).select('+password +mfa.secretEncrypted +mfa.recoveryCodeHashes');
+    if (!u || !u.mfa?.enabled) {
+      return res.status(400).json({ success: false, message: 'MFA is not enabled on this account.' });
+    }
+    if (!currentPassword || !(await u.matchPassword(String(currentPassword)))) {
+      return res.status(403).json({ success: false, message: 'Valid current password is required to disable MFA.' });
+    }
+
+    let factorOk = false;
+    if (code && u.mfa.secretEncrypted) {
+      factorOk = verifyTotpCode(decryptMfaSecret(u.mfa.secretEncrypted), code);
+    } else if (recoveryCode && Array.isArray(u.mfa.recoveryCodeHashes)) {
+      factorOk = u.mfa.recoveryCodeHashes.includes(hashRecoveryCode(recoveryCode));
+    }
+    if (!factorOk) {
+      return res.status(403).json({ success: false, message: 'Active MFA code or recovery code is required to disable MFA.' });
+    }
+
+    await User.updateOne(
+      { _id: u._id },
+      {
+        $set: {
+          'mfa.enabled': false,
+          'mfa.secretEncrypted': '',
+          'mfa.recoveryCodeHashes': [],
+          'mfa.enrolledAt': null,
+          'mfa.pendingSecretEncrypted': '',
+          'mfa.pendingRecoveryCodeHashes': [],
+          'mfa.pendingExpiresAt': null,
+        },
+      }
+    );
+    return res.status(200).json({ success: true, mfaEnabled: false });
   } catch (error) {
     next(error);
   }
@@ -590,4 +660,6 @@ module.exports = {
   resetPassword,
   enrollMfa,
   verifyMfaEnrollment,
+  cancelMfaEnrollment,
+  disableMfa,
 };

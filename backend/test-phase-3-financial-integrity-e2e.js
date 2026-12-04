@@ -1,23 +1,22 @@
 const assert = require('assert');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
-
-const Tenant = require('./src/models/Tenant');
-const Branch = require('./src/models/Branch');
-const Payment = require('./src/models/Payment');
-const Invoice = require('./src/models/Invoice');
-const SaasPayment = require('./src/models/SaasPayment');
-const SaasSubscription = require('./src/models/SaasSubscription');
-const SaasPlan = require('./src/models/SaasPlan');
-const PlatformAuditLog = require('./src/models/PlatformAuditLog');
-const { runWithSystemTenantContext } = require('./src/utils/tenantContext');
-const { addMoney, subMoney, calculateMembershipTotals } = require('./src/utils/money');
-const { logFinancialAudit } = require('./src/utils/financialAudit');
-const { reconcileTenantFinance, reconcileSaasEnvironmentIsolation } = require('./src/scripts/financialReconciliation');
+const { createTestEnvironment, assertFixture } = require('./src/testing/testEnvironment');
 
 (async () => {
-  const mongod = await MongoMemoryServer.create();
-  await mongoose.connect(mongod.getUri());
+  const fixture = await createTestEnvironment({ name: 'phase3_financial_integrity' });
+  await assertFixture(fixture);
+  const Tenant = require('./src/models/Tenant');
+  const Branch = require('./src/models/Branch');
+  const Payment = require('./src/models/Payment');
+  const Invoice = require('./src/models/Invoice');
+  const SaasPayment = require('./src/models/SaasPayment');
+  const SaasSubscription = require('./src/models/SaasSubscription');
+  const SaasPlan = require('./src/models/SaasPlan');
+  const PlatformAuditLog = require('./src/models/PlatformAuditLog');
+  const { runWithSystemTenantContext } = require('./src/utils/tenantContext');
+  const { addMoney, subMoney, calculateMembershipTotals } = require('./src/utils/money');
+  const { logFinancialAudit } = require('./src/utils/financialAudit');
+  const { reconcileTenantFinance, reconcileSaasEnvironmentIsolation } = require('./src/scripts/financialReconciliation');
   await Payment.init();
 
   try {
@@ -162,7 +161,6 @@ const { reconcileTenantFinance, reconcileSaasEnvironmentIsolation } = require('.
 
     console.log(`\nALL ${passed} PHASE 3 FINANCIAL INTEGRITY TESTS PASSED!`);
   } finally {
-    await mongoose.disconnect();
-    await mongod.stop();
+    await fixture.cleanup();
   }
 })();

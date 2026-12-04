@@ -1,4 +1,7 @@
 const path = require('path');
+console.error('Unsafe legacy integration test disabled: use the verified isolated test fixture.');
+process.exit(1);
+/* Legacy test body retained for reference only.
 require('dotenv').config({ path: path.join(__dirname, '.env') });
 const mongoose = require('mongoose');
 const User = require('./src/models/User');
@@ -375,4 +378,4 @@ async function runTests() {
 runTests().catch((err) => {
   console.error('\n❌ TEST SUITE FAILED:', err);
   process.exit(1);
-});
+}); */
