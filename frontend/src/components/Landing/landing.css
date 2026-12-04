@@ -1,0 +1,134 @@
+/* Scoped Premium Crimson + Warm Ivory + Graphite design tokens for GymOS public landing page */
+.gymos-landing {
+  --gl-bg: #F9F7F4;
+  --gl-surface: #FFFFFF;
+  --gl-bg-secondary: #F3EFEB;
+  --gl-tint: #FBECEF;
+  --gl-text: #19191F;
+  --gl-muted: #62626D;
+  --gl-border: #E4DDE0;
+  --gl-crimson: #C51D35;
+  --gl-crimson-hover: #A8102A;
+
+  background-color: var(--gl-bg);
+  color: var(--gl-text);
+  font-family: 'Barlow', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  min-height: 100vh;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+}
+
+.gymos-landing * {
+  border-color: var(--gl-border);
+}
+
+.gymos-landing h1,
+.gymos-landing h2,
+.gymos-landing .gl-display {
+  font-family: 'Barlow', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  letter-spacing: -0.03em;
+}
+
+.gymos-landing .gl-mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Subtle architectural dot grid & warm crimson ambient glow for hero */
+.gymos-landing .gl-hero-backdrop {
+  background-color: var(--gl-bg);
+  background-image:
+    radial-gradient(circle at 78% 18%, rgba(197, 29, 53, 0.08) 0%, rgba(197, 29, 53, 0) 48%),
+    radial-gradient(circle at 12% 72%, rgba(251, 236, 239, 0.75) 0%, rgba(249, 247, 244, 0) 52%),
+    radial-gradient(rgba(25, 25, 31, 0.06) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
+}
+
+/* Soft elevated SaaS card shadows */
+.gymos-landing .gl-shadow-card {
+  box-shadow:
+    0 1px 2px rgba(25, 25, 31, 0.04),
+    0 12px 32px -12px rgba(25, 25, 31, 0.07);
+}
+
+.gymos-landing .gl-shadow-showcase {
+  box-shadow:
+    0 2px 6px rgba(25, 25, 31, 0.04),
+    0 24px 60px -18px rgba(25, 25, 31, 0.12),
+    0 0 0 1px rgba(228, 221, 224, 0.9);
+}
+
+.gymos-landing .gl-shadow-float {
+  box-shadow:
+    0 14px 36px -10px rgba(25, 25, 31, 0.14),
+    0 0 0 1px rgba(228, 221, 224, 0.9);
+}
+
+/* Interactive card hover */
+.gymos-landing .gl-card-interactive {
+  transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
+}
+
+.gymos-landing .gl-card-interactive:hover {
+  transform: translateY(-2px);
+  border-color: #D2C7CB;
+  box-shadow:
+    0 4px 10px rgba(25, 25, 31, 0.05),
+    0 18px 40px -14px rgba(25, 25, 31, 0.1);
+}
+
+/* Primary crimson CTA button */
+.gymos-landing .gl-btn-primary {
+  background-color: var(--gl-crimson);
+  color: #FFFFFF;
+  transition: background-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+  box-shadow: 0 4px 14px -4px rgba(197, 29, 53, 0.4);
+}
+
+.gymos-landing .gl-btn-primary:hover {
+  background-color: var(--gl-crimson-hover);
+  box-shadow: 0 8px 20px -6px rgba(168, 16, 42, 0.45);
+}
+
+.gymos-landing .gl-btn-primary:active {
+  transform: translateY(0.5px);
+}
+
+/* Secondary white outline CTA button */
+.gymos-landing .gl-btn-secondary {
+  background-color: var(--gl-surface);
+  color: var(--gl-text);
+  border: 1px solid var(--gl-border);
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.gymos-landing .gl-btn-secondary:hover {
+  background-color: var(--gl-bg-secondary);
+  border-color: #D2C7CB;
+}
+
+/* Smooth accordion panel transition */
+.gymos-landing .gl-accordion-content {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 220ms ease;
+}
+
+.gymos-landing .gl-accordion-content[data-open='true'] {
+  grid-template-rows: 1fr;
+}
+
+.gymos-landing .gl-accordion-inner {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gymos-landing .gl-card-interactive,
+  .gymos-landing .gl-btn-primary,
+  .gymos-landing .gl-btn-secondary,
+  .gymos-landing .gl-accordion-content {
+    transition: none;
+  }
+  .gymos-landing .gl-card-interactive:hover {
+    transform: none;
+  }
+}
