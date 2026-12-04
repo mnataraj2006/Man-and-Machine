@@ -1557,7 +1557,7 @@ export default function BiometricDevices() {
                 onChange={(e) => setManualForm({ ...manualForm, clientProfileId: e.target.value })}
                 className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 text-[#F5F5F7]"
               >
-                <option value="">Choose a Man &amp; Machine member</option>
+                <option value="">Choose a gym member</option>
                 {clientsList.map((c) => (
                   <option key={c.profileId || c.id} value={c.profileId || ''} disabled={!c.profileId}>
                     {c.clientId || '—'} — {c.name} ({c.phone || 'No phone'}) {!c.profileId ? '[No ClientProfile — cannot enroll]' : ''}
@@ -1644,7 +1644,7 @@ export default function BiometricDevices() {
             <ol className="space-y-2 list-decimal list-inside leading-relaxed">
               <li>Select the member and branch device on the left.</li>
               <li>On the physical eSSL X2008, open <strong>Menu → User Mgt → New User</strong>.</li>
-              <li>Enter the exact <strong>Biometric User ID</strong> shown/assigned in Man &amp; Machine.</li>
+              <li>Enter the exact <strong>Biometric User ID</strong> shown/assigned in your workspace.</li>
               <li>Capture the member&apos;s <strong>Face (Face VX3.5)</strong> or <strong>Fingerprint (Finger VX10.0)</strong> on the terminal and save.</li>
               <li>Click <strong>Confirm Physical Face Enrollment</strong> to store the permanent Member ↔ Biometric ID mapping.</li>
             </ol>

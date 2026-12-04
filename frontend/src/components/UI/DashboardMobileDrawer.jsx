@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, LogOut, ChevronDown } from 'lucide-react';
 import useMobileDrawer from '../../hooks/useMobileDrawer.js';
 import { useTheme } from '../../context/ThemeContext.jsx';
+import BrandLogo from '../Brand/BrandLogo.jsx';
 
 /**
  * Unified slide-out mobile sidebar drawer for Admin, Trainer, and Client portals.
@@ -13,6 +14,7 @@ export default function DashboardMobileDrawer({
   isOpen,
   onClose,
   portalLabel,
+  tenantBrand = null,
   navLabel = 'Mobile navigation',
   navItems = [],
   isItemActive,
@@ -72,19 +74,13 @@ export default function DashboardMobileDrawer({
       >
         {/* Drawer Brand Header & Close Button */}
         <div className="px-4 py-3.5 border-b border-[#202027] flex items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-[#16161A] p-1 flex items-center justify-center shrink-0 border border-[#2A2A32]">
-              <img src="/favicon.png" alt="Man & Machine" className="w-full h-full object-contain" />
-            </div>
-            <div className="flex flex-col min-w-0">
-              <span className="font-display font-bold text-sm text-[#F5F5F7] uppercase tracking-tight truncate leading-tight">
-                MAN &amp; MACHINE
-              </span>
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#F24B3D] truncate">
-                {portalLabel}
-              </span>
-            </div>
-          </div>
+          <BrandLogo
+            variant="compact"
+            theme="auto"
+            size="sm"
+            tenantBrand={tenantBrand}
+            subtitle={portalLabel}
+          />
 
           <button
             type="button"

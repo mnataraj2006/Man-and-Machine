@@ -10,6 +10,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import saasBillingService from '../../services/saasBillingService';
+import { DEFAULT_SAAS_BRAND } from '../../config/branding.js';
 
 export default function SubscriptionBilling() {
   const [loading, setLoading] = useState(true);
@@ -54,7 +55,7 @@ export default function SubscriptionBilling() {
           key: orderRes.order.publicKeyId,
           amount: orderRes.order.amountPaise,
           currency: orderRes.order.currency,
-          name: 'Man & Machine Fitness SaaS',
+          name: `${DEFAULT_SAAS_BRAND.appName} SaaS`,
           description: `${orderRes.plan?.name || 'SaaS'} (${interval})`,
           order_id: orderRes.order.orderId,
           handler: async (response) => {
@@ -123,7 +124,7 @@ export default function SubscriptionBilling() {
         <div>
           <h2 className="mm-page-title text-2xl sm:text-3xl">SUBSCRIPTION &amp; SAAS BILLING</h2>
           <p className="text-xs sm:text-sm text-[#9CA0A8] mt-1">
-            Manage your Man &amp; Machine platform plan, usage limits, invoices, and renewals.
+            Manage your {DEFAULT_SAAS_BRAND.appName} platform plan, usage limits, invoices, and renewals.
           </p>
         </div>
         <button

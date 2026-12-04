@@ -1,6 +1,7 @@
 import React from 'react';
 import { Moon, Sun, Monitor, Check, Palette } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext.jsx';
+import { DEFAULT_SAAS_BRAND } from '../../config/branding.js';
 
 const THEME_OPTIONS = [
   {
@@ -44,7 +45,7 @@ export default function AppearanceSettings() {
               Appearance
             </h3>
             <p className="text-xs text-[#9CA0A8]">
-              Choose how Man &amp; Machine dashboards look for your account across sessions and devices.
+              Choose how {DEFAULT_SAAS_BRAND.appName} dashboards look for your account across sessions and devices.
             </p>
           </div>
         </div>

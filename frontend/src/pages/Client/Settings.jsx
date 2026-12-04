@@ -67,12 +67,13 @@ export default function Settings({ onNavigate, onLogout }) {
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     if (onLogout) {
-      onLogout();
+      await onLogout();
     } else {
-      authService.logout();
+      await authService.logout();
       if (onNavigate) onNavigate('/login');
+      else window.location.href = '/login';
     }
   };
 

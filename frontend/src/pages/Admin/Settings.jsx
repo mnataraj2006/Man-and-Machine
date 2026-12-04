@@ -15,6 +15,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import adminService from '../../services/adminService.js';
+import { DEFAULT_SAAS_BRAND } from '../../config/branding.js';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
 import { useAttendanceNotifications } from '../../context/AttendanceNotificationContext.jsx';
 
@@ -298,7 +299,7 @@ export default function Settings({ onNavigate }) {
           </div>
           <div>
             <h3 className="text-sm font-bold uppercase text-[#F5F5F7]">System Environment &amp; Role-Based Access</h3>
-            <p className="text-xs text-[#9CA0A8]">Operating parameters for Man &amp; Machine production environment.</p>
+            <p className="text-xs text-[#9CA0A8]">Operating parameters for {DEFAULT_SAAS_BRAND.appName} production environment.</p>
           </div>
         </div>
 

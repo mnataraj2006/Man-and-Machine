@@ -32,7 +32,7 @@ const TEMPLATES = [
     title: 'New Platform Capabilities Released',
     summary: 'Enhanced dashboard analytics and tenant reporting are now live.',
     message:
-      'We have rolled out new reporting, dashboard trend analytics, and biometric fleet health monitoring tools across your Man & Machine workspace.',
+      'We have rolled out new reporting, dashboard trend analytics, and biometric fleet health monitoring tools across your GymOS workspace.',
   },
   {
     label: 'Security Alert',
@@ -56,7 +56,7 @@ const TEMPLATES = [
     label: 'Platform Update',
     category: 'UPDATE',
     priority: 'NORMAL',
-    title: 'Man & Machine Platform Update',
+    title: 'GymOS Platform Update',
     summary: 'Stability, speed, and reliability improvements.',
     message:
       'We have deployed performance optimizations across member check-ins, invoice generation, and multi-branch dashboards.',

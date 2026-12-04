@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { LifeBuoy, Plus, Send } from 'lucide-react';
 import authService from '../../services/auth';
+import { DEFAULT_SAAS_BRAND } from '../../config/branding.js';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -62,7 +63,7 @@ export default function SupportTickets() {
         <div>
           <h2 className="mm-page-title text-2xl sm:text-3xl">PLATFORM SUPPORT</h2>
           <p className="text-xs sm:text-sm text-[#9CA0A8] mt-1">
-            Submit and track technical, billing, or biometric support tickets with Man &amp; Machine.
+            Submit and track technical, billing, or biometric support tickets with {DEFAULT_SAAS_BRAND.appName}.
           </p>
         </div>
         <button

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Mail, ArrowLeft, ArrowRight, CheckCircle2, AlertCircle } from 'lucide-react';
 import authService from '../services/auth.js';
 import { DEFAULT_SAAS_BRAND } from '../config/branding.js';
+import BrandLogo from '../components/Brand/BrandLogo.jsx';
 
 export default function ForgotPassword({ onNavigate }) {
   const [email, setEmail] = useState('');
@@ -51,17 +52,8 @@ export default function ForgotPassword({ onNavigate }) {
   return (
     <div className="min-h-screen bg-[#09090B] text-[#F5F5F5] flex flex-col justify-between selection:bg-[#D62E1F] selection:text-white">
       <header className="h-16 px-6 sm:px-10 border-b border-[#252525] bg-[#111111] flex items-center justify-between">
-        <a href="/login" onClick={goToLogin} className="flex items-center gap-3">
-          {tenantBrand?.logoUrl ? (
-            <img src={tenantBrand.logoUrl} alt={tenantBrand.name} className="w-8 h-8 rounded object-cover" />
-          ) : (
-            <div className="w-8 h-8 rounded-lg bg-[#D62E1F]/15 border border-[#F24B3D]/40 flex items-center justify-center text-[#F24B3D] font-bold text-xs">
-              {(tenantBrand?.name || DEFAULT_SAAS_BRAND.appName).charAt(0).toUpperCase()}
-            </div>
-          )}
-          <span className="font-display font-bold text-sm uppercase tracking-tight text-[#F5F5F7]">
-            {tenantBrand?.name || DEFAULT_SAAS_BRAND.appName}
-          </span>
+        <a href="/login" onClick={goToLogin} className="flex items-center">
+          <BrandLogo variant="compact" theme="dark" size="sm" tenantBrand={tenantBrand} />
         </a>
 
         <a

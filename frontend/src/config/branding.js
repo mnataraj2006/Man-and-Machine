@@ -1,10 +1,26 @@
 export const DEFAULT_SAAS_BRAND = {
-  appName: 'Man & Machine',
-  subtitle: 'Gym Management SaaS',
+  appName: 'GymOS',
+  wordmarkLead: 'Gym',
+  wordmarkAccent: 'OS',
+  shortMark: 'GO',
+  subtitle: 'Gym Operations SaaS',
+  legalEntityName: 'GymOS',
+  supportEmail: 'support@gymos.in',
   branchFallback: 'Main Branch',
-  primaryColor: '#EB3E2E',
-  secondaryColor: '#181818',
+  primaryColor: '#D62E1F',
+  primaryDarkAccent: '#F24B3D',
+  secondaryColor: '#111114',
   accentColor: '#F59E0B',
+  faviconSvgPath: '/brand/gymos-favicon.svg',
+  assets: {
+    horizontalDark: '/brand/gymos-logo-dark.svg',
+    horizontalLight: '/brand/gymos-logo-light.svg',
+    compactDark: '/brand/gymos-logo-compact-dark.svg',
+    compactLight: '/brand/gymos-logo-compact-light.svg',
+    iconDark: '/brand/gymos-icon-dark.svg',
+    iconLight: '/brand/gymos-icon-light.svg',
+    favicon: '/brand/gymos-favicon.svg',
+  },
   currency: 'INR',
   currencySymbol: '₹',
   dateFormat: 'DD/MM/YYYY',
@@ -45,6 +61,7 @@ export function getTenantBrand(user = null) {
 
   return {
     appName: tenantName,
+    isCustomTenant: Boolean(tenantName && tenantName !== DEFAULT_SAAS_BRAND.appName),
     subtitle: branchObj?.city ? `${branchObj.city} Workspace` : DEFAULT_SAAS_BRAND.subtitle,
     branchLabel,
     logoUrl: tenantObj?.logoUrl || user?.logoUrl || branchObj?.logoUrl || null,
@@ -64,14 +81,15 @@ export function applyTenantTheme(brand) {
   if (brand.branding?.secondaryColor) root.style.setProperty('--brand-secondary', brand.branding.secondaryColor);
   if (brand.branding?.accentColor) root.style.setProperty('--brand-accent', brand.branding.accentColor);
   if (brand.appName) document.title = `${brand.appName} — Workspace`;
-  if (brand.faviconUrl) {
+  const targetFavicon = brand.faviconUrl || DEFAULT_SAAS_BRAND.faviconSvgPath;
+  if (targetFavicon) {
     let link = document.querySelector("link[rel~='icon']");
     if (!link) {
       link = document.createElement('link');
       link.rel = 'icon';
       document.head.appendChild(link);
     }
-    link.href = brand.faviconUrl;
+    link.href = targetFavicon;
   }
 }
 

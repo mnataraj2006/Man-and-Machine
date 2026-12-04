@@ -46,7 +46,7 @@ export default function Branches() {
 
   const handleOpenAdd = () => {
     setFormData({
-      name: 'Man & Machine Fitness',
+      name: '',
       city: '',
       code: '',
       address: '',
@@ -357,7 +357,7 @@ export default function Branches() {
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
-                  placeholder="e.g. Man & Machine Fitness Gym"
+                  placeholder="e.g. Main Branch Studio"
                 />
               </div>
 

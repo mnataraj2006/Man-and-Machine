@@ -34,8 +34,9 @@ import {
 } from 'lucide-react';
 import authService from '../../services/auth.js';
 import adminService from '../../services/adminService.js';
-import { getTenantBrand } from '../../config/branding.js';
+import { getTenantBrand, applyTenantTheme, DEFAULT_SAAS_BRAND } from '../../config/branding.js';
 import DashboardMobileDrawer from '../UI/DashboardMobileDrawer.jsx';
+import BrandLogo from '../Brand/BrandLogo.jsx';
 import { AttendanceNotificationProvider } from '../../context/AttendanceNotificationContext.jsx';
 import NotificationBell from './NotificationBell.jsx';
 
@@ -200,6 +201,10 @@ export default function AdminLayout({ children, currentPath, onNavigate, onLogou
 
   const tenantBrand = getTenantBrand(user);
 
+  useEffect(() => {
+    applyTenantTheme(tenantBrand);
+  }, [tenantBrand.appName, tenantBrand.faviconUrl]);
+
   return (
     <AdminContext.Provider
       value={{
@@ -216,18 +221,14 @@ export default function AdminLayout({ children, currentPath, onNavigate, onLogou
         >
           {/* Desktop Persistent Sidebar */}
           <aside className="hidden lg:flex flex-col w-64 bg-[#111114] border-r border-[#2A2A32] shrink-0 sticky top-0 h-screen z-30">
-            <div className="px-5 py-4 border-b border-[#202027] flex items-center gap-3 shrink-0">
-              <div className="w-9 h-9 rounded-lg bg-[#D62E1F]/15 border border-[#F24B3D]/40 flex items-center justify-center shrink-0 text-[#F24B3D]">
-                <Dumbbell className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
-              </div>
-              <div className="flex flex-col min-w-0">
-                <span className="font-display font-bold text-base text-[#F5F5F7] uppercase tracking-tight truncate">
-                  {tenantBrand.appName}
-                </span>
-                <span className="text-[11px] font-semibold text-[#F24B3D] tracking-wide">
-                  Gym Admin Portal
-                </span>
-              </div>
+            <div className="px-5 py-4 border-b border-[#202027] flex items-center shrink-0">
+              <BrandLogo
+                variant="horizontal"
+                theme="auto"
+                size="md"
+                tenantBrand={tenantBrand}
+                subtitle="Gym Admin Portal"
+              />
             </div>
 
             <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5" aria-label="Admin navigation">
@@ -320,7 +321,7 @@ export default function AdminLayout({ children, currentPath, onNavigate, onLogou
                 </div>
                 <div className="flex flex-col min-w-0">
                   <span className="text-xs font-semibold text-[#F5F5F7] truncate">{user?.name || 'Administrator'}</span>
-                  <span className="text-[11px] text-[#9CA0A8] truncate">{user?.email || 'admin@manandmachine.com'}</span>
+                  <span className="text-[11px] text-[#9CA0A8] truncate">{user?.email || `admin@${DEFAULT_SAAS_BRAND.appName.toLowerCase()}.in`}</span>
                 </div>
               </div>
 
@@ -394,6 +395,7 @@ export default function AdminLayout({ children, currentPath, onNavigate, onLogou
             isOpen={mobileMenuOpen}
             onClose={closeMobileMenu}
             portalLabel="ADMIN PORTAL"
+            tenantBrand={tenantBrand}
             navLabel="Admin mobile navigation"
             navItems={navItems}
             isItemActive={isNavItemActive}
@@ -408,7 +410,7 @@ export default function AdminLayout({ children, currentPath, onNavigate, onLogou
                 </div>
                 <div className="flex flex-col min-w-0">
                   <span className="text-xs font-semibold text-[#F5F5F7] truncate">{user?.name || 'Administrator'}</span>
-                  <span className="text-[11px] text-[#9CA0A8] truncate">{user?.email || 'admin@manandmachine.com'}</span>
+                  <span className="text-[11px] text-[#9CA0A8] truncate">{user?.email || `admin@${DEFAULT_SAAS_BRAND.appName.toLowerCase()}.in`}</span>
                 </div>
               </div>
             }

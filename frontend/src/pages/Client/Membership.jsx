@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import clientService from '../../services/clientService.js';
 import authService from '../../services/auth.js';
+import { DEFAULT_SAAS_BRAND, getTenantBrand } from '../../config/branding.js';
 
 export default function Membership({ onNavigate }) {
   const [data, setData] = useState({ current: null, hasActiveMembership: false, history: [] });
@@ -238,7 +239,7 @@ export default function Membership({ onNavigate }) {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex flex-col gap-1.5">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#16161A] border border-[#2A2A32] text-[11px] uppercase font-bold tracking-widest text-[#F24B3D] w-fit">
-            <span>{branchInfo?.name || 'MAN & MACHINE'}</span>
+            <span>{branchInfo?.name || getTenantBrand(authService.getUser()).appName}</span>
             <span>•</span>
             <span>{hasActiveMembership ? 'ACTIVE MEMBER' : 'ENROLLMENT OPEN'}</span>
           </div>
@@ -249,7 +250,7 @@ export default function Membership({ onNavigate }) {
               fontSize: 'clamp(1.75rem, 3.2vw, 2.75rem)',
             }}
           >
-            {hasActiveMembership ? 'MEMBERSHIP & ACCESS.' : 'JOIN MAN & MACHINE.'}
+            {hasActiveMembership ? 'MEMBERSHIP & ACCESS.' : `JOIN ${getTenantBrand(authService.getUser()).appName.toUpperCase()}.`}
           </h1>
           <p className="text-xs sm:text-sm text-[#9CA0A8] max-w-2xl">
             {hasActiveMembership

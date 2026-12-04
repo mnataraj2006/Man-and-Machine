@@ -58,7 +58,7 @@ async function recordAuditLog({
   });
 }
 
-async function platformLogin({ email, password, req = null }) {
+async function platformLogin({ email, password, mfaCode = '', recoveryCode = '', req = null }) {
   const cleanEmail = String(email || '').toLowerCase().trim();
   if (!cleanEmail || !password) {
     const err = new Error('Email and password are required.');
@@ -66,7 +66,7 @@ async function platformLogin({ email, password, req = null }) {
     throw err;
   }
 
-  const user = await User.findOne({ email: cleanEmail }).select('+password');
+  const user = await User.findOne({ email: cleanEmail }).select('+password +mfa.secretEncrypted +mfa.recoveryCodeHashes');
   if (!user || !(await user.matchPassword(password))) {
     const { logSecurityEvent } = require('../utils/securityAudit');
     logSecurityEvent({
@@ -94,6 +94,27 @@ async function platformLogin({ email, password, req = null }) {
     const err = new Error('Platform account is disabled or suspended.');
     err.statusCode = 403;
     throw err;
+  }
+
+  if (user.mfa && user.mfa.enabled) {
+    const { verifyTotpCode, hashRecoveryCode } = require('../utils/totpMfa');
+    let mfaOk = false;
+    if (mfaCode && user.mfa.secretEncrypted) {
+      mfaOk = verifyTotpCode(user.mfa.secretEncrypted, mfaCode);
+    } else if (recoveryCode && Array.isArray(user.mfa.recoveryCodeHashes)) {
+      const rHash = hashRecoveryCode(recoveryCode);
+      const idx = user.mfa.recoveryCodeHashes.indexOf(rHash);
+      if (idx !== -1) {
+        mfaOk = true;
+        user.mfa.recoveryCodeHashes.splice(idx, 1);
+      }
+    }
+    if (!mfaOk) {
+      const mfaErr = new Error('Multi-factor authentication verification code required.');
+      mfaErr.statusCode = 401;
+      mfaErr.code = 'MFA_REQUIRED';
+      throw mfaErr;
+    }
   }
 
   user.lastLoginAt = new Date();

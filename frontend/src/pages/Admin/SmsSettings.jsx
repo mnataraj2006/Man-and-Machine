@@ -101,7 +101,7 @@ export default function SmsSettings() {
       password: '',
       hasPassword: false,
       senderEmail: '',
-      senderName: 'Man & Machine Fitness',
+      senderName: 'GymOS',
       replyTo: '',
     },
   });
@@ -864,7 +864,7 @@ export default function SmsSettings() {
                     <label className="block text-xs text-[#999999] mb-1">Sender Display Name</label>
                     <input
                       type="text"
-                      placeholder="Man & Machine Fitness"
+                      placeholder="Your Gym Name"
                       value={form.smtpConfig?.senderName || ''}
                       onChange={(e) =>
                         setForm((p) => ({ ...p, smtpConfig: { ...p.smtpConfig, senderName: e.target.value } }))
@@ -1004,7 +1004,7 @@ export default function SmsSettings() {
           <div>
             <h2 className="text-base font-bold text-white">Email Templates (Branded HTML + Plain Text)</h2>
             <p className="text-xs text-[#888888]">
-              Edit Subject &amp; Body with dynamic placeholders — Man &amp; Machine branded header &amp; footer are applied automatically. Preview before saving.
+              Edit Subject &amp; Body with dynamic placeholders — branded header &amp; footer are applied automatically. Preview before saving.
             </p>
           </div>
 
@@ -1434,7 +1434,7 @@ export default function SmsSettings() {
                 rows={4}
                 value={editingEmailTpl.htmlBody || ''}
                 onChange={(e) => setEditingEmailTpl((p) => ({ ...p, htmlBody: e.target.value }))}
-                placeholder="Leave blank to use the responsive Man & Machine branded layout automatically."
+                placeholder="Leave blank to use the responsive branded layout automatically."
                 className="w-full mt-2 px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#2C2C2C] text-white text-xs font-mono"
               />
             </details>

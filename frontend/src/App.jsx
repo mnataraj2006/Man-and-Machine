@@ -41,7 +41,6 @@ const AdminSettings = lazy(() => import('./pages/Admin/Settings.jsx'));
 const AdminSubscriptionBilling = lazy(() => import('./pages/Admin/SubscriptionBilling.jsx'));
 const PlatformBillingAdmin = lazy(() => import('./pages/Admin/PlatformBillingAdmin.jsx'));
 const AdminSupportTickets = lazy(() => import('./pages/Admin/SupportTickets.jsx'));
-const PlatformLogin = lazy(() => import('./pages/Platform/PlatformLogin.jsx'));
 const PlatformControlCenter = lazy(() => import('./pages/Platform/PlatformControlCenter.jsx'));
 const AdminValueConfiguration = lazy(() => import('./pages/Admin/ValueConfiguration.jsx'));
 const WhatsAppSettings = lazy(() => import('./pages/Admin/WhatsApp.jsx'));
@@ -77,6 +76,7 @@ const TrainerProfile = lazy(() => import('./pages/Trainer/Profile.jsx'));
 const TrainerSettings = lazy(() => import('./pages/Trainer/Settings.jsx'));
 import authService from './services/auth.js';
 import { useTheme } from './context/ThemeContext.jsx';
+import { DEFAULT_SAAS_BRAND } from './config/branding.js';
 
 const RouteFallback = () => (
   <div className="min-h-screen bg-[#09090B] p-6 flex flex-col gap-4 animate-pulse">
@@ -100,6 +100,19 @@ export default function App() {
 
   useEffect(() => {
     setRoutePath(currentPath);
+    const isPortalRoute =
+      currentPath.startsWith('/admin') ||
+      currentPath.startsWith('/client') ||
+      currentPath.startsWith('/trainer') ||
+      currentPath.startsWith('/platform') ||
+      currentPath === '/account';
+    if (!isPortalRoute && typeof document !== 'undefined') {
+      document.title = `${DEFAULT_SAAS_BRAND.appName} | ${DEFAULT_SAAS_BRAND.subtitle}`;
+      const iconLink = document.querySelector("link[rel~='icon']");
+      if (iconLink) {
+        iconLink.href = DEFAULT_SAAS_BRAND.faviconSvgPath;
+      }
+    }
   }, [currentPath, setRoutePath]);
 
   const splitPathAndSearch = (rawPath) => {
@@ -115,18 +128,20 @@ export default function App() {
   const checkRoutePermission = (rawPath) => {
     const { pathname: path } = splitPathAndSearch(rawPath);
     const isAuthed = authService.isAuthenticated();
-    const role = authService.getRole();
+    const user = authService.getUser();
+    const role = user ? user.role : null;
+    const authSubject = user || role;
 
     if (path === '/platform/login') {
-      return isAuthed && authService.isPlatformRole(role) ? '/platform/dashboard' : path;
+      return isAuthed && authService.isPlatformRole(authSubject) ? '/platform/dashboard' : '/login';
     }
 
     if (path.startsWith('/platform')) {
       if (!isAuthed) {
-        return '/platform/login';
+        return '/login';
       }
-      if (!authService.isPlatformRole(role)) {
-        return authService.getDashboardRoute(role);
+      if (!authService.isPlatformRole(authSubject)) {
+        return authService.getDashboardRoute(authSubject);
       }
       return path;
     }
@@ -138,42 +153,46 @@ export default function App() {
       }
 
       if (path === '/settings/value-configuration') {
-        if (!authService.isTenantAdminRole(role)) {
-          return authService.getDashboardRoute(role);
+        if (!authService.isTenantAdminRole(authSubject)) {
+          return authService.getDashboardRoute(authSubject);
         }
         return '/admin/settings/value-configuration';
       }
 
       if (path === '/admin/platform-billing') {
-        if (!authService.isPlatformRole(role)) {
-          return authService.getDashboardRoute(role);
+        if (!authService.isPlatformRole(authSubject)) {
+          return authService.getDashboardRoute(authSubject);
         }
         return path;
       }
 
       if (path.startsWith('/client')) {
-        if (role !== 'CLIENT') {
-          return authService.getDashboardRoute(role);
+        const isEmployeePortalOnly =
+          role === 'EMPLOYEE' &&
+          !authService.isTenantAdminRole(authSubject) &&
+          (path === '/client' || path === '/client/dashboard' || path === '/client/settings');
+        if (role !== 'CLIENT' && !isEmployeePortalOnly) {
+          return authService.getDashboardRoute(authSubject);
         }
         return path;
       }
 
       if (path.startsWith('/admin')) {
-        if (!authService.isTenantAdminRole(role)) {
-          return authService.getDashboardRoute(role);
+        if (!authService.isTenantAdminRole(authSubject)) {
+          return authService.getDashboardRoute(authSubject);
         }
         return path;
       }
 
       if (path.startsWith('/trainer')) {
-        if (role !== 'TRAINER' && !authService.isTenantAdminRole(role)) {
-          return authService.getDashboardRoute(role);
+        if (role !== 'TRAINER' && !authService.isTenantAdminRole(authSubject)) {
+          return authService.getDashboardRoute(authSubject);
         }
         return path;
       }
 
       if (path === '/account') {
-        return authService.getDashboardRoute(role);
+        return authService.getDashboardRoute(authSubject);
       }
     }
 
@@ -181,7 +200,7 @@ export default function App() {
       if (isAuthed && role === 'CLIENT') {
         return '/client/membership';
       }
-      return isAuthed ? authService.getDashboardRoute(role) : '/login';
+      return isAuthed ? authService.getDashboardRoute(authSubject) : '/login';
     }
 
     if (path === '/' || path === '' || path === '/pricing' || path === '/terms' || path === '/privacy') {
@@ -205,9 +224,13 @@ export default function App() {
 
     handleLocationChange();
     window.addEventListener('popstate', handleLocationChange);
+    window.addEventListener('pageshow', handleLocationChange);
+    window.addEventListener('storage', handleLocationChange);
     window.addEventListener('mm-auth-changed', handleLocationChange);
     return () => {
       window.removeEventListener('popstate', handleLocationChange);
+      window.removeEventListener('pageshow', handleLocationChange);
+      window.removeEventListener('storage', handleLocationChange);
       window.removeEventListener('mm-auth-changed', handleLocationChange);
     };
   }, []);
@@ -297,13 +320,6 @@ export default function App() {
   }
 
   // Platform Control Center Routes
-  if (currentPath === '/platform/login') {
-    return (
-      <Suspense fallback={<RouteFallback />}>
-        <PlatformLogin onNavigate={navigate} />
-      </Suspense>
-    );
-  }
   if (currentPath.startsWith('/platform')) {
     return (
       <Suspense fallback={<RouteFallback />}>

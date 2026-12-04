@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { DEFAULT_SAAS_BRAND } from '../../config/branding.js';
 import {
   Activity,
   AlertTriangle,
@@ -46,13 +47,13 @@ const DEFAULT_BRANDING = {
   logoUrl: '',
   faviconUrl: '',
   loginSubtitle: 'Gym Operations & Biometric Control',
-  emailHeaderName: 'Man & Machine SaaS',
+  emailHeaderName: `${DEFAULT_SAAS_BRAND.appName} SaaS`,
 };
 
 function normalizeDraft(s) {
   if (!s) return null;
   return {
-    businessName: s.businessName || 'Man & Machine Fitness SaaS',
+    businessName: s.businessName || `${DEFAULT_SAAS_BRAND.appName} SaaS`,
     supportEmail: s.supportEmail || '',
     supportPhone: s.supportPhone || '',
     defaultCurrency: s.defaultCurrency || 'INR',
@@ -71,7 +72,7 @@ function normalizeDraft(s) {
       logoUrl: s.platformBranding?.logoUrl || '',
       faviconUrl: s.platformBranding?.faviconUrl || '',
       loginSubtitle: s.platformBranding?.loginSubtitle || 'Gym Operations & Biometric Control',
-      emailHeaderName: s.platformBranding?.emailHeaderName || 'Man & Machine SaaS',
+      emailHeaderName: s.platformBranding?.emailHeaderName || `${DEFAULT_SAAS_BRAND.appName} SaaS`,
     },
     securityPolicy: {
       minPasswordLength: s.securityPolicy?.minPasswordLength ?? 8,
@@ -87,7 +88,7 @@ function normalizeDraft(s) {
       inAppEnabled: s.notificationDefaults?.inAppEnabled !== false,
       emailEnabled: s.notificationDefaults?.emailEnabled !== false,
       whatsappEnabled: Boolean(s.notificationDefaults?.whatsappEnabled),
-      senderDisplayName: s.notificationDefaults?.senderDisplayName || 'Man & Machine',
+      senderDisplayName: s.notificationDefaults?.senderDisplayName || DEFAULT_SAAS_BRAND.appName,
       senderEmail: s.notificationDefaults?.senderEmail || '',
       retryAttempts: s.notificationDefaults?.retryAttempts ?? 3,
       defaultChannels: Array.isArray(s.notificationDefaults?.defaultChannels)

@@ -117,7 +117,7 @@ export default function Workouts({ onNavigate }) {
               My Workouts is available when you have an assigned trainer.
             </h2>
             <p className="text-xs sm:text-sm text-[#9CA0A8] leading-relaxed">
-              Clients at Man &amp; Machine are self-trained by default. Once gym administration assigns a personal coach to your profile, your customized workout split and exercise routines will appear here.
+            Clients are self-trained by default. Once gym administration assigns a personal coach to your profile, your customized workout split and exercise routines will appear here.
             </p>
           </div>
 

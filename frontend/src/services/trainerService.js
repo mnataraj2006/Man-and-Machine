@@ -34,7 +34,9 @@ class TrainerService {
           if (response.status === 401) {
             clearRequestCache();
             authService.logout();
-            window.location.href = '/login';
+            if (window.location.pathname !== '/login') {
+              window.location.href = '/login';
+            }
           }
           throw new Error(data.message || `Request failed with status ${response.status}`);
         }

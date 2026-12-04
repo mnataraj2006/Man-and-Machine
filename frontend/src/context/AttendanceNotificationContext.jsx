@@ -167,7 +167,7 @@ export function AttendanceNotificationProvider({ children, selectedBranch = 'ALL
       try {
         const notif = new window.Notification(item.title || 'New Attendance Event', {
           body: bodyLines.join('\n'),
-          icon: '/favicon.png',
+          icon: '/brand/gymos-favicon.svg',
           tag: `mm-att-${item.attendanceId || item.id}`,
           renotify: false,
         });

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 52" fill="none" role="img" aria-label="GymOS">
+  <text
+    x="2"
+    y="37"
+    font-family="'Barlow', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+    font-size="40"
+    font-weight="800"
+    letter-spacing="-1.6"
+  >
+    <tspan fill="#111114">Gym</tspan><tspan fill="#D62E1F">OS</tspan>
+  </text>
+  <rect x="115" y="43" width="60" height="4" rx="2" fill="#D62E1F" />
+</svg>

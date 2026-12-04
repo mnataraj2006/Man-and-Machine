@@ -9,6 +9,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import authService from '../services/auth.js';
+import BrandLogo from '../components/Brand/BrandLogo.jsx';
 
 export default function ResetPassword({ token, onNavigate }) {
   const [verifying, setVerifying] = useState(true);
@@ -78,13 +79,8 @@ export default function ResetPassword({ token, onNavigate }) {
   return (
     <div className="min-h-screen bg-[#09090B] text-[#F5F5F5] flex flex-col justify-between selection:bg-[#D62E1F] selection:text-white">
       <header className="h-16 px-6 sm:px-10 border-b border-[#252525] bg-[#111111] flex items-center justify-between">
-        <a href="/login" onClick={(e) => { e.preventDefault(); onNavigate ? onNavigate('/login') : (window.location.href = '/login'); }} className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded bg-[#D62E1F]/15 border border-[#EB3E2E]/40 flex items-center justify-center text-[#F24B3D] font-bold text-xs">
-            G
-          </div>
-          <span className="font-display font-bold text-sm uppercase tracking-tight text-[#F5F5F5]">
-            GymOS
-          </span>
+        <a href="/login" onClick={(e) => { e.preventDefault(); onNavigate ? onNavigate('/login') : (window.location.href = '/login'); }} className="flex items-center">
+          <BrandLogo variant="compact" theme="dark" size="sm" />
         </a>
 
         <a

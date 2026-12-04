@@ -1,13 +1,13 @@
 const express = require('express');
 const router = express.Router();
-const { protect, authorize } = require('../middleware/authMiddleware');
+const { protect, authorizeTenantAdminPortal } = require('../middleware/authMiddleware');
 const { requireTenantPermission } = require('../utils/tenantPermissions');
 const { requireFeature } = require('../services/saasUsageEntitlementService');
 const financeController = require('../controllers/financeController');
 
 // Strict defense-in-depth: every Finance endpoint requires authenticated staff role + entitlement
 router.use(protect);
-router.use(authorize('GYM_OWNER', 'ADMIN', 'GYM_ADMIN', 'BRANCH_MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'));
+router.use(authorizeTenantAdminPortal('GYM_OWNER', 'ADMIN', 'GYM_ADMIN', 'BRANCH_MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'));
 router.use(requireFeature('FINANCIAL_ANALYTICS'));
 
 // Summary

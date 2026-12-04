@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { protect, authorize } = require('../middleware/authMiddleware');
+const { protect, authorizeTenantAdminPortal } = require('../middleware/authMiddleware');
 const { requireTenantPermission } = require('../utils/tenantPermissions');
 const { requireFeature } = require('../services/saasUsageEntitlementService');
 const adminController = require('../controllers/adminController');
@@ -16,7 +16,7 @@ const { handleTrainerPhotoUpload } = require('../services/trainerPhotoService');
 
 // All admin routes require valid token and authorized tenant staff role
 router.use(protect);
-router.use(authorize('GYM_OWNER', 'ADMIN', 'GYM_ADMIN', 'BRANCH_MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'));
+router.use(authorizeTenantAdminPortal('GYM_OWNER', 'ADMIN', 'GYM_ADMIN', 'BRANCH_MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'));
 
 // SaaS Gym Onboarding Dashboard & Setup Wizard (/api/admin/onboarding/*)
 router.get('/onboarding', onboardingController.getOnboardingStatus);

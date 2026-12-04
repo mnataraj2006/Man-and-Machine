@@ -181,4 +181,34 @@ const authorize = (...roles) => {
   };
 };
 
-module.exports = { protect, authorize };
+/**
+ * Authorization middleware for tenant admin/staff portals that permits either
+ * an allowed built-in role OR an active tenant CustomRole with operational permissions.
+ */
+const authorizeTenantAdminPortal = (...roles) => {
+  return (req, res, next) => {
+    if (!req.user || isPlatformRole(req.user.role)) {
+      return res.status(403).json({
+        success: false,
+        message: `Access denied. Role '${req.user ? req.user.role : 'GUEST'}' is not permitted to access this area.`,
+      });
+    }
+    if (roles.includes(req.user.role)) {
+      return next();
+    }
+    const customPerms =
+      req.customRole && req.customRole.isActive && Array.isArray(req.customRole.permissions)
+        ? req.customRole.permissions
+        : [];
+    const hasOperationalCustomPerm = customPerms.some((p) => p && p !== 'attendance.read');
+    if (hasOperationalCustomPerm) {
+      return next();
+    }
+    return res.status(403).json({
+      success: false,
+      message: `Access denied. Role '${req.user.role}' is not permitted to access this area.`,
+    });
+  };
+};
+
+module.exports = { protect, authorize, authorizeTenantAdminPortal };

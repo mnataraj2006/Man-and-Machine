@@ -14,13 +14,13 @@ import {
   LogOut,
   Menu,
   X,
-  ShieldCheck,
 } from 'lucide-react';
 import authService from '../../services/auth.js';
-import { getTenantBrand } from '../../config/branding.js';
+import { getTenantBrand, applyTenantTheme } from '../../config/branding.js';
 import trainerService from '../../services/trainerService.js';
 import DashboardMobileDrawer from '../UI/DashboardMobileDrawer.jsx';
 import TrainerAvatar from '../UI/TrainerAvatar.jsx';
+import BrandLogo from '../Brand/BrandLogo.jsx';
 
 export default function TrainerLayout({ children, currentPath, onNavigate, onLogout }) {
   const { resolvedTheme } = useTheme();
@@ -102,23 +102,22 @@ export default function TrainerLayout({ children, currentPath, onNavigate, onLog
 
   const tenantBrand = getTenantBrand(user);
 
+  useEffect(() => {
+    applyTenantTheme(tenantBrand);
+  }, [tenantBrand.appName, tenantBrand.faviconUrl]);
+
   return (
     <div data-theme={resolvedTheme} className="mm-dashboard-theme min-h-screen bg-[#09090B] text-[#F5F5F7] flex flex-col lg:flex-row antialiased selection:bg-[#D62E1F] selection:text-white">
       {/* Desktop Persistent Sidebar */}
       <aside className="hidden lg:flex flex-col w-64 bg-[#111114] border-r border-[#2A2A32] shrink-0 sticky top-0 h-screen z-30 select-none">
-        <div className="px-5 py-4 border-b border-[#202027] flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-[#D62E1F]/15 border border-[#F24B3D]/40 flex items-center justify-center shrink-0 text-[#F24B3D]">
-            <Dumbbell className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
-          </div>
-          <div className="flex flex-col min-w-0">
-            <span className="font-display text-base font-bold tracking-tight text-[#F5F5F7] uppercase truncate">
-              {tenantBrand.appName}
-            </span>
-            <span className="text-[11px] font-semibold text-[#F24B3D] flex items-center gap-1">
-              <ShieldCheck className="w-3 h-3 text-[#F24B3D]" aria-hidden="true" />
-              Trainer Portal
-            </span>
-          </div>
+        <div className="px-5 py-4 border-b border-[#202027] flex items-center">
+          <BrandLogo
+            variant="horizontal"
+            theme="auto"
+            size="md"
+            tenantBrand={tenantBrand}
+            subtitle="Trainer Portal"
+          />
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 py-4 flex flex-col gap-1" aria-label="Trainer navigation">
@@ -192,15 +191,13 @@ export default function TrainerLayout({ children, currentPath, onNavigate, onLog
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
-          <div className="w-8 h-8 rounded-lg bg-[#D62E1F]/15 border border-[#F24B3D]/40 flex items-center justify-center shrink-0 text-[#F24B3D]">
-            <Dumbbell className="w-4 h-4" aria-hidden="true" />
-          </div>
-          <div className="flex flex-col min-w-0">
-            <span className="font-display text-sm font-bold uppercase text-[#F5F5F7] tracking-tight leading-tight truncate">
-              {tenantBrand.appName}
-            </span>
-            <span className="text-[11px] font-semibold text-[#F24B3D] truncate">Trainer Portal</span>
-          </div>
+          <BrandLogo
+            variant="compact"
+            theme="auto"
+            size="sm"
+            tenantBrand={tenantBrand}
+            subtitle="Trainer Portal"
+          />
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -233,6 +230,7 @@ export default function TrainerLayout({ children, currentPath, onNavigate, onLog
         isOpen={mobileMenuOpen}
         onClose={closeMobileMenu}
         portalLabel="TRAINER PORTAL"
+        tenantBrand={tenantBrand}
         navLabel="Trainer mobile navigation"
         navItems={navItems}
         isItemActive={(item) => isActive(item.path)}

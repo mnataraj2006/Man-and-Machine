@@ -1,6 +1,7 @@
 import React from 'react';
-import { ArrowLeft, ShieldCheck } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { DEFAULT_SAAS_BRAND } from '../config/branding.js';
+import BrandLogo from '../components/Brand/BrandLogo.jsx';
 
 export default function LegalPage({ type = 'terms', onNavigate }) {
   const isPrivacy = type === 'privacy';
@@ -23,8 +24,8 @@ export default function LegalPage({ type = 'terms', onNavigate }) {
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to Home
         </button>
 
-        <div className="flex items-center gap-2.5">
-          <ShieldCheck className="h-6 w-6 text-[#F24B3D]" aria-hidden="true" />
+        <div className="flex flex-col gap-3">
+          <BrandLogo variant="compact" theme="dark" size="sm" />
           <h1 className="font-display text-2xl font-bold uppercase text-white">
             {isPrivacy ? 'Privacy Policy' : 'Terms of Service'} — {DEFAULT_SAAS_BRAND.appName}
           </h1>
@@ -34,7 +35,7 @@ export default function LegalPage({ type = 'terms', onNavigate }) {
           {isPrivacy ? (
             <>
               <p>
-                Man &amp; Machine operates as a multi-tenant gym management SaaS platform. Each gym organization&apos;s
+                {DEFAULT_SAAS_BRAND.legalEntityName} operates as a multi-tenant gym management SaaS platform. Each gym organization&apos;s
                 member, attendance, financial, and biometric records are logically isolated by tenant ID.
               </p>
               <p>
@@ -49,7 +50,7 @@ export default function LegalPage({ type = 'terms', onNavigate }) {
           ) : (
             <>
               <p>
-                By registering a gym workspace on Man &amp; Machine, you agree to maintain accurate business and owner
+                By registering a gym workspace on {DEFAULT_SAAS_BRAND.legalEntityName}, you agree to maintain accurate business and owner
                 contact details and to use the platform in accordance with your active subscription plan limits.
               </p>
               <p>

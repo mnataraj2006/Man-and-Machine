@@ -15,6 +15,9 @@ import {
   History,
 } from 'lucide-react';
 import financeService from '../../services/financeService.js';
+import authService from '../../services/auth.js';
+import { DEFAULT_SAAS_BRAND, getTenantBrand } from '../../config/branding.js';
+import BrandLogo from '../Brand/BrandLogo.jsx';
 
 export const formatINR = (amount) => {
   const num = Number(amount) || 0;
@@ -112,6 +115,10 @@ export const buildPrintableDocumentHtml = ({ title, subtitle, metaRows = [], ite
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
+  const activeBrand = getTenantBrand(authService.getUser());
+  const brandHtml = activeBrand?.isCustomTenant
+    ? `<div class="brand">${esc(activeBrand.appName)}</div>`
+    : `<div class="brand"><span style="color:#111114">${esc(DEFAULT_SAAS_BRAND.wordmarkLead)}</span><span style="color:#D62E1F;border-bottom:3px solid #D62E1F;padding-bottom:1px">${esc(DEFAULT_SAAS_BRAND.wordmarkAccent)}</span></div>`;
 
   return `<!DOCTYPE html>
 <html>
@@ -120,9 +127,9 @@ export const buildPrintableDocumentHtml = ({ title, subtitle, metaRows = [], ite
 <title>${esc(title)}</title>
 <style>
   body { font-family: 'Barlow', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #111827; padding: 32px; max-width: 720px; margin: 0 auto; }
-  .header { border-bottom: 3px solid #D92F25; padding-bottom: 16px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-start; }
-  .brand { font-size: 20px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
-  .tag { font-size: 11px; color: #D92F25; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; }
+  .header { border-bottom: 3px solid #D62E1F; padding-bottom: 16px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-start; }
+  .brand { font-size: 22px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
+  .tag { font-size: 11px; color: #D62E1F; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; margin-top: 6px; }
   .grid { width: 100%; border-collapse: collapse; margin: 16px 0; }
   .grid th, .grid td { border: 1px solid #E5E7EB; padding: 10px 12px; font-size: 13px; text-align: left; }
   .grid th { background: #F9FAFB; font-weight: 700; text-transform: uppercase; font-size: 11px; }
@@ -135,7 +142,7 @@ export const buildPrintableDocumentHtml = ({ title, subtitle, metaRows = [], ite
 <body>
   <div class="header">
     <div>
-      <div class="brand">MAN &amp; MACHINE FITNESS GYM</div>
+      ${brandHtml}
       <div class="tag">${esc(subtitle)}</div>
     </div>
     <div style="text-align:right;font-size:12px;">${esc(title)}</div>
@@ -172,7 +179,7 @@ export const buildPrintableDocumentHtml = ({ title, subtitle, metaRows = [], ite
         .join('')}
     </tbody>
   </table>
-  <div class="footer">${esc(footer || 'MAN & MACHINE FITNESS GYM — Authorized Financial Document')}</div>
+  <div class="footer">${esc(footer || `${activeBrand.appName} — Authorized Financial Document`)}</div>
 </body>
 </html>`;
 };
@@ -201,6 +208,7 @@ export const getInvoicePrintHtml = (invoice) => {
       }${invoice.branchId.phone ? ` (Ph: ${invoice.branchId.phone})` : ''}`
     : 'N/A';
 
+  const activeBrand = getTenantBrand(authService.getUser());
   return buildPrintableDocumentHtml({
     title: invoice.invoiceNumber,
     subtitle: 'Tax / Service Invoice',
@@ -224,16 +232,17 @@ export const getInvoicePrintHtml = (invoice) => {
       ['Paid Amount', formatINR(invoice.paidAmount), false],
       ['Balance Due', formatINR(invoice.balanceAmount), true],
     ],
-    footer: 'MAN & MACHINE FITNESS GYM — Official System Generated Invoice',
+    footer: `${activeBrand.appName} — Official System Generated Invoice`,
   });
 };
 
 export const getReceiptPrintHtml = (receipt) => {
+  const activeBrand = getTenantBrand(authService.getUser());
   const branchText = receipt.branch
     ? `${receipt.branch.city || ''} Branch — ${receipt.branch.name || ''}${
         receipt.showBranchAddress && receipt.branch.address ? ` | ${receipt.branch.address}` : ''
       }${receipt.branch.phone ? ` | Ph: ${receipt.branch.phone}` : ''}`
-    : 'MAN & MACHINE Branch';
+    : `${activeBrand.appName} Branch`;
 
   return buildPrintableDocumentHtml({
     title: receipt.receiptNumber,
@@ -255,7 +264,7 @@ export const getReceiptPrintHtml = (receipt) => {
       ['Total Paid to Date', formatINR(receipt.totalPaidToDate), false],
       ['Balance Remaining', formatINR(receipt.balanceRemaining), true],
     ],
-    footer: receipt.footer || 'Thank you for training with MAN & MACHINE FITNESS GYM.',
+    footer: receipt.footer || `Thank you for training with ${activeBrand.appName}.`,
   });
 };
 
@@ -265,15 +274,14 @@ export const getReceiptPrintHtml = (receipt) => {
 export function ReceiptModal({ receipt, onClose }) {
   if (!receipt) return null;
   const html = getReceiptPrintHtml(receipt);
+  const activeBrand = getTenantBrand(authService.getUser());
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
       <div className="w-full max-w-lg bg-[#16161A] border border-[#2A2A32] rounded-2xl overflow-hidden shadow-2xl my-auto">
         <div className="p-5 bg-[#111114] border-b border-[#2A2A32] flex items-center justify-between">
-          <div>
-            <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-[#F24B3D]">
-              MAN &amp; MACHINE FITNESS GYM
-            </span>
+          <div className="space-y-1">
+            <BrandLogo variant="compact" theme="dark" size="sm" tenantBrand={activeBrand} />
             <h3 className="text-lg font-bold uppercase text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>
               Payment Receipt • {receipt.receiptNumber}
             </h3>

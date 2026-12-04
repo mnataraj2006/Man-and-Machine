@@ -7,7 +7,6 @@ import {
   Check,
   CheckCircle2,
   CreditCard,
-  Dumbbell,
   Edit3,
   Eye,
   EyeOff,
@@ -21,6 +20,7 @@ import {
 import authService from '../services/auth.js';
 import saasBillingService from '../services/saasBillingService.js';
 import { DEFAULT_SAAS_BRAND } from '../config/branding.js';
+import BrandLogo from '../components/Brand/BrandLogo.jsx';
 
 const DRAFT_KEY = 'mm_gym_reg_draft_v1';
 
@@ -324,7 +324,7 @@ export default function RegisterGym({ currentPath, onNavigate }) {
           key: initRes.order.publicKeyId,
           amount: initRes.order.amountPaise,
           currency: initRes.order.currency,
-          name: 'Man & Machine SaaS',
+          name: `${DEFAULT_SAAS_BRAND.appName} SaaS`,
           description: `${initRes.plan?.name || 'Gym Plan'} (${billingInterval})`,
           order_id: initRes.order.orderId,
           prefill: {
@@ -420,17 +420,9 @@ export default function RegisterGym({ currentPath, onNavigate }) {
           <button
             type="button"
             onClick={() => go('/')}
-            className="flex items-center gap-2.5 text-left cursor-pointer"
+            className="flex items-center text-left cursor-pointer"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#EB3E2E]/40 bg-[#D62E1F]/15 text-[#F24B3D]">
-              <Dumbbell className="h-4 w-4" />
-            </div>
-            <div>
-              <div className="text-sm font-bold uppercase tracking-tight text-white" style={{ fontFamily: "'Oswald', sans-serif" }}>
-                {DEFAULT_SAAS_BRAND.appName}
-              </div>
-              <div className="text-[11px] uppercase tracking-widest text-[#F24B3D]">Gym Registration</div>
-            </div>
+            <BrandLogo variant="compact" theme="dark" size="sm" subtitle="Gym Registration" />
           </button>
 
           <button

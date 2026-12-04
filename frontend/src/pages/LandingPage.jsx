@@ -4,7 +4,6 @@ import {
   Building2,
   Check,
   ChevronDown,
-  Dumbbell,
   Fingerprint,
   HelpCircle,
   Lock,
@@ -18,6 +17,7 @@ import {
 } from 'lucide-react';
 import saasBillingService from '../services/saasBillingService.js';
 import { DEFAULT_SAAS_BRAND } from '../config/branding.js';
+import BrandLogo from '../components/Brand/BrandLogo.jsx';
 
 const FEATURE_LABELS = {
   MULTI_BRANCH: 'Multi-Branch Management',
@@ -161,19 +161,9 @@ export default function LandingPage({ onNavigate }) {
               e.preventDefault();
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className="flex items-center gap-2.5"
+            className="flex items-center"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#F24B3D]/40 bg-[#D62E1F]/15 text-[#F24B3D]">
-              <Dumbbell className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <div className="flex flex-col">
-              <span className="font-display text-base font-bold uppercase tracking-tight text-[#F5F5F7] leading-none">
-                {DEFAULT_SAAS_BRAND.appName}
-              </span>
-              <span className="text-[11px] font-medium text-[#C2C5CC]">
-                Gym Operations SaaS
-              </span>
-            </div>
+            <BrandLogo variant="horizontal" theme="auto" size="md" subtitle="Gym Operations SaaS" />
           </a>
 
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[#C2C5CC]" aria-label="Primary">
@@ -272,7 +262,7 @@ export default function LandingPage({ onNavigate }) {
               Precision Operations for Modern Gyms &amp; Multi-Branch Chains.
             </h1>
             <p className="text-base text-[#C2C5CC] leading-relaxed max-w-xl">
-              Man &amp; Machine unites member memberships, branch-scoped permissions, GST-compliant invoicing,
+              {DEFAULT_SAAS_BRAND.appName} unites member memberships, branch-scoped permissions, GST-compliant invoicing,
               trainer coaching, and eSSL X2008 ADMS biometric door access inside one isolated workspace.
             </p>
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
@@ -711,11 +701,11 @@ export default function LandingPage({ onNavigate }) {
           </div>
           <div className="flex flex-col sm:flex-row gap-3 text-sm">
             <a
-              href="mailto:support@manandmachine.in"
+              href={`mailto:${DEFAULT_SAAS_BRAND.supportEmail}`}
               className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg border border-[#2A2A32] bg-[#16161A] px-4 py-2.5 font-medium text-white hover:border-[#F24B3D]"
             >
               <Mail className="h-4 w-4 text-[#F24B3D]" aria-hidden="true" />
-              <span>support@manandmachine.in</span>
+              <span>{DEFAULT_SAAS_BRAND.supportEmail}</span>
             </a>
             <button
               type="button"
@@ -732,8 +722,8 @@ export default function LandingPage({ onNavigate }) {
       {/* ── FOOTER ── */}
       <footer className="border-t border-[#202027] bg-[#09090B]">
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#9CA0A8]">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-[#F24B3D]" aria-hidden="true" />
+          <div className="flex items-center gap-3">
+            <BrandLogo variant="compact" theme="dark" size="sm" />
             <span>© {new Date().getFullYear()} {DEFAULT_SAAS_BRAND.appName}. All rights reserved.</span>
           </div>
           <div className="flex flex-wrap items-center gap-5">
@@ -744,10 +734,7 @@ export default function LandingPage({ onNavigate }) {
               Privacy Policy
             </button>
             <button type="button" onClick={() => go('/login')} className="hover:text-white cursor-pointer">
-              Customer Sign In
-            </button>
-            <button type="button" onClick={() => go('/platform/login')} className="hover:text-white cursor-pointer">
-              Platform Control
+              Sign In
             </button>
           </div>
         </div>

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import clientService from '../../services/clientService.js';
 import authService from '../../services/auth.js';
+import { DEFAULT_SAAS_BRAND, getTenantBrand } from '../../config/branding.js';
 import TrainerAvatar from '../../components/UI/TrainerAvatar.jsx';
 
 export default function DashboardHome({ onNavigate }) {
@@ -136,7 +137,7 @@ export default function DashboardHome({ onNavigate }) {
       {/* ── 1. WELCOME GREETING BANNER ── */}
       <div className="flex flex-col gap-2">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#16161A] border border-[#2A2A32] text-[11px] uppercase font-bold tracking-widest text-[#F24B3D] w-fit">
-          <span>{client?.branch?.name || 'MAN & MACHINE'}</span>
+          <span>{client?.branch?.name || getTenantBrand(currentUser).appName}</span>
           <span>•</span>
           <span>{isTrainerAssigned ? 'COACHED ATHLETE' : 'SELF-TRAINED ATHLETE'}</span>
         </div>
@@ -287,7 +288,7 @@ export default function DashboardHome({ onNavigate }) {
                 Complete Your Biometric Registration
               </h3>
               <p className="text-xs text-[#9CA0A8] mt-0.5">
-                Register your face securely to enjoy quick and convenient check-ins at Man &amp; Machine.
+                Register your face securely to enjoy quick and convenient check-ins at {getTenantBrand(currentUser).appName}.
               </p>
             </div>
           </div>
@@ -538,7 +539,7 @@ export default function DashboardHome({ onNavigate }) {
               <div className="p-3 rounded-xl bg-[#1E1E24] border border-[#2A2A32] flex flex-col gap-1">
                 <span className="text-[11px] font-mono text-[#9CA0A8] uppercase">BRANCH FACILITY</span>
                 <span className="text-xs font-bold text-[#F5F5F7] uppercase">
-                  {client?.branch?.name || 'MAN & MACHINE'}
+                  {client?.branch?.name || getTenantBrand(currentUser).appName}
                 </span>
                 <span className="text-[11px] text-[#9CA0A8]">
                   {client?.branch?.city || 'Main Branch'}
@@ -620,7 +621,7 @@ export default function DashboardHome({ onNavigate }) {
                   NO ACTIVE MEMBERSHIP
                 </h4>
                 <p className="text-xs text-[#9CA0A8] max-w-sm">
-                  Choose a membership plan to start your journey at Man &amp; Machine Fitness Gym.
+                  Choose a membership plan to start your journey at {getTenantBrand(currentUser).appName}.
                 </p>
               </div>
               <button

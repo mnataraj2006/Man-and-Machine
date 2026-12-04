@@ -158,7 +158,7 @@ const login = async (req, res, next) => {
       });
     }
 
-    const result = await authService.loginUser({ email, password, tenantSlug, mfaCode, recoveryCode });
+    const result = await authService.loginUser({ email, password, tenantSlug, mfaCode, recoveryCode, req });
     const tenantId = result.user?.tenantId?._id || result.user?.tenantId || null;
     let entitlements = null;
     if (tenantId) {
@@ -211,14 +211,28 @@ const getMe = async (req, res, next) => {
       entitlements = await getTenantEntitlements(tenantId).catch(() => null);
     }
 
+    const { isPlatformRole, getPermissionsForRole } = require('../utils/platformPermissions');
     const { resolveEffectivePermissions } = require('../utils/tenantPermissions');
-    const effectivePermissions = resolveEffectivePermissions(req.user, req.customRole || null);
+    const isPlatform = isPlatformRole(req.user.role);
+    const effectivePermissions = isPlatform
+      ? getPermissionsForRole(req.user.role)
+      : resolveEffectivePermissions(req.user, req.customRole || null);
+    const customRole =
+      !isPlatform && req.customRole && req.customRole.isActive
+        ? {
+            id: req.customRole._id,
+            name: req.customRole.name,
+            permissions: req.customRole.permissions || [],
+          }
+        : null;
 
     return res.status(200).json({
       success: true,
       user: {
         ...details,
+        permissions: effectivePermissions,
         effectivePermissions,
+        customRole,
         ...(entitlements ? { entitlements } : {}),
       },
     });

@@ -11,7 +11,6 @@ import {
   MapPin,
   CheckCircle2,
   AlertCircle,
-  Dumbbell,
   Target,
   Sparkles,
   ShieldCheck,
@@ -19,6 +18,7 @@ import {
 import authService from '../services/auth.js';
 import branchService from '../services/branchService.js';
 import { DEFAULT_SAAS_BRAND } from '../config/branding.js';
+import BrandLogo from '../components/Brand/BrandLogo.jsx';
 
 export default function Signup({ onNavigate }) {
   const [formData, setFormData] = useState({
@@ -42,6 +42,7 @@ export default function Signup({ onNavigate }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [serverError, setServerError] = useState(null);
   const [successMessage, setSuccessMessage] = useState(null);
+  const [tenantBrand, setTenantBrand] = useState(null);
 
   const resolvedTenantSlug = (() => {
     const querySlug = new URLSearchParams(window.location.search).get('tenantSlug');
@@ -49,6 +50,13 @@ export default function Signup({ onNavigate }) {
     const pathMatch = window.location.pathname.match(/^\/(?:signup|register)\/([a-z0-9-]+)\/?$/i);
     return pathMatch ? pathMatch[1].toLowerCase() : '';
   })();
+
+  useEffect(() => {
+    if (!resolvedTenantSlug) return;
+    authService.getTenantBySlug(resolvedTenantSlug).then((t) => {
+      if (t) setTenantBrand(t);
+    });
+  }, [resolvedTenantSlug]);
 
   // Load active branches scoped by tenantSlug
   useEffect(() => {
@@ -247,19 +255,13 @@ export default function Signup({ onNavigate }) {
     <div className="min-h-screen bg-[#09090B] text-[#F5F5F7] flex flex-col justify-between selection:bg-[#D62E1F] selection:text-white">
       {/* Mobile Compact Header (< 1024px) */}
       <header className="lg:hidden h-16 px-4 sm:px-6 bg-[#09090B]/95 backdrop-blur-md border-b border-[#202027] flex items-center justify-between sticky top-0 z-30">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-[#D62E1F]/15 border border-[#F24B3D]/40 flex items-center justify-center shrink-0 text-[#F24B3D]">
-            <Dumbbell className="w-4 h-4" aria-hidden="true" />
-          </div>
-          <div className="flex flex-col min-w-0">
-            <span className="font-display font-bold text-sm text-[#F5F5F7] uppercase tracking-tight truncate leading-tight">
-              {DEFAULT_SAAS_BRAND.appName}
-            </span>
-            <span className="text-[11px] text-[#9CA0A8] truncate">
-              Member Registration
-            </span>
-          </div>
-        </div>
+        <BrandLogo
+          variant="compact"
+          theme="dark"
+          size="sm"
+          tenantBrand={tenantBrand}
+          subtitle="Member Registration"
+        />
 
         <button
           type="button"
@@ -275,18 +277,14 @@ export default function Signup({ onNavigate }) {
       <main className="flex-1 w-full flex flex-col lg:flex-row">
         {/* Left Brand Panel */}
         <section className="w-full lg:w-[40%] bg-[#111114] border-b lg:border-b-0 lg:border-r border-[#202027] p-6 sm:p-10 lg:p-12 xl:p-16 flex flex-col justify-between">
-          <div className="hidden lg:flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-[#D62E1F]/15 border border-[#F24B3D]/40 flex items-center justify-center shrink-0 text-[#F24B3D]">
-              <Dumbbell className="w-5 h-5" aria-hidden="true" />
-            </div>
-            <div className="flex flex-col">
-              <span className="font-display font-bold text-lg text-[#F5F5F7] uppercase tracking-tight leading-tight">
-                {DEFAULT_SAAS_BRAND.appName}
-              </span>
-              <span className="text-xs text-[#F24B3D] font-medium">
-                {DEFAULT_SAAS_BRAND.subtitle}
-              </span>
-            </div>
+          <div className="hidden lg:block">
+            <BrandLogo
+              variant="horizontal"
+              theme="dark"
+              size="lg"
+              tenantBrand={tenantBrand}
+              subtitle={DEFAULT_SAAS_BRAND.subtitle}
+            />
           </div>
 
           <div className="my-auto py-6 sm:py-8 lg:py-10 flex flex-col gap-5 max-w-lg">
@@ -332,7 +330,7 @@ export default function Signup({ onNavigate }) {
 
               <div className="flex items-center gap-3 bg-[#111111]/90 border border-[#303030] rounded-xl px-4 py-3">
                 <div className="w-8 h-8 rounded-lg bg-[#EB3E2E]/10 border border-[#EB3E2E]/30 flex items-center justify-center shrink-0">
-                  <Dumbbell className="w-4 h-4 text-[#EB3E2E]" />
+                  <ShieldCheck className="w-4 h-4 text-[#EB3E2E]" />
                 </div>
                 <div className="flex flex-col">
                   <span
@@ -392,7 +390,7 @@ export default function Signup({ onNavigate }) {
                   CREATE YOUR ACCOUNT.
                 </h2>
                 <p className="text-xs sm:text-sm text-[#B8B8B8]">
-                  Become a registered athlete at Man &amp; Machine Fitness.
+                  Become a registered athlete at {tenantBrand?.name || DEFAULT_SAAS_BRAND.appName}.
                 </p>
               </div>
 

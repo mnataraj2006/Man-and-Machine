@@ -1,4 +1,5 @@
 import authService from './auth.js';
+import { DEFAULT_SAAS_BRAND, getTenantBrand } from '../config/branding.js';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -98,7 +99,7 @@ class ReportService {
     URL.revokeObjectURL(url);
   }
 
-  exportExcel(rows, columns, title = 'MAN & MACHINE Report', filename = 'report.xls') {
+  exportExcel(rows, columns, title = `${DEFAULT_SAAS_BRAND.appName} Report`, filename = 'report.xls') {
     const ths = columns.map((c) => `<th style="background:#181818;color:#fff;padding:8px;border:1px solid #303030;">${c.label}</th>`).join('');
     const trs = rows
       .map(
@@ -133,9 +134,10 @@ class ReportService {
     URL.revokeObjectURL(url);
   }
 
-  exportPDF(rows, columns, title = 'MAN & MACHINE Report', subtitle = '', kpis = []) {
+  exportPDF(rows, columns, title = `${DEFAULT_SAAS_BRAND.appName} Report`, subtitle = '', kpis = []) {
     const win = window.open('', '_blank', 'width=1000,height=720');
     if (!win) return;
+    const brandName = getTenantBrand(authService.getUser()).appName;
 
     const kpiHtml = kpis.length
       ? `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0;">
@@ -178,7 +180,7 @@ class ReportService {
           </style>
         </head>
         <body>
-          <h1>MAN &amp; MACHINE FITNESS — ${title}</h1>
+          <h1>${brandName} — ${title}</h1>
           <div class="sub">${subtitle} • Generated ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST</div>
           ${kpiHtml}
           <table>

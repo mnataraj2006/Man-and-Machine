@@ -14,6 +14,8 @@ import {
   Calendar,
 } from 'lucide-react';
 import authService from '../services/auth.js';
+import { DEFAULT_SAAS_BRAND, getTenantBrand } from '../config/branding.js';
+import BrandLogo from '../components/Brand/BrandLogo.jsx';
 
 export default function ClientDashboard({ onNavigate, onLogout }) {
   const [currentUser, setCurrentUser] = useState(authService.getUser());
@@ -74,21 +76,14 @@ export default function ClientDashboard({ onNavigate, onLogout }) {
       {/* ── HEADER ── */}
       <header className="h-16 sm:h-20 px-4 sm:px-8 bg-[#09090B]/95 backdrop-blur-md border-b border-[#2A2A32] flex items-center justify-between sticky top-0 z-30">
         <div className="flex items-center gap-3">
-          <a href="/" onClick={handleBackToHome} className="flex items-center gap-3 group">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white p-1.5 flex items-center justify-center shrink-0 border border-[#2A2A32] shadow-[0_0_15px_rgba(235,62,46,0.20)]">
-              <img src="/logo.jpg" alt="Man & Machine Logo" className="w-full h-full object-contain" />
-            </div>
-            <div className="flex flex-col">
-              <span
-                className="font-bold text-sm sm:text-base text-[#F5F5F7] uppercase tracking-tight group-hover:text-[#F24B3D] transition-colors leading-tight"
-                style={{ fontFamily: "'Barlow', sans-serif" }}
-              >
-                MAN &amp; MACHINE
-              </span>
-              <span className="text-[11px] uppercase tracking-widest text-[#F24B3D] font-semibold">
-                CLIENT PORTAL
-              </span>
-            </div>
+          <a href="/" onClick={handleBackToHome} className="flex items-center group">
+            <BrandLogo
+              variant="compact"
+              theme="dark"
+              size="sm"
+              tenantBrand={getTenantBrand(currentUser)}
+              subtitle="Client Portal"
+            />
           </a>
         </div>
 
@@ -288,7 +283,7 @@ export default function ClientDashboard({ onNavigate, onLogout }) {
       {/* ── MINIMAL FOOTER ── */}
       <footer className="w-full bg-[#09090B] border-t border-[#2A2A32] py-4 px-6 text-center text-xs text-[#9CA0A8]">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>© 2026 MAN &amp; MACHINE FITNESS. All rights reserved.</span>
+          <span>© {new Date().getFullYear()} {DEFAULT_SAAS_BRAND.appName}. All rights reserved.</span>
           <span className="uppercase tracking-wider text-[11px]" style={{ fontFamily: "'Barlow', sans-serif" }}>
             Kovilpatti • Karur • Sivakasi
           </span>

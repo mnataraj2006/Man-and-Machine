@@ -7,6 +7,8 @@ const login = async (req, res, next) => {
     const result = await platformService.platformLogin({
       email: req.body?.email,
       password: req.body?.password,
+      mfaCode: req.body?.mfaCode,
+      recoveryCode: req.body?.recoveryCode,
       req,
     });
     res.status(200).json({ success: true, ...result });

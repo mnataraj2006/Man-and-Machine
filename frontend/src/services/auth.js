@@ -12,6 +12,92 @@ const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const TOKEN_KEY = 'mm_auth_token';
 const USER_KEY = 'mm_auth_user';
 
+const PLATFORM_ROLES = [
+  'PLATFORM_OWNER',
+  'PLATFORM_ADMIN',
+  'PLATFORM_SUPPORT',
+  'PLATFORM_FINANCE',
+  'PLATFORM_TECHNICAL_SUPPORT',
+];
+
+const TENANT_ADMIN_ROLES = [
+  'GYM_OWNER',
+  'ADMIN',
+  'GYM_ADMIN',
+  'BRANCH_MANAGER',
+  'RECEPTIONIST',
+  'ACCOUNTANT',
+];
+
+const FINANCE_ONLY_PERMS = new Set([
+  'payments.read',
+  'payments.create',
+  'payments.approve',
+  'payments.refund',
+  'invoices.read',
+  'invoices.create',
+  'invoices.download',
+  'expenses.read',
+  'expenses.create',
+  'expenses.adjust',
+]);
+
+const BIOMETRIC_ONLY_PERMS = new Set([
+  'biometric.devices.read',
+  'biometric.devices.manage',
+  'biometric.enrollment.manage',
+  'biometric.commands.manage',
+]);
+
+const decodeJwtPayloadUnsafe = (token) => {
+  try {
+    const parts = String(token || '').split('.');
+    if (parts.length !== 3) return null;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    return JSON.parse(atob(padded));
+  } catch {
+    return null;
+  }
+};
+
+const extractRoleAndUser = (roleOrUser) => {
+  if (roleOrUser && typeof roleOrUser === 'object') {
+    return { role: roleOrUser.role || null, user: roleOrUser };
+  }
+  const role = roleOrUser || null;
+  let storedUser = null;
+  try {
+    const raw = localStorage.getItem(USER_KEY);
+    storedUser = raw ? JSON.parse(raw) : null;
+  } catch {
+    storedUser = null;
+  }
+  const user = storedUser && (!role || storedUser.role === role) ? storedUser : null;
+  return { role, user };
+};
+
+const getCustomOperationalPermissions = (user) => {
+  if (!user) return [];
+  const customPerms = Array.isArray(user?.customRole?.permissions) ? user.customRole.permissions : [];
+  const effectivePerms = Array.isArray(user?.effectivePermissions)
+    ? user.effectivePermissions
+    : Array.isArray(user?.permissions)
+    ? user.permissions
+    : [];
+  const combined = Array.from(new Set([...customPerms, ...effectivePerms]));
+  if (user.role === 'TRAINER') {
+    return customPerms.filter((p) => p && p !== 'attendance.read' && p !== 'members.read');
+  }
+  if (user.role === 'EMPLOYEE') {
+    return combined.filter((p) => p && p !== 'attendance.read');
+  }
+  if (user.role === 'CLIENT') {
+    return customPerms.filter((p) => p && p !== 'attendance.read');
+  }
+  return combined;
+};
+
 export const authService = {
   /**
    * Submit credentials for member login.
@@ -261,43 +347,68 @@ export const authService = {
   },
 
   /**
-   * Determine the appropriate dashboard route for a user role.
+   * Determine the appropriate dashboard route for a user role or user object (including custom roles).
    */
-  isPlatformRole: (role) =>
-    ['PLATFORM_OWNER', 'PLATFORM_ADMIN', 'PLATFORM_SUPPORT', 'PLATFORM_FINANCE', 'PLATFORM_TECHNICAL_SUPPORT'].includes(role),
+  isPlatformRole: (roleOrUser) => {
+    const { role } = extractRoleAndUser(roleOrUser);
+    return PLATFORM_ROLES.includes(role);
+  },
 
-  isTenantAdminRole: (role) =>
-    ['GYM_OWNER', 'ADMIN', 'GYM_ADMIN', 'BRANCH_MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'].includes(role),
+  isTenantAdminRole: (roleOrUser) => {
+    const { role, user } = extractRoleAndUser(roleOrUser);
+    if (PLATFORM_ROLES.includes(role)) return false;
+    if (TENANT_ADMIN_ROLES.includes(role)) return true;
+    const customOps = getCustomOperationalPermissions(user);
+    return customOps.length > 0;
+  },
 
-  getDashboardRoute: (role) => {
-    switch (role) {
-      case 'PLATFORM_OWNER':
-      case 'PLATFORM_ADMIN':
-      case 'PLATFORM_SUPPORT':
-      case 'PLATFORM_FINANCE':
-      case 'PLATFORM_TECHNICAL_SUPPORT':
-        return '/platform/dashboard';
-      case 'GYM_OWNER':
-      case 'ADMIN':
-      case 'GYM_ADMIN':
-      case 'BRANCH_MANAGER':
-      case 'RECEPTIONIST':
-      case 'ACCOUNTANT':
-        return '/admin/dashboard';
-      case 'TRAINER':
-        return '/trainer/dashboard';
-      case 'EMPLOYEE':
-      case 'CLIENT':
-      default:
-        return '/client/dashboard';
+  getDashboardRoute: (roleOrUser) => {
+    const { role, user } = extractRoleAndUser(roleOrUser);
+    if (PLATFORM_ROLES.includes(role)) {
+      return '/platform/dashboard';
     }
+    if (TENANT_ADMIN_ROLES.includes(role)) {
+      return '/admin/dashboard';
+    }
+    const customOps = getCustomOperationalPermissions(user);
+    if (customOps.length > 0) {
+      const hasGeneralAdmin = customOps.some(
+        (p) => !FINANCE_ONLY_PERMS.has(p) && !BIOMETRIC_ONLY_PERMS.has(p) && p !== 'reports.view_financial'
+      );
+      if (hasGeneralAdmin) {
+        return '/admin/dashboard';
+      }
+      if (customOps.some((p) => FINANCE_ONLY_PERMS.has(p))) {
+        return '/admin/finance/summary';
+      }
+      if (customOps.includes('reports.view_financial')) {
+        return '/admin/reports';
+      }
+      if (customOps.some((p) => BIOMETRIC_ONLY_PERMS.has(p))) {
+        return '/admin/biometric';
+      }
+      return '/admin/dashboard';
+    }
+    if (role === 'TRAINER') {
+      return '/trainer/dashboard';
+    }
+    return '/client/dashboard';
   },
 
   /**
-   * Check if user is currently authenticated.
+   * Check if user is currently authenticated with a non-expired session token.
    */
   isAuthenticated: () => {
-    return !!localStorage.getItem(TOKEN_KEY);
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (!token) return false;
+    const payload = decodeJwtPayloadUnsafe(token);
+    if (payload && typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now()) {
+      clearRequestCache();
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
+      return false;
+    }
+    return true;
   },
 
   setSession: ({ token, user }) => {
@@ -318,6 +429,7 @@ export const authService = {
     localStorage.removeItem(USER_KEY);
     try {
       sessionStorage.removeItem('mm_selected_branch_id');
+      sessionStorage.removeItem('mm_selected_plan_id');
       localStorage.removeItem('mm_user_themes');
     } catch {}
     try {

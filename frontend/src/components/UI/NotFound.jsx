@@ -4,8 +4,8 @@ import authService from '../../services/auth.js';
 
 export default function NotFound({ path = '', onNavigate, compact = false }) {
   const isAuthed = authService.isAuthenticated();
-  const role = authService.getRole();
-  const homeTarget = isAuthed ? authService.getDashboardRoute(role) : '/';
+  const user = authService.getUser();
+  const homeTarget = isAuthed ? authService.getDashboardRoute(user) : '/';
   const homeLabel = isAuthed ? 'Return to Dashboard' : 'Return Home';
 
   const handleGo = (target) => {

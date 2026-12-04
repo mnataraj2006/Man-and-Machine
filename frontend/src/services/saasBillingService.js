@@ -23,7 +23,9 @@ class SaasBillingService {
     if (!response.ok) {
       if (response.status === 401) {
         authService.logout();
-        window.location.href = window.location.pathname.startsWith('/platform') ? '/platform/login' : '/login';
+        if (window.location.pathname !== '/login') {
+          window.location.href = '/login';
+        }
       }
       throw new Error(data.message || `Request failed (${response.status})`);
     }
@@ -141,7 +143,9 @@ class SaasBillingService {
     if (!response.ok) {
       if (response.status === 401) {
         authService.logout();
-        window.location.href = window.location.pathname.startsWith('/platform') ? '/platform/login' : '/login';
+        if (window.location.pathname !== '/login') {
+          window.location.href = '/login';
+        }
       }
       const data = await response.json().catch(() => ({}));
       throw new Error(data.message || `Failed to download invoice (${response.status})`);

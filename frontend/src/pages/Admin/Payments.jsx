@@ -17,6 +17,9 @@ import {
 } from 'lucide-react';
 import adminService from '../../services/adminService.js';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
+import authService from '../../services/auth.js';
+import { getTenantBrand } from '../../config/branding.js';
+import BrandLogo from '../../components/Brand/BrandLogo.jsx';
 
 export default function Payments() {
   const { branches, selectedBranch } = useAdmin();
@@ -474,11 +477,9 @@ export default function Payments() {
       {receiptModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
           <div className="bg-[#111114] border border-[#2A2A32] rounded-2xl w-full max-w-md p-6 relative space-y-4">
-            <div className="border-b border-[#2A2A32] pb-3 text-center">
-              <span className="text-xs font-mono text-[#F24B3D] uppercase tracking-widest block font-bold">
-                MAN &amp; MACHINE FITNESS GYM
-              </span>
-              <h3 className="text-sm font-bold uppercase text-[#F5F5F7] mt-1">OFFICIAL FEE RECEIPT</h3>
+            <div className="border-b border-[#2A2A32] pb-3 text-center flex flex-col items-center">
+              <BrandLogo variant="compact" theme="dark" size="sm" tenantBrand={getTenantBrand(authService.getUser())} />
+              <h3 className="text-sm font-bold uppercase text-[#F5F5F7] mt-2">OFFICIAL FEE RECEIPT</h3>
               <p className="text-[11px] text-[#9CA0A8] font-mono">Tx ID: {receiptModal.transactionId}</p>
             </div>
 

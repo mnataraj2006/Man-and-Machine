@@ -23,7 +23,9 @@ class PlatformService {
     if (!response.ok) {
       if (response.status === 401) {
         authService.logout();
-        window.location.href = '/platform/login';
+        if (window.location.pathname !== '/login') {
+          window.location.href = '/login';
+        }
       }
       throw new Error(data.message || `Request failed (${response.status})`);
     }
@@ -31,27 +33,7 @@ class PlatformService {
   }
 
   async login(email, password, mfaCode = '', recoveryCode = '') {
-    const response = await fetch(`${API_BASE_URL}/platform/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        email,
-        password,
-        ...(mfaCode ? { mfaCode } : {}),
-        ...(recoveryCode ? { recoveryCode } : {}),
-      }),
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      const err = new Error(data.message || 'Platform login failed');
-      if (data.code) err.code = data.code;
-      throw err;
-    }
-    if (data.token) {
-      localStorage.setItem('mm_auth_token', data.token);
-      localStorage.setItem('mm_auth_user', JSON.stringify(data.user));
-    }
-    return data;
+    return authService.login({ email, password, mfaCode, recoveryCode });
   }
 
   getDashboard(params = {}) {
@@ -142,7 +124,9 @@ class PlatformService {
     if (!response.ok) {
       if (response.status === 401) {
         authService.logout();
-        window.location.href = '/platform/login';
+        if (window.location.pathname !== '/login') {
+          window.location.href = '/login';
+        }
       }
       const data = await response.json().catch(() => ({}));
       throw new Error(data.message || `Export failed (${response.status})`);

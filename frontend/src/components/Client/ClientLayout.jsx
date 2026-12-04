@@ -19,9 +19,10 @@ import {
   Fingerprint,
 } from 'lucide-react';
 import authService from '../../services/auth.js';
-import { getTenantBrand } from '../../config/branding.js';
+import { getTenantBrand, applyTenantTheme } from '../../config/branding.js';
 import clientService from '../../services/clientService.js';
 import DashboardMobileDrawer from '../UI/DashboardMobileDrawer.jsx';
+import BrandLogo from '../Brand/BrandLogo.jsx';
 
 export default function ClientLayout({ children, currentPath, onNavigate, onLogout }) {
   const { resolvedTheme } = useTheme();
@@ -137,6 +138,10 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
 
   const portalBadge = isEmployee ? 'Staff Portal' : 'Member Portal';
 
+  useEffect(() => {
+    applyTenantTheme(tenantBrand);
+  }, [tenantBrand.appName, tenantBrand.faviconUrl]);
+
   return (
     <div data-theme={resolvedTheme} className="mm-dashboard-theme min-h-screen bg-[#09090B] text-[#F5F5F7] flex selection:bg-[#D62E1F] selection:text-white antialiased">
       {/* Desktop Persistent Sidebar */}
@@ -149,19 +154,15 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
                 e.preventDefault();
                 handleNav('/client/dashboard');
               }}
-              className="flex items-center gap-3 group"
+              className="flex items-center group"
             >
-              <div className="w-9 h-9 rounded-lg bg-[#D62E1F]/15 border border-[#F24B3D]/40 flex items-center justify-center shrink-0 text-[#F24B3D]">
-                <Dumbbell className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
-              </div>
-              <div className="flex flex-col">
-                <span className="font-display font-bold text-base text-[#F5F5F7] uppercase tracking-tight group-hover:text-[#F24B3D] transition-colors leading-tight">
-                  {tenantBrand.appName}
-                </span>
-                <span className="text-[11px] text-[#F24B3D] font-semibold">
-                  {portalBadge}
-                </span>
-              </div>
+              <BrandLogo
+                variant="horizontal"
+                theme="auto"
+                size="md"
+                tenantBrand={tenantBrand}
+                subtitle={portalBadge}
+              />
             </a>
           </div>
 
@@ -239,16 +240,14 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
 
-            <div className="lg:hidden flex items-center gap-2 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-[#D62E1F]/15 border border-[#F24B3D]/40 flex items-center justify-center shrink-0 text-[#F24B3D]">
-                <Dumbbell className="w-4 h-4" aria-hidden="true" />
-              </div>
-              <div className="flex flex-col min-w-0">
-                <span className="font-display font-bold text-sm text-[#F5F5F7] uppercase tracking-tight truncate leading-tight">
-                  {tenantBrand.appName}
-                </span>
-                <span className="text-[11px] text-[#F24B3D] font-semibold truncate">{portalBadge}</span>
-              </div>
+            <div className="lg:hidden flex items-center min-w-0">
+              <BrandLogo
+                variant="compact"
+                theme="auto"
+                size="sm"
+                tenantBrand={tenantBrand}
+                subtitle={portalBadge}
+              />
             </div>
 
             <div className="hidden lg:flex flex-col">
@@ -387,6 +386,7 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
         isOpen={mobileMenuOpen}
         onClose={closeMobileMenu}
         portalLabel={portalBadge.toUpperCase()}
+        tenantBrand={tenantBrand}
         navLabel="Client mobile navigation"
         navItems={navItems}
         isItemActive={isItemActive}

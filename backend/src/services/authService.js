@@ -1,13 +1,17 @@
 const User = require('../models/User');
 const Branch = require('../models/Branch');
 const Tenant = require('../models/Tenant');
+const CustomRole = require('../models/CustomRole');
 const ClientProfile = require('../models/ClientProfile');
 const TrainerProfile = require('../models/TrainerProfile');
 const Membership = require('../models/Membership');
+const PlatformAuditLog = require('../models/PlatformAuditLog');
 const generateToken = require('../utils/generateToken');
 const { generateSecureToken, hashToken, getFrontendBaseUrl } = require('../utils/tokenUtils');
 const { sendPasswordResetEmail } = require('../utils/emailService');
 const { resolveClientTrainer } = require('../utils/trainerAssignment');
+const { isPlatformRole, getPermissionsForRole } = require('../utils/platformPermissions');
+const { resolveEffectivePermissions } = require('../utils/tenantPermissions');
 
 /**
  * Standardize Indian mobile numbers to +91XXXXXXXXXX
@@ -163,9 +167,9 @@ const registerClient = async ({
 };
 
 /**
- * Authenticate member by credentials.
+ * Authenticate member, staff, or platform operator by credentials.
  */
-const loginUser = async ({ email, password, tenantSlug = '', mfaCode = '', recoveryCode = '' }) => {
+const loginUser = async ({ email, password, tenantSlug = '', mfaCode = '', recoveryCode = '', req = null }) => {
   const normalizedEmail = email.toLowerCase().trim();
   const cleanSlug = typeof tenantSlug === 'string' ? tenantSlug.trim().toLowerCase() : '';
 
@@ -179,33 +183,50 @@ const loginUser = async ({ email, password, tenantSlug = '', mfaCode = '', recov
     }
   }
 
-  // Find user by email and populate branch & tenant
+  // Find user by email and populate branch, tenant & custom role
   const user = await User.findOne({ email: normalizedEmail })
     .select('+password +mfa.secretEncrypted +mfa.recoveryCodeHashes')
     .populate('branchId', 'name city address tenantId')
-    .populate('tenantId', 'name slug logoUrl faviconUrl branding config.timezone config.currency config.currencySymbol config.dateFormat config.timeFormat config.language documentBranding status');
+    .populate('tenantId', 'name slug logoUrl faviconUrl branding config.timezone config.currency config.currencySymbol config.dateFormat config.timeFormat config.language documentBranding status')
+    .populate('customRoleId', 'name permissions isActive');
   if (!user) {
     const error = new Error('Invalid email or password.');
     error.statusCode = 401;
     throw error;
   }
 
+  const isPlatform = isPlatformRole(user.role);
+
   if (requestedTenant) {
     const userTenantId = user.tenantId?._id || user.tenantId || user.branchId?.tenantId || null;
-    if (!userTenantId || String(userTenantId) !== String(requestedTenant._id)) {
+    if (isPlatform || !userTenantId || String(userTenantId) !== String(requestedTenant._id)) {
       const error = new Error('Invalid email or password for this gym.');
       error.statusCode = 401;
       throw error;
     }
   }
 
-  if (user.tenantId && typeof user.tenantId === 'object' && ['SUSPENDED', 'INACTIVE'].includes(user.tenantId.status)) {
+  // Invited tenant users without a password yet should be guided to their activation link
+  if (!isPlatform && (user.status === 'PENDING_ACTIVATION' || user.status === 'PENDING') && !user.password) {
+    const error = new Error('Your account is pending activation. Please complete setup using your invitation link before logging in.');
+    error.statusCode = 403;
+    throw error;
+  }
+
+  // Verify password before exposing account/tenant suspension state
+  const isMatch = await user.matchPassword(password);
+  if (!isMatch) {
+    const error = new Error('Invalid email or password.');
+    error.statusCode = 401;
+    throw error;
+  }
+
+  if (!isPlatform && user.tenantId && typeof user.tenantId === 'object' && ['SUSPENDED', 'INACTIVE'].includes(user.tenantId.status)) {
     const error = new Error('Your gym account has been suspended or deactivated. Please contact platform support.');
     error.statusCode = 403;
     throw error;
   }
 
-  // Check account status strictly before verifying password
   if (user.status === 'PENDING_ACTIVATION' || user.status === 'PENDING') {
     const error = new Error('Your account is pending activation. Please complete setup using your invitation link before logging in.');
     error.statusCode = 403;
@@ -213,22 +234,14 @@ const loginUser = async ({ email, password, tenantSlug = '', mfaCode = '', recov
   }
 
   if (user.status === 'SUSPENDED') {
-    const error = new Error('Your account has been suspended. Please contact gym administration.');
+    const error = new Error('Your account has been suspended. Please contact your administrator.');
     error.statusCode = 403;
     throw error;
   }
 
   if (user.status === 'INACTIVE') {
-    const error = new Error('This account has been deactivated. Please contact gym administration.');
+    const error = new Error('This account has been deactivated. Please contact your administrator.');
     error.statusCode = 403;
-    throw error;
-  }
-
-  // Verify password
-  const isMatch = await user.matchPassword(password);
-  if (!isMatch) {
-    const error = new Error('Invalid email or password.');
-    error.statusCode = 401;
     throw error;
   }
 
@@ -244,7 +257,6 @@ const loginUser = async ({ email, password, tenantSlug = '', mfaCode = '', recov
       if (idx !== -1) {
         mfaOk = true;
         user.mfa.recoveryCodeHashes.splice(idx, 1);
-        await user.save();
       }
     }
     if (!mfaOk) {
@@ -255,8 +267,33 @@ const loginUser = async ({ email, password, tenantSlug = '', mfaCode = '', recov
     }
   }
 
-  const loginTenantId = user.tenantId?._id || user.tenantId || user.branchId?.tenantId || null;
+  user.lastLoginAt = new Date();
+  await user.save();
+
+  if (isPlatform) {
+    await PlatformAuditLog.create({
+      actorUserId: user._id,
+      actorRole: user.role,
+      action: 'PLATFORM_LOGIN',
+      targetEntity: 'User',
+      targetId: String(user._id),
+      tenantId: null,
+      reason: 'Unified platform login',
+      ipAddress: req?.ip || req?.socket?.remoteAddress || '',
+      userAgent: String(req?.headers?.['user-agent'] || '').slice(0, 200),
+    }).catch(() => {});
+  }
+
+  const loginTenantId = isPlatform ? null : (user.tenantId?._id || user.tenantId || user.branchId?.tenantId || null);
   const token = generateToken(user._id, user.tokenVersion || 0, loginTenantId);
+
+  const activeCustomRole =
+    !isPlatform && user.customRoleId && typeof user.customRoleId === 'object' && user.customRoleId.isActive
+      ? user.customRoleId
+      : null;
+  const effectivePermissions = isPlatform
+    ? getPermissionsForRole(user.role)
+    : resolveEffectivePermissions(user, activeCustomRole);
 
   let trainerProfileData = null;
   if (user.role === 'TRAINER') {
@@ -312,8 +349,18 @@ const loginUser = async ({ email, password, tenantSlug = '', mfaCode = '', recov
     token,
     user: {
       ...user.toSafeObject(),
+      lastLoginAt: user.lastLoginAt,
+      permissions: effectivePermissions,
+      effectivePermissions,
+      customRole: activeCustomRole
+        ? {
+            id: activeCustomRole._id,
+            name: activeCustomRole.name,
+            permissions: activeCustomRole.permissions || [],
+          }
+        : null,
       tenantId: loginTenantId ? String(loginTenantId) : null,
-      tenant: user.tenantId && typeof user.tenantId === 'object' ? {
+      tenant: !isPlatform && user.tenantId && typeof user.tenantId === 'object' ? {
         id: user.tenantId._id,
         name: user.tenantId.name,
         slug: user.tenantId.slug,
@@ -332,7 +379,7 @@ const loginUser = async ({ email, password, tenantSlug = '', mfaCode = '', recov
         status: user.tenantId.status,
       } : null,
       clientId: clientProfileData?.clientId || '',
-      branch: user.branchId ? {
+      branch: !isPlatform && user.branchId ? {
         id: user.branchId._id,
         name: user.branchId.name,
         city: user.branchId.city,

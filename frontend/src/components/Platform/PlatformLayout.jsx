@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   Activity,
   Bell,
@@ -18,6 +18,8 @@ import {
 import authService from '../../services/auth';
 import { useTheme } from '../../context/ThemeContext';
 import DashboardMobileDrawer from '../UI/DashboardMobileDrawer.jsx';
+import BrandLogo from '../Brand/BrandLogo.jsx';
+import { DEFAULT_SAAS_BRAND, applyTenantTheme } from '../../config/branding.js';
 
 const NAV_GROUPS = [
   {
@@ -61,11 +63,18 @@ export default function PlatformLayout({ activeSection, onSelectSection, onNavig
   const { resolvedTheme } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  useEffect(() => {
+    applyTenantTheme({
+      appName: `${DEFAULT_SAAS_BRAND.appName} Control Center`,
+      faviconUrl: DEFAULT_SAAS_BRAND.faviconSvgPath,
+    });
+  }, []);
+
   const handleLogout = async () => {
     setMobileMenuOpen(false);
     await authService.logout();
-    if (onNavigate) onNavigate('/platform/login');
-    else window.location.href = '/platform/login';
+    if (onNavigate) onNavigate('/login');
+    else window.location.href = '/login';
   };
 
   const closeDrawer = useCallback(() => setMobileMenuOpen(false), []);
@@ -79,18 +88,8 @@ export default function PlatformLayout({ activeSection, onSelectSection, onNavig
       {/* Desktop Persistent Sidebar (>= 1024px) */}
       <aside className="hidden lg:flex w-64 shrink-0 border-r border-[#2A2A32] bg-[#111114] flex-col justify-between sticky top-0 h-screen z-30">
         <div className="flex flex-col min-h-0 flex-1">
-          <div className="px-5 py-4 border-b border-[#202027] flex items-center gap-3 shrink-0">
-            <div className="w-9 h-9 rounded-lg bg-[#D62E1F]/15 border border-[#F24B3D]/40 flex items-center justify-center text-[#F24B3D] shrink-0">
-              <ShieldCheck className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-            </div>
-            <div className="min-w-0">
-              <div className="font-display text-base font-bold uppercase tracking-tight text-[#F5F5F7] truncate leading-tight">
-                Man &amp; Machine
-              </div>
-              <div className="text-[11px] text-[#F24B3D] font-semibold tracking-wide">
-                SaaS Control Center
-              </div>
-            </div>
+          <div className="px-5 py-4 border-b border-[#202027] flex items-center shrink-0">
+            <BrandLogo variant="horizontal" theme="auto" size="md" subtitle="SaaS Control Center" />
           </div>
 
           <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5" aria-label="Platform control navigation">

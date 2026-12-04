@@ -60,7 +60,9 @@ class AdminService {
           if (response.status === 401) {
             clearRequestCache();
             authService.logout();
-            window.location.href = '/login';
+            if (window.location.pathname !== '/login') {
+              window.location.href = '/login';
+            }
           }
           const apiError = new Error(data.message || `Request failed with status ${response.status}`);
           apiError.status = response.status;

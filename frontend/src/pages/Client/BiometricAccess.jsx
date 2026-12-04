@@ -292,7 +292,7 @@ export default function ClientBiometricAccess({ onNavigate }) {
                   <span>Biometric Attendance &amp; Facial Data Notice</span>
                 </div>
                 <p>
-                  Submitting this request authorizes Man &amp; Machine to verify your identity, assign a branch biometric terminal ID, and process facial attendance check-ins at your branch while your membership is active.
+                  Submitting this request authorizes your gym workspace to verify your identity, assign a branch biometric terminal ID, and process facial attendance check-ins at your branch while your membership is active.
                 </p>
                 <p className="text-[#9CA0A8]">
                   Physical face enrollment is completed directly on the branch eSSL X2008 terminal after admin approval. You may withdraw authorization anytime from this page.

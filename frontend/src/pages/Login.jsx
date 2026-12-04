@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Eye, EyeOff, ArrowLeft, ArrowRight, Lock, Mail, AlertCircle, CheckCircle2, Dumbbell, KeyRound } from 'lucide-react';
+import { Eye, EyeOff, ArrowLeft, ArrowRight, Lock, Mail, AlertCircle, CheckCircle2, KeyRound } from 'lucide-react';
 import authService from '../services/auth.js';
 import { DEFAULT_SAAS_BRAND } from '../config/branding.js';
+import BrandLogo from '../components/Brand/BrandLogo.jsx';
 
 export default function Login({ onNavigate }) {
   const [email, setEmail] = useState('');
@@ -76,7 +77,7 @@ export default function Login({ onNavigate }) {
         ...(mfaRequired && !useRecovery && mfaCode ? { mfaCode: mfaCode.trim() } : {}),
         ...(mfaRequired && useRecovery && recoveryCode ? { recoveryCode: recoveryCode.trim() } : {}),
       });
-      let targetRoute = authService.getDashboardRoute(result.user?.role);
+      let targetRoute = authService.getDashboardRoute(result.user);
       const pendingPlanId = sessionStorage.getItem('mm_selected_plan_id');
       if (result.user?.role === 'CLIENT' && pendingPlanId) {
         targetRoute = `/client/membership?planId=${pendingPlanId}`;
@@ -116,19 +117,13 @@ export default function Login({ onNavigate }) {
     <div className="min-h-screen bg-[#09090B] text-[#F5F5F7] flex flex-col justify-between selection:bg-[#D62E1F] selection:text-white">
       {/* Mobile Compact Header (< 1024px) */}
       <header className="lg:hidden h-16 px-4 sm:px-6 bg-[#09090B]/95 backdrop-blur-md border-b border-[#202027] flex items-center justify-between sticky top-0 z-30">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-[#D62E1F]/15 border border-[#F24B3D]/40 flex items-center justify-center shrink-0 text-[#F24B3D]">
-            <Dumbbell className="w-4 h-4" aria-hidden="true" />
-          </div>
-          <div className="flex flex-col min-w-0">
-            <span className="font-display font-bold text-sm text-[#F5F5F7] uppercase tracking-tight truncate leading-tight">
-              {brandName}
-            </span>
-            <span className="text-[11px] text-[#9CA0A8] truncate">
-              {tenantBrand ? 'Workspace Sign In' : DEFAULT_SAAS_BRAND.subtitle}
-            </span>
-          </div>
-        </div>
+        <BrandLogo
+          variant="compact"
+          theme="dark"
+          size="sm"
+          tenantBrand={tenantBrand}
+          subtitle={tenantBrand ? 'Workspace Sign In' : DEFAULT_SAAS_BRAND.subtitle}
+        />
         <button
           type="button"
           onClick={(e) => go('/', e)}
@@ -142,26 +137,20 @@ export default function Login({ onNavigate }) {
       <main className="flex-1 w-full flex flex-col lg:flex-row">
         {/* Left Brand Panel */}
         <section className="hidden lg:flex w-[44%] bg-[#111114] border-r border-[#202027] p-12 xl:p-16 flex-col justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-[#D62E1F]/15 border border-[#F24B3D]/40 flex items-center justify-center shrink-0 text-[#F24B3D]">
-              <Dumbbell className="w-5 h-5" aria-hidden="true" />
-            </div>
-            <div className="flex flex-col">
-              <span className="font-display font-bold text-lg text-[#F5F5F7] uppercase tracking-tight leading-tight">
-                {brandName}
-              </span>
-              <span className="text-xs font-medium text-[#F24B3D]">
-                {tenantBrand ? 'Member & Staff Portal' : DEFAULT_SAAS_BRAND.subtitle}
-              </span>
-            </div>
-          </div>
+          <BrandLogo
+            variant="horizontal"
+            theme="dark"
+            size="lg"
+            tenantBrand={tenantBrand}
+            subtitle={tenantBrand ? 'Member & Staff Portal' : DEFAULT_SAAS_BRAND.subtitle}
+          />
 
           <div className="my-auto py-10 space-y-5 max-w-md">
             <h1 className="font-display text-4xl xl:text-5xl font-bold uppercase tracking-tight text-white" style={{ lineHeight: 1.05 }}>
               Unified Gym Access, Billing &amp; Coaching.
             </h1>
             <p className="text-sm text-[#C2C5CC] leading-relaxed">
-              Sign in with your assigned gym credentials to enter your Admin, Trainer, Staff, or Member workspace.
+              Sign in with your assigned account credentials to enter your authorized workspace.
               Accounts with TOTP two-factor authentication enabled are prompted after password verification.
             </p>
             <div className="pt-4 border-t border-[#202027] grid grid-cols-2 gap-4 text-xs text-[#9CA0A8]">
@@ -177,7 +166,7 @@ export default function Login({ onNavigate }) {
           </div>
 
           <div className="text-xs font-mono text-[#9CA0A8] border-t border-[#202027] pt-4 flex items-center justify-between">
-            <span>MAN &amp; MACHINE WORKSPACE</span>
+            <span>{brandName.toUpperCase()} WORKSPACE</span>
             <span>MULTI-TENANT SAAS</span>
           </div>
         </section>
@@ -244,6 +233,12 @@ export default function Login({ onNavigate }) {
                     value={email}
                     onChange={(e) => {
                       setEmail(e.target.value);
+                      if (mfaRequired) {
+                        setMfaRequired(false);
+                        setUseRecovery(false);
+                        setMfaCode('');
+                        setRecoveryCode('');
+                      }
                       if (errors.email) setErrors((prev) => ({ ...prev, email: null }));
                     }}
                     placeholder="you@yourgym.com"

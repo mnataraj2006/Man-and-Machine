@@ -46,11 +46,11 @@ export default function Settings({ onLogout }) {
     }
   };
 
-  const handleSignOut = () => {
+  const handleSignOut = async () => {
     if (onLogout) {
-      onLogout();
+      await onLogout();
     } else {
-      authService.logout();
+      await authService.logout();
       window.location.href = '/login';
     }
   };

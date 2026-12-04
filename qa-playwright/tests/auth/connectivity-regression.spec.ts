@@ -47,9 +47,9 @@ test.describe('Page Connectivity, Role Protection & 404 Regressions', () => {
     page,
     request,
   }) => {
-    for (const p of ['/platform/dashboard', '/platform/tenants', '/platform/plans']) {
+    for (const p of ['/platform/login', '/platform/dashboard', '/platform/tenants', '/platform/plans']) {
       await page.goto(p, { waitUntil: 'domcontentloaded' });
-      await page.waitForURL(/\/platform\/login/);
+      await page.waitForURL((url) => url.pathname === '/login');
     }
 
     await loginViaApiAndHydrate(page, request, 'ADMIN');
@@ -343,22 +343,24 @@ test.describe('Page Connectivity, Role Protection & 404 Regressions', () => {
     await page.goto('/platform/nonexistent-platform-404', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('body')).toContainText(/404|route does not exist/i);
 
-    // Sign Out from Platform Control Center -> Platform Login (/platform/login)
+    // Sign Out from Platform Control Center -> Unified Login (/login)
     await page.goto('/platform/dashboard', { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: /Sign Out/i }).click();
-    await page.waitForURL((url) => url.pathname === '/platform/login');
-    await expect(page.locator('body')).toContainText(/Platform/i);
+    await page.waitForURL((url) => url.pathname === '/login');
+    await expect(page.locator('body')).toContainText(/Sign In to Your Account/i);
     expect(await page.evaluate(() => localStorage.getItem('mm_auth_token'))).toBeNull();
 
-    // Verify revoked token fails server auth & refresh/protected route stay denied
+    // Verify revoked token fails server auth & refresh/protected/back navigation stay denied
     const platformMeAfterLogout = await request.get(`${API_URL}/auth/me`, {
       headers: { Authorization: `Bearer ${platformToken}` },
     });
     expect(platformMeAfterLogout.status()).toBe(401);
+    await page.goBack();
+    await page.waitForURL((url) => url.pathname === '/login');
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(page).toHaveURL(/\/platform\/login/);
+    await expect(page).toHaveURL(/\/login$/);
     await page.goto('/platform/dashboard', { waitUntil: 'domcontentloaded' });
-    await page.waitForURL(/\/platform\/login/);
+    await page.waitForURL((url) => url.pathname === '/login');
 
     expect(telemetry.pageErrors).toEqual([]);
     expect(telemetry.serverErrors).toEqual([]);
