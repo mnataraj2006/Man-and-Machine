@@ -12,42 +12,23 @@ const getBranches = async (req, res, next) => {
     let branchFilter = { isActive: true };
     let publicTenant = null;
 
-    if (rawSlug) {
-      if (!/^[a-z0-9-]+$/.test(rawSlug)) {
-        return res.status(400).json({ success: false, message: 'Invalid tenantSlug format.' });
-      }
-      const tenant = await Tenant.findOne({ slug: rawSlug, status: 'ACTIVE' })
-        .select('_id name slug logoUrl')
-        .lean();
-      if (!tenant) {
-        return res.status(404).json({ success: false, message: 'Gym not found.' });
-      }
-      branchFilter.tenantId = tenant._id;
-      publicTenant = { name: tenant.name, slug: tenant.slug, logoUrl: tenant.logoUrl || null };
-    } else {
-      const activeTenants = await Tenant.find({ status: 'ACTIVE' })
-        .select('_id name slug logoUrl')
-        .limit(2)
-        .lean();
-
-      if (activeTenants.length > 1) {
-        return res.status(400).json({
-          success: false,
-          message: 'tenantSlug query parameter is required to list branches.',
-        });
-      }
-      if (activeTenants.length === 1) {
-        branchFilter.tenantId = activeTenants[0]._id;
-        publicTenant = {
-          name: activeTenants[0].name,
-          slug: activeTenants[0].slug,
-          logoUrl: activeTenants[0].logoUrl || null,
-        };
-      } else {
-        // Legacy pre-migration mode (0 tenants configured)
-        branchFilter.tenantId = null;
-      }
+    if (!rawSlug) {
+      return res.status(400).json({
+        success: false,
+        message: 'tenantSlug query parameter is required to list branches for a selected gym.',
+      });
     }
+    if (!/^[a-z0-9-]+$/.test(rawSlug)) {
+      return res.status(400).json({ success: false, message: 'Invalid tenantSlug format.' });
+    }
+    const tenant = await Tenant.findOne({ slug: rawSlug, status: 'ACTIVE' })
+      .select('_id name slug logoUrl')
+      .lean();
+    if (!tenant) {
+      return res.status(404).json({ success: false, message: 'Gym not found.' });
+    }
+    branchFilter.tenantId = tenant._id;
+    publicTenant = { name: tenant.name, slug: tenant.slug, logoUrl: tenant.logoUrl || null };
 
     const branches = await Branch.find(branchFilter).sort({ city: 1 }).lean();
     return res.status(200).json({

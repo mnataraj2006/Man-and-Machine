@@ -22,6 +22,8 @@ const resetLimiter = createRateLimiter({
 router.post('/register', authController.register);
 router.post('/signup', authController.register); // Alias for signup
 router.post('/register-gym', resetLimiter, authController.registerGym);
+router.get('/public-gyms', authController.getPublicGyms);
+router.post('/request-member-activation', resetLimiter, authController.requestMemberActivation);
 router.get('/tenant/:slug', authController.getTenantBySlug);
 router.get('/tenant-asset/:slug/:filename', authController.getTenantAsset);
 router.post('/login', loginLimiter, authController.login);

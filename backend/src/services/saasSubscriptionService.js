@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const mongoose = require('mongoose');
 const SaasPlan = require('../models/SaasPlan');
+const SaasPlanVersion = require('../models/SaasPlanVersion');
 const SaasSubscription = require('../models/SaasSubscription');
 const SaasPayment = require('../models/SaasPayment');
 const SaasInvoice = require('../models/SaasInvoice');
@@ -25,6 +26,7 @@ const VALID_TRANSITIONS = {
 const INTERVAL_MONTHS = {
   MONTHLY: 1,
   QUARTERLY: 3,
+  HALF_YEARLY: 6,
   ANNUAL: 12,
 };
 
@@ -95,78 +97,114 @@ async function notifyTenantOwners(tenantId, { eventKey, subject, message }) {
 }
 
 async function ensureDefaultPlans() {
+  await entitlementService.ensureFeatureRegistrySynced();
   const count = await SaasPlan.countDocuments();
   if (count > 0) return;
 
+  const basicFeatures = [
+    'GYM_ADMINISTRATION',
+    'CLIENT_MANAGEMENT',
+    'MEMBERSHIP_MANAGEMENT',
+    'ATTENDANCE_TRACKING',
+    'BIOMETRIC_INTEGRATION',
+    'FINANCIAL_ANALYTICS',
+    'EMPLOYEE_MANAGEMENT',
+    'TRAINER_MANAGEMENT',
+    'WORKOUT_MANAGEMENT',
+    'FITNESS_PROGRESS',
+    'EMAIL_NOTIFICATIONS',
+    'SMS_NOTIFICATIONS',
+    'DATA_EXPORTS',
+  ];
+
+  const premiumFeatures = [
+    ...basicFeatures,
+    'CLIENT_LOGIN',
+    'CLIENT_PORTAL',
+    'CLIENT_SELF_REGISTRATION',
+    'WHATSAPP_NOTIFICATIONS',
+    'ADVANCED_REPORTS',
+    'MULTI_BRANCH',
+    'CUSTOM_BRANDING',
+    'API_ACCESS',
+  ];
+
   const defaults = [
     {
-      code: 'STARTER',
-      name: 'Starter',
-      description: 'Single-branch gym management essentials.',
-      pricing: { monthly: 1499, quarterly: 3999, annual: 14999, currency: 'INR' },
+      code: 'BASIC',
+      name: 'Basic',
+      displayLabel: 'Gym Operations',
+      description:
+        'Complete staff-managed gym operations: client CRM, memberships, GST billing, attendance, biometric access, trainers, and employees.',
+      pricing: {
+        monthly: 1499,
+        quarterly: 3999,
+        halfYearly: 7499,
+        annual: 14999,
+        currency: 'INR',
+        setupFee: 0,
+        discounts: { monthly: 0, quarterly: 10, halfYearly: 15, annual: 20 },
+        taxSettings: { taxMode: 'PLATFORM_DEFAULT', customTaxRatePercent: 0, taxInclusive: false },
+      },
       trialDays: 14,
-      limits: { maxBranches: 1, maxActiveMembers: 250, maxEmployees: 10, maxBiometricDevices: 2, maxStorageMb: 1024 },
-      enabledFeatures: ['EMAIL_NOTIFICATIONS', 'EMPLOYEE_MANAGEMENT', 'TRAINER_MANAGEMENT'],
+      limits: {
+        maxBranches: 1,
+        maxActiveMembers: 250,
+        maxActiveClients: 250,
+        maxTrainers: 5,
+        maxEmployees: 10,
+        maxAdmins: 3,
+        maxBiometricDevices: 2,
+        maxSmsPerMonth: 500,
+        maxWhatsappPerMonth: 0,
+        maxEmailsPerMonth: 1000,
+        maxStorageMb: 1024,
+        maxIntegrations: 2,
+      },
+      enabledFeatures: basicFeatures,
       isPublic: true,
+      isRecommended: false,
+      isDefault: true,
       status: 'PUBLISHED',
       sortOrder: 1,
     },
     {
-      code: 'PROFESSIONAL',
-      name: 'Professional',
-      description: 'Biometric ADMS integration, WhatsApp alerts, and advanced analytics.',
-      pricing: { monthly: 2999, quarterly: 7999, annual: 29999, currency: 'INR' },
+      code: 'PREMIUM',
+      name: 'Premium',
+      displayLabel: 'Most Popular',
+      description:
+        'Full gymOS suite with member self-registration, client login & personal portal, multi-branch scale, WhatsApp alerts, and white-label branding.',
+      pricing: {
+        monthly: 2999,
+        quarterly: 7999,
+        halfYearly: 14999,
+        annual: 29999,
+        currency: 'INR',
+        setupFee: 0,
+        discounts: { monthly: 0, quarterly: 11, halfYearly: 17, annual: 20 },
+        taxSettings: { taxMode: 'PLATFORM_DEFAULT', customTaxRatePercent: 0, taxInclusive: false },
+      },
       trialDays: 14,
-      limits: { maxBranches: 2, maxActiveMembers: 750, maxEmployees: 25, maxBiometricDevices: 4, maxStorageMb: 5120 },
-      enabledFeatures: [
-        'MULTI_BRANCH',
-        'BIOMETRIC_INTEGRATION',
-        'ADVANCED_REPORTS',
-        'FINANCIAL_ANALYTICS',
-        'WHATSAPP_NOTIFICATIONS',
-        'EMAIL_NOTIFICATIONS',
-        'EMPLOYEE_MANAGEMENT',
-        'TRAINER_MANAGEMENT',
-        'DATA_EXPORTS',
-      ],
+      limits: {
+        maxBranches: 5,
+        maxActiveMembers: 1500,
+        maxActiveClients: 1500,
+        maxTrainers: 25,
+        maxEmployees: 50,
+        maxAdmins: 10,
+        maxBiometricDevices: 10,
+        maxSmsPerMonth: 5000,
+        maxWhatsappPerMonth: 5000,
+        maxEmailsPerMonth: 10000,
+        maxStorageMb: 10240,
+        maxIntegrations: 10,
+      },
+      enabledFeatures: premiumFeatures,
       isPublic: true,
+      isRecommended: true,
+      isDefault: false,
       status: 'PUBLISHED',
       sortOrder: 2,
-    },
-    {
-      code: 'BUSINESS',
-      name: 'Business',
-      description: 'Multi-branch fitness chains with white-label branding.',
-      pricing: { monthly: 5999, quarterly: 15999, annual: 59999, currency: 'INR' },
-      trialDays: 14,
-      limits: { maxBranches: 10, maxActiveMembers: 3000, maxEmployees: 100, maxBiometricDevices: 20, maxStorageMb: 20480 },
-      enabledFeatures: [
-        'MULTI_BRANCH',
-        'BIOMETRIC_INTEGRATION',
-        'ADVANCED_REPORTS',
-        'FINANCIAL_ANALYTICS',
-        'WHATSAPP_NOTIFICATIONS',
-        'EMAIL_NOTIFICATIONS',
-        'EMPLOYEE_MANAGEMENT',
-        'TRAINER_MANAGEMENT',
-        'DATA_EXPORTS',
-        'CUSTOM_BRANDING',
-      ],
-      isPublic: true,
-      status: 'PUBLISHED',
-      sortOrder: 3,
-    },
-    {
-      code: 'ENTERPRISE',
-      name: 'Enterprise',
-      description: 'Unlimited scale, API access, and dedicated SLA support.',
-      pricing: { monthly: 11999, quarterly: 32999, annual: 119999, currency: 'INR' },
-      trialDays: 14,
-      limits: { maxBranches: -1, maxActiveMembers: -1, maxEmployees: -1, maxBiometricDevices: -1, maxStorageMb: -1 },
-      enabledFeatures: [...entitlementService.ALL_SAAS_FEATURES],
-      isPublic: true,
-      status: 'PUBLISHED',
-      sortOrder: 4,
     },
   ];
 
@@ -174,6 +212,10 @@ async function ensureDefaultPlans() {
     await SaasPlan.updateOne({ code: d.code }, { $setOnInsert: d }, { upsert: true }).catch((err) => {
       if (err?.code !== 11000) throw err;
     });
+    const inserted = await SaasPlan.findOne({ code: d.code }).lean();
+    if (inserted) {
+      await recordPlanVersion(inserted, 'Initial default plan seeded', null).catch(() => {});
+    }
   }
 }
 
@@ -191,7 +233,39 @@ async function logPlanAudit({ actorUser, action, planId, previousState = null, n
   }).catch(() => {});
 }
 
-function validatePlanPayload(data = {}, { isUpdate = false } = {}) {
+async function recordPlanVersion(planDoc, changeSummary = '', actorUser = null) {
+  if (!planDoc?._id) return null;
+  const ver = Number(planDoc.version || 1);
+  return SaasPlanVersion.findOneAndUpdate(
+    { planId: planDoc._id, version: ver },
+    {
+      $setOnInsert: {
+        planId: planDoc._id,
+        version: ver,
+        code: planDoc.code,
+        name: planDoc.name,
+        displayLabel: planDoc.displayLabel || '',
+        description: planDoc.description || '',
+        pricing: planDoc.pricing || {},
+        trialDays: Number(planDoc.trialDays ?? 14),
+        limits: planDoc.limits || {},
+        enabledFeatures: Array.isArray(planDoc.enabledFeatures) ? [...planDoc.enabledFeatures] : [],
+        disabledFeatures: Array.isArray(planDoc.disabledFeatures) ? [...planDoc.disabledFeatures] : [],
+        isPublic: planDoc.isPublic !== false,
+        isRecommended: Boolean(planDoc.isRecommended),
+        isCustom: Boolean(planDoc.isCustom),
+        status: planDoc.status || 'DRAFT',
+        subscriberPolicy: planDoc.subscriberPolicy || 'GRANDFATHER_EXISTING',
+        effectiveFrom: planDoc.effectiveFrom || null,
+        changeSummary: changeSummary || '',
+        createdBy: actorUser?._id || null,
+      },
+    },
+    { upsert: true, returnDocument: 'after' }
+  ).lean();
+}
+
+async function validatePlanPayload(data = {}, { isUpdate = false } = {}) {
   if (!isUpdate && !String(data.name || '').trim()) {
     const err = new Error('Plan name is required.');
     err.statusCode = 400;
@@ -203,9 +277,28 @@ function validatePlanPayload(data = {}, { isUpdate = false } = {}) {
     throw err;
   }
   if (data.pricing !== undefined) {
-    for (const k of ['monthly', 'quarterly', 'annual']) {
+    for (const k of ['monthly', 'quarterly', 'halfYearly', 'annual', 'setupFee']) {
       if (data.pricing[k] !== undefined && Number(data.pricing[k]) < 0) {
         const err = new Error(`Pricing (${k}) cannot be negative.`);
+        err.statusCode = 400;
+        throw err;
+      }
+    }
+    if (data.pricing.discounts && typeof data.pricing.discounts === 'object') {
+      for (const k of ['monthly', 'quarterly', 'halfYearly', 'annual']) {
+        const d = Number(data.pricing.discounts[k] ?? 0);
+        if (d < 0 || d > 100) {
+          const err = new Error(`Discount (${k}) must be between 0 and 100%.`);
+          err.statusCode = 400;
+          throw err;
+        }
+      }
+    }
+  }
+  if (data.limits && typeof data.limits === 'object') {
+    for (const [k, v] of Object.entries(data.limits)) {
+      if (v !== undefined && v !== null && Number(v) < -1) {
+        const err = new Error(`Limit (${k}) must be -1 (unlimited) or >= 0.`);
         err.statusCode = 400;
         throw err;
       }
@@ -215,6 +308,18 @@ function validatePlanPayload(data = {}, { isUpdate = false } = {}) {
     const err = new Error('Trial days must be between 0 and 365.');
     err.statusCode = 400;
     throw err;
+  }
+  if (data.enabledFeatures !== undefined) {
+    const registry = await entitlementService.getFeatureRegistryList();
+    const check = entitlementService.validateFeatureCombination(data.enabledFeatures, registry);
+    if (!check.valid) {
+      const err = new Error(check.errors[0] || 'Invalid feature combination.');
+      err.statusCode = 400;
+      err.code = 'INVALID_FEATURE_COMBINATION';
+      err.details = check;
+      throw err;
+    }
+    data.enabledFeatures = check.normalizedFeatures;
   }
 }
 
@@ -304,7 +409,7 @@ async function getPlanDetails(planId) {
 }
 
 async function createPlan(data, adminUser) {
-  validatePlanPayload(data, { isUpdate: false });
+  await validatePlanPayload(data, { isUpdate: false });
   const code = String(data.code || data.name || '')
     .trim()
     .toUpperCase()
@@ -322,18 +427,24 @@ async function createPlan(data, adminUser) {
     throw err;
   }
 
+  if (data.isRecommended && data.isPublic !== false) {
+    await SaasPlan.updateMany({ isRecommended: true }, { $set: { isRecommended: false } });
+  }
+
   const plan = await SaasPlan.create({
     ...data,
     code,
+    version: 1,
     createdBy: adminUser?._id || null,
     updatedBy: adminUser?._id || null,
   });
 
+  await recordPlanVersion(plan, data.changeSummary || 'Plan created', adminUser);
   await logPlanAudit({
     actorUser: adminUser,
     action: 'SAAS_PLAN_CREATED',
     planId: plan._id,
-    newState: { code: plan.code, name: plan.name, status: plan.status },
+    newState: { code: plan.code, name: plan.name, status: plan.status, version: plan.version },
   });
 
   return plan;
@@ -345,16 +456,24 @@ async function updatePlan(planId, data, adminUser) {
     err.statusCode = 400;
     throw err;
   }
-  validatePlanPayload(data, { isUpdate: true });
+  await validatePlanPayload(data, { isUpdate: true });
   const plan = await SaasPlan.findById(planId);
   if (!plan) {
     const err = new Error('SaaS plan not found.');
     err.statusCode = 404;
     throw err;
   }
-  const prev = { name: plan.name, status: plan.status, pricing: plan.pricing };
+  const prev = {
+    name: plan.name,
+    status: plan.status,
+    pricing: plan.pricing,
+    limits: plan.limits,
+    enabledFeatures: plan.enabledFeatures,
+    version: plan.version,
+  };
   const allowed = [
     'name',
+    'displayLabel',
     'description',
     'pricing',
     'trialDays',
@@ -362,25 +481,201 @@ async function updatePlan(planId, data, adminUser) {
     'enabledFeatures',
     'disabledFeatures',
     'isPublic',
+    'isRecommended',
+    'isDefault',
     'isCustom',
+    'assignedTenantIds',
+    'effectiveFrom',
+    'subscriberPolicy',
     'status',
     'sortOrder',
   ];
   for (const key of allowed) {
     if (data[key] !== undefined) plan[key] = data[key];
   }
+  if (data.isRecommended === true && plan.isPublic !== false) {
+    await SaasPlan.updateMany({ _id: { $ne: plan._id }, isRecommended: true }, { $set: { isRecommended: false } });
+  }
+
+  const versionBumped =
+    data.pricing !== undefined ||
+    data.limits !== undefined ||
+    data.enabledFeatures !== undefined ||
+    data.disabledFeatures !== undefined ||
+    data.status !== undefined;
+
+  if (versionBumped) {
+    plan.version = Number(plan.version || 1) + 1;
+  }
   plan.updatedBy = adminUser?._id || null;
   await plan.save();
+
+  if (versionBumped) {
+    await recordPlanVersion(plan, data.changeSummary || 'Plan configuration updated', adminUser);
+  }
+  entitlementService.invalidateEntitlementCache();
 
   await logPlanAudit({
     actorUser: adminUser,
     action: 'SAAS_PLAN_UPDATED',
     planId: plan._id,
     previousState: prev,
-    newState: { name: plan.name, status: plan.status, pricing: plan.pricing },
+    newState: {
+      name: plan.name,
+      status: plan.status,
+      pricing: plan.pricing,
+      limits: plan.limits,
+      enabledFeatures: plan.enabledFeatures,
+      version: plan.version,
+    },
+    reason: data.changeSummary || '',
   });
 
   return plan;
+}
+
+async function duplicatePlan(planId, overrides = {}, adminUser = null) {
+  if (!mongoose.Types.ObjectId.isValid(planId)) {
+    const err = new Error('Invalid SaaS plan ID.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const source = await SaasPlan.findById(planId).lean();
+  if (!source) {
+    const err = new Error('Source SaaS plan not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  let nextCode = String(overrides.code || `${source.code}_COPY`)
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]+/g, '_');
+  let suffix = 2;
+  while (await SaasPlan.exists({ code: nextCode })) {
+    nextCode = `${source.code}_COPY_${suffix}`;
+    suffix += 1;
+  }
+
+  const nextName = String(overrides.name || `${source.name} (Copy)`).trim();
+  const payload = {
+    code: nextCode,
+    name: nextName,
+    displayLabel: overrides.displayLabel !== undefined ? overrides.displayLabel : source.displayLabel,
+    description: overrides.description !== undefined ? overrides.description : source.description,
+    pricing: overrides.pricing || source.pricing,
+    trialDays: overrides.trialDays !== undefined ? overrides.trialDays : source.trialDays,
+    limits: overrides.limits || source.limits,
+    enabledFeatures: overrides.enabledFeatures || source.enabledFeatures,
+    disabledFeatures: overrides.disabledFeatures || source.disabledFeatures,
+    isPublic: overrides.isPublic !== undefined ? Boolean(overrides.isPublic) : false,
+    isRecommended: false,
+    isDefault: false,
+    isCustom: Boolean(overrides.isCustom ?? source.isCustom),
+    duplicatedFromPlanId: source._id,
+    subscriberPolicy: source.subscriberPolicy || 'GRANDFATHER_EXISTING',
+    status: overrides.status || 'DRAFT',
+    sortOrder: overrides.sortOrder !== undefined ? Number(overrides.sortOrder) : Number(source.sortOrder || 0) + 1,
+    changeSummary: `Duplicated from ${source.name} (${source.code})`,
+  };
+
+  return createPlan(payload, adminUser);
+}
+
+async function previewPlanChanges(planId, proposed = {}) {
+  if (!mongoose.Types.ObjectId.isValid(planId)) {
+    const err = new Error('Invalid SaaS plan ID.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const [plan, registry] = await Promise.all([
+    SaasPlan.findById(planId).lean(),
+    entitlementService.getFeatureRegistryList(),
+  ]);
+  if (!plan) {
+    const err = new Error('SaaS plan not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const nextFeatures = Array.isArray(proposed.enabledFeatures) ? proposed.enabledFeatures : plan.enabledFeatures || [];
+  const validation = entitlementService.validateFeatureCombination(nextFeatures, registry);
+  const currentFeatureSet = new Set(plan.enabledFeatures || []);
+  const nextFeatureSet = new Set(validation.normalizedFeatures);
+  const addedFeatures = validation.normalizedFeatures.filter((k) => !currentFeatureSet.has(k));
+  const removedFeatures = (plan.enabledFeatures || []).filter((k) => !nextFeatureSet.has(k));
+
+  const nextLimits = { ...(plan.limits || {}), ...(proposed.limits || {}) };
+  const subs = await SaasSubscription.find({
+    planId,
+    status: { $in: ['TRIALING', 'ACTIVE', 'PAST_DUE', 'GRACE_PERIOD'] },
+  })
+    .populate('tenantId', 'name slug city')
+    .lean();
+
+  const tenantIds = subs.map((s) => s.tenantId?._id).filter(Boolean);
+  const usages = tenantIds.length
+    ? await require('../models/TenantUsageCounter').find({ tenantId: { $in: tenantIds } }).lean()
+    : [];
+  const usageByTenant = new Map(usages.map((u) => [String(u.tenantId), u]));
+
+  const limitChecks = [
+    { limitKey: 'maxBranches', usageKey: 'branches', label: 'Branches' },
+    { limitKey: 'maxActiveClients', usageKey: 'activeMembers', label: 'Active Clients' },
+    { limitKey: 'maxTrainers', usageKey: 'trainers', label: 'Trainers' },
+    { limitKey: 'maxEmployees', usageKey: 'employees', label: 'Employees' },
+    { limitKey: 'maxAdmins', usageKey: 'admins', label: 'Administrators' },
+    { limitKey: 'maxBiometricDevices', usageKey: 'biometricDevices', label: 'Biometric Devices' },
+  ];
+
+  const affectedGyms = subs.map((s) => {
+    const u = usageByTenant.get(String(s.tenantId?._id)) || {};
+    const overLimitResources = [];
+    for (const chk of limitChecks) {
+      const lim = Number(nextLimits[chk.limitKey] ?? -1);
+      const cur = Number(u[chk.usageKey] ?? 0);
+      if (lim >= 0 && cur > lim) {
+        overLimitResources.push({ resource: chk.label, current: cur, newLimit: lim });
+      }
+    }
+    return {
+      tenantId: s.tenantId?._id || null,
+      tenantName: s.tenantId?.name || 'Unknown Gym',
+      tenantSlug: s.tenantId?.slug || '',
+      status: s.status,
+      overLimitResources,
+    };
+  });
+
+  return {
+    planId,
+    currentVersion: plan.version || 1,
+    nextVersion: Number(plan.version || 1) + 1,
+    subscriberPolicy: proposed.subscriberPolicy || plan.subscriberPolicy || 'GRANDFATHER_EXISTING',
+    validation,
+    addedFeatures,
+    removedFeatures,
+    affectedSubscribersCount: affectedGyms.length,
+    gymsExceedingNewLimitsCount: affectedGyms.filter((g) => g.overLimitResources.length > 0).length,
+    affectedGyms,
+  };
+}
+
+async function getPlanVersions(planId) {
+  if (!mongoose.Types.ObjectId.isValid(planId)) {
+    const err = new Error('Invalid SaaS plan ID.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const [versions, auditLogs] = await Promise.all([
+    SaasPlanVersion.find({ planId }).populate('createdBy', 'name email').sort({ version: -1 }).lean(),
+    PlatformAuditLog.find({ targetEntity: 'SaasPlan', targetId: String(planId) })
+      .populate('actorUserId', 'name email role')
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean(),
+  ]);
+  return { versions, auditLogs };
 }
 
 async function updatePlanStatus(planId, { status, reason = '' } = {}, adminUser) {
@@ -561,21 +856,37 @@ async function extendTrial(subscriptionId, extraDays, reason = '', adminUser = n
   return sub;
 }
 
-function computePlanAmount(plan, billingInterval, { discountPercent = 0, customPriceOverride = null } = {}) {
+function computePlanAmount(
+  plan,
+  billingInterval,
+  { discountPercent = 0, customPriceOverride = null, includeSetupFee = false } = {}
+) {
   const interval = String(billingInterval || 'MONTHLY').toUpperCase();
-  const basePrice =
+  const intervalField =
+    interval === 'ANNUAL'
+      ? 'annual'
+      : interval === 'HALF_YEARLY'
+        ? 'halfYearly'
+        : interval === 'QUARTERLY'
+          ? 'quarterly'
+          : 'monthly';
+
+  const rawIntervalPrice =
     customPriceOverride !== null && customPriceOverride !== undefined
       ? Number(customPriceOverride)
-      : interval === 'ANNUAL'
-        ? Number(plan.pricing?.annual || 0)
-        : interval === 'QUARTERLY'
-          ? Number(plan.pricing?.quarterly || 0)
-          : Number(plan.pricing?.monthly || 0);
+      : Number(plan.pricing?.[intervalField] || 0);
 
-  const safeDiscountPct = Math.min(100, Math.max(0, Number(discountPercent) || 0));
-  const discountAmount = Math.round(((basePrice * safeDiscountPct) / 100) * 100) / 100;
+  const setupFee =
+    includeSetupFee && customPriceOverride === null ? Math.max(0, Number(plan.pricing?.setupFee || 0)) : 0;
+  const basePrice = rawIntervalPrice + setupFee;
+
+  const planDiscountPct =
+    customPriceOverride === null ? Math.min(100, Math.max(0, Number(plan.pricing?.discounts?.[intervalField] || 0))) : 0;
+  const subDiscountPct = Math.min(100, Math.max(0, Number(discountPercent) || 0));
+  const combinedDiscountPct = Math.min(100, planDiscountPct + subDiscountPct);
+  const discountAmount = Math.round(((rawIntervalPrice * combinedDiscountPct) / 100) * 100) / 100;
   const taxableAmount = Math.max(0, Math.round((basePrice - discountAmount) * 100) / 100);
-  return { basePrice, discountAmount, taxableAmount };
+  return { basePrice, setupFee, discountAmount, taxableAmount };
 }
 
 function computeIndianGst(taxableAmount, customerState = '', billingConfig = null) {
@@ -1182,7 +1493,18 @@ async function reactivateSubscription(subscriptionId, reason = 'Platform admin r
 
 async function assignPlanToTenant(
   tenantId,
-  { planId, billingInterval = 'MONTHLY', status = 'ACTIVE', isLegacyArrangement = false, discountPercent = 0, customPriceOverride = null, internalNotes = '', reason = 'Platform admin assignment' },
+  {
+    planId,
+    billingInterval = 'MONTHLY',
+    status = 'ACTIVE',
+    isLegacyArrangement = false,
+    discountPercent = 0,
+    customPriceOverride = null,
+    tenantOverrides = undefined,
+    effectiveAt = null,
+    internalNotes = '',
+    reason = 'Platform admin assignment',
+  },
   adminUser = null
 ) {
   const [tenant, plan] = await Promise.all([
@@ -1200,15 +1522,53 @@ async function assignPlanToTenant(
     throw err;
   }
 
-  const now = new Date();
+  if (tenantOverrides?.enabledFeatures?.length) {
+    const registry = await entitlementService.getFeatureRegistryList();
+    const mergedFeatures = Array.from(
+      new Set([...(plan.enabledFeatures || []), ...(tenantOverrides.enabledFeatures || [])])
+    );
+    const check = entitlementService.validateFeatureCombination(mergedFeatures, registry);
+    if (!check.valid) {
+      const err = new Error(check.errors[0] || 'Invalid feature override combination.');
+      err.statusCode = 400;
+      throw err;
+    }
+  }
+
+  const now = effectiveAt ? new Date(effectiveAt) : new Date();
   let sub = await SaasSubscription.findOne({ tenantId }).sort({ createdAt: -1 });
   const periodEnd = addMonths(now, INTERVAL_MONTHS[billingInterval] || 1);
+  const snapshotPayload = {
+    planVersion: plan.version || 1,
+    planName: plan.name,
+    agreedPrice:
+      customPriceOverride !== null && customPriceOverride !== undefined && customPriceOverride !== ''
+        ? Number(customPriceOverride)
+        : Number(
+            plan.pricing?.[
+              billingInterval === 'ANNUAL'
+                ? 'annual'
+                : billingInterval === 'HALF_YEARLY'
+                  ? 'halfYearly'
+                  : billingInterval === 'QUARTERLY'
+                    ? 'quarterly'
+                    : 'monthly'
+            ] || 0
+          ),
+    currency: plan.pricing?.currency || 'INR',
+    enabledFeatures: Array.isArray(plan.enabledFeatures) ? [...plan.enabledFeatures] : [],
+    limits: plan.limits ? { ...plan.limits } : null,
+    capturedAt: now,
+  };
 
   if (!sub) {
     sub = await SaasSubscription.create({
       subscriptionNumber: `SUB-${crypto.randomBytes(4).toString('hex').toUpperCase()}`,
       tenantId,
       planId: plan._id,
+      planVersion: plan.version || 1,
+      planSnapshot: snapshotPayload,
+      tenantOverrides: tenantOverrides || { customLimits: null, enabledFeatures: [], disabledFeatures: [] },
       status,
       billingInterval,
       startDate: now,
@@ -1230,6 +1590,11 @@ async function assignPlanToTenant(
     const prevPlanId = sub.planId;
     const prevStatus = sub.status;
     sub.planId = plan._id;
+    sub.planVersion = plan.version || 1;
+    sub.planSnapshot = snapshotPayload;
+    if (tenantOverrides !== undefined) {
+      sub.tenantOverrides = tenantOverrides;
+    }
     sub.billingInterval = billingInterval;
     sub.status = status;
     sub.isLegacyArrangement = Boolean(isLegacyArrangement);
@@ -1258,6 +1623,7 @@ async function assignPlanToTenant(
 
   await syncTenantSubscriptionSnapshot(tenantId, sub, plan.name);
   await entitlementService.reconcileTenantUsage(tenantId);
+  entitlementService.invalidateEntitlementCache(tenantId);
   return sub;
 }
 
@@ -1444,6 +1810,9 @@ module.exports = {
   getPlanDetails,
   createPlan,
   updatePlan,
+  duplicatePlan,
+  previewPlanChanges,
+  getPlanVersions,
   updatePlanStatus,
   deletePlan,
   startTrialForTenant,

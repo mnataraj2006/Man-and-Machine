@@ -99,6 +99,7 @@ const formatLimit = (val, unit = '') => {
 
 export default function LandingPage({ onNavigate }) {
   const [plans, setPlans] = useState([]);
+  const [featureCatalog, setFeatureCatalog] = useState([]);
   const [loadingPlans, setLoadingPlans] = useState(true);
   const [plansError, setPlansError] = useState('');
   const [interval, setInterval] = useState('MONTHLY');
@@ -111,6 +112,7 @@ export default function LandingPage({ onNavigate }) {
     try {
       const res = await saasBillingService.getPublicPlans();
       setPlans(Array.isArray(res.plans) ? res.plans : []);
+      setFeatureCatalog(Array.isArray(res.featureCatalog) ? res.featureCatalog : []);
     } catch (err) {
       setPlansError(err.message || 'Unable to load subscription plans.');
     } finally {
@@ -139,10 +141,21 @@ export default function LandingPage({ onNavigate }) {
   };
 
   const getPriceForInterval = (plan) => {
-    if (interval === 'ANNUAL') return plan?.pricing?.annual ?? 0;
-    if (interval === 'QUARTERLY') return plan?.pricing?.quarterly ?? 0;
-    return plan?.pricing?.monthly ?? 0;
+    const field =
+      interval === 'ANNUAL'
+        ? 'annual'
+        : interval === 'HALF_YEARLY'
+          ? 'halfYearly'
+          : interval === 'QUARTERLY'
+            ? 'quarterly'
+            : 'monthly';
+    const raw = Number(plan?.pricing?.[field] ?? 0);
+    const discountPct = Math.min(100, Math.max(0, Number(plan?.pricing?.discounts?.[field] ?? 0)));
+    const net = Math.max(0, Math.round(raw * (1 - discountPct / 100)));
+    return { raw, discountPct, net };
   };
+
+  const featureMap = new Map(featureCatalog.map((f) => [f.key, f]));
 
   const allFeatureKeys = Array.from(
     new Set(plans.flatMap((p) => (Array.isArray(p.enabledFeatures) ? p.enabledFeatures : [])))
@@ -194,10 +207,10 @@ export default function LandingPage({ onNavigate }) {
             </button>
             <button
               type="button"
-              onClick={() => go('/register')}
+              onClick={() => go('/signup')}
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#D62E1F] px-4 py-2 text-xs font-semibold text-white hover:bg-[#BD2417] cursor-pointer transition-colors"
             >
-              <span>Start Your Gym</span>
+              <span>Get Started</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
@@ -476,8 +489,13 @@ export default function LandingPage({ onNavigate }) {
               Fetched live from platform billing configuration. Renew manually—no surprise recurring charges.
             </p>
           </div>
-          <div className="inline-flex rounded-lg border border-[#2A2A32] bg-[#111114] p-1 text-xs self-start" role="group" aria-label="Billing interval">
-            {['MONTHLY', 'QUARTERLY', 'ANNUAL'].map((intv) => (
+          <div className="inline-flex flex-wrap rounded-lg border border-[#2A2A32] bg-[#111114] p-1 text-xs self-start" role="group" aria-label="Billing interval">
+            {[
+              ['MONTHLY', 'Monthly'],
+              ['QUARTERLY', 'Quarterly'],
+              ['HALF_YEARLY', 'Half-Yearly'],
+              ['ANNUAL', 'Annual'],
+            ].map(([intv, label]) => (
               <button
                 key={intv}
                 type="button"
@@ -486,7 +504,7 @@ export default function LandingPage({ onNavigate }) {
                   interval === intv ? 'bg-[#D62E1F] text-white' : 'text-[#C2C5CC] hover:text-white'
                 }`}
               >
-                {intv}
+                {label}
               </button>
             ))}
           </div>
@@ -514,10 +532,11 @@ export default function LandingPage({ onNavigate }) {
         )}
 
         {!loadingPlans && !plansError && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {plans.map((plan, idx) => {
-              const price = getPriceForInterval(plan);
-              const isRecommended = plan.code === 'PROFESSIONAL' || (plans.length >= 3 && idx === 1);
+          <div className={`grid grid-cols-1 ${plans.length === 2 ? 'md:grid-cols-2 max-w-4xl mx-auto' : 'md:grid-cols-3'} gap-6`}>
+            {plans.map((plan) => {
+              const { raw, discountPct, net } = getPriceForInterval(plan);
+              const isRecommended = Boolean(plan.isRecommended);
+              const currencySymbol = plan.pricing?.currency === 'INR' || !plan.pricing?.currency ? '₹' : `${plan.pricing.currency} `;
               return (
                 <div
                   key={plan._id}
@@ -534,22 +553,41 @@ export default function LandingPage({ onNavigate }) {
                         <h3 className="text-lg font-bold text-white">{plan.name}</h3>
                         <p className="mt-1 text-xs text-[#9CA0A8]">{plan.description}</p>
                       </div>
-                      {isRecommended && (
-                        <span className="rounded-md bg-[#D62E1F] px-2.5 py-0.5 text-[11px] font-semibold text-white shrink-0">
-                          Recommended
+                      {(isRecommended || plan.displayLabel) && (
+                        <span className={`rounded-md px-2.5 py-0.5 text-[11px] font-semibold shrink-0 ${
+                          isRecommended ? 'bg-[#D62E1F] text-white' : 'bg-[#202027] text-[#F5F5F7]'
+                        }`}>
+                          {plan.displayLabel || 'Recommended'}
                         </span>
                       )}
                     </div>
 
                     <div className="border-y border-[#202027] py-4">
-                      <div className="text-3xl font-bold mm-tabular text-white">
-                        {plan.pricing?.currency === 'INR' || !plan.pricing?.currency ? '₹' : `${plan.pricing.currency} `}
-                        {Number(price).toLocaleString('en-IN')}
-                        <span className="text-xs font-normal text-[#9CA0A8]"> / {interval.toLowerCase()}</span>
+                      <div className="flex items-baseline gap-2 flex-wrap">
+                        <div className="text-3xl font-bold mm-tabular text-white">
+                          {currencySymbol}
+                          {Number(net).toLocaleString('en-IN')}
+                          <span className="text-xs font-normal text-[#9CA0A8]"> / {interval.toLowerCase().replace('_', '-')}</span>
+                        </div>
+                        {discountPct > 0 && raw > net && (
+                          <span className="text-xs line-through text-[#9CA0A8] mm-tabular">
+                            {currencySymbol}{Number(raw).toLocaleString('en-IN')}
+                          </span>
+                        )}
+                        {discountPct > 0 && (
+                          <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-400">
+                            Save {discountPct}%
+                          </span>
+                        )}
                       </div>
+                      {Number(plan.pricing?.setupFee || 0) > 0 && (
+                        <div className="mt-1 text-xs text-[#C2C5CC]">
+                          + {currencySymbol}{Number(plan.pricing.setupFee).toLocaleString('en-IN')} one-time setup fee
+                        </div>
+                      )}
                       {plan.trialDays > 0 && (
                         <div className="mt-1.5 text-xs font-medium text-emerald-400">
-                          Includes {plan.trialDays}-day trial eligibility
+                          Includes {plan.trialDays}-day free trial
                         </div>
                       )}
                     </div>
@@ -560,12 +598,14 @@ export default function LandingPage({ onNavigate }) {
                         <dd className="font-semibold text-white">{formatLimit(plan.limits?.maxBranches)}</dd>
                       </div>
                       <div className="flex justify-between">
-                        <dt className="text-[#9CA0A8]">Active Members</dt>
-                        <dd className="font-semibold text-white">{formatLimit(plan.limits?.maxActiveMembers)}</dd>
+                        <dt className="text-[#9CA0A8]">Active Clients</dt>
+                        <dd className="font-semibold text-white">{formatLimit(plan.limits?.maxActiveClients ?? plan.limits?.maxActiveMembers)}</dd>
                       </div>
                       <div className="flex justify-between">
-                        <dt className="text-[#9CA0A8]">Employees &amp; Trainers</dt>
-                        <dd className="font-semibold text-white">{formatLimit(plan.limits?.maxEmployees)}</dd>
+                        <dt className="text-[#9CA0A8]">Trainers / Employees</dt>
+                        <dd className="font-semibold text-white">
+                          {formatLimit(plan.limits?.maxTrainers ?? -1)} / {formatLimit(plan.limits?.maxEmployees)}
+                        </dd>
                       </div>
                       <div className="flex justify-between">
                         <dt className="text-[#9CA0A8]">Biometric Devices</dt>
@@ -581,7 +621,7 @@ export default function LandingPage({ onNavigate }) {
                       {(plan.enabledFeatures || []).map((feat) => (
                         <li key={feat} className="flex items-center gap-2">
                           <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
-                          <span>{FEATURE_LABELS[feat] || feat}</span>
+                          <span>{featureMap.get(feat)?.displayName || FEATURE_LABELS[feat] || feat}</span>
                         </li>
                       ))}
                     </ul>
@@ -627,10 +667,13 @@ export default function LandingPage({ onNavigate }) {
                 </thead>
                 <tbody>
                   {[
-                    ['Active Members', (p) => formatLimit(p.limits?.maxActiveMembers)],
+                    ['Active Clients', (p) => formatLimit(p.limits?.maxActiveClients ?? p.limits?.maxActiveMembers)],
                     ['Branches', (p) => formatLimit(p.limits?.maxBranches)],
-                    ['Employees & Trainers', (p) => formatLimit(p.limits?.maxEmployees)],
+                    ['Trainers', (p) => formatLimit(p.limits?.maxTrainers ?? -1)],
+                    ['Employees', (p) => formatLimit(p.limits?.maxEmployees)],
+                    ['Administrators', (p) => formatLimit(p.limits?.maxAdmins ?? -1)],
                     ['Biometric Devices', (p) => formatLimit(p.limits?.maxBiometricDevices)],
+                    ['Monthly SMS / WhatsApp', (p) => `${formatLimit(p.limits?.maxSmsPerMonth ?? -1)} / ${formatLimit(p.limits?.maxWhatsappPerMonth ?? -1)}`],
                     ['Storage Quota', (p) => formatLimit(p.limits?.maxStorageMb, 'MB')],
                   ].map(([label, getter]) => (
                     <tr key={label}>
@@ -643,9 +686,8 @@ export default function LandingPage({ onNavigate }) {
                     </tr>
                   ))}
                   {[
-                    ['Members, Memberships & Attendance', () => true],
                     ...allFeatureKeys.map((fk) => [
-                      FEATURE_LABELS[fk] || fk,
+                      featureMap.get(fk)?.displayName || FEATURE_LABELS[fk] || fk,
                       (p) => Array.isArray(p.enabledFeatures) && p.enabledFeatures.includes(fk),
                     ]),
                   ].map(([label, checkFn]) => (

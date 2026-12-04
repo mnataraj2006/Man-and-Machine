@@ -55,7 +55,7 @@ const saasSubscriptionSchema = new mongoose.Schema(
     },
     scheduledBillingInterval: {
       type: String,
-      enum: ['MONTHLY', 'QUARTERLY', 'ANNUAL', null],
+      enum: ['MONTHLY', 'QUARTERLY', 'HALF_YEARLY', 'ANNUAL', null],
       default: null,
     },
     status: {
@@ -66,9 +66,20 @@ const saasSubscriptionSchema = new mongoose.Schema(
     },
     billingInterval: {
       type: String,
-      enum: ['MONTHLY', 'QUARTERLY', 'ANNUAL'],
+      enum: ['MONTHLY', 'QUARTERLY', 'HALF_YEARLY', 'ANNUAL'],
       default: 'MONTHLY',
     },
+    planVersion: {
+      type: Number,
+      default: 1,
+      min: 1,
+    },
+    tenantOverrides: {
+      customLimits: { type: mongoose.Schema.Types.Mixed, default: null },
+      enabledFeatures: { type: [String], default: [] },
+      disabledFeatures: { type: [String], default: [] },
+    },
+    effectiveAt: { type: Date, default: null },
     planSnapshot: {
       planVersion: { type: Number, default: 1 },
       planName: { type: String, default: '' },

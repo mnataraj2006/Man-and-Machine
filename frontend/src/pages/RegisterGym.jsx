@@ -89,7 +89,7 @@ export default function RegisterGym({ currentPath, onNavigate }) {
   const [loadingPlans, setLoadingPlans] = useState(true);
   const [selectedPlanId, setSelectedPlanId] = useState(initialPlanId || draft?.selectedPlanId || '');
   const [billingInterval, setBillingInterval] = useState(
-    ['MONTHLY', 'QUARTERLY', 'ANNUAL'].includes(initialInterval)
+    ['MONTHLY', 'QUARTERLY', 'HALF_YEARLY', 'ANNUAL'].includes(initialInterval)
       ? initialInterval
       : draft?.billingInterval || 'MONTHLY'
   );
@@ -482,8 +482,8 @@ export default function RegisterGym({ currentPath, onNavigate }) {
                   Your plan determines member limits, branch capacity, and unlocked modules.
                 </p>
               </div>
-              <div className="inline-flex rounded-xl border border-[#2A2A32] bg-[#16161A] p-1 text-xs">
-                {['MONTHLY', 'QUARTERLY', 'ANNUAL'].map((intv) => (
+              <div className="inline-flex flex-wrap rounded-xl border border-[#2A2A32] bg-[#16161A] p-1 text-xs">
+                {['MONTHLY', 'QUARTERLY', 'HALF_YEARLY', 'ANNUAL'].map((intv) => (
                   <button
                     key={intv}
                     type="button"
@@ -507,9 +507,11 @@ export default function RegisterGym({ currentPath, onNavigate }) {
                   const price =
                     billingInterval === 'ANNUAL'
                       ? p.pricing?.annual
-                      : billingInterval === 'QUARTERLY'
-                      ? p.pricing?.quarterly
-                      : p.pricing?.monthly;
+                      : billingInterval === 'HALF_YEARLY'
+                        ? p.pricing?.halfYearly
+                        : billingInterval === 'QUARTERLY'
+                          ? p.pricing?.quarterly
+                          : p.pricing?.monthly;
                   return (
                     <button
                       key={p._id}

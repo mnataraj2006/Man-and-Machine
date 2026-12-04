@@ -6,6 +6,7 @@ const FeatureUpgradeGate = lazy(() => import('./components/Admin/FeatureUpgradeG
 const NotFound = lazy(() => import('./components/UI/NotFound.jsx'));
 const Login = lazy(() => import('./pages/Login.jsx'));
 const Signup = lazy(() => import('./pages/Signup.jsx'));
+const RegisterMember = lazy(() => import('./pages/RegisterMember.jsx'));
 const RegisterGym = lazy(() => import('./pages/RegisterGym.jsx'));
 const AdminOnboarding = lazy(() => import('./pages/Admin/Onboarding.jsx'));
 const AdminTenantConfiguration = lazy(() => import('./pages/Admin/TenantConfiguration.jsx'));
@@ -551,13 +552,19 @@ export default function App() {
     return renderPublicLight(<Login onNavigate={navigate} />);
   }
 
-  // Dedicated Member Signup routes (/signup, /signup/:tenantSlug, /register/:tenantSlug)
+  // Common GymOS Registration Hub (/signup)
+  if (currentPath === '/signup') {
+    return renderPublicLight(<Signup onNavigate={navigate} />);
+  }
+
+  // Dedicated Member Registration routes (/register-member, /register-member/:tenantSlug, /signup/:tenantSlug, /register/:tenantSlug)
   if (
-    currentPath === '/signup' ||
+    currentPath === '/register-member' ||
+    currentPath.startsWith('/register-member/') ||
     currentPath.startsWith('/signup/') ||
     currentPath.startsWith('/register/')
   ) {
-    return renderPublicLight(<Signup onNavigate={navigate} />);
+    return renderPublicLight(<RegisterMember onNavigate={navigate} />);
   }
 
   // Dedicated Account Activation route (/activate-account/:token)

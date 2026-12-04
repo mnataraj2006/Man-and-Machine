@@ -34,7 +34,11 @@ test.describe('Authentication & Public Pages', () => {
     const telemetry = attachTelemetry(page);
 
     await assertRouteHealthy(page, '/signup', telemetry);
-    await expect(page.locator('form')).toBeVisible();
+    await expect(page.locator('body')).toContainText(/register your gym/i);
+    await expect(page.locator('body')).toContainText(/join your gym/i);
+
+    await assertRouteHealthy(page, '/register-member', telemetry);
+    await expect(page.locator('body')).toContainText(/find your gym/i);
 
     await assertRouteHealthy(page, '/forgot-password', telemetry);
     await expect(page.locator('input[type="email"]')).toBeVisible();

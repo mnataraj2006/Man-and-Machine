@@ -268,8 +268,8 @@ export default function SubscriptionBilling() {
           <h3 className="text-sm font-bold uppercase tracking-wider text-white flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-[#F24B3D]" /> Available SaaS Plans
           </h3>
-          <div className="inline-flex rounded-xl border border-[#2A2A32] bg-[#1B1B1B] p-1 text-xs">
-            {['MONTHLY', 'QUARTERLY', 'ANNUAL'].map((intv) => (
+          <div className="inline-flex flex-wrap rounded-xl border border-[#2A2A32] bg-[#1B1B1B] p-1 text-xs">
+            {['MONTHLY', 'QUARTERLY', 'HALF_YEARLY', 'ANNUAL'].map((intv) => (
               <button
                 key={intv}
                 type="button"
@@ -289,9 +289,11 @@ export default function SubscriptionBilling() {
             const price =
               interval === 'ANNUAL'
                 ? p.pricing?.annual
-                : interval === 'QUARTERLY'
-                  ? p.pricing?.quarterly
-                  : p.pricing?.monthly;
+                : interval === 'HALF_YEARLY'
+                  ? p.pricing?.halfYearly
+                  : interval === 'QUARTERLY'
+                    ? p.pricing?.quarterly
+                    : p.pricing?.monthly;
             const isCurrent = plan?._id === p._id;
             return (
               <div

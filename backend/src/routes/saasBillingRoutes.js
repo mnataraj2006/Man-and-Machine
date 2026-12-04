@@ -48,9 +48,13 @@ router.get('/invoices/:id/download', authorize('ADMIN'), saasBillingController.d
 router.get('/platform/analytics', requirePlatformPermission('VIEW_BILLING'), saasBillingController.getPlatformAnalytics);
 router.get('/platform/tenants', requirePlatformPermission('MANAGE_TENANTS'), saasBillingController.listPlatformTenants);
 router.get('/platform/plans', requirePlatformPermission('MANAGE_PLANS'), saasBillingController.listAllPlans);
+router.post('/platform/plans/validate-features', requirePlatformPermission('MANAGE_PLANS'), saasBillingController.validateFeatures);
 router.get('/platform/plans/:id', requirePlatformPermission('MANAGE_PLANS'), saasBillingController.getPlanDetails);
+router.get('/platform/plans/:id/versions', requirePlatformPermission('MANAGE_PLANS'), saasBillingController.getPlanVersions);
 router.post('/platform/plans', requirePlatformPermission('MANAGE_PLANS'), saasBillingController.createPlan);
 router.put('/platform/plans/:id', requirePlatformPermission('MANAGE_PLANS'), saasBillingController.updatePlan);
+router.post('/platform/plans/:id/duplicate', requirePlatformPermission('MANAGE_PLANS'), saasBillingController.duplicatePlan);
+router.post('/platform/plans/:id/preview-changes', requirePlatformPermission('MANAGE_PLANS'), saasBillingController.previewPlanChanges);
 router.patch('/platform/plans/:id/status', requirePlatformPermission('MANAGE_PLANS'), saasBillingController.updatePlanStatus);
 router.delete('/platform/plans/:id', requirePlatformPermission('MANAGE_PLANS'), saasBillingController.deletePlan);
 router.post('/platform/tenants/:tenantId/assign-plan', requirePlatformPermission('MANAGE_SUBSCRIPTIONS'), saasBillingController.assignPlan);

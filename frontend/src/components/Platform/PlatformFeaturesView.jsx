@@ -45,20 +45,178 @@ function FeaturesSkeleton() {
 
 export default function PlatformFeaturesView({
   features = [],
+  plans = [],
   summary = null,
   loading,
   error,
   onRefresh,
+  onSavePlanFeatures,
+  onPreviewPlanChanges,
   onUpdateFeature,
   onToggleStatus,
   onNavigateSection,
   onOpenTenant,
 }) {
+  const [activeTab, setActiveTab] = useState('REGISTRY'); // 'REGISTRY' | 'MATRIX'
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [coverageFilter, setCoverageFilter] = useState('ALL');
   const [sortBy, setSortBy] = useState('DEFAULT');
+
+  // Feature Configuration Matrix state
+  const [matrixDraft, setMatrixDraft] = useState({});
+  const [matrixNotice, setMatrixNotice] = useState('');
+  const [copySourcePlanId, setCopySourcePlanId] = useState('');
+  const [copyTargetPlanId, setCopyTargetPlanId] = useState('');
+  const [matrixSaving, setMatrixSaving] = useState(false);
+  const [matrixPreview, setMatrixPreview] = useState(null);
+
+  React.useEffect(() => {
+    const initial = {};
+    for (const p of plans) {
+      initial[p._id] = Array.isArray(p.enabledFeatures) ? [...p.enabledFeatures] : [];
+    }
+    setMatrixDraft(initial);
+    setMatrixPreview(null);
+    if (plans.length >= 2) {
+      setCopySourcePlanId((prev) => prev || plans[0]._id);
+      setCopyTargetPlanId((prev) => prev || plans[1]._id);
+    }
+  }, [plans]);
+
+  const toggleMatrixFeature = (planId, featureKey) => {
+    const featMeta = features.find((f) => f.key === featureKey);
+    if (featMeta && featMeta.supportedByCode === false) {
+      setMatrixNotice(`${featMeta.displayName} is not implemented in code and cannot be enabled.`);
+      return;
+    }
+    setMatrixNotice('');
+    setMatrixDraft((prev) => {
+      const current = new Set(prev[planId] || []);
+      if (current.has(featureKey)) {
+        current.delete(featureKey);
+        const removedDeps = [];
+        let changed = true;
+        while (changed) {
+          changed = false;
+          for (const item of features) {
+            if (current.has(item.key) && (item.dependsOn || []).some((dep) => !current.has(dep))) {
+              current.delete(item.key);
+              removedDeps.push(item.displayName || item.key);
+              changed = true;
+            }
+          }
+        }
+        if (removedDeps.length > 0) {
+          setMatrixNotice(`Disabled dependent features: ${removedDeps.join(', ')}.`);
+        }
+      } else {
+        const addedDeps = [];
+        const addWithDeps = (k) => {
+          if (current.has(k)) return;
+          const def = features.find((f) => f.key === k);
+          if (def?.supportedByCode === false) return;
+          current.add(k);
+          if (k !== featureKey) addedDeps.push(def?.displayName || k);
+          for (const dep of def?.dependsOn || []) addWithDeps(dep);
+        };
+        addWithDeps(featureKey);
+        if (addedDeps.length > 0) {
+          setMatrixNotice(`Auto-enabled prerequisites: ${addedDeps.join(', ')}.`);
+        }
+      }
+      return { ...prev, [planId]: Array.from(current) };
+    });
+  };
+
+  const handleBulkMatrix = (planId, enable) => {
+    setMatrixNotice('');
+    setMatrixDraft((prev) => {
+      const current = new Set(prev[planId] || []);
+      if (enable) {
+        const addWithDeps = (k) => {
+          if (current.has(k)) return;
+          const def = features.find((f) => f.key === k);
+          if (def?.supportedByCode === false) return;
+          current.add(k);
+          for (const dep of def?.dependsOn || []) addWithDeps(dep);
+        };
+        for (const f of filtered) addWithDeps(f.key);
+      } else {
+        const targetKeys = new Set(filtered.map((f) => f.key));
+        for (const k of targetKeys) current.delete(k);
+        let changed = true;
+        while (changed) {
+          changed = false;
+          for (const item of features) {
+            if (current.has(item.key) && (item.dependsOn || []).some((dep) => !current.has(dep))) {
+              current.delete(item.key);
+              changed = true;
+            }
+          }
+        }
+      }
+      return { ...prev, [planId]: Array.from(current) };
+    });
+  };
+
+  const handleCopyPlanFeatures = () => {
+    if (!copySourcePlanId || !copyTargetPlanId || copySourcePlanId === copyTargetPlanId) return;
+    const srcFeatures = matrixDraft[copySourcePlanId] || [];
+    setMatrixDraft((prev) => ({ ...prev, [copyTargetPlanId]: [...srcFeatures] }));
+    const srcName = plans.find((p) => p._id === copySourcePlanId)?.name || 'Source';
+    const tgtName = plans.find((p) => p._id === copyTargetPlanId)?.name || 'Target';
+    setMatrixNotice(`Copied ${srcFeatures.length} features from ${srcName} to ${tgtName} (unsaved draft).`);
+  };
+
+  const dirtyPlanIds = useMemo(() => {
+    return plans
+      .filter((p) => {
+        const orig = new Set(p.enabledFeatures || []);
+        const next = new Set(matrixDraft[p._id] || []);
+        if (orig.size !== next.size) return true;
+        for (const k of orig) if (!next.has(k)) return true;
+        return false;
+      })
+      .map((p) => p._id);
+  }, [plans, matrixDraft]);
+
+  const handlePreviewMatrix = async () => {
+    if (!onPreviewPlanChanges || dirtyPlanIds.length === 0) return;
+    setMatrixSaving(true);
+    try {
+      const previews = await Promise.all(
+        dirtyPlanIds.map(async (pid) => {
+          const plan = plans.find((p) => p._id === pid);
+          const preview = await onPreviewPlanChanges(pid, matrixDraft[pid] || []);
+          return { planName: plan?.name || pid, ...preview };
+        })
+      );
+      setMatrixPreview(previews);
+    } catch (err) {
+      setMatrixNotice(err.message || 'Unable to preview matrix changes.');
+    } finally {
+      setMatrixSaving(false);
+    }
+  };
+
+  const handlePublishMatrix = async () => {
+    if (!onSavePlanFeatures || dirtyPlanIds.length === 0) return;
+    setMatrixSaving(true);
+    setMatrixNotice('');
+    try {
+      for (const pid of dirtyPlanIds) {
+        await onSavePlanFeatures(pid, matrixDraft[pid] || [], 'Updated via Platform Feature Configuration Matrix');
+      }
+      setMatrixPreview(null);
+      setMatrixNotice('Published feature configuration updates.');
+    } catch (err) {
+      setMatrixNotice(err.message || 'Failed to publish feature matrix changes.');
+    } finally {
+      setMatrixSaving(false);
+    }
+  };
 
   const [detailFeature, setDetailFeature] = useState(null);
   const [editingFeature, setEditingFeature] = useState(null);
@@ -163,13 +321,35 @@ export default function PlatformFeaturesView({
             Manage platform capabilities and control feature availability across your SaaS platform.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onRefresh}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[#2A2A32] bg-[#16161A] px-3.5 py-2 text-xs font-semibold text-[#D0D0D0] hover:border-[#F24B3D] cursor-pointer self-start sm:self-auto"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <div className="inline-flex rounded-xl border border-[#2A2A32] bg-[#16161A] p-1 text-xs">
+            <button
+              type="button"
+              onClick={() => setActiveTab('REGISTRY')}
+              className={`rounded-lg px-3 py-1.5 font-semibold cursor-pointer ${
+                activeTab === 'REGISTRY' ? 'bg-[#D62E1F] text-white' : 'text-[#C2C5CC] hover:text-white'
+              }`}
+            >
+              Feature Registry
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('MATRIX')}
+              className={`rounded-lg px-3 py-1.5 font-semibold cursor-pointer ${
+                activeTab === 'MATRIX' ? 'bg-[#D62E1F] text-white' : 'text-[#C2C5CC] hover:text-white'
+              }`}
+            >
+              Plan Matrix ({plans.length})
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={onRefresh}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#2A2A32] bg-[#16161A] px-3.5 py-2 text-xs font-semibold text-[#D0D0D0] hover:border-[#F24B3D] cursor-pointer"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
+          </button>
+        </div>
       </div>
 
       {/* Loading */}
@@ -303,8 +483,177 @@ export default function PlatformFeaturesView({
             </select>
           </div>
 
-          {/* Empty / No Results */}
-          {features.length === 0 ? (
+          {/* Plan Matrix Tab */}
+          {activeTab === 'MATRIX' && (
+            <div className="space-y-4">
+              {plans.length === 0 ? (
+                <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-8 text-center text-xs text-[#9CA0A8]">
+                  No subscription plans found. Create a plan in Plans &amp; Subscriptions first.
+                </div>
+              ) : (
+                <>
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4 text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[#9CA0A8] font-semibold">Copy Plan Features:</span>
+                      <select
+                        value={copySourcePlanId}
+                        onChange={(e) => setCopySourcePlanId(e.target.value)}
+                        className="rounded-lg border border-[#2A2A32] bg-[#111114] px-2.5 py-1.5 text-white"
+                      >
+                        {plans.map((p) => (
+                          <option key={p._id} value={p._id}>{p.name}</option>
+                        ))}
+                      </select>
+                      <span className="text-[#9CA0A8]">→</span>
+                      <select
+                        value={copyTargetPlanId}
+                        onChange={(e) => setCopyTargetPlanId(e.target.value)}
+                        className="rounded-lg border border-[#2A2A32] bg-[#111114] px-2.5 py-1.5 text-white"
+                      >
+                        {plans.map((p) => (
+                          <option key={p._id} value={p._id}>{p.name}</option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={handleCopyPlanFeatures}
+                        className="rounded-lg border border-[#343434] px-3 py-1.5 font-semibold text-white hover:border-[#F24B3D] cursor-pointer"
+                      >
+                        Copy
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {dirtyPlanIds.length > 0 && (
+                        <span className="text-amber-300 font-semibold">
+                          {dirtyPlanIds.length} plan{dirtyPlanIds.length === 1 ? '' : 's'} modified
+                        </span>
+                      )}
+                      {onPreviewPlanChanges && (
+                        <button
+                          type="button"
+                          disabled={dirtyPlanIds.length === 0 || matrixSaving}
+                          onClick={handlePreviewMatrix}
+                          className="rounded-lg border border-amber-500/40 px-3 py-1.5 font-semibold text-amber-300 disabled:opacity-40 cursor-pointer"
+                        >
+                          Preview Impact
+                        </button>
+                      )}
+                      {onSavePlanFeatures && (
+                        <button
+                          type="button"
+                          disabled={dirtyPlanIds.length === 0 || matrixSaving}
+                          onClick={handlePublishMatrix}
+                          className="rounded-lg bg-[#D62E1F] px-4 py-1.5 font-bold uppercase text-white disabled:opacity-40 cursor-pointer"
+                        >
+                          {matrixSaving ? 'Publishing...' : 'Publish Changes'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {matrixNotice && (
+                    <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
+                      {matrixNotice}
+                    </div>
+                  )}
+
+                  {matrixPreview && (
+                    <div className="rounded-xl border border-[#F24B3D]/40 bg-[#16161A] p-4 space-y-2 text-xs">
+                      <div className="font-bold uppercase text-white">Pre-Publish Impact Preview</div>
+                      {matrixPreview.map((mp) => (
+                        <div key={mp.planId} className="rounded-lg border border-[#2A2A32] bg-[#111114] p-2.5 space-y-1">
+                          <div className="font-semibold text-white">
+                            {mp.planName} (v{mp.currentVersion} → v{mp.nextVersion}) • {mp.affectedSubscribersCount} active/trialing gym(s)
+                          </div>
+                          {mp.addedFeatures?.length > 0 && (
+                            <div className="text-emerald-300">+ Enabled: {mp.addedFeatures.join(', ')}</div>
+                          )}
+                          {mp.removedFeatures?.length > 0 && (
+                            <div className="text-rose-300">- Disabled: {mp.removedFeatures.join(', ')}</div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="overflow-x-auto rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="border-b border-[#2A2A32] text-left text-[11px] uppercase text-[#9CA0A8]">
+                          <th className="py-2.5 pr-4">Feature &amp; Dependencies</th>
+                          {plans.map((p) => (
+                            <th key={p._id} className="py-2.5 px-3 text-center">
+                              <div className="text-white font-bold">{p.name}</div>
+                              <div className="text-[10px] font-normal text-[#9CA0A8]">
+                                {p.subscribersCount ?? 0} gyms • v{p.version || 1}
+                              </div>
+                              <div className="mt-1 flex justify-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => handleBulkMatrix(p._id, true)}
+                                  className="rounded border border-emerald-500/30 px-1.5 py-0.5 text-[9px] text-emerald-300 cursor-pointer"
+                                >
+                                  +All
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleBulkMatrix(p._id, false)}
+                                  className="rounded border border-rose-500/30 px-1.5 py-0.5 text-[9px] text-rose-300 cursor-pointer"
+                                >
+                                  -All
+                                </button>
+                              </div>
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filtered.map((f) => (
+                          <tr key={f.key} className="border-b border-[#1E1E24] hover:bg-[#1E1E24]/60">
+                            <td className="py-2.5 pr-4">
+                              <div className="font-semibold text-white">{f.displayName}</div>
+                              <div className="text-[10px] text-[#9CA0A8]">
+                                {f.category}
+                                {f.dependsOn?.length ? ` • Requires: ${f.dependsOn.join(', ')}` : ''}
+                                {f.supportedByCode === false ? ' • Not implemented in code' : ''}
+                              </div>
+                            </td>
+                            {plans.map((p) => {
+                              const enabled = (matrixDraft[p._id] || []).includes(f.key);
+                              const unsupported = f.supportedByCode === false;
+                              return (
+                                <td key={p._id} className="py-2.5 px-3 text-center">
+                                  <button
+                                    type="button"
+                                    disabled={unsupported}
+                                    onClick={() => toggleMatrixFeature(p._id, f.key)}
+                                    aria-label={`Toggle ${f.displayName} for ${p.name}`}
+                                    className={`inline-flex h-7 w-14 items-center justify-center rounded-lg border text-[11px] font-bold transition-colors ${
+                                      unsupported
+                                        ? 'border-[#2A2A32] bg-[#141417] text-[#6B7280] cursor-not-allowed'
+                                        : enabled
+                                          ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 cursor-pointer'
+                                          : 'border-[#2A2A32] bg-[#111114] text-[#9CA0A8] hover:border-[#F24B3D] cursor-pointer'
+                                    }`}
+                                  >
+                                    {enabled ? 'ON' : 'OFF'}
+                                  </button>
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {/* Empty / No Results (Registry Tab) */}
+          {activeTab === 'REGISTRY' && (features.length === 0 ? (
             <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-8 text-center text-xs text-[#9CA0A8]">
               No platform features have been configured yet.
             </div>
@@ -446,7 +795,7 @@ export default function PlatformFeaturesView({
                 ))}
               </div>
             </>
-          )}
+          ))}
         </>
       )}
 

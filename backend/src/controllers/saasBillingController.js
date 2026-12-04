@@ -1,4 +1,5 @@
 const saasSubscriptionService = require('../services/saasSubscriptionService');
+const entitlementService = require('../services/saasUsageEntitlementService');
 const publicGymRegistrationService = require('../services/publicGymRegistrationService');
 const SaasBillingConfig = require('../models/SaasBillingConfig');
 
@@ -18,8 +19,21 @@ const getBillingOverview = async (req, res, next) => {
 
 const getPublicPlans = async (req, res, next) => {
   try {
-    const plans = await saasSubscriptionService.listPlans({ publicOnly: true });
-    res.status(200).json({ success: true, plans });
+    const [plans, registry] = await Promise.all([
+      saasSubscriptionService.listPlans({ publicOnly: true }),
+      entitlementService.getFeatureRegistryList(),
+    ]);
+    const featureCatalog = registry
+      .filter((f) => f.supportedByCode !== false && f.isActive !== false)
+      .map((f) => ({
+        key: f.key,
+        displayName: f.displayName,
+        description: f.description,
+        category: f.category,
+        configType: f.configType,
+        dependsOn: f.dependsOn || [],
+      }));
+    res.status(200).json({ success: true, plans, featureCatalog });
   } catch (err) {
     next(err);
   }
@@ -227,6 +241,43 @@ const updatePlan = async (req, res, next) => {
   }
 };
 
+const duplicatePlan = async (req, res, next) => {
+  try {
+    const plan = await saasSubscriptionService.duplicatePlan(req.params.id, req.body || {}, req.user);
+    res.status(201).json({ success: true, plan });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const previewPlanChanges = async (req, res, next) => {
+  try {
+    const preview = await saasSubscriptionService.previewPlanChanges(req.params.id, req.body || {});
+    res.status(200).json({ success: true, preview });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getPlanVersions = async (req, res, next) => {
+  try {
+    const data = await saasSubscriptionService.getPlanVersions(req.params.id);
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const validateFeatures = async (req, res, next) => {
+  try {
+    const registry = await entitlementService.getFeatureRegistryList();
+    const validation = entitlementService.validateFeatureCombination(req.body?.enabledFeatures || [], registry);
+    res.status(200).json({ success: true, validation });
+  } catch (err) {
+    next(err);
+  }
+};
+
 const updatePlanStatus = async (req, res, next) => {
   try {
     const plan = await saasSubscriptionService.updatePlanStatus(req.params.id, req.body || {}, req.user);
@@ -425,6 +476,10 @@ module.exports = {
   getPlanDetails,
   createPlan,
   updatePlan,
+  duplicatePlan,
+  previewPlanChanges,
+  getPlanVersions,
+  validateFeatures,
   updatePlanStatus,
   deletePlan,
   assignPlan,

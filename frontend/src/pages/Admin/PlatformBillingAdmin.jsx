@@ -3,13 +3,16 @@ import {
   BarChart3,
   Building2,
   Check,
+  Copy,
   Edit3,
   Eye,
+  History,
   Layers,
   Plus,
   RefreshCw,
   Search,
   ShieldCheck,
+  Sparkles,
   Trash2,
   Users,
   X,
@@ -21,19 +24,41 @@ const EMPTY_PLAN_FORM = {
   _id: null,
   code: '',
   name: '',
+  displayLabel: '',
   description: '',
-  monthly: 2999,
-  quarterly: 7999,
-  annual: 29999,
+  monthly: 1499,
+  quarterly: 3999,
+  halfYearly: 7499,
+  annual: 14999,
+  currency: 'INR',
+  setupFee: 0,
+  discountMonthly: 0,
+  discountQuarterly: 0,
+  discountHalfYearly: 0,
+  discountAnnual: 0,
+  taxMode: 'PLATFORM_DEFAULT',
+  customTaxRatePercent: 18,
+  taxInclusive: false,
   trialDays: 14,
-  maxBranches: 2,
-  maxActiveMembers: 500,
-  maxEmployees: 25,
-  maxBiometricDevices: 4,
-  maxStorageMb: 5120,
+  maxBranches: 1,
+  maxActiveClients: 250,
+  maxTrainers: 5,
+  maxEmployees: 10,
+  maxAdmins: 3,
+  maxBiometricDevices: 2,
+  maxSmsPerMonth: 500,
+  maxWhatsappPerMonth: 0,
+  maxEmailsPerMonth: 1000,
+  maxStorageMb: 1024,
+  maxIntegrations: 2,
   status: 'PUBLISHED',
   isPublic: true,
-  enabledFeatures: ['EMAIL_NOTIFICATIONS', 'EMPLOYEE_MANAGEMENT', 'TRAINER_MANAGEMENT'],
+  isRecommended: false,
+  isCustom: false,
+  subscriberPolicy: 'GRANDFATHER_EXISTING',
+  sortOrder: 1,
+  changeSummary: '',
+  enabledFeatures: ['GYM_ADMINISTRATION', 'CLIENT_MANAGEMENT', 'MEMBERSHIP_MANAGEMENT'],
 };
 
 const formatCurrency = (val) => `₹${Number(val || 0).toLocaleString('en-IN')}`;
@@ -99,6 +124,9 @@ export default function PlatformBillingAdmin() {
   const [statusConfirm, setStatusConfirm] = useState(null);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [mutating, setMutating] = useState(false);
+  const [versionsData, setVersionsData] = useState(null);
+  const [impactPreview, setImpactPreview] = useState(null);
+  const [showLandingPreview, setShowLandingPreview] = useState(false);
 
   const showNotice = useCallback((type, msg) => {
     setToast({ type, msg });
@@ -172,31 +200,77 @@ export default function PlatformBillingAdmin() {
 
   const openCreatePlan = () => {
     setFormError('');
+    setImpactPreview(null);
     setPlanForm({ ...EMPTY_PLAN_FORM });
     setShowPlanModal(true);
   };
 
   const openEditPlan = (p) => {
     setFormError('');
+    setImpactPreview(null);
     setPlanForm({
       _id: p._id,
       code: p.code || '',
       name: p.name || '',
+      displayLabel: p.displayLabel || '',
       description: p.description || '',
       monthly: p.pricing?.monthly ?? 0,
       quarterly: p.pricing?.quarterly ?? 0,
+      halfYearly: p.pricing?.halfYearly ?? 0,
       annual: p.pricing?.annual ?? 0,
+      currency: p.pricing?.currency || 'INR',
+      setupFee: p.pricing?.setupFee ?? 0,
+      discountMonthly: p.pricing?.discounts?.monthly ?? 0,
+      discountQuarterly: p.pricing?.discounts?.quarterly ?? 0,
+      discountHalfYearly: p.pricing?.discounts?.halfYearly ?? 0,
+      discountAnnual: p.pricing?.discounts?.annual ?? 0,
+      taxMode: p.pricing?.taxSettings?.taxMode || 'PLATFORM_DEFAULT',
+      customTaxRatePercent: p.pricing?.taxSettings?.customTaxRatePercent ?? 18,
+      taxInclusive: Boolean(p.pricing?.taxSettings?.taxInclusive),
       trialDays: p.trialDays ?? 14,
       maxBranches: p.limits?.maxBranches ?? 1,
-      maxActiveMembers: p.limits?.maxActiveMembers ?? 250,
+      maxActiveClients: p.limits?.maxActiveClients ?? p.limits?.maxActiveMembers ?? 250,
+      maxTrainers: p.limits?.maxTrainers ?? 5,
       maxEmployees: p.limits?.maxEmployees ?? 10,
+      maxAdmins: p.limits?.maxAdmins ?? 3,
       maxBiometricDevices: p.limits?.maxBiometricDevices ?? 2,
+      maxSmsPerMonth: p.limits?.maxSmsPerMonth ?? -1,
+      maxWhatsappPerMonth: p.limits?.maxWhatsappPerMonth ?? -1,
+      maxEmailsPerMonth: p.limits?.maxEmailsPerMonth ?? -1,
       maxStorageMb: p.limits?.maxStorageMb ?? 1024,
+      maxIntegrations: p.limits?.maxIntegrations ?? 2,
       status: p.status || 'PUBLISHED',
       isPublic: p.isPublic !== false,
+      isRecommended: Boolean(p.isRecommended),
+      isCustom: Boolean(p.isCustom),
+      subscriberPolicy: p.subscriberPolicy || 'GRANDFATHER_EXISTING',
+      sortOrder: p.sortOrder ?? 1,
+      changeSummary: '',
       enabledFeatures: Array.isArray(p.enabledFeatures) ? [...p.enabledFeatures] : [],
     });
     setShowPlanModal(true);
+  };
+
+  const handleDuplicatePlan = async (plan) => {
+    setMutating(true);
+    try {
+      await saasBillingService.duplicatePlan(plan._id, {});
+      showNotice('success', `Plan "${plan.name}" duplicated as a new draft.`);
+      loadAll();
+    } catch (err) {
+      showNotice('error', err.message || 'Unable to duplicate plan.');
+    } finally {
+      setMutating(false);
+    }
+  };
+
+  const openVersionHistory = async (plan) => {
+    try {
+      const res = await saasBillingService.getPlanVersions(plan._id);
+      setVersionsData({ plan, versions: res.versions || [], auditLogs: res.auditLogs || [] });
+    } catch (err) {
+      showNotice('error', err.message || 'Unable to load plan version history.');
+    }
   };
 
   const openPlanDetails = async (planId) => {
@@ -212,15 +286,98 @@ export default function PlatformBillingAdmin() {
   };
 
   const toggleFeature = (key) => {
+    const featMeta = featureCatalog.find((x) => x.key === key);
+    if (featMeta && featMeta.supportedByCode === false) return;
+
     setPlanForm((f) => {
-      const exists = f.enabledFeatures.includes(key);
-      return {
-        ...f,
-        enabledFeatures: exists
-          ? f.enabledFeatures.filter((k) => k !== key)
-          : [...f.enabledFeatures, key],
-      };
+      const current = new Set(f.enabledFeatures);
+      if (current.has(key)) {
+        current.delete(key);
+        // Cascade-remove features that depend on `key`
+        let changed = true;
+        while (changed) {
+          changed = false;
+          for (const item of featureCatalog) {
+            if (current.has(item.key) && (item.dependsOn || []).some((dep) => !current.has(dep))) {
+              current.delete(item.key);
+              changed = true;
+            }
+          }
+        }
+      } else {
+        const addWithDeps = (k) => {
+          if (current.has(k)) return;
+          const def = featureCatalog.find((x) => x.key === k);
+          if (def?.supportedByCode === false) return;
+          current.add(k);
+          for (const dep of def?.dependsOn || []) {
+            addWithDeps(dep);
+          }
+        };
+        addWithDeps(key);
+      }
+      return { ...f, enabledFeatures: Array.from(current) };
     });
+  };
+
+  const buildPlanPayload = () => ({
+    code: planForm.code,
+    name: planForm.name.trim(),
+    displayLabel: planForm.displayLabel.trim(),
+    description: planForm.description.trim(),
+    pricing: {
+      monthly: Number(planForm.monthly),
+      quarterly: Number(planForm.quarterly),
+      halfYearly: Number(planForm.halfYearly),
+      annual: Number(planForm.annual),
+      currency: planForm.currency || 'INR',
+      setupFee: Number(planForm.setupFee || 0),
+      discounts: {
+        monthly: Number(planForm.discountMonthly || 0),
+        quarterly: Number(planForm.discountQuarterly || 0),
+        halfYearly: Number(planForm.discountHalfYearly || 0),
+        annual: Number(planForm.discountAnnual || 0),
+      },
+      taxSettings: {
+        taxMode: planForm.taxMode || 'PLATFORM_DEFAULT',
+        customTaxRatePercent: Number(planForm.customTaxRatePercent || 0),
+        taxInclusive: Boolean(planForm.taxInclusive),
+      },
+    },
+    trialDays: Number(planForm.trialDays),
+    limits: {
+      maxBranches: Number(planForm.maxBranches),
+      maxActiveMembers: Number(planForm.maxActiveClients),
+      maxActiveClients: Number(planForm.maxActiveClients),
+      maxTrainers: Number(planForm.maxTrainers),
+      maxEmployees: Number(planForm.maxEmployees),
+      maxAdmins: Number(planForm.maxAdmins),
+      maxBiometricDevices: Number(planForm.maxBiometricDevices),
+      maxSmsPerMonth: Number(planForm.maxSmsPerMonth),
+      maxWhatsappPerMonth: Number(planForm.maxWhatsappPerMonth),
+      maxEmailsPerMonth: Number(planForm.maxEmailsPerMonth),
+      maxStorageMb: Number(planForm.maxStorageMb),
+      maxIntegrations: Number(planForm.maxIntegrations),
+    },
+    enabledFeatures: planForm.enabledFeatures,
+    status: planForm.status,
+    isPublic: Boolean(planForm.isPublic),
+    isRecommended: Boolean(planForm.isRecommended),
+    isCustom: Boolean(planForm.isCustom),
+    subscriberPolicy: planForm.subscriberPolicy || 'GRANDFATHER_EXISTING',
+    sortOrder: Number(planForm.sortOrder || 0),
+    changeSummary: planForm.changeSummary || '',
+  });
+
+  const handlePreviewImpact = async () => {
+    if (!planForm._id) return;
+    setFormError('');
+    try {
+      const res = await saasBillingService.previewPlanChanges(planForm._id, buildPlanPayload());
+      setImpactPreview(res.preview);
+    } catch (err) {
+      setFormError(err.message || 'Unable to preview plan impact.');
+    }
   };
 
   const handleSavePlan = async (e) => {
@@ -231,7 +388,12 @@ export default function PlatformBillingAdmin() {
       setFormError('Plan name is required.');
       return;
     }
-    if (Number(planForm.monthly) < 0 || Number(planForm.quarterly) < 0 || Number(planForm.annual) < 0) {
+    if (
+      Number(planForm.monthly) < 0 ||
+      Number(planForm.quarterly) < 0 ||
+      Number(planForm.halfYearly) < 0 ||
+      Number(planForm.annual) < 0
+    ) {
       setFormError('Pricing values cannot be negative.');
       return;
     }
@@ -242,28 +404,7 @@ export default function PlatformBillingAdmin() {
 
     setSavingPlan(true);
     try {
-      const payload = {
-        code: planForm.code,
-        name: planForm.name.trim(),
-        description: planForm.description.trim(),
-        pricing: {
-          monthly: Number(planForm.monthly),
-          quarterly: Number(planForm.quarterly),
-          annual: Number(planForm.annual),
-          currency: 'INR',
-        },
-        trialDays: Number(planForm.trialDays),
-        limits: {
-          maxBranches: Number(planForm.maxBranches),
-          maxActiveMembers: Number(planForm.maxActiveMembers),
-          maxEmployees: Number(planForm.maxEmployees),
-          maxBiometricDevices: Number(planForm.maxBiometricDevices),
-          maxStorageMb: Number(planForm.maxStorageMb),
-        },
-        enabledFeatures: planForm.enabledFeatures,
-        status: planForm.status,
-        isPublic: Boolean(planForm.isPublic),
-      };
+      const payload = buildPlanPayload();
 
       if (planForm._id) {
         await saasBillingService.updatePlan(planForm._id, payload);
@@ -370,6 +511,13 @@ export default function PlatformBillingAdmin() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setShowLandingPreview(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#2A2A32] bg-[#16161A] px-3.5 py-2 text-xs font-semibold text-[#D0D0D0] hover:border-[#F24B3D] cursor-pointer"
+          >
+            <Eye className="h-3.5 w-3.5" /> Preview Landing
+          </button>
           <button
             type="button"
             onClick={loadAll}
@@ -624,6 +772,23 @@ export default function PlatformBillingAdmin() {
                             >
                               <Edit3 className="h-3 w-3" /> Edit
                             </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDuplicatePlan(p)}
+                              disabled={mutating}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#343434] px-2.5 py-1 text-[11px] text-[#D0D0D0] hover:border-[#F24B3D] cursor-pointer"
+                              title="Duplicate plan"
+                            >
+                              <Copy className="h-3 w-3" /> Copy
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openVersionHistory(p)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#343434] px-2.5 py-1 text-[11px] text-[#D0D0D0] hover:border-[#F24B3D] cursor-pointer"
+                              title="Version & audit history"
+                            >
+                              <History className="h-3 w-3" /> v{p.version || 1}
+                            </button>
                             {p.status === 'PUBLISHED' ? (
                               <button
                                 type="button"
@@ -841,7 +1006,7 @@ export default function PlatformBillingAdmin() {
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
               <div>
                 <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Code</label>
                 <input
@@ -858,6 +1023,15 @@ export default function PlatformBillingAdmin() {
                   required
                   value={planForm.name}
                   onChange={(e) => setPlanForm((f) => ({ ...f, name: e.target.value }))}
+                  className="w-full rounded-xl border border-[#2A2A32] bg-[#1E1E24] px-3 py-2 text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Display Label / Badge</label>
+                <input
+                  placeholder="e.g. Most Popular"
+                  value={planForm.displayLabel}
+                  onChange={(e) => setPlanForm((f) => ({ ...f, displayLabel: e.target.value }))}
                   className="w-full rounded-xl border border-[#2A2A32] bg-[#1E1E24] px-3 py-2 text-white"
                 />
               </div>
@@ -883,11 +1057,13 @@ export default function PlatformBillingAdmin() {
               className="w-full rounded-xl border border-[#2A2A32] bg-[#1E1E24] px-3 py-2 text-white"
             />
 
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
               {[
-                ['monthly', 'Monthly (INR)'],
-                ['quarterly', 'Quarterly (INR)'],
-                ['annual', 'Annual (INR)'],
+                ['monthly', 'Monthly'],
+                ['quarterly', 'Quarterly'],
+                ['halfYearly', 'Half-Yearly'],
+                ['annual', 'Annual'],
+                ['setupFee', 'Setup Fee'],
                 ['trialDays', 'Trial Days'],
               ].map(([k, lbl]) => (
                 <div key={k}>
@@ -903,19 +1079,71 @@ export default function PlatformBillingAdmin() {
               ))}
             </div>
 
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
               {[
-                ['maxBranches', 'Max Branches (-1=∞)'],
-                ['maxActiveMembers', 'Max Members (-1=∞)'],
-                ['maxEmployees', 'Max Staff (-1=∞)'],
-                ['maxBiometricDevices', 'Max Devices (-1=∞)'],
-                ['maxStorageMb', 'Storage MB (-1=∞)'],
+                ['discountMonthly', 'Mo Disc %'],
+                ['discountQuarterly', 'Qtr Disc %'],
+                ['discountHalfYearly', '6M Disc %'],
+                ['discountAnnual', 'Yr Disc %'],
               ].map(([k, lbl]) => (
                 <div key={k}>
                   <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">{lbl}</label>
                   <input
                     type="number"
-                    min="-1"
+                    min="0"
+                    max="100"
+                    value={planForm[k]}
+                    onChange={(e) => setPlanForm((f) => ({ ...f, [k]: e.target.value }))}
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#1E1E24] px-3 py-2 text-white"
+                  />
+                </div>
+              ))}
+              <div>
+                <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Tax Mode</label>
+                <select
+                  value={planForm.taxMode}
+                  onChange={(e) => setPlanForm((f) => ({ ...f, taxMode: e.target.value }))}
+                  className="w-full rounded-xl border border-[#2A2A32] bg-[#1E1E24] px-3 py-2 text-white"
+                >
+                  <option value="PLATFORM_DEFAULT">Platform GST</option>
+                  <option value="EXEMPT">Tax Exempt</option>
+                  <option value="CUSTOM_RATE">Custom %</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Existing Policy</label>
+                <select
+                  value={planForm.subscriberPolicy}
+                  onChange={(e) => setPlanForm((f) => ({ ...f, subscriberPolicy: e.target.value }))}
+                  className="w-full rounded-xl border border-[#2A2A32] bg-[#1E1E24] px-3 py-2 text-white"
+                >
+                  <option value="GRANDFATHER_EXISTING">Grandfather</option>
+                  <option value="APPLY_ON_RENEWAL">On Renewal</option>
+                  <option value="APPLY_IMMEDIATELY">Immediate</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              {[
+                ['maxBranches', 'Branches (-1=∞)'],
+                ['maxActiveClients', 'Active Clients (-1=∞)'],
+                ['maxTrainers', 'Trainers (-1=∞)'],
+                ['maxEmployees', 'Employees (-1=∞)'],
+                ['maxAdmins', 'Admins (-1=∞)'],
+                ['maxBiometricDevices', 'Biometrics (-1=∞)'],
+                ['maxSmsPerMonth', 'SMS/mo (-1=∞)'],
+                ['maxWhatsappPerMonth', 'WhatsApp/mo (-1=∞)'],
+                ['maxEmailsPerMonth', 'Emails/mo (-1=∞)'],
+                ['maxStorageMb', 'Storage MB (-1=∞)'],
+                ['maxIntegrations', 'Integrations (-1=∞)'],
+                ['sortOrder', 'Display Order'],
+              ].map(([k, lbl]) => (
+                <div key={k}>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">{lbl}</label>
+                  <input
+                    type="number"
+                    min={k === 'sortOrder' ? '0' : '-1'}
                     value={planForm[k]}
                     onChange={(e) => setPlanForm((f) => ({ ...f, [k]: e.target.value }))}
                     className="w-full rounded-xl border border-[#2A2A32] bg-[#1E1E24] px-3 py-2 text-white"
@@ -925,22 +1153,35 @@ export default function PlatformBillingAdmin() {
             </div>
 
             <div>
-              <label className="block text-[#9CA0A8] uppercase text-[11px] mb-2">Feature Entitlement Matrix</label>
+              <label className="block text-[#9CA0A8] uppercase text-[11px] mb-2">
+                Feature Entitlement Matrix (dependencies auto-enforced)
+              </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
                 {featureCatalog.map((feat) => {
                   const checked = planForm.enabledFeatures.includes(feat.key);
+                  const unsupported = feat.supportedByCode === false;
                   return (
                     <button
                       key={feat.key}
                       type="button"
+                      disabled={unsupported}
                       onClick={() => toggleFeature(feat.key)}
-                      className={`flex items-center justify-between rounded-xl border px-3 py-2 text-left cursor-pointer ${
-                        checked
-                          ? 'border-emerald-500/40 bg-emerald-500/10 text-white'
-                          : 'border-[#2A2A32] bg-[#191919] text-[#9CA0A8]'
+                      className={`flex items-center justify-between rounded-xl border px-3 py-2 text-left ${
+                        unsupported
+                          ? 'border-[#2A2A32] bg-[#141417] text-[#6B7280] opacity-60 cursor-not-allowed'
+                          : checked
+                            ? 'border-emerald-500/40 bg-emerald-500/10 text-white cursor-pointer'
+                            : 'border-[#2A2A32] bg-[#191919] text-[#9CA0A8] cursor-pointer'
                       }`}
                     >
-                      <span>{feat.displayName}</span>
+                      <div>
+                        <div>{feat.displayName}</div>
+                        <div className="text-[10px] text-[#9CA0A8]">
+                          {feat.category}
+                          {feat.dependsOn?.length ? ` • Requires ${feat.dependsOn.join(', ')}` : ''}
+                          {unsupported ? ' • Not implemented in code' : ''}
+                        </div>
+                      </div>
                       {checked && <Check className="h-3.5 w-3.5 text-emerald-400 shrink-0" />}
                     </button>
                   );
@@ -948,17 +1189,62 @@ export default function PlatformBillingAdmin() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-2">
-              <label className="inline-flex items-center gap-2 text-[#D0D0D0] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={planForm.isPublic}
-                  onChange={(e) => setPlanForm((f) => ({ ...f, isPublic: e.target.checked }))}
-                />
-                <span>Available Globally on Public Landing Page</span>
-              </label>
+            {impactPreview && (
+              <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-1 text-[11px] text-amber-200">
+                <div className="font-bold uppercase">
+                  Change Impact Preview (v{impactPreview.currentVersion} → v{impactPreview.nextVersion})
+                </div>
+                <div>
+                  Affected active/trialing gyms: <strong>{impactPreview.affectedSubscribersCount}</strong> • Gyms exceeding new limits (preserved, no deletion):{' '}
+                  <strong>{impactPreview.gymsExceedingNewLimitsCount}</strong>
+                </div>
+                {impactPreview.addedFeatures?.length > 0 && (
+                  <div className="text-emerald-300">+ Added: {impactPreview.addedFeatures.join(', ')}</div>
+                )}
+                {impactPreview.removedFeatures?.length > 0 && (
+                  <div className="text-rose-300">- Removed: {impactPreview.removedFeatures.join(', ')}</div>
+                )}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+              <div className="flex flex-wrap gap-4">
+                <label className="inline-flex items-center gap-2 text-[#D0D0D0] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={planForm.isPublic}
+                    onChange={(e) => setPlanForm((f) => ({ ...f, isPublic: e.target.checked }))}
+                  />
+                  <span>Public Landing Page</span>
+                </label>
+                <label className="inline-flex items-center gap-2 text-[#D0D0D0] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={planForm.isRecommended}
+                    onChange={(e) => setPlanForm((f) => ({ ...f, isRecommended: e.target.checked }))}
+                  />
+                  <span>Recommended</span>
+                </label>
+                <label className="inline-flex items-center gap-2 text-[#D0D0D0] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={planForm.isCustom}
+                    onChange={(e) => setPlanForm((f) => ({ ...f, isCustom: e.target.checked }))}
+                  />
+                  <span>Custom Gym Plan</span>
+                </label>
+              </div>
 
               <div className="flex gap-2">
+                {planForm._id && (
+                  <button
+                    type="button"
+                    onClick={handlePreviewImpact}
+                    className="rounded-xl border border-amber-500/40 px-3 py-2 text-xs text-amber-300 cursor-pointer"
+                  >
+                    Preview Impact
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setShowPlanModal(false)}
@@ -1106,6 +1392,91 @@ export default function PlatformBillingAdmin() {
           </table>
         </div>
       </div>
+      {/* Version History Modal */}
+      {versionsData && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 overflow-y-auto">
+          <div className="w-full max-w-2xl rounded-2xl border border-[#2B2B2B] bg-[#16161A] p-6 space-y-4 text-xs my-8">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold uppercase text-white">
+                {versionsData.plan?.name} — Version &amp; Audit History
+              </h3>
+              <button type="button" onClick={() => setVersionsData(null)} className="text-[#9CA0A8] hover:text-white cursor-pointer">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-2 max-h-80 overflow-y-auto">
+              {(versionsData.versions || []).map((v) => (
+                <div key={v._id} className="rounded-xl border border-[#2A2A32] bg-[#111114] p-3 space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-white">
+                      v{v.version} • {v.name} ({v.status})
+                    </span>
+                    <span className="text-[#9CA0A8]">{formatDate(v.createdAt)}</span>
+                  </div>
+                  <div className="text-[#C2C5CC]">
+                    Monthly: {formatCurrency(v.pricing?.monthly)} • Quarterly: {formatCurrency(v.pricing?.quarterly)} • Annual: {formatCurrency(v.pricing?.annual)}
+                  </div>
+                  <div className="text-[11px] text-[#9CA0A8]">
+                    {v.enabledFeatures?.length || 0} features • Policy: {v.subscriberPolicy}
+                    {v.changeSummary ? ` • ${v.changeSummary}` : ''}
+                  </div>
+                </div>
+              ))}
+              {(!versionsData.versions || versionsData.versions.length === 0) && (
+                <p className="text-[#9CA0A8]">No historical versions recorded yet.</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Landing Page Pricing Preview Modal */}
+      {showLandingPreview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 overflow-y-auto">
+          <div className="w-full max-w-4xl rounded-2xl border border-[#2B2B2B] bg-[#09090B] p-6 space-y-5 text-xs my-8">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold uppercase text-white">Landing Page Pricing Preview</h3>
+                <p className="text-[#9CA0A8]">Shows only PUBLISHED + Public plans in display order.</p>
+              </div>
+              <button type="button" onClick={() => setShowLandingPreview(false)} className="text-[#9CA0A8] hover:text-white cursor-pointer">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {plans
+                .filter((p) => p.status === 'PUBLISHED' && p.isPublic !== false)
+                .sort((a, b) => Number(a.sortOrder || 0) - Number(b.sortOrder || 0))
+                .map((p) => (
+                  <div
+                    key={p._id}
+                    className={`rounded-xl border p-4 space-y-3 ${
+                      p.isRecommended ? 'border-[#F24B3D] bg-[#16161A]' : 'border-[#2A2A32] bg-[#111114]'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="text-sm font-bold text-white">{p.name}</div>
+                        <div className="text-[11px] text-[#9CA0A8]">{p.description}</div>
+                      </div>
+                      {(p.isRecommended || p.displayLabel) && (
+                        <span className="rounded bg-[#D62E1F] px-2 py-0.5 text-[10px] font-bold text-white">
+                          {p.displayLabel || 'Recommended'}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-xl font-bold text-white font-mono">
+                      {formatCurrency(p.pricing?.monthly)} <span className="text-[11px] font-normal text-[#9CA0A8]">/ mo</span>
+                    </div>
+                    <div className="text-[11px] text-[#C2C5CC]">
+                      {p.enabledFeatures?.length || 0} entitled features • {formatLimit(p.limits?.maxActiveClients ?? p.limits?.maxActiveMembers)} clients
+                    </div>
+                  </div>
+                ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

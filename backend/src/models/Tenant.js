@@ -125,6 +125,13 @@ const tenantSchema = new mongoose.Schema(
       allowSelfRenewal: { type: Boolean, default: true },
       termsAndConditions: { type: String, trim: true, default: '', maxlength: 5000 },
     },
+    memberRegistrationSettings: {
+      isPubliclyListed: { type: Boolean, default: true },
+      allowPublicSelfRegistration: { type: Boolean, default: true },
+      approvalPolicy: { type: String, enum: ['AUTO_APPROVE', 'ADMIN_APPROVAL'], default: 'AUTO_APPROVE' },
+      requireBranchSelection: { type: Boolean, default: true },
+      publicRegistrationNote: { type: String, trim: true, default: '', maxlength: 500 },
+    },
     documentBranding: {
       headerTagline: { type: String, trim: true, default: '' },
       showLogoOnInvoices: { type: Boolean, default: true },

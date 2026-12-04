@@ -186,6 +186,25 @@ class SaasBillingService {
     return this.request(`/platform/plans/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
   }
 
+  duplicatePlan(id, payload = {}) {
+    return this.request(`/platform/plans/${id}/duplicate`, { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  previewPlanChanges(id, payload) {
+    return this.request(`/platform/plans/${id}/preview-changes`, { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  getPlanVersions(id) {
+    return this.request(`/platform/plans/${id}/versions`);
+  }
+
+  validateFeatures(enabledFeatures = []) {
+    return this.request('/platform/plans/validate-features', {
+      method: 'POST',
+      body: JSON.stringify({ enabledFeatures }),
+    });
+  }
+
   updatePlanStatus(id, payload) {
     return this.request(`/platform/plans/${id}/status`, { method: 'PATCH', body: JSON.stringify(payload) });
   }

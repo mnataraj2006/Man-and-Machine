@@ -346,10 +346,10 @@ export default function Login({ onNavigate }) {
             </form>
 
             <div className="pt-5 border-t border-[#202027] flex flex-col gap-3 text-center">
-              <span className="text-xs text-[#9CA0A8]">New member joining a registered gym?</span>
+              <span className="text-xs text-[#9CA0A8]">New to {DEFAULT_SAAS_BRAND.appName}?</span>
               <button
                 type="button"
-                onClick={(e) => go(resolvedTenantSlug ? `/signup/${resolvedTenantSlug}` : '/signup', e)}
+                onClick={(e) => go(resolvedTenantSlug ? `/register-member/${resolvedTenantSlug}` : '/signup', e)}
                 className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 bg-[#16161A] hover:bg-[#1E1E24] hover:border-[#F24B3D] text-[#F5F5F7] border border-[#2A2A32] font-semibold text-sm py-2.5 px-6 rounded-lg transition-colors cursor-pointer"
               >
                 <span>Create Your Account</span>

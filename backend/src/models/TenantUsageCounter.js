@@ -11,9 +11,16 @@ const tenantUsageCounterSchema = new mongoose.Schema(
     },
     activeMembers: { type: Number, default: 0, min: 0 },
     branches: { type: Number, default: 0, min: 0 },
+    trainers: { type: Number, default: 0, min: 0 },
     employees: { type: Number, default: 0, min: 0 },
+    admins: { type: Number, default: 0, min: 0 },
     biometricDevices: { type: Number, default: 0, min: 0 },
+    integrations: { type: Number, default: 0, min: 0 },
     storageMb: { type: Number, default: 0, min: 0 },
+    usageMonth: { type: String, default: '' }, // YYYY-MM
+    smsSentThisMonth: { type: Number, default: 0, min: 0 },
+    whatsappSentThisMonth: { type: Number, default: 0, min: 0 },
+    emailsSentThisMonth: { type: Number, default: 0, min: 0 },
     lastReconciledAt: { type: Date, default: Date.now },
   },
   { timestamps: true }

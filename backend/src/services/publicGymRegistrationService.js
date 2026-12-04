@@ -22,6 +22,7 @@ const generateToken = require('../utils/generateToken');
 const INTERVAL_MONTHS = {
   MONTHLY: 1,
   QUARTERLY: 3,
+  HALF_YEARLY: 6,
   ANNUAL: 12,
 };
 
@@ -91,7 +92,7 @@ async function calculateRegistrationQuote({ planId, planCode, billingInterval = 
   await saasSubscriptionService.ensureDefaultPlans();
   const interval = String(billingInterval || 'MONTHLY').toUpperCase();
   if (!INTERVAL_MONTHS[interval]) {
-    const err = new Error('Invalid billing interval. Must be MONTHLY, QUARTERLY, or ANNUAL.');
+    const err = new Error('Invalid billing interval. Must be MONTHLY, QUARTERLY, HALF_YEARLY, or ANNUAL.');
     err.statusCode = 400;
     throw err;
   }
@@ -109,11 +110,29 @@ async function calculateRegistrationQuote({ planId, planCode, billingInterval = 
     throw err;
   }
 
-  const priceField = interval === 'ANNUAL' ? 'annual' : interval === 'QUARTERLY' ? 'quarterly' : 'monthly';
-  const baseAmount = Number(plan.pricing?.[priceField] ?? 0);
+  const priceField =
+    interval === 'ANNUAL'
+      ? 'annual'
+      : interval === 'HALF_YEARLY'
+        ? 'halfYearly'
+        : interval === 'QUARTERLY'
+          ? 'quarterly'
+          : 'monthly';
+  const intervalPrice = Number(plan.pricing?.[priceField] ?? 0);
+  const setupFee = Math.max(0, Number(plan.pricing?.setupFee ?? 0));
+  const discountPct = Math.min(100, Math.max(0, Number(plan.pricing?.discounts?.[priceField] ?? 0)));
+  const discountAmount = Math.round((intervalPrice * discountPct) / 100);
+  const baseAmount = Math.max(0, intervalPrice - discountAmount + setupFee);
+
   const cfg = await getOrCreateBillingConfig();
-  const taxRate = cfg.gstEnabled ? Number(cfg.gstRate || 18) : 0;
-  const taxAmount = Math.round((baseAmount * taxRate) / 100);
+  const taxCfg = plan.pricing?.taxSettings || { taxMode: 'PLATFORM_DEFAULT', customTaxRatePercent: 0, taxInclusive: false };
+  let taxRate = 0;
+  if (taxCfg.taxMode === 'CUSTOM_RATE') {
+    taxRate = Number(taxCfg.customTaxRatePercent || 0);
+  } else if (taxCfg.taxMode !== 'EXEMPT') {
+    taxRate = cfg.taxConfig?.gstEnabled || cfg.gstEnabled ? Number(cfg.taxConfig?.gstRatePercent ?? cfg.gstRate ?? 18) : 0;
+  }
+  const taxAmount = taxCfg.taxInclusive ? 0 : Math.round((baseAmount * taxRate) / 100);
   const totalAmount = baseAmount + taxAmount;
 
   return {
@@ -121,6 +140,7 @@ async function calculateRegistrationQuote({ planId, planCode, billingInterval = 
       _id: plan._id,
       code: plan.code,
       name: plan.name,
+      displayLabel: plan.displayLabel || '',
       description: plan.description,
       pricing: plan.pricing,
       trialDays: plan.trialDays,
@@ -129,8 +149,13 @@ async function calculateRegistrationQuote({ planId, planCode, billingInterval = 
     },
     billingInterval: interval,
     pricing: {
+      intervalPrice,
+      setupFee,
+      discountPercent: discountPct,
+      discountAmount,
       baseAmount,
       taxRate,
+      taxInclusive: Boolean(taxCfg.taxInclusive),
       taxAmount,
       totalAmount,
       currency: plan.pricing?.currency || cfg.currency || 'INR',

@@ -39,7 +39,8 @@ import { mapBiometricUiState } from '../../utils/biometricStatus.js';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
 
 export default function Clients() {
-  const { branches, selectedBranch } = useAdmin();
+  const { branches, selectedBranch, hasFeature } = useAdmin();
+  const canCreateClientLogin = hasFeature ? hasFeature('CLIENT_LOGIN') : true;
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -2227,7 +2228,7 @@ export default function Clients() {
                             </span>
                           </button>
                         </>
-                      ) : (
+                      ) : canCreateClientLogin ? (
                         <button
                           type="button"
                           onClick={handleCreateLoginAccess}
@@ -2237,6 +2238,10 @@ export default function Clients() {
                           <ShieldCheck className="w-3.5 h-3.5" />
                           <span>{creatingLoginAccess ? 'Creating...' : 'Create Login Access'}</span>
                         </button>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1E1E24] text-[11px] text-[#9CA0A8] border border-[#2A2A32]">
+                          Client login requires Client Login entitlement
+                        </span>
                       )}
                     </div>
                   </section>
@@ -3325,13 +3330,18 @@ export default function Clients() {
                         ))}
                       </select>
                     </div>
-                    <label className="flex items-center gap-2 min-h-[44px] px-3 rounded-xl bg-[#111114] border border-[#2A2A32] text-xs text-[#F5F5F7] cursor-pointer self-end">
+                    <label className={`flex items-center gap-2 min-h-[44px] px-3 rounded-xl bg-[#111114] border border-[#2A2A32] text-xs self-end ${canCreateClientLogin ? 'text-[#F5F5F7] cursor-pointer' : 'text-[#9CA0A8] opacity-60 cursor-not-allowed'}`}>
                       <input
                         type="checkbox"
-                        checked={addForm.createLoginAccess}
+                        disabled={!canCreateClientLogin}
+                        checked={canCreateClientLogin && addForm.createLoginAccess}
                         onChange={(e) => setAddForm({ ...addForm, createLoginAccess: e.target.checked })}
                       />
-                      <span>Create login access (requires email)</span>
+                      <span>
+                        {canCreateClientLogin
+                          ? 'Create login access (requires email)'
+                          : 'Client login not included in current plan'}
+                      </span>
                     </label>
                   </div>
 

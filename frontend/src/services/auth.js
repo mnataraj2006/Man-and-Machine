@@ -161,7 +161,9 @@ export const authService = {
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        throw new Error(data.message || 'Registration failed. Please check the details entered.');
+        const err = new Error(data.message || 'Registration failed. Please check the details entered.');
+        err.code = data.code || '';
+        throw err;
       }
 
       if (data.token && data.user) {
@@ -213,6 +215,37 @@ export const authService = {
     if (!response.ok) return null;
     const data = await response.json().catch(() => ({}));
     return data.tenant || null;
+  },
+
+  getPublicGyms: async (searchOrOpts = '') => {
+    const opts = typeof searchOrOpts === 'string' ? { search: searchOrOpts } : (searchOrOpts || {});
+    const params = new URLSearchParams();
+    if (opts.search && String(opts.search).trim()) params.set('search', String(opts.search).trim());
+    if (opts.page) params.set('page', String(opts.page));
+    if (opts.limit) params.set('limit', String(opts.limit));
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    const response = await fetch(`${BASE_URL}/auth/public-gyms${qs}`);
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.message || 'Unable to load available gyms.');
+    }
+    return {
+      gyms: Array.isArray(data.gyms) ? data.gyms : [],
+      pagination: data.pagination || { page: 1, limit: 10, total: (data.gyms || []).length, totalPages: 1 },
+    };
+  },
+
+  requestMemberActivation: async ({ tenantSlug, email, phone }) => {
+    const response = await fetch(`${BASE_URL}/auth/request-member-activation`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tenantSlug, email, phone }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.message || 'Unable to verify existing member record.');
+    }
+    return data;
   },
 
   /**

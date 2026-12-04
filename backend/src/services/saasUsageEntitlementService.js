@@ -1,61 +1,455 @@
 const mongoose = require('mongoose');
 const SaasSubscription = require('../models/SaasSubscription');
 const SaasPlan = require('../models/SaasPlan');
+const SaasFeature = require('../models/SaasFeature');
 const Tenant = require('../models/Tenant');
 const TenantUsageCounter = require('../models/TenantUsageCounter');
 const ClientProfile = require('../models/ClientProfile');
 const Branch = require('../models/Branch');
 const Employee = require('../models/Employee');
+const User = require('../models/User');
 const BiometricDevice = require('../models/BiometricDevice');
+const AccessController = require('../models/AccessController');
 const PlatformSettings = require('../models/PlatformSettings');
 
-const ALL_SAAS_FEATURES = [
-  'MULTI_BRANCH',
-  'BIOMETRIC_INTEGRATION',
-  'ADVANCED_REPORTS',
-  'FINANCIAL_ANALYTICS',
-  'WHATSAPP_NOTIFICATIONS',
-  'EMAIL_NOTIFICATIONS',
-  'EMPLOYEE_MANAGEMENT',
-  'TRAINER_MANAGEMENT',
-  'DATA_EXPORTS',
-  'CUSTOM_BRANDING',
-  'API_ACCESS',
-];
-
 const FEATURE_CATALOG = [
-  { key: 'MULTI_BRANCH', displayName: 'Multi-Branch Management', description: 'Operate multiple gym branches under one tenant.', category: 'Organization', entitlementType: 'BOOLEAN', isActive: true },
-  { key: 'BIOMETRIC_INTEGRATION', displayName: 'Biometric ADMS & Access Control', description: 'eSSL/ZKTeco ADMS device sync, enrollment, and door relay gating.', category: 'Hardware', entitlementType: 'BOOLEAN', isActive: true },
-  { key: 'ADVANCED_REPORTS', displayName: 'Advanced Analytics & Reports', description: 'Cross-branch member, attendance, trainer, and revenue reports.', category: 'Analytics', entitlementType: 'BOOLEAN', isActive: true },
-  { key: 'FINANCIAL_ANALYTICS', displayName: 'Finance, Invoices & Expenses', description: 'GST invoicing, cash approvals, collections, and expense tracking.', category: 'Finance', entitlementType: 'BOOLEAN', isActive: true },
-  { key: 'WHATSAPP_NOTIFICATIONS', displayName: 'WhatsApp Business Alerts', description: 'Automated WhatsApp renewal, payment, and attendance alerts.', category: 'Communications', entitlementType: 'BOOLEAN', isActive: true },
-  { key: 'EMAIL_NOTIFICATIONS', displayName: 'Email Notifications', description: 'Transactional email notifications and invitations.', category: 'Communications', entitlementType: 'BOOLEAN', isActive: true },
-  { key: 'EMPLOYEE_MANAGEMENT', displayName: 'Employee & Staff Directory', description: 'Manage non-trainer gym staff, roles, and attendance.', category: 'Operations', entitlementType: 'BOOLEAN', isActive: true },
-  { key: 'TRAINER_MANAGEMENT', displayName: 'Trainer & Workout Coaching', description: 'Trainer assignments, schedules, sessions, and workout plans.', category: 'Operations', entitlementType: 'BOOLEAN', isActive: true },
-  { key: 'DATA_EXPORTS', displayName: 'CSV, Excel & PDF Exports', description: 'Export member, attendance, and financial reports.', category: 'Analytics', entitlementType: 'BOOLEAN', isActive: true },
-  { key: 'CUSTOM_BRANDING', displayName: 'White-Label Gym Branding', description: 'Custom logo, favicon, theme colors, and branded documents.', category: 'Branding', entitlementType: 'BOOLEAN', isActive: true },
-  { key: 'API_ACCESS', displayName: 'Platform API & Bridge Access', description: 'Programmatic bridge and integration API access.', category: 'Developer', entitlementType: 'BOOLEAN', isActive: true },
+  {
+    key: 'GYM_ADMINISTRATION',
+    displayName: 'Gym Administration',
+    description: 'Core gym admin portal, operational dashboard, and tenant configuration.',
+    category: 'Gym administration',
+    configType: 'BOOLEAN',
+    dependsOn: [],
+    conflictsWith: [],
+    supportedByCode: true,
+    isActive: true,
+    isSystemCore: true,
+    sortOrder: 1,
+  },
+  {
+    key: 'CLIENT_MANAGEMENT',
+    displayName: 'Client Management & CRM',
+    description: 'Staff-managed member directory, walk-in registration, and client profiles.',
+    category: 'Client management',
+    configType: 'QUOTA',
+    dependsOn: ['GYM_ADMINISTRATION'],
+    conflictsWith: [],
+    supportedByCode: true,
+    isActive: true,
+    isSystemCore: true,
+    sortOrder: 2,
+  },
+  {
+    key: 'MEMBERSHIP_MANAGEMENT',
+    displayName: 'Membership Plans & Renewals',
+    description: 'Gym-level membership plans, assignments, renewals, freezes, and eligibility.',
+    category: 'Membership management',
+    configType: 'BOOLEAN',
+    dependsOn: ['CLIENT_MANAGEMENT'],
+    conflictsWith: [],
+    supportedByCode: true,
+    isActive: true,
+    isSystemCore: true,
+    sortOrder: 3,
+  },
+  {
+    key: 'ATTENDANCE_TRACKING',
+    displayName: 'Attendance Tracking',
+    description: 'Daily member & staff check-ins, attendance logs, and presence analytics.',
+    category: 'Attendance',
+    configType: 'BOOLEAN',
+    dependsOn: ['CLIENT_MANAGEMENT'],
+    conflictsWith: [],
+    supportedByCode: true,
+    isActive: true,
+    isSystemCore: false,
+    sortOrder: 4,
+  },
+  {
+    key: 'BIOMETRIC_INTEGRATION',
+    displayName: 'Biometric ADMS & Access Control',
+    description: 'eSSL/ZKTeco ADMS device sync, enrollment, and door relay access gating.',
+    category: 'Biometrics',
+    configType: 'QUOTA',
+    dependsOn: ['ATTENDANCE_TRACKING'],
+    conflictsWith: [],
+    supportedByCode: true,
+    isActive: true,
+    isSystemCore: false,
+    sortOrder: 5,
+  },
+  {
+    key: 'FINANCIAL_ANALYTICS',
+    displayName: 'Finance, Invoices & Expenses',
+    description: 'Member GST invoicing, payments, cash approvals, and expense ledger.',
+    category: 'Finance',
+    configType: 'BOOLEAN',
+    dependsOn: ['MEMBERSHIP_MANAGEMENT'],
+    conflictsWith: [],
+    supportedByCode: true,
+    isActive: true,
+    isSystemCore: false,
+    sortOrder: 6,
+  },
+  {
+    key: 'EMPLOYEE_MANAGEMENT',
+    displayName: 'Employee & Staff Directory',
+    description: 'Manage non-trainer gym staff, invitations, and role permissions.',
+    category: 'Employees and trainers',
+    configType: 'QUOTA',
+    dependsOn: ['GYM_ADMINISTRATION'],
+    conflictsWith: [],
+    supportedByCode: true,
+    isActive: true,
+    isSystemCore: false,
+    sortOrder: 7,
+  },
+  {
+    key: 'TRAINER_MANAGEMENT',
+    displayName: 'Trainer & Coaching Operations',
+    description: 'Trainer profiles, client assignments, appointments, and session tracking.',
+    category: 'Employees and trainers',
+    configType: 'QUOTA',
+    dependsOn: ['GYM_ADMINISTRATION'],
+    conflictsWith: [],
+    supportedByCode: true,
+    isActive: true,
+    isSystemCore: false,
+    sortOrder: 8,
+  },
+  {
+    key: 'CLIENT_LOGIN',
+    displayName: 'Client Login & Credentials',
+    description: 'Allow clients to receive login accounts, activate credentials, and sign in.',
+    category: 'Client authentication',
+    configType: 'BOOLEAN',
+    dependsOn: ['CLIENT_MANAGEMENT'],
+    conflictsWith: [],
+    supportedByCode: true,
+    isActive: true,
+    isSystemCore: false,
+    sortOrder: 9,
+  },
+  {
+    key: 'CLIENT_PORTAL',
+    displayName: 'Client Web Portal',
+    description: 'Member-facing dashboard for attendance, memberships, workouts, and payments.',
+    category: 'Client portal',
+    configType: 'BOOLEAN',
+    dependsOn: ['CLIENT_LOGIN'],
+    conflictsWith: [],
+    supportedByCode: true,
+    isActive: true,
+    isSystemCore: false,
+    sortOrder: 10,
+  },
+  {
+    key: 'CLIENT_SELF_REGISTRATION',
+    displayName: 'Client Public Self-Registration',
+    description: 'Allow new members to discover and join this gym via public gymOS signup.',
+    category: 'Client self-registration',
+    configType: 'BOOLEAN',
+    dependsOn: ['CLIENT_LOGIN', 'CLIENT_PORTAL'],
+    conflictsWith: [],
+    supportedByCode: true,
+    isActive: true,
+    isSystemCore: false,
+    sortOrder: 11,
+  },
+  {
+    key: 'WORKOUT_MANAGEMENT',
+    displayName: 'Workout Plans & Sessions',
+    description: 'Exercise library, structured workout programs, and session logging.',
+    category: 'Workout management',
+    configType: 'BOOLEAN',
+    dependsOn: ['TRAINER_MANAGEMENT'],
+    conflictsWith: [],
+    supportedByCode: true,
+    isActive: true,
+    isSystemCore: false,
+    sortOrder: 12,
+  },
+  {
+    key: 'DIET_MANAGEMENT',
+    displayName: 'Diet & Nutrition Plans',
+    description: 'Nutrition plans and meal tracking (not yet implemented in application code).',
+    category: 'Diet management',
+    configType: 'BOOLEAN',
+    dependsOn: ['CLIENT_MANAGEMENT'],
+    conflictsWith: [],
+    supportedByCode: false,
+    isActive: false,
+    isSystemCore: false,
+    sortOrder: 13,
+  },
+  {
+    key: 'FITNESS_PROGRESS',
+    displayName: 'Fitness Progress Tracking',
+    description: 'Body measurements, weight, and strength progression history.',
+    category: 'Fitness progress',
+    configType: 'BOOLEAN',
+    dependsOn: ['CLIENT_MANAGEMENT'],
+    conflictsWith: [],
+    supportedByCode: true,
+    isActive: true,
+    isSystemCore: false,
+    sortOrder: 14,
+  },
+  {
+    key: 'SMS_NOTIFICATIONS',
+    displayName: 'SMS Notifications & Alerts',
+    description: 'Transactional SMS alerts, templates, and scheduled reminders.',
+    category: 'Communications',
+    configType: 'QUOTA',
+    dependsOn: ['GYM_ADMINISTRATION'],
+    conflictsWith: [],
+    supportedByCode: true,
+    isActive: true,
+    isSystemCore: false,
+    sortOrder: 15,
+  },
+  {
+    key: 'WHATSAPP_NOTIFICATIONS',
+    displayName: 'WhatsApp Business Alerts',
+    description: 'Automated WhatsApp renewal, payment, and attendance notifications.',
+    category: 'Communications',
+    configType: 'QUOTA',
+    dependsOn: ['GYM_ADMINISTRATION'],
+    conflictsWith: [],
+    supportedByCode: true,
+    isActive: true,
+    isSystemCore: false,
+    sortOrder: 16,
+  },
+  {
+    key: 'EMAIL_NOTIFICATIONS',
+    displayName: 'Email Notifications',
+    description: 'Transactional email notifications, invitations, and password resets.',
+    category: 'Communications',
+    configType: 'QUOTA',
+    dependsOn: ['GYM_ADMINISTRATION'],
+    conflictsWith: [],
+    supportedByCode: true,
+    isActive: true,
+    isSystemCore: false,
+    sortOrder: 17,
+  },
+  {
+    key: 'ADVANCED_REPORTS',
+    displayName: 'Advanced Analytics & Reports',
+    description: 'Cross-branch member, attendance, trainer, and revenue reports.',
+    category: 'Reports and analytics',
+    configType: 'BOOLEAN',
+    dependsOn: ['GYM_ADMINISTRATION'],
+    conflictsWith: [],
+    supportedByCode: true,
+    isActive: true,
+    isSystemCore: false,
+    sortOrder: 18,
+  },
+  {
+    key: 'MULTI_BRANCH',
+    displayName: 'Multi-Branch Management',
+    description: 'Operate multiple gym branches and cross-branch reporting under one tenant.',
+    category: 'Branch management',
+    configType: 'QUOTA',
+    dependsOn: ['GYM_ADMINISTRATION'],
+    conflictsWith: [],
+    supportedByCode: true,
+    isActive: true,
+    isSystemCore: false,
+    sortOrder: 19,
+  },
+  {
+    key: 'API_ACCESS',
+    displayName: 'Platform API & Hardware Integrations',
+    description: 'ADMS bridge keys, external access controllers, and integration endpoints.',
+    category: 'Integrations',
+    configType: 'QUOTA',
+    dependsOn: ['GYM_ADMINISTRATION'],
+    conflictsWith: [],
+    supportedByCode: true,
+    isActive: true,
+    isSystemCore: false,
+    sortOrder: 20,
+  },
+  {
+    key: 'DATA_EXPORTS',
+    displayName: 'CSV, Excel & PDF Exports',
+    description: 'Export member, attendance, and financial reports to CSV, Excel, or PDF.',
+    category: 'Data export',
+    configType: 'BOOLEAN',
+    dependsOn: ['GYM_ADMINISTRATION'],
+    conflictsWith: [],
+    supportedByCode: true,
+    isActive: true,
+    isSystemCore: false,
+    sortOrder: 21,
+  },
+  {
+    key: 'CUSTOM_BRANDING',
+    displayName: 'White-Label Gym Branding',
+    description: 'Custom logo, favicon, theme colors, and branded invoices/receipts.',
+    category: 'Gym administration',
+    configType: 'CONFIG',
+    dependsOn: ['GYM_ADMINISTRATION'],
+    conflictsWith: [],
+    supportedByCode: true,
+    isActive: true,
+    isSystemCore: false,
+    sortOrder: 22,
+  },
 ];
 
+const ALL_SAAS_FEATURES = FEATURE_CATALOG.filter((f) => f.supportedByCode).map((f) => f.key);
 const ENTITLED_STATUSES = new Set(['TRIALING', 'ACTIVE', 'PAST_DUE', 'GRACE_PERIOD']);
 
 const RESOURCE_LIMIT_MAP = {
-  branches: { counterField: 'branches', limitField: 'maxBranches', label: 'branches' },
-  activeMembers: { counterField: 'activeMembers', limitField: 'maxActiveMembers', label: 'active members' },
-  employees: { counterField: 'employees', limitField: 'maxEmployees', label: 'employees' },
-  biometricDevices: { counterField: 'biometricDevices', limitField: 'maxBiometricDevices', label: 'biometric devices' },
+  branches: { counterField: 'branches', limitField: 'maxBranches', label: 'branches', monthly: false },
+  activeMembers: { counterField: 'activeMembers', limitField: 'maxActiveMembers', altLimitField: 'maxActiveClients', label: 'active clients', monthly: false },
+  activeClients: { counterField: 'activeMembers', limitField: 'maxActiveClients', altLimitField: 'maxActiveMembers', label: 'active clients', monthly: false },
+  trainers: { counterField: 'trainers', limitField: 'maxTrainers', label: 'trainers', monthly: false },
+  employees: { counterField: 'employees', limitField: 'maxEmployees', label: 'employees', monthly: false },
+  admins: { counterField: 'admins', limitField: 'maxAdmins', label: 'administrators', monthly: false },
+  biometricDevices: { counterField: 'biometricDevices', limitField: 'maxBiometricDevices', label: 'biometric devices', monthly: false },
+  integrations: { counterField: 'integrations', limitField: 'maxIntegrations', label: 'integrations', monthly: false },
+  storageMb: { counterField: 'storageMb', limitField: 'maxStorageMb', label: 'storage (MB)', monthly: false },
+  sms: { counterField: 'smsSentThisMonth', limitField: 'maxSmsPerMonth', label: 'monthly SMS messages', monthly: true },
+  whatsapp: { counterField: 'whatsappSentThisMonth', limitField: 'maxWhatsappPerMonth', label: 'monthly WhatsApp messages', monthly: true },
+  email: { counterField: 'emailsSentThisMonth', limitField: 'maxEmailsPerMonth', label: 'monthly emails', monthly: true },
 };
+
+const ENTITLEMENT_CACHE = new Map();
+const ENTITLEMENT_CACHE_TTL_MS = 15 * 1000;
+let registrySyncedAt = 0;
+
+function invalidateEntitlementCache(tenantId = null) {
+  if (!tenantId) {
+    ENTITLEMENT_CACHE.clear();
+    return;
+  }
+  ENTITLEMENT_CACHE.delete(String(tenantId));
+}
+
+function getCurrentUsageMonth() {
+  const now = new Date();
+  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+async function ensureFeatureRegistrySynced({ force = false } = {}) {
+  if (!force && registrySyncedAt && Date.now() - registrySyncedAt < 60 * 1000) {
+    return;
+  }
+  const ops = FEATURE_CATALOG.map((item) => ({
+    updateOne: {
+      filter: { key: item.key },
+      update: {
+        $setOnInsert: {
+          key: item.key,
+          displayName: item.displayName,
+          description: item.description,
+          category: item.category,
+          configType: item.configType,
+          isActive: item.isActive,
+        },
+        $set: {
+          dependsOn: item.dependsOn || [],
+          conflictsWith: item.conflictsWith || [],
+          supportedByCode: Boolean(item.supportedByCode),
+          isSystemCore: Boolean(item.isSystemCore),
+          sortOrder: item.sortOrder || 0,
+        },
+      },
+      upsert: true,
+    },
+  }));
+  await SaasFeature.bulkWrite(ops, { ordered: false }).catch(() => {});
+  registrySyncedAt = Date.now();
+}
+
+async function getFeatureRegistryList() {
+  await ensureFeatureRegistrySynced();
+  const docs = await SaasFeature.find({}).sort({ sortOrder: 1, key: 1 }).lean();
+  if (docs.length > 0) return docs;
+  return FEATURE_CATALOG;
+}
+
+function validateFeatureCombination(featureKeys = [], registryList = FEATURE_CATALOG) {
+  const normalized = Array.from(
+    new Set(
+      (Array.isArray(featureKeys) ? featureKeys : [])
+        .map((k) => String(k || '').trim().toUpperCase())
+        .filter(Boolean)
+    )
+  );
+  const byKey = new Map((registryList || FEATURE_CATALOG).map((f) => [f.key, f]));
+  const selectedSet = new Set(normalized);
+  const errors = [];
+  const unknownFeatures = [];
+  const unsupportedFeatures = [];
+  const missingDependencies = [];
+  const conflicts = [];
+
+  for (const key of normalized) {
+    const def = byKey.get(key);
+    if (!def) {
+      unknownFeatures.push(key);
+      errors.push(`Unknown feature key: ${key}`);
+      continue;
+    }
+    if (def.supportedByCode === false) {
+      unsupportedFeatures.push(key);
+      errors.push(`${def.displayName || key} is not implemented in application code and cannot be enabled.`);
+    }
+    for (const dep of def.dependsOn || []) {
+      if (!selectedSet.has(dep)) {
+        const depDef = byKey.get(dep);
+        missingDependencies.push({ feature: key, requires: dep, requiresName: depDef?.displayName || dep });
+        errors.push(`${def.displayName || key} requires ${depDef?.displayName || dep} (${dep}).`);
+      }
+    }
+    for (const conflict of def.conflictsWith || []) {
+      if (selectedSet.has(conflict)) {
+        const cDef = byKey.get(conflict);
+        conflicts.push({ feature: key, conflictsWith: conflict });
+        errors.push(`${def.displayName || key} conflicts with ${cDef?.displayName || conflict}.`);
+      }
+    }
+  }
+
+  return {
+    valid: errors.length === 0,
+    normalizedFeatures: normalized,
+    errors,
+    unknownFeatures,
+    unsupportedFeatures,
+    missingDependencies,
+    conflicts,
+  };
+}
 
 async function reconcileTenantUsage(tenantId) {
   if (!tenantId || !mongoose.Types.ObjectId.isValid(tenantId)) return null;
   const tId = new mongoose.Types.ObjectId(tenantId);
+  const currentMonth = getCurrentUsageMonth();
 
-  const [activeMembers, branches, employees, biometricDevices] = await Promise.all([
-    ClientProfile.countDocuments({ tenantId: tId, status: 'ACTIVE' }),
-    Branch.countDocuments({ tenantId: tId, isActive: true }),
-    Employee.countDocuments({ tenantId: tId, status: 'ACTIVE' }),
-    BiometricDevice.countDocuments({ tenantId: tId, isActive: true, status: { $ne: 'REPLACED' } }),
-  ]);
+  const [activeMembers, branches, trainers, employees, admins, biometricDevices, accessControllers, existing] =
+    await Promise.all([
+      ClientProfile.countDocuments({ tenantId: tId, status: 'ACTIVE' }),
+      Branch.countDocuments({ tenantId: tId, isActive: true }),
+      User.countDocuments({ tenantId: tId, role: 'TRAINER', status: { $in: ['ACTIVE', 'PENDING_ACTIVATION', 'PENDING'] } }),
+      Employee.countDocuments({ tenantId: tId, status: 'ACTIVE' }),
+      User.countDocuments({
+        tenantId: tId,
+        role: { $in: ['ADMIN', 'GYM_OWNER', 'GYM_ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'RECEPTIONIST'] },
+        status: { $in: ['ACTIVE', 'PENDING_ACTIVATION', 'PENDING'] },
+      }),
+      BiometricDevice.countDocuments({ tenantId: tId, isActive: true, status: { $ne: 'REPLACED' } }),
+      AccessController.countDocuments({ tenantId: tId, isActive: true }).catch(() => 0),
+      TenantUsageCounter.findOne({ tenantId: tId }).lean(),
+    ]);
+
+  const sameMonth = existing && existing.usageMonth === currentMonth;
 
   return TenantUsageCounter.findOneAndUpdate(
     { tenantId: tId },
@@ -63,8 +457,15 @@ async function reconcileTenantUsage(tenantId) {
       $set: {
         activeMembers,
         branches,
+        trainers,
         employees,
+        admins,
         biometricDevices,
+        integrations: biometricDevices + accessControllers,
+        usageMonth: currentMonth,
+        smsSentThisMonth: sameMonth ? Number(existing.smsSentThisMonth || 0) : 0,
+        whatsappSentThisMonth: sameMonth ? Number(existing.whatsappSentThisMonth || 0) : 0,
+        emailsSentThisMonth: sameMonth ? Number(existing.emailsSentThisMonth || 0) : 0,
         lastReconciledAt: new Date(),
       },
     },
@@ -75,22 +476,65 @@ async function reconcileTenantUsage(tenantId) {
 async function getOrReconcileUsage(tenantId) {
   if (!tenantId) return null;
   const existing = await TenantUsageCounter.findOne({ tenantId }).lean();
-  const staleMs = 5 * 60 * 1000;
-  if (existing && existing.lastReconciledAt && Date.now() - new Date(existing.lastReconciledAt).getTime() < staleMs) {
+  const staleMs = 2 * 60 * 1000;
+  const currentMonth = getCurrentUsageMonth();
+  if (
+    existing &&
+    existing.usageMonth === currentMonth &&
+    existing.lastReconciledAt &&
+    Date.now() - new Date(existing.lastReconciledAt).getTime() < staleMs
+  ) {
     return existing;
   }
   return reconcileTenantUsage(tenantId);
 }
 
-async function getTenantEntitlements(tenantId) {
+function normalizeLimits(rawLimits = {}) {
+  const activeClients = Number(rawLimits.maxActiveClients ?? rawLimits.maxActiveMembers ?? 250);
+  return {
+    maxBranches: Number(rawLimits.maxBranches ?? 1),
+    maxActiveMembers: activeClients,
+    maxActiveClients: activeClients,
+    maxTrainers: Number(rawLimits.maxTrainers ?? 5),
+    maxEmployees: Number(rawLimits.maxEmployees ?? 10),
+    maxAdmins: Number(rawLimits.maxAdmins ?? 3),
+    maxBiometricDevices: Number(rawLimits.maxBiometricDevices ?? 2),
+    maxSmsPerMonth: Number(rawLimits.maxSmsPerMonth ?? -1),
+    maxWhatsappPerMonth: Number(rawLimits.maxWhatsappPerMonth ?? -1),
+    maxEmailsPerMonth: Number(rawLimits.maxEmailsPerMonth ?? -1),
+    maxStorageMb: Number(rawLimits.maxStorageMb ?? 1024),
+    maxIntegrations: Number(rawLimits.maxIntegrations ?? 2),
+  };
+}
+
+async function getTenantEntitlements(tenantId, { bypassCache = false } = {}) {
   const zeroLimits = {
     maxBranches: 0,
     maxActiveMembers: 0,
+    maxActiveClients: 0,
+    maxTrainers: 0,
     maxEmployees: 0,
+    maxAdmins: 0,
     maxBiometricDevices: 0,
+    maxSmsPerMonth: 0,
+    maxWhatsappPerMonth: 0,
+    maxEmailsPerMonth: 0,
     maxStorageMb: 0,
+    maxIntegrations: 0,
   };
-  const zeroUsage = { activeMembers: 0, branches: 0, employees: 0, biometricDevices: 0, storageMb: 0 };
+  const zeroUsage = {
+    activeMembers: 0,
+    branches: 0,
+    trainers: 0,
+    employees: 0,
+    admins: 0,
+    biometricDevices: 0,
+    integrations: 0,
+    storageMb: 0,
+    smsSentThisMonth: 0,
+    whatsappSentThisMonth: 0,
+    emailsSentThisMonth: 0,
+  };
 
   if (!tenantId || !mongoose.Types.ObjectId.isValid(tenantId)) {
     return {
@@ -106,22 +550,35 @@ async function getTenantEntitlements(tenantId) {
     };
   }
 
-  const [sub, tenant, usage, platformSettings] = await Promise.all([
+  const cacheKey = String(tenantId);
+  const cached = !bypassCache ? ENTITLEMENT_CACHE.get(cacheKey) : null;
+  if (cached && Date.now() - cached.cachedAt < ENTITLEMENT_CACHE_TTL_MS) {
+    return cached.value;
+  }
+
+  const [sub, tenant, usage, platformSettings, registryList] = await Promise.all([
     SaasSubscription.findOne({ tenantId })
       .sort({ createdAt: -1 })
       .populate('planId')
       .lean(),
-    Tenant.findById(tenantId).select('status subscriptionRef').lean(),
+    Tenant.findById(tenantId).select('status subscriptionRef memberRegistrationSettings').lean(),
     getOrReconcileUsage(tenantId),
     PlatformSettings.findOne({ key: 'PLATFORM_SETTINGS' }).select('featureFlags.disabledPlatformFeatures').lean(),
+    getFeatureRegistryList(),
   ]);
+
+  const registryMap = new Map(registryList.map((f) => [f.key, f]));
   const globalDisabledSet = new Set(
     Array.isArray(platformSettings?.featureFlags?.disabledPlatformFeatures)
       ? platformSettings.featureFlags.disabledPlatformFeatures
       : []
   );
+  for (const f of registryList) {
+    if (f.isActive === false || f.supportedByCode === false) {
+      globalDisabledSet.add(f.key);
+    }
+  }
 
-  // Fail closed when no subscription exists unless tenant is explicitly marked LEGACY_APPROVED by platform migration
   if (!sub) {
     const isExplicitLegacyApproved =
       Boolean(tenant) &&
@@ -129,7 +586,7 @@ async function getTenantEntitlements(tenantId) {
       tenant.subscriptionRef?.status === 'LEGACY_APPROVED';
 
     if (isExplicitLegacyApproved) {
-      return {
+      const result = {
         hasSubscription: false,
         isLegacyUnassigned: true,
         isEntitled: true,
@@ -140,16 +597,26 @@ async function getTenantEntitlements(tenantId) {
         limits: {
           maxBranches: -1,
           maxActiveMembers: -1,
+          maxActiveClients: -1,
+          maxTrainers: -1,
           maxEmployees: -1,
+          maxAdmins: -1,
           maxBiometricDevices: -1,
+          maxSmsPerMonth: -1,
+          maxWhatsappPerMonth: -1,
+          maxEmailsPerMonth: -1,
           maxStorageMb: -1,
+          maxIntegrations: -1,
         },
         usage: usage || zeroUsage,
+        memberRegistrationSettings: tenant?.memberRegistrationSettings || { allowPublicSelfRegistration: true },
         warnings: [],
       };
+      ENTITLEMENT_CACHE.set(cacheKey, { cachedAt: Date.now(), value: result });
+      return result;
     }
 
-    return {
+    const result = {
       hasSubscription: false,
       isLegacyUnassigned: false,
       isEntitled: false,
@@ -158,33 +625,68 @@ async function getTenantEntitlements(tenantId) {
       features: [],
       limits: zeroLimits,
       usage: usage || zeroUsage,
+      memberRegistrationSettings: tenant?.memberRegistrationSettings || { allowPublicSelfRegistration: false },
       warnings: [{ resource: 'subscription', level: 'BLOCKED', message: 'Active SaaS subscription required.' }],
     };
+    ENTITLEMENT_CACHE.set(cacheKey, { cachedAt: Date.now(), value: result });
+    return result;
   }
 
   const plan = sub.planId || {};
   const isEntitled = ENTITLED_STATUSES.has(sub.status) && tenant?.status !== 'SUSPENDED';
-  const disabledSet = new Set([...(plan.disabledFeatures || []), ...globalDisabledSet]);
+
+  // Respect subscriber grandfathering / snapshot unless plan policy is APPLY_IMMEDIATELY
+  const useSnapshot =
+    sub.planSnapshot &&
+    Array.isArray(sub.planSnapshot.enabledFeatures) &&
+    sub.planSnapshot.enabledFeatures.length > 0 &&
+    plan.subscriberPolicy !== 'APPLY_IMMEDIATELY';
+
+  const baseEnabled = useSnapshot ? sub.planSnapshot.enabledFeatures : (plan.enabledFeatures || []);
+  const baseDisabled = new Set(plan.disabledFeatures || []);
+  const overrideEnabled = Array.isArray(sub.tenantOverrides?.enabledFeatures)
+    ? sub.tenantOverrides.enabledFeatures
+    : [];
+  const overrideDisabled = new Set(
+    Array.isArray(sub.tenantOverrides?.disabledFeatures) ? sub.tenantOverrides.disabledFeatures : []
+  );
+
+  const combinedFeatureSet = new Set([...baseEnabled, ...overrideEnabled]);
   const features = isEntitled
-    ? (plan.enabledFeatures || []).filter((f) => !disabledSet.has(f))
+    ? Array.from(combinedFeatureSet).filter((key) => {
+        if (globalDisabledSet.has(key)) return false;
+        if (overrideDisabled.has(key)) return false;
+        if (baseDisabled.has(key) && !overrideEnabled.includes(key)) return false;
+        const reg = registryMap.get(key);
+        if (reg && (reg.isActive === false || reg.supportedByCode === false)) return false;
+        return true;
+      })
     : [];
 
-  const limits = plan.limits || {
-    maxBranches: 1,
-    maxActiveMembers: 200,
-    maxEmployees: 10,
-    maxBiometricDevices: 2,
-    maxStorageMb: 1024,
-  };
+  const baseLimits = normalizeLimits(useSnapshot && sub.planSnapshot?.limits ? sub.planSnapshot.limits : plan.limits);
+  const overrideLimits = sub.tenantOverrides?.customLimits && typeof sub.tenantOverrides.customLimits === 'object'
+    ? sub.tenantOverrides.customLimits
+    : {};
+  const limits = normalizeLimits({ ...baseLimits, ...overrideLimits });
 
   const warnings = [];
   if (usage) {
+    const seenFields = new Set();
     for (const [key, meta] of Object.entries(RESOURCE_LIMIT_MAP)) {
-      const limit = Number(limits[meta.limitField] ?? -1);
+      if (seenFields.has(meta.counterField)) continue;
+      seenFields.add(meta.counterField);
+      const limit = Number(limits[meta.limitField] ?? (meta.altLimitField ? limits[meta.altLimitField] : -1) ?? -1);
       const current = Number(usage[meta.counterField] ?? 0);
-      if (limit > 0) {
-        const pct = Math.round((current / limit) * 100);
-        if (current >= limit) {
+      if (limit >= 0) {
+        if (current > limit) {
+          warnings.push({
+            resource: key,
+            level: 'EXCEEDS_LIMIT',
+            current,
+            limit,
+            message: `Current usage (${current}) exceeds plan limit (${limit} ${meta.label}). Existing records are preserved, but new additions are blocked until usage drops or you upgrade.`,
+          });
+        } else if (limit > 0 && current >= limit) {
           warnings.push({
             resource: key,
             level: 'LIMIT_REACHED',
@@ -192,7 +694,8 @@ async function getTenantEntitlements(tenantId) {
             limit,
             message: `You have reached your plan limit of ${limit} ${meta.label}. Upgrade your SaaS plan to add more.`,
           });
-        } else if (pct >= 80) {
+        } else if (limit > 0 && Math.round((current / limit) * 100) >= 80) {
+          const pct = Math.round((current / limit) * 100);
           warnings.push({
             resource: key,
             level: 'APPROACHING_LIMIT',
@@ -205,26 +708,34 @@ async function getTenantEntitlements(tenantId) {
     }
   }
 
-  return {
+  const result = {
     hasSubscription: true,
     isLegacyUnassigned: false,
     isEntitled,
     status: sub.status,
+    planVersion: sub.planVersion || sub.planSnapshot?.planVersion || plan.version || 1,
     subscription: sub,
     plan,
     features,
     limits,
-    usage: usage || { activeMembers: 0, branches: 0, employees: 0, biometricDevices: 0, storageMb: 0 },
+    usage: usage || zeroUsage,
+    memberRegistrationSettings: tenant?.memberRegistrationSettings || { allowPublicSelfRegistration: true },
     warnings,
   };
+  ENTITLEMENT_CACHE.set(cacheKey, { cachedAt: Date.now(), value: result });
+  return result;
 }
 
 async function assertFeatureEntitled(tenantId, featureCode) {
-  if (featureCode && !ALL_SAAS_FEATURES.includes(featureCode)) {
-    const err = new Error(`Unknown feature capability: ${featureCode}`);
-    err.statusCode = 403;
-    err.code = 'UNKNOWN_FEATURE';
-    throw err;
+  if (featureCode) {
+    const registryList = await getFeatureRegistryList();
+    const def = registryList.find((f) => f.key === featureCode);
+    if (!def || def.supportedByCode === false) {
+      const err = new Error(`Feature capability "${featureCode}" is not available.`);
+      err.statusCode = 403;
+      err.code = 'UNKNOWN_FEATURE';
+      throw err;
+    }
   }
   const ent = await getTenantEntitlements(tenantId);
   if (!ent.isEntitled) {
@@ -246,11 +757,7 @@ async function assertFeatureEntitled(tenantId, featureCode) {
   return ent;
 }
 
-/**
- * Atomically checks and reserves a resource slot in TenantUsageCounter so concurrent
- * requests cannot bypass plan limits.
- */
-async function assertWithinPlanLimit(tenantId, resourceKey, { increment = false } = {}) {
+async function assertWithinPlanLimit(tenantId, resourceKey, { increment = false, amount = 1 } = {}) {
   const meta = RESOURCE_LIMIT_MAP[resourceKey];
   if (!meta) {
     const err = new Error(`Unknown resource limit key: ${resourceKey}`);
@@ -268,19 +775,31 @@ async function assertWithinPlanLimit(tenantId, resourceKey, { increment = false 
     throw err;
   }
 
-  const limit = Number(ent.limits?.[meta.limitField] ?? -1);
+  const limit = Number(
+    ent.limits?.[meta.limitField] ?? (meta.altLimitField ? ent.limits?.[meta.altLimitField] : -1) ?? -1
+  );
   if (limit < 0) {
-    // Unlimited
+    if (increment && meta.monthly) {
+      await TenantUsageCounter.updateOne(
+        { tenantId },
+        { $set: { usageMonth: getCurrentUsageMonth() }, $inc: { [meta.counterField]: amount } },
+        { upsert: true }
+      ).catch(() => {});
+    }
     return { allowed: true, limit: -1, current: Number(ent.usage?.[meta.counterField] || 0) };
   }
 
-  // Ensure reconciled counter exists
   await getOrReconcileUsage(tenantId);
 
   if (increment) {
+    const currentMonth = getCurrentUsageMonth();
+    const filter = meta.monthly
+      ? { tenantId, usageMonth: currentMonth, [meta.counterField]: { $lte: Math.max(-1, limit - amount) } }
+      : { tenantId, [meta.counterField]: { $lte: Math.max(-1, limit - amount) } };
+
     const updated = await TenantUsageCounter.findOneAndUpdate(
-      { tenantId, [meta.counterField]: { $lt: limit } },
-      { $inc: { [meta.counterField]: 1 } },
+      filter,
+      { $inc: { [meta.counterField]: amount } },
       { returnDocument: 'after' }
     ).lean();
 
@@ -292,11 +811,12 @@ async function assertWithinPlanLimit(tenantId, resourceKey, { increment = false 
       err.code = 'PLAN_LIMIT_REACHED';
       throw err;
     }
+    invalidateEntitlementCache(tenantId);
     return { allowed: true, limit, current: updated[meta.counterField] };
   }
 
   const current = Number(ent.usage?.[meta.counterField] || 0);
-  if (current >= limit) {
+  if (current + amount > limit) {
     const err = new Error(
       `Plan limit reached: your current plan allows up to ${limit} ${meta.label}. Upgrade your subscription in Settings → Subscription & Billing.`
     );
@@ -308,13 +828,14 @@ async function assertWithinPlanLimit(tenantId, resourceKey, { increment = false 
   return { allowed: true, limit, current };
 }
 
-async function releaseReservedSlot(tenantId, resourceKey) {
+async function releaseReservedSlot(tenantId, resourceKey, amount = 1) {
   const meta = RESOURCE_LIMIT_MAP[resourceKey];
   if (!meta || !tenantId) return;
   await TenantUsageCounter.updateOne(
-    { tenantId, [meta.counterField]: { $gt: 0 } },
-    { $inc: { [meta.counterField]: -1 } }
+    { tenantId, [meta.counterField]: { $gte: amount } },
+    { $inc: { [meta.counterField]: -amount } }
   ).catch(() => {});
+  invalidateEntitlementCache(tenantId);
 }
 
 function requireFeature(featureCode) {
@@ -342,6 +863,11 @@ module.exports = {
   ALL_SAAS_FEATURES,
   FEATURE_CATALOG,
   ENTITLED_STATUSES,
+  RESOURCE_LIMIT_MAP,
+  invalidateEntitlementCache,
+  ensureFeatureRegistrySynced,
+  getFeatureRegistryList,
+  validateFeatureCombination,
   reconcileTenantUsage,
   getOrReconcileUsage,
   getTenantEntitlements,

@@ -133,8 +133,10 @@ const register = async (req, res, next) => {
 
     return res.status(201).json({
       success: true,
-      message: 'Account created successfully',
-      token: result.token,
+      pendingApproval: Boolean(result.pendingApproval),
+      approvalPolicy: result.approvalPolicy || 'AUTO_APPROVE',
+      message: result.message || 'Account created successfully',
+      ...(result.token ? { token: result.token } : {}),
       user: result.user,
     });
   } catch (error) {
@@ -549,8 +551,32 @@ const verifyMfaEnrollment = async (req, res, next) => {
   }
 };
 
+const getPublicGyms = async (req, res, next) => {
+  try {
+    const result = await authService.searchPublicGyms({
+      search: req.query?.search || '',
+      page: req.query?.page || 1,
+      limit: req.query?.limit || 10,
+    });
+    return res.status(200).json({ success: true, ...result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const requestMemberActivation = async (req, res, next) => {
+  try {
+    const result = await authService.requestExistingClientActivation(req.body || {});
+    return res.status(200).json({ success: true, ...result });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   register,
+  getPublicGyms,
+  requestMemberActivation,
   registerGym,
   getTenantBySlug,
   getTenantAsset,

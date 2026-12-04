@@ -40,7 +40,18 @@ const sendQueuedMessage = async (messageId) => {
   }
 };
 
-const queueTemplateMessage = async ({ clientId = null, branchId = null, phoneNumber, templateName, messageType, variables = {}, triggeredBy = null, eventKey = null }) => {
+const queueTemplateMessage = async ({ clientId = null, branchId = null, tenantId = null, phoneNumber, templateName, messageType, variables = {}, triggeredBy = null, eventKey = null }) => {
+  let resolvedTenantId = tenantId || null;
+  if (!resolvedTenantId && branchId) {
+    const Branch = require('../models/Branch');
+    const br = await Branch.findById(branchId).select('tenantId').lean();
+    resolvedTenantId = br?.tenantId || null;
+  }
+  if (resolvedTenantId) {
+    const entitlementService = require('./saasUsageEntitlementService');
+    await entitlementService.assertFeatureEntitled(resolvedTenantId, 'WHATSAPP_NOTIFICATIONS');
+    await entitlementService.assertWithinPlanLimit(resolvedTenantId, 'whatsapp', { increment: true });
+  }
   const normalized = normalizeIndianPhone(phoneNumber);
   if (!normalized) throw new Error('A valid Indian WhatsApp number is required.');
   const template = await WhatsAppTemplate.findOne({ name: String(templateName).toLowerCase() });

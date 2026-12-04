@@ -32,7 +32,10 @@ const app = require(path.join(backendRoot, 'src/server'));
 
 async function seedTestData() {
   await saasSubscriptionService.ensureDefaultPlans();
-  const proPlan = await SaasPlan.findOne({ code: 'ENTERPRISE' }).lean() || await SaasPlan.findOne({ code: 'PROFESSIONAL' }).lean() || await SaasPlan.findOne().lean();
+  const proPlan =
+    (await SaasPlan.findOne({ enabledFeatures: 'CLIENT_PORTAL', status: 'PUBLISHED' }).sort({ sortOrder: -1 }).lean()) ||
+    (await SaasPlan.findOne({ code: { $in: ['PREMIUM', 'ENTERPRISE', 'PROFESSIONAL'] } }).lean()) ||
+    (await SaasPlan.findOne().lean());
 
   const tenant = await Tenant.create({
     name: 'Man & Machine QA Gym',

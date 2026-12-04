@@ -9,6 +9,7 @@ import PlatformDevicesView from '../../components/Platform/PlatformDevicesView';
 import PlatformAnnouncementsView from '../../components/Platform/PlatformAnnouncementsView';
 import PlatformSettingsView from '../../components/Platform/PlatformSettingsView';
 import platformService from '../../services/platformService';
+import saasBillingService from '../../services/saasBillingService';
 import PlatformBillingAdmin from '../Admin/PlatformBillingAdmin';
 import NotFound from '../../components/UI/NotFound';
 
@@ -105,6 +106,7 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
   const [settingsWorkspace, setSettingsWorkspace] = useState(null);
   const [settingsError, setSettingsError] = useState('');
   const [featuresCatalog, setFeaturesCatalog] = useState([]);
+  const [featuresPlans, setFeaturesPlans] = useState([]);
   const [featuresSummary, setFeaturesSummary] = useState(null);
   const [featuresError, setFeaturesError] = useState('');
   const [revenueData, setRevenueData] = useState({ report: null, paymentsData: { items: [], pagination: {} }, invoices: [] });
@@ -159,6 +161,7 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
         setFeaturesError('');
         const res = await platformService.getFeatureCatalog();
         setFeaturesCatalog(res.features || []);
+        setFeaturesPlans(res.plans || []);
         setFeaturesSummary(res.summary || null);
       } else if (section === 'revenue') {
         setRevenueError('');
@@ -508,10 +511,20 @@ export default function PlatformControlCenter({ currentPath, onNavigate }) {
         {section === 'features' && (
           <PlatformFeaturesView
             features={featuresCatalog}
+            plans={featuresPlans}
             summary={featuresSummary}
             loading={loading}
             error={featuresError}
             onRefresh={loadSection}
+            onSavePlanFeatures={async (planId, enabledFeatures, changeSummary = '') => {
+              await saasBillingService.updatePlan(planId, { enabledFeatures, changeSummary });
+              showNotice('success', 'Plan feature matrix updated.');
+              await loadSection();
+            }}
+            onPreviewPlanChanges={async (planId, enabledFeatures) => {
+              const res = await saasBillingService.previewPlanChanges(planId, { enabledFeatures });
+              return res.preview;
+            }}
             onUpdateFeature={async (key, payload) => {
               await platformService.updateFeature(key, payload);
               showNotice('success', `Feature ${key} updated.`);

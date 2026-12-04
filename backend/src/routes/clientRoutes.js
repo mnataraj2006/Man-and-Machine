@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const clientController = require('../controllers/clientController');
 const { protect, authorize } = require('../middleware/authMiddleware');
+const { requireFeature } = require('../services/saasUsageEntitlementService');
 const { createRateLimiter } = require('../middleware/rateLimitMiddleware');
 
 const clientBioLimiter = createRateLimiter({
@@ -18,9 +19,11 @@ const clientCaptureLimiter = createRateLimiter({
   message: 'Too many capture attempts. Please wait a minute and try again.',
 });
 
-// All client endpoints require authentication and CLIENT role
+// All client endpoints require authentication, CLIENT/ADMIN role, and active CLIENT_LOGIN + CLIENT_PORTAL entitlements
 router.use(protect);
 router.use(authorize('CLIENT', 'ADMIN')); // Allow ADMIN to preview if needed
+router.use(requireFeature('CLIENT_LOGIN'));
+router.use(requireFeature('CLIENT_PORTAL'));
 
 // 1. Dashboard
 router.get('/dashboard', clientController.getDashboardSummary);

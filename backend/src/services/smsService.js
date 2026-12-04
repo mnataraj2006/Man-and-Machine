@@ -432,6 +432,21 @@ const sendNotification = async ({
   }
   const tenantActor = resolvedTenantId ? { tenantId: resolvedTenantId } : null;
 
+  if (resolvedTenantId) {
+    try {
+      const entitlementService = require('./saasUsageEntitlementService');
+      await entitlementService.assertFeatureEntitled(resolvedTenantId, 'SMS_NOTIFICATIONS');
+      await entitlementService.assertWithinPlanLimit(resolvedTenantId, 'sms', { increment: true });
+    } catch (limitErr) {
+      return {
+        ok: false,
+        skipped: true,
+        reason: limitErr.code || 'SMS_NOT_ENTITLED',
+        message: limitErr.message,
+      };
+    }
+  }
+
   const { settings } = await getOrCreateSettings(tenantActor);
   if (settings.smsEnabled === false) {
     return { ok: false, skipped: true, reason: 'GLOBAL_SMS_DISABLED' };

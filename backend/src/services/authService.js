@@ -53,57 +53,95 @@ const registerClient = async ({
     throw error;
   }
 
-  // 2. Validate tenantSlug (if provided) and that branch exists and is active
-  let resolvedTenant = null;
+  // 2. Require explicit active tenantSlug and branchId (never auto-select a default tenant or branch)
   const cleanSlug = typeof tenantSlug === 'string' ? tenantSlug.trim().toLowerCase() : '';
-  if (cleanSlug) {
-    resolvedTenant = await Tenant.findOne({ slug: cleanSlug, status: 'ACTIVE' }).select('_id name slug').lean();
-    if (!resolvedTenant) {
-      const error = new Error('Gym not found for the provided signup link.');
-      error.statusCode = 404;
-      throw error;
-    }
+  if (!cleanSlug) {
+    const error = new Error('Please select a gym before submitting registration.');
+    error.statusCode = 400;
+    throw error;
+  }
+  const resolvedTenant = await Tenant.findOne({ slug: cleanSlug, status: 'ACTIVE' })
+    .select('_id name slug status memberRegistrationSettings')
+    .lean();
+  if (!resolvedTenant) {
+    const error = new Error('Selected gym was not found or is currently inactive.');
+    error.statusCode = 404;
+    throw error;
   }
 
-  let verifiedBranch = null;
-  if (branchId) {
-    verifiedBranch = await Branch.findOne({ _id: branchId, isActive: true });
-    if (!verifiedBranch) {
-      const error = new Error('The selected training branch is currently unavailable. Please choose another location.');
-      error.statusCode = 400;
-      throw error;
-    }
-    if (resolvedTenant && String(verifiedBranch.tenantId) !== String(resolvedTenant._id)) {
-      const error = new Error('Selected branch does not belong to this gym.');
-      error.statusCode = 403;
-      throw error;
-    }
-  } else if (resolvedTenant) {
-    verifiedBranch = await Branch.findOne({ tenantId: resolvedTenant._id, isActive: true });
-  } else {
-    // Legacy / single-tenant fallback only when <= 1 active tenant exists
-    const activeTenantCount = await Tenant.countDocuments({ status: 'ACTIVE' });
-    if (activeTenantCount <= 1) {
-      verifiedBranch =
-        (await Branch.findOne({ city: 'Kovilpatti', isActive: true })) ||
-        (await Branch.findOne({ isActive: true }));
-    } else {
-      const error = new Error('Please select a branch from your gym onboarding link.');
-      error.statusCode = 400;
-      throw error;
-    }
+  if (!branchId) {
+    const error = new Error('Please select a branch belonging to the selected gym.');
+    error.statusCode = 400;
+    throw error;
   }
-
+  const verifiedBranch = await Branch.findOne({ _id: branchId, isActive: true });
   if (!verifiedBranch) {
     const error = new Error('The selected training branch is currently unavailable. Please choose another location.');
     error.statusCode = 400;
     throw error;
   }
+  if (String(verifiedBranch.tenantId) !== String(resolvedTenant._id)) {
+    const error = new Error('Selected branch does not belong to this gym.');
+    error.statusCode = 403;
+    throw error;
+  }
 
   const formattedPhone = normalizeIndianPhone(phone);
 
-  // 3. Create User record with role strictly locked to CLIENT
-  const resolvedTenantId = verifiedBranch.tenantId || null;
+  // 3. Enforce tenant self-registration policy, feature entitlements, and active client limit
+  const resolvedTenantId = verifiedBranch.tenantId || resolvedTenant?._id || null;
+  if (!resolvedTenantId) {
+    const error = new Error('Gym context is required for member self-registration.');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const tenantDoc = resolvedTenant?._id
+    ? await Tenant.findById(resolvedTenantId).select('status memberRegistrationSettings').lean()
+    : await Tenant.findById(resolvedTenantId).select('status memberRegistrationSettings').lean();
+  if (!tenantDoc || tenantDoc.status !== 'ACTIVE') {
+    const error = new Error('This gym is not currently accepting public registrations.');
+    error.statusCode = 403;
+    throw error;
+  }
+  if (tenantDoc.memberRegistrationSettings?.allowPublicSelfRegistration === false) {
+    const error = new Error('Public self-registration is disabled for this gym. Please contact the gym front desk.');
+    error.statusCode = 403;
+    error.code = 'SELF_REGISTRATION_DISABLED';
+    throw error;
+  }
+
+  const entitlementService = require('./saasUsageEntitlementService');
+  await entitlementService.assertFeatureEntitled(resolvedTenantId, 'CLIENT_SELF_REGISTRATION');
+  await entitlementService.assertFeatureEntitled(resolvedTenantId, 'CLIENT_LOGIN');
+  await entitlementService.assertFeatureEntitled(resolvedTenantId, 'CLIENT_PORTAL');
+
+  const duplicateProfile = await ClientProfile.findOne({
+    tenantId: resolvedTenantId,
+    $or: [
+      { email: normalizedEmail },
+      ...(formattedPhone ? [{ phone: formattedPhone }] : []),
+    ],
+  }).select('_id userId').lean();
+  if (duplicateProfile) {
+    const error = new Error(
+      duplicateProfile.userId
+        ? 'An account with this email or phone is already registered at this gym.'
+        : 'An existing member record with this email or phone was found at this gym. Use "Activate Existing Member Account" or ask your gym reception for an invitation.'
+    );
+    error.statusCode = 409;
+    error.code = duplicateProfile.userId ? 'ACCOUNT_EXISTS' : 'EXISTING_CLIENT_PROFILE';
+    throw error;
+  }
+
+  const approvalPolicy = tenantDoc.memberRegistrationSettings?.approvalPolicy || 'AUTO_APPROVE';
+  const requiresApproval = approvalPolicy === 'ADMIN_APPROVAL';
+
+  let reservedSlot = false;
+  await entitlementService.assertWithinPlanLimit(resolvedTenantId, 'activeClients', { increment: true });
+  reservedSlot = true;
+
+  // 4. Create User record with role strictly locked to CLIENT
   const user = new User({
     name: name.trim(),
     email: normalizedEmail,
@@ -112,12 +150,17 @@ const registerClient = async ({
     role: 'CLIENT', // HARD ENFORCED: Never allow role escalation from public signup
     tenantId: resolvedTenantId,
     branchId: verifiedBranch._id,
-    status: 'ACTIVE',
+    status: requiresApproval ? 'PENDING_ACTIVATION' : 'ACTIVE',
   });
 
-  await user.save();
+  try {
+    await user.save();
+  } catch (saveErr) {
+    if (reservedSlot) await entitlementService.releaseReservedSlot(resolvedTenantId, 'activeClients');
+    throw saveErr;
+  }
 
-  // 4. Create associated ClientProfile
+  // 5. Create associated ClientProfile
   let profile = null;
   try {
     profile = await ClientProfile.create({
@@ -128,21 +171,41 @@ const registerClient = async ({
       phone: user.phone,
       email: user.email,
       registrationSource: 'SELF_REGISTERED',
-      accountAccessStatus: 'ACTIVE',
+      status: requiresApproval ? 'INACTIVE' : 'ACTIVE',
+      accountAccessStatus: requiresApproval ? 'INVITATION_PENDING' : 'ACTIVE',
       fitnessGoal: fitnessGoal || 'General Fitness',
       experienceLevel: experienceLevel || 'Beginner',
       joiningDate: new Date(),
     });
   } catch (profileErr) {
-    // If profile creation fails, clean up the user to prevent orphaned records
+    // If profile creation fails, clean up the user and release slot
     await User.findByIdAndDelete(user._id);
+    if (reservedSlot) await entitlementService.releaseReservedSlot(resolvedTenantId, 'activeClients');
     throw profileErr;
+  }
+
+  if (requiresApproval) {
+    return {
+      pendingApproval: true,
+      approvalPolicy,
+      message: 'Your registration has been submitted and is awaiting approval from your gym reception.',
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        status: user.status,
+        clientId: profile.clientId,
+      },
+    };
   }
 
   const loginTenantId = user.tenantId?._id || user.tenantId || user.branchId?.tenantId || null;
   const token = generateToken(user._id, user.tokenVersion || 0, loginTenantId);
 
   return {
+    pendingApproval: false,
+    approvalPolicy,
     token,
     user: {
       ...user.toSafeObject(),
@@ -285,6 +348,20 @@ const loginUser = async ({ email, password, tenantSlug = '', mfaCode = '', recov
   }
 
   const loginTenantId = isPlatform ? null : (user.tenantId?._id || user.tenantId || user.branchId?.tenantId || null);
+
+  if (!isPlatform && user.role === 'CLIENT') {
+    const entitlementService = require('./saasUsageEntitlementService');
+    const ent = await entitlementService.getTenantEntitlements(loginTenantId);
+    if (!ent.isEntitled || !ent.features.includes('CLIENT_LOGIN')) {
+      const error = new Error(
+        'Client login is not enabled on your gym\'s current subscription plan. Please contact your gym administrator.'
+      );
+      error.statusCode = 403;
+      error.code = 'CLIENT_LOGIN_NOT_ENTITLED';
+      throw error;
+    }
+  }
+
   const token = generateToken(user._id, user.tokenVersion || 0, loginTenantId);
 
   const activeCustomRole =
@@ -673,8 +750,184 @@ const resetPasswordWithToken = async (rawToken, newPassword) => {
   };
 };
 
+const searchPublicGyms = async (searchOrOpts = '') => {
+  const entitlementService = require('./saasUsageEntitlementService');
+  const opts = typeof searchOrOpts === 'string' ? { search: searchOrOpts } : (searchOrOpts || {});
+  const q = String(opts.search || '').trim();
+  const page = Math.max(1, Number(opts.page) || 1);
+  const limit = Math.min(25, Math.max(1, Number(opts.limit) || 10));
+
+  const filter = {
+    status: 'ACTIVE',
+    'memberRegistrationSettings.isPubliclyListed': { $ne: false },
+  };
+  if (q) {
+    const safeRegex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    filter.$or = [{ name: safeRegex }, { slug: safeRegex }, { city: safeRegex }, { state: safeRegex }];
+  }
+
+  const [total, tenants] = await Promise.all([
+    Tenant.countDocuments(filter),
+    Tenant.find(filter)
+      .select('name slug city state logoUrl memberRegistrationSettings')
+      .sort({ name: 1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+  ]);
+
+  if (!tenants.length) {
+    return {
+      gyms: [],
+      pagination: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) },
+    };
+  }
+
+  const tenantIds = tenants.map((t) => t._id);
+  const [entitlementResults, activeBranches] = await Promise.all([
+    Promise.all(tenants.map((t) => entitlementService.getTenantEntitlements(t._id).catch(() => null))),
+    Branch.find({ tenantId: { $in: tenantIds }, isActive: true })
+      .select('_id tenantId name city address')
+      .sort({ name: 1 })
+      .lean(),
+  ]);
+
+  const branchesByTenant = new Map();
+  for (const b of activeBranches) {
+    const key = String(b.tenantId);
+    if (!branchesByTenant.has(key)) branchesByTenant.set(key, []);
+    branchesByTenant.get(key).push({ id: b._id, _id: b._id, name: b.name, city: b.city, address: b.address });
+  }
+
+  const gyms = [];
+  for (let i = 0; i < tenants.length; i += 1) {
+    const t = tenants[i];
+    const ent = entitlementResults[i];
+    const branches = branchesByTenant.get(String(t._id)) || [];
+    const onlineRegistrationAvailable = Boolean(
+      ent &&
+        ent.isEntitled &&
+        ent.features.includes('CLIENT_SELF_REGISTRATION') &&
+        ent.features.includes('CLIENT_LOGIN') &&
+        ent.features.includes('CLIENT_PORTAL') &&
+        t.memberRegistrationSettings?.allowPublicSelfRegistration !== false &&
+        branches.length > 0
+    );
+
+    gyms.push({
+      id: t._id,
+      _id: t._id,
+      name: t.name,
+      slug: t.slug,
+      city: t.city || branches[0]?.city || '',
+      state: t.state || '',
+      logoUrl: t.logoUrl || '',
+      onlineRegistrationAvailable,
+      approvalPolicy: t.memberRegistrationSettings?.approvalPolicy || 'AUTO_APPROVE',
+      publicRegistrationNote: t.memberRegistrationSettings?.publicRegistrationNote || '',
+      unavailableMessage: onlineRegistrationAvailable
+        ? ''
+        : 'Online registration is unavailable for this gym. Please contact your gym reception.',
+      branches: onlineRegistrationAvailable ? branches : [],
+    });
+  }
+
+  return {
+    gyms,
+    pagination: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) },
+  };
+};
+
+const requestExistingClientActivation = async ({ tenantSlug, email, phone }) => {
+  const cleanSlug = String(tenantSlug || '').trim().toLowerCase();
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const digits = String(phone || '').replace(/\D/g, '').slice(-10);
+
+  if (!cleanSlug || !cleanEmail || digits.length < 10) {
+    const err = new Error('Gym, registered email, and 10-digit mobile number are required.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const tenant = await Tenant.findOne({ slug: cleanSlug, status: 'ACTIVE' }).select('_id name slug').lean();
+  if (!tenant) {
+    const err = new Error('Selected gym was not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const entitlementService = require('./saasUsageEntitlementService');
+  await entitlementService.assertFeatureEntitled(tenant._id, 'CLIENT_LOGIN');
+  await entitlementService.assertFeatureEntitled(tenant._id, 'CLIENT_PORTAL');
+
+  const profile = await ClientProfile.findOne({
+    tenantId: tenant._id,
+    email: cleanEmail,
+    status: 'ACTIVE',
+  });
+
+  const profileDigits = String(profile?.phone || '').replace(/\D/g, '').slice(-10);
+  if (!profile || profileDigits !== digits) {
+    const err = new Error('We could not verify a matching member record with both that email and mobile number.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  if (profile.userId) {
+    const err = new Error('A website login account is already linked to this member record. Please sign in or reset your password.');
+    err.statusCode = 409;
+    throw err;
+  }
+
+  const existingUser = await User.findOne({ email: cleanEmail }).select('_id').lean();
+  if (existingUser) {
+    const err = new Error('This email address is already associated with another account.');
+    err.statusCode = 409;
+    throw err;
+  }
+
+  const rawToken = generateSecureToken(32);
+  const user = await User.create({
+    tenantId: tenant._id,
+    name: profile.name || cleanEmail.split('@')[0],
+    email: cleanEmail,
+    phone: profile.phone || normalizeIndianPhone(digits),
+    branchId: profile.branchId,
+    role: 'CLIENT',
+    status: 'PENDING_ACTIVATION',
+    activationTokenHash: hashToken(rawToken),
+    activationTokenExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+    activationSentAt: new Date(),
+  });
+
+  profile.userId = user._id;
+  profile.accountAccessStatus = 'INVITATION_PENDING';
+  await profile.save();
+
+  const { sendClientInvitation, isEmailConfigured } = require('../utils/emailService');
+  const activationUrl = `${getFrontendBaseUrl()}/activate-account/${rawToken}`;
+  if (isEmailConfigured()) {
+    await sendClientInvitation({
+      to: cleanEmail,
+      clientName: profile.name || 'Member',
+      branchName: tenant.name,
+      activationUrl,
+      expiresInHours: 24,
+    }).catch(() => {});
+  }
+
+  return {
+    message: isEmailConfigured()
+      ? 'Verification succeeded. We sent an account activation link to your registered email address.'
+      : 'Member record verified. Please check with your gym reception or email administrator to complete activation.',
+    emailSent: isEmailConfigured(),
+  };
+};
+
 module.exports = {
   registerClient,
+  searchPublicGyms,
+  requestExistingClientActivation,
   loginUser,
   getMemberDetails,
   verifyActivationToken,

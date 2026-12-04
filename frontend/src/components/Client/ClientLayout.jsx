@@ -69,6 +69,12 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
   );
 
   const hasActiveMembership = Boolean(user?.hasActiveMembership);
+  const ent = user?.entitlements || null;
+  const hasFeature = (key) => {
+    if (!key) return true;
+    if (!ent || ent.isLegacyUnassigned) return true;
+    return Array.isArray(ent.features) && ent.features.includes(key);
+  };
 
   const navItems = isEmployee
     ? [
@@ -77,19 +83,23 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
       ]
     : [
         { label: 'Dashboard', path: '/client/dashboard', icon: LayoutDashboard },
-        { label: 'Attendance', path: '/client/attendance', icon: CalendarCheck },
-        { label: 'Biometric Access', path: '/client/biometric', icon: Fingerprint },
-        {
-          label: hasActiveMembership ? 'Membership' : 'Get Membership',
-          path: '/client/membership',
-          icon: CreditCard,
-          highlight: !hasActiveMembership,
-          badge: !hasActiveMembership ? 'Subscribe' : null,
-        },
-        { label: 'Payments', path: '/client/payments', icon: Receipt },
-        { label: 'My Trainer', path: '/client/my-trainer', icon: UserCheck },
-        ...(isTrainerAssigned ? [{ label: 'My Workouts', path: '/client/workouts', icon: Dumbbell }] : []),
-        { label: 'Progress', path: '/client/progress', icon: TrendingUp },
+        ...(hasFeature('ATTENDANCE_TRACKING') ? [{ label: 'Attendance', path: '/client/attendance', icon: CalendarCheck }] : []),
+        ...(hasFeature('BIOMETRIC_INTEGRATION') ? [{ label: 'Biometric Access', path: '/client/biometric', icon: Fingerprint }] : []),
+        ...(hasFeature('MEMBERSHIP_MANAGEMENT')
+          ? [
+              {
+                label: hasActiveMembership ? 'Membership' : 'Get Membership',
+                path: '/client/membership',
+                icon: CreditCard,
+                highlight: !hasActiveMembership,
+                badge: !hasActiveMembership ? 'Subscribe' : null,
+              },
+            ]
+          : []),
+        ...(hasFeature('FINANCIAL_ANALYTICS') ? [{ label: 'Payments', path: '/client/payments', icon: Receipt }] : []),
+        ...(hasFeature('TRAINER_MANAGEMENT') ? [{ label: 'My Trainer', path: '/client/my-trainer', icon: UserCheck }] : []),
+        ...(isTrainerAssigned && hasFeature('WORKOUT_MANAGEMENT') ? [{ label: 'My Workouts', path: '/client/workouts', icon: Dumbbell }] : []),
+        ...(hasFeature('FITNESS_PROGRESS') ? [{ label: 'Progress', path: '/client/progress', icon: TrendingUp }] : []),
         {
           label: 'Notifications',
           path: '/client/notifications',

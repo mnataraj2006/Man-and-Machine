@@ -1334,7 +1334,10 @@ const createClient = async (req, res, next) => {
     if (duplicate) return res.status(409).json({ success: false, message: 'A matching client profile already exists. Verify the existing client before registering again.', existingClient: { id: duplicate._id, name: duplicate.name || duplicate.userId?.name, phone: duplicate.phone || duplicate.userId?.phone, email: duplicate.email || duplicate.userId?.email } });
     if (existingUser) return res.status(409).json({ success: false, message: 'This email is already linked to an account.' });
 
-    const { assertWithinPlanLimit, releaseReservedSlot } = require('../services/saasUsageEntitlementService');
+    const { assertWithinPlanLimit, assertFeatureEntitled, releaseReservedSlot } = require('../services/saasUsageEntitlementService');
+    if (createLoginAccess) {
+      await assertFeatureEntitled(clientTenantId, 'CLIENT_LOGIN');
+    }
     let reservedMemberSlot = false;
     await assertWithinPlanLimit(clientTenantId, 'activeMembers', { increment: true });
     reservedMemberSlot = true;
@@ -1517,6 +1520,8 @@ const createClientLoginAccess = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Invalid client ID.' });
     }
     const tenantId = requireTenantId(req);
+    const { assertFeatureEntitled } = require('../services/saasUsageEntitlementService');
+    await assertFeatureEntitled(tenantId, 'CLIENT_LOGIN');
     const tenantFilter = { tenantId };
     const profile = await ClientProfile.findOne({ _id: req.params.id, ...tenantFilter });
     if (!profile) return res.status(404).json({ success: false, message: 'Client profile not found.' });
@@ -2163,23 +2168,37 @@ const createTrainer = async (req, res, next) => {
       processedPhoto = await processTrainerPhotoBuffer(req.file.buffer);
     }
 
+    const trainerTenantId = getTenantId(req) || branch.tenantId || null;
+    const { assertWithinPlanLimit, releaseReservedSlot } = require('../services/saasUsageEntitlementService');
+    let reservedTrainerSlot = false;
+    if (trainerTenantId) {
+      await assertWithinPlanLimit(trainerTenantId, 'trainers', { increment: true });
+      reservedTrainerSlot = true;
+    }
+
     // Generate cryptographically secure 24-hour single-use activation token
     const rawToken = generateSecureToken(32);
     const tokenHash = hashToken(rawToken);
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
-    const user = await User.create({
-      tenantId: getTenantId(req) || branch.tenantId || null,
-      name: name.trim(),
-      email: normalizedEmail,
-      phone: formattedPhone,
-      branchId: branch._id,
-      role: 'TRAINER',
-      status: 'PENDING_ACTIVATION',
-      activationTokenHash: tokenHash,
-      activationTokenExpiresAt: expiresAt,
-      activationSentAt: new Date(),
-    });
+    let user;
+    try {
+      user = await User.create({
+        tenantId: trainerTenantId,
+        name: name.trim(),
+        email: normalizedEmail,
+        phone: formattedPhone,
+        branchId: branch._id,
+        role: 'TRAINER',
+        status: 'PENDING_ACTIVATION',
+        activationTokenHash: tokenHash,
+        activationTokenExpiresAt: expiresAt,
+        activationSentAt: new Date(),
+      });
+    } catch (userErr) {
+      if (reservedTrainerSlot) await releaseReservedSlot(trainerTenantId, 'trainers');
+      throw userErr;
+    }
 
     const allowedEmpStatuses = ['FULL_TIME', 'PART_TIME', 'CONTRACT', 'FREELANCE'];
     const normalizedEmpStatus = allowedEmpStatuses.includes(employmentStatus) ? employmentStatus : 'FULL_TIME';

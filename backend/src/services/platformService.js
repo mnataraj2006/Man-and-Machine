@@ -3221,12 +3221,13 @@ async function listActiveSupportAccess(actor) {
 }
 
 async function getPlatformFeaturesCatalog() {
-  const { FEATURE_CATALOG } = require('./saasUsageEntitlementService');
+  const entitlementService = require('./saasUsageEntitlementService');
   await saasSubscriptionService.ensureDefaultPlans();
 
-  const [settingsDoc, plans, activeSubs] = await Promise.all([
+  const [registryList, settingsDoc, plans, activeSubs] = await Promise.all([
+    entitlementService.getFeatureRegistryList(),
     PlatformSettings.getSettings(),
-    SaasPlan.find({}).select('code name status isPublic enabledFeatures').sort({ sortOrder: 1 }).lean(),
+    SaasPlan.find({}).select('code name displayLabel status isPublic isRecommended enabledFeatures version sortOrder').sort({ sortOrder: 1, createdAt: 1 }).lean(),
     SaasSubscription.find({ status: { $in: ['ACTIVE', 'TRIALING', 'GRACE_PERIOD'] } })
       .select('tenantId planId status')
       .populate('tenantId', 'name slug city status')
@@ -3244,7 +3245,7 @@ async function getPlatformFeaturesCatalog() {
     subsByPlan.get(pid).push(s);
   }
 
-  const features = FEATURE_CATALOG.map((base) => {
+  const features = registryList.map((base) => {
     const ov = overrides[base.key] || {};
     const plansUsing = plans.filter((p) => Array.isArray(p.enabledFeatures) && p.enabledFeatures.includes(base.key));
     const tenantMap = new Map();
@@ -3264,13 +3265,13 @@ async function getPlatformFeaturesCatalog() {
       }
     }
 
-    const isActive = !disabledSet.has(base.key);
+    const isActive = base.supportedByCode !== false && base.isActive !== false && !disabledSet.has(base.key);
     return {
       ...base,
       displayName: ov.displayName || base.displayName,
       description: ov.description !== undefined ? ov.description : base.description,
       category: ov.category || base.category,
-      updatedAt: ov.updatedAt || settingsDoc?.updatedAt || null,
+      updatedAt: base.updatedAt || ov.updatedAt || settingsDoc?.updatedAt || null,
       isActive,
       status: isActive ? 'ACTIVE' : 'INACTIVE',
       plansCount: plansUsing.length,
@@ -3287,6 +3288,10 @@ async function getPlatformFeaturesCatalog() {
 
   return {
     features,
+    plans: plans.map((p) => ({
+      ...p,
+      subscribersCount: (subsByPlan.get(String(p._id)) || []).length,
+    })),
     summary: {
       totalFeatures: features.length,
       activeFeatures,
@@ -3310,38 +3315,37 @@ async function getPlatformFeatureDetail(featureKey) {
 }
 
 async function updatePlatformFeature(featureKey, payload = {}, actor, req = null) {
-  const { FEATURE_CATALOG } = require('./saasUsageEntitlementService');
+  const entitlementService = require('./saasUsageEntitlementService');
+  const SaasFeature = require('../models/SaasFeature');
+  await entitlementService.ensureFeatureRegistrySynced();
   const key = String(featureKey || '').toUpperCase().trim();
-  const base = FEATURE_CATALOG.find((f) => f.key === key);
-  if (!base) {
+  const featureDoc = await SaasFeature.findOne({ key });
+  if (!featureDoc) {
     const err = new Error('Platform feature not found.');
     err.statusCode = 404;
     throw err;
   }
 
-  const displayName = String(payload.displayName ?? base.displayName).trim();
+  const displayName = String(payload.displayName ?? featureDoc.displayName).trim();
   if (!displayName) {
     const err = new Error('Feature display name is required.');
     err.statusCode = 400;
     throw err;
   }
 
-  const settings = await PlatformSettings.getSettings();
-  const flags = { ...(settings.featureFlags || {}) };
-  const overrides = { ...(flags.featureOverrides || {}) };
-  const prev = overrides[key] || { displayName: base.displayName, description: base.description, category: base.category };
-
-  overrides[key] = {
-    displayName,
-    description: String(payload.description ?? base.description).trim(),
-    category: String(payload.category ?? base.category).trim() || base.category,
-    updatedAt: new Date().toISOString(),
+  const prev = {
+    displayName: featureDoc.displayName,
+    description: featureDoc.description,
+    category: featureDoc.category,
   };
-  flags.featureOverrides = overrides;
-  settings.featureFlags = flags;
-  settings.updatedBy = actor?._id || null;
-  settings.markModified('featureFlags');
-  await settings.save();
+
+  featureDoc.displayName = displayName;
+  featureDoc.description = String(payload.description ?? featureDoc.description).trim();
+  featureDoc.category = String(payload.category ?? featureDoc.category).trim() || featureDoc.category;
+  featureDoc.updatedBy = actor?._id || null;
+  await featureDoc.save();
+
+  entitlementService.invalidateEntitlementCache();
 
   await recordAuditLog({
     actorUserId: actor?._id,
@@ -3350,7 +3354,11 @@ async function updatePlatformFeature(featureKey, payload = {}, actor, req = null
     targetEntity: 'PlatformFeature',
     targetId: key,
     previousState: prev,
-    newState: overrides[key],
+    newState: {
+      displayName: featureDoc.displayName,
+      description: featureDoc.description,
+      category: featureDoc.category,
+    },
     reason: String(payload.reason || 'Updated platform feature metadata').trim(),
     req,
   });
@@ -3360,31 +3368,42 @@ async function updatePlatformFeature(featureKey, payload = {}, actor, req = null
 }
 
 async function updatePlatformFeatureStatus(featureKey, { isActive, reason = '' } = {}, actor, req = null) {
-  const { FEATURE_CATALOG } = require('./saasUsageEntitlementService');
+  const entitlementService = require('./saasUsageEntitlementService');
+  const SaasFeature = require('../models/SaasFeature');
+  await entitlementService.ensureFeatureRegistrySynced();
   const key = String(featureKey || '').toUpperCase().trim();
-  const base = FEATURE_CATALOG.find((f) => f.key === key);
-  if (!base) {
+  const featureDoc = await SaasFeature.findOne({ key });
+  if (!featureDoc) {
     const err = new Error('Platform feature not found.');
     err.statusCode = 404;
     throw err;
   }
+  if (Boolean(isActive) && featureDoc.supportedByCode === false) {
+    const err = new Error(`${featureDoc.displayName} is not implemented in application code yet and cannot be activated.`);
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const prevActive = Boolean(featureDoc.isActive);
+  featureDoc.isActive = Boolean(isActive);
+  featureDoc.updatedBy = actor?._id || null;
+  await featureDoc.save();
 
   const settings = await PlatformSettings.getSettings();
   const flags = { ...(settings.featureFlags || {}) };
   const disabledList = new Set(Array.isArray(flags.disabledPlatformFeatures) ? flags.disabledPlatformFeatures : []);
-  const prevActive = !disabledList.has(key);
-
   if (Boolean(isActive)) {
     disabledList.delete(key);
   } else {
     disabledList.add(key);
   }
-
   flags.disabledPlatformFeatures = Array.from(disabledList);
   settings.featureFlags = flags;
   settings.updatedBy = actor?._id || null;
   settings.markModified('featureFlags');
   await settings.save();
+
+  entitlementService.invalidateEntitlementCache();
 
   await recordAuditLog({
     actorUserId: actor?._id,
