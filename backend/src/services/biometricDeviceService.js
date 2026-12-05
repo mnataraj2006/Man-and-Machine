@@ -2308,8 +2308,14 @@ const getDevicesOverview = async (query = {}) => {
       lastBridgeHeartbeatAt: bridgeState?.lastBridgeHeartbeatAt || null,
       backendUrl: bridgeState?.backendUrl || '',
       bridgePort: bridgeState?.bridgePort || 8081,
-      queuePending: bridgeState?.queuePending || 0,
-      queueFailed: bridgeState?.queueFailed || 0,
+      queuePending:
+        typeof bridgeState?.queuePending === 'number' && bridgeState?.lastBridgeHeartbeatAt
+          ? bridgeState.queuePending
+          : null,
+      queueFailed:
+        typeof bridgeState?.queueFailed === 'number' && bridgeState?.lastBridgeHeartbeatAt
+          ? bridgeState.queueFailed
+          : null,
       lastUnregisteredSerial: bridgeState?.lastUnregisteredSerial || '',
       lastUnregisteredAt: bridgeState?.lastUnregisteredAt || null,
       lastUnregisteredIp: bridgeState?.lastUnregisteredIp || '',

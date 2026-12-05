@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Fingerprint,
   Plus,
@@ -19,6 +20,7 @@ import {
   ChevronRight,
   Clock,
   Cpu,
+  BookOpen,
 } from 'lucide-react';
 import biometricService from '../../services/biometricService.js';
 import adminService from '../../services/adminService.js';
@@ -27,6 +29,7 @@ import AccessControllersPanel from '../../components/Admin/AccessControllersPane
 import BiometricOnboardingWizard from '../../components/Admin/BiometricOnboardingWizard.jsx';
 import BiometricDeviceSetupWizard from '../../components/Admin/BiometricDeviceSetupWizard.jsx';
 import BridgeManagerPanel from '../../components/Admin/BridgeManagerPanel.jsx';
+import GymOsConnectHub from '../../components/Admin/GymOsConnectHub.jsx';
 
 const formatLastSeen = (lastSeenAt, lastSeenSecondsAgo = null) => {
   if (!lastSeenAt) return 'Not Connected (Never seen)';
@@ -79,18 +82,65 @@ const getStatusPill = (effectiveStatus) => {
   }
 };
 
+const VALID_TABS = new Set(['devices', 'enrollments', 'access-control', 'attendance', 'diagnostics']);
+const VALID_ENROLLMENT_SUBS = new Set(['requests', 'manual', 'migration']);
+
 export default function BiometricDevices({ onNavigate = null }) {
   const { branches, selectedBranch } = useAdmin();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get('tab') || 'devices';
+  const normalizedTab =
+    rawTab === 'controllers'
+      ? 'access-control'
+      : rawTab === 'bridges'
+        ? 'diagnostics'
+        : rawTab === 'manual' || rawTab === 'migration'
+          ? 'enrollments'
+          : VALID_TABS.has(rawTab)
+            ? rawTab
+            : 'devices';
+  const rawSub = searchParams.get('sub') || (rawTab === 'manual' ? 'manual' : rawTab === 'migration' ? 'migration' : 'requests');
+  const activeTab = normalizedTab;
+  const enrollmentSubTab = VALID_ENROLLMENT_SUBS.has(rawSub) ? rawSub : 'requests';
+
+  const setActiveTab = useCallback(
+    (nextTab, nextSub = null) => {
+      const targetTab = VALID_TABS.has(nextTab) ? nextTab : 'devices';
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.set('tab', targetTab);
+      if (targetTab === 'enrollments') {
+        nextParams.set('sub', VALID_ENROLLMENT_SUBS.has(nextSub) ? nextSub : enrollmentSubTab);
+      } else {
+        nextParams.delete('sub');
+      }
+      setSearchParams(nextParams);
+    },
+    [searchParams, setSearchParams, enrollmentSubTab]
+  );
+
+  const setEnrollmentSubTab = useCallback(
+    (sub) => {
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.set('tab', 'enrollments');
+      nextParams.set('sub', VALID_ENROLLMENT_SUBS.has(sub) ? sub : 'requests');
+      setSearchParams(nextParams);
+    },
+    [searchParams, setSearchParams]
+  );
+
   const [isSetupWizardOpen, setIsSetupWizardOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState('devices'); // 'devices' | 'attendance'
   const [branchFilter, setBranchFilter] = useState(selectedBranch || 'ALL');
   const [autoRefresh, setAutoRefresh] = useState(true);
 
   const [summary, setSummary] = useState({ totalDevices: 0, online: 0, offline: 0, syncing: 0, attendanceToday: 0 });
   const [bridgeState, setBridgeState] = useState(null);
+  const [bridges, setBridges] = useState([]);
+  const [pairingCodes, setPairingCodes] = useState([]);
+  const [releaseInfo, setReleaseInfo] = useState(null);
   const [devices, setDevices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState(null);
+  const fetchSeqRef = useRef(0);
 
   // Device Detail Drawer
   const [selectedDeviceId, setSelectedDeviceId] = useState(null);
@@ -198,15 +248,26 @@ export default function BiometricDevices({ onNavigate = null }) {
   }, [selectedBranch]);
 
   const fetchDevices = useCallback(async () => {
+    const seq = ++fetchSeqRef.current;
     try {
-      const res = await biometricService.getDevices({ branchId: branchFilter });
+      const [res, bridgesRes, codesRes, relRes] = await Promise.all([
+        biometricService.getDevices({ branchId: branchFilter }),
+        biometricService.listBridges().catch(() => ({ bridges: [] })),
+        biometricService.listPairingCodes().catch(() => ({ pairingCodes: [] })),
+        biometricService.getGymOsConnectRelease().catch(() => ({ release: null })),
+      ]);
+      if (seq !== fetchSeqRef.current) return;
       setSummary(res.summary || { totalDevices: 0, online: 0, offline: 0, syncing: 0, attendanceToday: 0 });
       setBridgeState(res.bridge || null);
       setDevices(res.devices || []);
+      setBridges(bridgesRes.bridges || []);
+      setPairingCodes(codesRes.pairingCodes || []);
+      setReleaseInfo(relRes.release || null);
     } catch (err) {
+      if (seq !== fetchSeqRef.current) return;
       showToast('error', err.message || 'Failed to load biometric devices');
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) setLoading(false);
     }
   }, [branchFilter]);
 
@@ -294,21 +355,22 @@ export default function BiometricDevices({ onNavigate = null }) {
   };
 
   useEffect(() => {
-    if (['enrollments', 'manual', 'migration'].includes(activeTab)) {
+    if (activeTab === 'enrollments') {
       fetchEnrollmentsData();
     }
   }, [activeTab, fetchEnrollmentsData]);
 
   useEffect(() => {
-    if (['enrollments', 'manual', 'migration'].includes(activeTab)) {
+    if (activeTab === 'enrollments') {
       fetchClientsForSelector(clientSearch);
     }
   }, [activeTab, fetchClientsForSelector, clientSearch]);
 
-  // Near real-time polling (every 10 seconds)
+  // Visibility-aware polling (every 10 seconds when tab is visible)
   useEffect(() => {
     if (!autoRefresh) return undefined;
     const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       fetchDevices();
       if (activeTab === 'attendance') fetchAttendance();
     }, 10000);
@@ -696,12 +758,12 @@ export default function BiometricDevices({ onNavigate = null }) {
 
   const defaultMigDeviceId = devices[0]?._id || '';
   useEffect(() => {
-    if (activeTab === 'migration') {
+    if (activeTab === 'enrollments' && enrollmentSubTab === 'migration') {
       const targetId = migDeviceId || defaultMigDeviceId;
       if (!migDeviceId && targetId) setMigDeviceId(targetId);
       if (targetId) loadMigrationPreview(targetId, migFilter, migSearch);
     }
-  }, [activeTab, migDeviceId, migFilter, migSearch, defaultMigDeviceId, loadMigrationPreview]);
+  }, [activeTab, enrollmentSubTab, migDeviceId, migFilter, migSearch, defaultMigDeviceId, loadMigrationPreview]);
 
   const handleMapMigrationRow = async (bioId) => {
     const clientProfileId = migAssignMap[bioId];
@@ -758,14 +820,16 @@ export default function BiometricDevices({ onNavigate = null }) {
     }
   };
 
+  const hasActiveConnect = bridges.some((b) => b.status === 'ACTIVE');
+
   return (
-    <div className="space-y-6 min-w-0">
-      {/* Header */}
+    <div className="space-y-5 min-w-0">
+      {/* 1. Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="mm-page-title text-2xl sm:text-3xl">BIOMETRIC DEVICES &amp; ADMS</h2>
+          <h1 className="text-2xl font-semibold tracking-tight text-[#F5F5F7]">Biometric Devices</h1>
           <p className="text-xs sm:text-sm text-[#9CA0A8] mt-1">
-            Multi-branch biometric hardware monitoring, user mapping, and live attendance feed.
+            Manage biometric devices, member enrollment, attendance and physical access control across your gym branches.
           </p>
         </div>
 
@@ -773,31 +837,32 @@ export default function BiometricDevices({ onNavigate = null }) {
           <button
             type="button"
             onClick={() => setAutoRefresh((v) => !v)}
-            className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-mono font-bold uppercase border inline-flex items-center gap-2 cursor-pointer ${
-              autoRefresh
-                ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                : 'bg-[#1E1E24] text-[#9CA0A8] border-[#2A2A32]'
-            }`}
+            title={autoRefresh ? 'Pause automatic refresh' : 'Resume automatic refresh'}
+            className="min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-medium border border-[#2A2A32] bg-[#16161A] text-[#9CA0A8] hover:text-[#F5F5F7] inline-flex items-center gap-2 cursor-pointer"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${autoRefresh ? 'animate-spin' : ''}`} style={{ animationDuration: '4s' }} />
-            <span>{autoRefresh ? 'Live (10s)' : 'Paused'}</span>
+            <span
+              className={`w-2 h-2 rounded-full ${autoRefresh ? 'bg-emerald-400' : 'bg-[#6B7280]'}`}
+              aria-hidden="true"
+            />
+            <span>{autoRefresh ? 'Auto-refresh · 10s' : 'Refresh paused'}</span>
           </button>
 
           <button
             type="button"
             onClick={() => {
               setWizardDraftDevice(null);
-              setIsWizardOpen(true);
+              setIsSetupWizardOpen(true);
             }}
-            className="min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#1E1E24] hover:bg-[#2A2A2A] border border-[#383838] text-[#F5F5F7] inline-flex items-center gap-2 cursor-pointer"
+            className="min-h-[40px] px-4 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[#F5F5F7] inline-flex items-center gap-2 cursor-pointer"
           >
-            <Cpu className="w-4 h-4 text-[#F24B3D]" /> Guided Setup Wizard
+            <BookOpen className="w-4 h-4 text-[#F03B2E]" />
+            <span>Setup Guide</span>
           </button>
 
           <button
             type="button"
             onClick={openAddModal}
-            className="min-h-[44px] px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#F03B2E] hover:bg-[#FF493B] text-white inline-flex items-center gap-2 cursor-pointer"
+            className="min-h-[40px] px-4 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[#D62E1F] hover:bg-[#B82518] text-white inline-flex items-center gap-2 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Add Device</span>
@@ -808,7 +873,7 @@ export default function BiometricDevices({ onNavigate = null }) {
       {/* Feedback Banner */}
       {feedback && (
         <div
-          className={`rounded-xl p-3.5 flex items-center justify-between gap-3 text-xs border ${
+          className={`rounded-lg p-3.5 flex items-center justify-between gap-3 text-xs border ${
             feedback.type === 'success'
               ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-200'
               : 'bg-[#F03B2E]/10 border-[#F03B2E]/40 text-[#FF6A5E]'
@@ -821,170 +886,130 @@ export default function BiometricDevices({ onNavigate = null }) {
         </div>
       )}
 
-      {/* ── ADMS Bridge Diagnostic Panel ── */}
-      {bridgeState && (
-        <div
-          className={`rounded-2xl border p-4 space-y-3 ${
-            bridgeState.connected
-              ? 'bg-emerald-500/5 border-emerald-500/25'
-              : 'bg-[#F03B2E]/5 border-[#F03B2E]/25'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <span
-                className={`w-2.5 h-2.5 rounded-full ${
-                  bridgeState.connected ? 'bg-emerald-400 animate-pulse' : 'bg-[#F03B2E]'
-                }`}
-              />
-              <span className="text-xs font-mono font-bold uppercase tracking-wider text-[#F5F5F7]">
-                ADMS Bridge:{' '}
-                <span
-                  className={bridgeState.connected ? 'text-emerald-400' : 'text-[#FF493B]'}
-                >
-                  {bridgeState.status}
-                </span>
-              </span>
-            </div>
-            <span className="text-[11px] font-mono text-[#9CA0A8]">
-              {bridgeState.lastBridgeHeartbeatAt
-                ? `Last heartbeat: ${new Date(bridgeState.lastBridgeHeartbeatAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}`
-                : 'No heartbeat received yet'}
-            </span>
-          </div>
+      {/* 2. Dedicated GymOS Connect Hub */}
+      <GymOsConnectHub
+        branches={branches}
+        selectedBranch={branchFilter}
+        bridges={bridges}
+        pairingCodes={pairingCodes}
+        bridgeState={bridgeState}
+        releaseInfo={releaseInfo}
+        summary={summary}
+        devices={devices}
+        onOpenSetupWizard={() => setIsSetupWizardOpen(true)}
+        onOpenDiagnostics={() => setActiveTab('diagnostics')}
+        onRefresh={fetchDevices}
+        showToast={showToast}
+      />
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
-            <div className="bg-[#111114] rounded-xl border border-[#1E1E24] p-2.5 space-y-0.5">
-              <span className="text-[#9CA0A8] font-mono uppercase text-[11px] block">Backend URL</span>
-              <span className="text-[#F5F5F7] font-mono break-all">
-                {bridgeState.backendUrl || '—'}
-              </span>
-            </div>
-            <div className="bg-[#111114] rounded-xl border border-[#1E1E24] p-2.5 space-y-0.5">
-              <span className="text-[#9CA0A8] font-mono uppercase text-[11px] block">Queue Pending</span>
-              <span
-                className={`font-mono font-bold ${
-                  bridgeState.queuePending > 0 ? 'text-amber-400' : 'text-emerald-400'
-                }`}
-              >
-                {bridgeState.queuePending ?? 0}
-              </span>
-            </div>
-            <div className="bg-[#111114] rounded-xl border border-[#1E1E24] p-2.5 space-y-0.5">
-              <span className="text-[#9CA0A8] font-mono uppercase text-[11px] block">Queue Failed</span>
-              <span
-                className={`font-mono font-bold ${
-                  bridgeState.queueFailed > 0 ? 'text-[#FF493B]' : 'text-[#9CA0A8]'
-                }`}
-              >
-                {bridgeState.queueFailed ?? 0}
-              </span>
-            </div>
-            <div className="bg-[#111114] rounded-xl border border-[#1E1E24] p-2.5 space-y-0.5">
-              <span className="text-[#9CA0A8] font-mono uppercase text-[11px] block">Bridge Port</span>
-              <span className="text-[#F5F5F7] font-mono">{bridgeState.bridgePort || 8081}</span>
-            </div>
-          </div>
-
-          {bridgeState.lastUnregisteredSerial && (
-            <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-300 space-y-0.5">
-              <span className="font-bold font-mono uppercase block">⚠ Unregistered device attempted ADMS communication</span>
-              <span className="font-mono">
-                SN: <strong>{bridgeState.lastUnregisteredSerial}</strong>
-                {bridgeState.lastUnregisteredIp ? ` · IP: ${bridgeState.lastUnregisteredIp}` : ''}
-                {bridgeState.lastUnregisteredAt
-                  ? ` · ${new Date(bridgeState.lastUnregisteredAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}`
-                  : ''}
-              </span>
-              <span className="text-amber-400 block">
-                Register this serial number in the device list to allow heartbeats to update device status.
-              </span>
-            </div>
-          )}
-
-          {!bridgeState.connected && (
-            <div className="p-2.5 rounded-xl bg-[#F03B2E]/10 border border-[#F03B2E]/30 text-[11px] text-[#FF6A5E]">
-              <strong>Bridge Disconnected:</strong> The ADMS Bridge process is not running or cannot reach the
-              backend. Device status will not update until the bridge reconnects. This is independent of physical
-              device communication.
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Summary KPI Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+      {/* 3. Compact Device & Attendance Statistics */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
-          { label: 'TOTAL DEVICES', value: summary.totalDevices, tone: 'text-[#F5F5F7]' },
-          { label: 'ONLINE', value: summary.online, tone: 'text-emerald-400' },
-          { label: 'OFFLINE', value: summary.offline, tone: 'text-[#FF493B]' },
-          { label: 'SYNCING', value: summary.syncing, tone: 'text-amber-400' },
-          { label: 'ATTENDANCE TODAY', value: summary.attendanceToday, tone: 'text-[#F03B2E]' },
+          { label: 'Total Devices', value: summary.totalDevices ?? 0, tone: 'text-[#F5F5F7]' },
+          { label: 'Online Devices', value: summary.online ?? 0, tone: 'text-emerald-400' },
+          { label: 'Offline Devices', value: summary.offline ?? 0, tone: 'text-[#FF6A5E]' },
+          { label: "Today's Biometric Scans", value: summary.attendanceToday ?? 0, tone: 'text-[#F5F5F7]' },
         ].map((k, idx) => (
-          <div key={idx} className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-[#9CA0A8] block">
-              {k.label}
-            </span>
-            <span className={`text-2xl font-bold font-mono mt-1 block ${k.tone}`}>{k.value}</span>
+          <div key={idx} className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-3.5">
+            <span className="text-xs text-[#9CA0A8] block">{k.label}</span>
+            <span className={`text-xl font-semibold tabular-nums mt-1 block ${k.tone}`}>{k.value}</span>
           </div>
         ))}
       </div>
 
-      {/* Tabs + Branch Filter */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2 flex-wrap">
+      {/* 4. Consolidated 5-Tab Navigation */}
+      <div className="border-b border-[#24242C] overflow-x-auto">
+        <nav aria-label="Biometric sections" className="flex items-center gap-1 min-w-max">
           {[
-            { key: 'devices', label: `Branch Devices (${devices.length})` },
-            { key: 'bridges', label: 'ADMS Bridge Manager' },
-            { key: 'controllers', label: 'Access Controllers' },
-            { key: 'enrollments', label: 'Enrollment Requests' },
-            { key: 'manual', label: 'Member Enrollment' },
-            { key: 'migration', label: 'Existing Users Migration' },
-            { key: 'attendance', label: 'Biometric Attendance' },
+            { key: 'devices', label: `Devices (${devices.length})` },
+            { key: 'enrollments', label: 'Enrollments' },
+            { key: 'access-control', label: 'Access Control' },
+            { key: 'attendance', label: 'Attendance' },
+            { key: 'diagnostics', label: 'Diagnostics' },
           ].map((t) => (
             <button
               key={t.key}
               type="button"
               onClick={() => setActiveTab(t.key)}
-              className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider border cursor-pointer ${
+              aria-current={activeTab === t.key ? 'page' : undefined}
+              className={`min-h-[42px] px-4 py-2 text-xs sm:text-sm font-medium border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
                 activeTab === t.key
-                  ? 'bg-[#F03B2E] text-white border-[#F03B2E]'
-                  : 'bg-[#16161A] text-[#9CA0A8] border-[#2A2A32]'
+                  ? 'border-[#D62E1F] text-[#F5F5F7]'
+                  : 'border-transparent text-[#9CA0A8] hover:text-[#F5F5F7]'
               }`}
             >
               {t.label}
             </button>
           ))}
-        </div>
-
-        <select
-          aria-label="Filter by branch"
-          value={branchFilter}
-          onChange={(e) => {
-            setBranchFilter(e.target.value);
-            setAttPage(1);
-          }}
-          className="min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7]"
-        >
-          <option value="ALL">All Branches</option>
-          {branches.map((b) => (
-            <option key={b._id} value={b._id}>
-              {b.city} Branch
-            </option>
-          ))}
-        </select>
+        </nav>
       </div>
 
-      {/* ── DEVICES GRID ── */}
-      {activeTab === 'bridges' && (
-        <BridgeManagerPanel
-          branches={branches}
-          devices={devices}
-          showToast={showToast}
-        />
+      {/* ── DIAGNOSTICS TAB (ADMS Bridge & Technical Controls) ── */}
+      {activeTab === 'diagnostics' && (
+        <div className="space-y-4">
+          {bridgeState && (
+            <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`w-2.5 h-2.5 rounded-full ${
+                      bridgeState.connected ? 'bg-emerald-400' : 'bg-[#F03B2E]'
+                    }`}
+                  />
+                  <span className="text-xs font-mono font-semibold text-[#F5F5F7]">
+                    ADMS Bridge Status:{' '}
+                    <span className={bridgeState.connected ? 'text-emerald-400' : 'text-[#FF6A5E]'}>
+                      {bridgeState.status}
+                    </span>
+                  </span>
+                </div>
+                <span className="text-xs font-mono text-[#9CA0A8]">
+                  {bridgeState.lastBridgeHeartbeatAt
+                    ? `Last heartbeat: ${new Date(bridgeState.lastBridgeHeartbeatAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}`
+                    : 'No heartbeat received yet'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                <div className="bg-[#111114] rounded-lg border border-[#24242C] p-2.5">
+                  <span className="text-[#9CA0A8] text-[11px] block">Backend URL</span>
+                  <span className="text-[#F5F5F7] font-mono break-all">{bridgeState.backendUrl || 'Not available'}</span>
+                </div>
+                <div className="bg-[#111114] rounded-lg border border-[#24242C] p-2.5">
+                  <span className="text-[#9CA0A8] text-[11px] block">Queue Pending</span>
+                  <span className="text-[#F5F5F7] font-mono font-semibold">
+                    {typeof bridgeState.queuePending === 'number' ? bridgeState.queuePending : 'Not available'}
+                  </span>
+                </div>
+                <div className="bg-[#111114] rounded-lg border border-[#24242C] p-2.5">
+                  <span className="text-[#9CA0A8] text-[11px] block">Queue Failed</span>
+                  <span className="text-[#F5F5F7] font-mono font-semibold">
+                    {typeof bridgeState.queueFailed === 'number' ? bridgeState.queueFailed : 'Not available'}
+                  </span>
+                </div>
+                <div className="bg-[#111114] rounded-lg border border-[#24242C] p-2.5">
+                  <span className="text-[#9CA0A8] text-[11px] block">Bridge Port</span>
+                  <span className="text-[#F5F5F7] font-mono">{bridgeState.bridgePort || 8081}</span>
+                </div>
+              </div>
+
+              {bridgeState.lastUnregisteredSerial && (
+                <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300 space-y-0.5">
+                  <span className="font-semibold block">Unregistered device attempted ADMS communication</span>
+                  <span className="font-mono">
+                    SN: <strong>{bridgeState.lastUnregisteredSerial}</strong>
+                    {bridgeState.lastUnregisteredIp ? ` · IP: ${bridgeState.lastUnregisteredIp}` : ''}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
+          <BridgeManagerPanel branches={branches} devices={devices} showToast={showToast} />
+        </div>
       )}
 
-      {activeTab === 'controllers' && (
+      {activeTab === 'access-control' && (
         <AccessControllersPanel branches={branches} branchFilter={branchFilter} />
       )}
 
@@ -994,19 +1019,50 @@ export default function BiometricDevices({ onNavigate = null }) {
             Loading biometric hardware status...
           </div>
         ) : devices.length === 0 ? (
-          <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl py-12 px-4 text-center space-y-3">
+          <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl py-12 px-4 text-center space-y-3">
             <Fingerprint className="w-8 h-8 text-[#F03B2E] mx-auto" />
-            <p className="text-sm font-bold text-[#F5F5F7]">No Biometric Devices Registered</p>
-            <p className="text-xs text-[#9CA0A8]">
-              Add your branch eSSL X2008 device to monitor ADMS heartbeats and live attendance.
-            </p>
-            <button
-              type="button"
-              onClick={openAddModal}
-              className="min-h-[44px] px-5 py-2 rounded-xl bg-[#F03B2E] text-white text-xs font-bold uppercase cursor-pointer"
-            >
-              Add First Device
-            </button>
+            {!hasActiveConnect ? (
+              <>
+                <h3 className="text-base font-semibold text-[#F5F5F7]">
+                  Connect your gym&apos;s biometric devices
+                </h3>
+                <p className="text-xs sm:text-sm text-[#9CA0A8] max-w-md mx-auto">
+                  Install GymOS Connect on your gym&apos;s computer to enable automated attendance and biometric device management.
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setIsSetupWizardOpen(true)}
+                    className="min-h-[40px] px-4 py-2 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-xs sm:text-sm font-medium cursor-pointer"
+                  >
+                    Set Up GymOS Connect
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      biometricService.downloadArtifact('/biometric/gymos-connect/download', 'GymOS-Connect-Setup.exe')
+                    }
+                    className="min-h-[40px] px-4 py-2 rounded-lg border border-[#2A2A32] bg-[#1E1E24] hover:bg-[#2A2A32] text-[#F5F5F7] text-xs sm:text-sm font-medium cursor-pointer"
+                  >
+                    Download GymOS Connect
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <h3 className="text-base font-semibold text-[#F5F5F7]">Add your first biometric device</h3>
+                <p className="text-xs sm:text-sm text-[#9CA0A8] max-w-md mx-auto">
+                  Your gym computer is connected. Register a biometric device to start managing attendance and access.
+                </p>
+                <button
+                  type="button"
+                  onClick={openAddModal}
+                  className="min-h-[40px] px-4 py-2 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-xs sm:text-sm font-medium cursor-pointer"
+                >
+                  Add Device
+                </button>
+              </>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1310,10 +1366,33 @@ export default function BiometricDevices({ onNavigate = null }) {
         </div>
       )}
 
-      {/* ── ENROLLMENT REQUESTS & OVERVIEW TAB ── */}
+      {/* ── CONSOLIDATED ENROLLMENTS TAB (Requests / Member Enrollment / Existing Users Migration) ── */}
       {activeTab === 'enrollments' && (
         <div className="space-y-4">
-          {enrOverview && (
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              { key: 'requests', label: 'Enrollment Requests' },
+              { key: 'manual', label: 'Member Enrollment' },
+              { key: 'migration', label: 'Existing Users Migration' },
+            ].map((sub) => (
+              <button
+                key={sub.key}
+                type="button"
+                onClick={() => setEnrollmentSubTab(sub.key)}
+                className={`px-3.5 py-2 rounded-lg text-xs font-medium border cursor-pointer ${
+                  enrollmentSubTab === sub.key
+                    ? 'bg-[#D62E1F] text-white border-[#D62E1F]'
+                    : 'bg-[#16161A] text-[#9CA0A8] border-[#2A2A32] hover:text-[#F5F5F7]'
+                }`}
+              >
+                {sub.label}
+              </button>
+            ))}
+          </div>
+
+          {enrollmentSubTab === 'requests' && (
+            <div className="space-y-4">
+              {enrOverview && (
             <div className="grid grid-cols-2 sm:grid-cols-6 gap-3">
               {[
                 { label: 'Total Members', value: enrOverview.totalMembers },
@@ -1427,7 +1506,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                                     captureType: 'FACE',
                                     verifiedByDevice: false,
                                   });
-                                  setActiveTab('manual');
+                                  setEnrollmentSubTab('manual');
                                 }}
                                 className="px-2.5 py-1 rounded bg-[#F03B2E] hover:bg-[#FF493B] text-white text-[11px] font-bold uppercase cursor-pointer"
                               >
@@ -1510,11 +1589,11 @@ export default function BiometricDevices({ onNavigate = null }) {
               </div>
             )}
           </div>
-        </div>
-      )}
+            </div>
+          )}
 
-      {/* ── MANUAL & REMOTE ENROLLMENT TAB (METHODS A & B) ── */}
-      {activeTab === 'manual' && (
+          {/* ── MANUAL & REMOTE ENROLLMENT SUB-TAB (METHODS A & B) ── */}
+          {enrollmentSubTab === 'manual' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <form onSubmit={handleManualEnroll} className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 space-y-4 text-xs">
             <div>
@@ -1633,10 +1712,10 @@ export default function BiometricDevices({ onNavigate = null }) {
             </p>
           </div>
         </div>
-      )}
+          )}
 
-      {/* ── EXISTING BIOMETRIC USERS MIGRATION TAB ── */}
-      {activeTab === 'migration' && (
+          {/* ── EXISTING BIOMETRIC USERS MIGRATION SUB-TAB ── */}
+          {enrollmentSubTab === 'migration' && (
         <div className="space-y-4">
           <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 space-y-4 text-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1874,6 +1953,8 @@ export default function BiometricDevices({ onNavigate = null }) {
             </div>
           )}
         </div>
+          )}
+        </div>
       )}
 
       {/* ── ENROLLMENT DETAILS MODAL ── */}
@@ -2071,7 +2152,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                             verifiedByDevice: false,
                           });
                           setSelectedEnrollmentDetail(null);
-                          setActiveTab('manual');
+                          setActiveTab('enrollments', 'manual');
                         }}
                         className="min-h-[40px] px-4 py-2 rounded-xl bg-[#F03B2E] text-white font-bold uppercase cursor-pointer"
                       >
@@ -2698,6 +2779,7 @@ export default function BiometricDevices({ onNavigate = null }) {
         onSuccess={() => fetchDevices()}
         onOpenDoorAccess={(dev) => dev?._id && openDeviceDetail(dev._id)}
         onNavigate={onNavigate}
+        onNavigateTab={setActiveTab}
       />
     </div>
   );

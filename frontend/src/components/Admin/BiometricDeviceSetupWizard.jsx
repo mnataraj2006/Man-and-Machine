@@ -45,10 +45,20 @@ export default function BiometricDeviceSetupWizard({
   onSuccess = null,
   onOpenDoorAccess = null,
   onNavigate = null,
+  onNavigateTab = null,
   initialBranchId = '',
 }) {
+  const WIZARD_DRAFT_KEY = 'gymos_biometric_wizard_draft';
+  const loadSavedWizardDraft = () => {
+    try {
+      const raw = window.sessionStorage.getItem(WIZARD_DRAFT_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  };
   const modalRef = useRef(null);
-  const [step, setStep] = useState(1); // 1 | 2 | 3
+  const [step, setStep] = useState(() => loadSavedWizardDraft()?.step || 1); // 1 | 2 | 3
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -114,14 +124,25 @@ export default function BiometricDeviceSetupWizard({
 
   useEffect(() => {
     if (!isOpen) return;
-    setStep(1);
+    try {
+      window.sessionStorage.setItem(
+        WIZARD_DRAFT_KEY,
+        JSON.stringify({ step, branchId, deviceName, devicePurpose, manualSerial })
+      );
+    } catch {}
+  }, [isOpen, step, branchId, deviceName, devicePurpose, manualSerial]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const saved = loadSavedWizardDraft();
+    setStep(saved?.step && saved.step <= 2 ? saved.step : 1);
     setError('');
     setPairingCodeInfo(null);
-    setDeviceName('');
-    setDevicePurpose('CHECK_IN');
+    setDeviceName(saved?.deviceName || '');
+    setDevicePurpose(saved?.devicePurpose || 'CHECK_IN');
     setConnectionMode('ASSISTED');
     setSelectedPendingId('');
-    setManualSerial('');
+    setManualSerial(saved?.manualSerial || '');
     setShowAdvanced(false);
     setManufacturer('');
     setModel('');
@@ -926,6 +947,40 @@ export default function BiometricDeviceSetupWizard({
               </div>
 
               <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+                {onNavigateTab && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onNavigateTab('enrollments', 'requests');
+                      }}
+                      className="h-9 px-3 rounded-md border border-[#D1D5DB] bg-white hover:bg-[#F3F4F6] text-xs font-medium text-[#141418] cursor-pointer"
+                    >
+                      Enroll Members
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onNavigateTab('enrollments', 'migration');
+                      }}
+                      className="h-9 px-3 rounded-md border border-[#D1D5DB] bg-white hover:bg-[#F3F4F6] text-xs font-medium text-[#141418] cursor-pointer"
+                    >
+                      Migrate Existing Biometric Users
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onNavigateTab('attendance');
+                      }}
+                      className="h-9 px-3 rounded-md border border-[#D1D5DB] bg-white hover:bg-[#F3F4F6] text-xs font-medium text-[#141418] cursor-pointer"
+                    >
+                      View Attendance
+                    </button>
+                  </>
+                )}
                 {onOpenDoorAccess && registeredDevice && (
                   <button
                     type="button"
@@ -935,12 +990,13 @@ export default function BiometricDeviceSetupWizard({
                     }}
                     className="h-9 px-3 rounded-md border border-[#D1D5DB] bg-white hover:bg-[#F3F4F6] text-xs font-medium text-[#141418] cursor-pointer"
                   >
-                    Configure membership-based door access
+                    Configure Access Control
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => {
+                    try { window.sessionStorage.removeItem(WIZARD_DRAFT_KEY); } catch {}
                     setStep(1);
                     setRegisteredDevice(null);
                     setVerification(null);
@@ -952,7 +1008,10 @@ export default function BiometricDeviceSetupWizard({
                 </button>
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={() => {
+                    try { window.sessionStorage.removeItem(WIZARD_DRAFT_KEY); } catch {}
+                    onClose();
+                  }}
                   className="h-9 px-4 rounded-md bg-[#D62E1F] hover:bg-[#B82518] text-white text-xs font-medium cursor-pointer"
                 >
                   Done
