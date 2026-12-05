@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const tenantPlugin = require('./plugins/tenantPlugin');
 
 const biometricDeviceSchema = new mongoose.Schema(
   {
@@ -280,6 +281,8 @@ biometricDeviceSchema.index({ serialNumber: 1 }, { unique: true });
 biometricDeviceSchema.index({ tenantId: 1, serialNumber: 1 }, { unique: true });
 biometricDeviceSchema.index({ branchId: 1, deviceId: 1 }, { unique: true });
 biometricDeviceSchema.index({ branchId: 1, devicePurpose: 1 });
+
+biometricDeviceSchema.plugin(tenantPlugin);
 
 const BiometricDevice = mongoose.model('BiometricDevice', biometricDeviceSchema);
 

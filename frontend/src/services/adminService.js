@@ -3,6 +3,15 @@ import { cachedFetch, clearRequestCache, invalidateRequestCachePrefix } from '..
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
+function buildQueryString(params = {}) {
+  const clean = {};
+  for (const [key, value] of Object.entries(params || {})) {
+    if (value === undefined || value === null || value === '') continue;
+    clean[key] = String(value);
+  }
+  return new URLSearchParams(clean).toString();
+}
+
 if (typeof window !== 'undefined') {
   window.addEventListener('mm:attendance-updated', () => {
     invalidateRequestCachePrefix('admin:/attendance');
@@ -136,7 +145,7 @@ class AdminService {
 
   // 3. Client Management
   async getClients(params = {}) {
-    const query = new URLSearchParams(params).toString();
+    const query = buildQueryString(params);
     return this.request(`/clients?${query}`);
   }
 
@@ -196,7 +205,7 @@ class AdminService {
 
   // 4. Trainer Management
   async getTrainers(params = {}) {
-    const query = new URLSearchParams(params).toString();
+    const query = buildQueryString(params);
     return this.request(`/trainers?${query}`);
   }
 
@@ -285,7 +294,7 @@ class AdminService {
   }
 
   async getTrainerBookings(params = {}) {
-    const query = new URLSearchParams(params).toString();
+    const query = buildQueryString(params);
     return this.request(`/trainer-bookings${query ? `?${query}` : ''}`);
   }
 
@@ -298,7 +307,7 @@ class AdminService {
 
   // 5. Membership Plans Management
   async getMembershipPlans(params = {}) {
-    const query = new URLSearchParams(params).toString();
+    const query = buildQueryString(params);
     return this.request(`/membership-plans${query ? `?${query}` : ''}`);
   }
 
@@ -340,7 +349,7 @@ class AdminService {
   }
 
   async getClientMemberships(params = {}) {
-    const query = new URLSearchParams(params).toString();
+    const query = buildQueryString(params);
     return this.request(`/memberships?${query}`);
   }
 
@@ -383,7 +392,7 @@ class AdminService {
 
   // 6. Attendance Management
   async getAttendance(params = {}) {
-    const query = new URLSearchParams(params).toString();
+    const query = buildQueryString(params);
     return this.request(`/attendance?${query}`);
   }
 
@@ -403,7 +412,7 @@ class AdminService {
 
   // 7. Workout Management
   async getExercises(params = {}) {
-    const query = new URLSearchParams(params).toString();
+    const query = buildQueryString(params);
     return this.request(`/exercises?${query}`);
   }
 
@@ -438,7 +447,7 @@ class AdminService {
   }
 
   async getPayments(params = {}) {
-    const query = new URLSearchParams(params).toString();
+    const query = buildQueryString(params);
     return this.request(`/payments?${query}`);
   }
 
@@ -471,7 +480,7 @@ class AdminService {
 
   // 9. Reports & Analytics
   async getReportsData(params = {}) {
-    const query = new URLSearchParams(params).toString();
+    const query = buildQueryString(params);
     return this.request(`/reports?${query}`);
   }
 
@@ -489,7 +498,7 @@ class AdminService {
 
   // 11. Enquiries & Lead Management
   async getEnquiries(params = {}) {
-    const query = new URLSearchParams(params).toString();
+    const query = buildQueryString(params);
     return this.request(`/enquiries?${query}`);
   }
 

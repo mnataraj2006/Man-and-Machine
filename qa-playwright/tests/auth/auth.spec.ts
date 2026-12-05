@@ -4,9 +4,9 @@ test.describe('Authentication & Public Pages', () => {
   test('Public landing page loads with key sections, pricing, CTAs and zero JS/API errors', async ({ page }) => {
     const telemetry = attachTelemetry(page);
     await assertRouteHealthy(page, '/', telemetry);
-    await expect(page.locator('header')).toBeVisible();
-    await expect(page.locator('footer')).toBeVisible();
-    await expect(page.getByRole('button', { name: /start your gym/i }).first()).toBeVisible();
+    await expect(page.getByRole('banner')).toBeVisible();
+    await expect(page.getByRole('contentinfo')).toBeVisible();
+    await expect(page.getByRole('button', { name: /get started|register your gym|start your gym/i }).first()).toBeVisible();
     await expect(page.getByRole('button', { name: /sign in/i }).first()).toBeVisible();
     await expect(page.locator('#pricing')).toBeVisible();
     expect(telemetry.consoleErrors).toEqual([]);

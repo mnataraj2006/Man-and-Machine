@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const tenantPlugin = require('./plugins/tenantPlugin');
 const { getActiveTenantContext } = require('../utils/tenantContext');
 
 const clientSequenceSchema = new mongoose.Schema(
@@ -100,6 +101,8 @@ clientSequenceSchema.statics.getNextEmployeeId = async function (sessionOrOpts =
   );
   return `EMP${String(doc.sequence).padStart(3, '0')}`;
 };
+
+clientSequenceSchema.plugin(tenantPlugin);
 
 const ClientSequence = mongoose.model('ClientSequence', clientSequenceSchema);
 

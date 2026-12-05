@@ -1,0 +1,20 @@
+{
+  "generatedAt": "2026-12-05T16:13:31.661Z",
+  "apiWithoutWorkers": {
+    "healthy": false,
+    "degradedReasons": [
+      "NO_ACTIVE_DISTRIBUTED_WORKERS"
+    ]
+  },
+  "schedulerRegistration": {
+    "ok": true,
+    "registeredCount": 5,
+    "missingQueues": [],
+    "failedSchedulers": []
+  },
+  "apiWithActiveWorkers": {
+    "healthy": true,
+    "totalDistributedWorkers": 14,
+    "degradedReasons": []
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "suite": "qa-playwright/tests/routing-sync.spec.ts",
+  "beforeCount": {
+    "passed": 1,
+    "failed": 1
+  },
+  "afterCount": {
+    "passed": 2,
+    "failed": 0
+  },
+  "fixedRootCause": "AUTO_SEED_DEFAULT_SAAS_PLANS=true seeded QA tenant subscription, eliminating 403 NO_SUBSCRIPTION on /trainers."
+}

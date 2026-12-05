@@ -1,0 +1,73 @@
+{
+  "generatedAt": "2026-12-05T16:14:01.709Z",
+  "durationSec": 30,
+  "intervalSec": 5,
+  "note": "30-second periodic memory/event-loop time-series under active BullMQ workers; 30-minute staging soak remains pending on staging.",
+  "samples": [
+    {
+      "tSec": 0,
+      "rssMb": 107.34,
+      "heapUsedMb": 34.31,
+      "heapTotalMb": 68.36,
+      "externalMb": 20.06,
+      "arrayBuffersMb": 17.55,
+      "eventLoopP95Ms": 0
+    },
+    {
+      "tSec": 5,
+      "rssMb": 107.34,
+      "heapUsedMb": 34.38,
+      "heapTotalMb": 68.36,
+      "externalMb": 20.07,
+      "arrayBuffersMb": 17.55,
+      "eventLoopP95Ms": 32.26
+    },
+    {
+      "tSec": 10,
+      "rssMb": 107.43,
+      "heapUsedMb": 34.84,
+      "heapTotalMb": 68.36,
+      "externalMb": 20.1,
+      "arrayBuffersMb": 17.58,
+      "eventLoopP95Ms": 32.24
+    },
+    {
+      "tSec": 15,
+      "rssMb": 107.5,
+      "heapUsedMb": 35.22,
+      "heapTotalMb": 68.61,
+      "externalMb": 20.11,
+      "arrayBuffersMb": 17.6,
+      "eventLoopP95Ms": 32.24
+    },
+    {
+      "tSec": 20,
+      "rssMb": 107.56,
+      "heapUsedMb": 35.45,
+      "heapTotalMb": 68.61,
+      "externalMb": 20.11,
+      "arrayBuffersMb": 17.6,
+      "eventLoopP95Ms": 32.28
+    },
+    {
+      "tSec": 25,
+      "rssMb": 107.57,
+      "heapUsedMb": 35.65,
+      "heapTotalMb": 68.61,
+      "externalMb": 20.12,
+      "arrayBuffersMb": 17.61,
+      "eventLoopP95Ms": 32.28
+    },
+    {
+      "tSec": 30,
+      "rssMb": 107.24,
+      "heapUsedMb": 36.22,
+      "heapTotalMb": 68.61,
+      "externalMb": 20.14,
+      "arrayBuffersMb": 17.62,
+      "eventLoopP95Ms": 32.28
+    }
+  ],
+  "heapGrowthMb": 1.91,
+  "rssGrowthMb": -0.1
+}

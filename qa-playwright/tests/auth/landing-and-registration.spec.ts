@@ -11,41 +11,46 @@ test.describe('Public Landing, Gym Registration, Payment & Entitlements', () => 
 
     // 1. Open Landing Page
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('button', { name: /start your gym/i }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /get started|register your gym|start your gym/i }).first()).toBeVisible();
     await expect(page.getByRole('button', { name: /sign in/i }).first()).toBeVisible();
     await expect(page.locator('#pricing')).toContainText(/basic/i);
 
     // 2. Choose Basic plan
-    const basicCard = page.getByTestId('plan-card-BASIC');
-    await basicCard.getByRole('button', { name: /choose plan/i }).click();
+    const basicCard = page.locator('#pricing article', { hasText: /Basic/i }).first();
+    await basicCard.getByRole('button', { name: /get started|choose plan/i }).click();
     await page.waitForURL(/\/register/);
+    await page.getByRole('button', { name: /continue to gym details/i }).click();
 
-    // Step 2: Gym & Location (pre-selected plan from landing page advances directly to Step 2)
-    await expect(page.getByPlaceholder('e.g. Iron Peak Fitness', { exact: true })).toBeVisible();
-    await page.getByPlaceholder('e.g. Iron Peak Fitness', { exact: true }).fill(`Iron Peak ${uniq}`);
-    await page.getByPlaceholder('contact@yourgym.com').fill(`gym.${uniq}@ironpeak.test`);
-    await page.getByPlaceholder('+91 98765 43210').first().fill('9876543210');
-    await page.getByPlaceholder('Tamil Nadu').fill('Tamil Nadu');
-    await page.getByPlaceholder('Chennai').fill('Chennai');
-    await page.getByPlaceholder('123 Anna Salai, Teynampet').fill('45 Mount Road');
-    await page.getByRole('button', { name: /owner & branch/i }).click();
+    // Step 2: Gym & Location
+    await expect(page.getByLabel('Gym / business name *')).toBeVisible();
+    await page.getByLabel('Gym / business name *').fill(`Iron Peak ${uniq}`);
+    await page.getByLabel('Business email *').fill(`gym.${uniq}@ironpeak.test`);
+    await page.getByLabel('Business phone *').fill('9876543210');
+    await page.getByLabel('State / region *').selectOption('Tamil Nadu');
+    await page.getByLabel('City / town *').fill('Chennai');
+    await page.getByLabel('Street address *').fill('45 Mount Road');
+    await page.getByRole('button', { name: /continue to owner account/i }).click();
 
     // 4. Step 3: Owner & Branch
-    await page.getByPlaceholder('Karthik Raja').fill('Karthik Raja');
+    await page.getByPlaceholder('e.g. Rajesh Kumar').fill('Karthik Raja');
     await page.getByPlaceholder('owner@yourgym.com').fill(ownerEmail);
-    await page.getByPlaceholder('Min 8 chars, letter + number').fill('Password123');
+    await page.getByLabel('Owner mobile number *').fill('9876543211');
+    await page.getByPlaceholder('At least 8 characters').fill('Password123');
     await page.getByPlaceholder('Re-enter password').fill('Password123');
-    await page.getByRole('button', { name: /review & pay/i }).click();
+    await page.getByRole('button', { name: /review subscription/i }).click();
 
     // 5. Step 4: Review & Sandbox Payment
     await expect(page.locator('body')).toContainText(/Basic/i);
-    await page.getByRole('button', { name: /proceed to payment/i }).click();
-    await page.getByRole('button', { name: /complete payment & activate gym/i }).click();
+    await page.locator('input[type="checkbox"]').first().check();
+    await page.getByRole('button', { name: /pay .* securely|activate gym workspace/i }).click();
+    const sandboxCompleteBtn = page.getByRole('button', { name: /complete payment & activate gym/i });
+    await sandboxCompleteBtn.waitFor({ state: 'visible', timeout: 15000 });
+    await sandboxCompleteBtn.click();
 
-    // 6. Step 5: Registration Success -> Continue to Your Gym
-    await expect(page.locator('body')).toContainText(/registered successfully/i);
-    await page.getByRole('button', { name: /continue to your gym/i }).click();
-    await page.waitForURL(/\/admin\/onboarding/);
+    // 6. Step 5: Registration Success -> Complete gym setup
+    await expect(page.locator('body')).toContainText(/your gym workspace is ready|registered successfully/i);
+    await page.getByRole('button', { name: 'Complete gym setup' }).click();
+    await page.waitForURL(/\/admin\/(onboarding|dashboard)/);
 
     // 7. Basic includes biometric access controls; verify the entitled route remains available.
     await expect(page.locator('aside').getByRole('button', { name: /biometric devices/i })).toHaveCount(1);

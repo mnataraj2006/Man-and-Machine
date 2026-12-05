@@ -1,0 +1,666 @@
+{
+  "generatedAt": "2026-12-05T16:01:25.051Z",
+  "sourceFile": "frontend/src/App.jsx",
+  "totalLazyPageComponents": 65,
+  "totalDeclaredRoutes": 99,
+  "lazyComponents": [
+    {
+      "symbol": "LandingPage",
+      "file": "frontend/src/pages/LandingPage.jsx"
+    },
+    {
+      "symbol": "LegalPage",
+      "file": "frontend/src/pages/LegalPage.jsx"
+    },
+    {
+      "symbol": "FeatureUpgradeGate",
+      "file": "frontend/src/components/Admin/FeatureUpgradeGate.jsx"
+    },
+    {
+      "symbol": "NotFound",
+      "file": "frontend/src/components/UI/NotFound.jsx"
+    },
+    {
+      "symbol": "Login",
+      "file": "frontend/src/pages/Login.jsx"
+    },
+    {
+      "symbol": "Signup",
+      "file": "frontend/src/pages/Signup.jsx"
+    },
+    {
+      "symbol": "RegisterMember",
+      "file": "frontend/src/pages/RegisterMember.jsx"
+    },
+    {
+      "symbol": "RegisterGym",
+      "file": "frontend/src/pages/RegisterGym.jsx"
+    },
+    {
+      "symbol": "AdminOnboarding",
+      "file": "frontend/src/pages/Admin/Onboarding.jsx"
+    },
+    {
+      "symbol": "AdminTenantConfiguration",
+      "file": "frontend/src/pages/Admin/TenantConfiguration.jsx"
+    },
+    {
+      "symbol": "ActivateAccount",
+      "file": "frontend/src/pages/ActivateAccount.jsx"
+    },
+    {
+      "symbol": "ForgotPassword",
+      "file": "frontend/src/pages/ForgotPassword.jsx"
+    },
+    {
+      "symbol": "ResetPassword",
+      "file": "frontend/src/pages/ResetPassword.jsx"
+    },
+    {
+      "symbol": "DashboardHome",
+      "file": "frontend/src/pages/Client/DashboardHome.jsx"
+    },
+    {
+      "symbol": "Workouts",
+      "file": "frontend/src/pages/Client/Workouts.jsx"
+    },
+    {
+      "symbol": "WorkoutDetail",
+      "file": "frontend/src/pages/Client/WorkoutDetail.jsx"
+    },
+    {
+      "symbol": "Attendance",
+      "file": "frontend/src/pages/Client/Attendance.jsx"
+    },
+    {
+      "symbol": "Progress",
+      "file": "frontend/src/pages/Client/Progress.jsx"
+    },
+    {
+      "symbol": "Membership",
+      "file": "frontend/src/pages/Client/Membership.jsx"
+    },
+    {
+      "symbol": "Payments",
+      "file": "frontend/src/pages/Client/Payments.jsx"
+    },
+    {
+      "symbol": "Trainer",
+      "file": "frontend/src/pages/Client/Trainer.jsx"
+    },
+    {
+      "symbol": "Notifications",
+      "file": "frontend/src/pages/Client/Notifications.jsx"
+    },
+    {
+      "symbol": "Profile",
+      "file": "frontend/src/pages/Client/Profile.jsx"
+    },
+    {
+      "symbol": "Settings",
+      "file": "frontend/src/pages/Client/Settings.jsx"
+    },
+    {
+      "symbol": "ClientBiometricAccess",
+      "file": "frontend/src/pages/Client/BiometricAccess.jsx"
+    },
+    {
+      "symbol": "AdminDashboardHome",
+      "file": "frontend/src/pages/Admin/DashboardHome.jsx"
+    },
+    {
+      "symbol": "AdminBranches",
+      "file": "frontend/src/pages/Admin/Branches.jsx"
+    },
+    {
+      "symbol": "AdminClients",
+      "file": "frontend/src/pages/Admin/Clients.jsx"
+    },
+    {
+      "symbol": "AdminTrainers",
+      "file": "frontend/src/pages/Admin/Trainers.jsx"
+    },
+    {
+      "symbol": "AdminMembershipPlans",
+      "file": "frontend/src/pages/Admin/MembershipPlans.jsx"
+    },
+    {
+      "symbol": "AdminMemberships",
+      "file": "frontend/src/pages/Admin/Memberships.jsx"
+    },
+    {
+      "symbol": "AdminAttendance",
+      "file": "frontend/src/pages/Admin/Attendance.jsx"
+    },
+    {
+      "symbol": "AdminPayments",
+      "file": "frontend/src/pages/Admin/Payments.jsx"
+    },
+    {
+      "symbol": "AdminNotifications",
+      "file": "frontend/src/pages/Admin/Notifications.jsx"
+    },
+    {
+      "symbol": "AdminSettings",
+      "file": "frontend/src/pages/Admin/Settings.jsx"
+    },
+    {
+      "symbol": "AdminSubscriptionBilling",
+      "file": "frontend/src/pages/Admin/SubscriptionBilling.jsx"
+    },
+    {
+      "symbol": "AdminSupportTickets",
+      "file": "frontend/src/pages/Admin/SupportTickets.jsx"
+    },
+    {
+      "symbol": "PlatformControlCenter",
+      "file": "frontend/src/pages/Platform/PlatformControlCenter.jsx"
+    },
+    {
+      "symbol": "AdminValueConfiguration",
+      "file": "frontend/src/pages/Admin/ValueConfiguration.jsx"
+    },
+    {
+      "symbol": "WhatsAppSettings",
+      "file": "frontend/src/pages/Admin/WhatsApp.jsx"
+    },
+    {
+      "symbol": "AdminSmsSettings",
+      "file": "frontend/src/pages/Admin/SmsSettings.jsx"
+    },
+    {
+      "symbol": "AdminFinanceSummary",
+      "file": "frontend/src/pages/Admin/Finance/FinanceSummary.jsx"
+    },
+    {
+      "symbol": "AdminCashApprovals",
+      "file": "frontend/src/pages/Admin/Finance/CashApprovals.jsx"
+    },
+    {
+      "symbol": "AdminAllInvoices",
+      "file": "frontend/src/pages/Admin/Finance/AllInvoices.jsx"
+    },
+    {
+      "symbol": "AdminTodayInvoices",
+      "file": "frontend/src/pages/Admin/Finance/TodayInvoices.jsx"
+    },
+    {
+      "symbol": "AdminDailyCollections",
+      "file": "frontend/src/pages/Admin/Finance/DailyCollections.jsx"
+    },
+    {
+      "symbol": "AdminMonthlyCollections",
+      "file": "frontend/src/pages/Admin/Finance/MonthlyCollections.jsx"
+    },
+    {
+      "symbol": "AdminExpenses",
+      "file": "frontend/src/pages/Admin/Finance/Expenses.jsx"
+    },
+    {
+      "symbol": "AdminFinanceConfig",
+      "file": "frontend/src/pages/Admin/Finance/FinanceConfigPage.jsx"
+    },
+    {
+      "symbol": "AdminReports",
+      "file": "frontend/src/pages/Admin/Reports.jsx"
+    },
+    {
+      "symbol": "AdminBiometricDevices",
+      "file": "frontend/src/pages/Admin/BiometricDevices.jsx"
+    },
+    {
+      "symbol": "AdminEmployees",
+      "file": "frontend/src/pages/Admin/Employees.jsx"
+    },
+    {
+      "symbol": "AdminEmployeeProfile",
+      "file": "frontend/src/pages/Admin/EmployeeProfile.jsx"
+    },
+    {
+      "symbol": "TrainerDashboardHome",
+      "file": "frontend/src/pages/Trainer/DashboardHome.jsx"
+    },
+    {
+      "symbol": "TrainerClients",
+      "file": "frontend/src/pages/Trainer/Clients.jsx"
+    },
+    {
+      "symbol": "TrainerClientDetail",
+      "file": "frontend/src/pages/Trainer/ClientDetail.jsx"
+    },
+    {
+      "symbol": "TrainerWorkouts",
+      "file": "frontend/src/pages/Trainer/Workouts.jsx"
+    },
+    {
+      "symbol": "TrainerWorkoutCreate",
+      "file": "frontend/src/pages/Trainer/WorkoutCreate.jsx"
+    },
+    {
+      "symbol": "TrainerSchedule",
+      "file": "frontend/src/pages/Trainer/Schedule.jsx"
+    },
+    {
+      "symbol": "TrainerSessions",
+      "file": "frontend/src/pages/Trainer/Sessions.jsx"
+    },
+    {
+      "symbol": "TrainerProgress",
+      "file": "frontend/src/pages/Trainer/Progress.jsx"
+    },
+    {
+      "symbol": "TrainerAttendance",
+      "file": "frontend/src/pages/Trainer/Attendance.jsx"
+    },
+    {
+      "symbol": "TrainerNotifications",
+      "file": "frontend/src/pages/Trainer/Notifications.jsx"
+    },
+    {
+      "symbol": "TrainerProfile",
+      "file": "frontend/src/pages/Trainer/Profile.jsx"
+    },
+    {
+      "symbol": "TrainerSettings",
+      "file": "frontend/src/pages/Trainer/Settings.jsx"
+    }
+  ],
+  "routes": [
+    {
+      "route": "/",
+      "elementSnippet": "<PublicLight><LandingPage onNavigate={navigate"
+    },
+    {
+      "route": "/pricing",
+      "elementSnippet": "<PublicLight><LandingPage onNavigate={navigate"
+    },
+    {
+      "route": "/terms",
+      "elementSnippet": "<PublicLight><LegalPage type=\"terms\" onNavigate={navigate"
+    },
+    {
+      "route": "/privacy",
+      "elementSnippet": "<PublicLight><LegalPage type=\"privacy\" onNavigate={navigate"
+    },
+    {
+      "route": "/register-gym",
+      "elementSnippet": "<PublicLight><RegisterGym currentPath={location.pathname"
+    },
+    {
+      "route": "/register",
+      "elementSnippet": "<PublicLight><RegisterGym currentPath={location.pathname"
+    },
+    {
+      "route": "/register/plan",
+      "elementSnippet": "<PublicLight><RegisterGym currentPath={location.pathname"
+    },
+    {
+      "route": "/register/business",
+      "elementSnippet": "<PublicLight><RegisterGym currentPath={location.pathname"
+    },
+    {
+      "route": "/register/owner",
+      "elementSnippet": "<PublicLight><RegisterGym currentPath={location.pathname"
+    },
+    {
+      "route": "/register/review",
+      "elementSnippet": "<PublicLight><RegisterGym currentPath={location.pathname"
+    },
+    {
+      "route": "/register/payment",
+      "elementSnippet": "<PublicLight><RegisterGym currentPath={location.pathname"
+    },
+    {
+      "route": "/register/success",
+      "elementSnippet": "<PublicLight><RegisterGym currentPath={location.pathname"
+    },
+    {
+      "route": "/login",
+      "elementSnippet": "<PublicLight><Login onNavigate={navigate"
+    },
+    {
+      "route": "/login/:tenantSlug",
+      "elementSnippet": "<PublicLight><Login onNavigate={navigate"
+    },
+    {
+      "route": "/platform/login",
+      "elementSnippet": "<PlatformLoginRedirect />"
+    },
+    {
+      "route": "/signup",
+      "elementSnippet": "<PublicLight><Signup onNavigate={navigate"
+    },
+    {
+      "route": "/register-member",
+      "elementSnippet": "<PublicLight><RegisterMember onNavigate={navigate"
+    },
+    {
+      "route": "/register-member/:tenantSlug",
+      "elementSnippet": "<PublicLight><RegisterMember onNavigate={navigate"
+    },
+    {
+      "route": "/signup/:tenantSlug",
+      "elementSnippet": "<PublicLight><RegisterMember onNavigate={navigate"
+    },
+    {
+      "route": "/register/:tenantSlug",
+      "elementSnippet": "<PublicLight><RegisterMember onNavigate={navigate"
+    },
+    {
+      "route": "/activate-account/:token",
+      "elementSnippet": "<PublicLight><ActivateAccountRoute onNavigate={navigate"
+    },
+    {
+      "route": "/forgot-password",
+      "elementSnippet": "<PublicLight><ForgotPassword onNavigate={navigate"
+    },
+    {
+      "route": "/reset-password/:token",
+      "elementSnippet": "<PublicLight><ResetPasswordRoute onNavigate={navigate"
+    },
+    {
+      "route": "/account",
+      "elementSnippet": "<AccountRedirect />"
+    },
+    {
+      "route": "/membership",
+      "elementSnippet": "<MembershipRedirect />"
+    },
+    {
+      "route": "/settings/value-configuration",
+      "elementSnippet": "<LegacyValueConfigRedirect />"
+    },
+    {
+      "route": "/admin/platform-billing",
+      "elementSnippet": "<LegacyPlatformBillingRedirect />"
+    },
+    {
+      "route": "/platform/*",
+      "elementSnippet": "<PlatformPortalShell onNavigate={navigate"
+    },
+    {
+      "route": "/admin",
+      "elementSnippet": "<AdminPortalShell onNavigate={navigate"
+    },
+    {
+      "route": "dashboard",
+      "elementSnippet": "<AdminDashboardHome onNavigate={navigate"
+    },
+    {
+      "route": "onboarding",
+      "elementSnippet": "<AdminOnboarding onNavigate={navigate"
+    },
+    {
+      "route": "settings/tenant",
+      "elementSnippet": "<AdminTenantConfiguration onNavigate={navigate"
+    },
+    {
+      "route": "settings/billing",
+      "elementSnippet": "<AdminSubscriptionBilling onNavigate={navigate"
+    },
+    {
+      "route": "support",
+      "elementSnippet": "<AdminSupportTickets onNavigate={navigate"
+    },
+    {
+      "route": "branches",
+      "elementSnippet": "<AdminBranches onNavigate={navigate"
+    },
+    {
+      "route": "clients/*",
+      "elementSnippet": "<AdminClients onNavigate={navigate"
+    },
+    {
+      "route": "trainers/*",
+      "elementSnippet": "<FeatureGate featureCode=\"TRAINER_MANAGEMENT\" featureLabel=\"Trainer Management\" onNavigate={navigate"
+    },
+    {
+      "route": "employees",
+      "elementSnippet": "<FeatureGate featureCode=\"EMPLOYEE_MANAGEMENT\" featureLabel=\"Employee Management\" onNavigate={navigate"
+    },
+    {
+      "route": "employees/:empId",
+      "elementSnippet": "<FeatureGate featureCode=\"EMPLOYEE_MANAGEMENT\" featureLabel=\"Employee Management\" onNavigate={navigate"
+    },
+    {
+      "route": "membership-plans/*",
+      "elementSnippet": "<AdminMembershipPlans onNavigate={navigate"
+    },
+    {
+      "route": "memberships",
+      "elementSnippet": "<AdminMemberships onNavigate={navigate"
+    },
+    {
+      "route": "attendance",
+      "elementSnippet": "<AdminAttendance onNavigate={navigate"
+    },
+    {
+      "route": "biometric/*",
+      "elementSnippet": "<FeatureGate featureCode=\"BIOMETRIC_INTEGRATION\" featureLabel=\"Biometric Devices & Access\" onNavigate={navigate"
+    },
+    {
+      "route": "payments",
+      "elementSnippet": "<AdminPayments onNavigate={navigate"
+    },
+    {
+      "route": "finance",
+      "elementSnippet": "<FeatureGate featureCode=\"FINANCIAL_ANALYTICS\" featureLabel=\"Finance & Invoices\" onNavigate={navigate"
+    },
+    {
+      "route": "finance/summary",
+      "elementSnippet": "<FeatureGate featureCode=\"FINANCIAL_ANALYTICS\" featureLabel=\"Finance & Invoices\" onNavigate={navigate"
+    },
+    {
+      "route": "finance/cash-approvals",
+      "elementSnippet": "<FeatureGate featureCode=\"FINANCIAL_ANALYTICS\" featureLabel=\"Finance & Invoices\" onNavigate={navigate"
+    },
+    {
+      "route": "finance/invoices/today",
+      "elementSnippet": "<FeatureGate featureCode=\"FINANCIAL_ANALYTICS\" featureLabel=\"Finance & Invoices\" onNavigate={navigate"
+    },
+    {
+      "route": "finance/invoices",
+      "elementSnippet": "<FeatureGate featureCode=\"FINANCIAL_ANALYTICS\" featureLabel=\"Finance & Invoices\" onNavigate={navigate"
+    },
+    {
+      "route": "finance/collections/daily",
+      "elementSnippet": "<FeatureGate featureCode=\"FINANCIAL_ANALYTICS\" featureLabel=\"Finance & Invoices\" onNavigate={navigate"
+    },
+    {
+      "route": "finance/collections/monthly",
+      "elementSnippet": "<FeatureGate featureCode=\"FINANCIAL_ANALYTICS\" featureLabel=\"Finance & Invoices\" onNavigate={navigate"
+    },
+    {
+      "route": "finance/expenses",
+      "elementSnippet": "<FeatureGate featureCode=\"FINANCIAL_ANALYTICS\" featureLabel=\"Finance & Invoices\" onNavigate={navigate"
+    },
+    {
+      "route": "finance/config",
+      "elementSnippet": "<FeatureGate featureCode=\"FINANCIAL_ANALYTICS\" featureLabel=\"Finance & Invoices\" onNavigate={navigate"
+    },
+    {
+      "route": "reports",
+      "elementSnippet": "<FeatureGate featureCode=\"ADVANCED_REPORTS\" featureLabel=\"Advanced Reports\" onNavigate={navigate"
+    },
+    {
+      "route": "reports/:category",
+      "elementSnippet": "<FeatureGate featureCode=\"ADVANCED_REPORTS\" featureLabel=\"Advanced Reports\" onNavigate={navigate"
+    },
+    {
+      "route": "notifications",
+      "elementSnippet": "<AdminNotifications onNavigate={navigate"
+    },
+    {
+      "route": "settings",
+      "elementSnippet": "<AdminSettings onNavigate={navigate"
+    },
+    {
+      "route": "settings/value-configuration",
+      "elementSnippet": "<AdminValueConfiguration onNavigate={navigate"
+    },
+    {
+      "route": "settings/sms",
+      "elementSnippet": "<AdminSmsSettings onNavigate={navigate"
+    },
+    {
+      "route": "settings/communications",
+      "elementSnippet": "<AdminSmsSettings onNavigate={navigate"
+    },
+    {
+      "route": "settings/whatsapp",
+      "elementSnippet": "<FeatureGate featureCode=\"WHATSAPP_NOTIFICATIONS\" featureLabel=\"WhatsApp Business\" onNavigate={navigate"
+    },
+    {
+      "route": "settings/whatsapp/templates",
+      "elementSnippet": "<FeatureGate featureCode=\"WHATSAPP_NOTIFICATIONS\" featureLabel=\"WhatsApp Business\" onNavigate={navigate"
+    },
+    {
+      "route": "settings/whatsapp/automation",
+      "elementSnippet": "<FeatureGate featureCode=\"WHATSAPP_NOTIFICATIONS\" featureLabel=\"WhatsApp Business\" onNavigate={navigate"
+    },
+    {
+      "route": "settings/whatsapp/logs",
+      "elementSnippet": "<FeatureGate featureCode=\"WHATSAPP_NOTIFICATIONS\" featureLabel=\"WhatsApp Business\" onNavigate={navigate"
+    },
+    {
+      "route": "whatsapp/logs",
+      "elementSnippet": "<FeatureGate featureCode=\"WHATSAPP_NOTIFICATIONS\" featureLabel=\"WhatsApp Business\" onNavigate={navigate"
+    },
+    {
+      "route": "*",
+      "elementSnippet": "<NotFoundRoute compact onNavigate={navigate"
+    },
+    {
+      "route": "/client",
+      "elementSnippet": "<ClientPortalShell onNavigate={navigate"
+    },
+    {
+      "route": "dashboard",
+      "elementSnippet": "<DashboardHome onNavigate={navigate"
+    },
+    {
+      "route": "workouts",
+      "elementSnippet": "<FeatureGate portalType=\"client\" dashboardPath=\"/client/dashboard\" featureCode=\"WORKOUT_MANAGEMENT\" featureLabel=\"Workout Plans & Sessions\" "
+    },
+    {
+      "route": "workouts/:workoutId",
+      "elementSnippet": "<FeatureGate portalType=\"client\" dashboardPath=\"/client/dashboard\" featureCode=\"WORKOUT_MANAGEMENT\" featureLabel=\"Workout Plans & Sessions\" "
+    },
+    {
+      "route": "attendance",
+      "elementSnippet": "<FeatureGate portalType=\"client\" dashboardPath=\"/client/dashboard\" featureCode=\"ATTENDANCE_TRACKING\" featureLabel=\"Attendance Tracking\" onNa"
+    },
+    {
+      "route": "biometric",
+      "elementSnippet": "<FeatureGate portalType=\"client\" dashboardPath=\"/client/dashboard\" featureCode=\"BIOMETRIC_INTEGRATION\" featureLabel=\"Biometric Access\" onNav"
+    },
+    {
+      "route": "progress",
+      "elementSnippet": "<FeatureGate portalType=\"client\" dashboardPath=\"/client/dashboard\" featureCode=\"FITNESS_PROGRESS\" featureLabel=\"Fitness Progress Tracking\" o"
+    },
+    {
+      "route": "membership",
+      "elementSnippet": "<FeatureGate portalType=\"client\" dashboardPath=\"/client/dashboard\" featureCode=\"MEMBERSHIP_MANAGEMENT\" featureLabel=\"Membership Plans\" onNav"
+    },
+    {
+      "route": "membership/plans",
+      "elementSnippet": "<FeatureGate portalType=\"client\" dashboardPath=\"/client/dashboard\" featureCode=\"MEMBERSHIP_MANAGEMENT\" featureLabel=\"Membership Plans\" onNav"
+    },
+    {
+      "route": "payments",
+      "elementSnippet": "<FeatureGate portalType=\"client\" dashboardPath=\"/client/dashboard\" featureCode=\"FINANCIAL_ANALYTICS\" featureLabel=\"Payments & Invoices\" onNa"
+    },
+    {
+      "route": "my-trainer",
+      "elementSnippet": "<FeatureGate portalType=\"client\" dashboardPath=\"/client/dashboard\" featureCode=\"TRAINER_MANAGEMENT\" featureLabel=\"Personal Trainer & Booking"
+    },
+    {
+      "route": "trainer",
+      "elementSnippet": "<FeatureGate portalType=\"client\" dashboardPath=\"/client/dashboard\" featureCode=\"TRAINER_MANAGEMENT\" featureLabel=\"Personal Trainer & Booking"
+    },
+    {
+      "route": "my-trainer/:trainerId",
+      "elementSnippet": "<FeatureGate portalType=\"client\" dashboardPath=\"/client/dashboard\" featureCode=\"TRAINER_MANAGEMENT\" featureLabel=\"Personal Trainer & Booking"
+    },
+    {
+      "route": "notifications",
+      "elementSnippet": "<Notifications onNavigate={navigate"
+    },
+    {
+      "route": "profile",
+      "elementSnippet": "<Profile onNavigate={navigate"
+    },
+    {
+      "route": "settings",
+      "elementSnippet": "<Settings onNavigate={navigate"
+    },
+    {
+      "route": "*",
+      "elementSnippet": "<NotFoundRoute compact onNavigate={navigate"
+    },
+    {
+      "route": "/trainer",
+      "elementSnippet": "<TrainerPortalShell onNavigate={navigate"
+    },
+    {
+      "route": "dashboard",
+      "elementSnippet": "<FeatureGate portalType=\"trainer\" dashboardPath=\"/trainer/dashboard\" featureCode=\"TRAINER_MANAGEMENT\" featureLabel=\"Trainer Portal\" onNaviga"
+    },
+    {
+      "route": "clients",
+      "elementSnippet": "<FeatureGate portalType=\"trainer\" dashboardPath=\"/trainer/dashboard\" featureCode=\"TRAINER_MANAGEMENT\" featureLabel=\"Trainer Clients\" onNavig"
+    },
+    {
+      "route": "clients/:clientId",
+      "elementSnippet": "<FeatureGate portalType=\"trainer\" dashboardPath=\"/trainer/dashboard\" featureCode=\"TRAINER_MANAGEMENT\" featureLabel=\"Trainer Client Dossier\" "
+    },
+    {
+      "route": "workouts/create",
+      "elementSnippet": "<FeatureGate portalType=\"trainer\" dashboardPath=\"/trainer/dashboard\" featureCode=\"WORKOUT_MANAGEMENT\" featureLabel=\"Workout Plans\" onNavigat"
+    },
+    {
+      "route": "workouts/:workoutId",
+      "elementSnippet": "<FeatureGate portalType=\"trainer\" dashboardPath=\"/trainer/dashboard\" featureCode=\"WORKOUT_MANAGEMENT\" featureLabel=\"Workout Plans\" onNavigat"
+    },
+    {
+      "route": "workouts",
+      "elementSnippet": "<FeatureGate portalType=\"trainer\" dashboardPath=\"/trainer/dashboard\" featureCode=\"WORKOUT_MANAGEMENT\" featureLabel=\"Workout Plans\" onNavigat"
+    },
+    {
+      "route": "schedule",
+      "elementSnippet": "<FeatureGate portalType=\"trainer\" dashboardPath=\"/trainer/dashboard\" featureCode=\"TRAINER_MANAGEMENT\" featureLabel=\"Trainer Schedule\" onNavi"
+    },
+    {
+      "route": "sessions",
+      "elementSnippet": "<FeatureGate portalType=\"trainer\" dashboardPath=\"/trainer/dashboard\" featureCode=\"TRAINER_MANAGEMENT\" featureLabel=\"Trainer Sessions\" onNavi"
+    },
+    {
+      "route": "progress",
+      "elementSnippet": "<FeatureGate portalType=\"trainer\" dashboardPath=\"/trainer/dashboard\" featureCode=\"FITNESS_PROGRESS\" featureLabel=\"Fitness Progress Tracking\""
+    },
+    {
+      "route": "attendance",
+      "elementSnippet": "<FeatureGate portalType=\"trainer\" dashboardPath=\"/trainer/dashboard\" featureCode=\"ATTENDANCE_TRACKING\" featureLabel=\"Attendance Tracking\" on"
+    },
+    {
+      "route": "notifications",
+      "elementSnippet": "<TrainerNotifications onNavigate={navigate"
+    },
+    {
+      "route": "profile",
+      "elementSnippet": "<TrainerProfile onNavigate={navigate"
+    },
+    {
+      "route": "settings",
+      "elementSnippet": "<TrainerSettings onNavigate={navigate"
+    },
+    {
+      "route": "*",
+      "elementSnippet": "<NotFoundRoute compact onNavigate={navigate"
+    },
+    {
+      "route": "*",
+      "elementSnippet": "<PublicLight><NotFoundRoute onNavigate={navigate"
+    }
+  ]
+}

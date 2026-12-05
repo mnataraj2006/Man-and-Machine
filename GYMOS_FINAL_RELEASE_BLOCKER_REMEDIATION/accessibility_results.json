@@ -1,0 +1,137 @@
+{
+  "generatedAt": "2026-12-05T16:23:00.218Z",
+  "routesAudited": 14,
+  "csvExportVerified": {
+    "filename": "mm_members_1796487769254.csv",
+    "bytes": 206,
+    "hasHeaderRow": true
+  },
+  "checks": [
+    {
+      "route": "/",
+      "viewport": "1440x900",
+      "overflow": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "hasH1": true,
+      "buttonsWithoutName": 0
+    },
+    {
+      "route": "/",
+      "viewport": "390x844",
+      "overflow": false,
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "hasH1": true,
+      "buttonsWithoutName": 0
+    },
+    {
+      "route": "/login",
+      "viewport": "1440x900",
+      "overflow": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "hasH1": true,
+      "buttonsWithoutName": 0
+    },
+    {
+      "route": "/admin/dashboard",
+      "viewport": "1440x900",
+      "overflow": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "hasH1": true,
+      "buttonsWithoutName": 0
+    },
+    {
+      "route": "/admin/clients",
+      "viewport": "1440x900",
+      "overflow": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "hasH1": true,
+      "buttonsWithoutName": 0
+    },
+    {
+      "route": "/admin/memberships",
+      "viewport": "1440x900",
+      "overflow": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "hasH1": true,
+      "buttonsWithoutName": 0
+    },
+    {
+      "route": "/admin/payments",
+      "viewport": "1440x900",
+      "overflow": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "hasH1": true,
+      "buttonsWithoutName": 0
+    },
+    {
+      "route": "/admin/reports",
+      "viewport": "1440x900",
+      "overflow": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "hasH1": true,
+      "buttonsWithoutName": 0
+    },
+    {
+      "route": "/admin/dashboard",
+      "viewport": "390x844",
+      "overflow": false,
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "hasH1": true,
+      "buttonsWithoutName": 0
+    },
+    {
+      "route": "/platform/dashboard",
+      "viewport": "1440x900",
+      "overflow": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "hasH1": true,
+      "buttonsWithoutName": 0
+    },
+    {
+      "route": "/platform/plans",
+      "viewport": "1440x900",
+      "overflow": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "hasH1": true,
+      "buttonsWithoutName": 0
+    },
+    {
+      "route": "/platform/features",
+      "viewport": "1440x900",
+      "overflow": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "hasH1": true,
+      "buttonsWithoutName": 0
+    },
+    {
+      "route": "/trainer/dashboard",
+      "viewport": "1440x900",
+      "overflow": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "hasH1": false,
+      "buttonsWithoutName": 0
+    },
+    {
+      "route": "/client/dashboard",
+      "viewport": "1440x900",
+      "overflow": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "hasH1": false,
+      "buttonsWithoutName": 0
+    }
+  ]
+}

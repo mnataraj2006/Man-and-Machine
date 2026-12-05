@@ -1,0 +1,28 @@
+{
+  "remediationFilesModified": [
+    "frontend/package.json",
+    "frontend/package-lock.json",
+    "backend/package.json",
+    "backend/package-lock.json",
+    "frontend/src/services/adminService.js",
+    "backend/src/models/ClientProfile.js",
+    "backend/src/models/Employee.js",
+    "backend/src/models/Attendance.js",
+    "backend/src/models/Branch.js",
+    "backend/src/models/BiometricDevice.js",
+    "backend/src/models/PendingBiometricDevice.js",
+    "backend/src/models/AdmsBridgeState.js",
+    "backend/src/models/ClientSequence.js",
+    "backend/src/models/DashboardConfiguration.js",
+    "backend/src/models/FinanceConfig.js",
+    "backend/src/models/FinanceCounter.js",
+    "backend/src/services/biometricDeviceService.js",
+    "backend/src/services/biometricSetupService.js",
+    "qa-playwright/helpers/test-server.js",
+    "qa-playwright/tests/auth/auth.spec.ts",
+    "qa-playwright/tests/auth/landing-and-registration.spec.ts",
+    "qa-playwright/tests/auth/connectivity-regression.spec.ts",
+    "qa-playwright/tests/admin/admin-workflows.spec.ts",
+    "qa-playwright/tests/accessibility-and-exports.spec.ts"
+  ]
+}

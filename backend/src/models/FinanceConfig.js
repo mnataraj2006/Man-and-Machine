@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const tenantPlugin = require('./plugins/tenantPlugin');
 
 const DEFAULT_PAYMENT_METHODS = [
   { code: 'CASH', label: 'Cash', isActive: true },
@@ -100,6 +101,8 @@ financeConfigSchema.statics.getOrCreateConfig = async function (tenantId = null)
   }
   return config;
 };
+
+financeConfigSchema.plugin(tenantPlugin);
 
 const FinanceConfig = mongoose.model('FinanceConfig', financeConfigSchema);
 

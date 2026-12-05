@@ -1,0 +1,104 @@
+{
+  "generatedAt": "2026-12-05T16:23:00.220Z",
+  "checks": [
+    {
+      "route": "/",
+      "viewport": "1440x900",
+      "overflow": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    {
+      "route": "/",
+      "viewport": "390x844",
+      "overflow": false,
+      "scrollWidth": 390,
+      "innerWidth": 390
+    },
+    {
+      "route": "/login",
+      "viewport": "1440x900",
+      "overflow": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    {
+      "route": "/admin/dashboard",
+      "viewport": "1440x900",
+      "overflow": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    {
+      "route": "/admin/clients",
+      "viewport": "1440x900",
+      "overflow": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    {
+      "route": "/admin/memberships",
+      "viewport": "1440x900",
+      "overflow": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    {
+      "route": "/admin/payments",
+      "viewport": "1440x900",
+      "overflow": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    {
+      "route": "/admin/reports",
+      "viewport": "1440x900",
+      "overflow": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    {
+      "route": "/admin/dashboard",
+      "viewport": "390x844",
+      "overflow": false,
+      "scrollWidth": 390,
+      "innerWidth": 390
+    },
+    {
+      "route": "/platform/dashboard",
+      "viewport": "1440x900",
+      "overflow": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    {
+      "route": "/platform/plans",
+      "viewport": "1440x900",
+      "overflow": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    {
+      "route": "/platform/features",
+      "viewport": "1440x900",
+      "overflow": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    {
+      "route": "/trainer/dashboard",
+      "viewport": "1440x900",
+      "overflow": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    {
+      "route": "/client/dashboard",
+      "viewport": "1440x900",
+      "overflow": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    }
+  ],
+  "overflowCount": 0
+}

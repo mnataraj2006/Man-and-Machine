@@ -1,77 +1,77 @@
 {
-  "measuredAt": "2026-12-05T10:28:27.103Z",
+  "measuredAt": "2026-12-05T16:27:15.472Z",
   "pageErrors": [],
   "results": [
     {
       "viewport": "desktop",
       "route": "/admin/dashboard",
-      "loadMs": 4782,
+      "loadMs": 2850,
       "status": "PASS"
     },
     {
       "viewport": "desktop",
       "route": "/admin/clients",
-      "loadMs": 2213,
+      "loadMs": 1892,
       "status": "PASS"
     },
     {
       "viewport": "desktop",
       "route": "/admin/memberships",
-      "loadMs": 2177,
+      "loadMs": 1345,
       "status": "PASS"
     },
     {
       "viewport": "desktop",
       "route": "/admin/payments",
-      "loadMs": 2257,
+      "loadMs": 1542,
       "status": "PASS"
     },
     {
       "viewport": "desktop",
       "route": "/admin/trainers",
-      "loadMs": 1677,
+      "loadMs": 1367,
       "status": "PASS"
     },
     {
       "viewport": "desktop",
       "route": "/admin/enquiries",
-      "loadMs": 2047,
+      "loadMs": 1214,
       "status": "PASS"
     },
     {
       "viewport": "mobile",
       "route": "/admin/dashboard",
-      "loadMs": 2041,
+      "loadMs": 2049,
       "status": "PASS"
     },
     {
       "viewport": "mobile",
       "route": "/admin/clients",
-      "loadMs": 2269,
+      "loadMs": 1412,
       "status": "PASS"
     },
     {
       "viewport": "mobile",
       "route": "/admin/memberships",
-      "loadMs": 1799,
+      "loadMs": 1391,
       "status": "PASS"
     },
     {
       "viewport": "mobile",
       "route": "/admin/payments",
-      "loadMs": 2245,
+      "loadMs": 1324,
       "status": "PASS"
     },
     {
       "viewport": "mobile",
       "route": "/admin/trainers",
-      "loadMs": 1676,
+      "loadMs": 1334,
       "status": "PASS"
     },
     {
       "viewport": "mobile",
       "route": "/admin/enquiries",
-      "loadMs": 1937,
+      "loadMs": 1190,
       "status": "PASS"
     }
   ]

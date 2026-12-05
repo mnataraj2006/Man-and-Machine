@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const tenantPlugin = require('./plugins/tenantPlugin');
 
 const attendanceSchema = new mongoose.Schema(
   {
@@ -174,6 +175,8 @@ attendanceSchema.index(
   { deviceId: 1, rawEventReference: 1 },
   { unique: true, partialFilterExpression: { rawEventReference: { $type: 'string' } } }
 );
+
+attendanceSchema.plugin(tenantPlugin);
 
 const Attendance = mongoose.model('Attendance', attendanceSchema);
 

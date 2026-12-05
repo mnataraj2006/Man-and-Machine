@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const tenantPlugin = require('./plugins/tenantPlugin');
 const ClientSequence = require('./ClientSequence');
 
 const clientProfileSchema = new mongoose.Schema(
@@ -121,6 +122,8 @@ clientProfileSchema.pre(['findOneAndUpdate', 'updateOne'], function () {
   if (update.clientId !== undefined) delete update.clientId;
   if (update.$set && update.$set.clientId !== undefined) delete update.$set.clientId;
 });
+
+clientProfileSchema.plugin(tenantPlugin);
 
 const ClientProfile = mongoose.model('ClientProfile', clientProfileSchema);
 

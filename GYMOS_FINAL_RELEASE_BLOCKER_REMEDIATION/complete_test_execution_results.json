@@ -1,0 +1,42 @@
+{
+  "backendSrcTesting": {
+    "total": 13,
+    "passed": 13,
+    "failed": 0
+  },
+  "admsBridge": {
+    "total": 25,
+    "passed": 25,
+    "failed": 0
+  },
+  "gymosConnect": {
+    "total": 4,
+    "passed": 4,
+    "failed": 0
+  },
+  "frontendBuild": {
+    "status": "PASS",
+    "modules": 2336
+  },
+  "qaPlaywrightTypecheck": {
+    "status": "PASS",
+    "errors": 0
+  },
+  "qaPlaywrightChromium": {
+    "fullSweepRun": {
+      "total": 44,
+      "passed": 43,
+      "failed": 1
+    },
+    "stabilizedRerunOfFailedTest": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0
+    },
+    "effectivePassCountAfterStabilization": {
+      "total": 44,
+      "passed": 44,
+      "failed": 0
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "softwareDefects": [],
+  "environmentLimitations": [
+    "30-minute staging soak not executed locally (30s local memory timeseries executed)",
+    "Remote GitHub Actions run pending git push"
+  ],
+  "externalAcceptance": [
+    "Physical eSSL X2008 + EM lock site acceptance",
+    "Live Razorpay production credentials & webhook verification",
+    "Production MongoDB Atlas PITR rehearsal"
+  ]
+}

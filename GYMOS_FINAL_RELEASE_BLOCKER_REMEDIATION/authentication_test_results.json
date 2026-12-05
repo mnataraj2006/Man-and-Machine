@@ -1,0 +1,16 @@
+{
+  "suite": "qa-playwright/tests/auth/",
+  "beforeCount": {
+    "passed": 5,
+    "failed": 7
+  },
+  "afterCount": {
+    "passed": 12,
+    "failed": 0
+  },
+  "rootCausesFixed": [
+    "qa-playwright/helpers/test-server.js missing AUTO_SEED_DEFAULT_SAAS_PLANS=true (caused NO_SUBSCRIPTION & CLIENT 403)",
+    "qa-playwright/helpers/test-server.js missing MFA_ENCRYPTION_KEY (caused /auth/mfa/enroll failure)",
+    "Updated stale Landing/Plans/Features/Registration selectors and stabilized debounced Reset filters click"
+  ]
+}

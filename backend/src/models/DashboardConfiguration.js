@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const tenantPlugin = require('./plugins/tenantPlugin');
 
 const DEFAULT_DASHBOARD_VALUES = Object.freeze({
   // Membership (17)
@@ -190,6 +191,8 @@ const dashboardConfigurationSchema = new mongoose.Schema(
 
 dashboardConfigurationSchema.statics.DEFAULT_DASHBOARD_VALUES = DEFAULT_DASHBOARD_VALUES;
 dashboardConfigurationSchema.statics.DEFAULT_REMINDER_LISTS = DEFAULT_REMINDER_LISTS;
+
+dashboardConfigurationSchema.plugin(tenantPlugin);
 
 const DashboardConfiguration = mongoose.model('DashboardConfiguration', dashboardConfigurationSchema);
 

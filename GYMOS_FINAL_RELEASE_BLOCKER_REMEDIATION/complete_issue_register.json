@@ -1,0 +1,40 @@
+{
+  "fixedInRemediation": [
+    {
+      "id": "REL-01",
+      "severity": "P1",
+      "title": "ClientProfile and 10 other gym-owned models missing tenantPlugin",
+      "status": "FIXED_AND_VERIFIED"
+    },
+    {
+      "id": "REL-02",
+      "severity": "P1",
+      "title": "adminService.js URLSearchParams serializing undefined as \"undefined\" breaking /admin/memberships",
+      "status": "FIXED_AND_VERIFIED"
+    },
+    {
+      "id": "REL-03",
+      "severity": "P1",
+      "title": "ws <8.23.0 high-severity DoS advisories in frontend & backend",
+      "status": "FIXED_AND_VERIFIED"
+    },
+    {
+      "id": "REL-04",
+      "severity": "P1",
+      "title": "QA test-server missing AUTO_SEED_DEFAULT_SAAS_PLANS & MFA_ENCRYPTION_KEY causing auth/routing failures",
+      "status": "FIXED_AND_VERIFIED"
+    },
+    {
+      "id": "REL-05",
+      "severity": "P2",
+      "title": "Stale selectors in auth, landing, connectivity, and admin-workflows Playwright specs",
+      "status": "FIXED_AND_VERIFIED"
+    },
+    {
+      "id": "REL-06",
+      "severity": "P2",
+      "title": "Cross-tenant serial check in biometricDeviceService/SetupService after tenantPlugin",
+      "status": "FIXED_AND_VERIFIED"
+    }
+  ]
+}

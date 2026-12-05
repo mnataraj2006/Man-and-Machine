@@ -1,0 +1,135 @@
+{
+  "generatedAt": "2026-12-05T16:01:25.102Z",
+  "totalFrontendServices": 16,
+  "totalBackendEndpoints": 417,
+  "frontendServices": [
+    {
+      "serviceFile": "frontend/src/services/adminService.js",
+      "endpointsCalled": [
+        "/branches",
+        "/clients",
+        "/trainers",
+        "/notifications",
+        "/reports",
+        "/branches/${id}",
+        "/branches/${id}/toggle",
+        "/clients?${query}",
+        "/clients/${id}",
+        "/clients/${id}/login-access",
+        "/clients/${id}/resend-invitation",
+        "/clients/${id}/status",
+        "/clients/${id}/assign-trainer",
+        "/clients/${id}/change-branch",
+        "/clients/${id}/reset-password",
+        "/trainers?${query}",
+        "/trainers/${id}",
+        "/trainers/${id}/photo",
+        "/trainers/${id}/status",
+        "/trainers/${id}/resend-invitation",
+        "/trainers/${id}/reset-password",
+        "/trainer-bookings/${id}/confirm-payment",
+        "/clients/${clientId}/invoices",
+        "/reports?${query}",
+        "/notifications/announcements"
+      ]
+    },
+    {
+      "serviceFile": "frontend/src/services/api.js",
+      "endpointsCalled": []
+    },
+    {
+      "serviceFile": "frontend/src/services/attendanceNotificationService.js",
+      "endpointsCalled": []
+    },
+    {
+      "serviceFile": "frontend/src/services/auth.js",
+      "endpointsCalled": [
+        "/platform/dashboard",
+        "/admin/dashboard",
+        "/admin/finance/summary",
+        "/admin/reports",
+        "/admin/biometric",
+        "/trainer/dashboard",
+        "/client/dashboard"
+      ]
+    },
+    {
+      "serviceFile": "frontend/src/services/biometricService.js",
+      "endpointsCalled": []
+    },
+    {
+      "serviceFile": "frontend/src/services/branchService.js",
+      "endpointsCalled": []
+    },
+    {
+      "serviceFile": "frontend/src/services/clientService.js",
+      "endpointsCalled": []
+    },
+    {
+      "serviceFile": "frontend/src/services/employeeService.js",
+      "endpointsCalled": []
+    },
+    {
+      "serviceFile": "frontend/src/services/financeService.js",
+      "endpointsCalled": []
+    },
+    {
+      "serviceFile": "frontend/src/services/platformService.js",
+      "endpointsCalled": []
+    },
+    {
+      "serviceFile": "frontend/src/services/reportService.js",
+      "endpointsCalled": [
+        "/trainers",
+        "/branches"
+      ]
+    },
+    {
+      "serviceFile": "frontend/src/services/saasBillingService.js",
+      "endpointsCalled": [
+        "/platform/analytics",
+        "/platform/tenants",
+        "/platform/plans",
+        "/platform/plans/${id}",
+        "/platform/plans/${id}/duplicate",
+        "/platform/plans/${id}/preview-changes",
+        "/platform/plans/${id}/versions",
+        "/platform/plans/${id}/versions/${version}/restore",
+        "/platform/plans/validate-features",
+        "/platform/plans/${id}/status",
+        "/platform/tenants/${tenantId}/assign-plan",
+        "/platform/subscriptions/${subscriptionId}/extend-trial",
+        "/platform/subscriptions/${subscriptionId}/suspend",
+        "/platform/subscriptions/${subscriptionId}/reactivate",
+        "/platform/config"
+      ]
+    },
+    {
+      "serviceFile": "frontend/src/services/settingsService.js",
+      "endpointsCalled": []
+    },
+    {
+      "serviceFile": "frontend/src/services/smsService.js",
+      "endpointsCalled": []
+    },
+    {
+      "serviceFile": "frontend/src/services/trainerService.js",
+      "endpointsCalled": [
+        "/notifications",
+        "/clients${qs}",
+        "/clients/${clientId}",
+        "/clients/${clientId}/progress",
+        "/clients/${clientId}/workouts",
+        "/clients/${clientId}/attendance",
+        "/clients/${clientId}/notes",
+        "/notifications/${id}/read",
+        "/notifications/read-all",
+        "/notifications/send-client"
+      ]
+    },
+    {
+      "serviceFile": "frontend/src/services/whatsappService.js",
+      "endpointsCalled": []
+    }
+  ]
+}

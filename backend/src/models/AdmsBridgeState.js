@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const tenantPlugin = require('./plugins/tenantPlugin');
 
 const admsBridgeStateSchema = new mongoose.Schema(
   {
@@ -67,6 +68,8 @@ const admsBridgeStateSchema = new mongoose.Schema(
 );
 
 admsBridgeStateSchema.index({ tenantId: 1, bridgeId: 1 }, { unique: true });
+
+admsBridgeStateSchema.plugin(tenantPlugin);
 
 const AdmsBridgeState = mongoose.model('AdmsBridgeState', admsBridgeStateSchema);
 

@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const tenantPlugin = require('./plugins/tenantPlugin');
 
 const branchSchema = new mongoose.Schema(
   {
@@ -98,6 +99,8 @@ branchSchema.index(
   { unique: true, partialFilterExpression: { branchCode: { $type: 'string', $gt: '' } } }
 );
 branchSchema.index({ tenantId: 1, city: 1 });
+
+branchSchema.plugin(tenantPlugin);
 
 const Branch = mongoose.model('Branch', branchSchema);
 

@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const tenantPlugin = require('./plugins/tenantPlugin');
 
 const statusHistorySchema = new mongoose.Schema(
   {
@@ -220,6 +221,8 @@ employeeSchema.index(
     },
   }
 );
+
+employeeSchema.plugin(tenantPlugin);
 
 const Employee = mongoose.model('Employee', employeeSchema);
 

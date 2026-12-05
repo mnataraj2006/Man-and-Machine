@@ -1,0 +1,132 @@
+Memurai for Redis 8 release notes
+================================================================================
+
+--------------------------------------------------------------------------------
+Upgrade urgency levels:
+
+LOW:      No need to upgrade unless there are new features you want to use.
+MODERATE: Program an upgrade of the server, but it's not urgent.
+HIGH:     There is a critical bug that may affect a subset of users. Upgrade!
+CRITICAL: There is a critical bug affecting MOST USERS. Upgrade ASAP.
+SECURITY: There are security fixes in the release.
+--------------------------------------------------------------------------------
+
+
+================================================================================
+Memurai for Redis 8.2.2    Released Dec 04 2026
+================================================================================
+
+Upgrade urgency: SECURITY.
+
+Memurai for Redis 8.2.2 is on par with Redis Open Source 8.2.11. For details, see:
+https://raw.githubusercontent.com/redis/redis/8.2.11/00-RELEASENOTES
+
+This release introduces the following changes:
+
+Security fixes:
+
+* OpenSSL updated to version 3.5.10
+
+================================================================================
+Memurai for Redis 8.2.2    --- End of Release Notes ---
+================================================================================
+
+
+================================================================================
+Memurai for Redis 8.2.1    Released Nov 19 2026
+================================================================================
+
+Upgrade urgency: SECURITY.
+
+Memurai for Redis 8.2.1 is on par with Redis Open Source 8.2.11. For details, see:
+https://raw.githubusercontent.com/redis/redis/8.2.11/00-RELEASENOTES
+
+This release introduces the following changes:
+
+Security fixes:
+
+* Heap buffer overflow when propagating a very large PUBLISH/SPUBLISH message
+  over the cluster bus in cluster mode.
+
+Bug fixes and improvements:
+
+* Clearer product information in the startup log.
+* Improved license handling.
+* INFO license now shows the license file in use.
+* Improved error reporting for TLS connections.
+
+================================================================================
+Memurai for Redis 8.2.1    --- End of Release Notes ---
+================================================================================
+
+
+================================================================================
+Memurai for Redis 8.2.0    Released Sep 23 2026
+================================================================================
+
+Upgrade urgency: LOW. First General Availability release of Memurai for Redis 8.
+
+Memurai for Redis 8.2.0 is on par with Redis Open Source 8.2.10 and includes all
+features, improvements, and bug fixes from that release. For details, see:
+https://raw.githubusercontent.com/redis/redis/8.2.10/00-RELEASENOTES
+
+Introduction to the Memurai for Redis 8 release
+===============================================
+
+Memurai for Redis 8 brings compatibility with the Redis 8.2 API and includes
+a number of new commands, performance improvements and bug fixes.
+
+Versioning:
+
+* Starting with Memurai for Redis 8, version numbers are aligned with Redis
+  Open Source. The major and minor version (x.y) correspond directly to the
+  Redis release line, while the patch version (z) is used for Memurai-specific
+  updates.
+
+Highlights:
+
+* New hash commands with field expiration support: HGETEX, HSETEX, HGETDEL.
+* New stream commands XDELEX and XACKDEL, and extensions to XADD and XTRIM.
+* New BITOP operators: DIFF, DIFF1, ANDOR and ONE.
+* New CLUSTER SLOT-STATS command providing per-slot usage metrics.
+* New keyspace notification event types: OVERWRITTEN and TYPE_CHANGED.
+* Significant performance and memory footprint improvements, including
+  a new I/O threads implementation.
+
+Modules:
+
+* Vector Sets - built into Memurai and available without any configuration.
+* RedisJSON (rejson.dll) and RediSearch (redisearch.dll) - installed alongside
+  Memurai, but not loaded by default. To enable them, add the appropriate
+  loadmodule directives to the configuration file, e.g.:
+
+    loadmodule 'C:\Program Files\Memurai\rejson.dll'
+    loadmodule 'C:\Program Files\Memurai\redisearch.dll'
+
+  The default configuration file contains these lines commented out.
+  For documentation, see:
+  - RedisJSON:  https://redis.io/docs/latest/develop/data-types/json/
+  - RediSearch: https://redis.io/docs/latest/develop/interact/search-and-query/
+
+Other changes:
+
+* OpenSSL updated to version 3.6.4.
+
+Licensing:
+
+* Memurai for Redis 8 requires a license file to run. Memurai is bundled with
+  a license intended for development and testing only, which comes with some
+  limitations.
+  - For a production license, visit https://www.memurai.com/contact to contact the Memurai team directly.
+  - For a trial license to evaluate full capabilities, visit https://portal.memurai.com/auth/register.
+  - For details on how license files work (discovery, configuration, verification), see https://docs.memurai.com/en/config-license.
+
+* The details of a license file can be displayed with:
+
+    memurai.exe --check-license [path-to-license-file]
+
+  If no path is given, the license file Memurai would use by default is checked.
+
+================================================================================
+Memurai for Redis 8.2.0    --- End of Release Notes ---
+================================================================================

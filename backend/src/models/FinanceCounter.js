@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const tenantPlugin = require('./plugins/tenantPlugin');
 
 const financeCounterSchema = new mongoose.Schema(
   {
@@ -22,6 +23,8 @@ const financeCounterSchema = new mongoose.Schema(
 );
 
 financeCounterSchema.index({ tenantId: 1, key: 1 }, { unique: true });
+
+financeCounterSchema.plugin(tenantPlugin);
 
 const FinanceCounter = mongoose.model('FinanceCounter', financeCounterSchema);
 

@@ -1,0 +1,5011 @@
+{
+  "generatedAt": "2026-12-05T16:01:25.088Z",
+  "totalRouteFiles": 18,
+  "totalEndpointsDiscovered": 417,
+  "endpoints": [
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/onboarding",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/onboarding/step/:stepKey",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/tenant-config",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/tenant-config/branches/:branchId",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/tenant-config/assets/:assetType",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/tenant-config/:section",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/attendance-notifications",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PATCH",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/attendance-notifications/read-all",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PATCH",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/attendance-notifications/:id/read",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "DELETE",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/attendance-notifications/clear",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/dashboard",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/dashboard/summary",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/branches",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/branches",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/branches/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/branches/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/branches/:id/toggle",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "DELETE",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/branches/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/clients",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/clients",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/clients/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/clients/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/clients/:id/login-access",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/clients/:id/resend-invitation",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/clients/:id/status",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/clients/:id/assign-trainer",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/clients/:id/change-branch",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/clients/:id/reset-password",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/trainers",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/trainers",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/trainers/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/trainers/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/trainers/:id/photo",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "DELETE",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/trainers/:id/photo",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PATCH",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/trainers/:id/status",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/trainers/:id/resend-invitation",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/trainers/:id/reset-password",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "DELETE",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/trainers/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/trainer-bookings",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/trainer-bookings/:id/confirm-payment",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/membership-plans",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/membership-plans",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/membership-plans/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/membership-plans/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PATCH",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/membership-plans/:id/status",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/membership-plans/:id/duplicate",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "DELETE",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/membership-plans/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/memberships",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/memberships",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/memberships/renewal-context",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "MEMBERSHIP_MANAGEMENT"
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/memberships/renewal-preview",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "MEMBERSHIP_MANAGEMENT"
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/memberships/renew",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "MEMBERSHIP_MANAGEMENT"
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/memberships/:id/status",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/attendance",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/attendance/events",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/attendance/summary",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/attendance",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/attendance/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/exercises",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/exercises",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/workouts/templates",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/workouts/templates",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/workouts/assign",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/payments/overview",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/payments",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/payments/offline",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/payments/:id/status",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/invoices/:id/record-payment",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/clients/:id/invoices",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/reports",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "ADVANCED_REPORTS"
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/notifications/announcements",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/notifications/announcements",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/enquiries",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/enquiries",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/enquiries/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/enquiries/:id/convert",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/settings",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/settings/password",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/settings/value-configuration",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/settings/value-configuration",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/adminRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/settings/value-configuration/reset",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/admsRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/devices/allowed",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/admsRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/bridge/heartbeat",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/authRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/register",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/authRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/signup",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/authRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/register-gym",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/authRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/public-gyms",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/authRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/request-member-activation",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/authRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/tenant/:slug",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/authRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/tenant-asset/:slug/:filename",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/authRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/login",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/authRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/logout",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/authRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/activate/:token",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/authRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/activate/:token",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/authRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/forgot-password",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/authRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/reset-password/:token",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/authRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/reset-password/:token",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/authRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/me",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/authRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/mfa/enroll",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/authRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/mfa/verify",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/authRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/mfa/cancel",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/authRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/mfa/disable",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/platform/fleet",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/supported-models",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/setup-guide",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/setup-context",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/pending-devices",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/pending-devices/:id/dismiss",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/devices/register-assisted",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/devices/:id/verify-setup",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/gymos-connect/release",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/gymos-connect/download",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/gymos-connect/manual",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/gymos-connect/quick-start",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/bridges/pairing-codes",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/bridges/pairing-codes",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/bridges/pairing-codes/:id/cancel",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/bridges",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/bridges",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/bridges/:id/replace",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/bridges/:id/rotate",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/bridges/:id/revoke",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/bridges/:id/reassign",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/bridges/:id/installer-bundle",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/devices",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/devices",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/devices/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/devices/:id/health",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PATCH",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/devices/:id/onboarding",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/devices/:id/activate",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/devices/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PATCH",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/devices/:id/toggle",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/devices/:id/test-connection",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/devices/:id/sync",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/mappings",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "DELETE",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/mappings/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/attendance",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/clients/:clientId/logs",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/enrollments/overview",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/enrollments",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/enrollments/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/enrollments/manual",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/enrollments/physical-request",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/enrollments/:id/manual-complete",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/enrollments/:id/confirm-face",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/enrollments/:id/remote-enroll",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/enrollments/remote-enroll",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/enrollments/:id/approve",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/enrollments/:id/reject",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/enrollments/:id/retry-sync",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/enrollments/staff/start",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/enrollments/staff/cancel",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/enrollments/staff/:subjectType/:subjectId",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/migration/analyze",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/migration/preview",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/migration/bulk-map",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/devices/:id/commands",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/devices/:id/commands",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/commands/:commandId/cancel",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/devices/:id/access-sync",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/devices/:id/access-sync/reconcile",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/devices/:id/verify-hardware-relay",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/access-controllers",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/access-controllers",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/access-controllers/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PATCH",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/access-controllers/:id/toggle",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/access-controllers/:id/test-connection",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/access-controllers/:id/authorize",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/biometricRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/access-controllers/:id/events",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/branchRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/bridgeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/pair",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/bridgeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/updates/latest",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/bridgeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/heartbeat",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/bridgeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/diagnostics",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/bridgeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/devices",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/bridgeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/pending-devices",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/bridgeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/devices",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/bridgeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/migration/complete",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/bridgeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/disconnect",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/clientRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/dashboard",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/clientRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/profile",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/clientRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/profile",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/clientRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/workouts",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "WORKOUT_MANAGEMENT"
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/clientRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/workouts/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "WORKOUT_MANAGEMENT"
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/clientRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/workouts/:id/sessions",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "WORKOUT_MANAGEMENT"
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/clientRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/workout-sessions",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "WORKOUT_MANAGEMENT"
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/clientRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/attendance",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "ATTENDANCE_TRACKING"
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/clientRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/progress",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "FITNESS_PROGRESS"
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/clientRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/progress",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "FITNESS_PROGRESS"
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/clientRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/membership",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "MEMBERSHIP_MANAGEMENT"
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/clientRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/membership/plans",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "MEMBERSHIP_MANAGEMENT"
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/clientRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/membership/checkout",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "MEMBERSHIP_MANAGEMENT"
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/clientRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/membership/purchase",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "MEMBERSHIP_MANAGEMENT"
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/clientRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/membership/renewal-request",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "MEMBERSHIP_MANAGEMENT"
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/clientRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/payments",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "FINANCIAL_ANALYTICS"
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/clientRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/trainer",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "TRAINER_MANAGEMENT"
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/clientRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/trainers",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "TRAINER_MANAGEMENT"
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/clientRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/trainers/:trainerId",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "TRAINER_MANAGEMENT"
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/clientRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/trainers/:trainerId/availability",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "TRAINER_MANAGEMENT"
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/clientRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/trainers/:trainerId/book",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "TRAINER_MANAGEMENT"
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/clientRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/my-trainer-bookings",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "TRAINER_MANAGEMENT"
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/clientRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/notifications",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/clientRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/notifications/:id/read",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/clientRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/notifications/read-all",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/clientRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/settings/password",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/clientRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/biometric/status",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "BIOMETRIC_INTEGRATION"
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/clientRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/biometric/consent",
+      "authenticated": true,
+      "roles": [
+        "CLIENT"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "BIOMETRIC_INTEGRATION"
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/clientRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/biometric/consent/withdraw",
+      "authenticated": true,
+      "roles": [
+        "CLIENT"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "BIOMETRIC_INTEGRATION"
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/clientRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/biometric/capture",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/employeeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/next-id",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/employeeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/overview",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/employeeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/employeeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/employeeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/:id",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/employeeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/:id/attendance",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/employeeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/:id",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/employeeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/:id/biometric",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PATCH",
+      "routeFile": "backend/src/routes/employeeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/:id/deactivate",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PATCH",
+      "routeFile": "backend/src/routes/employeeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/:id/reactivate",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/financeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/summary",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/financeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/invoices",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/financeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/invoices/today",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/financeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/invoices/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/financeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/invoices",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/financeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/invoices/:id/payments",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PATCH",
+      "routeFile": "backend/src/routes/financeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/invoices/:id/cancel",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PATCH",
+      "routeFile": "backend/src/routes/financeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/invoices/:id/refund",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/financeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/invoices/:id/reminder",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/financeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/payments/:id/receipt",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/financeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/cash-approvals",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/financeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/cash-approvals/:id/approve",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/financeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/cash-approvals/:id/reject",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/financeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/collections/daily",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/financeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/collections/monthly",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/financeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/expenses",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/financeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/expenses",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/financeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/expenses/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PATCH",
+      "routeFile": "backend/src/routes/financeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/expenses/:id/cancel",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/financeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/config",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/financeRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/config",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/auth/login",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/auth/me",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/dashboard",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/features",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/features/plan-matrix",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/features/gyms",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/features/gyms/:tenantId",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/features/gyms/:tenantId/overrides",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/features/:key",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/features/:key",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PATCH",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/features/:key/status",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/tenants",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/tenants",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/tenants/:tenantId",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/tenants/:tenantId",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PATCH",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/tenants/:tenantId/status",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/billing/payments",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/billing/invoices",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/billing/revenue-report",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/billing/export-csv",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/devices",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/devices/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/devices/:id/commands",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/devices/:id/enable",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/devices/:id/disable",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/commands/:id/retry",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/bridges/:id/revoke",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/support/tickets",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/support/tickets/:id/reply",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PATCH",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/support/tickets/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/support-access/start",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/support-access/:id/revoke",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/support-access/active",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/users",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/users",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PATCH",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/users/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/onboarding",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/announcements",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/announcements",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/announcements/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/announcements/:id/publish",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/announcements/:id/cancel",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/announcements/:id/duplicate",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/announcements/:id/archive",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/announcements/:id/restore",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "DELETE",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/announcements/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/audit-logs",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/health",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/queues/health",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/queues/:queueName/failed",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/queues/:queueName/failed/:jobId/retry",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/maintenance/legacy-invoice-sync",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/backups",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/backups/run",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/settings",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/settings",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/settings/test-integration",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/platformRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/settings/history",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/reportRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/summary",
+      "authenticated": true,
+      "roles": [
+        "...FINANCIAL_REPORT_ROLES"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/reportRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/members",
+      "authenticated": true,
+      "roles": [
+        "...OPERATIONAL_REPORT_ROLES"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/reportRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/memberships",
+      "authenticated": true,
+      "roles": [
+        "...OPERATIONAL_REPORT_ROLES"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/reportRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/attendance",
+      "authenticated": true,
+      "roles": [
+        "...OPERATIONAL_REPORT_ROLES"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/reportRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/revenue",
+      "authenticated": true,
+      "roles": [
+        "...FINANCIAL_REPORT_ROLES"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/reportRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/payments",
+      "authenticated": true,
+      "roles": [
+        "...OPERATIONAL_REPORT_ROLES"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/reportRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/expenses",
+      "authenticated": true,
+      "roles": [
+        "...FINANCIAL_REPORT_ROLES"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/reportRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/leads",
+      "authenticated": true,
+      "roles": [
+        "...OPERATIONAL_REPORT_ROLES"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/reportRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/branches",
+      "authenticated": true,
+      "roles": [
+        "...FINANCIAL_REPORT_ROLES"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/reportRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/trainers",
+      "authenticated": true,
+      "roles": [
+        "GYM_OWNER,ADMIN,GYM_ADMIN,BRANCH_MANAGER,TRAINER"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/webhook",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/plans",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/public/register/quote",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/public/register/initiate",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/public/register/verify",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/public/register/sandbox-complete",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/public/register/cancel",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/overview",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/trial/start",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/checkout/order",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/checkout/verify",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/plan-change",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/cancel",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/invoices/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/invoices/:id/download",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/platform/analytics",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/platform/tenants",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/platform/plans",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/platform/plans/validate-features",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/platform/plans/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/platform/plans/:id/versions",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/platform/plans/:id/versions/:version/restore",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/platform/plans",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/platform/plans/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/platform/plans/:id/duplicate",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/platform/plans/:id/preview-changes",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PATCH",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/platform/plans/:id/status",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "DELETE",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/platform/plans/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/platform/tenants/:tenantId/assign-plan",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/platform/subscriptions/:id/extend-trial",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/platform/subscriptions/:id/suspend",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/platform/subscriptions/:id/reactivate",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/platform/payments/:id/refund",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/platform/config",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/saasBillingRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/platform/config",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/settingsRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/settingsRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/settingsRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/value-configuration",
+      "authenticated": true,
+      "roles": [
+        "...VALUE_CONFIG_ROLES"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/settingsRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/value-configuration",
+      "authenticated": true,
+      "roles": [
+        "...VALUE_CONFIG_ROLES"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/settingsRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/value-configuration/reset",
+      "authenticated": true,
+      "roles": [
+        "...VALUE_CONFIG_ROLES"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/smsRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/settings",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/smsRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/settings",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/smsRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/templates",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/smsRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/templates/:key",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/smsRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/logs",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/smsRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/scheduler/run",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/smsRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/dlr",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/smsRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/test",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/smsRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/email/templates",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/smsRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/email/templates/:key",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/smsRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/email/templates/:key/preview",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/smsRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/email/logs",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/smsRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/email/logs/:id",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/smsRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/email/test-connection",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/smsRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/email/send-test",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/smsRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/email/dlr",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/supportRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/tickets",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/supportRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/tickets",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/supportRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/tickets/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/supportRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/tickets/:id/reply",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/dashboard",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/clients",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/clients/:clientId",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/clients/:clientId/progress",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "FITNESS_PROGRESS"
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/clients/:clientId/progress",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "FITNESS_PROGRESS"
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/clients/:clientId/workouts",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "WORKOUT_MANAGEMENT"
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/clients/:clientId/attendance",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "ATTENDANCE_TRACKING"
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/clients/:clientId/notes",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/clients/:clientId/notes",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/notes/:noteId",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "DELETE",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/notes/:noteId",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/workouts",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "WORKOUT_MANAGEMENT"
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/workouts",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "WORKOUT_MANAGEMENT"
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/workouts/:workoutId",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "WORKOUT_MANAGEMENT"
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/workouts/:workoutId",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "WORKOUT_MANAGEMENT"
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/workouts/:workoutId/publish",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "WORKOUT_MANAGEMENT"
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/workouts/:workoutId/duplicate",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "WORKOUT_MANAGEMENT"
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/exercises",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "WORKOUT_MANAGEMENT"
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/exercises",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "WORKOUT_MANAGEMENT"
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/schedule",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/schedule",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/schedule/:appointmentId",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PATCH",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/schedule/:appointmentId/status",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/sessions",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/sessions/complete",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/bookings",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/availability",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/attendance",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": "ATTENDANCE_TRACKING"
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/notifications",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PATCH",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/notifications/read-all",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PATCH",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/notifications/:id/read",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/notifications/send-client",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/profile",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/profile",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/trainerRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/change-password",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/webhookRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/email",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/webhookRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/sms",
+      "authenticated": false,
+      "roles": [
+        "PUBLIC"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/whatsappRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/webhook",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/whatsappRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/webhook",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/whatsappRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/connection",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/whatsappRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/connection/test",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/whatsappRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/templates",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/whatsappRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/templates",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/whatsappRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/templates/:id",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/whatsappRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/logs",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "POST",
+      "routeFile": "backend/src/routes/whatsappRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/logs/:id/retry",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/whatsappRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/summary",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "GET",
+      "routeFile": "backend/src/routes/whatsappRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/automation",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    },
+    {
+      "method": "PUT",
+      "routeFile": "backend/src/routes/whatsappRoutes.js",
+      "mountPrefix": "/api",
+      "path": "/api/automation/:key",
+      "authenticated": true,
+      "roles": [
+        "AUTHENTICATED"
+      ],
+      "requiredPermission": null,
+      "requiredFeature": null
+    }
+  ]
+}

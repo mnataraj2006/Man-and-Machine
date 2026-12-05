@@ -260,12 +260,15 @@ const registerDevice = async (data, adminUser) => {
   }
 
   // Prevent another tenant from claiming an active physical device serial without explicit reassignment
-  const existingOtherTenant = await BiometricDevice.findOne({
-    serialNumber: cleanSN,
-    tenantId: { $ne: resolvedTenantId },
-    isActive: true,
-    status: { $nin: ['DISABLED', 'REPLACED'] },
-  }).lean();
+  const existingOtherTenant = await BiometricDevice.collection.findOne(
+    {
+      serialNumber: cleanSN,
+      tenantId: { $ne: new mongoose.Types.ObjectId(String(resolvedTenantId)) },
+      isActive: true,
+      status: { $nin: ['DISABLED', 'REPLACED'] },
+    },
+    { projection: { _id: 1 } }
+  );
   if (existingOtherTenant) {
     const err = new Error(
       `Serial number ${cleanSN} is currently active under another gym tenant. Use an authorized device reassignment workflow to transfer it.`

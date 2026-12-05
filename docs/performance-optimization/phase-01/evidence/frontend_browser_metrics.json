@@ -1,56 +1,56 @@
 {
-  "measuredAt": "2026-12-05T09:12:47.443Z",
+  "measuredAt": "2026-12-05T16:26:54.286Z",
   "viewport": "1440x900",
   "metrics": [
     {
       "route": "/admin/dashboard",
-      "routeLoadMs": 3004,
-      "ttfbMs": 58,
-      "domContentLoadedMs": 266,
-      "fcpMs": 668,
-      "domNodes": 695,
-      "resourceCount": 62,
-      "transferBytes": 503572
+      "routeLoadMs": 2388,
+      "ttfbMs": 56,
+      "domContentLoadedMs": 559,
+      "fcpMs": 864,
+      "domNodes": 805,
+      "resourceCount": 63,
+      "transferBytes": 503872
     },
     {
       "route": "/admin/clients",
-      "routeLoadMs": 2941,
-      "ttfbMs": 8,
-      "domContentLoadedMs": 224,
-      "fcpMs": 436,
-      "domNodes": 559,
-      "resourceCount": 65,
-      "transferBytes": 1123825
+      "routeLoadMs": 1966,
+      "ttfbMs": 6,
+      "domContentLoadedMs": 303,
+      "fcpMs": 464,
+      "domNodes": 1001,
+      "resourceCount": 66,
+      "transferBytes": 1125919
     },
     {
       "route": "/admin/branches",
-      "routeLoadMs": 1344,
-      "ttfbMs": 7,
-      "domContentLoadedMs": 324,
-      "fcpMs": 452,
-      "domNodes": 496,
-      "resourceCount": 57,
-      "transferBytes": 96829
+      "routeLoadMs": 1413,
+      "ttfbMs": 6,
+      "domContentLoadedMs": 325,
+      "fcpMs": 492,
+      "domNodes": 591,
+      "resourceCount": 58,
+      "transferBytes": 97129
     },
     {
       "route": "/admin/payments",
-      "routeLoadMs": 1549,
-      "ttfbMs": 8,
-      "domContentLoadedMs": 264,
-      "fcpMs": 408,
-      "domNodes": 443,
-      "resourceCount": 60,
-      "transferBytes": 123771
+      "routeLoadMs": 1301,
+      "ttfbMs": 7,
+      "domContentLoadedMs": 281,
+      "fcpMs": 432,
+      "domNodes": 552,
+      "resourceCount": 61,
+      "transferBytes": 124071
     },
     {
       "route": "/admin/memberships",
-      "routeLoadMs": 1621,
-      "ttfbMs": 9,
-      "domContentLoadedMs": 331,
+      "routeLoadMs": 1439,
+      "ttfbMs": 7,
+      "domContentLoadedMs": 312,
       "fcpMs": 464,
-      "domNodes": 435,
-      "resourceCount": 61,
-      "transferBytes": 144605
+      "domNodes": 568,
+      "resourceCount": 62,
+      "transferBytes": 160389
     }
   ]
 }

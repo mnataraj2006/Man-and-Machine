@@ -111,12 +111,16 @@ async function recordPendingDeviceObservation({ bridge, payload }) {
   }
 
   // Check if claimed by another tenant (never leak other tenant's info)
-  const otherTenant = await BiometricDevice.findOne({
-    serialNumber,
-    tenantId: { $ne: bridge.tenantId },
-    isActive: true,
-    status: { $nin: ['DISABLED', 'REPLACED'] },
-  }).lean();
+  const mongoose = require('mongoose');
+  const otherTenant = await BiometricDevice.collection.findOne(
+    {
+      serialNumber,
+      tenantId: { $ne: new mongoose.Types.ObjectId(String(bridge.tenantId)) },
+      isActive: true,
+      status: { $nin: ['DISABLED', 'REPLACED'] },
+    },
+    { projection: { _id: 1 } }
+  );
   if (otherTenant) {
     return { ignored: true, reason: 'SERIAL_UNAVAILABLE' };
   }

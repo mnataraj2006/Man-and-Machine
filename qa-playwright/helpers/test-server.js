@@ -7,6 +7,9 @@ const { createTestEnvironment, assertFixture, markTestServer } = require(path.jo
 
 // Ensure isolated test environment variables before loading backend app
 process.env.NODE_ENV = 'test';
+process.env.AUTO_SEED_DEFAULT_SAAS_PLANS = 'true';
+process.env.MFA_ENCRYPTION_KEY =
+  process.env.MFA_ENCRYPTION_KEY || '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 let Tenant, SaasPlan, SaasSubscription, saasSubscriptionService, Branch, User, ClientProfile, TrainerProfile;
 let Employee, MembershipPlan, Membership, BiometricDevice, FinanceConfig, SupportTicket, initSocketServer, app;
 
