@@ -1,0 +1,42 @@
+{
+  "generatedAt": "2026-12-05T17:06:18.856Z",
+  "status": "PASS",
+  "midSummaryCheck": {
+    "expected": {
+      "grossRevenue": 4300,
+      "collectedRevenue": 2500,
+      "pendingBalance": 1800,
+      "pendingInvoicesCount": 2,
+      "b1Outstanding": 300,
+      "b2Outstanding": 1500
+    },
+    "actual": {
+      "grossRevenue": 4300,
+      "collectedRevenue": 2500,
+      "pendingBalance": 1800,
+      "pendingInvoicesCount": 2,
+      "b1Outstanding": 300,
+      "b2Outstanding": 1500
+    },
+    "exactMatch": true
+  },
+  "finalSummaryCheck": {
+    "expected": {
+      "grossRevenue": 4300,
+      "collectedRevenue": 2800,
+      "pendingBalance": 1500,
+      "pendingInvoicesCount": 1,
+      "totalExpenses": 600,
+      "netRevenue": 2200
+    },
+    "actual": {
+      "grossRevenue": 4300,
+      "collectedRevenue": 2800,
+      "pendingBalance": 1500,
+      "pendingInvoicesCount": 1,
+      "totalExpenses": 600,
+      "netRevenue": 2200
+    },
+    "exactMatch": true
+  }
+}

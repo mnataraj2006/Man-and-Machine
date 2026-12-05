@@ -1,0 +1,19 @@
+{
+  "info": 0,
+  "low": 0,
+  "moderate": 11,
+  "high": 1,
+  "critical": 0,
+  "total": 12,
+  "electronVersion": "45.6.1",
+  "shippedRuntimeHighCVEs": [],
+  "shippedRuntimeCriticalCVEs": [],
+  "buildTimeRemaining": {
+    "high": [
+      "tar <=8.0.1 (build-time electron-builder dependency only; excluded from packaged NSIS installer via !**/node_modules/**)"
+    ],
+    "moderate": [
+      "glob, minimatch, @electron/asar, @electron/universal, app-builder-lib, dmg-builder, electron-builder, electron-builder-squirrel-windows, electron-winstaller, rimraf, temp (build-time packaging toolchain only)"
+    ]
+  }
+}

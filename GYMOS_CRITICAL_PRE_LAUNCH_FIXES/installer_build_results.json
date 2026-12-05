@@ -1,0 +1,10 @@
+{
+  "artifact": "gymos-connect/dist/GymOS-Connect-Setup.exe",
+  "version": "2.0.0",
+  "electronVersion": "45.6.1",
+  "electronBuilderVersion": "26.18.1",
+  "sizeBytes": 127403516,
+  "sha256": "51aa56cc7e7871e496a9101ca35256158e4959ba2e4f672d04bce5eabff136a0",
+  "signed": false,
+  "status": "PASS"
+}

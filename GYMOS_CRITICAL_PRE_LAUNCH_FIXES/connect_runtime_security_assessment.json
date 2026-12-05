@@ -1,0 +1,11 @@
+{
+  "contextIsolation": true,
+  "nodeIntegration": false,
+  "sandbox": true,
+  "webSecurity": true,
+  "willNavigateBlocked": true,
+  "setWindowOpenHandlerDenied": true,
+  "preloadContextBridgeOnly": true,
+  "credentialEncryption": "OS DPAPI / safeStorage via credentialStore",
+  "shippedRuntimeHighOrCriticalCVEs": 0
+}

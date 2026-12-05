@@ -1,0 +1,79 @@
+{
+  "generatedAt": "2026-12-05T16:10:03.283Z",
+  "status": "PASS",
+  "expected": {
+    "collectedPayments": 2000,
+    "refundedPayments": 500,
+    "expenses": 600,
+    "invoiceTotal": 2800,
+    "invoiceDue": 800
+  },
+  "actual": {
+    "collectedPayments": 2000,
+    "refundedPayments": 500,
+    "expenses": 600,
+    "summaryReturned": {
+      "todayDate": "2026-12-05",
+      "todayCollection": 2000,
+      "thisMonthCollection": 2000,
+      "thisYearCollection": 2000,
+      "grossRevenue": 2800,
+      "collectedRevenue": 2000,
+      "pendingBalance": 0,
+      "refunds": 500,
+      "totalExpenses": 600,
+      "todayExpenses": 600,
+      "monthExpenses": 600,
+      "yearExpenses": 600,
+      "netRevenue": 900,
+      "monthNetRevenue": 1400,
+      "totalInvoices": 1,
+      "pendingInvoicesCount": 0,
+      "paymentMethodBreakdown": [
+        {
+          "code": "UPI",
+          "count": 1,
+          "amount": 2000,
+          "todayAmount": 2000,
+          "label": "UPI"
+        }
+      ],
+      "branchBreakdown": [
+        {
+          "branchId": "6b1437593bc6e6185b44b18d",
+          "city": "Chennai",
+          "name": "Gym 1 Branch 1",
+          "invoiceCount": 1,
+          "grossRevenue": 2800,
+          "collectedRevenue": 2000,
+          "refunds": 500,
+          "outstanding": 0,
+          "expenses": 600,
+          "netRevenue": 900
+        },
+        {
+          "branchId": "6b1437593bc6e6185b44b18e",
+          "city": "Chennai",
+          "name": "Gym 1 Branch 2",
+          "invoiceCount": 0,
+          "grossRevenue": 0,
+          "collectedRevenue": 0,
+          "refunds": 0,
+          "outstanding": 0,
+          "expenses": 0,
+          "netRevenue": 0
+        }
+      ],
+      "outstandingInvoices": [],
+      "cashApprovalSummary": {
+        "pendingCashCount": 0,
+        "pendingCashAmount": 0,
+        "approvedCashCount": 0,
+        "approvedCashAmount": 0,
+        "rejectedCashCount": 0,
+        "rejectedCashAmount": 0
+      }
+    }
+  },
+  "exactMatch": true
+}

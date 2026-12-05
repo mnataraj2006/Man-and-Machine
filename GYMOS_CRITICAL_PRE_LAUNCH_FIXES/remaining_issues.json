@@ -1,0 +1,12 @@
+{
+  "softwareDefects": [],
+  "buildTimeToolingAdvisories": [
+    "tar <=8.0.1 and electron-builder moderate transitive advisories (build-time only; not shipped in GymOS-Connect-Setup.exe)"
+  ],
+  "externalAcceptance": [
+    "Remote GitHub Actions workflow completion verification",
+    "Physical eSSL X2008 + EM lock site acceptance",
+    "Live Razorpay production credentials & webhook verification",
+    "Staging 30-minute soak & Windows EV/OV installer code signing"
+  ]
+}

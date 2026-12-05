@@ -1,0 +1,19 @@
+{
+  "commitSha": "2b88ddfbd99c61d2220416f73e24cf511c330d29",
+  "workflows": [
+    {
+      "id": 47546000988,
+      "name": "Man & Machine CI Pipeline",
+      "url": "https://github.com/mnataraj2006/Man-and-Machine/actions/runs/47546000988",
+      "statusAtCheck": "in_progress",
+      "conclusion": null
+    },
+    {
+      "id": 47546000910,
+      "name": "Playwright QA Automation",
+      "url": "https://github.com/mnataraj2006/Man-and-Machine/actions/runs/47546000910",
+      "statusAtCheck": "in_progress",
+      "conclusion": null
+    }
+  ]
+}
