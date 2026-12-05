@@ -59,8 +59,5 @@
       "runAfterFinish": true,
       "include": "build/installer.nsh"
     }
-  },
-  "dependencies": {
-    "man-and-machine-workspace": "file:.."
   }
 }
