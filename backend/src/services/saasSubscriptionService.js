@@ -710,6 +710,45 @@ async function getPlanVersions(planId) {
   return { versions, auditLogs };
 }
 
+async function restorePlanVersion(planId, versionNumber, adminUser = null) {
+  if (!mongoose.Types.ObjectId.isValid(planId)) {
+    const err = new Error('Invalid SaaS plan ID.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const verNum = Number(versionNumber);
+  if (!Number.isInteger(verNum) || verNum < 1) {
+    const err = new Error('Invalid plan version number.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const targetVer = await SaasPlanVersion.findOne({ planId, version: verNum }).lean();
+  if (!targetVer) {
+    const err = new Error(`Plan version v${verNum} not found.`);
+    err.statusCode = 404;
+    throw err;
+  }
+
+  return updatePlan(
+    planId,
+    {
+      name: targetVer.name,
+      displayLabel: targetVer.displayLabel,
+      description: targetVer.description,
+      pricing: targetVer.pricing,
+      trialDays: targetVer.trialDays,
+      limits: targetVer.limits,
+      enabledFeatures: targetVer.enabledFeatures,
+      disabledFeatures: targetVer.disabledFeatures,
+      isPublic: targetVer.isPublic,
+      isRecommended: targetVer.isRecommended,
+      subscriberPolicy: targetVer.subscriberPolicy,
+      changeSummary: `Restored configuration from v${verNum}`,
+    },
+    adminUser
+  );
+}
+
 async function updatePlanStatus(planId, { status, reason = '' } = {}, adminUser) {
   if (!mongoose.Types.ObjectId.isValid(planId)) {
     const err = new Error('Invalid SaaS plan ID.');
@@ -757,10 +796,22 @@ async function deletePlan(planId, adminUser) {
     err.statusCode = 404;
     throw err;
   }
-  const refCount = await SaasSubscription.countDocuments({ planId });
-  if (refCount > 0) {
-    const err = new Error('Cannot delete a plan referenced by existing tenant subscriptions. Deactivate it instead.');
+  const [subRefCount, historyRefCount, invoiceRefCount, paymentRefCount, versionCount] = await Promise.all([
+    SaasSubscription.countDocuments({ planId }),
+    SaasSubscription.countDocuments({
+      $or: [{ 'planChangeHistory.fromPlanId': planId }, { 'planChangeHistory.toPlanId': planId }, { scheduledPlanId: planId }],
+    }),
+    SaasInvoice.countDocuments({ planId }),
+    SaasPayment.countDocuments({ planId }),
+    SaasPlanVersion.countDocuments({ planId }),
+  ]);
+
+  if (subRefCount > 0 || historyRefCount > 0 || invoiceRefCount > 0 || paymentRefCount > 0 || versionCount > 1) {
+    const err = new Error(
+      'This plan has existing or historical subscriptions, billing records, or version history and cannot be deleted. Archive it instead.'
+    );
     err.statusCode = 409;
+    err.code = 'PLAN_HAS_HISTORY';
     throw err;
   }
 
@@ -1845,6 +1896,7 @@ module.exports = {
   duplicatePlan,
   previewPlanChanges,
   getPlanVersions,
+  restorePlanVersion,
   updatePlanStatus,
   deletePlan,
   startTrialForTenant,

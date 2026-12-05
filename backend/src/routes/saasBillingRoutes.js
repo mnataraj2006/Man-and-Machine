@@ -57,6 +57,7 @@ router.get('/platform/plans', requirePlatformPermission('MANAGE_PLANS'), saasBil
 router.post('/platform/plans/validate-features', requirePlatformPermission('MANAGE_PLANS'), saasBillingController.validateFeatures);
 router.get('/platform/plans/:id', requirePlatformPermission('MANAGE_PLANS'), saasBillingController.getPlanDetails);
 router.get('/platform/plans/:id/versions', requirePlatformPermission('MANAGE_PLANS'), saasBillingController.getPlanVersions);
+router.post('/platform/plans/:id/versions/:version/restore', requirePlatformPermission('MANAGE_PLANS'), saasBillingController.restorePlanVersion);
 router.post('/platform/plans', requirePlatformPermission('MANAGE_PLANS'), saasBillingController.createPlan);
 router.put('/platform/plans/:id', requirePlatformPermission('MANAGE_PLANS'), saasBillingController.updatePlan);
 router.post('/platform/plans/:id/duplicate', requirePlatformPermission('MANAGE_PLANS'), saasBillingController.duplicatePlan);

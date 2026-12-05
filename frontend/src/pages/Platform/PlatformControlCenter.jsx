@@ -47,6 +47,13 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
   const location = useLocation();
   const activePath = location?.pathname || propCurrentPath || '/platform/dashboard';
   const section = resolveSectionFromPath(activePath);
+  const tenantPlanFilter = React.useMemo(() => {
+    try {
+      return new URLSearchParams(location?.search || '').get('planId') || '';
+    } catch {
+      return '';
+    }
+  }, [location?.search]);
 
   const handleSelectSection = (nextSection) => {
     if (onNavigate) {
@@ -141,6 +148,7 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
         const res = await platformService.listTenants({
           search: tenantSearch,
           status: tenantStatusFilter,
+          planId: tenantPlanFilter,
           page: tenantPage,
           limit: tenantLimit,
         });
@@ -503,7 +511,7 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
           />
         )}
 
-        {section === 'plans' && <PlatformBillingAdmin />}
+        {section === 'plans' && <PlatformBillingAdmin activePath={activePath} onNavigate={onNavigate} />}
 
         {section === 'features' && (
           <PlatformFeaturesView

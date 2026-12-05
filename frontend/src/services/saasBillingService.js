@@ -198,6 +198,13 @@ class SaasBillingService {
     return this.request(`/platform/plans/${id}/versions`);
   }
 
+  restorePlanVersion(id, version) {
+    return this.request(`/platform/plans/${id}/versions/${version}/restore`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  }
+
   validateFeatures(enabledFeatures = []) {
     return this.request('/platform/plans/validate-features', {
       method: 'POST',

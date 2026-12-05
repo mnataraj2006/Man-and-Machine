@@ -268,6 +268,15 @@ const getPlanVersions = async (req, res, next) => {
   }
 };
 
+const restorePlanVersion = async (req, res, next) => {
+  try {
+    const plan = await saasSubscriptionService.restorePlanVersion(req.params.id, req.params.version, req.user);
+    res.status(200).json({ success: true, plan });
+  } catch (err) {
+    next(err);
+  }
+};
+
 const validateFeatures = async (req, res, next) => {
   try {
     const registry = await entitlementService.getFeatureRegistryList();
@@ -479,6 +488,7 @@ module.exports = {
   duplicatePlan,
   previewPlanChanges,
   getPlanVersions,
+  restorePlanVersion,
   validateFeatures,
   updatePlanStatus,
   deletePlan,
