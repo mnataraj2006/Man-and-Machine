@@ -1,0 +1,15 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T11:18:00.533Z",
+    "phase": 5,
+    "environment": "isolated-localhost-RedisMemoryServer+MongoMemoryReplSet",
+    "productionDatabaseTouched": false
+  },
+  "evaluatedOptions": [
+    "Option A: Native bcrypt (requires C++ build tools on Windows)",
+    "Option B: Bounded Node.js worker_threads pool running bcryptjs (SELECTED)",
+    "Option C: Argon2id (deferred; would require dual-format migration)"
+  ],
+  "selected": "Option B — Bounded Worker-Thread Pool (passwordWorker.js + passwordService.js)",
+  "rationale": "Zero native build friction on Windows/Linux/Render, 100% existing $2a$/$2b$ cost-10 compatibility, instant rollback via PASSWORD_WORKER_POOL_ENABLED=false, and -88.05% event-loop p95 lag reduction."
+}

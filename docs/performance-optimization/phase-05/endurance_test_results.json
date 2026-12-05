@@ -1,0 +1,16 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T11:18:00.533Z",
+    "phase": 5,
+    "environment": "isolated-localhost-RedisMemoryServer+MongoMemoryReplSet",
+    "productionDatabaseTouched": false
+  },
+  "actualDurationSec": 10,
+  "totalRequests": 750,
+  "errors": 0,
+  "rssStartMb": 308.7,
+  "rssEndMb": 307.3,
+  "heapStartMb": 185.5,
+  "heapEndMb": 63.6,
+  "note": "10-second sustained run executed on local dev machine; 30-minute endurance run deferred to staging CI."
+}

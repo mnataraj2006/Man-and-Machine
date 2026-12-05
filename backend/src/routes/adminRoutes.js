@@ -3,6 +3,7 @@ const router = express.Router();
 const { protect, authorizeTenantAdminPortal } = require('../middleware/authMiddleware');
 const { requireTenantPermission } = require('../utils/tenantPermissions');
 const { requireFeature } = require('../services/saasUsageEntitlementService');
+const { createTenantConcurrencyGuard } = require('../middleware/tenantConcurrencyGuard');
 const adminController = require('../controllers/adminController');
 const valueConfigController = require('../controllers/valueConfigController');
 const financeRoutes = require('./financeRoutes');
@@ -142,7 +143,7 @@ router.post('/invoices/:id/record-payment', adminController.recordInvoicePayment
 router.get('/clients/:id/invoices', adminController.getClientInvoices);
 
 // 9. Reports & Analytics
-router.get('/reports', requireFeature('ADVANCED_REPORTS'), requireTenantPermission('reports.view_financial'), adminController.getReportsData);
+router.get('/reports', requireFeature('ADVANCED_REPORTS'), requireTenantPermission('reports.view_financial'), createTenantConcurrencyGuard({ maxConcurrent: 4, scope: 'reports' }), adminController.getReportsData);
 
 // 10. Notifications & Announcements
 router.get('/notifications/announcements', adminController.getAnnouncements);

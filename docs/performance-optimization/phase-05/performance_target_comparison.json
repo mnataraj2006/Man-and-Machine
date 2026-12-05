@@ -1,0 +1,45 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T11:18:00.533Z",
+    "phase": 5,
+    "environment": "isolated-localhost-RedisMemoryServer+MongoMemoryReplSet",
+    "productionDatabaseTouched": false
+  },
+  "targets": [
+    {
+      "metric": "Login event-loop p95 (c=5)",
+      "baseline": "330.04 ms",
+      "target": "< 100 ms",
+      "phase5": "39.45 ms",
+      "status": "PASS"
+    },
+    {
+      "metric": "Login event-loop lag reduction",
+      "baseline": "330.04 ms",
+      "target": ">= 80%",
+      "phase5": "-88.05%",
+      "status": "PASS"
+    },
+    {
+      "metric": "Clients API during login burst p95",
+      "baseline": "1963.49 ms",
+      "target": "Material improvement",
+      "phase5": "321.02 ms (-83.65%)",
+      "status": "PASS"
+    },
+    {
+      "metric": "Repeated cold dashboard p95",
+      "baseline": "31621.83 ms",
+      "target": "< 1,000 ms",
+      "phase5": "340.11 ms (-98.92%)",
+      "status": "PASS"
+    },
+    {
+      "metric": "Worker queue bounded",
+      "baseline": "Main-thread unbounded",
+      "target": "Bounded",
+      "phase5": "poolSize=2, maxQueue=64",
+      "status": "PASS"
+    }
+  ]
+}

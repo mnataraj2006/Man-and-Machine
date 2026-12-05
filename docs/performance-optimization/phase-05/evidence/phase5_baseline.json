@@ -1,0 +1,27 @@
+{
+  "generatedAt": "2026-12-05T11:10:19.635Z",
+  "microbenchmark": {
+    "singleHashMs": 132.72,
+    "singleCompareMs": 125.92,
+    "concurrent10CompareWallMs": 1075.05,
+    "concurrent10EventLoopP95Ms": 74.84
+  },
+  "loginBurstC5": {
+    "requests": 15,
+    "rps": 3.42,
+    "p50Ms": 987.72,
+    "p95Ms": 2191.96,
+    "eventLoopP95Ms": 330.04
+  },
+  "clientsDuringLoginBurst": {
+    "requests": 15,
+    "p50Ms": 31.44,
+    "p95Ms": 1963.49
+  },
+  "coldDashboardRunsMs": [
+    31621.83,
+    230.62,
+    248.54
+  ],
+  "coldDashboardP95Ms": 31621.83
+}

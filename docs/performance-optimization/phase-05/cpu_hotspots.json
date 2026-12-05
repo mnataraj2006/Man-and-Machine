@@ -1,0 +1,30 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T11:18:00.533Z",
+    "phase": 5,
+    "environment": "isolated-localhost-RedisMemoryServer+MongoMemoryReplSet",
+    "productionDatabaseTouched": false
+  },
+  "rankedHotspots": [
+    {
+      "rank": 1,
+      "component": "financeService.computeFinanceSummary -> ensureLegacyInvoicesSynced()",
+      "category": "Database/CPU",
+      "baselineMs": 31621.83,
+      "afterMs": 340.11
+    },
+    {
+      "rank": 2,
+      "component": "bcryptjs main-thread password hashing/compare",
+      "category": "CPU/Event-Loop",
+      "baselineElP95Ms": 330.04,
+      "afterElP95Ms": 39.45
+    },
+    {
+      "rank": 3,
+      "component": "financeService.computeFinanceSummary 14+ find() + JS reduce() + N+1 branch loops",
+      "category": "Database/Serialization",
+      "status": "Replaced with 3 $facet aggregations"
+    }
+  ]
+}

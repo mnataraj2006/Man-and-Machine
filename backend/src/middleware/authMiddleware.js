@@ -80,6 +80,7 @@ const protect = async (req, res, next) => {
             branchId: 1,
             customRoleId: 1,
             permissions: 1,
+            preferences: 1,
             tokenVersion: 1,
             assignedBranches: 1,
           },

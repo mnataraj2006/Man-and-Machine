@@ -1,0 +1,22 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T11:18:00.533Z",
+    "phase": 5,
+    "environment": "isolated-localhost-RedisMemoryServer+MongoMemoryReplSet",
+    "productionDatabaseTouched": false
+  },
+  "poolStats": {
+    "workerPoolEnabled": true,
+    "poolSize": 2,
+    "configuredPoolSize": 2,
+    "activeTasks": 0,
+    "queuedTasks": 0,
+    "maxQueueSize": 64,
+    "costFactor": 10,
+    "completedTasks": 37,
+    "rejectedOverload": 0,
+    "timeouts": 0,
+    "workerRestarts": 0,
+    "avgQueueWaitMs": 137.14
+  }
+}

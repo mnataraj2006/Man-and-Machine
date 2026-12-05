@@ -1,0 +1,21 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T11:18:00.533Z",
+    "phase": 5,
+    "environment": "isolated-localhost-RedisMemoryServer+MongoMemoryReplSet",
+    "productionDatabaseTouched": false
+  },
+  "before": {
+    "singleHashMs": 132.72,
+    "singleCompareMs": 125.92,
+    "concurrent10CompareWallMs": 1075.05,
+    "concurrent10EventLoopP95Ms": 74.84
+  },
+  "after": {
+    "singleHashMs": 261.9,
+    "singleCompareMs": 115.97,
+    "concurrent10CompareWallMs": 656.52,
+    "concurrent10EventLoopP95Ms": 18.64
+  },
+  "eventLoopP95ReductionPct": 75.09
+}

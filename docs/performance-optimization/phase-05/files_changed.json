@@ -1,0 +1,25 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T11:18:00.533Z",
+    "phase": 5,
+    "environment": "isolated-localhost-RedisMemoryServer+MongoMemoryReplSet",
+    "productionDatabaseTouched": false
+  },
+  "created": [
+    "backend/src/services/passwordWorker.js",
+    "backend/src/services/passwordService.js",
+    "backend/src/middleware/tenantConcurrencyGuard.js",
+    "backend/src/testing/phase5Baseline.js",
+    "backend/src/testing/phase5PasswordAndRuntime.test.js",
+    "backend/src/testing/phase5Benchmark.js"
+  ],
+  "modified": [
+    "backend/src/models/User.js",
+    "backend/src/services/publicGymRegistrationService.js",
+    "backend/src/services/authService.js",
+    "backend/src/services/financeService.js",
+    "backend/src/utils/dashboardCache.js",
+    "backend/src/routes/adminRoutes.js",
+    "backend/src/server.js"
+  ]
+}

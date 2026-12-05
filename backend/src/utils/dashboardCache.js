@@ -76,6 +76,12 @@ function invalidateClientDashboard(userId) {
   }
 }
 
+function invalidateOnAttendance() {
+  invalidatePrefix('admin:dashboard:');
+  invalidatePrefix('trainer:dashboard:');
+  invalidatePrefix('client:dashboard:');
+}
+
 function clearAllDashboardCache() {
   invalidatePrefix('admin:dashboard:');
   invalidatePrefix('trainer:dashboard:');
@@ -96,6 +102,7 @@ module.exports = {
   invalidateAdminDashboards,
   invalidateTrainerDashboard,
   invalidateClientDashboard,
+  invalidateOnAttendance,
   clearAllDashboardCache,
   getStats,
 };

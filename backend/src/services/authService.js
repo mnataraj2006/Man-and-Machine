@@ -250,9 +250,11 @@ const loginUser = async ({ email, password, tenantSlug = '', mfaCode = '', recov
   const user = await User.findOne({ email: normalizedEmail })
     .select('+password +mfa.secretEncrypted +mfa.recoveryCodeHashes')
     .populate('branchId', 'name city address tenantId')
-    .populate('tenantId', 'name slug logoUrl faviconUrl branding config.timezone config.currency config.currencySymbol config.dateFormat config.timeFormat config.language documentBranding status')
+    .populate('tenantId', 'name slug status config.timezone config.currency config.currencySymbol')
     .populate('customRoleId', 'name permissions isActive');
   if (!user) {
+    const passwordService = require('./passwordService');
+    await passwordService.verifyDummyPassword(password);
     const error = new Error('Invalid email or password.');
     error.statusCode = 401;
     throw error;
@@ -465,6 +467,9 @@ const loginUser = async ({ email, password, tenantSlug = '', mfaCode = '', recov
         name: user.branchId.name,
         city: user.branchId.city,
       } : null,
+      preferences: {
+        theme: user.preferences?.theme || 'dark',
+      },
       trainerAssigned,
       hasActiveMembership,
       activeMembership,

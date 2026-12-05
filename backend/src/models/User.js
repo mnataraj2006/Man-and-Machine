@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const bcrypt = require('bcryptjs');
+const passwordService = require('../services/passwordService');
 
 const userSchema = new mongoose.Schema(
   {
@@ -180,14 +180,13 @@ userSchema.pre('save', async function () {
   ) {
     return;
   }
-  const salt = await bcrypt.genSalt(10);
-  this.password = await bcrypt.hash(this.password, salt);
+  this.password = await passwordService.hashPassword(this.password);
 });
 
 // Compare entered password with hashed password safely
 userSchema.methods.matchPassword = async function (enteredPassword) {
   if (!this.password || !enteredPassword) return false;
-  return await bcrypt.compare(enteredPassword, this.password);
+  return await passwordService.verifyPassword(enteredPassword, this.password);
 };
 
 // Derive public invitation status without exposing token hashes

@@ -21,8 +21,10 @@
     <script>
       (function () {
         try {
-          var isDash = /^\/(admin|trainer|client|account|platform)(\/|$)/.test(window.location.pathname);
-          var resolved = 'dark';
+          var path = window.location.pathname;
+          var isPlatformAuth = /^\/platform\/auth(\/|$)/.test(path);
+          var isDash = !isPlatformAuth && /^\/(admin|trainer|client|account|platform)(\/|$)/.test(path);
+          var resolved = isPlatformAuth ? 'dark' : isDash ? 'dark' : 'light';
           if (isDash) {
             var rawUser = localStorage.getItem('mm_auth_user');
             var user = rawUser ? JSON.parse(rawUser) : null;

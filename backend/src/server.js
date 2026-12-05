@@ -501,6 +501,8 @@ const startServer = async () => {
         try {
           const mongoose = require('mongoose');
           const redisManager = require('./config/redis');
+          const passwordService = require('./services/passwordService');
+          await passwordService.shutdown();
           await redisManager.closeAll();
           await mongoose.disconnect();
         } catch {

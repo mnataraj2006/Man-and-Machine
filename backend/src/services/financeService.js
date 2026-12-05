@@ -810,7 +810,9 @@ const computeFinanceSummary = async ({ tenantId = null, branchId = 'ALL', startD
     throw err;
   }
 
-  await ensureLegacyInvoicesSynced();
+  if (process.env.ENABLE_LEGACY_INVOICE_SYNC === 'true') {
+    await ensureLegacyInvoicesSynced();
+  }
 
   const tenantObjectId = new mongoose.Types.ObjectId(tenantId);
   const branchFilter = {
@@ -832,89 +834,167 @@ const computeFinanceSummary = async ({ tenantId = null, branchId = 'ALL', startD
   const invoiceDateCond = Object.keys(periodMatch).length ? { invoiceDate: periodMatch } : {};
   const expenseDateCond = Object.keys(periodMatch).length ? { expenseDate: periodMatch } : {};
 
-  // Parallel aggregations from real MongoDB records
+  // Consolidated DB-side aggregations (zero full-collection JS reductions or N+1 branch loops)
   const [
-    todayPaidPayments,
-    monthPaidPayments,
-    yearPaidPayments,
-    periodPaidPayments,
-    periodRefundedPayments,
-    pendingCashPayments,
-    approvedCashPayments,
-    rejectedCashPayments,
-    activeInvoices,
-    pendingInvoices,
-    periodActiveExpenses,
-    monthActiveExpenses,
-    yearActiveExpenses,
-    todayActiveExpenses,
+    paymentAgg,
+    invoiceAgg,
+    expenseAgg,
     branches,
     config,
+    outstandingList,
   ] = await Promise.all([
-    Payment.find({ ...branchFilter, status: 'PAID', date: { $gte: todayRange.start, $lte: todayRange.end } }).lean(),
-    Payment.find({ ...branchFilter, status: 'PAID', date: { $gte: monthRange.start, $lte: monthRange.end } }).lean(),
-    Payment.find({ ...branchFilter, status: 'PAID', date: { $gte: yearRange.start, $lte: yearRange.end } }).lean(),
-    Payment.find({ ...branchFilter, status: 'PAID', ...paymentDateCond }).lean(),
-    Payment.find({ ...branchFilter, status: 'REFUNDED', ...paymentDateCond }).lean(),
-    Payment.find({ ...branchFilter, paymentMethod: 'CASH', status: 'PENDING_APPROVAL', ...paymentDateCond }).lean(),
-    Payment.find({ ...branchFilter, paymentMethod: 'CASH', status: 'PAID', ...paymentDateCond }).lean(),
-    Payment.find({ ...branchFilter, paymentMethod: 'CASH', status: 'REJECTED', ...paymentDateCond }).lean(),
-    Invoice.find({ ...branchFilter, status: { $nin: ['CANCELLED', 'REFUNDED'] }, ...invoiceDateCond }).lean(),
-    Invoice.find({
-      ...branchFilter,
-      status: { $in: ['PENDING', 'PARTIALLY_PAID'] },
-      balanceAmount: { $gt: 0 },
-    }).lean(),
-    Expense.find({ ...branchFilter, status: 'ACTIVE', ...expenseDateCond }).lean(),
-    Expense.find({ ...branchFilter, status: 'ACTIVE', expenseDate: { $gte: monthRange.start, $lte: monthRange.end } }).lean(),
-    Expense.find({ ...branchFilter, status: 'ACTIVE', expenseDate: { $gte: yearRange.start, $lte: yearRange.end } }).lean(),
-    Expense.find({ ...branchFilter, status: 'ACTIVE', expenseDate: { $gte: todayRange.start, $lte: todayRange.end } }).lean(),
+    Payment.aggregate([
+      { $match: branchFilter },
+      { $project: { branchId: 1, status: 1, paymentMethod: 1, amount: 1, date: 1 } },
+      {
+        $facet: {
+          todayCollection: [
+            { $match: { status: 'PAID', date: { $gte: todayRange.start, $lte: todayRange.end } } },
+            { $group: { _id: null, total: { $sum: { $ifNull: ['$amount', 0] } } } },
+          ],
+          thisMonthCollection: [
+            { $match: { status: 'PAID', date: { $gte: monthRange.start, $lte: monthRange.end } } },
+            { $group: { _id: null, total: { $sum: { $ifNull: ['$amount', 0] } } } },
+          ],
+          thisYearCollection: [
+            { $match: { status: 'PAID', date: { $gte: yearRange.start, $lte: yearRange.end } } },
+            { $group: { _id: null, total: { $sum: { $ifNull: ['$amount', 0] } } } },
+          ],
+          collectedRevenue: [
+            { $match: { status: 'PAID', ...paymentDateCond } },
+            { $group: { _id: null, total: { $sum: { $ifNull: ['$amount', 0] } } } },
+          ],
+          refunds: [
+            { $match: { status: 'REFUNDED', ...paymentDateCond } },
+            { $group: { _id: null, total: { $sum: { $ifNull: ['$amount', 0] } } } },
+          ],
+          cashSummary: [
+            { $match: { paymentMethod: 'CASH', status: { $in: ['PENDING_APPROVAL', 'PAID', 'REJECTED'] }, ...paymentDateCond } },
+            { $group: { _id: '$status', count: { $sum: 1 }, amount: { $sum: { $ifNull: ['$amount', 0] } } } },
+          ],
+          methodPeriod: [
+            { $match: { status: 'PAID', ...paymentDateCond } },
+            { $group: { _id: { $toUpper: { $ifNull: ['$paymentMethod', 'OTHER'] } }, count: { $sum: 1 }, amount: { $sum: { $ifNull: ['$amount', 0] } } } },
+          ],
+          methodToday: [
+            { $match: { status: 'PAID', date: { $gte: todayRange.start, $lte: todayRange.end } } },
+            { $group: { _id: { $toUpper: { $ifNull: ['$paymentMethod', 'OTHER'] } }, todayAmount: { $sum: { $ifNull: ['$amount', 0] } } } },
+          ],
+          branchPaid: [
+            { $match: { status: 'PAID', ...paymentDateCond } },
+            { $group: { _id: '$branchId', total: { $sum: { $ifNull: ['$amount', 0] } } } },
+          ],
+          branchRefunds: [
+            { $match: { status: 'REFUNDED', ...paymentDateCond } },
+            { $group: { _id: '$branchId', total: { $sum: { $ifNull: ['$amount', 0] } } } },
+          ],
+        },
+      },
+    ]),
+    Invoice.aggregate([
+      { $match: branchFilter },
+      { $project: { branchId: 1, status: 1, totalAmount: 1, balanceAmount: 1, invoiceDate: 1 } },
+      {
+        $facet: {
+          activeSummary: [
+            { $match: { status: { $nin: ['CANCELLED', 'REFUNDED'] }, ...invoiceDateCond } },
+            { $group: { _id: null, count: { $sum: 1 }, total: { $sum: { $ifNull: ['$totalAmount', 0] } } } },
+          ],
+          pendingSummary: [
+            { $match: { status: { $in: ['PENDING', 'PARTIALLY_PAID'] }, balanceAmount: { $gt: 0 } } },
+            { $group: { _id: null, count: { $sum: 1 }, total: { $sum: { $ifNull: ['$balanceAmount', 0] } } } },
+          ],
+          branchActive: [
+            { $match: { status: { $nin: ['CANCELLED', 'REFUNDED'] }, ...invoiceDateCond } },
+            { $group: { _id: '$branchId', count: { $sum: 1 }, total: { $sum: { $ifNull: ['$totalAmount', 0] } } } },
+          ],
+          branchPending: [
+            { $match: { status: { $in: ['PENDING', 'PARTIALLY_PAID'] }, balanceAmount: { $gt: 0 } } },
+            { $group: { _id: '$branchId', total: { $sum: { $ifNull: ['$balanceAmount', 0] } } } },
+          ],
+        },
+      },
+    ]),
+    Expense.aggregate([
+      { $match: { ...branchFilter, status: 'ACTIVE' } },
+      { $project: { branchId: 1, amount: 1, expenseDate: 1 } },
+      {
+        $facet: {
+          totalExpenses: [
+            { $match: expenseDateCond },
+            { $group: { _id: null, total: { $sum: { $ifNull: ['$amount', 0] } } } },
+          ],
+          monthExpenses: [
+            { $match: { expenseDate: { $gte: monthRange.start, $lte: monthRange.end } } },
+            { $group: { _id: null, total: { $sum: { $ifNull: ['$amount', 0] } } } },
+          ],
+          yearExpenses: [
+            { $match: { expenseDate: { $gte: yearRange.start, $lte: yearRange.end } } },
+            { $group: { _id: null, total: { $sum: { $ifNull: ['$amount', 0] } } } },
+          ],
+          todayExpenses: [
+            { $match: { expenseDate: { $gte: todayRange.start, $lte: todayRange.end } } },
+            { $group: { _id: null, total: { $sum: { $ifNull: ['$amount', 0] } } } },
+          ],
+          branchExpenses: [
+            { $match: expenseDateCond },
+            { $group: { _id: '$branchId', total: { $sum: { $ifNull: ['$amount', 0] } } } },
+          ],
+        },
+      },
+    ]),
     Branch.find({
       tenantId: tenantObjectId,
       isActive: true,
       ...(branchFilter.branchId ? { _id: branchFilter.branchId } : {}),
-    }).lean(),
+    })
+      .select('name city')
+      .lean(),
     FinanceConfig.getOrCreateConfig(tenantObjectId),
+    Invoice.find({
+      ...branchFilter,
+      status: { $in: ['PENDING', 'PARTIALLY_PAID'] },
+      balanceAmount: { $gt: 0 },
+    })
+      .sort({ dueDate: 1, invoiceDate: -1 })
+      .limit(50)
+      .select('invoiceNumber clientId branchId totalAmount paidAmount balanceAmount status dueDate invoiceDate description')
+      .populate('clientId', 'name email phone')
+      .populate('branchId', 'name city code')
+      .lean(),
   ]);
 
-  const sumAmounts = (arr, field = 'amount') =>
-    roundMoney(arr.reduce((acc, item) => acc + (Number(item[field]) || 0), 0));
+  const pF = paymentAgg[0] || {};
+  const iF = invoiceAgg[0] || {};
+  const eF = expenseAgg[0] || {};
 
-  const todayCollection = sumAmounts(todayPaidPayments);
-  const thisMonthCollection = sumAmounts(monthPaidPayments);
-  const thisYearCollection = sumAmounts(yearPaidPayments);
+  const todayCollection = roundMoney(pF.todayCollection?.[0]?.total || 0);
+  const thisMonthCollection = roundMoney(pF.thisMonthCollection?.[0]?.total || 0);
+  const thisYearCollection = roundMoney(pF.thisYearCollection?.[0]?.total || 0);
+  const collectedRevenue = roundMoney(pF.collectedRevenue?.[0]?.total || 0);
+  const refunds = roundMoney(pF.refunds?.[0]?.total || 0);
 
-  const grossRevenue = sumAmounts(activeInvoices, 'totalAmount');
-  const collectedRevenue = sumAmounts(periodPaidPayments);
-  const refunds = sumAmounts(periodRefundedPayments);
-  const pendingBalance = sumAmounts(pendingInvoices, 'balanceAmount');
+  const grossRevenue = roundMoney(iF.activeSummary?.[0]?.total || 0);
+  const totalInvoices = iF.activeSummary?.[0]?.count || 0;
+  const pendingBalance = roundMoney(iF.pendingSummary?.[0]?.total || 0);
+  const pendingInvoicesCount = iF.pendingSummary?.[0]?.count || 0;
 
-  const totalExpenses = sumAmounts(periodActiveExpenses);
-  const monthExpenses = sumAmounts(monthActiveExpenses);
-  const yearExpenses = sumAmounts(yearActiveExpenses);
-  const todayExpenses = sumAmounts(todayActiveExpenses);
+  const totalExpenses = roundMoney(eF.totalExpenses?.[0]?.total || 0);
+  const monthExpenses = roundMoney(eF.monthExpenses?.[0]?.total || 0);
+  const yearExpenses = roundMoney(eF.yearExpenses?.[0]?.total || 0);
+  const todayExpenses = roundMoney(eF.todayExpenses?.[0]?.total || 0);
 
   const netRevenue = roundMoney(collectedRevenue - refunds - totalExpenses);
   const monthNetRevenue = roundMoney(thisMonthCollection - monthExpenses);
 
-  // Payment method breakdown (for period)
   const methodTotalsMap = {};
-  for (const p of periodPaidPayments) {
-    const code = (p.paymentMethod || 'OTHER').toUpperCase();
-    if (!methodTotalsMap[code]) {
-      methodTotalsMap[code] = { code, count: 0, amount: 0, todayAmount: 0 };
-    }
-    methodTotalsMap[code].count += 1;
-    methodTotalsMap[code].amount = roundMoney(methodTotalsMap[code].amount + (Number(p.amount) || 0));
+  for (const m of pF.methodPeriod || []) {
+    methodTotalsMap[m._id] = { code: m._id, count: m.count || 0, amount: roundMoney(m.amount || 0), todayAmount: 0 };
   }
-  for (const p of todayPaidPayments) {
-    const code = (p.paymentMethod || 'OTHER').toUpperCase();
-    if (!methodTotalsMap[code]) {
-      methodTotalsMap[code] = { code, count: 0, amount: 0, todayAmount: 0 };
-    }
-    methodTotalsMap[code].todayAmount = roundMoney(methodTotalsMap[code].todayAmount + (Number(p.amount) || 0));
+  for (const m of pF.methodToday || []) {
+    if (!methodTotalsMap[m._id]) methodTotalsMap[m._id] = { code: m._id, count: 0, amount: 0, todayAmount: 0 };
+    methodTotalsMap[m._id].todayAmount = roundMoney(m.todayAmount || 0);
   }
-
   const labelLookup = {};
   for (const pm of config.paymentMethods || []) {
     labelLookup[pm.code] = pm.label;
@@ -924,46 +1004,36 @@ const computeFinanceSummary = async ({ tenantId = null, branchId = 'ALL', startD
     label: labelLookup[m.code] || m.code,
   }));
 
-  // Branch-wise breakdown
-  const branchBreakdown = await Promise.all(
-    branches.map(async (b) => {
-      const [bPaid, bRefunds, bActiveInv, bPendingInv, bExpenses] = await Promise.all([
-        Payment.find({ tenantId: tenantObjectId, branchId: b._id, status: 'PAID', ...paymentDateCond }).lean(),
-        Payment.find({ tenantId: tenantObjectId, branchId: b._id, status: 'REFUNDED', ...paymentDateCond }).lean(),
-        Invoice.find({ tenantId: tenantObjectId, branchId: b._id, status: { $nin: ['CANCELLED', 'REFUNDED'] }, ...invoiceDateCond }).lean(),
-        Invoice.find({ tenantId: tenantObjectId, branchId: b._id, status: { $in: ['PENDING', 'PARTIALLY_PAID'] }, balanceAmount: { $gt: 0 } }).lean(),
-        Expense.find({ tenantId: tenantObjectId, branchId: b._id, status: 'ACTIVE', ...expenseDateCond }).lean(),
-      ]);
+  const bPaidMap = new Map((pF.branchPaid || []).map((x) => [String(x._id), roundMoney(x.total || 0)]));
+  const bRefMap = new Map((pF.branchRefunds || []).map((x) => [String(x._id), roundMoney(x.total || 0)]));
+  const bActMap = new Map((iF.branchActive || []).map((x) => [String(x._id), x]));
+  const bPendMap = new Map((iF.branchPending || []).map((x) => [String(x._id), roundMoney(x.total || 0)]));
+  const bExpMap = new Map((eF.branchExpenses || []).map((x) => [String(x._id), roundMoney(x.total || 0)]));
 
-      const bCollected = sumAmounts(bPaid);
-      const bRefundAmt = sumAmounts(bRefunds);
-      const bExpenseAmt = sumAmounts(bExpenses);
-      return {
-        branchId: b._id,
-        city: b.city,
-        name: b.name,
-        invoiceCount: bActiveInv.length,
-        grossRevenue: sumAmounts(bActiveInv, 'totalAmount'),
-        collectedRevenue: bCollected,
-        refunds: bRefundAmt,
-        outstanding: sumAmounts(bPendingInv, 'balanceAmount'),
-        expenses: bExpenseAmt,
-        netRevenue: roundMoney(bCollected - bRefundAmt - bExpenseAmt),
-      };
-    })
-  );
+  const branchBreakdown = branches.map((b) => {
+    const bid = String(b._id);
+    const bCollected = bPaidMap.get(bid) || 0;
+    const bRefundAmt = bRefMap.get(bid) || 0;
+    const bExpenseAmt = bExpMap.get(bid) || 0;
+    const bAct = bActMap.get(bid);
+    return {
+      branchId: b._id,
+      city: b.city,
+      name: b.name,
+      invoiceCount: bAct?.count || 0,
+      grossRevenue: roundMoney(bAct?.total || 0),
+      collectedRevenue: bCollected,
+      refunds: bRefundAmt,
+      outstanding: bPendMap.get(bid) || 0,
+      expenses: bExpenseAmt,
+      netRevenue: roundMoney(bCollected - bRefundAmt - bExpenseAmt),
+    };
+  });
 
-  // Outstanding invoices list (top 25 most urgent)
-  const outstandingList = await Invoice.find({
-    ...branchFilter,
-    status: { $in: ['PENDING', 'PARTIALLY_PAID'] },
-    balanceAmount: { $gt: 0 },
-  })
-    .sort({ dueDate: 1, invoiceDate: -1 })
-    .limit(50)
-    .populate('clientId', 'name email phone')
-    .populate('branchId', 'name city code')
-    .lean();
+  const cashByStatus = new Map((pF.cashSummary || []).map((c) => [c._id, c]));
+  const pendCash = cashByStatus.get('PENDING_APPROVAL') || { count: 0, amount: 0 };
+  const appCash = cashByStatus.get('PAID') || { count: 0, amount: 0 };
+  const rejCash = cashByStatus.get('REJECTED') || { count: 0, amount: 0 };
 
   return {
     todayDate: todayStr,
@@ -980,18 +1050,18 @@ const computeFinanceSummary = async ({ tenantId = null, branchId = 'ALL', startD
     yearExpenses,
     netRevenue,
     monthNetRevenue,
-    totalInvoices: activeInvoices.length,
-    pendingInvoicesCount: pendingInvoices.length,
+    totalInvoices,
+    pendingInvoicesCount,
     paymentMethodBreakdown,
     branchBreakdown,
     outstandingInvoices: outstandingList,
     cashApprovalSummary: {
-      pendingCashCount: pendingCashPayments.length,
-      pendingCashAmount: sumAmounts(pendingCashPayments),
-      approvedCashCount: approvedCashPayments.length,
-      approvedCashAmount: sumAmounts(approvedCashPayments),
-      rejectedCashCount: rejectedCashPayments.length,
-      rejectedCashAmount: sumAmounts(rejectedCashPayments),
+      pendingCashCount: pendCash.count,
+      pendingCashAmount: roundMoney(pendCash.amount),
+      approvedCashCount: appCash.count,
+      approvedCashAmount: roundMoney(appCash.amount),
+      rejectedCashCount: rejCash.count,
+      rejectedCashAmount: roundMoney(rejCash.amount),
     },
   };
 };

@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const bcrypt = require('bcryptjs');
+const passwordService = require('./passwordService');
 const PendingGymRegistration = require('../models/PendingGymRegistration');
 const SaasPlan = require('../models/SaasPlan');
 const SaasBillingConfig = require('../models/SaasBillingConfig');
@@ -292,7 +292,7 @@ async function initiatePublicRegistration(payload = {}) {
 
   const quote = await calculateRegistrationQuote({ planId, planCode, billingInterval });
   const registrationRef = `REG-${crypto.randomBytes(5).toString('hex').toUpperCase()}`;
-  const passwordHash = await bcrypt.hash(String(owner.password), 10);
+  const passwordHash = await passwordService.hashPassword(String(owner.password), 10);
 
   const order = await paymentGateway.createOrder({
     amountPaise: Math.round(quote.pricing.totalAmount * 100),

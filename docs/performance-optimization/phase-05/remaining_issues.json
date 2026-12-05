@@ -1,0 +1,20 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T11:18:00.533Z",
+    "phase": 5,
+    "environment": "isolated-localhost-RedisMemoryServer+MongoMemoryReplSet",
+    "productionDatabaseTouched": false
+  },
+  "remainingForPhase6": [
+    {
+      "id": "PERF-007-SCHED",
+      "description": "5 in-process schedulers + OutboxWorker still run inside web process; migrate to BullMQ in Phase 6",
+      "targetPhase": "Phase 6"
+    },
+    {
+      "id": "ENDURANCE-30M",
+      "description": "30-minute sustained endurance test should be run in staging environment (10s local endurance passed 750/750)",
+      "targetPhase": "Phase 6/Staging"
+    }
+  ]
+}

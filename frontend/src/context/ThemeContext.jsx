@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import authService from '../services/auth.js';
 import settingsService from '../services/settingsService.js';
 
@@ -89,6 +89,8 @@ export function ThemeProvider({ children }) {
   const [isSaving, setIsSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState(null);
   const [error, setError] = useState(null);
+  const themeMutationSeqRef = useRef(0);
+  const syncedUserIdRef = useRef(null);
 
   const isDashboardRoute = isDashboardPath(routePath);
   const resolvedTheme = theme === 'system' ? systemTheme : theme;
@@ -120,22 +122,33 @@ export function ThemeProvider({ children }) {
   }, [isDashboardRoute, routePath, resolvedTheme]);
 
   // Sync from localStorage auth user and remote MongoDB /api/settings
-  const syncFromAuth = useCallback(async () => {
+  const syncFromAuth = useCallback(async (forceRemote = false) => {
     const isAuthed = authService.isAuthenticated();
     const currentUser = authService.getUser();
     setAuthUser(currentUser);
 
     if (!isAuthed || !currentUser) {
+      syncedUserIdRef.current = null;
       setThemeState('dark');
       return;
     }
 
+    const userId = getUserId(currentUser);
     const initialTheme = getCachedThemeForUser(currentUser);
     setThemeState(initialTheme);
     persistCachedThemeForUser(currentUser, initialTheme);
 
+    if (!forceRemote && userId && syncedUserIdRef.current === userId) {
+      return;
+    }
+
+    const seqAtStart = themeMutationSeqRef.current;
     try {
       const data = await settingsService.getSettings();
+      if (seqAtStart !== themeMutationSeqRef.current) {
+        return;
+      }
+      if (userId) syncedUserIdRef.current = userId;
       const serverTheme = normalizeTheme(data?.preferences?.theme);
       setThemeState(serverTheme);
       persistCachedThemeForUser(currentUser, serverTheme);
@@ -144,14 +157,15 @@ export function ThemeProvider({ children }) {
     }
   }, []);
 
-  // Re-sync when route enters/switches dashboard or auth changes
+  // Sync when auth user changes or when first entering a dashboard route
   useEffect(() => {
-    syncFromAuth();
+    syncFromAuth(false);
   }, [routePath, syncFromAuth]);
 
   useEffect(() => {
     const handleAuthOrStorage = () => {
-      syncFromAuth();
+      syncedUserIdRef.current = null;
+      syncFromAuth(true);
     };
     window.addEventListener('mm-auth-changed', handleAuthOrStorage);
     window.addEventListener('storage', handleAuthOrStorage);
@@ -167,6 +181,7 @@ export function ThemeProvider({ children }) {
       const validTheme = normalizeTheme(nextTheme);
       const previousTheme = theme;
       const currentUser = authService.getUser() || authUser;
+      const seq = ++themeMutationSeqRef.current;
 
       setError(null);
       setSaveStatus(null);
@@ -182,13 +197,21 @@ export function ThemeProvider({ children }) {
       try {
         setIsSaving(true);
         const res = await settingsService.updateSettings(validTheme);
+        if (seq !== themeMutationSeqRef.current) {
+          return;
+        }
         const confirmed = normalizeTheme(res?.preferences?.theme || validTheme);
+        const uid = getUserId(currentUser);
+        if (uid) syncedUserIdRef.current = uid;
         setThemeState(confirmed);
         if (currentUser) {
           persistCachedThemeForUser(currentUser, confirmed);
         }
         setSaveStatus('Appearance preference saved.');
       } catch (err) {
+        if (seq !== themeMutationSeqRef.current) {
+          return;
+        }
         // Roll back on persistence failure so UI matches persisted state
         setThemeState(previousTheme);
         if (currentUser) {
@@ -196,7 +219,9 @@ export function ThemeProvider({ children }) {
         }
         setError(err.message || 'Unable to save theme preference.');
       } finally {
-        setIsSaving(false);
+        if (seq === themeMutationSeqRef.current) {
+          setIsSaving(false);
+        }
       }
     },
     [theme, authUser]

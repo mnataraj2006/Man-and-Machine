@@ -1,0 +1,15 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T11:18:00.533Z",
+    "phase": 5,
+    "environment": "isolated-localhost-RedisMemoryServer+MongoMemoryReplSet",
+    "productionDatabaseTouched": false
+  },
+  "endpoint": "POST /iclock/cdata",
+  "resultDuringLoginBurst": {
+    "requests": 10,
+    "p50Ms": 108.52,
+    "p95Ms": 387.83
+  },
+  "admsCacheInvalidationFix": "Restored dashboardCache.invalidateOnAttendance() in backend/src/utils/dashboardCache.js"
+}
