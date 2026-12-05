@@ -1,8 +1,0 @@
-{
-  "activeMemberCount": 2,
-  "totalMemberCount": 3,
-  "assertions": {
-    "data003_activeMemberCountAtLeast2": true,
-    "data003_totalMemberCountAtLeast2": true
-  }
-}

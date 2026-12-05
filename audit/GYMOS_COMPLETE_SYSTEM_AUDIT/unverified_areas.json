@@ -1,8 +1,0 @@
-{
-  "browser": "Authenticated portal pages, keyboard/focus and assistive technology journeys incomplete. Seven public route renders only.",
-  "database": "Nested lookups, raw writes, legacy migrations, production index inventory and restore rehearsal lack exhaustive proof.",
-  "runtime": "Existing tests validate selected fixtures. Endpoint hit counts were not instrumented.",
-  "hardware": "No hardware-in-loop evidence for enrollment, relay, offline revocation or post-reset reconciliation.",
-  "external": "Provider settlement, notification delivery, deployed replicas and recovery time were not observed.",
-  "source": "Lexical inventory indexes source but does not establish manual review of each action, controller, model or query."
-}

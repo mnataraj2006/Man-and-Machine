@@ -1,4 +1,0 @@
-{
-  "isolatedTests": "PASS",
-  "liveProductionGateway": "EXTERNALLY_BLOCKED (live credentials and webhook signing secret required)"
-}

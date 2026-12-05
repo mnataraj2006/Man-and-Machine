@@ -1,9 +1,0 @@
-{
-  "status": "READY",
-  "resolvedIssues": 8,
-  "journeysPassed": 13,
-  "journeysTotal": 13,
-  "financialFixturePassed": true,
-  "browserChecksPassed": true,
-  "frontendBuildPassed": true
-}
