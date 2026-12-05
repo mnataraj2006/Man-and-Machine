@@ -12,7 +12,7 @@
   "author": "GymOS / Man & Machine",
   "license": "UNLICENSED",
   "devDependencies": {
-    "electron": "^35.1.5",
+    "electron": "^45.6.1",
     "electron-builder": "^26.0.12"
   },
   "build": {
