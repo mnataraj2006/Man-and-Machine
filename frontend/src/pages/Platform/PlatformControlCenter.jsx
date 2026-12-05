@@ -145,7 +145,7 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
           limit: tenantLimit,
         });
         setTenantsData(res);
-        const deepTenantId = resolveTenantIdFromPath(currentPath || window.location.pathname);
+        const deepTenantId = resolveTenantIdFromPath(activePath);
         if (deepTenantId) {
           setTenantDetailLoading(true);
           const detail = await platformService.getTenantDetails(deepTenantId).catch(() => null);
@@ -228,7 +228,7 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
     } finally {
       setLoading(false);
     }
-  }, [section, tenantSearch, tenantStatusFilter, tenantPage, tenantLimit, dashboardPeriod, revenueFilters, deviceFilters, announcementFilters, currentPath, showNotice]);
+  }, [section, tenantSearch, tenantStatusFilter, tenantPage, tenantLimit, dashboardPeriod, revenueFilters, deviceFilters, announcementFilters, activePath, showNotice]);
 
   useEffect(() => {
     if (section !== 'plans' && section !== 'not_found') {
@@ -412,7 +412,7 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
         )}
 
         {section === 'not_found' && (
-          <NotFound compact path={currentPath || window.location.pathname} onNavigate={onNavigate} />
+          <NotFound compact path={activePath} onNavigate={onNavigate} />
         )}
 
         {section === 'dashboard' && (

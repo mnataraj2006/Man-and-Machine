@@ -1,0 +1,36 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T09:15:23.848Z",
+    "commit": "468f882",
+    "environment": "isolated-localhost-benchmark",
+    "host": null,
+    "productionDatabaseTouched": false,
+    "productionCodeModified": false
+  },
+  "recommendations": [
+    {
+      "technology": "Redis (ioredis)",
+      "justification": "Replace per-request MongoDB RateLimitBucket writes, share dashboardCache/auth session lookups across instances, and back Socket.IO adapter.",
+      "evidenceRef": "PERF-003, PERF-004, PERF-007",
+      "priority": "High (Phase 4)"
+    },
+    {
+      "technology": "BullMQ (on Redis)",
+      "justification": "Move 5 in-process setInterval/scheduler loops and OutboxWorker out of the web request process with leader/lock guarantees.",
+      "evidenceRef": "PERF-007",
+      "priority": "High (Phase 6)"
+    },
+    {
+      "technology": "Worker Threads / Native Argon2 or offloaded bcrypt",
+      "justification": "Prevent bcryptjs from blocking the main Node event loop (660ms p95 lag at c=5).",
+      "evidenceRef": "PERF-006",
+      "priority": "Medium (Phase 5)"
+    },
+    {
+      "technology": "OpenTelemetry + Prometheus / Grafana",
+      "justification": "Provide real-time p50/p95/p99 latency histograms, event-loop lag, and MongoDB query metrics in production.",
+      "evidenceRef": "OBSERVABILITY_AUDIT.md",
+      "priority": "Medium (Phase 8)"
+    }
+  ]
+}

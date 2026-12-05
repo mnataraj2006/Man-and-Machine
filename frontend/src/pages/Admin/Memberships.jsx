@@ -32,6 +32,13 @@ export default function Memberships({ onNavigate }) {
   const [branchFilter, setBranchFilter] = useState(selectedBranch);
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [expiryFilter, setExpiryFilter] = useState('ALL'); // 'ALL' | '7' | '30'
+  const [search, setSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const fetchSeqRef = React.useRef(0);
 
   // Plans Catalog (used for Assign Membership pricing lookup)
   const [plans, setPlans] = useState([]);
@@ -64,34 +71,51 @@ export default function Memberships({ onNavigate }) {
 
   useEffect(() => {
     setBranchFilter(selectedBranch);
+    setPage(1);
   }, [selectedBranch]);
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setPage(1);
+      setAppliedSearch(search.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
   const fetchData = async () => {
+    const seq = ++fetchSeqRef.current;
     setLoading(true);
     setError(null);
     try {
       const [plansRes, res, clientsRes] = await Promise.all([
         adminService.getMembershipPlans(),
         adminService.getClientMemberships({
+          page,
+          limit: pageSize,
+          search: appliedSearch || undefined,
           branchId: branchFilter,
           status: statusFilter,
           expiringSoon: expiryFilter !== 'ALL' ? expiryFilter : undefined,
         }),
-        adminService.getClients({ limit: 100 }),
+        adminService.getClients({ limit: 50 }),
       ]);
+      if (seq !== fetchSeqRef.current) return;
       setPlans(plansRes.plans || []);
       setMemberships(res.memberships || []);
+      setTotalCount(res.total ?? (res.memberships ? res.memberships.length : 0));
+      setTotalPages(Math.max(1, res.totalPages || 1));
       if (clientsRes.clients) setAllClientsList(clientsRes.clients);
     } catch (err) {
+      if (seq !== fetchSeqRef.current) return;
       setError(err.message || 'Failed to load membership records');
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) setLoading(false);
     }
   };
 
   useEffect(() => {
     fetchData();
-  }, [branchFilter, statusFilter, expiryFilter]);
+  }, [branchFilter, statusFilter, expiryFilter, page, pageSize, appliedSearch]);
 
   // Helper to re-calculate pricing for assignment
   const recalculateAssignPricing = (userId, branchId, planId, currentPlans = plans) => {
@@ -257,9 +281,20 @@ export default function Memberships({ onNavigate }) {
           {/* Filters Bar */}
           <div className="bg-[#111114] border border-[#2A2A32] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-[#9CA0A8] absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search member or plan..."
+                  className="pl-8 pr-3 py-2 bg-[#111114] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] placeholder-[#6B7280] focus:outline-none focus:border-[#F24B3D] w-48 sm:w-56"
+                />
+              </div>
+
               <select
                 value={branchFilter}
-                onChange={(e) => setBranchFilter(e.target.value)}
+                onChange={(e) => { setBranchFilter(e.target.value); setPage(1); }}
                 className="px-3 py-2 bg-[#111114] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
               >
                 <option value="ALL">All Branches</option>
@@ -272,7 +307,7 @@ export default function Memberships({ onNavigate }) {
 
               <select
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
+                onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
                 className="px-3 py-2 bg-[#111114] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
               >
                 <option value="ALL">All Statuses</option>
@@ -284,7 +319,7 @@ export default function Memberships({ onNavigate }) {
 
               <select
                 value={expiryFilter}
-                onChange={(e) => setExpiryFilter(e.target.value)}
+                onChange={(e) => { setExpiryFilter(e.target.value); setPage(1); }}
                 className="px-3 py-2 bg-[#111114] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
               >
                 <option value="ALL">All Expiry Dates</option>
@@ -294,7 +329,7 @@ export default function Memberships({ onNavigate }) {
             </div>
 
             <span className="text-xs font-mono text-[#9CA0A8]">
-              Found {memberships.length} records
+              Found {totalCount} records
             </span>
           </div>
 
@@ -431,6 +466,42 @@ export default function Memberships({ onNavigate }) {
                   )}
                 </tbody>
               </table>
+            </div>
+            {/* Pagination Footer */}
+            <div className="px-4 py-3 border-t border-[#2A2A32] bg-[#111114] flex flex-wrap items-center justify-between gap-3 text-xs text-[#9CA0A8]">
+              <div className="flex items-center gap-2">
+                <span>Rows:</span>
+                <select
+                  value={pageSize}
+                  onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}
+                  className="bg-[#16161A] border border-[#2A2A32] rounded-lg px-2 py-1 text-xs text-[#F5F5F7]"
+                >
+                  {[15, 25, 50, 100].map((sz) => (
+                    <option key={sz} value={sz}>{sz}</option>
+                  ))}
+                </select>
+                <span className="font-mono">
+                  Page {page} of {totalPages} ({totalCount} total)
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={page <= 1 || loading}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="px-3 py-1.5 rounded-lg bg-[#16161A] border border-[#2A2A32] text-[#F5F5F7] disabled:opacity-40 cursor-pointer"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={page >= totalPages || loading}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="px-3 py-1.5 rounded-lg bg-[#16161A] border border-[#2A2A32] text-[#F5F5F7] disabled:opacity-40 cursor-pointer"
+                >
+                  Next
+                </button>
+              </div>
             </div>
           </div>
         </div>

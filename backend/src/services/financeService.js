@@ -150,9 +150,9 @@ const generateSequentialNumber = async ({
   else if (kind === 'EXPENSE') prefix = config.invoiceSettings?.expensePrefix || 'EXP';
 
   const counterKey = `${kind}:${prefix}:${branchCode}:${year}`;
-  const startSeed = Math.max(1, Number(config.invoiceSettings?.sequenceStart) || 1);
+  let startSeed = Math.max(1, Number(config.invoiceSettings?.sequenceStart) || 1);
   const counterFilter = { tenantId: resolvedTenantId, key: counterKey };
-  const opts = session ? { new: true, session } : { new: true };
+  const opts = session ? { returnDocument: 'after', session } : { returnDocument: 'after' };
 
   let counter = await FinanceCounter.findOneAndUpdate(
     counterFilter,
@@ -161,6 +161,29 @@ const generateSequentialNumber = async ({
   );
 
   if (!counter) {
+    // Seed above any pre-existing/imported records for this tenant/prefix/branch/year
+    const escapedPrefix = `${prefix}-${branchCode}-${year}-`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const numRegex = new RegExp(`^${escapedPrefix}(\\d+)$`);
+    let existingMaxSeq = 0;
+    if (kind === 'INVOICE') {
+      const q = Invoice.findOne({ tenantId: resolvedTenantId, invoiceNumber: { $regex: numRegex } })
+        .sort({ invoiceNumber: -1 })
+        .select('invoiceNumber');
+      if (session) q.session(session);
+      const latest = await q.lean();
+      const m = latest?.invoiceNumber?.match(numRegex);
+      if (m) existingMaxSeq = parseInt(m[1], 10) || 0;
+    } else if (kind === 'RECEIPT') {
+      const q = Payment.findOne({ tenantId: resolvedTenantId, receiptNumber: { $regex: numRegex } })
+        .sort({ receiptNumber: -1 })
+        .select('receiptNumber');
+      if (session) q.session(session);
+      const latest = await q.lean();
+      const m = latest?.receiptNumber?.match(numRegex);
+      if (m) existingMaxSeq = parseInt(m[1], 10) || 0;
+    }
+    startSeed = Math.max(startSeed, existingMaxSeq + 1);
+
     try {
       const [created] = await FinanceCounter.create(
         [{ tenantId: resolvedTenantId, key: counterKey, seq: startSeed }],

@@ -1,0 +1,529 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T09:15:23.848Z",
+    "commit": "468f882",
+    "environment": "isolated-localhost-benchmark",
+    "host": null,
+    "productionDatabaseTouched": false,
+    "productionCodeModified": false
+  },
+  "totalExplicitIndexes": 131,
+  "models": [
+    {
+      "modelName": "AccessControlEvent",
+      "explicitIndexes": 2,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "modelName": "AccessController",
+      "explicitIndexes": 1,
+      "uniqueFields": 0,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "modelName": "AdmsBridgeState",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "Attendance",
+      "explicitIndexes": 7,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": true
+    },
+    {
+      "modelName": "AttendanceNotification",
+      "explicitIndexes": 2,
+      "uniqueFields": 2,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "modelName": "BackupRecord",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "BiometricConsent",
+      "explicitIndexes": 0,
+      "uniqueFields": 0,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "modelName": "BiometricDevice",
+      "explicitIndexes": 4,
+      "uniqueFields": 3,
+      "hasTenantId": true,
+      "hasBranchId": true
+    },
+    {
+      "modelName": "BiometricDeviceCommand",
+      "explicitIndexes": 4,
+      "uniqueFields": 2,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "modelName": "BiometricDeviceLog",
+      "explicitIndexes": 2,
+      "uniqueFields": 0,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "modelName": "BiometricDeviceSyncJob",
+      "explicitIndexes": 2,
+      "uniqueFields": 0,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "modelName": "BiometricEnrollment",
+      "explicitIndexes": 6,
+      "uniqueFields": 3,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "modelName": "BiometricPinSequence",
+      "explicitIndexes": 0,
+      "uniqueFields": 0,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "BiometricUserMapping",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "modelName": "Branch",
+      "explicitIndexes": 2,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "BridgePairingCode",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": true
+    },
+    {
+      "modelName": "BridgeRegistration",
+      "explicitIndexes": 2,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": true
+    },
+    {
+      "modelName": "ClientProfile",
+      "explicitIndexes": 5,
+      "uniqueFields": 2,
+      "hasTenantId": true,
+      "hasBranchId": true
+    },
+    {
+      "modelName": "ClientSequence",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "CustomRole",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "DashboardConfiguration",
+      "explicitIndexes": 0,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": true
+    },
+    {
+      "modelName": "EmailLog",
+      "explicitIndexes": 2,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "modelName": "EmailTemplate",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "Employee",
+      "explicitIndexes": 4,
+      "uniqueFields": 2,
+      "hasTenantId": true,
+      "hasBranchId": true
+    },
+    {
+      "modelName": "Enquiry",
+      "explicitIndexes": 1,
+      "uniqueFields": 0,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "modelName": "Exercise",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "Expense",
+      "explicitIndexes": 3,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": true
+    },
+    {
+      "modelName": "FinanceConfig",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "FinanceCounter",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "IdempotencyRecord",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "Invoice",
+      "explicitIndexes": 4,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": true
+    },
+    {
+      "modelName": "Membership",
+      "explicitIndexes": 6,
+      "uniqueFields": 0,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "modelName": "MembershipPlan",
+      "explicitIndexes": 0,
+      "uniqueFields": 0,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "modelName": "MigrationRecord",
+      "explicitIndexes": 0,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "Notification",
+      "explicitIndexes": 2,
+      "uniqueFields": 0,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "OutboxEvent",
+      "explicitIndexes": 2,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "Payment",
+      "explicitIndexes": 5,
+      "uniqueFields": 3,
+      "hasTenantId": true,
+      "hasBranchId": true
+    },
+    {
+      "modelName": "PendingBiometricDevice",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": true
+    },
+    {
+      "modelName": "PendingGymRegistration",
+      "explicitIndexes": 0,
+      "uniqueFields": 3,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "PlatformAnnouncement",
+      "explicitIndexes": 3,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "PlatformAuditLog",
+      "explicitIndexes": 3,
+      "uniqueFields": 0,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "PlatformSettings",
+      "explicitIndexes": 0,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "PlatformSupportAccessSession",
+      "explicitIndexes": 0,
+      "uniqueFields": 0,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "ProgressRecord",
+      "explicitIndexes": 1,
+      "uniqueFields": 0,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "RefundRecord",
+      "explicitIndexes": 2,
+      "uniqueFields": 2,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "RevokedToken",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "SaasBillingConfig",
+      "explicitIndexes": 0,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "SaasFeature",
+      "explicitIndexes": 0,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "SaasInvoice",
+      "explicitIndexes": 2,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "SaasPayment",
+      "explicitIndexes": 2,
+      "uniqueFields": 2,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "SaasPlan",
+      "explicitIndexes": 0,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "SaasPlanVersion",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "SaasSubscription",
+      "explicitIndexes": 5,
+      "uniqueFields": 2,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "SaasWebhookEvent",
+      "explicitIndexes": 2,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "SchedulerLock",
+      "explicitIndexes": 0,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "SmsLog",
+      "explicitIndexes": 2,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "modelName": "SmsSettings",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "SmsTemplate",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "StaffInvitation",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "SupportTicket",
+      "explicitIndexes": 2,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "Tenant",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "TenantUsageCounter",
+      "explicitIndexes": 0,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "TrainerBooking",
+      "explicitIndexes": 3,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "modelName": "TrainerNote",
+      "explicitIndexes": 1,
+      "uniqueFields": 0,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "TrainerProfile",
+      "explicitIndexes": 1,
+      "uniqueFields": 2,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "modelName": "TrainingAppointment",
+      "explicitIndexes": 4,
+      "uniqueFields": 0,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "modelName": "User",
+      "explicitIndexes": 3,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": true
+    },
+    {
+      "modelName": "WhatsAppAutomation",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "WhatsAppMessage",
+      "explicitIndexes": 2,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "modelName": "WhatsAppTemplate",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "modelName": "WorkoutPlan",
+      "explicitIndexes": 2,
+      "uniqueFields": 0,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "modelName": "WorkoutSession",
+      "explicitIndexes": 3,
+      "uniqueFields": 0,
+      "hasTenantId": false,
+      "hasBranchId": false
+    }
+  ],
+  "observedIssues": [
+    {
+      "model": "Membership",
+      "issue": "Active expiry query (tenantId + status + expiryDate) triggered blocking SORT stage (500 docs examined for 20 returned, 40ms) due to index order mismatch.",
+      "evidenceSource": "raw_benchmark_output.json#explainResults"
+    },
+    {
+      "model": "ClientProfile",
+      "issue": "adminController.getClients executes ClientProfile.find(walkInQuery).populate(...).sort({ createdAt: -1 }).lean() without .limit(), returning entire tenant walk-in dataset.",
+      "evidenceSource": "backend/src/controllers/adminController.js:971-975"
+    }
+  ]
+}

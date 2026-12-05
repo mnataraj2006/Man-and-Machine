@@ -1,0 +1,99 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T09:15:23.848Z",
+    "commit": "468f882",
+    "environment": "isolated-localhost-benchmark",
+    "host": null,
+    "productionDatabaseTouched": false,
+    "productionCodeModified": false
+  },
+  "summaryCounts": {
+    "P0": 2,
+    "P1": 6,
+    "P2": 1,
+    "total": 9
+  },
+  "findings": [
+    {
+      "id": "PERF-001",
+      "severity": "P0",
+      "title": "Unbounded ClientProfile query in adminController.getClients",
+      "location": "backend/src/controllers/adminController.js:971-975",
+      "evidence": "p95 8891.14ms, 1.24 rps, 2,842,833 B (2.84 MB) avg payload, eventLoopP95Ms 823.13ms at c=10 even with ?limit=25.",
+      "impact": "Severe latency, memory pressure, event-loop blocking, and saturation at <= 10 concurrent users.",
+      "targetPhase": "Phase 2"
+    },
+    {
+      "id": "PERF-002",
+      "severity": "P0",
+      "title": "Unbounded/heavy payload in GET /api/admin/memberships",
+      "location": "backend/src/controllers/adminController.js",
+      "evidence": "p95 2130.86ms, 6.28 rps, 702,896 B (~703 KB) avg payload, eventLoopP95Ms 308.54ms at c=10.",
+      "impact": "High serialization overhead and slow list rendering.",
+      "targetPhase": "Phase 2"
+    },
+    {
+      "id": "PERF-003",
+      "severity": "P1",
+      "title": "4 MongoDB queries per authenticated request in authMiddleware.protect",
+      "location": "backend/src/middleware/authMiddleware.js",
+      "evidence": "RevokedToken.exists + User.findById + 2 populate() queries without .lean() on every protected API call.",
+      "impact": "Multiplies DB load by 4x on every API request and prevents horizontal scaling efficiency.",
+      "targetPhase": "Phase 3"
+    },
+    {
+      "id": "PERF-004",
+      "severity": "P1",
+      "title": "MongoDB-backed rate limiter executes 2 DB ops per request",
+      "location": "backend/src/middleware/rateLimitMiddleware.js",
+      "evidence": "deleteOne + findOneAndUpdate per rate-limited request.",
+      "impact": "Unnecessary write amplification on MongoDB primary under traffic spikes.",
+      "targetPhase": "Phase 4"
+    },
+    {
+      "id": "PERF-005",
+      "severity": "P1",
+      "title": "Blocking SORT stage on Membership active expiry query",
+      "location": "backend/src/models/Membership.js",
+      "evidence": "hasBlockingSort: true, totalDocsExamined: 500, nReturned: 20, executionTimeMillis: 40.",
+      "impact": "In-memory sort degrades as membership counts grow across tenants.",
+      "targetPhase": "Phase 3"
+    },
+    {
+      "id": "PERF-006",
+      "severity": "P1",
+      "title": "CPU-bound bcryptjs hashing saturates Node event loop on login",
+      "location": "backend/src/controllers/authController.js",
+      "evidence": "authLogin at c=5: 1.96 rps, p50 2228.16ms, p95 3176.23ms, eventLoopP95Ms 660.08ms.",
+      "impact": "Login bursts stall concurrent API requests on the same Node process.",
+      "targetPhase": "Phase 5"
+    },
+    {
+      "id": "PERF-007",
+      "severity": "P1",
+      "title": "Process-local dashboardCache and in-process background schedulers block horizontal scaling",
+      "location": "backend/src/utils/dashboardCache.js & backend/src/server.js",
+      "evidence": "Local Map (max 1000 keys, 30s TTL) + 5 schedulers running in web server process.",
+      "impact": "Stale/inconsistent cache across instances and duplicate cron/scheduler execution if scaled >1 replica.",
+      "targetPhase": "Phase 4 & Phase 6"
+    },
+    {
+      "id": "REL-001",
+      "severity": "P1",
+      "title": "Pre-existing test:renewal regression failure (409 Duplicate record)",
+      "location": "backend/src/testing/membershipRenewal.test.js:303",
+      "evidence": "npm run test:renewal failed: Expected 200, got 409: Duplicate record violates a unique constraint.",
+      "impact": "Indicates fragile uniqueness/idempotency handling in renewal test/workflow.",
+      "targetPhase": "Phase 2"
+    },
+    {
+      "id": "PERF-008",
+      "severity": "P2",
+      "title": "Large frontend JS bundles and 3.0s initial dashboard route load",
+      "location": "frontend/dist/assets",
+      "evidence": "index-xBlTt7Rr.js (364.62 KB), PlatformControlCenter (287.93 KB), BiometricDevices (157.99 KB), Clients (142.52 KB); /admin/dashboard routeLoadMs: 3004ms.",
+      "impact": "Slow cold page loads on mid-tier devices/networks.",
+      "targetPhase": "Phase 7"
+    }
+  ]
+}

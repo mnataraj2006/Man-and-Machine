@@ -1,0 +1,26 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T09:15:23.848Z",
+    "commit": "468f882",
+    "environment": "isolated-localhost-benchmark",
+    "host": null,
+    "productionDatabaseTouched": false,
+    "productionCodeModified": false
+  },
+  "counts": {
+    "models": 72,
+    "routes": 18,
+    "routeHandlers": 408,
+    "services": 38,
+    "controllers": 19,
+    "frontendPages": 13,
+    "frontendComponents": 11,
+    "explicitMongooseIndexes": 131
+  },
+  "workspaces": [
+    "backend",
+    "frontend",
+    "gymos-connect",
+    "qa-playwright"
+  ]
+}

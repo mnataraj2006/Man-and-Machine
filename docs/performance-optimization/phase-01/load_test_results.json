@@ -1,0 +1,19 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T09:15:23.848Z",
+    "commit": "468f882",
+    "environment": "isolated-localhost-benchmark",
+    "host": null,
+    "productionDatabaseTouched": false,
+    "productionCodeModified": false
+  },
+  "targetEndpoint": "/api/admin/clients?limit=25",
+  "concurrencyRamp": [],
+  "saturationObservation": "Throughput peaked around c=5 (1.79 rps) and degraded at c=10 (1.54 rps, p95 6702.87ms); stop condition p95 > 5000ms halted c=25, c=50, c=100.",
+  "higherConcurrencyLevels": {
+    "c25": null,
+    "c50": null,
+    "c100": null,
+    "reason": "Skipped automatically because safety stop condition (p95 > 5000ms) triggered at c=10."
+  }
+}

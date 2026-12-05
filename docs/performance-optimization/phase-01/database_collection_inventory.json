@@ -1,0 +1,589 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T09:15:23.848Z",
+    "commit": "468f882",
+    "environment": "isolated-localhost-benchmark",
+    "host": null,
+    "productionDatabaseTouched": false,
+    "productionCodeModified": false
+  },
+  "totalModels": 72,
+  "models": [
+    {
+      "file": "backend/src/models/AccessControlEvent.js",
+      "modelName": "AccessControlEvent",
+      "explicitIndexes": 2,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "file": "backend/src/models/AccessController.js",
+      "modelName": "AccessController",
+      "explicitIndexes": 1,
+      "uniqueFields": 0,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "file": "backend/src/models/AdmsBridgeState.js",
+      "modelName": "AdmsBridgeState",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/Attendance.js",
+      "modelName": "Attendance",
+      "explicitIndexes": 7,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": true
+    },
+    {
+      "file": "backend/src/models/AttendanceNotification.js",
+      "modelName": "AttendanceNotification",
+      "explicitIndexes": 2,
+      "uniqueFields": 2,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "file": "backend/src/models/BackupRecord.js",
+      "modelName": "BackupRecord",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/BiometricConsent.js",
+      "modelName": "BiometricConsent",
+      "explicitIndexes": 0,
+      "uniqueFields": 0,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "file": "backend/src/models/BiometricDevice.js",
+      "modelName": "BiometricDevice",
+      "explicitIndexes": 4,
+      "uniqueFields": 3,
+      "hasTenantId": true,
+      "hasBranchId": true
+    },
+    {
+      "file": "backend/src/models/BiometricDeviceCommand.js",
+      "modelName": "BiometricDeviceCommand",
+      "explicitIndexes": 4,
+      "uniqueFields": 2,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "file": "backend/src/models/BiometricDeviceLog.js",
+      "modelName": "BiometricDeviceLog",
+      "explicitIndexes": 2,
+      "uniqueFields": 0,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "file": "backend/src/models/BiometricDeviceSyncJob.js",
+      "modelName": "BiometricDeviceSyncJob",
+      "explicitIndexes": 2,
+      "uniqueFields": 0,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "file": "backend/src/models/BiometricEnrollment.js",
+      "modelName": "BiometricEnrollment",
+      "explicitIndexes": 6,
+      "uniqueFields": 3,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "file": "backend/src/models/BiometricPinSequence.js",
+      "modelName": "BiometricPinSequence",
+      "explicitIndexes": 0,
+      "uniqueFields": 0,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/BiometricUserMapping.js",
+      "modelName": "BiometricUserMapping",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "file": "backend/src/models/Branch.js",
+      "modelName": "Branch",
+      "explicitIndexes": 2,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/BridgePairingCode.js",
+      "modelName": "BridgePairingCode",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": true
+    },
+    {
+      "file": "backend/src/models/BridgeRegistration.js",
+      "modelName": "BridgeRegistration",
+      "explicitIndexes": 2,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": true
+    },
+    {
+      "file": "backend/src/models/ClientProfile.js",
+      "modelName": "ClientProfile",
+      "explicitIndexes": 5,
+      "uniqueFields": 2,
+      "hasTenantId": true,
+      "hasBranchId": true
+    },
+    {
+      "file": "backend/src/models/ClientSequence.js",
+      "modelName": "ClientSequence",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/CustomRole.js",
+      "modelName": "CustomRole",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/DashboardConfiguration.js",
+      "modelName": "DashboardConfiguration",
+      "explicitIndexes": 0,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": true
+    },
+    {
+      "file": "backend/src/models/EmailLog.js",
+      "modelName": "EmailLog",
+      "explicitIndexes": 2,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "file": "backend/src/models/EmailTemplate.js",
+      "modelName": "EmailTemplate",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/Employee.js",
+      "modelName": "Employee",
+      "explicitIndexes": 4,
+      "uniqueFields": 2,
+      "hasTenantId": true,
+      "hasBranchId": true
+    },
+    {
+      "file": "backend/src/models/Enquiry.js",
+      "modelName": "Enquiry",
+      "explicitIndexes": 1,
+      "uniqueFields": 0,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "file": "backend/src/models/Exercise.js",
+      "modelName": "Exercise",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/Expense.js",
+      "modelName": "Expense",
+      "explicitIndexes": 3,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": true
+    },
+    {
+      "file": "backend/src/models/FinanceConfig.js",
+      "modelName": "FinanceConfig",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/FinanceCounter.js",
+      "modelName": "FinanceCounter",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/IdempotencyRecord.js",
+      "modelName": "IdempotencyRecord",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/Invoice.js",
+      "modelName": "Invoice",
+      "explicitIndexes": 4,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": true
+    },
+    {
+      "file": "backend/src/models/Membership.js",
+      "modelName": "Membership",
+      "explicitIndexes": 6,
+      "uniqueFields": 0,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "file": "backend/src/models/MembershipPlan.js",
+      "modelName": "MembershipPlan",
+      "explicitIndexes": 0,
+      "uniqueFields": 0,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "file": "backend/src/models/MigrationRecord.js",
+      "modelName": "MigrationRecord",
+      "explicitIndexes": 0,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/Notification.js",
+      "modelName": "Notification",
+      "explicitIndexes": 2,
+      "uniqueFields": 0,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/OutboxEvent.js",
+      "modelName": "OutboxEvent",
+      "explicitIndexes": 2,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/Payment.js",
+      "modelName": "Payment",
+      "explicitIndexes": 5,
+      "uniqueFields": 3,
+      "hasTenantId": true,
+      "hasBranchId": true
+    },
+    {
+      "file": "backend/src/models/PendingBiometricDevice.js",
+      "modelName": "PendingBiometricDevice",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": true
+    },
+    {
+      "file": "backend/src/models/PendingGymRegistration.js",
+      "modelName": "PendingGymRegistration",
+      "explicitIndexes": 0,
+      "uniqueFields": 3,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/PlatformAnnouncement.js",
+      "modelName": "PlatformAnnouncement",
+      "explicitIndexes": 3,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/PlatformAuditLog.js",
+      "modelName": "PlatformAuditLog",
+      "explicitIndexes": 3,
+      "uniqueFields": 0,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/PlatformSettings.js",
+      "modelName": "PlatformSettings",
+      "explicitIndexes": 0,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/PlatformSupportAccessSession.js",
+      "modelName": "PlatformSupportAccessSession",
+      "explicitIndexes": 0,
+      "uniqueFields": 0,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/ProgressRecord.js",
+      "modelName": "ProgressRecord",
+      "explicitIndexes": 1,
+      "uniqueFields": 0,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/RefundRecord.js",
+      "modelName": "RefundRecord",
+      "explicitIndexes": 2,
+      "uniqueFields": 2,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/RevokedToken.js",
+      "modelName": "RevokedToken",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/SaasBillingConfig.js",
+      "modelName": "SaasBillingConfig",
+      "explicitIndexes": 0,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/SaasFeature.js",
+      "modelName": "SaasFeature",
+      "explicitIndexes": 0,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/SaasInvoice.js",
+      "modelName": "SaasInvoice",
+      "explicitIndexes": 2,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/SaasPayment.js",
+      "modelName": "SaasPayment",
+      "explicitIndexes": 2,
+      "uniqueFields": 2,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/SaasPlan.js",
+      "modelName": "SaasPlan",
+      "explicitIndexes": 0,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/SaasPlanVersion.js",
+      "modelName": "SaasPlanVersion",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/SaasSubscription.js",
+      "modelName": "SaasSubscription",
+      "explicitIndexes": 5,
+      "uniqueFields": 2,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/SaasWebhookEvent.js",
+      "modelName": "SaasWebhookEvent",
+      "explicitIndexes": 2,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/SchedulerLock.js",
+      "modelName": "SchedulerLock",
+      "explicitIndexes": 0,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/SmsLog.js",
+      "modelName": "SmsLog",
+      "explicitIndexes": 2,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "file": "backend/src/models/SmsSettings.js",
+      "modelName": "SmsSettings",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/SmsTemplate.js",
+      "modelName": "SmsTemplate",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/StaffInvitation.js",
+      "modelName": "StaffInvitation",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/SupportTicket.js",
+      "modelName": "SupportTicket",
+      "explicitIndexes": 2,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/Tenant.js",
+      "modelName": "Tenant",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/TenantUsageCounter.js",
+      "modelName": "TenantUsageCounter",
+      "explicitIndexes": 0,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/TrainerBooking.js",
+      "modelName": "TrainerBooking",
+      "explicitIndexes": 3,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "file": "backend/src/models/TrainerNote.js",
+      "modelName": "TrainerNote",
+      "explicitIndexes": 1,
+      "uniqueFields": 0,
+      "hasTenantId": false,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/TrainerProfile.js",
+      "modelName": "TrainerProfile",
+      "explicitIndexes": 1,
+      "uniqueFields": 2,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "file": "backend/src/models/TrainingAppointment.js",
+      "modelName": "TrainingAppointment",
+      "explicitIndexes": 4,
+      "uniqueFields": 0,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "file": "backend/src/models/User.js",
+      "modelName": "User",
+      "explicitIndexes": 3,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": true
+    },
+    {
+      "file": "backend/src/models/WhatsAppAutomation.js",
+      "modelName": "WhatsAppAutomation",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/WhatsAppMessage.js",
+      "modelName": "WhatsAppMessage",
+      "explicitIndexes": 2,
+      "uniqueFields": 1,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "file": "backend/src/models/WhatsAppTemplate.js",
+      "modelName": "WhatsAppTemplate",
+      "explicitIndexes": 1,
+      "uniqueFields": 1,
+      "hasTenantId": true,
+      "hasBranchId": false
+    },
+    {
+      "file": "backend/src/models/WorkoutPlan.js",
+      "modelName": "WorkoutPlan",
+      "explicitIndexes": 2,
+      "uniqueFields": 0,
+      "hasTenantId": false,
+      "hasBranchId": true
+    },
+    {
+      "file": "backend/src/models/WorkoutSession.js",
+      "modelName": "WorkoutSession",
+      "explicitIndexes": 3,
+      "uniqueFields": 0,
+      "hasTenantId": false,
+      "hasBranchId": false
+    }
+  ]
+}

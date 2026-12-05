@@ -1,0 +1,2054 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T09:15:23.848Z",
+    "commit": "468f882",
+    "environment": "isolated-localhost-benchmark",
+    "host": null,
+    "productionDatabaseTouched": false,
+    "productionCodeModified": false
+  },
+  "totalRouteFiles": 18,
+  "totalEndpointHandlers": 408,
+  "endpoints": [
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "GET",
+      "path": "/onboarding"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "PUT",
+      "path": "/onboarding/step/:stepKey"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "GET",
+      "path": "/tenant-config"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "PUT",
+      "path": "/tenant-config/branches/:branchId"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "POST",
+      "path": "/tenant-config/assets/:assetType"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "PUT",
+      "path": "/tenant-config/:section"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "GET",
+      "path": "/attendance-notifications"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "PATCH",
+      "path": "/attendance-notifications/read-all"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "PATCH",
+      "path": "/attendance-notifications/:id/read"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "DELETE",
+      "path": "/attendance-notifications/clear"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "GET",
+      "path": "/dashboard"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "GET",
+      "path": "/dashboard/summary"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "GET",
+      "path": "/branches"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "POST",
+      "path": "/branches"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "GET",
+      "path": "/branches/:id"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "PUT",
+      "path": "/branches/:id"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "PUT",
+      "path": "/branches/:id/toggle"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "DELETE",
+      "path": "/branches/:id"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "GET",
+      "path": "/clients"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "POST",
+      "path": "/clients"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "GET",
+      "path": "/clients/:id"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "PUT",
+      "path": "/clients/:id"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "POST",
+      "path": "/clients/:id/login-access"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "POST",
+      "path": "/clients/:id/resend-invitation"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "PUT",
+      "path": "/clients/:id/status"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "PUT",
+      "path": "/clients/:id/assign-trainer"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "PUT",
+      "path": "/clients/:id/change-branch"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "PUT",
+      "path": "/clients/:id/reset-password"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "GET",
+      "path": "/trainers"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "POST",
+      "path": "/trainers"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "GET",
+      "path": "/trainers/:id"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "PUT",
+      "path": "/trainers/:id"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "POST",
+      "path": "/trainers/:id/photo"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "DELETE",
+      "path": "/trainers/:id/photo"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "PATCH",
+      "path": "/trainers/:id/status"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "POST",
+      "path": "/trainers/:id/resend-invitation"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "POST",
+      "path": "/trainers/:id/reset-password"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "DELETE",
+      "path": "/trainers/:id"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "GET",
+      "path": "/trainer-bookings"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "POST",
+      "path": "/trainer-bookings/:id/confirm-payment"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "GET",
+      "path": "/membership-plans"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "POST",
+      "path": "/membership-plans"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "GET",
+      "path": "/membership-plans/:id"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "PUT",
+      "path": "/membership-plans/:id"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "PATCH",
+      "path": "/membership-plans/:id/status"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "POST",
+      "path": "/membership-plans/:id/duplicate"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "DELETE",
+      "path": "/membership-plans/:id"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "GET",
+      "path": "/memberships"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "POST",
+      "path": "/memberships"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "GET",
+      "path": "/memberships/renewal-context"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "POST",
+      "path": "/memberships/renewal-preview"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "POST",
+      "path": "/memberships/renew"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "PUT",
+      "path": "/memberships/:id/status"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "GET",
+      "path": "/attendance"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "GET",
+      "path": "/attendance/events"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "GET",
+      "path": "/attendance/summary"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "POST",
+      "path": "/attendance"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "PUT",
+      "path": "/attendance/:id"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "GET",
+      "path": "/exercises"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "POST",
+      "path": "/exercises"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "GET",
+      "path": "/workouts/templates"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "POST",
+      "path": "/workouts/templates"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "POST",
+      "path": "/workouts/assign"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "GET",
+      "path": "/payments/overview"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "GET",
+      "path": "/payments"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "POST",
+      "path": "/payments/offline"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "PUT",
+      "path": "/payments/:id/status"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "POST",
+      "path": "/invoices/:id/record-payment"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "GET",
+      "path": "/clients/:id/invoices"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "GET",
+      "path": "/reports"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "GET",
+      "path": "/notifications/announcements"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "POST",
+      "path": "/notifications/announcements"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "GET",
+      "path": "/enquiries"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "POST",
+      "path": "/enquiries"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "PUT",
+      "path": "/enquiries/:id"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "POST",
+      "path": "/enquiries/:id/convert"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "GET",
+      "path": "/settings"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "PUT",
+      "path": "/settings/password"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "GET",
+      "path": "/settings/value-configuration"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "PUT",
+      "path": "/settings/value-configuration"
+    },
+    {
+      "file": "backend/src/routes/adminRoutes.js",
+      "method": "POST",
+      "path": "/settings/value-configuration/reset"
+    },
+    {
+      "file": "backend/src/routes/admsRoutes.js",
+      "method": "GET",
+      "path": "/devices/allowed"
+    },
+    {
+      "file": "backend/src/routes/admsRoutes.js",
+      "method": "POST",
+      "path": "/bridge/heartbeat"
+    },
+    {
+      "file": "backend/src/routes/authRoutes.js",
+      "method": "POST",
+      "path": "/register"
+    },
+    {
+      "file": "backend/src/routes/authRoutes.js",
+      "method": "POST",
+      "path": "/signup"
+    },
+    {
+      "file": "backend/src/routes/authRoutes.js",
+      "method": "POST",
+      "path": "/register-gym"
+    },
+    {
+      "file": "backend/src/routes/authRoutes.js",
+      "method": "GET",
+      "path": "/public-gyms"
+    },
+    {
+      "file": "backend/src/routes/authRoutes.js",
+      "method": "POST",
+      "path": "/request-member-activation"
+    },
+    {
+      "file": "backend/src/routes/authRoutes.js",
+      "method": "GET",
+      "path": "/tenant/:slug"
+    },
+    {
+      "file": "backend/src/routes/authRoutes.js",
+      "method": "GET",
+      "path": "/tenant-asset/:slug/:filename"
+    },
+    {
+      "file": "backend/src/routes/authRoutes.js",
+      "method": "POST",
+      "path": "/login"
+    },
+    {
+      "file": "backend/src/routes/authRoutes.js",
+      "method": "POST",
+      "path": "/logout"
+    },
+    {
+      "file": "backend/src/routes/authRoutes.js",
+      "method": "GET",
+      "path": "/activate/:token"
+    },
+    {
+      "file": "backend/src/routes/authRoutes.js",
+      "method": "POST",
+      "path": "/activate/:token"
+    },
+    {
+      "file": "backend/src/routes/authRoutes.js",
+      "method": "POST",
+      "path": "/forgot-password"
+    },
+    {
+      "file": "backend/src/routes/authRoutes.js",
+      "method": "GET",
+      "path": "/reset-password/:token"
+    },
+    {
+      "file": "backend/src/routes/authRoutes.js",
+      "method": "POST",
+      "path": "/reset-password/:token"
+    },
+    {
+      "file": "backend/src/routes/authRoutes.js",
+      "method": "GET",
+      "path": "/me"
+    },
+    {
+      "file": "backend/src/routes/authRoutes.js",
+      "method": "POST",
+      "path": "/mfa/enroll"
+    },
+    {
+      "file": "backend/src/routes/authRoutes.js",
+      "method": "POST",
+      "path": "/mfa/verify"
+    },
+    {
+      "file": "backend/src/routes/authRoutes.js",
+      "method": "POST",
+      "path": "/mfa/cancel"
+    },
+    {
+      "file": "backend/src/routes/authRoutes.js",
+      "method": "POST",
+      "path": "/mfa/disable"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "GET",
+      "path": "/platform/fleet"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "GET",
+      "path": "/supported-models"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "GET",
+      "path": "/setup-guide"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "GET",
+      "path": "/setup-context"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "GET",
+      "path": "/pending-devices"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/pending-devices/:id/dismiss"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/devices/register-assisted"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/devices/:id/verify-setup"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "GET",
+      "path": "/gymos-connect/release"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "GET",
+      "path": "/gymos-connect/download"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "GET",
+      "path": "/gymos-connect/manual"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "GET",
+      "path": "/gymos-connect/quick-start"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "GET",
+      "path": "/bridges/pairing-codes"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/bridges/pairing-codes"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/bridges/pairing-codes/:id/cancel"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "GET",
+      "path": "/bridges"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/bridges"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/bridges/:id/replace"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/bridges/:id/rotate"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/bridges/:id/revoke"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "PUT",
+      "path": "/bridges/:id/reassign"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "GET",
+      "path": "/bridges/:id/installer-bundle"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "GET",
+      "path": "/devices"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/devices"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "GET",
+      "path": "/devices/:id"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "GET",
+      "path": "/devices/:id/health"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "PATCH",
+      "path": "/devices/:id/onboarding"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/devices/:id/activate"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "PUT",
+      "path": "/devices/:id"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "PATCH",
+      "path": "/devices/:id/toggle"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/devices/:id/test-connection"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/devices/:id/sync"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/mappings"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "DELETE",
+      "path": "/mappings/:id"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "GET",
+      "path": "/attendance"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "GET",
+      "path": "/clients/:clientId/logs"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "GET",
+      "path": "/enrollments/overview"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "GET",
+      "path": "/enrollments"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "GET",
+      "path": "/enrollments/:id"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/enrollments/manual"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/enrollments/physical-request"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/enrollments/:id/manual-complete"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/enrollments/:id/confirm-face"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/enrollments/:id/remote-enroll"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/enrollments/remote-enroll"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/enrollments/:id/approve"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/enrollments/:id/reject"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/enrollments/:id/retry-sync"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/enrollments/staff/start"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/enrollments/staff/cancel"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "GET",
+      "path": "/enrollments/staff/:subjectType/:subjectId"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/migration/analyze"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "GET",
+      "path": "/migration/preview"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/migration/bulk-map"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "GET",
+      "path": "/devices/:id/commands"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/devices/:id/commands"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/commands/:commandId/cancel"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "GET",
+      "path": "/devices/:id/access-sync"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/devices/:id/access-sync/reconcile"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/devices/:id/verify-hardware-relay"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "GET",
+      "path": "/access-controllers"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/access-controllers"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "PUT",
+      "path": "/access-controllers/:id"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "PATCH",
+      "path": "/access-controllers/:id/toggle"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/access-controllers/:id/test-connection"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "POST",
+      "path": "/access-controllers/:id/authorize"
+    },
+    {
+      "file": "backend/src/routes/biometricRoutes.js",
+      "method": "GET",
+      "path": "/access-controllers/:id/events"
+    },
+    {
+      "file": "backend/src/routes/branchRoutes.js",
+      "method": "GET",
+      "path": "/"
+    },
+    {
+      "file": "backend/src/routes/bridgeRoutes.js",
+      "method": "POST",
+      "path": "/pair"
+    },
+    {
+      "file": "backend/src/routes/bridgeRoutes.js",
+      "method": "GET",
+      "path": "/updates/latest"
+    },
+    {
+      "file": "backend/src/routes/bridgeRoutes.js",
+      "method": "POST",
+      "path": "/heartbeat"
+    },
+    {
+      "file": "backend/src/routes/bridgeRoutes.js",
+      "method": "GET",
+      "path": "/diagnostics"
+    },
+    {
+      "file": "backend/src/routes/bridgeRoutes.js",
+      "method": "GET",
+      "path": "/devices"
+    },
+    {
+      "file": "backend/src/routes/bridgeRoutes.js",
+      "method": "POST",
+      "path": "/pending-devices"
+    },
+    {
+      "file": "backend/src/routes/bridgeRoutes.js",
+      "method": "POST",
+      "path": "/devices"
+    },
+    {
+      "file": "backend/src/routes/bridgeRoutes.js",
+      "method": "POST",
+      "path": "/migration/complete"
+    },
+    {
+      "file": "backend/src/routes/bridgeRoutes.js",
+      "method": "POST",
+      "path": "/disconnect"
+    },
+    {
+      "file": "backend/src/routes/clientRoutes.js",
+      "method": "GET",
+      "path": "/dashboard"
+    },
+    {
+      "file": "backend/src/routes/clientRoutes.js",
+      "method": "GET",
+      "path": "/profile"
+    },
+    {
+      "file": "backend/src/routes/clientRoutes.js",
+      "method": "PUT",
+      "path": "/profile"
+    },
+    {
+      "file": "backend/src/routes/clientRoutes.js",
+      "method": "GET",
+      "path": "/workouts"
+    },
+    {
+      "file": "backend/src/routes/clientRoutes.js",
+      "method": "GET",
+      "path": "/workouts/:id"
+    },
+    {
+      "file": "backend/src/routes/clientRoutes.js",
+      "method": "POST",
+      "path": "/workouts/:id/sessions"
+    },
+    {
+      "file": "backend/src/routes/clientRoutes.js",
+      "method": "GET",
+      "path": "/workout-sessions"
+    },
+    {
+      "file": "backend/src/routes/clientRoutes.js",
+      "method": "GET",
+      "path": "/attendance"
+    },
+    {
+      "file": "backend/src/routes/clientRoutes.js",
+      "method": "GET",
+      "path": "/progress"
+    },
+    {
+      "file": "backend/src/routes/clientRoutes.js",
+      "method": "POST",
+      "path": "/progress"
+    },
+    {
+      "file": "backend/src/routes/clientRoutes.js",
+      "method": "GET",
+      "path": "/membership"
+    },
+    {
+      "file": "backend/src/routes/clientRoutes.js",
+      "method": "GET",
+      "path": "/membership/plans"
+    },
+    {
+      "file": "backend/src/routes/clientRoutes.js",
+      "method": "POST",
+      "path": "/membership/checkout"
+    },
+    {
+      "file": "backend/src/routes/clientRoutes.js",
+      "method": "POST",
+      "path": "/membership/purchase"
+    },
+    {
+      "file": "backend/src/routes/clientRoutes.js",
+      "method": "POST",
+      "path": "/membership/renewal-request"
+    },
+    {
+      "file": "backend/src/routes/clientRoutes.js",
+      "method": "GET",
+      "path": "/payments"
+    },
+    {
+      "file": "backend/src/routes/clientRoutes.js",
+      "method": "GET",
+      "path": "/trainer"
+    },
+    {
+      "file": "backend/src/routes/clientRoutes.js",
+      "method": "GET",
+      "path": "/trainers"
+    },
+    {
+      "file": "backend/src/routes/clientRoutes.js",
+      "method": "GET",
+      "path": "/trainers/:trainerId"
+    },
+    {
+      "file": "backend/src/routes/clientRoutes.js",
+      "method": "GET",
+      "path": "/trainers/:trainerId/availability"
+    },
+    {
+      "file": "backend/src/routes/clientRoutes.js",
+      "method": "POST",
+      "path": "/trainers/:trainerId/book"
+    },
+    {
+      "file": "backend/src/routes/clientRoutes.js",
+      "method": "GET",
+      "path": "/my-trainer-bookings"
+    },
+    {
+      "file": "backend/src/routes/clientRoutes.js",
+      "method": "GET",
+      "path": "/notifications"
+    },
+    {
+      "file": "backend/src/routes/clientRoutes.js",
+      "method": "PUT",
+      "path": "/notifications/:id/read"
+    },
+    {
+      "file": "backend/src/routes/clientRoutes.js",
+      "method": "PUT",
+      "path": "/notifications/read-all"
+    },
+    {
+      "file": "backend/src/routes/clientRoutes.js",
+      "method": "PUT",
+      "path": "/settings/password"
+    },
+    {
+      "file": "backend/src/routes/clientRoutes.js",
+      "method": "GET",
+      "path": "/biometric/status"
+    },
+    {
+      "file": "backend/src/routes/clientRoutes.js",
+      "method": "POST",
+      "path": "/biometric/consent"
+    },
+    {
+      "file": "backend/src/routes/clientRoutes.js",
+      "method": "POST",
+      "path": "/biometric/consent/withdraw"
+    },
+    {
+      "file": "backend/src/routes/clientRoutes.js",
+      "method": "POST",
+      "path": "/biometric/capture"
+    },
+    {
+      "file": "backend/src/routes/employeeRoutes.js",
+      "method": "GET",
+      "path": "/next-id"
+    },
+    {
+      "file": "backend/src/routes/employeeRoutes.js",
+      "method": "GET",
+      "path": "/overview"
+    },
+    {
+      "file": "backend/src/routes/employeeRoutes.js",
+      "method": "GET",
+      "path": "/"
+    },
+    {
+      "file": "backend/src/routes/employeeRoutes.js",
+      "method": "POST",
+      "path": "/"
+    },
+    {
+      "file": "backend/src/routes/employeeRoutes.js",
+      "method": "GET",
+      "path": "/:id"
+    },
+    {
+      "file": "backend/src/routes/employeeRoutes.js",
+      "method": "GET",
+      "path": "/:id/attendance"
+    },
+    {
+      "file": "backend/src/routes/employeeRoutes.js",
+      "method": "PUT",
+      "path": "/:id"
+    },
+    {
+      "file": "backend/src/routes/employeeRoutes.js",
+      "method": "PUT",
+      "path": "/:id/biometric"
+    },
+    {
+      "file": "backend/src/routes/employeeRoutes.js",
+      "method": "PATCH",
+      "path": "/:id/deactivate"
+    },
+    {
+      "file": "backend/src/routes/employeeRoutes.js",
+      "method": "PATCH",
+      "path": "/:id/reactivate"
+    },
+    {
+      "file": "backend/src/routes/financeRoutes.js",
+      "method": "GET",
+      "path": "/summary"
+    },
+    {
+      "file": "backend/src/routes/financeRoutes.js",
+      "method": "GET",
+      "path": "/invoices"
+    },
+    {
+      "file": "backend/src/routes/financeRoutes.js",
+      "method": "GET",
+      "path": "/invoices/today"
+    },
+    {
+      "file": "backend/src/routes/financeRoutes.js",
+      "method": "GET",
+      "path": "/invoices/:id"
+    },
+    {
+      "file": "backend/src/routes/financeRoutes.js",
+      "method": "POST",
+      "path": "/invoices"
+    },
+    {
+      "file": "backend/src/routes/financeRoutes.js",
+      "method": "POST",
+      "path": "/invoices/:id/payments"
+    },
+    {
+      "file": "backend/src/routes/financeRoutes.js",
+      "method": "PATCH",
+      "path": "/invoices/:id/cancel"
+    },
+    {
+      "file": "backend/src/routes/financeRoutes.js",
+      "method": "PATCH",
+      "path": "/invoices/:id/refund"
+    },
+    {
+      "file": "backend/src/routes/financeRoutes.js",
+      "method": "POST",
+      "path": "/invoices/:id/reminder"
+    },
+    {
+      "file": "backend/src/routes/financeRoutes.js",
+      "method": "GET",
+      "path": "/payments/:id/receipt"
+    },
+    {
+      "file": "backend/src/routes/financeRoutes.js",
+      "method": "GET",
+      "path": "/cash-approvals"
+    },
+    {
+      "file": "backend/src/routes/financeRoutes.js",
+      "method": "POST",
+      "path": "/cash-approvals/:id/approve"
+    },
+    {
+      "file": "backend/src/routes/financeRoutes.js",
+      "method": "POST",
+      "path": "/cash-approvals/:id/reject"
+    },
+    {
+      "file": "backend/src/routes/financeRoutes.js",
+      "method": "GET",
+      "path": "/collections/daily"
+    },
+    {
+      "file": "backend/src/routes/financeRoutes.js",
+      "method": "GET",
+      "path": "/collections/monthly"
+    },
+    {
+      "file": "backend/src/routes/financeRoutes.js",
+      "method": "GET",
+      "path": "/expenses"
+    },
+    {
+      "file": "backend/src/routes/financeRoutes.js",
+      "method": "POST",
+      "path": "/expenses"
+    },
+    {
+      "file": "backend/src/routes/financeRoutes.js",
+      "method": "PUT",
+      "path": "/expenses/:id"
+    },
+    {
+      "file": "backend/src/routes/financeRoutes.js",
+      "method": "PATCH",
+      "path": "/expenses/:id/cancel"
+    },
+    {
+      "file": "backend/src/routes/financeRoutes.js",
+      "method": "GET",
+      "path": "/config"
+    },
+    {
+      "file": "backend/src/routes/financeRoutes.js",
+      "method": "PUT",
+      "path": "/config"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "POST",
+      "path": "/auth/login"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "GET",
+      "path": "/auth/me"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "GET",
+      "path": "/dashboard"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "GET",
+      "path": "/features"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "GET",
+      "path": "/features/:key"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "PUT",
+      "path": "/features/:key"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "PATCH",
+      "path": "/features/:key/status"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "GET",
+      "path": "/tenants"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "POST",
+      "path": "/tenants"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "GET",
+      "path": "/tenants/:tenantId"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "PUT",
+      "path": "/tenants/:tenantId"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "PATCH",
+      "path": "/tenants/:tenantId/status"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "GET",
+      "path": "/billing/payments"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "GET",
+      "path": "/billing/invoices"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "GET",
+      "path": "/billing/revenue-report"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "GET",
+      "path": "/billing/export-csv"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "GET",
+      "path": "/devices"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "GET",
+      "path": "/devices/:id"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "POST",
+      "path": "/devices/:id/commands"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "POST",
+      "path": "/devices/:id/enable"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "POST",
+      "path": "/devices/:id/disable"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "POST",
+      "path": "/commands/:id/retry"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "POST",
+      "path": "/bridges/:id/revoke"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "GET",
+      "path": "/support/tickets"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "POST",
+      "path": "/support/tickets/:id/reply"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "PATCH",
+      "path": "/support/tickets/:id"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "POST",
+      "path": "/support-access/start"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "POST",
+      "path": "/support-access/:id/revoke"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "GET",
+      "path": "/support-access/active"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "GET",
+      "path": "/users"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "POST",
+      "path": "/users"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "PATCH",
+      "path": "/users/:id"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "GET",
+      "path": "/onboarding"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "GET",
+      "path": "/announcements"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "POST",
+      "path": "/announcements"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "PUT",
+      "path": "/announcements/:id"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "POST",
+      "path": "/announcements/:id/publish"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "POST",
+      "path": "/announcements/:id/cancel"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "POST",
+      "path": "/announcements/:id/duplicate"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "POST",
+      "path": "/announcements/:id/archive"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "POST",
+      "path": "/announcements/:id/restore"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "DELETE",
+      "path": "/announcements/:id"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "GET",
+      "path": "/audit-logs"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "GET",
+      "path": "/health"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "GET",
+      "path": "/backups"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "POST",
+      "path": "/backups/run"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "GET",
+      "path": "/settings"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "PUT",
+      "path": "/settings"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "POST",
+      "path": "/settings/test-integration"
+    },
+    {
+      "file": "backend/src/routes/platformRoutes.js",
+      "method": "GET",
+      "path": "/settings/history"
+    },
+    {
+      "file": "backend/src/routes/reportRoutes.js",
+      "method": "GET",
+      "path": "/summary"
+    },
+    {
+      "file": "backend/src/routes/reportRoutes.js",
+      "method": "GET",
+      "path": "/members"
+    },
+    {
+      "file": "backend/src/routes/reportRoutes.js",
+      "method": "GET",
+      "path": "/memberships"
+    },
+    {
+      "file": "backend/src/routes/reportRoutes.js",
+      "method": "GET",
+      "path": "/attendance"
+    },
+    {
+      "file": "backend/src/routes/reportRoutes.js",
+      "method": "GET",
+      "path": "/revenue"
+    },
+    {
+      "file": "backend/src/routes/reportRoutes.js",
+      "method": "GET",
+      "path": "/payments"
+    },
+    {
+      "file": "backend/src/routes/reportRoutes.js",
+      "method": "GET",
+      "path": "/expenses"
+    },
+    {
+      "file": "backend/src/routes/reportRoutes.js",
+      "method": "GET",
+      "path": "/leads"
+    },
+    {
+      "file": "backend/src/routes/reportRoutes.js",
+      "method": "GET",
+      "path": "/branches"
+    },
+    {
+      "file": "backend/src/routes/reportRoutes.js",
+      "method": "GET",
+      "path": "/trainers"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "POST",
+      "path": "/webhook"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "GET",
+      "path": "/plans"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "POST",
+      "path": "/public/register/quote"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "POST",
+      "path": "/public/register/initiate"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "POST",
+      "path": "/public/register/verify"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "POST",
+      "path": "/public/register/sandbox-complete"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "POST",
+      "path": "/public/register/cancel"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "GET",
+      "path": "/overview"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "POST",
+      "path": "/trial/start"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "POST",
+      "path": "/checkout/order"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "POST",
+      "path": "/checkout/verify"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "POST",
+      "path": "/plan-change"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "POST",
+      "path": "/cancel"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "GET",
+      "path": "/invoices/:id"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "GET",
+      "path": "/invoices/:id/download"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "GET",
+      "path": "/platform/analytics"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "GET",
+      "path": "/platform/tenants"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "GET",
+      "path": "/platform/plans"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "POST",
+      "path": "/platform/plans/validate-features"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "GET",
+      "path": "/platform/plans/:id"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "GET",
+      "path": "/platform/plans/:id/versions"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "POST",
+      "path": "/platform/plans"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "PUT",
+      "path": "/platform/plans/:id"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "POST",
+      "path": "/platform/plans/:id/duplicate"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "POST",
+      "path": "/platform/plans/:id/preview-changes"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "PATCH",
+      "path": "/platform/plans/:id/status"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "DELETE",
+      "path": "/platform/plans/:id"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "POST",
+      "path": "/platform/tenants/:tenantId/assign-plan"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "POST",
+      "path": "/platform/subscriptions/:id/extend-trial"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "POST",
+      "path": "/platform/subscriptions/:id/suspend"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "POST",
+      "path": "/platform/subscriptions/:id/reactivate"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "POST",
+      "path": "/platform/payments/:id/refund"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "GET",
+      "path": "/platform/config"
+    },
+    {
+      "file": "backend/src/routes/saasBillingRoutes.js",
+      "method": "PUT",
+      "path": "/platform/config"
+    },
+    {
+      "file": "backend/src/routes/settingsRoutes.js",
+      "method": "GET",
+      "path": "/"
+    },
+    {
+      "file": "backend/src/routes/settingsRoutes.js",
+      "method": "PUT",
+      "path": "/"
+    },
+    {
+      "file": "backend/src/routes/settingsRoutes.js",
+      "method": "GET",
+      "path": "/value-configuration"
+    },
+    {
+      "file": "backend/src/routes/settingsRoutes.js",
+      "method": "PUT",
+      "path": "/value-configuration"
+    },
+    {
+      "file": "backend/src/routes/settingsRoutes.js",
+      "method": "POST",
+      "path": "/value-configuration/reset"
+    },
+    {
+      "file": "backend/src/routes/smsRoutes.js",
+      "method": "GET",
+      "path": "/settings"
+    },
+    {
+      "file": "backend/src/routes/smsRoutes.js",
+      "method": "PUT",
+      "path": "/settings"
+    },
+    {
+      "file": "backend/src/routes/smsRoutes.js",
+      "method": "GET",
+      "path": "/templates"
+    },
+    {
+      "file": "backend/src/routes/smsRoutes.js",
+      "method": "PUT",
+      "path": "/templates/:key"
+    },
+    {
+      "file": "backend/src/routes/smsRoutes.js",
+      "method": "GET",
+      "path": "/logs"
+    },
+    {
+      "file": "backend/src/routes/smsRoutes.js",
+      "method": "POST",
+      "path": "/scheduler/run"
+    },
+    {
+      "file": "backend/src/routes/smsRoutes.js",
+      "method": "POST",
+      "path": "/dlr"
+    },
+    {
+      "file": "backend/src/routes/smsRoutes.js",
+      "method": "POST",
+      "path": "/test"
+    },
+    {
+      "file": "backend/src/routes/smsRoutes.js",
+      "method": "GET",
+      "path": "/email/templates"
+    },
+    {
+      "file": "backend/src/routes/smsRoutes.js",
+      "method": "PUT",
+      "path": "/email/templates/:key"
+    },
+    {
+      "file": "backend/src/routes/smsRoutes.js",
+      "method": "POST",
+      "path": "/email/templates/:key/preview"
+    },
+    {
+      "file": "backend/src/routes/smsRoutes.js",
+      "method": "GET",
+      "path": "/email/logs"
+    },
+    {
+      "file": "backend/src/routes/smsRoutes.js",
+      "method": "GET",
+      "path": "/email/logs/:id"
+    },
+    {
+      "file": "backend/src/routes/smsRoutes.js",
+      "method": "POST",
+      "path": "/email/test-connection"
+    },
+    {
+      "file": "backend/src/routes/smsRoutes.js",
+      "method": "POST",
+      "path": "/email/send-test"
+    },
+    {
+      "file": "backend/src/routes/smsRoutes.js",
+      "method": "POST",
+      "path": "/email/dlr"
+    },
+    {
+      "file": "backend/src/routes/supportRoutes.js",
+      "method": "GET",
+      "path": "/tickets"
+    },
+    {
+      "file": "backend/src/routes/supportRoutes.js",
+      "method": "POST",
+      "path": "/tickets"
+    },
+    {
+      "file": "backend/src/routes/supportRoutes.js",
+      "method": "GET",
+      "path": "/tickets/:id"
+    },
+    {
+      "file": "backend/src/routes/supportRoutes.js",
+      "method": "POST",
+      "path": "/tickets/:id/reply"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "GET",
+      "path": "/dashboard"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "GET",
+      "path": "/clients"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "GET",
+      "path": "/clients/:clientId"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "GET",
+      "path": "/clients/:clientId/progress"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "POST",
+      "path": "/clients/:clientId/progress"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "GET",
+      "path": "/clients/:clientId/workouts"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "GET",
+      "path": "/clients/:clientId/attendance"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "GET",
+      "path": "/clients/:clientId/notes"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "POST",
+      "path": "/clients/:clientId/notes"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "PUT",
+      "path": "/notes/:noteId"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "DELETE",
+      "path": "/notes/:noteId"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "GET",
+      "path": "/workouts"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "POST",
+      "path": "/workouts"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "GET",
+      "path": "/workouts/:workoutId"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "PUT",
+      "path": "/workouts/:workoutId"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "POST",
+      "path": "/workouts/:workoutId/publish"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "POST",
+      "path": "/workouts/:workoutId/duplicate"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "GET",
+      "path": "/exercises"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "POST",
+      "path": "/exercises"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "GET",
+      "path": "/schedule"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "POST",
+      "path": "/schedule"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "PUT",
+      "path": "/schedule/:appointmentId"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "PATCH",
+      "path": "/schedule/:appointmentId/status"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "GET",
+      "path": "/sessions"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "POST",
+      "path": "/sessions/complete"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "GET",
+      "path": "/bookings"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "PUT",
+      "path": "/availability"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "GET",
+      "path": "/attendance"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "GET",
+      "path": "/notifications"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "PATCH",
+      "path": "/notifications/read-all"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "PATCH",
+      "path": "/notifications/:id/read"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "POST",
+      "path": "/notifications/send-client"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "GET",
+      "path": "/profile"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "PUT",
+      "path": "/profile"
+    },
+    {
+      "file": "backend/src/routes/trainerRoutes.js",
+      "method": "PUT",
+      "path": "/change-password"
+    },
+    {
+      "file": "backend/src/routes/webhookRoutes.js",
+      "method": "POST",
+      "path": "/email"
+    },
+    {
+      "file": "backend/src/routes/webhookRoutes.js",
+      "method": "POST",
+      "path": "/sms"
+    },
+    {
+      "file": "backend/src/routes/whatsappRoutes.js",
+      "method": "GET",
+      "path": "/webhook"
+    },
+    {
+      "file": "backend/src/routes/whatsappRoutes.js",
+      "method": "POST",
+      "path": "/webhook"
+    },
+    {
+      "file": "backend/src/routes/whatsappRoutes.js",
+      "method": "GET",
+      "path": "/connection"
+    },
+    {
+      "file": "backend/src/routes/whatsappRoutes.js",
+      "method": "POST",
+      "path": "/connection/test"
+    },
+    {
+      "file": "backend/src/routes/whatsappRoutes.js",
+      "method": "GET",
+      "path": "/templates"
+    },
+    {
+      "file": "backend/src/routes/whatsappRoutes.js",
+      "method": "POST",
+      "path": "/templates"
+    },
+    {
+      "file": "backend/src/routes/whatsappRoutes.js",
+      "method": "PUT",
+      "path": "/templates/:id"
+    },
+    {
+      "file": "backend/src/routes/whatsappRoutes.js",
+      "method": "GET",
+      "path": "/logs"
+    },
+    {
+      "file": "backend/src/routes/whatsappRoutes.js",
+      "method": "POST",
+      "path": "/logs/:id/retry"
+    },
+    {
+      "file": "backend/src/routes/whatsappRoutes.js",
+      "method": "GET",
+      "path": "/summary"
+    },
+    {
+      "file": "backend/src/routes/whatsappRoutes.js",
+      "method": "GET",
+      "path": "/automation"
+    },
+    {
+      "file": "backend/src/routes/whatsappRoutes.js",
+      "method": "PUT",
+      "path": "/automation/:key"
+    }
+  ]
+}

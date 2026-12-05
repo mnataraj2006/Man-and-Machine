@@ -30,6 +30,7 @@ const { generateSecureToken, hashToken, getFrontendBaseUrl } = require('../utils
 const { sendTrainerInvitation, sendClientInvitation, sendPasswordResetEmail, sendAnnouncementEmail, isEmailConfigured } = require('../utils/emailService');
 const { normalizeIndianPhone } = require('../utils/phone');
 const dashboardCache = require('../utils/dashboardCache');
+const { parsePagination, buildPaginationMeta, escapeRegex } = require('../utils/pagination');
 const { logSecurityEvent } = require('../utils/securityAudit');
 const {
   getTenantId,
@@ -896,108 +897,277 @@ const getBranchDetails = async (req, res, next) => {
 const getClients = async (req, res, next) => {
   try {
     const {
-      search,
       branchId,
       membershipStatus,
       accountStatus,
       trainerId,
-      page = 1,
-      limit = 20,
-      sortBy = 'createdAt',
-      order = 'desc',
     } = req.query;
 
-    const query = { role: 'CLIENT', ...getTenantFilter(req) };
+    const { page, limit, skip, sortBy, sortOrder, search, searchRegex } = parsePagination(req.query, {
+      defaultLimit: 25,
+      maxLimit: 100,
+      allowedSortFields: ['createdAt', 'name', 'email', 'status'],
+      defaultSortBy: 'createdAt',
+      defaultSortOrder: 'desc',
+    });
+
+    const tenantFilter = getTenantFilter(req);
+    const tenantMatch = tenantFilter.tenantId
+      ? { tenantId: new mongoose.Types.ObjectId(String(tenantFilter.tenantId)) }
+      : tenantFilter;
+
+    const userMatch = { role: 'CLIENT', ...tenantMatch };
+    const walkInMatch = { userId: null, ...tenantMatch };
 
     if (branchId && branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(branchId)) {
-      query.branchId = branchId;
+      const branchOid = new mongoose.Types.ObjectId(String(branchId));
+      userMatch.branchId = branchOid;
+      walkInMatch.branchId = branchOid;
     }
+
+    let includeUsers = true;
+    let includeWalkIns = true;
 
     if (accountStatus && accountStatus !== 'ALL') {
-      query.status = accountStatus;
+      if (accountStatus === 'NOT_CREATED') {
+        includeUsers = false;
+      } else {
+        userMatch.status = accountStatus;
+        includeWalkIns = false;
+      }
     }
 
-    if (search && search.trim()) {
-      const term = search.trim();
+    if (searchRegex) {
       const matchedProfiles = await ClientProfile.find({
-        clientId: { $regex: term, $options: 'i' },
+        ...tenantMatch,
+        clientId: searchRegex,
         userId: { $ne: null },
       })
         .select('userId')
         .lean();
       const matchedUserIds = matchedProfiles.map((p) => p.userId).filter(Boolean);
-      query.$or = [
-        { name: { $regex: term, $options: 'i' } },
-        { email: { $regex: term, $options: 'i' } },
-        { phone: { $regex: term, $options: 'i' } },
+      userMatch.$or = [
+        { name: searchRegex },
+        { email: searchRegex },
+        { phone: searchRegex },
         ...(matchedUserIds.length > 0 ? [{ _id: { $in: matchedUserIds } }] : []),
       ];
-    }
-
-    const parsedPage = Math.max(1, parseInt(page, 10) || 1);
-    const parsedLimit = Math.min(100, Math.max(1, parseInt(limit, 10) || 15));
-    const sortOrder = order === 'asc' ? 1 : -1;
-    const hasPostFilter =
-      (membershipStatus && membershipStatus !== 'ALL') ||
-      (trainerId && trainerId !== 'ALL');
-
-    let clientsQuery = User.find(query)
-      .sort({ [sortBy]: sortOrder })
-      .select('name email phone status branchId createdAt')
-      .populate('branchId', 'name city')
-      .lean();
-
-    const walkInQuery = { userId: null, ...getBranchFilter(branchId) };
-    if (search?.trim()) {
-      const term = search.trim();
-      walkInQuery.$or = [
-        { clientId: { $regex: term, $options: 'i' } },
-        { name: { $regex: term, $options: 'i' } },
-        { phone: { $regex: term, $options: 'i' } },
-        { email: { $regex: term, $options: 'i' } },
+      walkInMatch.$or = [
+        { clientId: searchRegex },
+        { name: searchRegex },
+        { phone: searchRegex },
+        { email: searchRegex },
       ];
     }
-    if (accountStatus && accountStatus !== 'ALL' && accountStatus !== 'NOT_CREATED') walkInQuery._id = null;
 
-    if (!hasPostFilter) {
-      clientsQuery = clientsQuery
-        .skip((parsedPage - 1) * parsedLimit)
-        .limit(parsedLimit);
+    // Push trainerId filter into DB before pagination
+    if (trainerId && trainerId !== 'ALL') {
+      if (trainerId === 'UNASSIGNED') {
+        const assignedProfiles = await ClientProfile.find({
+          ...tenantMatch,
+          userId: { $ne: null },
+          trainerId: { $ne: null },
+        })
+          .select('userId')
+          .lean();
+        const assignedUserIds = assignedProfiles.map((p) => p.userId).filter(Boolean);
+        if (assignedUserIds.length > 0) {
+          userMatch._id = { ...(userMatch._id || {}), $nin: assignedUserIds };
+        }
+        walkInMatch.trainerId = null;
+      } else if (mongoose.Types.ObjectId.isValid(trainerId)) {
+        const trainerOid = new mongoose.Types.ObjectId(String(trainerId));
+        const trainerProfiles = await ClientProfile.find({
+          ...tenantMatch,
+          trainerId: trainerOid,
+        })
+          .select('userId _id')
+          .lean();
+        const tUserIds = trainerProfiles.map((p) => p.userId).filter(Boolean);
+        const tWalkInIds = trainerProfiles.filter((p) => !p.userId).map((p) => p._id);
+        if (tUserIds.length === 0) includeUsers = false;
+        else userMatch._id = { ...(userMatch._id || {}), $in: tUserIds };
+        if (tWalkInIds.length === 0) includeWalkIns = false;
+        else walkInMatch._id = { $in: tWalkInIds };
+      }
     }
-
-    const [totalUnfiltered, clients, walkInProfiles] = await Promise.all([
-      User.countDocuments(query),
-      clientsQuery,
-      ClientProfile.find(walkInQuery)
-        .populate('branchId', 'name city')
-        .populate('trainerId', 'name email phone status')
-        .sort({ createdAt: -1 })
-        .lean(),
-    ]);
 
     const now = new Date();
     const endOfToday = getKolkataEndOfToday();
 
-    const userIds = clients.map((c) => c._id);
-    const profilesForUsers =
-      userIds.length > 0
-        ? await ClientProfile.find({ userId: { $in: userIds } })
+    // Push membershipStatus filter into DB before pagination
+    if (membershipStatus && membershipStatus !== 'ALL') {
+      if (membershipStatus === 'ACTIVE') {
+        const activeMems = await Membership.find({
+          ...tenantMatch,
+          status: 'ACTIVE',
+          startDate: { $lte: endOfToday },
+          expiryDate: { $gte: now },
+        })
+          .select('userId clientProfileId')
+          .lean();
+        const aUserIds = activeMems.map((m) => m.userId).filter(Boolean);
+        const aProfileIds = activeMems.map((m) => m.clientProfileId).filter(Boolean);
+        if (aUserIds.length === 0) includeUsers = false;
+        else userMatch._id = { ...(userMatch._id || {}), $in: aUserIds };
+        if (aProfileIds.length === 0) includeWalkIns = false;
+        else walkInMatch._id = { ...(walkInMatch._id || {}), $in: aProfileIds };
+      } else if (membershipStatus === 'NO_MEMBERSHIP') {
+        const [memUserIds, memProfileIds] = await Promise.all([
+          Membership.distinct('userId', { ...tenantMatch, userId: { $ne: null } }),
+          Membership.distinct('clientProfileId', { ...tenantMatch, clientProfileId: { $ne: null } }),
+        ]);
+        if (memUserIds.length > 0) {
+          userMatch._id = { ...(userMatch._id || {}), $nin: memUserIds };
+        }
+        if (memProfileIds.length > 0) {
+          walkInMatch._id = { ...(walkInMatch._id || {}), $nin: memProfileIds };
+        }
+      } else {
+        const statusCandidates =
+          membershipStatus === 'PENDING' ? ['PENDING', 'PENDING_PAYMENT'] : [membershipStatus];
+        const memQuery = { ...tenantMatch };
+        if (membershipStatus === 'EXPIRED') {
+          memQuery.$or = [{ status: 'EXPIRED' }, { expiryDate: { $lt: now } }];
+        } else {
+          memQuery.status = { $in: statusCandidates };
+        }
+        const matchedMems = await Membership.find(memQuery)
+          .select('userId clientProfileId')
+          .lean();
+        const mUserIds = matchedMems.map((m) => m.userId).filter(Boolean);
+        const mProfileIds = matchedMems.map((m) => m.clientProfileId).filter(Boolean);
+        if (mUserIds.length === 0) includeUsers = false;
+        else userMatch._id = { ...(userMatch._id || {}), $in: mUserIds };
+        if (mProfileIds.length === 0) includeWalkIns = false;
+        else walkInMatch._id = { ...(walkInMatch._id || {}), $in: mProfileIds };
+      }
+    }
+
+    const sortField = sortBy === 'createdAt' ? 'sortDate' : sortBy;
+    let total = 0;
+    let pageItems = [];
+
+    if (!includeUsers && !includeWalkIns) {
+      total = 0;
+      pageItems = [];
+    } else if (includeUsers && !includeWalkIns) {
+      const [countRes, users] = await Promise.all([
+        User.countDocuments(userMatch),
+        User.find(userMatch)
+          .sort({ [sortBy]: sortOrder, _id: sortOrder })
+          .skip(skip)
+          .limit(limit)
+          .select('name email phone status branchId createdAt')
+          .lean(),
+      ]);
+      total = countRes;
+      pageItems = users.map((u) => ({ ...u, source: 'USER', sortDate: u.createdAt }));
+    } else if (!includeUsers && includeWalkIns) {
+      const walkInSort = sortBy === 'createdAt' ? 'createdAt' : sortBy;
+      const [countRes, walkIns] = await Promise.all([
+        ClientProfile.countDocuments(walkInMatch),
+        ClientProfile.find(walkInMatch)
+          .sort({ [walkInSort]: sortOrder, _id: sortOrder })
+          .skip(skip)
+          .limit(limit)
+          .select('clientId name email phone branchId trainerId fitnessGoal experienceLevel age gender address joiningDate createdAt')
+          .lean(),
+      ]);
+      total = countRes;
+      pageItems = walkIns.map((p) => ({
+        ...p,
+        source: 'WALKIN',
+        status: 'NOT_CREATED',
+        sortDate: p.joiningDate || p.createdAt,
+      }));
+    } else {
+      const pipeline = [
+        { $match: userMatch },
+        {
+          $project: {
+            source: { $literal: 'USER' },
+            name: 1,
+            email: 1,
+            phone: 1,
+            status: 1,
+            branchId: 1,
+            createdAt: 1,
+            sortDate: '$createdAt',
+          },
+        },
+        {
+          $unionWith: {
+            coll: ClientProfile.collection.name,
+            pipeline: [
+              { $match: walkInMatch },
+              {
+                $project: {
+                  source: { $literal: 'WALKIN' },
+                  name: 1,
+                  email: 1,
+                  phone: 1,
+                  status: { $literal: 'NOT_CREATED' },
+                  branchId: 1,
+                  createdAt: 1,
+                  sortDate: { $ifNull: ['$joiningDate', '$createdAt'] },
+                },
+              },
+            ],
+          },
+        },
+        { $sort: { [sortField]: sortOrder, _id: sortOrder } },
+        {
+          $facet: {
+            metadata: [{ $count: 'total' }],
+            items: [{ $skip: skip }, { $limit: limit }],
+          },
+        },
+      ];
+      const aggRes = await User.aggregate(pipeline);
+      total = aggRes[0]?.metadata?.[0]?.total || 0;
+      pageItems = aggRes[0]?.items || [];
+    }
+
+    // Hydrate ONLY the <= limit page items
+    const pageUserIds = pageItems.filter((i) => i.source === 'USER').map((i) => i._id);
+    const pageWalkInIds = pageItems.filter((i) => i.source === 'WALKIN').map((i) => i._id);
+    const pageBranchIds = [...new Set(pageItems.map((i) => i.branchId).filter(Boolean).map(String))];
+
+    const [branchesList, pageProfiles] = await Promise.all([
+      pageBranchIds.length > 0
+        ? Branch.find({ _id: { $in: pageBranchIds } }).select('name city').lean()
+        : [],
+      pageUserIds.length > 0 || pageWalkInIds.length > 0
+        ? ClientProfile.find({
+            ...tenantMatch,
+            $or: [
+              ...(pageUserIds.length > 0 ? [{ userId: { $in: pageUserIds } }] : []),
+              ...(pageWalkInIds.length > 0 ? [{ _id: { $in: pageWalkInIds } }] : []),
+            ],
+          })
+            .select('userId clientId fitnessGoal experienceLevel trainerId age gender address joiningDate createdAt')
             .populate('trainerId', 'name email phone status')
             .lean()
-        : [];
-    const profileByUserId = new Map(profilesForUsers.map((p) => [String(p.userId), p]));
+        : [],
+    ]);
 
-    const allProfileIds = [
-      ...profilesForUsers.map((p) => p._id),
-      ...walkInProfiles.map((p) => p._id),
-    ];
+    const branchById = new Map(branchesList.map((b) => [String(b._id), b]));
+    const profileByUserId = new Map();
+    const profileById = new Map();
+    for (const p of pageProfiles) {
+      profileById.set(String(p._id), p);
+      if (p.userId) profileByUserId.set(String(p.userId), p);
+    }
 
+    const allPageProfileIds = pageProfiles.map((p) => p._id);
     const allMemberships =
-      userIds.length > 0 || allProfileIds.length > 0
+      pageUserIds.length > 0 || allPageProfileIds.length > 0
         ? await Membership.find({
+            ...tenantMatch,
             $or: [
-              ...(userIds.length > 0 ? [{ userId: { $in: userIds } }] : []),
-              ...(allProfileIds.length > 0 ? [{ clientProfileId: { $in: allProfileIds } }] : []),
+              ...(pageUserIds.length > 0 ? [{ userId: { $in: pageUserIds } }] : []),
+              ...(allPageProfileIds.length > 0 ? [{ clientProfileId: { $in: allPageProfileIds } }] : []),
             ],
           })
             .select('userId clientProfileId planName status startDate expiryDate createdAt')
@@ -1051,9 +1221,32 @@ const getClients = async (req, res, next) => {
       return { activeMembership, latestMembership };
     };
 
-    const clientList = clients.map((c) => {
-      const profile = profileByUserId.get(String(c._id)) || null;
-      const { activeMembership, latestMembership } = pickMemberships(c._id, profile?._id || null);
+    const trainerIds = new Set();
+    for (const p of pageProfiles) {
+      if (p.trainerId?._id && p.trainerId.status === 'ACTIVE') {
+        trainerIds.add(String(p.trainerId._id));
+      }
+    }
+    const trainerPhotoMap = new Map();
+    if (trainerIds.size > 0) {
+      const tProfs = await TrainerProfile.find({ userId: { $in: Array.from(trainerIds) } })
+        .select('userId profilePhoto profileImage')
+        .lean();
+      for (const tp of tProfs) {
+        trainerPhotoMap.set(String(tp.userId), serializeTrainerPhoto(tp));
+      }
+    }
+
+    const pagedClients = pageItems.map((item) => {
+      const isUser = item.source === 'USER';
+      const profile = isUser
+        ? profileByUserId.get(String(item._id)) || null
+        : profileById.get(String(item._id)) || item;
+      const branch = item.branchId ? branchById.get(String(item.branchId)) || null : null;
+      const { activeMembership, latestMembership } = pickMemberships(
+        isUser ? item._id : null,
+        profile?._id || null
+      );
 
       let membershipPayload = null;
       if (activeMembership) {
@@ -1082,7 +1275,7 @@ const getClients = async (req, res, next) => {
         };
       }
 
-      const assignedTrainer =
+      let assignedTrainer =
         profile?.trainerId && profile.trainerId.status === 'ACTIVE'
           ? {
               _id: profile.trainerId._id,
@@ -1091,19 +1284,29 @@ const getClients = async (req, res, next) => {
               phone: profile.trainerId.phone,
             }
           : null;
+      if (assignedTrainer) {
+        const photoData = trainerPhotoMap.get(String(assignedTrainer._id));
+        if (photoData) assignedTrainer = { ...assignedTrainer, ...photoData };
+      }
 
       return {
-        id: c._id,
-        userId: c._id,
+        id: item._id,
+        userId: isUser ? item._id : null,
         profileId: profile?._id || null,
         clientId: profile?.clientId || '',
-        name: c.name,
-        email: c.email,
-        phone: c.phone,
-        status: c.status,
-        branch: c.branchId,
-        branchId: c.branchId?._id || c.branchId || null,
-        createdAt: c.createdAt,
+        name: item.name,
+        email: item.email,
+        phone: item.phone,
+        ...(isUser ? {} : {
+          age: profile?.age ?? null,
+          gender: profile?.gender || '',
+          address: profile?.address || '',
+          accountAccessStatus: 'NOT_CREATED',
+        }),
+        status: isUser ? item.status : 'NOT_CREATED',
+        branch,
+        branchId: branch?._id || item.branchId || null,
+        createdAt: item.sortDate || item.createdAt,
         fitnessGoal: profile?.fitnessGoal || 'General Fitness',
         experienceLevel: profile?.experienceLevel || 'Beginner',
         trainer: assignedTrainer,
@@ -1112,99 +1315,11 @@ const getClients = async (req, res, next) => {
       };
     });
 
-    for (const profile of walkInProfiles) {
-      const { activeMembership, latestMembership } = pickMemberships(null, profile._id);
-      const latest = activeMembership || latestMembership;
-      clientList.push({
-        id: profile._id,
-        userId: null,
-        profileId: profile._id,
-        clientId: profile.clientId || '',
-        name: profile.name,
-        email: profile.email,
-        phone: profile.phone,
-        age: profile.age ?? null,
-        gender: profile.gender || '',
-        address: profile.address || '',
-        status: 'NOT_CREATED',
-        accountAccessStatus: 'NOT_CREATED',
-        branch: profile.branchId,
-        branchId: profile.branchId?._id || profile.branchId || null,
-        createdAt: profile.joiningDate || profile.createdAt,
-        fitnessGoal: profile.fitnessGoal,
-        experienceLevel: profile.experienceLevel,
-        trainer: profile.trainerId?.status === 'ACTIVE' ? profile.trainerId : null,
-        hasActiveMembership: Boolean(activeMembership),
-        membership: latest
-          ? {
-              id: latest._id,
-              planName: latest.planName,
-              status: latest.status,
-              startDate: latest.startDate,
-              expiryDate: latest.expiryDate,
-              isExpired: latest.status === 'EXPIRED' || new Date(latest.expiryDate) < now,
-            }
-          : null,
-      });
-    }
-
-    // Preload trainer photos for assigned trainers in client list
-    const trainerPhotoMap = new Map();
-    const allTrainerIds = new Set();
-    for (const c of clientList) {
-      if (c.trainer?._id) allTrainerIds.add(String(c.trainer._id));
-    }
-    if (allTrainerIds.size > 0) {
-      const tProfs = await TrainerProfile.find({ userId: { $in: Array.from(allTrainerIds) } })
-        .select('userId profilePhoto profileImage')
-        .lean();
-      for (const tp of tProfs) {
-        trainerPhotoMap.set(String(tp.userId), serializeTrainerPhoto(tp));
-      }
-    }
-    for (const c of clientList) {
-      if (c.trainer?._id) {
-        const photoData = trainerPhotoMap.get(String(c.trainer._id));
-        if (photoData) {
-          c.trainer = {
-            ...(typeof c.trainer.toObject === 'function' ? c.trainer.toObject() : c.trainer),
-            ...photoData,
-          };
-        }
-      }
-    }
-
-    let filteredList = clientList;
-    if (membershipStatus && membershipStatus !== 'ALL') {
-      filteredList = filteredList.filter((c) => {
-        if (membershipStatus === 'NO_MEMBERSHIP') return !c.membership;
-        if (membershipStatus === 'PENDING') {
-          return c.membership && (c.membership.status === 'PENDING' || c.membership.status === 'PENDING_PAYMENT');
-        }
-        return c.membership && c.membership.status === membershipStatus;
-      });
-    }
-
-    if (trainerId && trainerId !== 'ALL') {
-      if (trainerId === 'UNASSIGNED') {
-        filteredList = filteredList.filter((c) => !c.trainer);
-      } else if (mongoose.Types.ObjectId.isValid(trainerId)) {
-        filteredList = filteredList.filter((c) => String(c.trainer?._id || '') === String(trainerId));
-      }
-    }
-
-    const total = hasPostFilter ? filteredList.length : totalUnfiltered;
-    const totalPages = Math.max(1, Math.ceil(total / parsedLimit));
-    const pagedClients = hasPostFilter
-      ? filteredList.slice((parsedPage - 1) * parsedLimit, parsedPage * parsedLimit)
-      : filteredList;
+    const paginationMeta = buildPaginationMeta({ page, limit, total });
 
     res.status(200).json({
       success: true,
-      total,
-      page: parsedPage,
-      limit: parsedLimit,
-      totalPages,
+      ...paginationMeta,
       clients: pagedClients,
     });
   } catch (err) {
@@ -1961,34 +2076,53 @@ const getTrainers = async (req, res, next) => {
 
     const trainers = await trainerQuery;
 
-    const trainersWithProfiles = await Promise.all(
-      trainers.map(async (t) => {
-        const prof = await TrainerProfile.findOne({ userId: t._id });
-        const clientCount = await ClientProfile.countDocuments({ trainerId: t._id });
-        const assignedWorkoutsCount = await WorkoutPlan.countDocuments({ trainerId: t._id });
+    const trainerIds = trainers.map((t) => t._id);
+    const [trainerProfiles, clientCountsAgg, workoutCountsAgg] =
+      trainerIds.length > 0
+        ? await Promise.all([
+            TrainerProfile.find({ userId: { $in: trainerIds } }).lean(),
+            ClientProfile.aggregate([
+              { $match: { trainerId: { $in: trainerIds } } },
+              { $group: { _id: '$trainerId', count: { $sum: 1 } } },
+            ]),
+            WorkoutPlan.aggregate([
+              { $match: { trainerId: { $in: trainerIds } } },
+              { $group: { _id: '$trainerId', count: { $sum: 1 } } },
+            ]),
+          ])
+        : [[], [], []];
 
-        return {
-          id: t._id,
-          name: t.name,
-          email: t.email,
-          phone: t.phone,
-          status: t.status,
-          invitationStatus: typeof t.getInvitationStatus === 'function' ? t.getInvitationStatus() : t.status,
-          activationSentAt: t.activationSentAt,
-          activationUsedAt: t.activationUsedAt,
-          branch: t.branchId,
-          specialization: prof?.specialization || '',
-          experienceYears: prof?.experienceYears ?? null,
-          qualification: prof?.qualification || '',
-          ...serializeTrainerPhoto(prof),
-          employmentStatus: prof?.employmentStatus || 'FULL_TIME',
-          bio: prof?.bio || '',
-          assignedClientCount: clientCount,
-          assignedWorkoutsCount,
-          createdAt: t.createdAt,
-        };
-      })
-    );
+    const profByUserId = new Map(trainerProfiles.map((p) => [String(p.userId), p]));
+    const clientCountByTrainer = new Map(clientCountsAgg.map((c) => [String(c._id), c.count]));
+    const workoutCountByTrainer = new Map(workoutCountsAgg.map((w) => [String(w._id), w.count]));
+
+    const trainersWithProfiles = trainers.map((t) => {
+      const tid = String(t._id);
+      const prof = profByUserId.get(tid);
+      const clientCount = clientCountByTrainer.get(tid) || 0;
+      const assignedWorkoutsCount = workoutCountByTrainer.get(tid) || 0;
+
+      return {
+        id: t._id,
+        name: t.name,
+        email: t.email,
+        phone: t.phone,
+        status: t.status,
+        invitationStatus: typeof t.getInvitationStatus === 'function' ? t.getInvitationStatus() : t.status,
+        activationSentAt: t.activationSentAt,
+        activationUsedAt: t.activationUsedAt,
+        branch: t.branchId,
+        specialization: prof?.specialization || '',
+        experienceYears: prof?.experienceYears ?? null,
+        qualification: prof?.qualification || '',
+        ...serializeTrainerPhoto(prof),
+        employmentStatus: prof?.employmentStatus || 'FULL_TIME',
+        bio: prof?.bio || '',
+        assignedClientCount: clientCount,
+        assignedWorkoutsCount,
+        createdAt: t.createdAt,
+      };
+    });
 
     const totalPages = hasPagination ? Math.max(1, Math.ceil(total / parsedLimit)) : 1;
 
@@ -2683,8 +2817,17 @@ const resetTrainerPassword = async (req, res, next) => {
  */
 const getTrainerBookings = async (req, res, next) => {
   try {
-    const { branchId, status, search } = req.query;
-    const query = {};
+    const { branchId, status } = req.query;
+    const { page, limit, skip, sortBy, sortOrder, searchRegex } = parsePagination(req.query, {
+      defaultLimit: 25,
+      maxLimit: 100,
+      allowedSortFields: ['createdAt', 'bookingStatus'],
+      defaultSortBy: 'createdAt',
+      defaultSortOrder: 'desc',
+    });
+
+    const tenantFilter = getTenantFilter(req);
+    const query = { ...tenantFilter };
 
     if (branchId && branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(branchId)) {
       query.branchId = branchId;
@@ -2692,29 +2835,38 @@ const getTrainerBookings = async (req, res, next) => {
     if (status && status !== 'ALL') {
       query.bookingStatus = status;
     }
-
-    const bookings = await TrainerBooking.find(query)
-      .populate('clientId', 'name email phone avatar')
-      .populate('trainerId', 'name email phone avatar')
-      .populate('branchId', 'name city')
-      .populate('paymentId', 'amount paymentMethod status transactionId')
-      .sort({ createdAt: -1 });
-
-    let filtered = bookings;
-    if (search && search.trim()) {
-      const q = search.trim().toLowerCase();
-      filtered = bookings.filter((b) =>
-        b.bookingReference?.toLowerCase().includes(q) ||
-        b.clientId?.name?.toLowerCase().includes(q) ||
-        b.trainerId?.name?.toLowerCase().includes(q) ||
-        b.serviceTitle?.toLowerCase().includes(q)
-      );
+    if (searchRegex) {
+      const matchedUsers = await User.find({ ...tenantFilter, name: searchRegex })
+        .select('_id')
+        .lean();
+      const userIds = matchedUsers.map((u) => u._id);
+      query.$or = [
+        { bookingReference: searchRegex },
+        { serviceTitle: searchRegex },
+        ...(userIds.length > 0 ? [{ clientId: { $in: userIds } }, { trainerId: { $in: userIds } }] : []),
+      ];
     }
+
+    const [total, bookings] = await Promise.all([
+      TrainerBooking.countDocuments(query),
+      TrainerBooking.find(query)
+        .sort({ [sortBy]: sortOrder, _id: sortOrder })
+        .skip(skip)
+        .limit(limit)
+        .populate('clientId', 'name email phone avatar')
+        .populate('trainerId', 'name email phone avatar')
+        .populate('branchId', 'name city')
+        .populate('paymentId', 'amount paymentMethod status transactionId')
+        .lean(),
+    ]);
+
+    const paginationMeta = buildPaginationMeta({ page, limit, total });
 
     res.status(200).json({
       success: true,
-      count: filtered.length,
-      bookings: filtered,
+      count: bookings.length,
+      ...paginationMeta,
+      bookings,
     });
   } catch (err) {
     next(err);
@@ -3306,7 +3458,16 @@ const resolveMembershipClientSummary = (m) => {
 const getClientMemberships = async (req, res, next) => {
   try {
     const { branchId, status, expiringSoon } = req.query;
-    const query = { ...getTenantFilter(req) };
+    const { page, limit, skip, sortBy, sortOrder, searchRegex } = parsePagination(req.query, {
+      defaultLimit: 25,
+      maxLimit: 100,
+      allowedSortFields: ['expiryDate', 'createdAt', 'startDate', 'status'],
+      defaultSortBy: 'expiryDate',
+      defaultSortOrder: 'asc',
+    });
+
+    const tenantFilter = getTenantFilter(req);
+    const query = { ...tenantFilter };
 
     if (branchId && branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(branchId)) {
       query.branchId = branchId;
@@ -3327,21 +3488,55 @@ const getClientMemberships = async (req, res, next) => {
       query.status = 'ACTIVE';
     }
 
-    const rawMemberships = await Membership.find(query)
-      .sort({ expiryDate: 1 })
-      .populate('userId', 'name email phone status')
-      .populate('clientProfileId', 'clientId name email phone accountAccessStatus')
-      .populate('branchId', 'name city')
-      .lean();
+    if (searchRegex) {
+      const [matchedUsers, matchedProfiles] = await Promise.all([
+        User.find({
+          ...tenantFilter,
+          role: 'CLIENT',
+          $or: [{ name: searchRegex }, { email: searchRegex }, { phone: searchRegex }],
+        })
+          .select('_id')
+          .lean(),
+        ClientProfile.find({
+          ...tenantFilter,
+          $or: [{ clientId: searchRegex }, { name: searchRegex }, { email: searchRegex }, { phone: searchRegex }],
+        })
+          .select('_id')
+          .lean(),
+      ]);
+      const uIds = matchedUsers.map((u) => u._id);
+      const pIds = matchedProfiles.map((p) => p._id);
+      query.$or = [
+        { planName: searchRegex },
+        ...(uIds.length > 0 ? [{ userId: { $in: uIds } }] : []),
+        ...(pIds.length > 0 ? [{ clientProfileId: { $in: pIds } }] : []),
+      ];
+    }
+
+    const [total, rawMemberships] = await Promise.all([
+      Membership.countDocuments(query),
+      Membership.find(query)
+        .sort({ [sortBy]: sortOrder, _id: sortOrder })
+        .skip(skip)
+        .limit(limit)
+        .select('userId clientProfileId branchId planId planName status startDate expiryDate durationDays durationMonths amount finalAmount paidAmount outstandingAmount paymentStatus renewalRequested createdAt')
+        .populate('userId', 'name email phone status')
+        .populate('clientProfileId', 'clientId name email phone accountAccessStatus')
+        .populate('branchId', 'name city')
+        .lean(),
+    ]);
 
     const memberships = rawMemberships.map((m) => ({
       ...m,
       clientSummary: resolveMembershipClientSummary(m),
     }));
 
+    const paginationMeta = buildPaginationMeta({ page, limit, total });
+
     res.status(200).json({
       success: true,
       count: memberships.length,
+      ...paginationMeta,
       memberships,
     });
   } catch (err) {
@@ -4347,8 +4542,17 @@ const getFinancialOverview = async (req, res, next) => {
 
 const getPayments = async (req, res, next) => {
   try {
-    const { branchId, status, search, startDate, endDate, page = 1, limit = 25 } = req.query;
-    const query = { ...getTenantFilter(req) };
+    const { branchId, status, startDate, endDate } = req.query;
+    const { page, limit, skip, sortBy, sortOrder, searchRegex } = parsePagination(req.query, {
+      defaultLimit: 25,
+      maxLimit: 100,
+      allowedSortFields: ['date', 'amount', 'createdAt'],
+      defaultSortBy: 'date',
+      defaultSortOrder: 'desc',
+    });
+
+    const tenantFilter = getTenantFilter(req);
+    const query = { ...tenantFilter };
 
     if (branchId && branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(branchId)) {
       query.branchId = branchId;
@@ -4368,33 +4572,37 @@ const getPayments = async (req, res, next) => {
       }
     }
 
-    if (search && search.trim()) {
-      const term = search.trim();
-      const matchingUsers = await User.find({ name: { $regex: term, $options: 'i' } }).select('_id');
+    if (searchRegex) {
+      const matchingUsers = await User.find({ ...tenantFilter, name: searchRegex })
+        .select('_id')
+        .lean();
       const userIds = matchingUsers.map((u) => u._id);
 
       query.$or = [
-        { transactionId: { $regex: term, $options: 'i' } },
-        { description: { $regex: term, $options: 'i' } },
-        { userId: { $in: userIds } },
+        { transactionId: searchRegex },
+        { description: searchRegex },
+        { receiptNumber: searchRegex },
+        ...(userIds.length > 0 ? [{ userId: { $in: userIds } }] : []),
       ];
     }
 
-    const skip = (parseInt(page, 10) - 1) * parseInt(limit, 10);
-    const payments = await Payment.find(query)
-      .sort({ date: -1 })
-      .skip(skip)
-      .limit(parseInt(limit, 10))
-      .populate('userId', 'name email phone')
-      .populate('branchId', 'name city');
+    const [total, payments] = await Promise.all([
+      Payment.countDocuments(query),
+      Payment.find(query)
+        .sort({ [sortBy]: sortOrder, _id: sortOrder })
+        .skip(skip)
+        .limit(limit)
+        .select('userId clientProfileId branchId invoiceId membershipId transactionId receiptNumber referenceNumber amount paymentMethod status description date createdAt')
+        .populate('userId', 'name email phone')
+        .populate('branchId', 'name city')
+        .lean(),
+    ]);
 
-    const total = await Payment.countDocuments(query);
+    const paginationMeta = buildPaginationMeta({ page, limit, total });
 
     res.status(200).json({
       success: true,
-      total,
-      page: parseInt(page, 10),
-      totalPages: Math.ceil(total / parseInt(limit, 10)),
+      ...paginationMeta,
       payments,
     });
   } catch (err) {
@@ -4776,8 +4984,16 @@ const createAnnouncement = async (req, res, next) => {
 
 const getEnquiries = async (req, res, next) => {
   try {
-    const { branchId, status, search } = req.query;
-    const query = {};
+    const { branchId, status } = req.query;
+    const { page, limit, skip, sortBy, sortOrder, searchRegex } = parsePagination(req.query, {
+      defaultLimit: 25,
+      maxLimit: 100,
+      allowedSortFields: ['createdAt', 'followUpDate', 'name', 'status'],
+      defaultSortBy: 'createdAt',
+      defaultSortOrder: 'desc',
+    });
+
+    const query = { ...getTenantFilter(req) };
 
     if (branchId && branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(branchId)) {
       query.branchId = branchId;
@@ -4787,20 +5003,33 @@ const getEnquiries = async (req, res, next) => {
       query.status = status;
     }
 
-    if (search && search.trim()) {
+    if (searchRegex) {
       query.$or = [
-        { name: { $regex: search.trim(), $options: 'i' } },
-        { phone: { $regex: search.trim(), $options: 'i' } },
-        { email: { $regex: search.trim(), $options: 'i' } },
+        { name: searchRegex },
+        { phone: searchRegex },
+        { email: searchRegex },
       ];
     }
 
-    const enquiries = await Enquiry.find(query)
-      .sort({ createdAt: -1 })
-      .populate('branchId', 'name city')
-      .populate('convertedUserId', 'name email');
+    const [total, enquiries] = await Promise.all([
+      Enquiry.countDocuments(query),
+      Enquiry.find(query)
+        .sort({ [sortBy]: sortOrder, _id: sortOrder })
+        .skip(skip)
+        .limit(limit)
+        .populate('branchId', 'name city')
+        .populate('convertedUserId', 'name email')
+        .lean(),
+    ]);
 
-    res.status(200).json({ success: true, count: enquiries.length, enquiries });
+    const paginationMeta = buildPaginationMeta({ page, limit, total });
+
+    res.status(200).json({
+      success: true,
+      count: enquiries.length,
+      ...paginationMeta,
+      enquiries,
+    });
   } catch (err) {
     next(err);
   }

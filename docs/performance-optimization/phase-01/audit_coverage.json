@@ -1,0 +1,26 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T09:15:23.848Z",
+    "commit": "468f882",
+    "environment": "isolated-localhost-benchmark",
+    "host": null,
+    "productionDatabaseTouched": false,
+    "productionCodeModified": false
+  },
+  "inspectedAreas": [
+    "Backend Express server, middleware, controllers, services, and 72 Mongoose models",
+    "18 backend route files (407 endpoint handlers)",
+    "Frontend Vite/React bundle (dist/assets) and App.jsx route tree",
+    "Caching layers (dashboardCache.js, requestCache.js) and rate limiter",
+    "GymOS Connect package and unit test suite",
+    "Isolated MongoDB 7.0.14 benchmark + explain() plans + concurrency ramp",
+    "Playwright real-browser route load timing across 5 admin routes",
+    "Existing backend & GymOS Connect automated test suites"
+  ],
+  "unverifiedAreas": [
+    "Production live MongoDB (man_and_machine) — intentionally untouched per safety rules",
+    "50/100/500/1000-gym scale tests (halted at c=10 stop condition)",
+    "LCP/INP/CLS Core Web Vitals & live Electron hardware RSS/CPU profiling",
+    "Destructive DB failover / chaos recovery timing"
+  ]
+}

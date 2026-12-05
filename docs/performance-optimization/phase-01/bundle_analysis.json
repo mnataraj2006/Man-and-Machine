@@ -1,0 +1,784 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T09:15:23.848Z",
+    "commit": "468f882",
+    "environment": "isolated-localhost-benchmark",
+    "host": null,
+    "productionDatabaseTouched": false,
+    "productionCodeModified": false
+  },
+  "distPath": "frontend/dist/assets",
+  "totalAssets": 128,
+  "totalBytes": 2291905,
+  "totalKb": 2238.19,
+  "assets": [
+    {
+      "file": "index-xBlTt7Rr.js",
+      "bytes": 373367,
+      "kb": 364.62,
+      "type": "js"
+    },
+    {
+      "file": "PlatformControlCenter-Choi9YQ-.js",
+      "bytes": 294845,
+      "kb": 287.93,
+      "type": "js"
+    },
+    {
+      "file": "BiometricDevices-OPmotmgJ.js",
+      "bytes": 161777,
+      "kb": 157.99,
+      "type": "js"
+    },
+    {
+      "file": "Clients-U1oYPl1v.js",
+      "bytes": 145944,
+      "kb": 142.52,
+      "type": "js"
+    },
+    {
+      "file": "index-BP0PHoyK.css",
+      "bytes": 116216,
+      "kb": 113.49,
+      "type": "css"
+    },
+    {
+      "file": "LandingPage-CFPgD41K.js",
+      "bytes": 79316,
+      "kb": 77.46,
+      "type": "js"
+    },
+    {
+      "file": "RegisterGym-DJv6Y_9J.js",
+      "bytes": 68068,
+      "kb": 66.47,
+      "type": "js"
+    },
+    {
+      "file": "Trainers-Dmf2nSKg.js",
+      "bytes": 61139,
+      "kb": 59.71,
+      "type": "js"
+    },
+    {
+      "file": "MembershipPlans-CuSA9AYT.js",
+      "bytes": 59584,
+      "kb": 58.19,
+      "type": "js"
+    },
+    {
+      "file": "SmsSettings-BFh9e3D0.js",
+      "bytes": 47209,
+      "kb": 46.1,
+      "type": "js"
+    },
+    {
+      "file": "Reports-Kj4OG40r.js",
+      "bytes": 37973,
+      "kb": 37.08,
+      "type": "js"
+    },
+    {
+      "file": "FinanceShared-DPMgB69q.js",
+      "bytes": 36729,
+      "kb": 35.87,
+      "type": "js"
+    },
+    {
+      "file": "Membership-DtY0mrQ8.js",
+      "bytes": 35799,
+      "kb": 34.96,
+      "type": "js"
+    },
+    {
+      "file": "Trainer-yqW3kLL_.js",
+      "bytes": 34505,
+      "kb": 33.7,
+      "type": "js"
+    },
+    {
+      "file": "DashboardHome-Cq2vVKOn.js",
+      "bytes": 30770,
+      "kb": 30.05,
+      "type": "js"
+    },
+    {
+      "file": "MembershipRenewalModal-BUPj-Osb.js",
+      "bytes": 28896,
+      "kb": 28.22,
+      "type": "js"
+    },
+    {
+      "file": "DashboardHome-7AsOev4v.js",
+      "bytes": 28348,
+      "kb": 27.68,
+      "type": "js"
+    },
+    {
+      "file": "Expenses-qy5uaD5V.js",
+      "bytes": 22862,
+      "kb": 22.33,
+      "type": "js"
+    },
+    {
+      "file": "Attendance-ji9I2T1M.js",
+      "bytes": 22101,
+      "kb": 21.58,
+      "type": "js"
+    },
+    {
+      "file": "TenantConfiguration-Bn2SPkYE.js",
+      "bytes": 21878,
+      "kb": 21.37,
+      "type": "js"
+    },
+    {
+      "file": "RegisterMember-D23vZb9W.js",
+      "bytes": 20478,
+      "kb": 20,
+      "type": "js"
+    },
+    {
+      "file": "FinanceSummary-_mHskZzC.js",
+      "bytes": 20475,
+      "kb": 20,
+      "type": "js"
+    },
+    {
+      "file": "Memberships-5ys3VFKE.js",
+      "bytes": 20289,
+      "kb": 19.81,
+      "type": "js"
+    },
+    {
+      "file": "ClientDetail-BFQiNRtQ.js",
+      "bytes": 18753,
+      "kb": 18.31,
+      "type": "js"
+    },
+    {
+      "file": "EmployeeProfile-Cal1K6Bo.js",
+      "bytes": 18326,
+      "kb": 17.9,
+      "type": "js"
+    },
+    {
+      "file": "EmployeeStatusModal-lpWw59Gw.js",
+      "bytes": 17580,
+      "kb": 17.17,
+      "type": "js"
+    },
+    {
+      "file": "Payments-DKSobZBF.js",
+      "bytes": 16561,
+      "kb": 16.17,
+      "type": "js"
+    },
+    {
+      "file": "SubscriptionBilling-Di1pttv7.js",
+      "bytes": 16171,
+      "kb": 15.79,
+      "type": "js"
+    },
+    {
+      "file": "Onboarding-C-TyqNsy.js",
+      "bytes": 16057,
+      "kb": 15.68,
+      "type": "js"
+    },
+    {
+      "file": "ValueConfiguration-BAIU8HcM.js",
+      "bytes": 15360,
+      "kb": 15,
+      "type": "js"
+    },
+    {
+      "file": "CashApprovals-DH89ZOi9.js",
+      "bytes": 14039,
+      "kb": 13.71,
+      "type": "js"
+    },
+    {
+      "file": "AllInvoices-CVID7U-l.js",
+      "bytes": 13730,
+      "kb": 13.41,
+      "type": "js"
+    },
+    {
+      "file": "Branches-Bmz_F36P.js",
+      "bytes": 13209,
+      "kb": 12.9,
+      "type": "js"
+    },
+    {
+      "file": "Schedule-B3MEihRX.js",
+      "bytes": 13193,
+      "kb": 12.88,
+      "type": "js"
+    },
+    {
+      "file": "BiometricAccess-Cu3edWvZ.js",
+      "bytes": 12905,
+      "kb": 12.6,
+      "type": "js"
+    },
+    {
+      "file": "Employees-D-uV1CTP.js",
+      "bytes": 12834,
+      "kb": 12.53,
+      "type": "js"
+    },
+    {
+      "file": "Progress-72B-DdWO.js",
+      "bytes": 12229,
+      "kb": 11.94,
+      "type": "js"
+    },
+    {
+      "file": "FinanceConfigPage-XW1EK2K4.js",
+      "bytes": 12122,
+      "kb": 11.84,
+      "type": "js"
+    },
+    {
+      "file": "Login-DpBvpmvi.js",
+      "bytes": 11138,
+      "kb": 10.88,
+      "type": "js"
+    },
+    {
+      "file": "Settings-CMx0x4nx.js",
+      "bytes": 11119,
+      "kb": 10.86,
+      "type": "js"
+    },
+    {
+      "file": "WorkoutCreate-BGqONh38.js",
+      "bytes": 10926,
+      "kb": 10.67,
+      "type": "js"
+    },
+    {
+      "file": "DashboardHome-ybUyGMrJ.js",
+      "bytes": 10652,
+      "kb": 10.4,
+      "type": "js"
+    },
+    {
+      "file": "TodayInvoices-nz26xoQQ.js",
+      "bytes": 10108,
+      "kb": 9.87,
+      "type": "js"
+    },
+    {
+      "file": "WorkoutDetail-C8La_QD4.js",
+      "bytes": 9982,
+      "kb": 9.75,
+      "type": "js"
+    },
+    {
+      "file": "Workouts-yb2hEXpf.js",
+      "bytes": 9847,
+      "kb": 9.62,
+      "type": "js"
+    },
+    {
+      "file": "dashboardWidgetRegistry-ImJzOyZP.js",
+      "bytes": 9764,
+      "kb": 9.54,
+      "type": "js"
+    },
+    {
+      "file": "DailyCollections-B2hAsnPb.js",
+      "bytes": 9140,
+      "kb": 8.93,
+      "type": "js"
+    },
+    {
+      "file": "Sessions-DFOtcx3v.js",
+      "bytes": 9125,
+      "kb": 8.91,
+      "type": "js"
+    },
+    {
+      "file": "Settings-Dn10a0HW.js",
+      "bytes": 8856,
+      "kb": 8.65,
+      "type": "js"
+    },
+    {
+      "file": "MonthlyCollections-3nfBRWxb.js",
+      "bytes": 8476,
+      "kb": 8.28,
+      "type": "js"
+    },
+    {
+      "file": "WhatsApp-CwJUmM_e.js",
+      "bytes": 8364,
+      "kb": 8.17,
+      "type": "js"
+    },
+    {
+      "file": "StaffBiometricSection-CmOb2_jl.js",
+      "bytes": 8234,
+      "kb": 8.04,
+      "type": "js"
+    },
+    {
+      "file": "Progress-HjJJa-nD.js",
+      "bytes": 7911,
+      "kb": 7.73,
+      "type": "js"
+    },
+    {
+      "file": "Attendance-BpBKV0dv.js",
+      "bytes": 7887,
+      "kb": 7.7,
+      "type": "js"
+    },
+    {
+      "file": "biometricService-DlNi0pEF.js",
+      "bytes": 7702,
+      "kb": 7.52,
+      "type": "js"
+    },
+    {
+      "file": "Profile-KpApubsa.js",
+      "bytes": 7548,
+      "kb": 7.37,
+      "type": "js"
+    },
+    {
+      "file": "ActivateAccount-C_N6KqXT.js",
+      "bytes": 7382,
+      "kb": 7.21,
+      "type": "js"
+    },
+    {
+      "file": "Notifications-CeFXagc-.js",
+      "bytes": 6923,
+      "kb": 6.76,
+      "type": "js"
+    },
+    {
+      "file": "Workouts-DHj9f3Ov.js",
+      "bytes": 6597,
+      "kb": 6.44,
+      "type": "js"
+    },
+    {
+      "file": "Clients-CkucE_au.js",
+      "bytes": 6248,
+      "kb": 6.1,
+      "type": "js"
+    },
+    {
+      "file": "Notifications-B89VH2Iz.js",
+      "bytes": 6244,
+      "kb": 6.1,
+      "type": "js"
+    },
+    {
+      "file": "ResetPassword-CYhndRQX.js",
+      "bytes": 6043,
+      "kb": 5.9,
+      "type": "js"
+    },
+    {
+      "file": "Profile-BtLjn6BQ.js",
+      "bytes": 6003,
+      "kb": 5.86,
+      "type": "js"
+    },
+    {
+      "file": "Signup-CVdJgh11.js",
+      "bytes": 5647,
+      "kb": 5.51,
+      "type": "js"
+    },
+    {
+      "file": "saasBillingService-CHvahs-C.js",
+      "bytes": 5161,
+      "kb": 5.04,
+      "type": "js"
+    },
+    {
+      "file": "Payments-BTpb6Edm.js",
+      "bytes": 4939,
+      "kb": 4.82,
+      "type": "js"
+    },
+    {
+      "file": "financeService-CYXThmsp.js",
+      "bytes": 4489,
+      "kb": 4.38,
+      "type": "js"
+    },
+    {
+      "file": "Settings-CydK0uPm.js",
+      "bytes": 4475,
+      "kb": 4.37,
+      "type": "js"
+    },
+    {
+      "file": "Notifications-CQVnvV02.js",
+      "bytes": 4437,
+      "kb": 4.33,
+      "type": "js"
+    },
+    {
+      "file": "LandingPage-eHvWyeHY.css",
+      "bytes": 4279,
+      "kb": 4.18,
+      "type": "css"
+    },
+    {
+      "file": "ForgotPassword-B3_VKmOu.js",
+      "bytes": 4162,
+      "kb": 4.06,
+      "type": "js"
+    },
+    {
+      "file": "Attendance-CLTv40_n.js",
+      "bytes": 4079,
+      "kb": 3.98,
+      "type": "js"
+    },
+    {
+      "file": "SupportTickets-8bKcCPcu.js",
+      "bytes": 4068,
+      "kb": 3.97,
+      "type": "js"
+    },
+    {
+      "file": "AppearanceSettings-BFlVuBki.js",
+      "bytes": 3894,
+      "kb": 3.8,
+      "type": "js"
+    },
+    {
+      "file": "TrainerPhotoField-Yz6eY0al.js",
+      "bytes": 3606,
+      "kb": 3.52,
+      "type": "js"
+    },
+    {
+      "file": "FeatureUpgradeGate-CPjr6hN1.js",
+      "bytes": 2652,
+      "kb": 2.59,
+      "type": "js"
+    },
+    {
+      "file": "NotFound-DqQmjW9R.js",
+      "bytes": 2552,
+      "kb": 2.49,
+      "type": "js"
+    },
+    {
+      "file": "LegalPage-DkbfxjTx.js",
+      "bytes": 2289,
+      "kb": 2.24,
+      "type": "js"
+    },
+    {
+      "file": "employeeService-BMj0-ii9.js",
+      "bytes": 1907,
+      "kb": 1.86,
+      "type": "js"
+    },
+    {
+      "file": "sun-CPKtpitO.js",
+      "bytes": 1465,
+      "kb": 1.43,
+      "type": "js"
+    },
+    {
+      "file": "whatsappService-Ce7qtlD4.js",
+      "bytes": 886,
+      "kb": 0.87,
+      "type": "js"
+    },
+    {
+      "file": "cpu-Cn7-iBpF.js",
+      "bytes": 847,
+      "kb": 0.83,
+      "type": "js"
+    },
+    {
+      "file": "chartTheme-BMVgIEYq.js",
+      "bytes": 769,
+      "kb": 0.75,
+      "type": "js"
+    },
+    {
+      "file": "sparkles-N_zGeXui.js",
+      "bytes": 717,
+      "kb": 0.7,
+      "type": "js"
+    },
+    {
+      "file": "palette-B2usaA2c.js",
+      "bytes": 715,
+      "kb": 0.7,
+      "type": "js"
+    },
+    {
+      "file": "layers-CEq40thS.js",
+      "bytes": 647,
+      "kb": 0.63,
+      "type": "js"
+    },
+    {
+      "file": "eye-off--SFTHu4Y.js",
+      "bytes": 635,
+      "kb": 0.62,
+      "type": "js"
+    },
+    {
+      "file": "file-spreadsheet-BaYsy1-8.js",
+      "bytes": 633,
+      "kb": 0.62,
+      "type": "js"
+    },
+    {
+      "file": "life-buoy-JUkWVqy1.js",
+      "bytes": 581,
+      "kb": 0.57,
+      "type": "js"
+    },
+    {
+      "file": "square-pen-80cR7Q5h.js",
+      "bytes": 565,
+      "kb": 0.55,
+      "type": "js"
+    },
+    {
+      "file": "key-round-CQDoDoud.js",
+      "bytes": 560,
+      "kb": 0.55,
+      "type": "js"
+    },
+    {
+      "file": "server-gU5mk93-.js",
+      "bytes": 543,
+      "kb": 0.53,
+      "type": "js"
+    },
+    {
+      "file": "save-BI7LEmJR.js",
+      "bytes": 532,
+      "kb": 0.52,
+      "type": "js"
+    },
+    {
+      "file": "phone-zwAAX5-I.js",
+      "bytes": 527,
+      "kb": 0.51,
+      "type": "js"
+    },
+    {
+      "file": "refresh-cw-CsCeXB3I.js",
+      "bytes": 526,
+      "kb": 0.51,
+      "type": "js"
+    },
+    {
+      "file": "triangle-exclamation-point-cSHHg0GB.js",
+      "bytes": 526,
+      "kb": 0.51,
+      "type": "js"
+    },
+    {
+      "file": "shield-check-CTI4rg3G.js",
+      "bytes": 525,
+      "kb": 0.51,
+      "type": "js"
+    },
+    {
+      "file": "printer-BCu550CC.js",
+      "bytes": 524,
+      "kb": 0.51,
+      "type": "js"
+    },
+    {
+      "file": "user-plus-Dt8bH4z_.js",
+      "bytes": 515,
+      "kb": 0.5,
+      "type": "js"
+    },
+    {
+      "file": "circle-exclamation-point-uqGMxM1W.js",
+      "bytes": 502,
+      "kb": 0.49,
+      "type": "js"
+    },
+    {
+      "file": "pen-line-BkypcoS9.js",
+      "bytes": 501,
+      "kb": 0.49,
+      "type": "js"
+    },
+    {
+      "file": "send-DUQE_LSN.js",
+      "bytes": 495,
+      "kb": 0.48,
+      "type": "js"
+    },
+    {
+      "file": "funnel-RFYMXNqR.js",
+      "bytes": 480,
+      "kb": 0.47,
+      "type": "js"
+    },
+    {
+      "file": "award-BR8lX22M.js",
+      "bytes": 474,
+      "kb": 0.46,
+      "type": "js"
+    },
+    {
+      "file": "circle-pause-BD-IAsoa.js",
+      "bytes": 471,
+      "kb": 0.46,
+      "type": "js"
+    },
+    {
+      "file": "rotate-ccw-clock-BJfXem0t.js",
+      "bytes": 471,
+      "kb": 0.46,
+      "type": "js"
+    },
+    {
+      "file": "ellipsis-vertical-BQOhjvtu.js",
+      "bytes": 466,
+      "kb": 0.46,
+      "type": "js"
+    },
+    {
+      "file": "eye-ByADavm7.js",
+      "bytes": 456,
+      "kb": 0.45,
+      "type": "js"
+    },
+    {
+      "file": "globe-DL51zaDt.js",
+      "bytes": 447,
+      "kb": 0.44,
+      "type": "js"
+    },
+    {
+      "file": "download-CrAyvL5s.js",
+      "bytes": 437,
+      "kb": 0.43,
+      "type": "js"
+    },
+    {
+      "file": "copy-DLaZ32FT.js",
+      "bytes": 436,
+      "kb": 0.43,
+      "type": "js"
+    },
+    {
+      "file": "log-in-Bsfq4IDD.js",
+      "bytes": 436,
+      "kb": 0.43,
+      "type": "js"
+    },
+    {
+      "file": "upload-yGtjYY6x.js",
+      "bytes": 435,
+      "kb": 0.42,
+      "type": "js"
+    },
+    {
+      "file": "circle-x-Akb4ey8O.js",
+      "bytes": 433,
+      "kb": 0.42,
+      "type": "js"
+    },
+    {
+      "file": "mail-Y-_btAuX.js",
+      "bytes": 418,
+      "kb": 0.41,
+      "type": "js"
+    },
+    {
+      "file": "circle-check-DnNsNIz5.js",
+      "bytes": 415,
+      "kb": 0.41,
+      "type": "js"
+    },
+    {
+      "file": "lock-DG_RShtZ.js",
+      "bytes": 411,
+      "kb": 0.4,
+      "type": "js"
+    },
+    {
+      "file": "rotate-ccw-CltKPM0Y.js",
+      "bytes": 405,
+      "kb": 0.4,
+      "type": "js"
+    },
+    {
+      "file": "flame-6zodWo2a.js",
+      "bytes": 404,
+      "kb": 0.39,
+      "type": "js"
+    },
+    {
+      "file": "power-CMuTZiRe.js",
+      "bytes": 378,
+      "kb": 0.37,
+      "type": "js"
+    },
+    {
+      "file": "search-DBSaAUJK.js",
+      "bytes": 374,
+      "kb": 0.37,
+      "type": "js"
+    },
+    {
+      "file": "arrow-left-8yQ6sGnb.js",
+      "bytes": 370,
+      "kb": 0.36,
+      "type": "js"
+    },
+    {
+      "file": "loader-circle-BfOGY2Lz.js",
+      "bytes": 370,
+      "kb": 0.36,
+      "type": "js"
+    },
+    {
+      "file": "plus-C7YrzZs2.js",
+      "bytes": 358,
+      "kb": 0.35,
+      "type": "js"
+    },
+    {
+      "file": "chevron-left-DGpxTMxb.js",
+      "bytes": 335,
+      "kb": 0.33,
+      "type": "js"
+    },
+    {
+      "file": "chevron-right-D6z1XO7u.js",
+      "bytes": 335,
+      "kb": 0.33,
+      "type": "js"
+    },
+    {
+      "file": "chevron-up-BUSmIAJh.js",
+      "bytes": 333,
+      "kb": 0.33,
+      "type": "js"
+    },
+    {
+      "file": "check-CNNTWQEO.js",
+      "bytes": 329,
+      "kb": 0.32,
+      "type": "js"
+    }
+  ]
+}

@@ -102,6 +102,7 @@ clientProfileSchema.index(
   { unique: true, partialFilterExpression: { clientId: { $type: 'string' } } }
 );
 clientProfileSchema.index({ tenantId: 1, branchId: 1, createdAt: -1 });
+clientProfileSchema.index({ tenantId: 1, userId: 1, createdAt: -1 });
 clientProfileSchema.index({ branchId: 1, trainerId: 1, createdAt: -1 });
 clientProfileSchema.index({ trainerId: 1 });
 

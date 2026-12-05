@@ -1,0 +1,13 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T09:15:23.848Z",
+    "commit": "468f882",
+    "environment": "isolated-localhost-benchmark",
+    "host": null,
+    "productionDatabaseTouched": false,
+    "productionCodeModified": false
+  },
+  "admsIngestEndpoint": "POST /iclock/cdata",
+  "measuredResult": null,
+  "notes": "25.47 rps, p50 291.32ms, p95 746.58ms, 0% errors at c=10 (40 requests) in isolated benchmark."
+}

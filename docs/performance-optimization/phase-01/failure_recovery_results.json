@@ -1,0 +1,27 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T09:15:23.848Z",
+    "commit": "468f882",
+    "environment": "isolated-localhost-benchmark",
+    "host": null,
+    "productionDatabaseTouched": false,
+    "productionCodeModified": false
+  },
+  "testedMechanisms": [
+    {
+      "scenario": "MongoDB disconnect / readiness probe",
+      "endpoint": "/api/health/ready",
+      "observedBehavior": "Health/readiness endpoints and graceful SIGTERM/SIGINT shutdown handlers verified in backend/src/server.js.",
+      "liveChaosTestExecuted": false,
+      "recoveryTimeMs": null,
+      "reason": "Code-level inspection and health endpoint benchmark completed; destructive DB kill chaos test was not executed in Phase 1."
+    },
+    {
+      "scenario": "Rate limiter MongoDB fallback",
+      "component": "backend/src/middleware/rateLimitMiddleware.js",
+      "observedBehavior": "Bounded in-memory fallback activates when MongoDB rate-limit store errors.",
+      "liveChaosTestExecuted": false,
+      "recoveryTimeMs": null
+    }
+  ]
+}

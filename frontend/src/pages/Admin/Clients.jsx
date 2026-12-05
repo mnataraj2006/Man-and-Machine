@@ -310,7 +310,21 @@ export default function Clients() {
     }, 4500);
   };
 
+  const fetchSeqRef = useRef(0);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const trimmed = search.trim();
+      setAppliedSearch((prev) => {
+        if (prev !== trimmed) setPage(1);
+        return trimmed;
+      });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
   const fetchClients = useCallback(async () => {
+    const seq = ++fetchSeqRef.current;
     setLoading(true);
     setError(null);
     try {
@@ -323,13 +337,15 @@ export default function Clients() {
         accountStatus,
         trainerId: trainerFilter,
       });
+      if (seq !== fetchSeqRef.current) return;
       setClients(res.clients || []);
       setTotalPages(Math.max(1, res.totalPages || 1));
       setTotalCount(res.total || 0);
     } catch (err) {
+      if (seq !== fetchSeqRef.current) return;
       setError(err.message || 'Failed to fetch clients');
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) setLoading(false);
     }
   }, [page, pageSize, appliedSearch, branchFilter, membershipStatus, accountStatus, trainerFilter]);
 

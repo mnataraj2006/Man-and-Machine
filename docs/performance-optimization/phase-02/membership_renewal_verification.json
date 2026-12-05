@@ -1,0 +1,14 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T09:54:25.891Z",
+    "phase": 2,
+    "environment": "isolated-localhost-MongoMemoryReplSet",
+    "productionDatabaseTouched": false
+  },
+  "issueId": "REL-001",
+  "rootCause": "financeService.generateSequentialNumber initialized FinanceCounter at seq=1 when no counter existed, colliding with pre-existing invoice ALP-ALP-2026-000001 on Invoice.tenantId_1_invoiceNumber_1 unique index.",
+  "fixLocation": "backend/src/services/financeService.js:152-199",
+  "fixSummary": "Seed FinanceCounter above the highest existing tenant/prefix/branch/year Invoice or Payment sequence number; preserved all unique constraints and idempotency guards.",
+  "testCommand": "npm run test:renewal",
+  "status": "PASS"
+}

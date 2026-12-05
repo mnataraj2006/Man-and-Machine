@@ -1,0 +1,16 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T09:15:23.848Z",
+    "commit": "468f882",
+    "environment": "isolated-localhost-benchmark",
+    "host": null,
+    "productionDatabaseTouched": false,
+    "productionCodeModified": false
+  },
+  "packageName": "gymos-connect",
+  "version": "2.0.0",
+  "unitTestsPassed": "4/4",
+  "liveDesktopCpuMb": null,
+  "liveDesktopMemoryMb": null,
+  "reason": "GymOS Connect Electron process was verified via its automated test suite (4/4 pass); live long-duration RSS/CPU profiling against physical biometric hardware was not run in Phase 1."
+}

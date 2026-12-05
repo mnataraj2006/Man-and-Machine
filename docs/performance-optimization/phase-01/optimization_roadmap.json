@@ -1,0 +1,57 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T09:15:23.848Z",
+    "commit": "468f882",
+    "environment": "isolated-localhost-benchmark",
+    "host": null,
+    "productionDatabaseTouched": false,
+    "productionCodeModified": false
+  },
+  "phases": [
+    {
+      "phase": 2,
+      "name": "API Pagination, Projection & Renewal Fix",
+      "focus": "Fix unbounded getClients/getClientMemberships queries, add .lean() & field projections, resolve test:renewal 409 failure."
+    },
+    {
+      "phase": 3,
+      "name": "MongoDB Indexing & Auth Middleware Optimization",
+      "focus": "Fix Membership active-expiry compound index to eliminate blocking SORT; lean/cache authMiddleware user+revocation lookups."
+    },
+    {
+      "phase": 4,
+      "name": "Redis Shared Caching & Rate Limiting",
+      "focus": "Migrate RateLimitBucket and dashboardCache to Redis; add Socket.IO Redis adapter."
+    },
+    {
+      "phase": 5,
+      "name": "Auth & CPU Offloading",
+      "focus": "Offload password hashing to worker threads/native bindings to eliminate 660ms event-loop lag."
+    },
+    {
+      "phase": 6,
+      "name": "Background Job Queue Separation",
+      "focus": "Extract 5 schedulers + OutboxWorker into BullMQ worker processes."
+    },
+    {
+      "phase": 7,
+      "name": "Frontend Bundle & Route Optimization",
+      "focus": "Code-split PlatformControlCenter/BiometricDevices/Clients, defer non-critical chunks, optimize /admin/dashboard waterfall."
+    },
+    {
+      "phase": 8,
+      "name": "Observability & Telemetry",
+      "focus": "Add structured logging, Prometheus/OpenTelemetry metrics, and slow-query alerts."
+    },
+    {
+      "phase": 9,
+      "name": "Multi-Tenant Scale & Chaos Testing",
+      "focus": "Run 50/100/500-gym load tests and DB failover/recovery chaos drills in staging."
+    },
+    {
+      "phase": 10,
+      "name": "Production Rollout & SRE Runbooks",
+      "focus": "Zero-downtime deployment, autoscaling policies, and SLA dashboards."
+    }
+  ]
+}

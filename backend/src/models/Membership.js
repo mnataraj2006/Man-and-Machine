@@ -211,6 +211,8 @@ membershipSchema.pre('save', function () {
 });
 
 membershipSchema.index({ branchId: 1, status: 1, expiryDate: -1 });
+membershipSchema.index({ tenantId: 1, status: 1, expiryDate: 1 });
+membershipSchema.index({ tenantId: 1, expiryDate: 1 });
 membershipSchema.index({ userId: 1, status: 1, expiryDate: -1 });
 membershipSchema.index({ userId: 1, createdAt: -1 });
 membershipSchema.index({ clientProfileId: 1, status: 1, expiryDate: -1 });

@@ -1,0 +1,28 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T09:15:23.848Z",
+    "commit": "468f882",
+    "environment": "isolated-localhost-benchmark",
+    "host": null,
+    "productionDatabaseTouched": false,
+    "productionCodeModified": false
+  },
+  "testedScale": {
+    "gyms": 10,
+    "totalMembers": 5000,
+    "totalDevices": 20
+  },
+  "untestedScales": {
+    "gyms50": null,
+    "gyms100": null,
+    "gyms500": null,
+    "gyms1000": null,
+    "reason": "Not executed in Phase 1 isolated local benchmark on 2-core/8GB laptop; deferred to staging load testing after P0/P1 pagination and auth fixes."
+  },
+  "architecturalScalingLimits": [
+    "In-memory dashboardCache (Map) is not shared across horizontal Node instances.",
+    "RateLimitBucket in MongoDB adds 2 DB round-trips per rate-limited request.",
+    "authMiddleware performs 4 DB queries per authenticated request.",
+    "5 background schedulers run inside the web process without distributed leader election."
+  ]
+}
