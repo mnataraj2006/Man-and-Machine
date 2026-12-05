@@ -29,6 +29,10 @@ router.use(
 router.get('/auth/me', requirePlatformPermission(null), platformController.getMe);
 router.get('/dashboard', requirePlatformPermission('VIEW_DASHBOARD'), platformController.getDashboard);
 router.get('/features', requirePlatformPermission('VIEW_DASHBOARD'), platformController.getFeatureCatalog);
+router.put('/features/plan-matrix', requirePlatformPermission('MANAGE_PLANS'), platformController.bulkUpdatePlanMatrix);
+router.get('/features/gyms', requirePlatformPermission('VIEW_DASHBOARD'), platformController.searchOverrideGyms);
+router.get('/features/gyms/:tenantId', requirePlatformPermission('VIEW_DASHBOARD'), platformController.getTenantFeatureOverrides);
+router.put('/features/gyms/:tenantId/overrides', requirePlatformPermission('MANAGE_SUBSCRIPTIONS'), platformController.updateTenantFeatureOverride);
 router.get('/features/:key', requirePlatformPermission('VIEW_DASHBOARD'), platformController.getFeatureDetail);
 router.put('/features/:key', requirePlatformPermission('MANAGE_PLANS'), platformController.updateFeature);
 router.patch('/features/:key/status', requirePlatformPermission('MANAGE_PLANS'), platformController.updateFeatureStatus);

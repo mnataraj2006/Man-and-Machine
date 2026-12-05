@@ -3224,25 +3224,44 @@ async function getPlatformFeaturesCatalog() {
   const entitlementService = require('./saasUsageEntitlementService');
   await saasSubscriptionService.ensureDefaultPlans();
 
-  const [registryList, settingsDoc, plans, activeSubs] = await Promise.all([
+  const [registryList, settingsDoc, plans, activeSubs, recentAuditLogs] = await Promise.all([
     entitlementService.getFeatureRegistryList(),
     PlatformSettings.getSettings(),
-    SaasPlan.find({}).select('code name displayLabel status isPublic isRecommended enabledFeatures version sortOrder').sort({ sortOrder: 1, createdAt: 1 }).lean(),
-    SaasSubscription.find({ status: { $in: ['ACTIVE', 'TRIALING', 'GRACE_PERIOD'] } })
-      .select('tenantId planId status')
+    SaasPlan.find({})
+      .select('code name displayLabel status isPublic isRecommended enabledFeatures subscriberPolicy version sortOrder')
+      .sort({ sortOrder: 1, createdAt: 1 })
+      .lean(),
+    SaasSubscription.find({ status: { $in: ['TRIALING', 'ACTIVE', 'PAST_DUE', 'GRACE_PERIOD'] } })
+      .select('tenantId planId status tenantOverrides planSnapshot')
       .populate('tenantId', 'name slug city status')
+      .lean(),
+    PlatformAuditLog.find({ targetEntity: { $in: ['PlatformFeature', 'GymFeatureOverride', 'SaasPlan'] } })
+      .populate('actorUserId', 'name email role')
+      .sort({ createdAt: -1 })
+      .limit(50)
       .lean(),
   ]);
 
+  const now = new Date();
   const flags = settingsDoc?.featureFlags || {};
   const disabledSet = new Set(Array.isArray(flags.disabledPlatformFeatures) ? flags.disabledPlatformFeatures : []);
   const overrides = flags.featureOverrides && typeof flags.featureOverrides === 'object' ? flags.featureOverrides : {};
 
   const subsByPlan = new Map();
+  const overrideCountsByFeature = new Map();
+  let gymsWithOverridesCount = 0;
+
   for (const s of activeSubs) {
     const pid = String(s.planId);
     if (!subsByPlan.has(pid)) subsByPlan.set(pid, []);
     subsByPlan.get(pid).push(s);
+
+    const { granted, restricted } = entitlementService.resolveActiveOverrides(s.tenantOverrides, now);
+    if (granted.size > 0 || restricted.size > 0) {
+      gymsWithOverridesCount += 1;
+      for (const k of granted) overrideCountsByFeature.set(k, (overrideCountsByFeature.get(k) || 0) + 1);
+      for (const k of restricted) overrideCountsByFeature.set(k, (overrideCountsByFeature.get(k) || 0) + 1);
+    }
   }
 
   const features = registryList.map((base) => {
@@ -3266,6 +3285,16 @@ async function getPlatformFeaturesCatalog() {
     }
 
     const isActive = base.supportedByCode !== false && base.isActive !== false && !disabledSet.has(base.key);
+    const featureRecentChanges = recentAuditLogs
+      .filter((log) => String(log.targetId || '').toUpperCase() === base.key || String(log.metadata?.featureKey || '').toUpperCase() === base.key)
+      .slice(0, 8)
+      .map((log) => ({
+        action: log.action,
+        actorName: log.actorUserId?.name || 'Platform Admin',
+        reason: log.reason || '',
+        createdAt: log.createdAt,
+      }));
+
     return {
       ...base,
       displayName: ov.displayName || base.displayName,
@@ -3279,6 +3308,8 @@ async function getPlatformFeaturesCatalog() {
       plans: plansUsing.map((p) => ({ _id: p._id, code: p.code, name: p.name, status: p.status })),
       tenantsCount: tenantMap.size,
       tenants: Array.from(tenantMap.values()),
+      overridesCount: overrideCountsByFeature.get(base.key) || 0,
+      recentChanges: featureRecentChanges,
     };
   });
 
@@ -3296,6 +3327,9 @@ async function getPlatformFeaturesCatalog() {
       totalFeatures: features.length,
       activeFeatures,
       inactiveFeatures: features.length - activeFeatures,
+      totalPlans: plans.length,
+      publishedPlans: plans.filter((p) => p.status === 'PUBLISHED').length,
+      gymsWithOverrides: gymsWithOverridesCount,
       planCoveredFeatures,
       planCoveragePercent: features.length > 0 ? Math.round((planCoveredFeatures / features.length) * 100) : 0,
       totalActiveTenants,
@@ -3383,6 +3417,12 @@ async function updatePlatformFeatureStatus(featureKey, { isActive, reason = '' }
     err.statusCode = 400;
     throw err;
   }
+  if (!Boolean(isActive) && featureDoc.isSystemCore) {
+    const err = new Error(`${featureDoc.displayName} is a protected core platform capability and cannot be disabled.`);
+    err.statusCode = 400;
+    err.code = 'PROTECTED_CORE_FEATURE';
+    throw err;
+  }
 
   const prevActive = Boolean(featureDoc.isActive);
   featureDoc.isActive = Boolean(isActive);
@@ -3419,6 +3459,503 @@ async function updatePlatformFeatureStatus(featureKey, { isActive, reason = '' }
 
   const detail = await getPlatformFeatureDetail(key);
   return detail.feature;
+}
+
+async function bulkUpdatePlanFeatureMatrix({ updates = [], changeSummary = '' } = {}, actor, req = null) {
+  const entitlementService = require('./saasUsageEntitlementService');
+  if (!Array.isArray(updates) || updates.length === 0) {
+    const err = new Error('At least one plan update is required.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const registry = await entitlementService.getFeatureRegistryList();
+  const planIds = updates.map((u) => u.planId).filter((id) => mongoose.Types.ObjectId.isValid(id));
+  if (planIds.length !== updates.length) {
+    const err = new Error('One or more invalid plan IDs were provided.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const existingPlans = await SaasPlan.find({ _id: { $in: planIds } }).lean();
+  const planMap = new Map(existingPlans.map((p) => [String(p._id), p]));
+
+  // Pre-validate all updates (dependencies, supportedByCode, and version conflicts) before writing any plan
+  for (const item of updates) {
+    const existing = planMap.get(String(item.planId));
+    if (!existing) {
+      const err = new Error(`Subscription plan not found (${item.planId}).`);
+      err.statusCode = 404;
+      throw err;
+    }
+    if (item.expectedVersion !== undefined && item.expectedVersion !== null) {
+      const curVer = Number(existing.version || 1);
+      if (Number(item.expectedVersion) !== curVer) {
+        const err = new Error(
+          `Plan "${existing.name}" was updated by another administrator (expected v${item.expectedVersion}, current v${curVer}). Please refresh and review.`
+        );
+        err.statusCode = 409;
+        err.code = 'VERSION_CONFLICT';
+        throw err;
+      }
+    }
+    const validation = entitlementService.validateFeatureCombination(item.enabledFeatures || [], registry);
+    if (!validation.valid) {
+      const err = new Error(`${existing.name}: ${validation.errors[0] || 'Invalid feature combination.'}`);
+      err.statusCode = 400;
+      throw err;
+    }
+  }
+
+  const updatedPlans = [];
+  for (const item of updates) {
+    const updated = await saasSubscriptionService.updatePlan(
+      item.planId,
+      {
+        enabledFeatures: item.enabledFeatures,
+        expectedVersion: item.expectedVersion,
+        changeSummary: String(changeSummary || 'Updated via Platform Feature Management matrix').trim(),
+      },
+      actor
+    );
+    updatedPlans.push(updated);
+  }
+
+  entitlementService.invalidateEntitlementCache();
+  await recordAuditLog({
+    actorUserId: actor?._id,
+    actorRole: actor?.role,
+    action: 'PLATFORM_PLAN_MATRIX_UPDATED',
+    targetEntity: 'SaasPlan',
+    targetId: updatedPlans.map((p) => String(p._id)).join(','),
+    newState: {
+      plansUpdated: updatedPlans.map((p) => ({ id: p._id, name: p.name, version: p.version })),
+    },
+    reason: String(changeSummary || 'Bulk plan feature matrix update').trim(),
+    req,
+  });
+
+  const catalog = await getPlatformFeaturesCatalog();
+  return { updatedPlans, ...catalog };
+}
+
+async function searchFeatureOverrideGyms({ search = '', page = 1, limit = 10 } = {}) {
+  const entitlementService = require('./saasUsageEntitlementService');
+  const safePage = Math.max(1, parseInt(page, 10) || 1);
+  const safeLimit = Math.min(25, Math.max(1, parseInt(limit, 10) || 10));
+  const q = String(search || '').trim();
+
+  const filter = {};
+  if (q) {
+    const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    const matchingOwners = await User.find({
+      role: { $in: ['ADMIN', 'GYM_OWNER', 'GYM_ADMIN'] },
+      $or: [{ name: regex }, { email: regex }],
+    })
+      .select('tenantId')
+      .limit(50)
+      .lean();
+    const ownerTenantIds = matchingOwners.map((u) => u.tenantId).filter(Boolean);
+    filter.$or = [
+      { name: regex },
+      { slug: regex },
+      { city: regex },
+      ...(ownerTenantIds.length ? [{ _id: { $in: ownerTenantIds } }] : []),
+    ];
+  }
+
+  const [total, tenants] = await Promise.all([
+    Tenant.countDocuments(filter),
+    Tenant.find(filter)
+      .select('name slug city status createdAt')
+      .sort({ name: 1 })
+      .skip((safePage - 1) * safeLimit)
+      .limit(safeLimit)
+      .lean(),
+  ]);
+
+  const tenantIds = tenants.map((t) => t._id);
+  const subs = tenantIds.length
+    ? await SaasSubscription.find({ tenantId: { $in: tenantIds } })
+        .sort({ createdAt: -1 })
+        .populate('planId', 'name code status')
+        .lean()
+    : [];
+
+  const subByTenant = new Map();
+  for (const s of subs) {
+    const tid = String(s.tenantId);
+    if (!subByTenant.has(tid)) subByTenant.set(tid, s);
+  }
+
+  const now = new Date();
+  const gyms = tenants.map((t) => {
+    const sub = subByTenant.get(String(t._id)) || null;
+    const { granted, restricted } = sub
+      ? entitlementService.resolveActiveOverrides(sub.tenantOverrides, now)
+      : { granted: new Set(), restricted: new Set() };
+    return {
+      tenantId: t._id,
+      name: t.name,
+      slug: t.slug,
+      city: t.city || '',
+      status: t.status,
+      subscriptionStatus: sub?.status || 'NO_SUBSCRIPTION',
+      planName: sub?.planId?.name || 'No Plan',
+      planCode: sub?.planId?.code || null,
+      activeOverridesCount: granted.size + restricted.size,
+      grantedCount: granted.size,
+      restrictedCount: restricted.size,
+    };
+  });
+
+  return {
+    gyms,
+    pagination: {
+      total,
+      page: safePage,
+      limit: safeLimit,
+      totalPages: Math.max(1, Math.ceil(total / safeLimit)),
+    },
+  };
+}
+
+async function getTenantFeatureOverridesDetail(tenantId) {
+  const entitlementService = require('./saasUsageEntitlementService');
+  if (!mongoose.Types.ObjectId.isValid(tenantId)) {
+    const err = new Error('Invalid gym ID.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const [tenant, sub, registryList, settingsDoc, entitlements] = await Promise.all([
+    Tenant.findById(tenantId).select('name slug city status subscriptionRef').lean(),
+    SaasSubscription.findOne({ tenantId })
+      .sort({ createdAt: -1 })
+      .populate('planId', 'name code status enabledFeatures disabledFeatures subscriberPolicy')
+      .lean(),
+    entitlementService.getFeatureRegistryList(),
+    PlatformSettings.getSettings(),
+    entitlementService.getTenantEntitlements(tenantId, { bypassCache: true }),
+  ]);
+
+  if (!tenant) {
+    const err = new Error('Gym not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const now = new Date();
+  const globalDisabledSet = new Set(
+    Array.isArray(settingsDoc?.featureFlags?.disabledPlatformFeatures)
+      ? settingsDoc.featureFlags.disabledPlatformFeatures
+      : []
+  );
+  const plan = sub?.planId || null;
+  const useSnapshot =
+    sub?.planSnapshot &&
+    Array.isArray(sub.planSnapshot.enabledFeatures) &&
+    sub.planSnapshot.enabledFeatures.length > 0 &&
+    plan?.subscriberPolicy !== 'APPLY_IMMEDIATELY';
+
+  const planFeaturesSet = new Set(
+    sub ? (useSnapshot ? sub.planSnapshot.enabledFeatures : plan?.enabledFeatures || []) : []
+  );
+  const effectiveSet = new Set(entitlements.features || []);
+  const { metadataByKey } = sub
+    ? entitlementService.resolveActiveOverrides(sub.tenantOverrides, now)
+    : { metadataByKey: new Map() };
+
+  const featureMap = new Map(registryList.map((f) => [f.key, f]));
+
+  const rows = registryList.map((f) => {
+    const globallyBlocked = f.supportedByCode === false || f.isActive === false || globalDisabledSet.has(f.key);
+    const planIncluded = Boolean(sub) && planFeaturesSet.has(f.key);
+    const ov = metadataByKey.get(f.key) || null;
+    const effectiveEnabled = effectiveSet.has(f.key);
+
+    let blockedReason = '';
+    if (!effectiveEnabled) {
+      if (tenant.status === 'SUSPENDED') {
+        blockedReason = 'Gym account is suspended.';
+      } else if (!entitlements.isEntitled) {
+        blockedReason = `Subscription status (${entitlements.status}) does not permit access.`;
+      } else if (globallyBlocked) {
+        blockedReason = f.supportedByCode === false ? 'Not implemented in application code.' : 'Disabled globally.';
+      } else if (ov?.status === 'ACTIVE' && ov.mode === 'RESTRICT') {
+        blockedReason = ov.reason || 'Restricted by platform override.';
+      } else if (
+        (planIncluded || (ov?.status === 'ACTIVE' && ov.mode === 'GRANT')) &&
+        (f.dependsOn || []).some((dep) => !effectiveSet.has(dep))
+      ) {
+        const missing = (f.dependsOn || [])
+          .filter((dep) => !effectiveSet.has(dep))
+          .map((dep) => featureMap.get(dep)?.displayName || dep);
+        blockedReason = `Requires: ${missing.join(', ')}`;
+      }
+    }
+
+    return {
+      key: f.key,
+      displayName: f.displayName,
+      description: f.description,
+      category: f.category,
+      isSystemCore: Boolean(f.isSystemCore),
+      supportedByCode: f.supportedByCode !== false,
+      globallyActive: !globallyBlocked,
+      dependsOn: f.dependsOn || [],
+      planIncluded,
+      overrideMode: ov?.mode || 'NONE',
+      overrideStatus: ov?.status || 'NONE',
+      startsAt: ov?.startsAt || null,
+      expiresAt: ov?.expiresAt || null,
+      overrideReason: ov?.reason || '',
+      effectiveEnabled,
+      blockedReason,
+    };
+  });
+
+  const history = Array.isArray(sub?.featureOverrideHistory)
+    ? [...sub.featureOverrideHistory]
+        .sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0))
+        .slice(0, 50)
+        .map((h) => ({
+          ...h,
+          featureName: featureMap.get(h.featureKey)?.displayName || h.featureKey,
+        }))
+    : [];
+
+  return {
+    gym: {
+      tenantId: tenant._id,
+      name: tenant.name,
+      slug: tenant.slug,
+      city: tenant.city || '',
+      status: tenant.status,
+      hasSubscription: Boolean(sub),
+      subscriptionStatus: sub?.status || entitlements.status,
+      planName: plan?.name || (entitlements.isLegacyUnassigned ? 'Legacy Approved' : 'No Plan'),
+      planCode: plan?.code || null,
+      isEntitled: entitlements.isEntitled,
+      activeOverridesCount: rows.filter((r) => r.overrideStatus === 'ACTIVE' || r.overrideStatus === 'SCHEDULED').length,
+      effectiveFeaturesCount: effectiveSet.size,
+    },
+    features: rows,
+    history,
+  };
+}
+
+async function updateTenantFeatureOverride(
+  tenantId,
+  { featureKey, mode = 'PLAN_DEFAULT', reason = '', startsAt = null, expiresAt = null } = {},
+  actor = null,
+  req = null
+) {
+  const entitlementService = require('./saasUsageEntitlementService');
+  if (!mongoose.Types.ObjectId.isValid(tenantId)) {
+    const err = new Error('Invalid gym ID.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const key = String(featureKey || '').toUpperCase().trim();
+  const normalizedMode = String(mode || 'PLAN_DEFAULT').toUpperCase().trim();
+  if (!['PLAN_DEFAULT', 'GRANT', 'RESTRICT'].includes(normalizedMode)) {
+    const err = new Error('Invalid override mode. Use PLAN_DEFAULT, GRANT, or RESTRICT.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const trimmedReason = String(reason || '').trim();
+  if (normalizedMode !== 'PLAN_DEFAULT' && trimmedReason.length < 3) {
+    const err = new Error('A brief reason (at least 3 characters) is required for feature overrides.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const [tenant, sub, registryList, settingsDoc] = await Promise.all([
+    Tenant.findById(tenantId).lean(),
+    SaasSubscription.findOne({ tenantId }).sort({ createdAt: -1 }).populate('planId'),
+    entitlementService.getFeatureRegistryList(),
+    PlatformSettings.getSettings(),
+  ]);
+
+  if (!tenant) {
+    const err = new Error('Gym not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (!sub) {
+    const err = new Error('This gym does not have a subscription record yet. Assign a subscription plan first.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const featureDef = registryList.find((f) => f.key === key);
+  if (!featureDef) {
+    const err = new Error('Feature not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const globalDisabledSet = new Set(
+    Array.isArray(settingsDoc?.featureFlags?.disabledPlatformFeatures)
+      ? settingsDoc.featureFlags.disabledPlatformFeatures
+      : []
+  );
+
+  if (normalizedMode === 'GRANT') {
+    if (featureDef.supportedByCode === false || featureDef.isActive === false || globalDisabledSet.has(key)) {
+      const err = new Error(`${featureDef.displayName} is globally disabled or unavailable and cannot be granted.`);
+      err.statusCode = 400;
+      throw err;
+    }
+  }
+  if (normalizedMode === 'RESTRICT' && featureDef.isSystemCore) {
+    const err = new Error(`${featureDef.displayName} is a protected core capability and cannot be restricted.`);
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const parsedStart = startsAt ? new Date(startsAt) : null;
+  const parsedExpiry = expiresAt ? new Date(expiresAt) : null;
+  if (parsedStart && Number.isNaN(parsedStart.getTime())) {
+    const err = new Error('Invalid start date.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (parsedExpiry && Number.isNaN(parsedExpiry.getTime())) {
+    const err = new Error('Invalid expiration date.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (parsedExpiry && parsedExpiry.getTime() <= Date.now()) {
+    const err = new Error('Expiration date must be in the future.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (parsedStart && parsedExpiry && parsedExpiry.getTime() <= parsedStart.getTime()) {
+    const err = new Error('Expiration date must be after the start date.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const now = new Date();
+  const currentEntries = Array.isArray(sub.tenantOverrides?.featureOverrides)
+    ? sub.tenantOverrides.featureOverrides.map((e) => (typeof e.toObject === 'function' ? e.toObject() : { ...e }))
+    : [];
+  const prevEntry = currentEntries.find((e) => String(e.featureKey).toUpperCase() === key) || null;
+  const nextEntries = currentEntries.filter((e) => String(e.featureKey).toUpperCase() !== key);
+
+  if (normalizedMode !== 'PLAN_DEFAULT') {
+    nextEntries.push({
+      featureKey: key,
+      mode: normalizedMode,
+      reason: trimmedReason,
+      startsAt: parsedStart,
+      expiresAt: parsedExpiry,
+      createdBy: prevEntry?.createdBy || actor?._id || null,
+      updatedBy: actor?._id || null,
+      createdAt: prevEntry?.createdAt || now,
+      updatedAt: now,
+    });
+  }
+
+  // Validate dependency consistency against the resulting effective feature set
+  const plan = sub.planId || {};
+  const useSnapshot =
+    sub.planSnapshot &&
+    Array.isArray(sub.planSnapshot.enabledFeatures) &&
+    sub.planSnapshot.enabledFeatures.length > 0 &&
+    plan.subscriberPolicy !== 'APPLY_IMMEDIATELY';
+  const baseFeatures = useSnapshot ? sub.planSnapshot.enabledFeatures : (plan.enabledFeatures || []);
+  const { granted, restricted } = entitlementService.resolveActiveOverrides(
+    { featureOverrides: nextEntries },
+    now
+  );
+  const candidateSet = new Set([...baseFeatures, ...granted]);
+  for (const r of restricted) candidateSet.delete(r);
+
+  if (normalizedMode === 'GRANT') {
+    for (const dep of featureDef.dependsOn || []) {
+      if (!candidateSet.has(dep)) {
+        const depDef = registryList.find((f) => f.key === dep);
+        const err = new Error(
+          `Cannot grant ${featureDef.displayName} because required dependency "${depDef?.displayName || dep}" is not enabled for this gym.`
+        );
+        err.statusCode = 400;
+        throw err;
+      }
+    }
+  }
+  if (normalizedMode === 'RESTRICT') {
+    const blockingDependents = registryList.filter(
+      (f) => candidateSet.has(f.key) && (f.dependsOn || []).includes(key)
+    );
+    if (blockingDependents.length > 0) {
+      const err = new Error(
+        `Cannot restrict ${featureDef.displayName} while dependent feature(s) are enabled: ${blockingDependents
+          .map((d) => d.displayName)
+          .join(', ')}.`
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+  }
+
+  sub.tenantOverrides = {
+    ...(sub.tenantOverrides || {}),
+    customLimits: sub.tenantOverrides?.customLimits || null,
+    enabledFeatures: Array.from(granted),
+    disabledFeatures: Array.from(restricted),
+    featureOverrides: nextEntries,
+  };
+
+  const prevAccess = prevEntry ? `${prevEntry.mode}` : 'PLAN_DEFAULT';
+  const newAccess = normalizedMode === 'PLAN_DEFAULT' ? 'PLAN_DEFAULT' : normalizedMode;
+  const historyAction =
+    normalizedMode === 'PLAN_DEFAULT'
+      ? 'REMOVED'
+      : prevEntry
+        ? 'UPDATED'
+        : normalizedMode === 'GRANT'
+          ? 'GRANTED'
+          : 'RESTRICTED';
+
+  sub.featureOverrideHistory = sub.featureOverrideHistory || [];
+  sub.featureOverrideHistory.push({
+    featureKey: key,
+    action: historyAction,
+    previousAccess: prevAccess,
+    newAccess,
+    reason: trimmedReason || 'Restored to subscription plan default',
+    actorUserId: actor?._id || null,
+    actorName: actor?.name || 'Platform Admin',
+    startsAt: parsedStart,
+    expiresAt: parsedExpiry,
+    timestamp: now,
+  });
+
+  sub.markModified('tenantOverrides');
+  sub.markModified('featureOverrideHistory');
+  await sub.save();
+
+  entitlementService.invalidateEntitlementCache(tenantId);
+
+  await recordAuditLog({
+    actorUserId: actor?._id,
+    actorRole: actor?.role,
+    action: `GYM_FEATURE_OVERRIDE_${historyAction}`,
+    targetEntity: 'GymFeatureOverride',
+    targetId: String(tenantId),
+    previousState: { featureKey: key, access: prevAccess },
+    newState: { featureKey: key, access: newAccess, startsAt: parsedStart, expiresAt: parsedExpiry },
+    reason: trimmedReason || 'Restored to subscription plan default',
+    metadata: { featureKey: key, tenantId: String(tenantId), tenantName: tenant.name },
+    req,
+  });
+
+  return getTenantFeatureOverridesDetail(tenantId);
 }
 
 module.exports = {
@@ -3468,4 +4005,8 @@ module.exports = {
   getPlatformFeatureDetail,
   updatePlatformFeature,
   updatePlatformFeatureStatus,
+  bulkUpdatePlanFeatureMatrix,
+  searchFeatureOverrideGyms,
+  getTenantFeatureOverridesDetail,
+  updateTenantFeatureOverride,
 };

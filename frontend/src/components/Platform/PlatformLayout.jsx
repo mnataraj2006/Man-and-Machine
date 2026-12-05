@@ -35,7 +35,7 @@ const NAV_GROUPS = [
     items: [
       { key: 'tenants', path: '/platform/tenants', label: 'Tenants & Onboarding', icon: Building2 },
       { key: 'plans', path: '/platform/plans', label: 'Plans & Subscriptions', icon: CreditCard },
-      { key: 'features', path: '/platform/features', label: 'Feature Catalog', icon: ShieldCheck },
+      { key: 'features', path: '/platform/features', label: 'Features', icon: ShieldCheck },
       { key: 'revenue', path: '/platform/revenue', label: 'Revenue & Invoices', icon: CreditCard },
     ],
   },
@@ -58,6 +58,14 @@ const NAV_GROUPS = [
 ];
 
 const FLAT_NAV = NAV_GROUPS.flatMap((g) => g.items);
+
+const formatPlatformRoleLabel = (role) => {
+  const normalized = String(role || '').toUpperCase();
+  if (normalized === 'PLATFORM_OWNER' || normalized === 'PLATFORM_ADMIN') return 'Platform Admin';
+  if (normalized === 'PLATFORM_SUPPORT') return 'Platform Support';
+  if (normalized === 'PLATFORM_FINANCE') return 'Platform Finance';
+  return 'Platform Admin';
+};
 
 export default function PlatformLayout({ activeSection, onSelectSection, onNavigate, children }) {
   const rrNavigate = useNavigate();
@@ -130,8 +138,8 @@ export default function PlatformLayout({ activeSection, onSelectSection, onNavig
 
         <div className="p-4 border-t border-[#202027] space-y-3 shrink-0 bg-[#111114]">
           <div className="px-1">
-            <div className="text-xs font-semibold text-[#F5F5F7] truncate">{user?.name || 'Platform Staff'}</div>
-            <div className="text-[11px] font-mono text-[#F24B3D] truncate">{user?.role}</div>
+            <div className="text-xs font-semibold text-[#F5F5F7] truncate">{user?.name || 'Platform Admin'}</div>
+            <div className="text-[11px] font-medium text-[#9CA0A8] truncate">{formatPlatformRoleLabel(user?.role)}</div>
           </div>
           <button
             type="button"
@@ -160,18 +168,18 @@ export default function PlatformLayout({ activeSection, onSelectSection, onNavig
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
             <div className="min-w-0">
-              <div className="text-[11px] font-mono text-[#9CA0A8] hidden sm:block">
-                Platform Control Center / {activeItem?.label}
+              <div className="text-[11px] font-medium text-[#9CA0A8] hidden sm:block">
+                Platform / {activeItem?.label}
               </div>
               <div className="text-sm font-semibold text-[#F5F5F7] sm:hidden truncate">
-                {activeItem?.label || 'Control Center'}
+                {activeItem?.label || 'Platform'}
               </div>
             </div>
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
-            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#16161A] border border-[#2A2A32] text-[11px] font-mono text-[#C2C5CC]">
-              {user?.role || 'PLATFORM'}
+            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#16161A] border border-[#2A2A32] text-[11px] font-medium text-[#C2C5CC]">
+              {formatPlatformRoleLabel(user?.role)}
             </span>
             <button
               type="button"
@@ -208,8 +216,8 @@ export default function PlatformLayout({ activeSection, onSelectSection, onNavig
         currentPath={activeItem?.path || '/platform/dashboard'}
         userSummary={
           <div className="px-1">
-            <div className="text-xs font-semibold text-[#F5F5F7] truncate">{user?.name || 'Platform Staff'}</div>
-            <div className="text-[11px] font-mono text-[#F24B3D] truncate">{user?.role}</div>
+            <div className="text-xs font-semibold text-[#F5F5F7] truncate">{user?.name || 'Platform Admin'}</div>
+            <div className="text-[11px] font-medium text-[#9CA0A8] truncate">{formatPlatformRoleLabel(user?.role)}</div>
           </div>
         }
       />

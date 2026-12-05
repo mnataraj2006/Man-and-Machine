@@ -501,11 +501,56 @@ const updateFeatureStatus = async (req, res, next) => {
   }
 };
 
+const bulkUpdatePlanMatrix = async (req, res, next) => {
+  try {
+    const data = await platformService.bulkUpdatePlanFeatureMatrix(req.body || {}, req.user, req);
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const searchOverrideGyms = async (req, res, next) => {
+  try {
+    const data = await platformService.searchFeatureOverrideGyms(req.query || {});
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getTenantFeatureOverrides = async (req, res, next) => {
+  try {
+    const data = await platformService.getTenantFeatureOverridesDetail(req.params.tenantId);
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const updateTenantFeatureOverride = async (req, res, next) => {
+  try {
+    const data = await platformService.updateTenantFeatureOverride(
+      req.params.tenantId,
+      req.body || {},
+      req.user,
+      req
+    );
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   getFeatureCatalog,
   getFeatureDetail,
   updateFeature,
   updateFeatureStatus,
+  bulkUpdatePlanMatrix,
+  searchOverrideGyms,
+  getTenantFeatureOverrides,
+  updateTenantFeatureOverride,
   getBackupStatus,
   runBackupNow,
   login,

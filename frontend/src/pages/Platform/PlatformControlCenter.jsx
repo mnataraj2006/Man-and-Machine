@@ -518,10 +518,19 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
               showNotice('success', 'Plan feature matrix updated.');
               await loadSection();
             }}
+            onBulkSavePlanMatrix={async (updates, changeSummary = '') => {
+              const res = await platformService.bulkUpdatePlanMatrix({ updates, changeSummary });
+              if (Array.isArray(res.features)) setFeaturesCatalog(res.features);
+              if (Array.isArray(res.plans)) setFeaturesPlans(res.plans);
+              if (res.summary) setFeaturesSummary(res.summary);
+              showNotice('success', 'Plan feature assignments saved.');
+              return res;
+            }}
             onPreviewPlanChanges={async (planId, enabledFeatures) => {
               const res = await saasBillingService.previewPlanChanges(planId, { enabledFeatures });
               return res.preview;
             }}
+            onNotify={showNotice}
             onUpdateFeature={async (key, payload) => {
               await platformService.updateFeature(key, payload);
               showNotice('success', `Feature ${key} updated.`);

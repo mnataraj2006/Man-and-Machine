@@ -17,7 +17,7 @@ const FEATURE_CATALOG = [
     key: 'GYM_ADMINISTRATION',
     displayName: 'Gym Administration',
     description: 'Core gym admin portal, operational dashboard, and tenant configuration.',
-    category: 'Gym administration',
+    category: 'Gym Administration',
     configType: 'BOOLEAN',
     dependsOn: [],
     conflictsWith: [],
@@ -28,9 +28,9 @@ const FEATURE_CATALOG = [
   },
   {
     key: 'CLIENT_MANAGEMENT',
-    displayName: 'Client Management & CRM',
+    displayName: 'Member Management & CRM',
     description: 'Staff-managed member directory, walk-in registration, and client profiles.',
-    category: 'Client management',
+    category: 'Member & Membership Management',
     configType: 'QUOTA',
     dependsOn: ['GYM_ADMINISTRATION'],
     conflictsWith: [],
@@ -43,7 +43,7 @@ const FEATURE_CATALOG = [
     key: 'MEMBERSHIP_MANAGEMENT',
     displayName: 'Membership Plans & Renewals',
     description: 'Gym-level membership plans, assignments, renewals, freezes, and eligibility.',
-    category: 'Membership management',
+    category: 'Member & Membership Management',
     configType: 'BOOLEAN',
     dependsOn: ['CLIENT_MANAGEMENT'],
     conflictsWith: [],
@@ -56,7 +56,7 @@ const FEATURE_CATALOG = [
     key: 'ATTENDANCE_TRACKING',
     displayName: 'Attendance Tracking',
     description: 'Daily member & staff check-ins, attendance logs, and presence analytics.',
-    category: 'Attendance',
+    category: 'Biometrics & Attendance',
     configType: 'BOOLEAN',
     dependsOn: ['CLIENT_MANAGEMENT'],
     conflictsWith: [],
@@ -69,7 +69,7 @@ const FEATURE_CATALOG = [
     key: 'BIOMETRIC_INTEGRATION',
     displayName: 'Biometric ADMS & Access Control',
     description: 'eSSL/ZKTeco ADMS device sync, enrollment, and door relay access gating.',
-    category: 'Biometrics',
+    category: 'Biometrics & Attendance',
     configType: 'QUOTA',
     dependsOn: ['ATTENDANCE_TRACKING'],
     conflictsWith: [],
@@ -82,7 +82,7 @@ const FEATURE_CATALOG = [
     key: 'FINANCIAL_ANALYTICS',
     displayName: 'Finance, Invoices & Expenses',
     description: 'Member GST invoicing, payments, cash approvals, and expense ledger.',
-    category: 'Finance',
+    category: 'Finance & Billing',
     configType: 'BOOLEAN',
     dependsOn: ['MEMBERSHIP_MANAGEMENT'],
     conflictsWith: [],
@@ -95,7 +95,7 @@ const FEATURE_CATALOG = [
     key: 'EMPLOYEE_MANAGEMENT',
     displayName: 'Employee & Staff Directory',
     description: 'Manage non-trainer gym staff, invitations, and role permissions.',
-    category: 'Employees and trainers',
+    category: 'Staff & Trainer Management',
     configType: 'QUOTA',
     dependsOn: ['GYM_ADMINISTRATION'],
     conflictsWith: [],
@@ -108,7 +108,7 @@ const FEATURE_CATALOG = [
     key: 'TRAINER_MANAGEMENT',
     displayName: 'Trainer & Coaching Operations',
     description: 'Trainer profiles, client assignments, appointments, and session tracking.',
-    category: 'Employees and trainers',
+    category: 'Staff & Trainer Management',
     configType: 'QUOTA',
     dependsOn: ['GYM_ADMINISTRATION'],
     conflictsWith: [],
@@ -119,9 +119,9 @@ const FEATURE_CATALOG = [
   },
   {
     key: 'CLIENT_LOGIN',
-    displayName: 'Client Login & Credentials',
-    description: 'Allow clients to receive login accounts, activate credentials, and sign in.',
-    category: 'Client authentication',
+    displayName: 'Member Login & Credentials',
+    description: 'Allow members to receive login accounts, activate credentials, and sign in.',
+    category: 'Member & Membership Management',
     configType: 'BOOLEAN',
     dependsOn: ['CLIENT_MANAGEMENT'],
     conflictsWith: [],
@@ -132,9 +132,9 @@ const FEATURE_CATALOG = [
   },
   {
     key: 'CLIENT_PORTAL',
-    displayName: 'Client Web Portal',
+    displayName: 'Member Web Portal',
     description: 'Member-facing dashboard for attendance, memberships, workouts, and payments.',
-    category: 'Client portal',
+    category: 'Member & Membership Management',
     configType: 'BOOLEAN',
     dependsOn: ['CLIENT_LOGIN'],
     conflictsWith: [],
@@ -145,9 +145,9 @@ const FEATURE_CATALOG = [
   },
   {
     key: 'CLIENT_SELF_REGISTRATION',
-    displayName: 'Client Public Self-Registration',
-    description: 'Allow new members to discover and join this gym via public gymOS signup.',
-    category: 'Client self-registration',
+    displayName: 'Member Public Self-Registration',
+    description: 'Allow new members to discover and join this gym via public GymOS signup.',
+    category: 'Member & Membership Management',
     configType: 'BOOLEAN',
     dependsOn: ['CLIENT_LOGIN', 'CLIENT_PORTAL'],
     conflictsWith: [],
@@ -160,7 +160,7 @@ const FEATURE_CATALOG = [
     key: 'WORKOUT_MANAGEMENT',
     displayName: 'Workout Plans & Sessions',
     description: 'Exercise library, structured workout programs, and session logging.',
-    category: 'Workout management',
+    category: 'Staff & Trainer Management',
     configType: 'BOOLEAN',
     dependsOn: ['TRAINER_MANAGEMENT'],
     conflictsWith: [],
@@ -173,7 +173,7 @@ const FEATURE_CATALOG = [
     key: 'DIET_MANAGEMENT',
     displayName: 'Diet & Nutrition Plans',
     description: 'Nutrition plans and meal tracking (not yet implemented in application code).',
-    category: 'Diet management',
+    category: 'Member & Membership Management',
     configType: 'BOOLEAN',
     dependsOn: ['CLIENT_MANAGEMENT'],
     conflictsWith: [],
@@ -186,7 +186,7 @@ const FEATURE_CATALOG = [
     key: 'FITNESS_PROGRESS',
     displayName: 'Fitness Progress Tracking',
     description: 'Body measurements, weight, and strength progression history.',
-    category: 'Fitness progress',
+    category: 'Member & Membership Management',
     configType: 'BOOLEAN',
     dependsOn: ['CLIENT_MANAGEMENT'],
     conflictsWith: [],
@@ -199,7 +199,7 @@ const FEATURE_CATALOG = [
     key: 'SMS_NOTIFICATIONS',
     displayName: 'SMS Notifications & Alerts',
     description: 'Transactional SMS alerts, templates, and scheduled reminders.',
-    category: 'Communications',
+    category: 'Communication',
     configType: 'QUOTA',
     dependsOn: ['GYM_ADMINISTRATION'],
     conflictsWith: [],
@@ -212,7 +212,7 @@ const FEATURE_CATALOG = [
     key: 'WHATSAPP_NOTIFICATIONS',
     displayName: 'WhatsApp Business Alerts',
     description: 'Automated WhatsApp renewal, payment, and attendance notifications.',
-    category: 'Communications',
+    category: 'Communication',
     configType: 'QUOTA',
     dependsOn: ['GYM_ADMINISTRATION'],
     conflictsWith: [],
@@ -225,7 +225,7 @@ const FEATURE_CATALOG = [
     key: 'EMAIL_NOTIFICATIONS',
     displayName: 'Email Notifications',
     description: 'Transactional email notifications, invitations, and password resets.',
-    category: 'Communications',
+    category: 'Communication',
     configType: 'QUOTA',
     dependsOn: ['GYM_ADMINISTRATION'],
     conflictsWith: [],
@@ -238,7 +238,7 @@ const FEATURE_CATALOG = [
     key: 'ADVANCED_REPORTS',
     displayName: 'Advanced Analytics & Reports',
     description: 'Cross-branch member, attendance, trainer, and revenue reports.',
-    category: 'Reports and analytics',
+    category: 'Reports & Analytics',
     configType: 'BOOLEAN',
     dependsOn: ['GYM_ADMINISTRATION'],
     conflictsWith: [],
@@ -251,7 +251,7 @@ const FEATURE_CATALOG = [
     key: 'MULTI_BRANCH',
     displayName: 'Multi-Branch Management',
     description: 'Operate multiple gym branches and cross-branch reporting under one tenant.',
-    category: 'Branch management',
+    category: 'Gym Administration',
     configType: 'QUOTA',
     dependsOn: ['GYM_ADMINISTRATION'],
     conflictsWith: [],
@@ -264,7 +264,7 @@ const FEATURE_CATALOG = [
     key: 'API_ACCESS',
     displayName: 'Platform API & Hardware Integrations',
     description: 'ADMS bridge keys, external access controllers, and integration endpoints.',
-    category: 'Integrations',
+    category: 'Biometrics & Attendance',
     configType: 'QUOTA',
     dependsOn: ['GYM_ADMINISTRATION'],
     conflictsWith: [],
@@ -277,7 +277,7 @@ const FEATURE_CATALOG = [
     key: 'DATA_EXPORTS',
     displayName: 'CSV, Excel & PDF Exports',
     description: 'Export member, attendance, and financial reports to CSV, Excel, or PDF.',
-    category: 'Data export',
+    category: 'Reports & Analytics',
     configType: 'BOOLEAN',
     dependsOn: ['GYM_ADMINISTRATION'],
     conflictsWith: [],
@@ -290,7 +290,7 @@ const FEATURE_CATALOG = [
     key: 'CUSTOM_BRANDING',
     displayName: 'White-Label Gym Branding',
     description: 'Custom logo, favicon, theme colors, and branded invoices/receipts.',
-    category: 'Gym administration',
+    category: 'Gym Administration',
     configType: 'CONFIG',
     dependsOn: ['GYM_ADMINISTRATION'],
     conflictsWith: [],
@@ -331,6 +331,77 @@ function invalidateEntitlementCache(tenantId = null) {
   ENTITLEMENT_CACHE.delete(String(tenantId));
 }
 
+function resolveActiveOverrides(tenantOverrides = {}, now = new Date()) {
+  const granted = new Set();
+  const restricted = new Set();
+  const metadataByKey = new Map();
+
+  const entries = Array.isArray(tenantOverrides?.featureOverrides) ? tenantOverrides.featureOverrides : [];
+  const trackedKeys = new Set();
+
+  for (const entry of entries) {
+    const key = String(entry?.featureKey || '').toUpperCase().trim();
+    if (!key) continue;
+    trackedKeys.add(key);
+    const startsAt = entry.startsAt ? new Date(entry.startsAt) : null;
+    const expiresAt = entry.expiresAt ? new Date(entry.expiresAt) : null;
+    const isScheduled = startsAt && startsAt.getTime() > now.getTime();
+    const isExpired = expiresAt && expiresAt.getTime() <= now.getTime();
+    const status = isExpired ? 'EXPIRED' : isScheduled ? 'SCHEDULED' : 'ACTIVE';
+
+    metadataByKey.set(key, {
+      featureKey: key,
+      mode: entry.mode,
+      reason: entry.reason || '',
+      startsAt: entry.startsAt || null,
+      expiresAt: entry.expiresAt || null,
+      status,
+      updatedAt: entry.updatedAt || entry.createdAt || null,
+    });
+
+    if (status === 'ACTIVE') {
+      if (entry.mode === 'GRANT') granted.add(key);
+      if (entry.mode === 'RESTRICT') restricted.add(key);
+    }
+  }
+
+  // Backward-compatible support for legacy array-only overrides not yet in featureOverrides
+  const legacyEnabled = Array.isArray(tenantOverrides?.enabledFeatures) ? tenantOverrides.enabledFeatures : [];
+  for (const rawKey of legacyEnabled) {
+    const key = String(rawKey || '').toUpperCase().trim();
+    if (key && !trackedKeys.has(key)) {
+      granted.add(key);
+      metadataByKey.set(key, {
+        featureKey: key,
+        mode: 'GRANT',
+        reason: 'Legacy override',
+        startsAt: null,
+        expiresAt: null,
+        status: 'ACTIVE',
+        updatedAt: null,
+      });
+    }
+  }
+  const legacyDisabled = Array.isArray(tenantOverrides?.disabledFeatures) ? tenantOverrides.disabledFeatures : [];
+  for (const rawKey of legacyDisabled) {
+    const key = String(rawKey || '').toUpperCase().trim();
+    if (key && !trackedKeys.has(key)) {
+      restricted.add(key);
+      metadataByKey.set(key, {
+        featureKey: key,
+        mode: 'RESTRICT',
+        reason: 'Legacy restriction',
+        startsAt: null,
+        expiresAt: null,
+        status: 'ACTIVE',
+        updatedAt: null,
+      });
+    }
+  }
+
+  return { granted, restricted, metadataByKey };
+}
+
 function getCurrentUsageMonth() {
   const now = new Date();
   return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
@@ -348,11 +419,11 @@ async function ensureFeatureRegistrySynced({ force = false } = {}) {
           key: item.key,
           displayName: item.displayName,
           description: item.description,
-          category: item.category,
           configType: item.configType,
           isActive: item.isActive,
         },
         $set: {
+          category: item.category,
           dependsOn: item.dependsOn || [],
           conflictsWith: item.conflictsWith || [],
           supportedByCode: Boolean(item.supportedByCode),
@@ -644,24 +715,35 @@ async function getTenantEntitlements(tenantId, { bypassCache = false } = {}) {
 
   const baseEnabled = useSnapshot ? sub.planSnapshot.enabledFeatures : (plan.enabledFeatures || []);
   const baseDisabled = new Set(plan.disabledFeatures || []);
-  const overrideEnabled = Array.isArray(sub.tenantOverrides?.enabledFeatures)
-    ? sub.tenantOverrides.enabledFeatures
-    : [];
-  const overrideDisabled = new Set(
-    Array.isArray(sub.tenantOverrides?.disabledFeatures) ? sub.tenantOverrides.disabledFeatures : []
-  );
+  const { granted: overrideEnabledSet, restricted: overrideDisabled } = resolveActiveOverrides(sub.tenantOverrides, new Date());
 
-  const combinedFeatureSet = new Set([...baseEnabled, ...overrideEnabled]);
-  const features = isEntitled
-    ? Array.from(combinedFeatureSet).filter((key) => {
-        if (globalDisabledSet.has(key)) return false;
-        if (overrideDisabled.has(key)) return false;
-        if (baseDisabled.has(key) && !overrideEnabled.includes(key)) return false;
+  const combinedFeatureSet = new Set([...baseEnabled, ...overrideEnabledSet]);
+  const preliminarySet = new Set();
+  if (isEntitled) {
+    for (const key of combinedFeatureSet) {
+      if (globalDisabledSet.has(key)) continue;
+      const reg = registryMap.get(key);
+      if (reg && (reg.isActive === false || reg.supportedByCode === false)) continue;
+      // Protected core capabilities cannot be stripped via gym-level RESTRICT override
+      if (overrideDisabled.has(key) && !reg?.isSystemCore) continue;
+      if (baseDisabled.has(key) && !overrideEnabledSet.has(key)) continue;
+      preliminarySet.add(key);
+    }
+    // Enforce mandatory feature dependencies across the effective feature set
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const key of Array.from(preliminarySet)) {
         const reg = registryMap.get(key);
-        if (reg && (reg.isActive === false || reg.supportedByCode === false)) return false;
-        return true;
-      })
-    : [];
+        const deps = Array.isArray(reg?.dependsOn) ? reg.dependsOn : [];
+        if (deps.some((dep) => !preliminarySet.has(dep))) {
+          preliminarySet.delete(key);
+          changed = true;
+        }
+      }
+    }
+  }
+  const features = Array.from(preliminarySet);
 
   const baseLimits = normalizeLimits(useSnapshot && sub.planSnapshot?.limits ? sub.planSnapshot.limits : plan.limits);
   const overrideLimits = sub.tenantOverrides?.customLimits && typeof sub.tenantOverrides.customLimits === 'object'
@@ -865,6 +947,7 @@ module.exports = {
   ENTITLED_STATUSES,
   RESOURCE_LIMIT_MAP,
   invalidateEntitlementCache,
+  resolveActiveOverrides,
   ensureFeatureRegistrySynced,
   getFeatureRegistryList,
   validateFeatureCombination,

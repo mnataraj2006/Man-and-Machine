@@ -466,6 +466,17 @@ async function updatePlan(planId, data, adminUser) {
     err.statusCode = 404;
     throw err;
   }
+  if (data.expectedVersion !== undefined && data.expectedVersion !== null) {
+    const currentVersion = Number(plan.version || 1);
+    if (Number(data.expectedVersion) !== currentVersion) {
+      const err = new Error(
+        `Plan "${plan.name}" was updated by another administrator (expected version v${data.expectedVersion}, current is v${currentVersion}). Refresh and review before saving.`
+      );
+      err.statusCode = 409;
+      err.code = 'VERSION_CONFLICT';
+      throw err;
+    }
+  }
   const prev = {
     name: plan.name,
     status: plan.status,
@@ -650,15 +661,33 @@ async function previewPlanChanges(planId, proposed = {}) {
     };
   });
 
+  const effectivePolicy = proposed.subscriberPolicy || plan.subscriberPolicy || 'GRANDFATHER_EXISTING';
+  const grandfatheredCount =
+    effectivePolicy === 'APPLY_IMMEDIATELY'
+      ? 0
+      : subs.filter((s) => Array.isArray(s.planSnapshot?.enabledFeatures) && s.planSnapshot.enabledFeatures.length > 0).length;
+  const immediatelyAffectedCount = subs.length - grandfatheredCount;
+  const overriddenGymsCount = subs.filter((s) => {
+    const ov = s.tenantOverrides || {};
+    return (
+      (Array.isArray(ov.featureOverrides) && ov.featureOverrides.length > 0) ||
+      (Array.isArray(ov.enabledFeatures) && ov.enabledFeatures.length > 0) ||
+      (Array.isArray(ov.disabledFeatures) && ov.disabledFeatures.length > 0)
+    );
+  }).length;
+
   return {
     planId,
     currentVersion: plan.version || 1,
     nextVersion: Number(plan.version || 1) + 1,
-    subscriberPolicy: proposed.subscriberPolicy || plan.subscriberPolicy || 'GRANDFATHER_EXISTING',
+    subscriberPolicy: effectivePolicy,
     validation,
     addedFeatures,
     removedFeatures,
     affectedSubscribersCount: affectedGyms.length,
+    grandfatheredCount,
+    immediatelyAffectedCount,
+    overriddenGymsCount,
     gymsExceedingNewLimitsCount: affectedGyms.filter((g) => g.overLimitResources.length > 0).length,
     affectedGyms,
   };

@@ -63,6 +63,30 @@ class PlatformService {
     });
   }
 
+  bulkUpdatePlanMatrix(payload) {
+    return this.request('/features/plan-matrix', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  searchOverrideGyms(params = {}, signal = undefined) {
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+    const qs = new URLSearchParams(clean).toString();
+    return this.request(`/features/gyms${qs ? `?${qs}` : ''}`, signal ? { signal } : {});
+  }
+
+  getTenantFeatureOverrides(tenantId, signal = undefined) {
+    return this.request(`/features/gyms/${encodeURIComponent(tenantId)}`, signal ? { signal } : {});
+  }
+
+  updateTenantFeatureOverride(tenantId, payload) {
+    return this.request(`/features/gyms/${encodeURIComponent(tenantId)}/overrides`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  }
+
   listTenants(params = {}) {
     const qs = new URLSearchParams(params).toString();
     return this.request(`/tenants${qs ? `?${qs}` : ''}`);

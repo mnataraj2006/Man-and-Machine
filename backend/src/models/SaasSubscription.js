@@ -29,6 +29,37 @@ const subscriptionAuditSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const featureOverrideEntrySchema = new mongoose.Schema(
+  {
+    featureKey: { type: String, required: true, uppercase: true, trim: true },
+    mode: { type: String, enum: ['GRANT', 'RESTRICT'], required: true },
+    reason: { type: String, required: true, trim: true },
+    startsAt: { type: Date, default: null },
+    expiresAt: { type: Date, default: null },
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    createdAt: { type: Date, default: Date.now },
+    updatedAt: { type: Date, default: Date.now },
+  },
+  { _id: false }
+);
+
+const featureOverrideHistoryEntrySchema = new mongoose.Schema(
+  {
+    featureKey: { type: String, required: true, uppercase: true, trim: true },
+    action: { type: String, enum: ['GRANTED', 'RESTRICTED', 'UPDATED', 'REMOVED', 'EXPIRED'], required: true },
+    previousAccess: { type: String, default: '' },
+    newAccess: { type: String, default: '' },
+    reason: { type: String, trim: true, default: '' },
+    actorUserId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    actorName: { type: String, trim: true, default: '' },
+    startsAt: { type: Date, default: null },
+    expiresAt: { type: Date, default: null },
+    timestamp: { type: Date, default: Date.now },
+  },
+  { _id: false }
+);
+
 const saasSubscriptionSchema = new mongoose.Schema(
   {
     subscriptionNumber: {
@@ -78,7 +109,9 @@ const saasSubscriptionSchema = new mongoose.Schema(
       customLimits: { type: mongoose.Schema.Types.Mixed, default: null },
       enabledFeatures: { type: [String], default: [] },
       disabledFeatures: { type: [String], default: [] },
+      featureOverrides: { type: [featureOverrideEntrySchema], default: [] },
     },
+    featureOverrideHistory: { type: [featureOverrideHistoryEntrySchema], default: [] },
     effectiveAt: { type: Date, default: null },
     planSnapshot: {
       planVersion: { type: Number, default: 1 },

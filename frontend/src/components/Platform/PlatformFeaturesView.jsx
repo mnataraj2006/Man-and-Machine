@@ -1,44 +1,75 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
+  AlertTriangle,
   Building2,
-  CheckCircle2,
-  CreditCard,
-  Edit3,
-  Eye,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  ExternalLink,
+  History,
+  Info,
   Layers,
+  Lock,
   RefreshCw,
+  RotateCcw,
   Search,
+  ShieldAlert,
   ShieldCheck,
+  SlidersHorizontal,
   X,
 } from 'lucide-react';
+import platformService from '../../services/platformService';
+
+const TABS = [
+  { id: 'CATALOG', label: 'Feature Catalog' },
+  { id: 'PLAN_ACCESS', label: 'Plan Access' },
+  { id: 'OVERRIDES', label: 'Gym Overrides' },
+];
+
+const TAB_STORAGE_KEY = 'mm_platform_features_tab';
+
+const OVERRIDE_REASON_PRESETS = [
+  'Complimentary feature access',
+  'Promotional trial',
+  'Special customer arrangement',
+  'Temporary support requirement',
+  'Controlled restriction',
+];
 
 const formatDate = (val) =>
   val ? new Date(val).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
 
-function FeatureStatusBadge({ isActive }) {
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase ${
-        isActive
-          ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-          : 'bg-zinc-500/15 text-zinc-300 border-zinc-500/30'
-      }`}
-    >
-      <span className={`h-1.5 w-1.5 rounded-full ${isActive ? 'bg-emerald-400' : 'bg-zinc-400'}`} />
-      {isActive ? 'Active' : 'Inactive'}
-    </span>
-  );
-}
+const formatDateTime = (val) =>
+  val
+    ? new Date(val).toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : '—';
+
+const toLocalDatetimeInput = (val) => {
+  if (!val) return '';
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
 
 function FeaturesSkeleton() {
   return (
-    <div className="space-y-4 animate-pulse">
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        {Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="h-24 rounded-2xl border border-[#202027] bg-[#16161A]" />
+    <div className="space-y-4 animate-pulse" aria-busy="true" aria-label="Loading Feature Management">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="h-20 rounded-xl border border-[#2A2A32] bg-[#16161A]" />
         ))}
       </div>
-      <div className="h-64 rounded-2xl border border-[#202027] bg-[#16161A]" />
+      <div className="h-96 rounded-xl border border-[#2A2A32] bg-[#16161A]" />
     </div>
   );
 }
@@ -51,856 +82,1449 @@ export default function PlatformFeaturesView({
   error,
   onRefresh,
   onSavePlanFeatures,
+  onBulkSavePlanMatrix,
   onPreviewPlanChanges,
-  onUpdateFeature,
   onToggleStatus,
   onNavigateSection,
-  onOpenTenant,
+  onNotify,
 }) {
-  const [activeTab, setActiveTab] = useState('REGISTRY'); // 'REGISTRY' | 'MATRIX'
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('ALL');
-  const [categoryFilter, setCategoryFilter] = useState('ALL');
-  const [coverageFilter, setCoverageFilter] = useState('ALL');
-  const [sortBy, setSortBy] = useState('DEFAULT');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = (() => {
+    const fromUrl = String(searchParams.get('tab') || '').toUpperCase();
+    if (TABS.some((t) => t.id === fromUrl)) return fromUrl;
+    try {
+      const saved = String(sessionStorage.getItem(TAB_STORAGE_KEY) || '').toUpperCase();
+      if (TABS.some((t) => t.id === saved)) return saved;
+    } catch {
+      // ignore storage errors
+    }
+    return 'PLAN_ACCESS';
+  })();
 
-  // Feature Configuration Matrix state
+  const [activeTab, setActiveTabState] = useState(initialTab);
+  const setActiveTab = useCallback(
+    (tabId) => {
+      setActiveTabState(tabId);
+      try {
+        sessionStorage.setItem(TAB_STORAGE_KEY, tabId);
+      } catch {
+        // ignore
+      }
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.set('tab', tabId);
+          return next;
+        },
+        { replace: true }
+      );
+    },
+    [setSearchParams]
+  );
+
+  // =========================================================================
+  // TAB 2: PLAN ACCESS MATRIX STATE
+  // =========================================================================
   const [matrixDraft, setMatrixDraft] = useState({});
+  const [matrixSearch, setMatrixSearch] = useState('');
+  const [matrixCategory, setMatrixCategory] = useState('ALL');
+  const [matrixAvailability, setMatrixAvailability] = useState('ALL');
+  const [onlyDifferences, setOnlyDifferences] = useState(false);
   const [matrixNotice, setMatrixNotice] = useState('');
-  const [copySourcePlanId, setCopySourcePlanId] = useState('');
-  const [copyTargetPlanId, setCopyTargetPlanId] = useState('');
   const [matrixSaving, setMatrixSaving] = useState(false);
   const [matrixPreview, setMatrixPreview] = useState(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [changeNote, setChangeNote] = useState('');
+  const [copySourcePlanId, setCopySourcePlanId] = useState('');
+  const [bulkTargetPlanId, setBulkTargetPlanId] = useState('');
+  const [mobileFocusPlanId, setMobileFocusPlanId] = useState('');
 
-  React.useEffect(() => {
+  useEffect(() => {
     const initial = {};
     for (const p of plans) {
       initial[p._id] = Array.isArray(p.enabledFeatures) ? [...p.enabledFeatures] : [];
     }
     setMatrixDraft(initial);
     setMatrixPreview(null);
+    if (plans.length > 0) {
+      setBulkTargetPlanId((prev) => (plans.some((p) => p._id === prev) ? prev : plans[0]._id));
+      setMobileFocusPlanId((prev) => (plans.some((p) => p._id === prev) ? prev : plans[0]._id));
+    }
     if (plans.length >= 2) {
-      setCopySourcePlanId((prev) => prev || plans[0]._id);
-      setCopyTargetPlanId((prev) => prev || plans[1]._id);
+      setCopySourcePlanId((prev) => (plans.some((p) => p._id === prev) ? prev : plans[0]._id));
     }
   }, [plans]);
 
-  const toggleMatrixFeature = (planId, featureKey) => {
-    const featMeta = features.find((f) => f.key === featureKey);
-    if (featMeta && featMeta.supportedByCode === false) {
-      setMatrixNotice(`${featMeta.displayName} is not implemented in code and cannot be enabled.`);
-      return;
-    }
-    setMatrixNotice('');
-    setMatrixDraft((prev) => {
-      const current = new Set(prev[planId] || []);
-      if (current.has(featureKey)) {
-        current.delete(featureKey);
-        const removedDeps = [];
-        let changed = true;
-        while (changed) {
-          changed = false;
-          for (const item of features) {
-            if (current.has(item.key) && (item.dependsOn || []).some((dep) => !current.has(dep))) {
-              current.delete(item.key);
-              removedDeps.push(item.displayName || item.key);
-              changed = true;
-            }
-          }
-        }
-        if (removedDeps.length > 0) {
-          setMatrixNotice(`Disabled dependent features: ${removedDeps.join(', ')}.`);
-        }
-      } else {
-        const addedDeps = [];
-        const addWithDeps = (k) => {
-          if (current.has(k)) return;
-          const def = features.find((f) => f.key === k);
-          if (def?.supportedByCode === false) return;
-          current.add(k);
-          if (k !== featureKey) addedDeps.push(def?.displayName || k);
-          for (const dep of def?.dependsOn || []) addWithDeps(dep);
-        };
-        addWithDeps(featureKey);
-        if (addedDeps.length > 0) {
-          setMatrixNotice(`Auto-enabled prerequisites: ${addedDeps.join(', ')}.`);
-        }
-      }
-      return { ...prev, [planId]: Array.from(current) };
-    });
-  };
-
-  const handleBulkMatrix = (planId, enable) => {
-    setMatrixNotice('');
-    setMatrixDraft((prev) => {
-      const current = new Set(prev[planId] || []);
-      if (enable) {
-        const addWithDeps = (k) => {
-          if (current.has(k)) return;
-          const def = features.find((f) => f.key === k);
-          if (def?.supportedByCode === false) return;
-          current.add(k);
-          for (const dep of def?.dependsOn || []) addWithDeps(dep);
-        };
-        for (const f of filtered) addWithDeps(f.key);
-      } else {
-        const targetKeys = new Set(filtered.map((f) => f.key));
-        for (const k of targetKeys) current.delete(k);
-        let changed = true;
-        while (changed) {
-          changed = false;
-          for (const item of features) {
-            if (current.has(item.key) && (item.dependsOn || []).some((dep) => !current.has(dep))) {
-              current.delete(item.key);
-              changed = true;
-            }
-          }
-        }
-      }
-      return { ...prev, [planId]: Array.from(current) };
-    });
-  };
-
-  const handleCopyPlanFeatures = () => {
-    if (!copySourcePlanId || !copyTargetPlanId || copySourcePlanId === copyTargetPlanId) return;
-    const srcFeatures = matrixDraft[copySourcePlanId] || [];
-    setMatrixDraft((prev) => ({ ...prev, [copyTargetPlanId]: [...srcFeatures] }));
-    const srcName = plans.find((p) => p._id === copySourcePlanId)?.name || 'Source';
-    const tgtName = plans.find((p) => p._id === copyTargetPlanId)?.name || 'Target';
-    setMatrixNotice(`Copied ${srcFeatures.length} features from ${srcName} to ${tgtName} (unsaved draft).`);
-  };
+  const featureByKey = useMemo(() => new Map(features.map((f) => [f.key, f])), [features]);
 
   const dirtyPlanIds = useMemo(() => {
     return plans
       .filter((p) => {
         const orig = new Set(p.enabledFeatures || []);
-        const next = new Set(matrixDraft[p._id] || []);
-        if (orig.size !== next.size) return true;
-        for (const k of orig) if (!next.has(k)) return true;
+        const curr = new Set(matrixDraft[p._id] || []);
+        if (orig.size !== curr.size) return true;
+        for (const k of orig) {
+          if (!curr.has(k)) return true;
+        }
         return false;
       })
       .map((p) => p._id);
   }, [plans, matrixDraft]);
 
-  const handlePreviewMatrix = async () => {
+  const pendingChangesCount = useMemo(() => {
+    let count = 0;
+    for (const p of plans) {
+      const orig = new Set(p.enabledFeatures || []);
+      const curr = new Set(matrixDraft[p._id] || []);
+      for (const k of curr) if (!orig.has(k)) count += 1;
+      for (const k of orig) if (!curr.has(k)) count += 1;
+    }
+    return count;
+  }, [plans, matrixDraft]);
+
+  // Warn before browser refresh/close if unsaved matrix edits exist
+  useEffect(() => {
+    if (dirtyPlanIds.length === 0) return undefined;
+    const handler = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [dirtyPlanIds.length]);
+
+  const toggleMatrixFeature = useCallback(
+    (planId, featureKey) => {
+      const featMeta = featureByKey.get(featureKey);
+      if (featMeta && featMeta.supportedByCode === false) {
+        setMatrixNotice(`${featMeta.displayName} is not implemented yet and cannot be enabled.`);
+        return;
+      }
+      if (featMeta && featMeta.isActive === false) {
+        setMatrixNotice(`${featMeta.displayName} is globally disabled. Enable it in Feature Catalog first.`);
+        return;
+      }
+
+      setMatrixNotice('');
+      setMatrixDraft((prev) => {
+        const current = new Set(prev[planId] || []);
+        if (current.has(featureKey)) {
+          if (featMeta?.isSystemCore) {
+            setMatrixNotice(`${featMeta.displayName} is a core platform capability and must stay enabled.`);
+            return prev;
+          }
+          current.delete(featureKey);
+          const removedDeps = [];
+          let changed = true;
+          while (changed) {
+            changed = false;
+            for (const item of features) {
+              if (current.has(item.key) && (item.dependsOn || []).some((dep) => !current.has(dep))) {
+                current.delete(item.key);
+                removedDeps.push(item.displayName || item.key);
+                changed = true;
+              }
+            }
+          }
+          if (removedDeps.length > 0) {
+            setMatrixNotice(`Also disabled dependent features: ${removedDeps.join(', ')}.`);
+          }
+        } else {
+          const addedDeps = [];
+          const addWithDeps = (k) => {
+            if (current.has(k)) return;
+            const def = featureByKey.get(k);
+            if (!def || def.supportedByCode === false || def.isActive === false) return;
+            for (const dep of def.dependsOn || []) {
+              if (!current.has(dep)) {
+                addWithDeps(dep);
+                const depDef = featureByKey.get(dep);
+                addedDeps.push(depDef?.displayName || dep);
+              }
+            }
+            current.add(k);
+          };
+          addWithDeps(featureKey);
+          if (addedDeps.length > 0) {
+            setMatrixNotice(`Automatically included required dependencies: ${Array.from(new Set(addedDeps)).join(', ')}.`);
+          }
+        }
+        return { ...prev, [planId]: Array.from(current) };
+      });
+    },
+    [featureByKey, features]
+  );
+
+  const handleBulkEnableOptional = () => {
+    if (!bulkTargetPlanId) return;
+    const enabled = features.filter((f) => f.isActive && f.supportedByCode !== false).map((f) => f.key);
+    setMatrixDraft((prev) => ({ ...prev, [bulkTargetPlanId]: enabled }));
+    const targetPlan = plans.find((p) => p._id === bulkTargetPlanId);
+    setMatrixNotice(`Enabled all active features for ${targetPlan?.name || 'selected plan'} in draft.`);
+  };
+
+  const handleBulkDisableOptional = () => {
+    if (!bulkTargetPlanId) return;
+    const coreOnly = features.filter((f) => f.isSystemCore && f.isActive).map((f) => f.key);
+    setMatrixDraft((prev) => ({ ...prev, [bulkTargetPlanId]: coreOnly }));
+    const targetPlan = plans.find((p) => p._id === bulkTargetPlanId);
+    setMatrixNotice(`Disabled all optional features for ${targetPlan?.name || 'selected plan'} in draft (core capabilities retained).`);
+  };
+
+  const handleCopyFromPlan = () => {
+    if (!copySourcePlanId || !bulkTargetPlanId || copySourcePlanId === bulkTargetPlanId) return;
+    const sourceList = [...(matrixDraft[copySourcePlanId] || [])];
+    setMatrixDraft((prev) => ({ ...prev, [bulkTargetPlanId]: sourceList }));
+    const src = plans.find((p) => p._id === copySourcePlanId);
+    const dst = plans.find((p) => p._id === bulkTargetPlanId);
+    setMatrixNotice(`Copied feature assignments from ${src?.name || 'source'} to ${dst?.name || 'target'} in draft.`);
+  };
+
+  const handleDiscardMatrix = () => {
+    const reset = {};
+    for (const p of plans) {
+      reset[p._id] = Array.isArray(p.enabledFeatures) ? [...p.enabledFeatures] : [];
+    }
+    setMatrixDraft(reset);
+    setMatrixPreview(null);
+    setMatrixNotice('Unsaved draft changes discarded.');
+  };
+
+  const handleReviewAndSave = async () => {
     if (!onPreviewPlanChanges || dirtyPlanIds.length === 0) return;
-    setMatrixSaving(true);
+    setPreviewLoading(true);
+    setMatrixNotice('');
     try {
       const previews = await Promise.all(
         dirtyPlanIds.map(async (pid) => {
           const plan = plans.find((p) => p._id === pid);
           const preview = await onPreviewPlanChanges(pid, matrixDraft[pid] || []);
-          return { planName: plan?.name || pid, ...preview };
+          return {
+            planId: pid,
+            planName: plan?.name || pid,
+            expectedVersion: plan?.version,
+            ...preview,
+          };
         })
       );
       setMatrixPreview(previews);
     } catch (err) {
-      setMatrixNotice(err.message || 'Unable to preview matrix changes.');
+      setMatrixNotice(err.message || 'Unable to compute change impact preview.');
     } finally {
-      setMatrixSaving(false);
+      setPreviewLoading(false);
     }
   };
 
-  const handlePublishMatrix = async () => {
-    if (!onSavePlanFeatures || dirtyPlanIds.length === 0) return;
+  const handleConfirmMatrixSave = async () => {
+    if (dirtyPlanIds.length === 0) return;
     setMatrixSaving(true);
     setMatrixNotice('');
     try {
-      for (const pid of dirtyPlanIds) {
-        await onSavePlanFeatures(pid, matrixDraft[pid] || [], 'Updated via Platform Feature Configuration Matrix');
+      const updates = dirtyPlanIds.map((pid) => {
+        const plan = plans.find((p) => p._id === pid);
+        return {
+          planId: pid,
+          enabledFeatures: matrixDraft[pid] || [],
+          expectedVersion: plan?.version,
+        };
+      });
+      if (onBulkSavePlanMatrix) {
+        await onBulkSavePlanMatrix(updates, changeNote || 'Updated via Feature Management Plan Access matrix');
+      } else if (onSavePlanFeatures) {
+        for (const u of updates) {
+          await onSavePlanFeatures(u.planId, u.enabledFeatures, changeNote || 'Updated via Plan Access matrix');
+        }
       }
       setMatrixPreview(null);
-      setMatrixNotice('Published feature configuration updates.');
+      setChangeNote('');
+      setMatrixNotice('Plan feature assignments saved and synced.');
     } catch (err) {
-      setMatrixNotice(err.message || 'Failed to publish feature matrix changes.');
+      setMatrixNotice(err.message || 'Failed to save plan feature assignments.');
     } finally {
       setMatrixSaving(false);
     }
   };
-
-  const [detailFeature, setDetailFeature] = useState(null);
-  const [editingFeature, setEditingFeature] = useState(null);
-  const [editForm, setEditForm] = useState({ displayName: '', category: '', description: '' });
-  const [statusConfirm, setStatusConfirm] = useState(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [formError, setFormError] = useState('');
 
   const categories = useMemo(
     () => Array.from(new Set(features.map((f) => f.category).filter(Boolean))).sort(),
     [features]
   );
 
-  const filtered = useMemo(() => {
-    const q = String(search || '').trim().toLowerCase();
-    const list = features.filter((f) => {
-      if (statusFilter === 'ACTIVE' && !f.isActive) return false;
-      if (statusFilter === 'INACTIVE' && f.isActive) return false;
-      if (categoryFilter !== 'ALL' && f.category !== categoryFilter) return false;
-      if (coverageFilter === 'ASSIGNED' && Number(f.plansCount || 0) === 0) return false;
-      if (coverageFilter === 'UNASSIGNED' && Number(f.plansCount || 0) > 0) return false;
+  const groupedMatrixFeatures = useMemo(() => {
+    const q = matrixSearch.trim().toLowerCase();
+    const filteredList = features.filter((f) => {
+      if (matrixCategory !== 'ALL' && f.category !== matrixCategory) return false;
+      if (matrixAvailability === 'ACTIVE' && !f.isActive) return false;
+      if (matrixAvailability === 'INACTIVE' && f.isActive) return false;
+      if (onlyDifferences && plans.length > 1) {
+        const states = plans.map((p) => (matrixDraft[p._id] || []).includes(f.key));
+        if (states.every((v) => v === states[0])) return false;
+      }
       if (!q) return true;
       return (
         String(f.displayName || '').toLowerCase().includes(q) ||
-        String(f.key || '').toLowerCase().includes(q) ||
+        String(f.description || '').toLowerCase().includes(q) ||
+        String(f.category || '').toLowerCase().includes(q)
+      );
+    });
+
+    const groups = new Map();
+    for (const f of filteredList) {
+      const cat = f.category || 'Other';
+      if (!groups.has(cat)) groups.set(cat, []);
+      groups.get(cat).push(f);
+    }
+    return Array.from(groups.entries());
+  }, [features, matrixSearch, matrixCategory, matrixAvailability, onlyDifferences, plans, matrixDraft]);
+
+  // =========================================================================
+  // TAB 1: FEATURE CATALOG STATE
+  // =========================================================================
+  const [catalogSearch, setCatalogSearch] = useState('');
+  const [catalogCategory, setCatalogCategory] = useState('ALL');
+  const [catalogAvailability, setCatalogAvailability] = useState('ALL');
+  const [catalogSort, setCatalogSort] = useState('CATEGORY');
+  const [detailFeature, setDetailFeature] = useState(null);
+  const [showTechDetails, setShowTechDetails] = useState(false);
+  const [statusConfirm, setStatusConfirm] = useState(null);
+  const [statusSubmitting, setStatusSubmitting] = useState(false);
+
+  const filteredCatalog = useMemo(() => {
+    const q = catalogSearch.trim().toLowerCase();
+    const list = features.filter((f) => {
+      if (catalogCategory !== 'ALL' && f.category !== catalogCategory) return false;
+      if (catalogAvailability === 'ACTIVE' && !f.isActive) return false;
+      if (catalogAvailability === 'INACTIVE' && f.isActive) return false;
+      if (!q) return true;
+      return (
+        String(f.displayName || '').toLowerCase().includes(q) ||
         String(f.description || '').toLowerCase().includes(q) ||
         String(f.category || '').toLowerCase().includes(q)
       );
     });
 
     const sorted = [...list];
-    if (sortBy === 'NAME') {
+    if (catalogSort === 'NAME') {
       sorted.sort((a, b) => String(a.displayName || '').localeCompare(String(b.displayName || '')));
-    } else if (sortBy === 'CATEGORY') {
-      sorted.sort((a, b) => String(a.category || '').localeCompare(String(b.category || '')));
-    } else if (sortBy === 'PLANS') {
+    } else if (catalogSort === 'PLANS') {
       sorted.sort((a, b) => Number(b.plansCount || 0) - Number(a.plansCount || 0));
-    } else if (sortBy === 'TENANTS') {
+    } else if (catalogSort === 'GYMS') {
       sorted.sort((a, b) => Number(b.tenantsCount || 0) - Number(a.tenantsCount || 0));
-    } else if (sortBy === 'UPDATED') {
-      sorted.sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
     } else {
-      sorted.sort((a, b) => Number(b.isActive) - Number(a.isActive));
+      sorted.sort((a, b) => {
+        const c = String(a.category || '').localeCompare(String(b.category || ''));
+        return c !== 0 ? c : Number(a.sortOrder || 0) - Number(b.sortOrder || 0);
+      });
     }
     return sorted;
-  }, [features, search, statusFilter, categoryFilter, coverageFilter, sortBy]);
+  }, [features, catalogSearch, catalogCategory, catalogAvailability, catalogSort]);
 
-  const openEdit = (f) => {
-    setFormError('');
-    setEditingFeature(f);
-    setEditForm({
-      displayName: f.displayName || '',
-      category: f.category || '',
-      description: f.description || '',
+  const handleConfirmStatusToggle = async () => {
+    if (!statusConfirm || !onToggleStatus) return;
+    setStatusSubmitting(true);
+    try {
+      await onToggleStatus(statusConfirm.feature.key, statusConfirm.nextActive);
+      if (detailFeature?.key === statusConfirm.feature.key) {
+        setDetailFeature((prev) => (prev ? { ...prev, isActive: statusConfirm.nextActive } : null));
+      }
+      setStatusConfirm(null);
+    } catch (err) {
+      onNotify?.('error', err.message || 'Unable to update feature status.');
+    } finally {
+      setStatusSubmitting(false);
+    }
+  };
+
+  // =========================================================================
+  // TAB 3: GYM OVERRIDES STATE (SERVER-SIDE SEARCH + PAGINATION)
+  // =========================================================================
+  const [gymSearchInput, setGymSearchInput] = useState('');
+  const [gymSearchQuery, setGymSearchQuery] = useState('');
+  const [gymPage, setGymPage] = useState(1);
+  const [gymsList, setGymsList] = useState([]);
+  const [gymsPagination, setGymsPagination] = useState({ total: 0, page: 1, totalPages: 1 });
+  const [gymsLoading, setGymsLoading] = useState(false);
+  const [gymsError, setGymsError] = useState('');
+
+  const [selectedGymId, setSelectedGymId] = useState('');
+  const [gymDetail, setGymDetail] = useState(null);
+  const [gymDetailLoading, setGymDetailLoading] = useState(false);
+  const [gymDetailError, setGymDetailError] = useState('');
+  const [overrideModal, setOverrideModal] = useState(null);
+  const [overrideForm, setOverrideForm] = useState({
+    mode: 'GRANT',
+    durationType: 'PERMANENT',
+    startsAt: '',
+    expiresAt: '',
+    reason: '',
+  });
+  const [overrideSaving, setOverrideSaving] = useState(false);
+  const [overrideError, setOverrideError] = useState('');
+
+  const gymsAbortRef = useRef(null);
+  const gymDetailAbortRef = useRef(null);
+
+  // Debounce gym search
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setGymPage(1);
+      setGymSearchQuery(gymSearchInput.trim());
+    }, 280);
+    return () => clearTimeout(t);
+  }, [gymSearchInput]);
+
+  const loadGyms = useCallback(async () => {
+    if (activeTab !== 'OVERRIDES') return;
+    if (gymsAbortRef.current) gymsAbortRef.current.abort();
+    const controller = new AbortController();
+    gymsAbortRef.current = controller;
+    setGymsLoading(true);
+    setGymsError('');
+    try {
+      const res = await platformService.searchOverrideGyms(
+        { search: gymSearchQuery, page: gymPage, limit: 8 },
+        controller.signal
+      );
+      setGymsList(res.gyms || []);
+      setGymsPagination(res.pagination || { total: 0, page: 1, totalPages: 1 });
+      if (!selectedGymId && res.gyms?.length > 0) {
+        setSelectedGymId(res.gyms[0].tenantId);
+      }
+    } catch (err) {
+      if (err.name !== 'AbortError') {
+        setGymsError(err.message || 'Unable to load gyms.');
+      }
+    } finally {
+      setGymsLoading(false);
+    }
+  }, [activeTab, gymSearchQuery, gymPage, selectedGymId]);
+
+  useEffect(() => {
+    loadGyms();
+    return () => gymsAbortRef.current?.abort();
+  }, [loadGyms]);
+
+  const loadGymDetail = useCallback(async (tenantId) => {
+    if (!tenantId) {
+      setGymDetail(null);
+      return;
+    }
+    if (gymDetailAbortRef.current) gymDetailAbortRef.current.abort();
+    const controller = new AbortController();
+    gymDetailAbortRef.current = controller;
+    setGymDetailLoading(true);
+    setGymDetailError('');
+    try {
+      const res = await platformService.getTenantFeatureOverrides(tenantId, controller.signal);
+      setGymDetail(res);
+    } catch (err) {
+      if (err.name !== 'AbortError') {
+        setGymDetailError(err.message || 'Unable to load gym entitlements.');
+      }
+    } finally {
+      setGymDetailLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeTab === 'OVERRIDES' && selectedGymId) {
+      loadGymDetail(selectedGymId);
+    }
+    return () => gymDetailAbortRef.current?.abort();
+  }, [activeTab, selectedGymId, loadGymDetail]);
+
+  const openOverrideModal = (row) => {
+    setOverrideError('');
+    setOverrideModal(row);
+    const hasOverride = row.overrideMode === 'GRANT' || row.overrideMode === 'RESTRICT';
+    setOverrideForm({
+      mode: hasOverride ? row.overrideMode : row.planIncluded ? 'RESTRICT' : 'GRANT',
+      durationType: row.expiresAt ? 'TEMPORARY' : 'PERMANENT',
+      startsAt: toLocalDatetimeInput(row.startsAt),
+      expiresAt: toLocalDatetimeInput(row.expiresAt),
+      reason: row.overrideReason || '',
     });
   };
 
-  const handleEditSubmit = async (e) => {
+  const handleSaveOverride = async (e) => {
     e.preventDefault();
-    if (!editForm.displayName.trim()) {
-      setFormError('Feature name is required.');
+    if (!overrideModal || !selectedGymId) return;
+    setOverrideError('');
+    if (overrideForm.mode !== 'PLAN_DEFAULT' && overrideForm.reason.trim().length < 3) {
+      setOverrideError('Please enter a brief reason (at least 3 characters).');
       return;
     }
-    setSubmitting(true);
-    setFormError('');
+    if (overrideForm.mode !== 'PLAN_DEFAULT' && overrideForm.durationType === 'TEMPORARY' && !overrideForm.expiresAt) {
+      setOverrideError('Please choose an expiration date for a temporary override.');
+      return;
+    }
+
+    setOverrideSaving(true);
     try {
-      await onUpdateFeature(editingFeature.key, editForm);
-      setEditingFeature(null);
+      const payload = {
+        featureKey: overrideModal.key,
+        mode: overrideForm.mode,
+        reason: overrideForm.reason.trim(),
+        startsAt:
+          overrideForm.mode !== 'PLAN_DEFAULT' && overrideForm.durationType === 'TEMPORARY' && overrideForm.startsAt
+            ? new Date(overrideForm.startsAt).toISOString()
+            : null,
+        expiresAt:
+          overrideForm.mode !== 'PLAN_DEFAULT' && overrideForm.durationType === 'TEMPORARY' && overrideForm.expiresAt
+            ? new Date(overrideForm.expiresAt).toISOString()
+            : null,
+      };
+      const updated = await platformService.updateTenantFeatureOverride(selectedGymId, payload);
+      setGymDetail(updated);
+      setOverrideModal(null);
+      onNotify?.('success', `Updated ${overrideModal.displayName} for ${updated.gym?.name || 'gym'}.`);
+      loadGyms();
+      onRefresh?.();
     } catch (err) {
-      setFormError(err.message || 'Failed to update feature.');
+      setOverrideError(err.message || 'Unable to save override.');
     } finally {
-      setSubmitting(false);
+      setOverrideSaving(false);
     }
   };
 
-  const handleStatusConfirm = async () => {
-    if (!statusConfirm) return;
-    setSubmitting(true);
-    try {
-      await onToggleStatus(statusConfirm.feature.key, statusConfirm.nextActive);
-      setStatusConfirm(null);
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  if (loading && features.length === 0) return <FeaturesSkeleton />;
 
   const totalFeatures = summary?.totalFeatures ?? features.length;
   const activeFeatures = summary?.activeFeatures ?? features.filter((f) => f.isActive).length;
-  const inactiveFeatures = summary?.inactiveFeatures ?? totalFeatures - activeFeatures;
-  const planCovered = summary?.planCoveredFeatures ?? features.filter((f) => Number(f.activePlansCount || 0) > 0).length;
-  const coveragePct =
-    summary?.planCoveragePercent ?? (totalFeatures > 0 ? Math.round((planCovered / totalFeatures) * 100) : 0);
-  const totalActiveTenants = summary?.totalActiveTenants ?? 0;
+  const totalPlans = summary?.totalPlans ?? plans.length;
+  const gymsWithOverrides = summary?.gymsWithOverrides ?? 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold uppercase tracking-wider text-white">Platform Features</h1>
-          <p className="text-xs text-[#9CA0A8] mt-0.5">
-            Manage platform capabilities and control feature availability across your SaaS platform.
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">Feature Management</h1>
+          <p className="text-xs sm:text-sm text-[#9CA0A8] mt-0.5">
+            Manage feature availability across subscription plans and individual gyms.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          <div className="inline-flex rounded-xl border border-[#2A2A32] bg-[#16161A] p-1 text-xs">
+        <div className="flex items-center gap-2 shrink-0">
+          {onNavigateSection && (
             <button
               type="button"
-              onClick={() => setActiveTab('REGISTRY')}
-              className={`rounded-lg px-3 py-1.5 font-semibold cursor-pointer ${
-                activeTab === 'REGISTRY' ? 'bg-[#D62E1F] text-white' : 'text-[#C2C5CC] hover:text-white'
-              }`}
+              onClick={() => onNavigateSection('plans')}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-xs font-medium text-[#C2C5CC] hover:text-white hover:bg-[#1E1E24] cursor-pointer"
             >
-              Feature Registry
+              <ExternalLink className="h-3.5 w-3.5" />
+              <span>Subscription Plans</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('MATRIX')}
-              className={`rounded-lg px-3 py-1.5 font-semibold cursor-pointer ${
-                activeTab === 'MATRIX' ? 'bg-[#D62E1F] text-white' : 'text-[#C2C5CC] hover:text-white'
-              }`}
-            >
-              Plan Matrix ({plans.length})
-            </button>
-          </div>
+          )}
           <button
             type="button"
             onClick={onRefresh}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#2A2A32] bg-[#16161A] px-3.5 py-2 text-xs font-semibold text-[#D0D0D0] hover:border-[#F24B3D] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-xs font-medium text-[#C2C5CC] hover:text-white hover:bg-[#1E1E24] cursor-pointer"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
           </button>
         </div>
       </div>
 
-      {/* Loading */}
-      {loading && features.length === 0 && <FeaturesSkeleton />}
-
-      {/* Error */}
-      {!loading && error && features.length === 0 && (
-        <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h2 className="text-sm font-bold uppercase text-rose-300">Unable to load platform features</h2>
-            <p className="text-xs text-rose-200/80 mt-0.5">{error}</p>
-          </div>
-          <button
-            type="button"
-            onClick={onRefresh}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#D62E1F] px-4 py-2 text-xs font-bold uppercase text-white cursor-pointer shrink-0"
-          >
-            <RefreshCw className="h-3.5 w-3.5" /> Retry
-          </button>
+      {error && (
+        <div role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs text-red-400">
+          {error}
         </div>
       )}
 
-      {(!loading || features.length > 0) && !error && (
-        <>
-          {/* Summary Cards */}
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4">
-              <span className="text-[11px] uppercase text-[#9CA0A8] flex items-center gap-1.5">
-                <Layers className="h-3.5 w-3.5 text-[#F24B3D]" /> Total Features
-              </span>
-              <div className="mt-1 text-2xl font-bold font-mono text-white">{totalFeatures}</div>
-            </div>
-            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4">
-              <span className="text-[11px] uppercase text-[#9CA0A8] flex items-center gap-1.5">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" /> Active Features
-              </span>
-              <div className="mt-1 text-2xl font-bold font-mono text-emerald-400">{activeFeatures}</div>
-            </div>
-            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4">
-              <span className="text-[11px] uppercase text-[#9CA0A8]">Inactive Features</span>
-              <div className="mt-1 text-2xl font-bold font-mono text-[#C2C5CC]">{inactiveFeatures}</div>
-            </div>
-            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4">
-              <span className="text-[11px] uppercase text-[#9CA0A8] flex items-center gap-1.5">
-                <CreditCard className="h-3.5 w-3.5 text-amber-400" /> Plan Coverage
-              </span>
-              <div className="mt-1 text-2xl font-bold font-mono text-white">
-                {planCovered} / {totalFeatures}
+      {/* Compact Summary */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-4 py-3">
+          <div className="text-[11px] font-medium text-[#9CA0A8]">Total Features</div>
+          <div className="text-xl font-bold text-white mt-0.5 tabular-nums">{totalFeatures}</div>
+        </div>
+        <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-4 py-3">
+          <div className="text-[11px] font-medium text-[#9CA0A8]">Active Features</div>
+          <div className="text-xl font-bold text-emerald-400 mt-0.5 tabular-nums">{activeFeatures}</div>
+        </div>
+        <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-4 py-3">
+          <div className="text-[11px] font-medium text-[#9CA0A8]">Subscription Plans</div>
+          <div className="text-xl font-bold text-white mt-0.5 tabular-nums">{totalPlans}</div>
+        </div>
+        <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-4 py-3">
+          <div className="text-[11px] font-medium text-[#9CA0A8]">Gyms with Overrides</div>
+          <div className="text-xl font-bold text-amber-400 mt-0.5 tabular-nums">{gymsWithOverrides}</div>
+        </div>
+      </div>
+
+      {/* Navigation Tabs */}
+      <div className="border-b border-[#2A2A32] flex items-center gap-1 overflow-x-auto" role="tablist" aria-label="Feature management sections">
+        {TABS.map((tab) => {
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setActiveTab(tab.id)}
+              className={`px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+                active
+                  ? 'border-[#D62E1F] text-white'
+                  : 'border-transparent text-[#9CA0A8] hover:text-white'
+              }`}
+            >
+              {tab.label}
+              {tab.id === 'PLAN_ACCESS' && pendingChangesCount > 0 && (
+                <span className="ml-2 inline-flex items-center justify-center rounded-md bg-[#D62E1F] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  {pendingChangesCount}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* =================================================================== */}
+      {/* TAB 2 (DEFAULT): PLAN ACCESS MATRIX                                 */}
+      {/* =================================================================== */}
+      {activeTab === 'PLAN_ACCESS' && (
+        <div className="space-y-4">
+          {/* Search, Filter & Scoped Bulk Controls */}
+          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-3">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
+              <div className="md:col-span-4 relative">
+                <Search className="h-4 w-4 text-[#9CA0A8] absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  value={matrixSearch}
+                  onChange={(e) => setMatrixSearch(e.target.value)}
+                  placeholder="Search features..."
+                  aria-label="Search features in plan access matrix"
+                  className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] pl-9 pr-3 py-2 text-xs text-white placeholder-[#9CA0A8]"
+                />
               </div>
-              <div className="text-[11px] text-[#9CA0A8]">{coveragePct}% in active plans</div>
+              <div className="md:col-span-3">
+                <select
+                  value={matrixCategory}
+                  onChange={(e) => setMatrixCategory(e.target.value)}
+                  aria-label="Filter by category"
+                  className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs text-white"
+                >
+                  <option value="ALL">All Categories</option>
+                  {categories.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="md:col-span-2">
+                <select
+                  value={matrixAvailability}
+                  onChange={(e) => setMatrixAvailability(e.target.value)}
+                  aria-label="Filter by availability"
+                  className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs text-white"
+                >
+                  <option value="ALL">All Statuses</option>
+                  <option value="ACTIVE">Active Only</option>
+                  <option value="INACTIVE">Inactive Only</option>
+                </select>
+              </div>
+              <label className="md:col-span-3 inline-flex items-center gap-2 text-xs text-[#C2C5CC] cursor-pointer select-none px-1">
+                <input
+                  type="checkbox"
+                  checked={onlyDifferences}
+                  onChange={(e) => setOnlyDifferences(e.target.checked)}
+                  className="h-4 w-4 accent-[#D62E1F] rounded"
+                />
+                <span>Show plan differences only</span>
+              </label>
             </div>
-            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4 col-span-2 md:col-span-1">
-              <span className="text-[11px] uppercase text-[#9CA0A8] flex items-center gap-1.5">
-                <Building2 className="h-3.5 w-3.5 text-emerald-400" /> Tenant Adoption
-              </span>
-              <div className="mt-1 text-2xl font-bold font-mono text-white">{totalActiveTenants}</div>
-              <div className="text-[11px] text-[#9CA0A8]">Subscribed active tenants</div>
+
+            {plans.length > 0 && (
+              <div className="pt-2.5 border-t border-[#202027] flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[#9CA0A8] font-medium">Bulk edit plan:</span>
+                  <select
+                    value={bulkTargetPlanId}
+                    onChange={(e) => setBulkTargetPlanId(e.target.value)}
+                    aria-label="Select plan for bulk action"
+                    className="rounded-lg border border-[#2A2A32] bg-[#111114] px-2.5 py-1.5 text-xs text-white"
+                  >
+                    {plans.map((p) => (
+                      <option key={p._id} value={p._id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={handleBulkEnableOptional}
+                    className="rounded-lg border border-[#2A2A32] bg-[#111114] px-2.5 py-1.5 text-xs font-medium text-[#C2C5CC] hover:text-white hover:bg-[#1E1E24] cursor-pointer"
+                  >
+                    Enable All Active
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleBulkDisableOptional}
+                    className="rounded-lg border border-[#2A2A32] bg-[#111114] px-2.5 py-1.5 text-xs font-medium text-[#C2C5CC] hover:text-white hover:bg-[#1E1E24] cursor-pointer"
+                  >
+                    Disable Optional
+                  </button>
+                </div>
+
+                {plans.length >= 2 && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[#9CA0A8]">Copy from:</span>
+                    <select
+                      value={copySourcePlanId}
+                      onChange={(e) => setCopySourcePlanId(e.target.value)}
+                      aria-label="Source plan to copy features from"
+                      className="rounded-lg border border-[#2A2A32] bg-[#111114] px-2.5 py-1.5 text-xs text-white"
+                    >
+                      {plans.map((p) => (
+                        <option key={p._id} value={p._id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      disabled={copySourcePlanId === bulkTargetPlanId}
+                      onClick={handleCopyFromPlan}
+                      className="rounded-lg border border-[#2A2A32] bg-[#111114] px-2.5 py-1.5 text-xs font-medium text-[#C2C5CC] hover:text-white disabled:opacity-40 cursor-pointer"
+                    >
+                      Apply Copy
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {matrixNotice && (
+            <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-300 flex items-center justify-between gap-3">
+              <span>{matrixNotice}</span>
+              <button
+                type="button"
+                onClick={() => setMatrixNotice('')}
+                className="text-xs font-medium underline cursor-pointer shrink-0"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          {/* Mobile Single-Plan Selector (< 640px) */}
+          {plans.length > 0 && (
+            <div className="sm:hidden flex items-center justify-between gap-2 rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2.5">
+              <span className="text-xs font-medium text-[#9CA0A8]">Editing Plan:</span>
+              <select
+                value={mobileFocusPlanId}
+                onChange={(e) => setMobileFocusPlanId(e.target.value)}
+                aria-label="Select plan to edit on mobile"
+                className="rounded-lg border border-[#2A2A32] bg-[#111114] px-2.5 py-1.5 text-xs font-semibold text-white"
+              >
+                {plans.map((p) => (
+                  <option key={p._id} value={p._id}>
+                    {p.name} ({p.subscribersCount || 0} gyms)
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* Plan Comparison Matrix Table */}
+          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] overflow-hidden">
+            <div className="overflow-x-auto max-h-[68vh]">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead className="sticky top-0 z-20 bg-[#111114] border-b border-[#2A2A32]">
+                  <tr>
+                    <th className="sticky left-0 z-30 bg-[#111114] px-4 py-3 font-semibold text-[#C2C5CC] min-w-[230px] border-r border-[#202027]">
+                      Feature
+                    </th>
+                    {plans.map((plan) => {
+                      const isDirty = dirtyPlanIds.includes(plan._id);
+                      const isMobileVisible = plan._id === mobileFocusPlanId;
+                      return (
+                        <th
+                          key={plan._id}
+                          className={`${isMobileVisible ? 'table-cell' : 'hidden sm:table-cell'} px-4 py-3 text-center min-w-[140px]`}
+                        >
+                          <div className="font-semibold text-white">
+                            {plan.name}
+                            {isDirty && <span className="ml-1.5 text-[#F24B3D]">*</span>}
+                          </div>
+                          <div className="text-[11px] font-normal text-[#9CA0A8] mt-0.5">
+                            {plan.subscribersCount || 0} active {plan.subscribersCount === 1 ? 'gym' : 'gyms'}
+                          </div>
+                        </th>
+                      );
+                    })}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#202027]">
+                  {groupedMatrixFeatures.length === 0 ? (
+                    <tr>
+                      <td colSpan={Math.max(2, plans.length + 1)} className="px-4 py-10 text-center text-[#9CA0A8]">
+                        No features match your current filter.
+                      </td>
+                    </tr>
+                  ) : (
+                    groupedMatrixFeatures.map(([categoryName, categoryFeatures]) => (
+                      <React.Fragment key={categoryName}>
+                        <tr className="bg-[#111114]/60">
+                          <td
+                            colSpan={Math.max(2, plans.length + 1)}
+                            className="px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8]"
+                          >
+                            {categoryName}
+                          </td>
+                        </tr>
+                        {categoryFeatures.map((feature) => {
+                          const isDisabledGlobally = feature.supportedByCode === false || feature.isActive === false;
+                          return (
+                            <tr key={feature.key} className="hover:bg-[#1E1E24]/50">
+                              <td className="sticky left-0 z-10 bg-[#16161A] px-4 py-2.5 border-r border-[#202027]">
+                                <div className="flex items-center gap-1.5 font-medium text-white">
+                                  <span>{feature.displayName}</span>
+                                  {feature.isSystemCore && (
+                                    <span
+                                      title="Protected core platform capability"
+                                      className="inline-flex items-center gap-0.5 text-[10px] font-medium text-[#9CA0A8] border border-[#2A2A32] rounded px-1.5 py-0.5"
+                                    >
+                                      <Lock className="h-2.5 w-2.5" />
+                                      Core
+                                    </span>
+                                  )}
+                                  {isDisabledGlobally && (
+                                    <span className="text-[10px] text-amber-400">(Unavailable)</span>
+                                  )}
+                                </div>
+                                {(feature.dependsOn || []).length > 0 && (
+                                  <div className="text-[11px] text-[#9CA0A8] mt-0.5">
+                                    Requires:{' '}
+                                    {feature.dependsOn
+                                      .map((depKey) => featureByKey.get(depKey)?.displayName || depKey)
+                                      .join(', ')}
+                                  </div>
+                                )}
+                              </td>
+                              {plans.map((plan) => {
+                                const origIncluded = (plan.enabledFeatures || []).includes(feature.key);
+                                const draftIncluded = (matrixDraft[plan._id] || []).includes(feature.key);
+                                const changed = origIncluded !== draftIncluded;
+                                const locked = isDisabledGlobally || (feature.isSystemCore && draftIncluded);
+                                const isMobileVisible = plan._id === mobileFocusPlanId;
+                                return (
+                                  <td
+                                    key={`${plan._id}-${feature.key}`}
+                                    className={`${isMobileVisible ? 'table-cell' : 'hidden sm:table-cell'} px-4 py-2.5 text-center ${
+                                      changed ? 'bg-[#D62E1F]/10' : ''
+                                    }`}
+                                  >
+                                    <label className="inline-flex items-center justify-center gap-2 cursor-pointer">
+                                      <input
+                                        type="checkbox"
+                                        checked={draftIncluded}
+                                        disabled={locked}
+                                        onChange={() => toggleMatrixFeature(plan._id, feature.key)}
+                                        aria-label={`${draftIncluded ? 'Enabled' : 'Disabled'} ${feature.displayName} for ${plan.name}`}
+                                        className="h-4 w-4 accent-[#D62E1F] rounded cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                      />
+                                      <span
+                                        className={`text-[11px] font-medium ${
+                                          draftIncluded ? 'text-emerald-400' : 'text-[#9CA0A8]'
+                                        }`}
+                                      >
+                                        {draftIncluded ? 'Enabled' : 'Disabled'}
+                                      </span>
+                                    </label>
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          );
+                        })}
+                      </React.Fragment>
+                    ))
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
 
-          {/* Search, Filters & Sort */}
-          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 rounded-2xl border border-[#2A2A32] bg-[#16161A] p-3.5">
-            <div className="relative flex-1 min-w-[200px]">
-              <Search className="h-3.5 w-3.5 text-[#9CA0A8] absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search by feature name, key, category, description..."
-                className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] pl-8 pr-8 py-2 text-xs text-white"
-              />
-              {search && (
+          {/* Sticky Unsaved Draft Action Bar */}
+          {pendingChangesCount > 0 && (
+            <div className="sticky bottom-3 z-30 rounded-xl border border-[#F24B3D]/50 bg-[#16161A] px-4 py-3 shadow-lg flex flex-wrap items-center justify-between gap-3">
+              <div className="text-xs text-white">
+                <strong className="font-semibold">{pendingChangesCount}</strong> unsaved{' '}
+                {pendingChangesCount === 1 ? 'change' : 'changes'} across{' '}
+                <strong className="font-semibold">{dirtyPlanIds.length}</strong>{' '}
+                {dirtyPlanIds.length === 1 ? 'plan' : 'plans'}
+              </div>
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  aria-label="Clear search"
-                  onClick={() => setSearch('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9CA0A8] hover:text-white cursor-pointer"
+                  onClick={handleDiscardMatrix}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs font-medium text-[#C2C5CC] hover:text-white cursor-pointer"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>Discard Changes</span>
                 </button>
+                <button
+                  type="button"
+                  disabled={previewLoading}
+                  onClick={handleReviewAndSave}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#D62E1F] px-4 py-2 text-xs font-semibold text-white hover:bg-[#B82417] disabled:opacity-60 cursor-pointer"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  <span>{previewLoading ? 'Calculating Impact...' : 'Review & Save Changes'}</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* =================================================================== */}
+      {/* TAB 1: FEATURE CATALOG                                              */}
+      {/* =================================================================== */}
+      {activeTab === 'CATALOG' && (
+        <div className="space-y-4">
+          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5">
+            <div className="lg:col-span-5 relative">
+              <Search className="h-4 w-4 text-[#9CA0A8] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                value={catalogSearch}
+                onChange={(e) => setCatalogSearch(e.target.value)}
+                placeholder="Search by feature name or description..."
+                aria-label="Search feature catalog"
+                className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] pl-9 pr-3 py-2 text-xs text-white placeholder-[#9CA0A8]"
+              />
+            </div>
+            <div className="lg:col-span-3">
+              <select
+                value={catalogCategory}
+                onChange={(e) => setCatalogCategory(e.target.value)}
+                aria-label="Filter catalog by category"
+                className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs text-white"
+              >
+                <option value="ALL">All Categories</option>
+                {categories.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="lg:col-span-2">
+              <select
+                value={catalogAvailability}
+                onChange={(e) => setCatalogAvailability(e.target.value)}
+                aria-label="Filter catalog by availability"
+                className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs text-white"
+              >
+                <option value="ALL">All Availability</option>
+                <option value="ACTIVE">Active</option>
+                <option value="INACTIVE">Inactive</option>
+              </select>
+            </div>
+            <div className="lg:col-span-2">
+              <select
+                value={catalogSort}
+                onChange={(e) => setCatalogSort(e.target.value)}
+                aria-label="Sort feature catalog"
+                className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs text-white"
+              >
+                <option value="CATEGORY">Sort: Category</option>
+                <option value="NAME">Sort: Name</option>
+                <option value="PLANS">Sort: Plans</option>
+                <option value="GYMS">Sort: Gyms</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-[#111114] border-b border-[#2A2A32] text-[#9CA0A8]">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold">Feature Name</th>
+                    <th className="px-4 py-3 font-semibold">Category</th>
+                    <th className="px-4 py-3 font-semibold">Availability</th>
+                    <th className="px-4 py-3 font-semibold">Included Plans</th>
+                    <th className="px-4 py-3 font-semibold text-right">Gyms with Access</th>
+                    <th className="px-4 py-3 font-semibold text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#202027]">
+                  {filteredCatalog.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-10 text-center text-[#9CA0A8]">
+                        No features match your filters.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredCatalog.map((f) => (
+                      <tr
+                        key={f.key}
+                        onClick={() => {
+                          setShowTechDetails(false);
+                          setDetailFeature(f);
+                        }}
+                        className="hover:bg-[#1E1E24]/60 cursor-pointer"
+                      >
+                        <td className="px-4 py-3 max-w-xs">
+                          <div className="flex items-center gap-1.5 font-semibold text-white">
+                            <span>{f.displayName}</span>
+                            {f.isSystemCore && (
+                              <Lock className="h-3 w-3 text-[#9CA0A8]" aria-label="Protected core capability" />
+                            )}
+                          </div>
+                          <div className="text-[11px] text-[#9CA0A8] truncate mt-0.5">{f.description}</div>
+                        </td>
+                        <td className="px-4 py-3 text-[#C2C5CC] whitespace-nowrap">{f.category}</td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span
+                            className={`inline-flex items-center gap-1.5 text-xs font-medium ${
+                              f.isActive ? 'text-emerald-400' : 'text-[#9CA0A8]'
+                            }`}
+                          >
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${f.isActive ? 'bg-emerald-400' : 'bg-[#9CA0A8]'}`}
+                            />
+                            {f.isActive ? 'Active' : f.supportedByCode === false ? 'Planned' : 'Inactive'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-[#C2C5CC]">
+                          {(f.plans || []).length > 0 ? f.plans.map((p) => p.name).join(', ') : 'None'}
+                        </td>
+                        <td className="px-4 py-3 text-right font-medium text-white tabular-nums">
+                          {f.tenantsCount ?? 0}
+                        </td>
+                        <td
+                          className="px-4 py-3 text-right whitespace-nowrap"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowTechDetails(false);
+                                setDetailFeature(f);
+                              }}
+                              className="rounded-lg border border-[#2A2A32] bg-[#111114] px-2.5 py-1 text-[11px] font-medium text-[#C2C5CC] hover:text-white cursor-pointer"
+                            >
+                              Details
+                            </button>
+                            {!f.isSystemCore && f.supportedByCode !== false && (
+                              <button
+                                type="button"
+                                onClick={() => setStatusConfirm({ feature: f, nextActive: !f.isActive })}
+                                className="rounded-lg border border-[#2A2A32] bg-[#111114] px-2.5 py-1 text-[11px] font-medium text-[#C2C5CC] hover:text-white cursor-pointer"
+                              >
+                                {f.isActive ? 'Disable' : 'Enable'}
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =================================================================== */}
+      {/* TAB 3: GYM OVERRIDES                                                */}
+      {/* =================================================================== */}
+      {activeTab === 'OVERRIDES' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          {/* Searchable Paginated Gym Selector */}
+          <div className="lg:col-span-4 rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-3">
+            <div>
+              <h2 className="text-sm font-semibold text-white">Select Registered Gym</h2>
+              <p className="text-[11px] text-[#9CA0A8] mt-0.5">
+                Search by gym name, slug, city, or owner name/email.
+              </p>
+            </div>
+
+            <div className="relative">
+              <Search className="h-4 w-4 text-[#9CA0A8] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                value={gymSearchInput}
+                onChange={(e) => setGymSearchInput(e.target.value)}
+                placeholder="Search gyms..."
+                aria-label="Search registered gyms"
+                className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] pl-9 pr-3 py-2 text-xs text-white placeholder-[#9CA0A8]"
+              />
+            </div>
+
+            {gymsError && (
+              <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-2.5 text-xs text-red-400">
+                {gymsError}
+              </div>
+            )}
+
+            <div className="divide-y divide-[#202027] border border-[#202027] rounded-lg overflow-hidden">
+              {gymsLoading ? (
+                <div className="p-4 text-xs text-[#9CA0A8]">Searching gyms...</div>
+              ) : gymsList.length === 0 ? (
+                <div className="p-4 text-xs text-[#9CA0A8]">No matching gyms found.</div>
+              ) : (
+                gymsList.map((g) => {
+                  const selected = String(g.tenantId) === String(selectedGymId);
+                  return (
+                    <button
+                      key={g.tenantId}
+                      type="button"
+                      onClick={() => setSelectedGymId(g.tenantId)}
+                      className={`w-full text-left px-3 py-2.5 transition-colors cursor-pointer ${
+                        selected ? 'bg-[#D62E1F]/12 border-l-2 border-l-[#D62E1F]' : 'hover:bg-[#1E1E24]/60'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-white truncate">{g.name}</span>
+                        {g.activeOverridesCount > 0 && (
+                          <span className="text-[10px] font-semibold text-amber-400 shrink-0">
+                            {g.activeOverridesCount} {g.activeOverridesCount === 1 ? 'override' : 'overrides'}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-[#9CA0A8] mt-0.5 flex items-center justify-between gap-2">
+                        <span className="truncate">{g.planName}</span>
+                        <span>{g.subscriptionStatus}</span>
+                      </div>
+                    </button>
+                  );
+                })
               )}
             </div>
 
-            <select
-              aria-label="Filter features by status"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-xs text-white"
-            >
-              <option value="ALL">All Statuses</option>
-              <option value="ACTIVE">Active</option>
-              <option value="INACTIVE">Inactive</option>
-            </select>
-
-            <select
-              aria-label="Filter features by category"
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-xs text-white"
-            >
-              <option value="ALL">All Categories</option>
-              {categories.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label="Filter features by plan coverage"
-              value={coverageFilter}
-              onChange={(e) => setCoverageFilter(e.target.value)}
-              className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-xs text-white"
-            >
-              <option value="ALL">All Plan Coverage</option>
-              <option value="ASSIGNED">Assigned to Plans</option>
-              <option value="UNASSIGNED">Not Assigned</option>
-            </select>
-
-            <select
-              aria-label="Sort features"
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-xs text-white"
-            >
-              <option value="DEFAULT">Sort: Active First</option>
-              <option value="NAME">Sort: Name</option>
-              <option value="CATEGORY">Sort: Category</option>
-              <option value="PLANS">Sort: Plan Coverage</option>
-              <option value="TENANTS">Sort: Tenant Adoption</option>
-              <option value="UPDATED">Sort: Updated Date</option>
-            </select>
+            <div className="flex items-center justify-between text-[11px] text-[#9CA0A8]">
+              <span>
+                Page {gymsPagination.page} of {gymsPagination.totalPages} ({gymsPagination.total} total)
+              </span>
+              <div className="inline-flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={gymPage <= 1 || gymsLoading}
+                  onClick={() => setGymPage((p) => Math.max(1, p - 1))}
+                  aria-label="Previous gyms page"
+                  className="p-1.5 rounded border border-[#2A2A32] bg-[#111114] disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  disabled={gymPage >= (gymsPagination.totalPages || 1) || gymsLoading}
+                  onClick={() => setGymPage((p) => p + 1)}
+                  aria-label="Next gyms page"
+                  className="p-1.5 rounded border border-[#2A2A32] bg-[#111114] disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
           </div>
 
-          {/* Plan Matrix Tab */}
-          {activeTab === 'MATRIX' && (
-            <div className="space-y-4">
-              {plans.length === 0 ? (
-                <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-8 text-center text-xs text-[#9CA0A8]">
-                  No subscription plans found. Create a plan in Plans &amp; Subscriptions first.
-                </div>
-              ) : (
-                <>
-                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4 text-xs">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[#9CA0A8] font-semibold">Copy Plan Features:</span>
-                      <select
-                        value={copySourcePlanId}
-                        onChange={(e) => setCopySourcePlanId(e.target.value)}
-                        className="rounded-lg border border-[#2A2A32] bg-[#111114] px-2.5 py-1.5 text-white"
-                      >
-                        {plans.map((p) => (
-                          <option key={p._id} value={p._id}>{p.name}</option>
-                        ))}
-                      </select>
-                      <span className="text-[#9CA0A8]">→</span>
-                      <select
-                        value={copyTargetPlanId}
-                        onChange={(e) => setCopyTargetPlanId(e.target.value)}
-                        className="rounded-lg border border-[#2A2A32] bg-[#111114] px-2.5 py-1.5 text-white"
-                      >
-                        {plans.map((p) => (
-                          <option key={p._id} value={p._id}>{p.name}</option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        onClick={handleCopyPlanFeatures}
-                        className="rounded-lg border border-[#343434] px-3 py-1.5 font-semibold text-white hover:border-[#F24B3D] cursor-pointer"
-                      >
-                        Copy
-                      </button>
+          {/* Selected Gym Effective Access + History */}
+          <div className="lg:col-span-8 space-y-4">
+            {!selectedGymId ? (
+              <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-8 text-center text-xs text-[#9CA0A8]">
+                Select a gym from the list to review its subscription entitlements and manage overrides.
+              </div>
+            ) : gymDetailLoading ? (
+              <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-8 text-center text-xs text-[#9CA0A8]">
+                Loading gym entitlements...
+              </div>
+            ) : gymDetailError ? (
+              <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-4 text-xs text-red-400">
+                {gymDetailError}
+              </div>
+            ) : gymDetail ? (
+              <>
+                {/* Selected Gym Summary */}
+                <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Building2 className="h-4 w-4 text-[#F24B3D]" />
+                      <h2 className="text-base font-bold text-white">{gymDetail.gym.name}</h2>
+                      {gymDetail.gym.city && (
+                        <span className="text-xs text-[#9CA0A8]">· {gymDetail.gym.city}</span>
+                      )}
                     </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      {dirtyPlanIds.length > 0 && (
-                        <span className="text-amber-300 font-semibold">
-                          {dirtyPlanIds.length} plan{dirtyPlanIds.length === 1 ? '' : 's'} modified
-                        </span>
-                      )}
-                      {onPreviewPlanChanges && (
-                        <button
-                          type="button"
-                          disabled={dirtyPlanIds.length === 0 || matrixSaving}
-                          onClick={handlePreviewMatrix}
-                          className="rounded-lg border border-amber-500/40 px-3 py-1.5 font-semibold text-amber-300 disabled:opacity-40 cursor-pointer"
-                        >
-                          Preview Impact
-                        </button>
-                      )}
-                      {onSavePlanFeatures && (
-                        <button
-                          type="button"
-                          disabled={dirtyPlanIds.length === 0 || matrixSaving}
-                          onClick={handlePublishMatrix}
-                          className="rounded-lg bg-[#D62E1F] px-4 py-1.5 font-bold uppercase text-white disabled:opacity-40 cursor-pointer"
-                        >
-                          {matrixSaving ? 'Publishing...' : 'Publish Changes'}
-                        </button>
-                      )}
+                    <div className="text-xs text-[#9CA0A8] mt-1">
+                      Plan: <strong className="text-white">{gymDetail.gym.planName}</strong> · Status:{' '}
+                      <strong className="text-white">{gymDetail.gym.subscriptionStatus}</strong>
                     </div>
                   </div>
-
-                  {matrixNotice && (
-                    <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
-                      {matrixNotice}
+                  <div className="flex items-center gap-4 text-xs">
+                    <div>
+                      <div className="text-[11px] text-[#9CA0A8]">Effective Features</div>
+                      <div className="font-bold text-white tabular-nums">{gymDetail.gym.effectiveFeaturesCount}</div>
                     </div>
-                  )}
-
-                  {matrixPreview && (
-                    <div className="rounded-xl border border-[#F24B3D]/40 bg-[#16161A] p-4 space-y-2 text-xs">
-                      <div className="font-bold uppercase text-white">Pre-Publish Impact Preview</div>
-                      {matrixPreview.map((mp) => (
-                        <div key={mp.planId} className="rounded-lg border border-[#2A2A32] bg-[#111114] p-2.5 space-y-1">
-                          <div className="font-semibold text-white">
-                            {mp.planName} (v{mp.currentVersion} → v{mp.nextVersion}) • {mp.affectedSubscribersCount} active/trialing gym(s)
-                          </div>
-                          {mp.addedFeatures?.length > 0 && (
-                            <div className="text-emerald-300">+ Enabled: {mp.addedFeatures.join(', ')}</div>
-                          )}
-                          {mp.removedFeatures?.length > 0 && (
-                            <div className="text-rose-300">- Disabled: {mp.removedFeatures.join(', ')}</div>
-                          )}
-                        </div>
-                      ))}
+                    <div>
+                      <div className="text-[11px] text-[#9CA0A8]">Active Overrides</div>
+                      <div className="font-bold text-amber-400 tabular-nums">{gymDetail.gym.activeOverridesCount}</div>
                     </div>
-                  )}
+                  </div>
+                </div>
 
-                  <div className="overflow-x-auto rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4">
-                    <table className="w-full text-xs">
-                      <thead>
-                        <tr className="border-b border-[#2A2A32] text-left text-[11px] uppercase text-[#9CA0A8]">
-                          <th className="py-2.5 pr-4">Feature &amp; Dependencies</th>
-                          {plans.map((p) => (
-                            <th key={p._id} className="py-2.5 px-3 text-center">
-                              <div className="text-white font-bold">{p.name}</div>
-                              <div className="text-[10px] font-normal text-[#9CA0A8]">
-                                {p.subscribersCount ?? 0} gyms • v{p.version || 1}
-                              </div>
-                              <div className="mt-1 flex justify-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => handleBulkMatrix(p._id, true)}
-                                  className="rounded border border-emerald-500/30 px-1.5 py-0.5 text-[9px] text-emerald-300 cursor-pointer"
-                                >
-                                  +All
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleBulkMatrix(p._id, false)}
-                                  className="rounded border border-rose-500/30 px-1.5 py-0.5 text-[9px] text-rose-300 cursor-pointer"
-                                >
-                                  -All
-                                </button>
-                              </div>
-                            </th>
-                          ))}
+                {/* Effective Feature Access Table */}
+                <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] overflow-hidden">
+                  <div className="px-4 py-3 border-b border-[#202027] flex items-center justify-between">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-[#C2C5CC]">
+                      Effective Feature Access
+                    </h3>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-[#111114] border-b border-[#2A2A32] text-[#9CA0A8]">
+                        <tr>
+                          <th className="px-4 py-2.5 font-semibold">Feature</th>
+                          <th className="px-4 py-2.5 font-semibold">Plan Access</th>
+                          <th className="px-4 py-2.5 font-semibold">Override</th>
+                          <th className="px-4 py-2.5 font-semibold">Effective Access</th>
+                          <th className="px-4 py-2.5 font-semibold">Expiry</th>
+                          <th className="px-4 py-2.5 font-semibold text-right">Action</th>
                         </tr>
                       </thead>
-                      <tbody>
-                        {filtered.map((f) => (
-                          <tr key={f.key} className="border-b border-[#1E1E24] hover:bg-[#1E1E24]/60">
-                            <td className="py-2.5 pr-4">
-                              <div className="font-semibold text-white">{f.displayName}</div>
-                              <div className="text-[10px] text-[#9CA0A8]">
-                                {f.category}
-                                {f.dependsOn?.length ? ` • Requires: ${f.dependsOn.join(', ')}` : ''}
-                                {f.supportedByCode === false ? ' • Not implemented in code' : ''}
+                      <tbody className="divide-y divide-[#202027]">
+                        {(gymDetail.features || []).map((row) => (
+                          <tr key={row.key} className="hover:bg-[#1E1E24]/50">
+                            <td className="px-4 py-2.5">
+                              <div className="font-medium text-white flex items-center gap-1.5">
+                                <span>{row.displayName}</span>
+                                {row.isSystemCore && <Lock className="h-3 w-3 text-[#9CA0A8]" />}
                               </div>
+                              {row.blockedReason && (
+                                <div className="text-[11px] text-amber-400 mt-0.5">{row.blockedReason}</div>
+                              )}
                             </td>
-                            {plans.map((p) => {
-                              const enabled = (matrixDraft[p._id] || []).includes(f.key);
-                              const unsupported = f.supportedByCode === false;
-                              return (
-                                <td key={p._id} className="py-2.5 px-3 text-center">
-                                  <button
-                                    type="button"
-                                    disabled={unsupported}
-                                    onClick={() => toggleMatrixFeature(p._id, f.key)}
-                                    aria-label={`Toggle ${f.displayName} for ${p.name}`}
-                                    className={`inline-flex h-7 w-14 items-center justify-center rounded-lg border text-[11px] font-bold transition-colors ${
-                                      unsupported
-                                        ? 'border-[#2A2A32] bg-[#141417] text-[#6B7280] cursor-not-allowed'
-                                        : enabled
-                                          ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 cursor-pointer'
-                                          : 'border-[#2A2A32] bg-[#111114] text-[#9CA0A8] hover:border-[#F24B3D] cursor-pointer'
-                                    }`}
-                                  >
-                                    {enabled ? 'ON' : 'OFF'}
-                                  </button>
-                                </td>
-                              );
-                            })}
+                            <td className="px-4 py-2.5 text-[#C2C5CC]">
+                              {row.planIncluded ? 'Included' : 'Not Included'}
+                            </td>
+                            <td className="px-4 py-2.5">
+                              {row.overrideStatus === 'NONE' && <span className="text-[#9CA0A8]">None</span>}
+                              {row.overrideStatus === 'ACTIVE' && row.overrideMode === 'GRANT' && (
+                                <span className="font-medium text-emerald-400">Granted</span>
+                              )}
+                              {row.overrideStatus === 'ACTIVE' && row.overrideMode === 'RESTRICT' && (
+                                <span className="font-medium text-red-400">Restricted</span>
+                              )}
+                              {row.overrideStatus === 'SCHEDULED' && (
+                                <span className="font-medium text-sky-400">Scheduled ({row.overrideMode})</span>
+                              )}
+                              {row.overrideStatus === 'EXPIRED' && (
+                                <span className="text-[#9CA0A8]">Expired</span>
+                              )}
+                            </td>
+                            <td className="px-4 py-2.5">
+                              <span
+                                className={`font-semibold ${
+                                  row.effectiveEnabled ? 'text-emerald-400' : 'text-[#9CA0A8]'
+                                }`}
+                              >
+                                {row.effectiveEnabled ? 'Enabled' : 'Disabled'}
+                              </span>
+                            </td>
+                            <td className="px-4 py-2.5 text-[#9CA0A8] whitespace-nowrap">
+                              {row.expiresAt ? formatDate(row.expiresAt) : '—'}
+                            </td>
+                            <td className="px-4 py-2.5 text-right">
+                              <button
+                                type="button"
+                                disabled={!gymDetail.gym.hasSubscription}
+                                onClick={() => openOverrideModal(row)}
+                                className="rounded-lg border border-[#2A2A32] bg-[#111114] px-2.5 py-1 text-[11px] font-medium text-[#C2C5CC] hover:text-white disabled:opacity-40 cursor-pointer"
+                              >
+                                {row.overrideStatus === 'ACTIVE' || row.overrideStatus === 'SCHEDULED'
+                                  ? 'Edit'
+                                  : 'Manage'}
+                              </button>
+                            </td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
-                </>
-              )}
-            </div>
-          )}
+                </div>
 
-          {/* Empty / No Results (Registry Tab) */}
-          {activeTab === 'REGISTRY' && (features.length === 0 ? (
-            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-8 text-center text-xs text-[#9CA0A8]">
-              No platform features have been configured yet.
-            </div>
-          ) : filtered.length === 0 ? (
-            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-8 text-center space-y-3">
-              <p className="text-sm font-bold text-white">No features found</p>
-              <p className="text-xs text-[#9CA0A8]">Try clearing your search or filters.</p>
-              <button
-                type="button"
-                onClick={() => {
-                  setSearch('');
-                  setStatusFilter('ALL');
-                  setCategoryFilter('ALL');
-                  setCoverageFilter('ALL');
-                }}
-                className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-4 py-2 text-xs font-semibold text-white hover:border-[#F24B3D] cursor-pointer"
-              >
-                Clear search
-              </button>
-            </div>
-          ) : (
-            <>
-              {/* Desktop Table */}
-              <div className="hidden lg:block rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4 overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="border-b border-[#2A2A32] text-left text-[#9CA0A8] uppercase text-[11px]">
-                      <th className="py-2.5 pr-3">Feature</th>
-                      <th className="py-2.5 pr-3">Key</th>
-                      <th className="py-2.5 pr-3">Category</th>
-                      <th className="py-2.5 pr-3 text-right">Plans</th>
-                      <th className="py-2.5 pr-3 text-right">Tenants</th>
-                      <th className="py-2.5 pr-3">Status</th>
-                      <th className="py-2.5 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filtered.map((f) => (
-                      <tr key={f.key} className="border-b border-[#1E1E24] hover:bg-[#1E1E24] transition-colors">
-                        <td className="py-3 pr-3">
-                          <button
-                            type="button"
-                            onClick={() => setDetailFeature(f)}
-                            className="text-left font-bold text-white hover:text-[#F24B3D] cursor-pointer"
-                          >
-                            {f.displayName}
-                          </button>
-                          <div className="text-[11px] text-[#9CA0A8] max-w-md truncate">{f.description}</div>
-                        </td>
-                        <td className="py-3 pr-3 font-mono text-[11px] text-[#9CA0A8]">{f.key}</td>
-                        <td className="py-3 pr-3">
-                          <span className="rounded-lg border border-[#2A2A32] bg-[#16161A] px-2 py-0.5 text-[11px] font-mono text-[#F24B3D]">
-                            {f.category}
-                          </span>
-                        </td>
-                        <td className="py-3 pr-3 text-right font-mono">{f.plansCount ?? 0}</td>
-                        <td className="py-3 pr-3 text-right font-mono">{f.tenantsCount ?? 0}</td>
-                        <td className="py-3 pr-3">
-                          <FeatureStatusBadge isActive={f.isActive} />
-                        </td>
-                        <td className="py-3 text-right whitespace-nowrap space-x-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setDetailFeature(f)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#343434] px-2.5 py-1 text-[11px] text-white hover:border-[#F24B3D] cursor-pointer"
-                          >
-                            <Eye className="h-3 w-3" /> View
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openEdit(f)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#343434] px-2.5 py-1 text-[11px] text-[#D0D0D0] hover:border-[#F24B3D] cursor-pointer"
-                          >
-                            <Edit3 className="h-3 w-3" /> Edit
-                          </button>
-                          {f.isActive ? (
-                            <button
-                              type="button"
-                              onClick={() => setStatusConfirm({ feature: f, nextActive: false })}
-                              className="rounded-lg border border-rose-500/30 px-2.5 py-1 text-[11px] text-rose-400 cursor-pointer"
-                            >
-                              Deactivate
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setStatusConfirm({ feature: f, nextActive: true })}
-                              className="rounded-lg border border-emerald-500/30 px-2.5 py-1 text-[11px] text-emerald-400 cursor-pointer"
-                            >
-                              Activate
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Mobile / Tablet Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 lg:hidden">
-                {filtered.map((f) => (
-                  <div key={f.key} className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-2.5 text-xs">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="font-bold text-white">{f.displayName}</div>
-                        <div className="font-mono text-[11px] text-[#9CA0A8]">{f.key} • {f.category}</div>
-                      </div>
-                      <FeatureStatusBadge isActive={f.isActive} />
-                    </div>
-                    <p className="text-[11px] text-[#9CA0A8]">{f.description}</p>
-                    <div className="text-[11px] text-[#9CA0A8]">
-                      {f.plansCount ?? 0} Plans • {f.tenantsCount ?? 0} Active Tenants
-                    </div>
-                    <div className="flex gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => setDetailFeature(f)}
-                        className="flex-1 rounded-lg border border-[#343434] py-1.5 text-[11px] text-white cursor-pointer"
-                      >
-                        View
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openEdit(f)}
-                        className="flex-1 rounded-lg border border-[#343434] py-1.5 text-[11px] text-[#D0D0D0] cursor-pointer"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setStatusConfirm({ feature: f, nextActive: !f.isActive })}
-                        className="flex-1 rounded-lg border border-[#343434] py-1.5 text-[11px] text-[#F24B3D] cursor-pointer"
-                      >
-                        {f.isActive ? 'Deactivate' : 'Activate'}
-                      </button>
-                    </div>
+                {/* Override Audit History */}
+                <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] overflow-hidden">
+                  <div className="px-4 py-3 border-b border-[#202027] flex items-center gap-2">
+                    <History className="h-3.5 w-3.5 text-[#9CA0A8]" />
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-[#C2C5CC]">
+                      Override Audit History
+                    </h3>
                   </div>
-                ))}
-              </div>
-            </>
-          ))}
-        </>
+                  {(gymDetail.history || []).length === 0 ? (
+                    <div className="p-4 text-xs text-[#9CA0A8]">No override history recorded for this gym yet.</div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-[#111114] border-b border-[#2A2A32] text-[#9CA0A8]">
+                          <tr>
+                            <th className="px-4 py-2.5 font-semibold">Feature</th>
+                            <th className="px-4 py-2.5 font-semibold">Previous</th>
+                            <th className="px-4 py-2.5 font-semibold">New</th>
+                            <th className="px-4 py-2.5 font-semibold">Reason</th>
+                            <th className="px-4 py-2.5 font-semibold">Changed By</th>
+                            <th className="px-4 py-2.5 font-semibold">Date</th>
+                            <th className="px-4 py-2.5 font-semibold">Expiry</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#202027]">
+                          {gymDetail.history.map((h, idx) => (
+                            <tr key={`${h.featureKey}-${idx}`}>
+                              <td className="px-4 py-2.5 font-medium text-white">{h.featureName}</td>
+                              <td className="px-4 py-2.5 text-[#9CA0A8]">{h.previousAccess || '—'}</td>
+                              <td className="px-4 py-2.5 font-medium text-[#C2C5CC]">{h.newAccess || '—'}</td>
+                              <td className="px-4 py-2.5 text-[#C2C5CC]">{h.reason || '—'}</td>
+                              <td className="px-4 py-2.5 text-[#9CA0A8]">{h.actorName || 'Platform Admin'}</td>
+                              <td className="px-4 py-2.5 text-[#9CA0A8] whitespace-nowrap">{formatDateTime(h.timestamp)}</td>
+                              <td className="px-4 py-2.5 text-[#9CA0A8] whitespace-nowrap">{formatDate(h.expiresAt)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : null}
+          </div>
+        </div>
       )}
 
-      {/* Feature Detail Modal */}
+      {/* =================================================================== */}
+      {/* FEATURE DETAILS SLIDE-OVER PANEL                                    */}
+      {/* =================================================================== */}
       {detailFeature && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 overflow-y-auto">
-          <div className="w-full max-w-2xl rounded-2xl border border-[#2B2B2B] bg-[#16161A] p-6 space-y-5 text-xs my-8">
-            <div className="flex items-center justify-between gap-3">
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${detailFeature.displayName} details`}
+        >
+          <div className="w-full max-w-lg bg-[#16161A] border-l border-[#2A2A32] h-full overflow-y-auto p-6 space-y-5">
+            <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-base font-bold uppercase text-white">{detailFeature.displayName}</h3>
-                <div className="font-mono text-[11px] text-[#9CA0A8]">{detailFeature.key}</div>
+                <div className="text-[11px] font-medium text-[#9CA0A8]">{detailFeature.category}</div>
+                <h2 className="text-lg font-bold text-white mt-0.5">{detailFeature.displayName}</h2>
               </div>
               <button
                 type="button"
                 onClick={() => setDetailFeature(null)}
-                className="text-[#9CA0A8] hover:text-white cursor-pointer"
+                aria-label="Close feature details"
+                className="p-1.5 rounded-lg border border-[#2A2A32] text-[#9CA0A8] hover:text-white cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-3">
-                <div className="text-[11px] uppercase text-[#9CA0A8]">Category</div>
-                <div className="mt-1 font-semibold text-white">{detailFeature.category}</div>
-              </div>
-              <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-3">
-                <div className="text-[11px] uppercase text-[#9CA0A8]">Status</div>
-                <div className="mt-1">
-                  <FeatureStatusBadge isActive={detailFeature.isActive} />
+            <p className="text-xs text-[#C2C5CC] leading-relaxed">{detailFeature.description}</p>
+
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="rounded-lg border border-[#2A2A32] bg-[#111114] p-3">
+                <div className="text-[11px] text-[#9CA0A8]">Global Availability</div>
+                <div className={`font-semibold mt-0.5 ${detailFeature.isActive ? 'text-emerald-400' : 'text-[#9CA0A8]'}`}>
+                  {detailFeature.isActive ? 'Active' : detailFeature.supportedByCode === false ? 'Not Implemented' : 'Disabled'}
                 </div>
               </div>
-              <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-3 col-span-2 sm:col-span-1">
-                <div className="text-[11px] uppercase text-[#9CA0A8]">Updated</div>
-                <div className="mt-1 text-white">{formatDate(detailFeature.updatedAt)}</div>
+              <div className="rounded-lg border border-[#2A2A32] bg-[#111114] p-3">
+                <div className="text-[11px] text-[#9CA0A8]">Gyms with Effective Access</div>
+                <div className="font-semibold text-white mt-0.5 tabular-nums">{detailFeature.tenantsCount ?? 0}</div>
               </div>
             </div>
 
-            <p className="text-[#C2C5CC]">{detailFeature.description}</p>
-
-            {/* Plans Using Feature */}
-            <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="font-bold uppercase text-white text-[11px]">
-                  Plans Using This Feature ({detailFeature.plans?.length || 0})
+            {detailFeature.isSystemCore ? (
+              <div className="rounded-lg border border-[#2A2A32] bg-[#111114] p-3 text-xs text-[#C2C5CC] flex items-start gap-2">
+                <Lock className="h-4 w-4 text-[#9CA0A8] shrink-0 mt-0.5" />
+                <span>
+                  This is a protected core platform capability required for authentication, tenant isolation, or financial record integrity. It cannot be disabled globally.
                 </span>
+              </div>
+            ) : detailFeature.supportedByCode !== false ? (
+              <div className="flex items-center justify-between rounded-lg border border-[#2A2A32] bg-[#111114] p-3 text-xs">
+                <span className="text-[#C2C5CC]">Global platform switch</span>
                 <button
                   type="button"
-                  onClick={() => {
-                    setDetailFeature(null);
-                    onNavigateSection('plans');
-                  }}
-                  className="text-[#F24B3D] font-semibold hover:underline cursor-pointer"
+                  onClick={() => setStatusConfirm({ feature: detailFeature, nextActive: !detailFeature.isActive })}
+                  className="rounded-lg border border-[#2A2A32] bg-[#16161A] px-3 py-1.5 font-medium text-white hover:bg-[#1E1E24] cursor-pointer"
                 >
-                  Manage Plans →
+                  {detailFeature.isActive ? 'Disable Globally' : 'Enable Globally'}
                 </button>
               </div>
+            ) : null}
+
+            <div className="space-y-1.5">
+              <div className="text-xs font-semibold text-white">Included Subscription Plans</div>
               {(detailFeature.plans || []).length === 0 ? (
-                <p className="text-[#9CA0A8]">Not currently assigned to any SaaS plan.</p>
+                <div className="text-xs text-[#9CA0A8]">Not assigned to any subscription plan.</div>
               ) : (
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-1.5">
                   {detailFeature.plans.map((p) => (
                     <span
                       key={p._id}
-                      className="rounded-lg border border-[#2A2A32] bg-[#16161A] px-2.5 py-1 font-semibold text-white"
+                      className="rounded-md border border-[#2A2A32] bg-[#111114] px-2.5 py-1 text-xs text-white"
                     >
-                      {p.name} <span className="text-[11px] text-[#9CA0A8]">({p.status})</span>
+                      {p.name}
                     </span>
                   ))}
                 </div>
               )}
             </div>
 
-            {/* Tenant Availability */}
-            <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-bold uppercase text-white text-[11px]">
-                  Tenant Availability ({detailFeature.tenants?.length || 0})
-                </span>
-                <span className="text-[11px] text-[#9CA0A8] inline-flex items-center gap-1">
-                  <ShieldCheck className="h-3 w-3 text-[#F24B3D]" /> Controlled by SaaS subscription plans
-                </span>
-              </div>
-              {(detailFeature.tenants || []).length === 0 ? (
-                <p className="text-[#9CA0A8]">No active subscribed tenants currently have this feature enabled.</p>
+            <div className="space-y-1.5">
+              <div className="text-xs font-semibold text-white">Dependencies</div>
+              {(detailFeature.dependsOn || []).length === 0 ? (
+                <div className="text-xs text-[#9CA0A8]">No prerequisite features required.</div>
               ) : (
-                <div className="space-y-1.5 max-h-40 overflow-y-auto">
-                  {detailFeature.tenants.map((t) => (
-                    <button
-                      key={t.tenantId}
-                      type="button"
-                      onClick={() => {
-                        setDetailFeature(null);
-                        onOpenTenant(t.tenantId);
-                      }}
-                      className="w-full text-left flex items-center justify-between border-b border-[#202027] py-1.5 hover:text-[#F24B3D] cursor-pointer"
-                    >
-                      <span className="font-semibold text-white">
-                        {t.name} {t.city ? `• ${t.city}` : ''}
-                      </span>
-                      <span className="font-mono text-[11px] text-emerald-400">
-                        {t.planName} • Enabled
-                      </span>
-                    </button>
+                <div className="text-xs text-[#C2C5CC]">
+                  Requires:{' '}
+                  {detailFeature.dependsOn
+                    .map((k) => featureByKey.get(k)?.displayName || k)
+                    .join(', ')}
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <div className="text-xs font-semibold text-white">Recent Changes</div>
+              {(detailFeature.recentChanges || []).length === 0 ? (
+                <div className="text-xs text-[#9CA0A8]">No recent changes recorded.</div>
+              ) : (
+                <div className="space-y-1.5">
+                  {detailFeature.recentChanges.map((rc, i) => (
+                    <div key={i} className="rounded-lg border border-[#202027] bg-[#111114] px-3 py-2 text-[11px]">
+                      <div className="flex items-center justify-between text-white font-medium">
+                        <span>{rc.action}</span>
+                        <span className="text-[#9CA0A8]">{formatDateTime(rc.createdAt)}</span>
+                      </div>
+                      {rc.reason && <div className="text-[#9CA0A8] mt-0.5">{rc.reason}</div>}
+                    </div>
                   ))}
+                </div>
+              )}
+            </div>
+
+            {/* Collapsed Advanced Technical Details */}
+            <div className="border-t border-[#202027] pt-3">
+              <button
+                type="button"
+                onClick={() => setShowTechDetails((v) => !v)}
+                className="flex items-center justify-between w-full text-xs font-medium text-[#9CA0A8] hover:text-white cursor-pointer"
+              >
+                <span>Advanced technical details</span>
+                <ChevronDown className={`h-4 w-4 transition-transform ${showTechDetails ? 'rotate-180' : ''}`} />
+              </button>
+              {showTechDetails && (
+                <div className="mt-2.5 rounded-lg border border-[#202027] bg-[#111114] p-3 space-y-1.5 text-[11px] font-mono text-[#9CA0A8]">
+                  <div>Feature Key: {detailFeature.key}</div>
+                  <div>Config Type: {detailFeature.configType || 'BOOLEAN'}</div>
+                  <div>Supported By Code: {detailFeature.supportedByCode !== false ? 'true' : 'false'}</div>
+                  <div>Last Updated: {formatDateTime(detailFeature.updatedAt)}</div>
                 </div>
               )}
             </div>
@@ -908,120 +1532,324 @@ export default function PlatformFeaturesView({
         </div>
       )}
 
-      {/* Edit Feature Modal */}
-      {editingFeature && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-          <form
-            onSubmit={handleEditSubmit}
-            className="w-full max-w-lg rounded-2xl border border-[#2A2A32] bg-[#16161A] p-6 space-y-4 text-xs"
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold uppercase text-white">Edit Platform Feature</h3>
+      {/* =================================================================== */}
+      {/* CHANGE IMPACT PREVIEW MODAL (TAB 2)                                 */}
+      {/* =================================================================== */}
+      {matrixPreview && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Review plan feature changes"
+        >
+          <div className="w-full max-w-2xl rounded-xl border border-[#2A2A32] bg-[#16161A] p-6 space-y-4 max-h-[88vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold text-white">Review Plan Access Changes</h3>
+                <p className="text-xs text-[#9CA0A8] mt-0.5">
+                  Verify the impact on existing and future gym subscriptions before saving.
+                </p>
+              </div>
               <button
                 type="button"
-                onClick={() => setEditingFeature(null)}
-                className="text-[#9CA0A8] hover:text-white cursor-pointer"
+                onClick={() => setMatrixPreview(null)}
+                aria-label="Close impact preview"
+                className="p-1.5 rounded-lg border border-[#2A2A32] text-[#9CA0A8] hover:text-white cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            {formError && (
-              <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-2.5 text-rose-300">
-                {formError}
-              </div>
-            )}
+
+            <div className="space-y-3">
+              {matrixPreview.map((pv) => {
+                const addedNames = (pv.addedFeatures || []).map((k) => featureByKey.get(k)?.displayName || k);
+                const removedNames = (pv.removedFeatures || []).map((k) => featureByKey.get(k)?.displayName || k);
+                return (
+                  <div key={pv.planId} className="rounded-lg border border-[#2A2A32] bg-[#111114] p-4 space-y-2.5 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="font-semibold text-white">
+                        {pv.planName} (v{pv.currentVersion} → v{pv.nextVersion})
+                      </div>
+                      <span className="text-[11px] text-[#9CA0A8]">
+                        {pv.affectedSubscribersCount} active{' '}
+                        {pv.affectedSubscribersCount === 1 ? 'gym' : 'gyms'} on this plan
+                      </span>
+                    </div>
+
+                    {addedNames.length > 0 && (
+                      <div className="text-emerald-400">
+                        <strong>Enabling:</strong> {addedNames.join(', ')}
+                      </div>
+                    )}
+                    {removedNames.length > 0 && (
+                      <div className="text-amber-400">
+                        <strong>Disabling:</strong> {removedNames.join(', ')}
+                      </div>
+                    )}
+
+                    <div className="rounded-md border border-[#202027] bg-[#16161A] p-2.5 text-[11px] text-[#C2C5CC] space-y-1">
+                      <div>
+                        • <strong>Future subscriptions:</strong> Will receive the updated feature set immediately upon signup or renewal.
+                      </div>
+                      <div>
+                        • <strong>Existing subscriptions:</strong>{' '}
+                        {pv.subscriberPolicy === 'APPLY_IMMEDIATELY'
+                          ? `${pv.immediatelyAffectedCount} existing gym(s) will be updated immediately under this plan's Immediate policy.`
+                          : `${pv.grandfatheredCount} existing gym(s) retain their grandfathered plan snapshot until renewal (${pv.subscriberPolicy}).`}
+                      </div>
+                      {pv.overriddenGymsCount > 0 && (
+                        <div>
+                          • <strong>Gym overrides:</strong> {pv.overriddenGymsCount} gym(s) on this plan have individual feature overrides that remain applicable.
+                        </div>
+                      )}
+                    </div>
+
+                    {pv.validation && !pv.validation.valid && (
+                      <div className="rounded-md border border-red-500/40 bg-red-500/10 p-2.5 text-xs text-red-400">
+                        {(pv.validation.errors || []).join(' ')}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
 
             <div>
-              <label className="block text-[11px] uppercase text-[#9CA0A8] mb-1">
-                Feature Key (Read-only)
+              <label className="block text-xs font-medium text-[#C2C5CC] mb-1">
+                Change summary (optional, recorded in audit log)
               </label>
               <input
-                disabled
-                value={editingFeature.key}
-                className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 font-mono text-[#9CA0A8] opacity-70"
+                value={changeNote}
+                onChange={(e) => setChangeNote(e.target.value)}
+                placeholder="e.g., Added Biometric Integration to Pro plan"
+                className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs text-white placeholder-[#9CA0A8]"
               />
             </div>
 
-            <div>
-              <label className="block text-[11px] uppercase text-[#9CA0A8] mb-1">Display Name *</label>
-              <input
-                required
-                value={editForm.displayName}
-                onChange={(e) => setEditForm((f) => ({ ...f, displayName: e.target.value }))}
-                className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] uppercase text-[#9CA0A8] mb-1">Category</label>
-              <input
-                required
-                value={editForm.category}
-                onChange={(e) => setEditForm((f) => ({ ...f, category: e.target.value }))}
-                className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] uppercase text-[#9CA0A8] mb-1">Description</label>
-              <textarea
-                rows={3}
-                value={editForm.description}
-                onChange={(e) => setEditForm((f) => ({ ...f, description: e.target.value }))}
-                className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
-              />
-            </div>
-
-            <div className="flex justify-end gap-2 pt-1">
+            <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setEditingFeature(null)}
-                className="rounded-xl border border-[#2A2A32] px-4 py-2 text-white cursor-pointer"
+                onClick={() => setMatrixPreview(null)}
+                className="rounded-lg border border-[#2A2A32] bg-[#111114] px-4 py-2 text-xs font-medium text-[#C2C5CC] hover:text-white cursor-pointer"
               >
                 Cancel
               </button>
               <button
-                type="submit"
-                disabled={submitting}
-                className="rounded-xl bg-[#D62E1F] px-4 py-2 font-bold uppercase text-white cursor-pointer disabled:opacity-50"
+                type="button"
+                disabled={matrixSaving || matrixPreview.some((p) => p.validation && !p.validation.valid)}
+                onClick={handleConfirmMatrixSave}
+                className="rounded-lg bg-[#D62E1F] px-4 py-2 text-xs font-semibold text-white hover:bg-[#B82417] disabled:opacity-50 cursor-pointer"
               >
-                {submitting ? 'Saving...' : 'Save Changes'}
+                {matrixSaving ? 'Saving Changes...' : 'Confirm & Save Changes'}
               </button>
             </div>
-          </form>
+          </div>
         </div>
       )}
 
-      {/* Activate / Deactivate Confirmation */}
+      {/* =================================================================== */}
+      {/* GLOBAL FEATURE STATUS CONFIRMATION MODAL (TAB 1)                    */}
+      {/* =================================================================== */}
       {statusConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-[#2A2A32] bg-[#16161A] p-6 space-y-4 text-xs">
-            <h3 className="text-base font-bold uppercase text-white">
-              {statusConfirm.nextActive ? 'Activate' : 'Deactivate'} {statusConfirm.feature.displayName}?
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm global feature status change"
+        >
+          <div className="w-full max-w-md rounded-xl border border-[#2A2A32] bg-[#16161A] p-6 space-y-4">
+            <h3 className="text-base font-bold text-white">
+              {statusConfirm.nextActive ? 'Enable Feature Globally' : 'Disable Feature Globally'}
             </h3>
-            <p className="text-[#9CA0A8]">
+            <p className="text-xs text-[#C2C5CC] leading-relaxed">
               {statusConfirm.nextActive
-                ? 'Reactivating this feature restores runtime access for all tenants whose SaaS plan includes it.'
-                : 'Deactivating this feature disables runtime access globally across the platform while preserving all historical data, biometric mappings, and plan configurations.'}
+                ? `Enable "${statusConfirm.feature.displayName}" across GymOS so plans and gym overrides can grant access.`
+                : `Disable "${statusConfirm.feature.displayName}" globally? All ${statusConfirm.feature.tenantsCount || 0} gym(s) currently using this feature will lose access immediately. Existing member, payment, invoice, and attendance records will be preserved.`}
             </p>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setStatusConfirm(null)}
-                className="rounded-xl border border-[#2A2A32] px-4 py-2 text-white cursor-pointer"
+                className="rounded-lg border border-[#2A2A32] bg-[#111114] px-4 py-2 text-xs font-medium text-[#C2C5CC] hover:text-white cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
-                disabled={submitting}
-                onClick={handleStatusConfirm}
-                className="rounded-xl bg-[#D62E1F] px-4 py-2 font-bold uppercase text-white cursor-pointer disabled:opacity-50"
+                disabled={statusSubmitting}
+                onClick={handleConfirmStatusToggle}
+                className="rounded-lg bg-[#D62E1F] px-4 py-2 text-xs font-semibold text-white hover:bg-[#B82417] disabled:opacity-50 cursor-pointer"
               >
-                {submitting ? 'Updating...' : 'Confirm'}
+                {statusSubmitting ? 'Updating...' : 'Confirm'}
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* =================================================================== */}
+      {/* GYM OVERRIDE MODAL (TAB 3)                                          */}
+      {/* =================================================================== */}
+      {overrideModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Manage override for ${overrideModal.displayName}`}
+        >
+          <form
+            onSubmit={handleSaveOverride}
+            className="w-full max-w-lg rounded-xl border border-[#2A2A32] bg-[#16161A] p-6 space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold text-white">Manage Feature Override</h3>
+                <p className="text-xs text-[#9CA0A8] mt-0.5">
+                  {overrideModal.displayName} · {gymDetail?.gym?.name}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOverrideModal(null)}
+                aria-label="Close override modal"
+                className="p-1.5 rounded-lg border border-[#2A2A32] text-[#9CA0A8] hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {overrideError && (
+              <div role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-400">
+                {overrideError}
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <div className="text-xs font-medium text-[#C2C5CC]">Access Rule</div>
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { id: 'PLAN_DEFAULT', label: 'Use Plan Default', disabled: false },
+                  { id: 'GRANT', label: 'Grant Access', disabled: !overrideModal.globallyActive },
+                  { id: 'RESTRICT', label: 'Restrict Access', disabled: overrideModal.isSystemCore },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    disabled={opt.disabled}
+                    onClick={() => setOverrideForm((f) => ({ ...f, mode: opt.id }))}
+                    className={`rounded-lg border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                      overrideForm.mode === opt.id
+                        ? 'border-[#D62E1F] bg-[#D62E1F]/15 text-white'
+                        : 'border-[#2A2A32] bg-[#111114] text-[#C2C5CC] hover:text-white'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              {overrideModal.isSystemCore && (
+                <div className="text-[11px] text-[#9CA0A8]">
+                  Protected core capabilities cannot be restricted.
+                </div>
+              )}
+            </div>
+
+            {overrideForm.mode !== 'PLAN_DEFAULT' && (
+              <>
+                <div className="space-y-1.5">
+                  <div className="text-xs font-medium text-[#C2C5CC]">Duration</div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setOverrideForm((f) => ({ ...f, durationType: 'PERMANENT', startsAt: '', expiresAt: '' }))}
+                      className={`rounded-lg border px-3 py-2 text-xs font-semibold cursor-pointer ${
+                        overrideForm.durationType === 'PERMANENT'
+                          ? 'border-[#D62E1F] bg-[#D62E1F]/15 text-white'
+                          : 'border-[#2A2A32] bg-[#111114] text-[#C2C5CC]'
+                      }`}
+                    >
+                      Permanent
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setOverrideForm((f) => ({ ...f, durationType: 'TEMPORARY' }))}
+                      className={`rounded-lg border px-3 py-2 text-xs font-semibold cursor-pointer ${
+                        overrideForm.durationType === 'TEMPORARY'
+                          ? 'border-[#D62E1F] bg-[#D62E1F]/15 text-white'
+                          : 'border-[#2A2A32] bg-[#111114] text-[#C2C5CC]'
+                      }`}
+                    >
+                      Temporary (with Expiry)
+                    </button>
+                  </div>
+                </div>
+
+                {overrideForm.durationType === 'TEMPORARY' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] text-[#9CA0A8] mb-1">Start Date (Optional)</label>
+                      <input
+                        type="datetime-local"
+                        value={overrideForm.startsAt}
+                        onChange={(e) => setOverrideForm((f) => ({ ...f, startsAt: e.target.value }))}
+                        className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-[#9CA0A8] mb-1">Expiration Date *</label>
+                      <input
+                        type="datetime-local"
+                        required
+                        value={overrideForm.expiresAt}
+                        onChange={(e) => setOverrideForm((f) => ({ ...f, expiresAt: e.target.value }))}
+                        className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs font-medium text-[#C2C5CC] mb-1">Reason for Override *</label>
+                  <input
+                    required
+                    value={overrideForm.reason}
+                    onChange={(e) => setOverrideForm((f) => ({ ...f, reason: e.target.value }))}
+                    placeholder="Enter business reason..."
+                    className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs text-white placeholder-[#9CA0A8]"
+                  />
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {OVERRIDE_REASON_PRESETS.map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setOverrideForm((f) => ({ ...f, reason: preset }))}
+                        className="rounded border border-[#2A2A32] bg-[#111114] px-2 py-0.5 text-[11px] text-[#9CA0A8] hover:text-white cursor-pointer"
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setOverrideModal(null)}
+                className="rounded-lg border border-[#2A2A32] bg-[#111114] px-4 py-2 text-xs font-medium text-[#C2C5CC] hover:text-white cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={overrideSaving}
+                className="rounded-lg bg-[#D62E1F] px-4 py-2 text-xs font-semibold text-white hover:bg-[#B82417] disabled:opacity-50 cursor-pointer"
+              >
+                {overrideSaving ? 'Saving...' : 'Save Override'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>
