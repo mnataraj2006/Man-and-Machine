@@ -212,11 +212,15 @@ const generateTransactionRef = (tag = 'FIN') => {
 
 const roundMoney = (val) => Math.max(0, Math.round((Number(val) || 0) * 100) / 100);
 
-const recalculateInvoiceFromPayments = async (invoiceId, actorId = null, reason = '') => {
-  const invoice = await Invoice.findById(invoiceId);
+const recalculateInvoiceFromPayments = async (invoiceId, actorId = null, reason = '', { session = null } = {}) => {
+  const qInv = Invoice.findById(invoiceId);
+  if (session) qInv.session(session);
+  const invoice = await qInv;
   if (!invoice) return null;
 
-  const linkedPayments = await Payment.find({ invoiceId: invoice._id }).sort({ date: 1, createdAt: 1 });
+  const qPay = Payment.find({ invoiceId: invoice._id }).sort({ date: 1, createdAt: 1 });
+  if (session) qPay.session(session);
+  const linkedPayments = await qPay;
 
   const paidAmount = roundMoney(
     linkedPayments
@@ -268,11 +272,13 @@ const recalculateInvoiceFromPayments = async (invoiceId, actorId = null, reason 
     });
   }
 
-  await invoice.save();
+  await invoice.save(session ? { session } : {});
 
   // Sync linked Membership if invoice settles it
   if (invoice.membershipId && invoice.status === 'PAID') {
-    const mem = await Membership.findById(invoice.membershipId);
+    const qMem = Membership.findById(invoice.membershipId);
+    if (session) qMem.session(session);
+    const mem = await qMem;
     if (mem && (mem.status === 'PENDING' || mem.status === 'PENDING_PAYMENT')) {
       mem.status = 'ACTIVE';
       await mem.save();
@@ -592,26 +598,24 @@ const createInvoiceAndOptionalPayment = async ({
   return { invoice, payment: linkedPayment };
 };
 
+const MAX_TX_RETRIES = 3;
+
+const isRetryableTransactionError = (err) => {
+  if (!err) return false;
+  if (typeof err.hasErrorLabel === 'function' && err.hasErrorLabel('TransientTransactionError')) return true;
+  if (err.code === 112 || err.codeName === 'WriteConflict') return true;
+  return false;
+};
+
 /**
  * Records a partial or full payment against an existing Invoice and generates a Receipt.
+ * Uses a MongoDB transaction with bounded transient-conflict retries to prevent overpayments
+ * and lost updates under concurrent payment submissions.
  */
 const recordPaymentOnInvoice = async (
   invoiceId,
   { amount, paymentMethod = 'UPI', paymentDate = new Date(), referenceNumber = '', notes = '', createdBy }
 ) => {
-  const invoice = await Invoice.findById(invoiceId);
-  if (!invoice) {
-    const err = new Error('Invoice not found.');
-    err.statusCode = 404;
-    throw err;
-  }
-
-  if (invoice.status === 'CANCELLED' || invoice.status === 'REFUNDED') {
-    const err = new Error(`Cannot record payment on a ${invoice.status.toLowerCase()} invoice.`);
-    err.statusCode = 400;
-    throw err;
-  }
-
   const payAmount = roundMoney(amount);
   if (payAmount <= 0) {
     const err = new Error('Payment amount must be greater than zero.');
@@ -619,72 +623,112 @@ const recordPaymentOnInvoice = async (
     throw err;
   }
 
-  if (payAmount > roundMoney(invoice.balanceAmount)) {
-    const err = new Error(
-      `Payment amount (₹${payAmount}) cannot exceed outstanding balance (₹${invoice.balanceAmount}).`
-    );
-    err.statusCode = 400;
-    throw err;
+  let lastError;
+  for (let attempt = 1; attempt <= MAX_TX_RETRIES; attempt++) {
+    const session = await mongoose.startSession();
+    try {
+      let txResult;
+      await session.withTransaction(async () => {
+        const invoice = await Invoice.findById(invoiceId).session(session);
+        if (!invoice) {
+          const err = new Error('Invoice not found.');
+          err.statusCode = 404;
+          throw err;
+        }
+
+        if (invoice.status === 'CANCELLED' || invoice.status === 'REFUNDED') {
+          const err = new Error(`Cannot record payment on a ${invoice.status.toLowerCase()} invoice.`);
+          err.statusCode = 400;
+          throw err;
+        }
+
+        if (payAmount > roundMoney(invoice.balanceAmount)) {
+          const err = new Error(
+            `Payment amount (₹${payAmount}) cannot exceed outstanding balance (₹${invoice.balanceAmount}).`
+          );
+          err.statusCode = 409;
+          err.code = 'PAYMENT_EXCEEDS_BALANCE';
+          throw err;
+        }
+
+        const safeDate = paymentDate ? new Date(paymentDate) : new Date();
+        const normalizedMethod = (paymentMethod || 'UPI').toUpperCase().trim();
+        const receiptNumber = await generateSequentialNumber({
+          kind: 'RECEIPT',
+          branchId: invoice.branchId,
+          date: safeDate,
+          session,
+        });
+
+        const [payment] = await Payment.create(
+          [
+            {
+              tenantId: invoice.tenantId,
+              userId: invoice.clientId,
+              clientProfileId: invoice.clientProfileId || null,
+              branchId: invoice.branchId,
+              invoiceId: invoice._id,
+              membershipId: invoice.membershipId,
+              transactionId: generateTransactionRef('RCP'),
+              receiptNumber,
+              referenceNumber: (referenceNumber || '').trim(),
+              description: `Payment for ${invoice.invoiceNumber}: ${invoice.description}`,
+              amount: payAmount,
+              paymentMethod: normalizedMethod,
+              status: 'PAID',
+              date: safeDate,
+              notes: (notes || '').trim(),
+              createdBy,
+              auditLogs: [
+                {
+                  action: 'PAYMENT_RECORDED',
+                  oldAmount: 0,
+                  newAmount: payAmount,
+                  oldStatus: null,
+                  newStatus: 'PAID',
+                  reason: notes || `Settlement against ${invoice.invoiceNumber}`,
+                  userId: createdBy,
+                  timestamp: new Date(),
+                },
+              ],
+            },
+          ],
+          { session }
+        );
+
+        if (payAmount >= invoice.balanceAmount) {
+          await Payment.deleteMany(
+            {
+              invoiceId: invoice._id,
+              status: 'PENDING',
+              receiptNumber: { $in: [null, '', undefined] },
+            },
+            { session }
+          );
+        }
+
+        const updatedInvoice = await recalculateInvoiceFromPayments(
+          invoice._id,
+          createdBy,
+          `Recorded payment ₹${payAmount} via ${normalizedMethod} (${receiptNumber})`,
+          { session }
+        );
+
+        txResult = { invoice: updatedInvoice, payment };
+      });
+      return txResult;
+    } catch (err) {
+      lastError = err;
+      if (attempt < MAX_TX_RETRIES && isRetryableTransactionError(err)) {
+        await new Promise((r) => setTimeout(r, 25 * attempt));
+        continue;
+      }
+      throw err;
+    } finally {
+      await session.endSession().catch(() => {});
+    }
   }
-
-  const safeDate = paymentDate ? new Date(paymentDate) : new Date();
-  const normalizedMethod = (paymentMethod || 'UPI').toUpperCase().trim();
-  const receiptNumber = await generateSequentialNumber({
-    kind: 'RECEIPT',
-    branchId: invoice.branchId,
-    date: safeDate,
-  });
-
-  // Check if there is an unsettled PENDING payment record representing the original due;
-  // for clean partial payment audit trail, if it's a partial settlement on an existing single PENDING payment, keep full history as new PAID payment or convert only when full match if no partials exist.
-  // Creating an explicit PAID Payment record for each settlement guarantees exact date-wise cash/UPI reporting!
-  const payment = await Payment.create({
-    tenantId: invoice.tenantId,
-    userId: invoice.clientId,
-    clientProfileId: invoice.clientProfileId || null,
-    branchId: invoice.branchId,
-    invoiceId: invoice._id,
-    membershipId: invoice.membershipId,
-    transactionId: generateTransactionRef('RCP'),
-    receiptNumber,
-    referenceNumber: (referenceNumber || '').trim(),
-    description: `Payment for ${invoice.invoiceNumber}: ${invoice.description}`,
-    amount: payAmount,
-    paymentMethod: normalizedMethod,
-    status: 'PAID',
-    date: safeDate,
-    notes: (notes || '').trim(),
-    createdBy,
-    auditLogs: [
-      {
-        action: 'PAYMENT_RECORDED',
-        oldAmount: 0,
-        newAmount: payAmount,
-        oldStatus: null,
-        newStatus: 'PAID',
-        reason: notes || `Settlement against ${invoice.invoiceNumber}`,
-        userId: createdBy,
-        timestamp: new Date(),
-      },
-    ],
-  });
-
-  // Remove/mark stale zero-collected placeholder PENDING payment only if full invoice is now settled and a matching PENDING placeholder existed without partial receipt
-  if (payAmount >= invoice.balanceAmount) {
-    await Payment.deleteMany({
-      invoiceId: invoice._id,
-      status: 'PENDING',
-      receiptNumber: { $in: [null, '', undefined] },
-    });
-  }
-
-  const updatedInvoice = await recalculateInvoiceFromPayments(
-    invoice._id,
-    createdBy,
-    `Recorded payment ₹${payAmount} via ${normalizedMethod} (${receiptNumber})`
-  );
-
-  return { invoice: updatedInvoice, payment };
+  throw lastError;
 };
 
 /**
