@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const bridgeService = require('../services/bridgeService');
 const biometricDeviceService = require('../services/biometricDeviceService');
+const biometricSetupService = require('../services/biometricSetupService');
 const BiometricDevice = require('../models/BiometricDevice');
 const Branch = require('../models/Branch');
 const Tenant = require('../models/Tenant');
@@ -150,19 +151,39 @@ router.get('/diagnostics', async (req, res, next) => {
 
 router.get('/devices', async (req, res, next) => {
   try {
-    const devices = await BiometricDevice.find({
-      tenantId: req.bridgeTenantId,
-      branchId: req.bridgeBranchId,
-    })
-      .select('_id deviceName serialNumber manufacturer model devicePurpose localIp status isActive lastHeartbeatAt lastAttlogAt')
-      .sort({ createdAt: -1 })
-      .lean();
+    const [devices, pendingDevices] = await Promise.all([
+      BiometricDevice.find({
+        tenantId: req.bridgeTenantId,
+        branchId: req.bridgeBranchId,
+      })
+        .select('_id deviceName serialNumber manufacturer model devicePurpose localIp status isActive isVerified bridgeId lastHeartbeatAt lastAttlogAt')
+        .sort({ createdAt: -1 })
+        .lean(),
+      biometricSetupService.listPendingDevices({
+        tenantId: req.bridgeTenantId,
+        branchId: req.bridgeBranchId,
+        bridgeId: req.bridge._id,
+      }),
+    ]);
 
     res.status(200).json({
       success: true,
       devices,
+      pendingDevices,
       supportedModels: SUPPORTED_DEVICE_MODELS,
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/pending-devices', async (req, res, next) => {
+  try {
+    const result = await biometricSetupService.recordPendingDeviceObservation({
+      bridge: req.bridge,
+      payload: req.body || {},
+    });
+    res.status(200).json({ success: true, ...result });
   } catch (err) {
     next(err);
   }
@@ -196,23 +217,32 @@ router.post('/devices', async (req, res, next) => {
       ? String(body.devicePurpose).toUpperCase()
       : 'CHECK_IN';
 
-    const latestDevice = await BiometricDevice.findOne({}).sort({ deviceId: -1 }).select('deviceId').lean();
+    const latestDevice = await BiometricDevice.findOne({ branchId: req.bridgeBranchId }).sort({ deviceId: -1 }).select('deviceId').lean();
     const nextDeviceId = (latestDevice?.deviceId || 0) + 1;
 
-    const device = await BiometricDevice.create({
-      deviceId: nextDeviceId,
-      tenantId: req.bridgeTenantId,
-      branchId: req.bridgeBranchId,
-      deviceName,
-      serialNumber,
-      manufacturer: String(body.manufacturer || 'eSSL').trim(),
-      model: String(body.model || 'X2008').trim(),
-      devicePurpose,
-      localIp: String(body.localIp || '').trim(),
-      communicationProtocol: 'ADMS',
-      isActive: true,
-      status: 'OFFLINE',
-    });
+    await entitlementService.assertWithinPlanLimit(req.bridgeTenantId, 'biometricDevices', { increment: true });
+    let device;
+    try {
+      device = await BiometricDevice.create({
+        deviceId: nextDeviceId,
+        tenantId: req.bridgeTenantId,
+        branchId: req.bridgeBranchId,
+        bridgeId: req.bridge._id,
+        registrationSource: 'BRIDGE_CONNECT',
+        deviceName,
+        serialNumber,
+        manufacturer: String(body.manufacturer || '').trim(),
+        model: String(body.model || '').trim(),
+        devicePurpose,
+        localIp: String(body.localIp || '').trim(),
+        communicationProtocol: 'ADMS',
+        isActive: true,
+        status: 'OFFLINE',
+      });
+    } catch (createErr) {
+      await entitlementService.releaseReservedSlot(req.bridgeTenantId, 'biometricDevices');
+      throw createErr;
+    }
 
     await BridgeRegistration.updateOne(
       { _id: req.bridge._id },

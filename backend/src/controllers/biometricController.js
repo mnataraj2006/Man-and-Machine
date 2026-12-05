@@ -1,5 +1,6 @@
 const biometricDeviceService = require('../services/biometricDeviceService');
 const biometricEnrollmentService = require('../services/biometricEnrollmentService');
+const biometricSetupService = require('../services/biometricSetupService');
 
 const getScopedQuery = (req) => {
   const adminBranch = req.user?.branchId?._id || req.user?.branchId;
@@ -24,7 +25,7 @@ const registerDevice = async (req, res, next) => {
     const device = await biometricDeviceService.registerDevice(req.body, req.user);
     res.status(201).json({
       success: true,
-      message: `${device.manufacturer} ${device.model} registered successfully.`,
+      message: `${device.deviceName} registered successfully.`,
       device,
     });
   } catch (err) {
@@ -527,7 +528,86 @@ const getDeviceHealth = async (req, res, next) => {
   }
 };
 
+const getSetupContext = async (req, res, next) => {
+  try {
+    const data = await biometricSetupService.getSetupContext({
+      tenantId: req.tenantId,
+      actorUser: req.user,
+      requestedBranchId: req.query.branchId || null,
+    });
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const listPendingDevices = async (req, res, next) => {
+  try {
+    if (req.query.branchId) {
+      biometricDeviceService.assertAdminBranchAccess(req.user, req.query.branchId);
+    }
+    const pendingDevices = await biometricSetupService.listPendingDevices({
+      tenantId: req.tenantId,
+      branchId: req.query.branchId || null,
+      bridgeId: req.query.bridgeId || null,
+    });
+    res.status(200).json({ success: true, pendingDevices });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const dismissPendingDevice = async (req, res, next) => {
+  try {
+    const doc = await biometricSetupService.dismissPendingDevice({
+      tenantId: req.tenantId,
+      pendingId: req.params.id,
+    });
+    res.status(200).json({ success: true, pendingDevice: doc });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const registerDeviceAssisted = async (req, res, next) => {
+  try {
+    if (req.body?.branchId) {
+      biometricDeviceService.assertAdminBranchAccess(req.user, req.body.branchId);
+    }
+    const device = await biometricSetupService.registerDeviceAssisted({
+      payload: req.body,
+      adminUser: req.user,
+      tenantId: req.tenantId,
+    });
+    res.status(201).json({
+      success: true,
+      message: `${device.deviceName} registered successfully.`,
+      device,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const verifyDeviceSetup = async (req, res, next) => {
+  try {
+    const verification = await biometricSetupService.verifyDeviceSetup({
+      deviceId: req.params.id,
+      tenantId: req.tenantId,
+      actorUser: req.user,
+    });
+    res.status(200).json({ success: true, ...verification });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
+  getSetupContext,
+  listPendingDevices,
+  dismissPendingDevice,
+  registerDeviceAssisted,
+  verifyDeviceSetup,
   getSupportedModels,
   getSetupGuide,
   saveOnboardingStep,

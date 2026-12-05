@@ -210,10 +210,12 @@ const registerDevice = async (data, adminUser) => {
     branchId,
     deviceName,
     devicePurpose: rawDevicePurpose,
-    manufacturer = 'eSSL',
-    model = 'X2008',
+    manufacturer = '',
+    model = '',
     serialNumber,
     deviceId: rawDeviceId,
+    bridgeId = null,
+    registrationSource = 'MANUAL_FALLBACK',
     macAddress = '',
     localIp = '',
     tcpPort = 4370,
@@ -290,6 +292,31 @@ const registerDevice = async (data, adminUser) => {
   const catalogInfo = getDeviceCapabilities(manufacturer, model);
   const { assertWithinPlanLimit, releaseReservedSlot } = require('./saasUsageEntitlementService');
 
+  let validatedBridge = null;
+  if (bridgeId) {
+    if (!mongoose.Types.ObjectId.isValid(bridgeId)) {
+      const err = new Error('Invalid GymOS Connect bridge identifier.');
+      err.statusCode = 400;
+      throw err;
+    }
+    const BridgeRegistration = require('../models/BridgeRegistration');
+    validatedBridge = await BridgeRegistration.findOne({
+      _id: bridgeId,
+      tenantId: resolvedTenantId,
+      branchId,
+    }).lean();
+    if (!validatedBridge) {
+      const err = new Error('Selected GymOS Connect installation does not belong to this gym and branch.');
+      err.statusCode = 403;
+      throw err;
+    }
+    if (validatedBridge.status !== 'ACTIVE') {
+      const err = new Error('Selected GymOS Connect installation is revoked or inactive.');
+      err.statusCode = 400;
+      throw err;
+    }
+  }
+
   if (resolvedTenantId) {
     await assertWithinPlanLimit(resolvedTenantId, 'biometricDevices', { increment: true });
   }
@@ -299,10 +326,14 @@ const registerDevice = async (data, adminUser) => {
     device = await BiometricDevice.create({
     tenantId: resolvedTenantId,
     branchId,
+    bridgeId: validatedBridge ? validatedBridge._id : null,
+    registrationSource: ['ASSISTED_WIZARD', 'MANUAL_FALLBACK', 'BRIDGE_CONNECT', 'LEGACY'].includes(registrationSource)
+      ? registrationSource
+      : 'MANUAL_FALLBACK',
     deviceName: deviceName.trim(),
     devicePurpose,
-    manufacturer: manufacturer.trim(),
-    model: model.trim(),
+    manufacturer: String(manufacturer || '').trim(),
+    model: String(model || '').trim(),
     serialNumber: cleanSN,
     deviceId,
     macAddress: macAddress.trim().toLowerCase(),
@@ -311,8 +342,8 @@ const registerDevice = async (data, adminUser) => {
     communicationProtocol,
     connectionType,
     deviceTimezone: String(deviceTimezone || 'Asia/Kolkata').trim(),
-    admsServerAddress: admsServerAddress.trim(),
-    admsServerPort: Number(admsServerPort) || 8081,
+    admsServerAddress: validatedBridge?.localIp || admsServerAddress.trim(),
+    admsServerPort: Number(validatedBridge?.bridgePort || admsServerPort) || 8081,
     firmwareVersion: firmwareVersion.trim(),
     userCapacity: Number(userCapacity) || 1000,
     fingerprintCapacity: Number(fingerprintCapacity) || 5000,
@@ -331,6 +362,14 @@ const registerDevice = async (data, adminUser) => {
       await releaseReservedSlot(resolvedTenantId, 'biometricDevices');
     }
     throw createErr;
+  }
+
+  if (validatedBridge) {
+    const BridgeRegistration = require('../models/BridgeRegistration');
+    await BridgeRegistration.updateOne(
+      { _id: validatedBridge._id },
+      { $addToSet: { assignedDeviceIds: device._id } }
+    ).catch(() => {});
   }
 
   await logDeviceEvent({

@@ -3,6 +3,7 @@ const api = window.gymosConnect;
 const state = {
   data: null,
   devices: [],
+  pendingDevices: [],
   supportedModels: [],
   diagnostics: null,
   activeTab: 'overview',
@@ -48,6 +49,7 @@ async function refreshState() {
   if (state.data?.config?.paired) {
     const devRes = await api.listDevices();
     state.devices = devRes.devices || [];
+    state.pendingDevices = devRes.pendingDevices || [];
     state.supportedModels = devRes.supportedModels || [];
   }
   render();
@@ -325,16 +327,23 @@ function renderMainTabs() {
 
   if (state.activeTab === 'devices') {
     el('page-title').textContent = 'Biometric Devices';
-    el('page-subtitle').textContent = 'Registered terminals for this branch';
-    const rows = state.devices.map((dev) => `<tr><td><strong>${escapeHtml(dev.deviceName)}</strong></td><td class="mono">${escapeHtml(dev.serialNumber)}</td><td>${escapeHtml(dev.manufacturer)} ${escapeHtml(dev.model)}</td><td>${escapeHtml(dev.devicePurpose)}</td><td><span class="badge ${escapeHtml(dev.status)}">${escapeHtml(dev.status)}</span></td><td>${fmtTime(dev.localLastSeenAt || dev.lastHeartbeatAt)}</td></tr>`).join('');
+    el('page-subtitle').textContent = 'Registered and pending terminals for this branch';
+    const pendingRows = (state.pendingDevices || []).map((pd) => `<tr><td class="mono"><strong>${escapeHtml(pd.serialNumber)}</strong></td><td>${escapeHtml([pd.manufacturer, pd.model].filter(Boolean).join(' ') || 'Not available')}</td><td class="mono">${escapeHtml(pd.localIp || '—')}</td><td>${fmtTime(pd.lastSeenAt)}</td><td><span class="badge PENDING">Detected — awaiting approval</span></td></tr>`).join('');
+    const rows = state.devices.map((dev) => `<tr><td><strong>${escapeHtml(dev.deviceName)}</strong></td><td class="mono">${escapeHtml(dev.serialNumber)}</td><td>${escapeHtml([dev.manufacturer, dev.model].filter(Boolean).join(' ') || '—')}</td><td>${escapeHtml(dev.devicePurpose)}</td><td><span class="badge ${escapeHtml(dev.status)}">${escapeHtml(dev.status)}</span></td><td>${fmtTime(dev.localLastSeenAt || dev.lastHeartbeatAt)}</td></tr>`).join('');
     container.innerHTML = `
+      ${(state.pendingDevices || []).length > 0 ? `
+      <div class="card">
+        <h2>Pending Detected Devices (${state.pendingDevices.length})</h2>
+        <p style="font-size:12px;opacity:0.8;margin-bottom:8px;">These machines communicated with GymOS Connect and are awaiting administrator approval in the web dashboard or below.</p>
+        <table class="table"><thead><tr><th>Serial</th><th>Model</th><th>Local IP</th><th>Last Seen</th><th>Status</th></tr></thead><tbody>${pendingRows}</tbody></table>
+      </div>` : ''}
       <div class="card">
         <h2>Register Device</h2>
         <div class="grid-2">
-          <div class="form-group"><label>Device Name</label><input id="tab-dev-name" class="input" placeholder="e.g. Entrance X2008" /></div>
-          <div class="form-group"><label>Serial Number</label><input id="tab-dev-sn" class="input" placeholder="e.g. TDBD242100623" /></div>
+          <div class="form-group"><label>Device Name</label><input id="tab-dev-name" class="input" placeholder="e.g. Main entrance" /></div>
+          <div class="form-group"><label>Serial Number</label><input id="tab-dev-sn" class="input" placeholder="Enter device serial number" /></div>
           <div class="form-group"><label>Purpose</label><select id="tab-dev-purpose" class="select"><option value="CHECK_IN">CHECK_IN</option><option value="CHECK_OUT">CHECK_OUT</option></select></div>
-          <div class="form-group"><label>Local IP (Optional)</label><input id="tab-dev-ip" class="input" placeholder="192.168.1.201" /></div>
+          <div class="form-group"><label>Local IP (Optional)</label><input id="tab-dev-ip" class="input" placeholder="Optional device IP" /></div>
         </div>
         <button id="tab-add-dev" class="btn btn-primary">Add Device</button>
       </div>

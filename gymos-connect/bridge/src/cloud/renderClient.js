@@ -182,6 +182,15 @@ function createRenderClient(settings, logger) {
     });
   }
 
+  function reportPendingDevice(observationPayload) {
+    return request({
+      method: 'POST',
+      pathWithQuery: '/api/bridge/pending-devices',
+      body: JSON.stringify(observationPayload),
+      contentType: 'application/json',
+    });
+  }
+
   function completeReplacementMigration(revokeOldBridge = true) {
     return request({
       method: 'POST',
@@ -220,6 +229,7 @@ function createRenderClient(settings, logger) {
     sendBridgeHeartbeat,
     fetchBridgeDiagnostics,
     registerDeviceViaBridge,
+    reportPendingDevice,
     completeReplacementMigration,
     disconnectBridge,
     fetchLatestUpdate,

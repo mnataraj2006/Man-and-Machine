@@ -25,6 +25,7 @@ import adminService from '../../services/adminService.js';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
 import AccessControllersPanel from '../../components/Admin/AccessControllersPanel.jsx';
 import BiometricOnboardingWizard from '../../components/Admin/BiometricOnboardingWizard.jsx';
+import BiometricDeviceSetupWizard from '../../components/Admin/BiometricDeviceSetupWizard.jsx';
 import BridgeManagerPanel from '../../components/Admin/BridgeManagerPanel.jsx';
 
 const formatLastSeen = (lastSeenAt, lastSeenSecondsAgo = null) => {
@@ -78,8 +79,9 @@ const getStatusPill = (effectiveStatus) => {
   }
 };
 
-export default function BiometricDevices() {
+export default function BiometricDevices({ onNavigate = null }) {
   const { branches, selectedBranch } = useAdmin();
+  const [isSetupWizardOpen, setIsSetupWizardOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('devices'); // 'devices' | 'attendance'
   const [branchFilter, setBranchFilter] = useState(selectedBranch || 'ALL');
   const [autoRefresh, setAutoRefresh] = useState(true);
@@ -335,28 +337,7 @@ export default function BiometricDevices() {
   };
 
   const openAddModal = () => {
-    setEditingDevice(null);
-    setDeviceModalError(null);
-    setDeviceForm({
-      branchId: branches[0]?._id || '',
-      deviceName: '',
-      devicePurpose: 'CHECK_IN',
-      manufacturer: 'eSSL',
-      model: 'X2008',
-      serialNumber: '',
-      deviceId: 1,
-      macAddress: '',
-      localIp: '',
-      tcpPort: 4370,
-      communicationProtocol: 'ADMS',
-      admsServerAddress: '',
-      admsServerPort: 8081,
-      firmwareVersion: '',
-      userCapacity: 1000,
-      fingerprintCapacity: 5000,
-      faceCapacity: 1500,
-    });
-    setIsDeviceModalOpen(true);
+    setIsSetupWizardOpen(true);
   };
 
   const openEditModal = (d) => {
@@ -366,10 +347,10 @@ export default function BiometricDevices() {
       branchId: d.branchId?._id || d.branchId || '',
       deviceName: d.deviceName || '',
       devicePurpose: d.devicePurpose || 'CHECK_IN',
-      manufacturer: d.manufacturer || 'eSSL',
-      model: d.model || 'X2008',
+      manufacturer: d.manufacturer || '',
+      model: d.model || '',
       serialNumber: d.serialNumber || '',
-      deviceId: d.deviceId || 1,
+      deviceId: d.deviceId || '',
       macAddress: d.macAddress || '',
       localIp: d.localIp || '',
       tcpPort: d.tcpPort || 4370,
@@ -380,7 +361,6 @@ export default function BiometricDevices() {
       userCapacity: d.userCapacity || 1000,
       fingerprintCapacity: d.fingerprintCapacity || 5000,
       faceCapacity: d.faceCapacity || 1500,
-      accessControlSyncEnabled: Boolean(d.accessControlSyncEnabled),
     });
     setIsDeviceModalOpen(true);
   };
@@ -2631,7 +2611,7 @@ export default function BiometricDevices() {
                     disabled={editingDevice?.status === 'REPLACED'}
                     value={deviceForm.serialNumber}
                     onChange={(e) => setDeviceForm({ ...deviceForm, serialNumber: e.target.value })}
-                    placeholder="e.g. TDBD242100623"
+                    placeholder="Enter hardware serial number"
                     className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 text-[#F5F5F7] font-mono disabled:opacity-50"
                   />
                   {editingDevice && editingDevice.status !== 'REPLACED' && (
@@ -2642,7 +2622,7 @@ export default function BiometricDevices() {
                 </div>
                 <div>
                   <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">MAC Address</label>
-                  <input type="text" value={deviceForm.macAddress} onChange={(e) => setDeviceForm({ ...deviceForm, macAddress: e.target.value })} placeholder="00:17:51:10:4b:13" className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 text-[#F5F5F7] font-mono" />
+                  <input type="text" value={deviceForm.macAddress} onChange={(e) => setDeviceForm({ ...deviceForm, macAddress: e.target.value })} placeholder="Optional MAC address" className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 text-[#F5F5F7] font-mono" />
                 </div>
               </div>
 
@@ -2660,21 +2640,14 @@ export default function BiometricDevices() {
                 </div>
                 <div>
                   <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Local IP (Optional)</label>
-                  <input type="text" value={deviceForm.localIp} onChange={(e) => setDeviceForm({ ...deviceForm, localIp: e.target.value })} placeholder="e.g. 192.168.1.50" className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 text-[#F5F5F7] font-mono" />
+                  <input type="text" value={deviceForm.localIp} onChange={(e) => setDeviceForm({ ...deviceForm, localIp: e.target.value })} placeholder="Optional device IP" className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 text-[#F5F5F7] font-mono" />
                 </div>
               </div>
 
-              <label className="flex items-center gap-2.5 p-3 rounded-xl bg-[#111114] border border-[#2A2A32] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={Boolean(deviceForm.accessControlSyncEnabled)}
-                  onChange={(e) => setDeviceForm({ ...deviceForm, accessControlSyncEnabled: e.target.checked })}
-                  className="accent-[#F03B2E] w-4 h-4"
-                />
-                <span className="text-[11px] text-[#D4D4D4]">
-                  Enable Automatic ADMS Access Permission Sync (<span className="font-mono">Grp=0 / Grp=1</span>)
-                </span>
-              </label>
+              <div className="p-3 rounded-xl bg-[#111114] border border-[#2A2A32] text-[11px] text-[#9CA0A8]">
+                <strong className="text-[#F5F5F7] block mb-0.5">Membership-based door access</strong>
+                Door access synchronization is managed separately under device details after physical hardware relay verification.
+              </div>
 
               <div className="pt-3 border-t border-[#1E1E24] flex justify-end gap-2">
                 <button type="button" onClick={() => setIsDeviceModalOpen(false)} className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1E1E24] text-[#9CA0A8] font-bold uppercase cursor-pointer">
@@ -2717,6 +2690,14 @@ export default function BiometricDevices() {
         initialDevice={wizardDraftDevice}
         onCompleted={fetchDevices}
         showToast={showToast}
+      />
+      <BiometricDeviceSetupWizard
+        isOpen={isSetupWizardOpen}
+        onClose={() => setIsSetupWizardOpen(false)}
+        initialBranchId={branchFilter !== 'ALL' ? branchFilter : ''}
+        onSuccess={() => fetchDevices()}
+        onOpenDoorAccess={(dev) => dev?._id && openDeviceDetail(dev._id)}
+        onNavigate={onNavigate}
       />
     </div>
   );

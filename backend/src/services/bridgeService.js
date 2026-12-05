@@ -764,7 +764,8 @@ function getReleaseMetadata() {
 
 async function getPlatformFleetOverview(filters = {}) {
   const nowMs = Date.now();
-  const [deviceAgg, allBridges, tenants] = await Promise.all([
+  const PendingBiometricDevice = require('../models/PendingBiometricDevice');
+  const [deviceAgg, allBridges, tenants, pendingSetups] = await Promise.all([
     BiometricDevice.aggregate([
       {
         $group: {
@@ -778,10 +779,18 @@ async function getPlatformFleetOverview(filters = {}) {
     BridgeRegistration.find({})
       .populate('tenantId', 'name slug status')
       .populate('branchId', 'name code city')
-      .populate('assignedDeviceIds', 'deviceName serialNumber manufacturer model devicePurpose status')
+      .populate('assignedDeviceIds', 'deviceName serialNumber manufacturer model devicePurpose status firmwareVersion isVerified hardwareRelayVerified lastSeenAt')
       .sort({ createdAt: -1 })
       .lean(),
     Tenant.find({}).select('name slug status').lean(),
+    PendingBiometricDevice.find({ status: 'PENDING_APPROVAL', expiresAt: { $gt: new Date() } })
+      .populate('tenantId', 'name slug')
+      .populate('branchId', 'name city')
+      .populate('bridgeId', 'bridgeName hostName')
+      .select('tenantId branchId bridgeId serialNumber manufacturer model firmwareVersion localIp lastSeenAt observationCount')
+      .sort({ lastSeenAt: -1 })
+      .limit(50)
+      .lean(),
   ]);
 
   const tenantMap = new Map(tenants.map((t) => [String(t._id), t]));
@@ -840,6 +849,7 @@ async function getPlatformFleetOverview(filters = {}) {
     supportedModels: SUPPORTED_DEVICE_MODELS,
     tenantSummaries,
     bridges: filteredBridges,
+    pendingSetups,
     bridgeTotals: {
       totalBridges: formattedBridges.length,
       onlineBridges: formattedBridges.filter((b) => b.connected).length,
@@ -848,12 +858,14 @@ async function getPlatformFleetOverview(filters = {}) {
       outdatedBridges: formattedBridges.filter((b) => b.isOutdated && b.status === 'ACTIVE').length,
       totalPendingEvents: formattedBridges.reduce((s, b) => s + (b.queuePending || 0), 0),
       totalFailedEvents: formattedBridges.reduce((s, b) => s + (b.queueFailed || 0), 0),
+      pendingDeviceSetups: pendingSetups.length,
     },
     totals: {
       tenantsWithDevices: tenantSummaries.length,
       totalDevices: tenantSummaries.reduce((sum, t) => sum + t.totalDevices, 0),
       onlineDevices: tenantSummaries.reduce((sum, t) => sum + t.onlineDevices, 0),
       activeBridges: formattedBridges.filter((b) => b.status === 'ACTIVE').length,
+      pendingDeviceSetups: pendingSetups.length,
     },
   };
 }

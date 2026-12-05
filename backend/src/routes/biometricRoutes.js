@@ -25,6 +25,11 @@ router.use(protect, authorize('GYM_OWNER', 'GYM_ADMIN', 'ADMIN'), requireFeature
 // Supported device catalog & setup guides
 router.get('/supported-models', biometricController.getSupportedModels);
 router.get('/setup-guide', biometricController.getSetupGuide);
+router.get('/setup-context', biometricController.getSetupContext);
+router.get('/pending-devices', biometricController.listPendingDevices);
+router.post('/pending-devices/:id/dismiss', biometricController.dismissPendingDevice);
+router.post('/devices/register-assisted', biometricController.registerDeviceAssisted);
+router.post('/devices/:id/verify-setup', biometricController.verifyDeviceSetup);
 
 // Bridge Registration, Pairing & GymOS Connect Release
 router.get('/gymos-connect/release', bridgeController.getGymOsConnectRelease);

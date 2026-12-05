@@ -58,6 +58,9 @@ function createRequestHandler({
   deviceRegistry = null,
   logger,
 }) {
+  const pendingReportCooldownMs = 15000;
+  const lastPendingReportedAt = new Map();
+
   return async function handleRequest(req, res) {
     const remoteIp = req.socket?.remoteAddress || '';
     const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
@@ -136,6 +139,26 @@ function createRequestHandler({
             remoteIp: normalizeIp(remoteIp),
             pathname,
           });
+          if (
+            (isCdata || isGetRequest) &&
+            sn &&
+            validation.reason === 'UNAUTHORIZED_SERIAL' &&
+            typeof renderClient?.reportPendingDevice === 'function'
+          ) {
+            const cleanSn = String(sn).trim().toUpperCase();
+            const nowMs = Date.now();
+            const prevMs = lastPendingReportedAt.get(cleanSn) || 0;
+            if (nowMs - prevMs >= pendingReportCooldownMs) {
+              lastPendingReportedAt.set(cleanSn, nowMs);
+              renderClient
+                .reportPendingDevice({
+                  serialNumber: cleanSn,
+                  localIp: normalizeIp(remoteIp),
+                  lastRequestPath: pathname,
+                })
+                .catch(() => {});
+            }
+          }
           return sendText(res, validation.statusCode, `ERROR: ${validation.message}`);
         }
 

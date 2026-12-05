@@ -31,6 +31,28 @@ class BiometricService {
     return data;
   }
 
+  getSetupContext(branchId = '') {
+    const qs = branchId ? `?branchId=${encodeURIComponent(branchId)}` : '';
+    return this.request(`/setup-context${qs}`);
+  }
+
+  getPendingDevices(params = {}) {
+    const qs = new URLSearchParams(params).toString();
+    return this.request(`/pending-devices${qs ? `?${qs}` : ''}`);
+  }
+
+  dismissPendingDevice(id) {
+    return this.request(`/pending-devices/${id}/dismiss`, { method: 'POST' });
+  }
+
+  registerDeviceAssisted(payload) {
+    return this.request('/devices/register-assisted', { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  verifyDeviceSetup(id) {
+    return this.request(`/devices/${id}/verify-setup`, { method: 'POST' });
+  }
+
   getDevices(params = {}) {
     const qs = new URLSearchParams(params).toString();
     return this.request(`/devices${qs ? `?${qs}` : ''}`);

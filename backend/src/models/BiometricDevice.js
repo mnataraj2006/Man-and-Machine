@@ -33,12 +33,31 @@ const biometricDeviceSchema = new mongoose.Schema(
     manufacturer: {
       type: String,
       trim: true,
-      default: 'eSSL',
+      default: '',
     },
     model: {
       type: String,
       trim: true,
-      default: 'X2008',
+      default: '',
+    },
+    bridgeId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'BridgeRegistration',
+      default: null,
+      index: true,
+    },
+    registrationSource: {
+      type: String,
+      enum: ['ASSISTED_WIZARD', 'MANUAL_FALLBACK', 'BRIDGE_CONNECT', 'LEGACY'],
+      default: 'MANUAL_FALLBACK',
+    },
+    isVerified: {
+      type: Boolean,
+      default: false,
+    },
+    verifiedAt: {
+      type: Date,
+      default: null,
     },
     serialNumber: {
       type: String,
