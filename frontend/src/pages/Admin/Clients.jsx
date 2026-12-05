@@ -215,7 +215,10 @@ export default function Clients() {
 
   useEffect(() => {
     if (!isAddModalOpen || branches.length === 0 || addForm.branchId) return;
-    const defaultBranchId = branches[0]?._id || '';
+    const defaultBranchId =
+      selectedBranch && selectedBranch !== 'ALL' && branches.some((b) => b._id === selectedBranch)
+        ? selectedBranch
+        : branches[0]?._id || '';
     if (!defaultBranchId) return;
     const branchPlans = getActivePlansForBranch(defaultBranchId);
     const firstPlan = branchPlans[0] || null;
@@ -853,7 +856,10 @@ export default function Clients() {
     setAddError(null);
     setAddDuplicateClient(null);
     setNewlyCreatedClient(null);
-    const defaultBranchId = branches[0]?._id || '';
+    const defaultBranchId =
+      selectedBranch && selectedBranch !== 'ALL' && branches.some((b) => b._id === selectedBranch)
+        ? selectedBranch
+        : branches[0]?._id || '';
     const branchPlans = getActivePlansForBranch(defaultBranchId);
     const firstPlan = branchPlans[0] || null;
     const firstPrice = firstPlan ? getPlanPricingForBranch(firstPlan, defaultBranchId).finalPrice : '';
