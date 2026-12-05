@@ -1,0 +1,16 @@
+{
+  "file": "backend/src/jobs/queueConfig.js",
+  "helper": "validateJobPayload",
+  "forbiddenKeysRejected": [
+    "password",
+    "passwordHash",
+    "token",
+    "jwt",
+    "refreshToken",
+    "secret",
+    "apiKey",
+    "biometricTemplate",
+    "fingerprintTemplate"
+  ],
+  "verifiedInIntegrationTest": true
+}

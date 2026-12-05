@@ -175,6 +175,7 @@ async function run() {
     await new Promise((r) => srv2.close(r));
     await pub2.quit();
     await sub2.quit();
+    await closeSocketServer();
 
     // F. Redis Outage Fallback & Recovery on Rate Limiter
     await redisServer.stop();
@@ -186,11 +187,15 @@ async function run() {
     const fbStatsAfter = getRateLimitStats();
     assert.ok(fbStatsAfter.mongoFallbackDecisions > fbStatsBefore.mongoFallbackDecisions, 'MongoDB fallback must activate during Redis outage');
 
+    if (typeof rlServer.closeAllConnections === 'function') rlServer.closeAllConnections();
     await new Promise((r) => rlServer.close(r));
     console.log('PASS: Phase 4 real-Redis integration, stampede/stale-refill, rate limiter (0 Mongo ops + outage fallback), revocation safety, and multi-instance Socket.IO verified.');
   } finally {
+    const passwordService = require('../services/passwordService');
+    await passwordService.shutdown();
     await closeSocketServer();
     await redisManager.closeAll();
+    if (typeof server.closeAllConnections === 'function') server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
     await env.cleanup();
     await redisServer.stop().catch(() => {});

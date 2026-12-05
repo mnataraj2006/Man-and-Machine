@@ -1,0 +1,20 @@
+{
+  "phase5Baseline": {
+    "loginBurstC5P95": 823.68,
+    "clientsC10P95": 307.89,
+    "clientsC25P95": 540,
+    "warmDashC10P95": 177.31
+  },
+  "phase6Measured": {
+    "loginBurstC5P95": 412.71,
+    "clientsC10P95": 236.31,
+    "clientsC25P95": 397.2,
+    "warmDashC10P95": 91.74
+  },
+  "improvementsPercent": {
+    "loginBurstC5": 49.89,
+    "clientsC10": 23.25,
+    "clientsC25": 26.44,
+    "warmDashC10": 48.26
+  }
+}

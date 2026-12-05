@@ -1,6 +1,0 @@
-{
-  "iacTemplate": "infra/aws/cloudformation-ecs-fargate.yaml",
-  "backendDockerfile": "backend/Dockerfile",
-  "frontendDockerfile": "frontend/Dockerfile",
-  "awsResourcesCreated": false
-}

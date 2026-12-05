@@ -1,0 +1,11 @@
+{
+  "durationSec": 30,
+  "note": "30-second local endurance run executed; full 30-minute soak deferred to staging due to local session bounds.",
+  "totalRequests": 3210,
+  "errors": 0,
+  "eventLoopP95Ms": 18.73,
+  "rssStartMb": 149.6,
+  "rssEndMb": 253.9,
+  "heapStartMb": 58.6,
+  "heapEndMb": 59.3
+}

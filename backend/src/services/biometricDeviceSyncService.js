@@ -614,6 +614,13 @@ const startBiometricRetryScheduler = () => {
   }
 };
 
+const stopBiometricRetryScheduler = () => {
+  if (biometricRetryTimer) {
+    clearInterval(biometricRetryTimer);
+    biometricRetryTimer = null;
+  }
+};
+
 module.exports = {
   REMOTE_UNSUPPORTED_REASON,
   isRemoteUserSyncEnabled,
@@ -623,4 +630,5 @@ module.exports = {
   retryDeviceUserSync,
   processRetryableSyncJobs,
   startBiometricRetryScheduler,
+  stopBiometricRetryScheduler,
 };

@@ -6,6 +6,10 @@
   "scripts": {
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
+    "start:api": "node src/apiOnly.js",
+    "start:worker": "node src/worker.js",
+    "start:scheduler": "node src/scheduler.js",
+    "start:all": "node src/server.js",
     "seed:admin": "node src/scripts/seedAdmin.js",
     "migrate:atlas": "node src/scripts/migrateToAtlas.js",
     "migrate:walk-in-clients": "node src/scripts/migrateClientProfilesForWalkIns.js",
@@ -26,6 +30,7 @@
   "dependencies": {
     "@socket.io/redis-adapter": "^8.3.0",
     "bcryptjs": "^3.0.3",
+    "bullmq": "^6.7.12",
     "compression": "^1.8.2",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",

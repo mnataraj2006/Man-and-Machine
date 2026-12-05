@@ -91,6 +91,10 @@ router.delete('/announcements/:id', requirePlatformPermission('SEND_ANNOUNCEMENT
 // Audit Logs & System Health & Backups & Settings
 router.get('/audit-logs', requirePlatformPermission('VIEW_AUDIT_LOGS'), platformController.listAuditLogs);
 router.get('/health', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.getSystemHealth);
+router.get('/queues/health', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.getQueuesHealth);
+router.get('/queues/:queueName/failed', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.listQueueFailedJobs);
+router.post('/queues/:queueName/failed/:jobId/retry', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.retryQueueFailedJob);
+router.post('/maintenance/legacy-invoice-sync', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.runLegacyInvoiceMaintenance);
 router.get('/backups', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.getBackupStatus);
 router.post('/backups/run', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.runBackupNow);
 router.get('/settings', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.getPlatformSettings);

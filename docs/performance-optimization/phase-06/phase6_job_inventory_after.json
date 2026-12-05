@@ -1,0 +1,39 @@
+{
+  "phase": 6,
+  "backgroundProcessingModeDefault": "bullmq",
+  "legacyIntervalsRemovedFromApiRole": true,
+  "queuesCount": 7,
+  "schedulersCount": 5,
+  "schedulers": [
+    {
+      "id": "sched-sms-pass",
+      "queue": "sms-scheduler",
+      "jobName": "SMS_SCHEDULER_PASS",
+      "intervalMs": 3600000
+    },
+    {
+      "id": "sched-biometric-retry",
+      "queue": "biometric-retry",
+      "jobName": "BIOMETRIC_RETRY_PASS",
+      "intervalMs": 300000
+    },
+    {
+      "id": "sched-membership-expiry",
+      "queue": "membership-expiry",
+      "jobName": "MEMBERSHIP_EXPIRY_PASS",
+      "intervalMs": 3600000
+    },
+    {
+      "id": "sched-saas-renewal",
+      "queue": "saas-renewal",
+      "jobName": "SAAS_RENEWAL_PASS",
+      "intervalMs": 3600000
+    },
+    {
+      "id": "sched-outbox-relay",
+      "queue": "outbox-events",
+      "jobName": "OUTBOX_RELAY_PASS",
+      "intervalMs": 30000
+    }
+  ]
+}

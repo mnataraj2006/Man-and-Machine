@@ -1,0 +1,6 @@
+{
+  "workerGroupsSupported": true,
+  "envVar": "WORKER_GROUPS",
+  "totalConcurrentSlotsAcrossAllQueues": 24,
+  "rateLimitersEnabled": true
+}

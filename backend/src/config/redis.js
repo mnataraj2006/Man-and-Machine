@@ -189,7 +189,19 @@ async function closeAll() {
   subClient = null;
   status = STATES.DISABLED;
   await Promise.allSettled(
-    clients.map((c) => c.quit().catch(() => c.disconnect()))
+    clients.map((c) => {
+      if (c.status === 'ready') {
+        return c.quit().catch(() => {
+          if (c.status !== 'end') {
+            try { c.disconnect(); } catch {}
+          }
+        });
+      }
+      if (c.status !== 'end') {
+        try { c.disconnect(); } catch {}
+      }
+      return Promise.resolve();
+    })
   );
 }
 

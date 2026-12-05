@@ -1,0 +1,11 @@
+{
+  "verified": true,
+  "windowsIpcShutdownSupported": true,
+  "posixSignalsSupported": [
+    "SIGTERM",
+    "SIGINT"
+  ],
+  "details": {
+    "status": "PASS"
+  }
+}

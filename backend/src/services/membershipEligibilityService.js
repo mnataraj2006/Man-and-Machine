@@ -371,10 +371,18 @@ const startMembershipExpiryScheduler = () => {
   return expiryTimer;
 };
 
+const stopMembershipExpiryScheduler = () => {
+  if (expiryTimer) {
+    clearInterval(expiryTimer);
+    expiryTimer = null;
+  }
+};
+
 module.exports = {
   evaluateClientMembershipEligibility,
   evaluateFacilityAccessEligibility,
   syncBiometricAccessForClient,
   runMembershipExpirySweep,
   startMembershipExpiryScheduler,
+  stopMembershipExpiryScheduler,
 };

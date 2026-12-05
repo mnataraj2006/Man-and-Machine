@@ -1,9 +1,0 @@
-{
-  "phase": "7",
-  "generatedAt": "2026-12-03T17:02:00Z",
-  "productionDatabaseModified": false,
-  "suites": [
-    { "name": "test-phase-7-platform-control-e2e.js", "status": "PASSED", "passed": 20, "failed": 0 },
-    { "name": "test-platform-owner-control-e2e.js", "status": "PASSED", "passed": 4, "failed": 0 }
-  ]
-}

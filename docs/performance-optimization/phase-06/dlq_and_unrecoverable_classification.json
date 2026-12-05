@@ -1,0 +1,12 @@
+{
+  "file": "backend/src/jobs/queueConfig.js",
+  "helper": "classifyJobError",
+  "permanentErrorKeywordsChecked": [
+    "VALIDATION",
+    "STALE_PERMISSION_VERSION",
+    "ALREADY_RENEWED",
+    "TENANT_NOT_FOUND"
+  ],
+  "dlqInspectionEndpoint": "GET /api/platform/queues/:queueName/failed",
+  "dlqRetryEndpoint": "POST /api/platform/queues/:queueName/failed/:jobId/retry"
+}

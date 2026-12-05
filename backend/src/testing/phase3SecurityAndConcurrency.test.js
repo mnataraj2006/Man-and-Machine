@@ -121,6 +121,9 @@ async function run() {
 
     console.log('PASS: Phase 3 auth security, tenant concurrency, safe index migration, and financial counter concurrency verified.');
   } finally {
+    const passwordService = require('../services/passwordService');
+    await passwordService.shutdown();
+    if (typeof server.closeAllConnections === 'function') server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
     await env.cleanup();
   }

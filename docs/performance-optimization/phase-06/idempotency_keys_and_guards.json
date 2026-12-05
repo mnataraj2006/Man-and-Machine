@@ -1,0 +1,5 @@
+{
+  "outboxJobIdPattern": "outbox-${doc._id}",
+  "schedulerIdsIdempotent": true,
+  "duplicateJobPreventedByJobId": true
+}

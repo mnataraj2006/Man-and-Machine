@@ -1,0 +1,5 @@
+{
+  "file": "backend/src/services/outboxService.js",
+  "dispatchMode": "post-commit best-effort into outbox-events",
+  "fallbackRelayIntervalMs": 30000
+}

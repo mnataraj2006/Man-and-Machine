@@ -1,0 +1,11 @@
+{
+  "fixedCleanExitOnPhase3Test": true,
+  "fixedCleanExitOnPhase4Test": true,
+  "fixedLegacyPlanDependencyCascadeForBiometricSetup": true,
+  "files": [
+    "backend/src/config/redis.js",
+    "backend/src/testing/phase3SecurityAndConcurrency.test.js",
+    "backend/src/testing/phase4RedisIntegration.test.js",
+    "backend/src/services/saasUsageEntitlementService.js"
+  ]
+}

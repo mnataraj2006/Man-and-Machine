@@ -729,14 +729,14 @@ async function getTenantEntitlements(tenantId, { bypassCache = false } = {}) {
       if (baseDisabled.has(key) && !overrideEnabledSet.has(key)) continue;
       preliminarySet.add(key);
     }
-    // Enforce mandatory feature dependencies across the effective feature set
+    // Enforce dependency cascade when a parent dependency is explicitly restricted via override
     let changed = true;
     while (changed) {
       changed = false;
       for (const key of Array.from(preliminarySet)) {
         const reg = registryMap.get(key);
         const deps = Array.isArray(reg?.dependsOn) ? reg.dependsOn : [];
-        if (deps.some((dep) => !preliminarySet.has(dep))) {
+        if (deps.some((dep) => !preliminarySet.has(dep) && overrideDisabled.has(dep))) {
           preliminarySet.delete(key);
           changed = true;
         }

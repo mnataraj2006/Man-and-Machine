@@ -32,6 +32,23 @@ async function enqueueOutboxEvent({
       ],
       opts
     );
+    if (!session) {
+      try {
+        const { getQueueConfig } = require('../jobs/queueRedis');
+        const cfg = getQueueConfig();
+        if (cfg.mode === 'bullmq' && cfg.queueRedisEnabled) {
+          const { QUEUE_NAMES, submitJob } = require('../jobs/queueRegistry');
+          submitJob(
+            QUEUE_NAMES.OUTBOX_EVENTS,
+            'process-outbox-event',
+            { schemaVersion: 1, tenantId: String(tenantId), eventId: String(doc._id), eventType },
+            { jobId: `outbox-${doc._id}` }
+          ).catch(() => {});
+        }
+      } catch {
+        // Outbox relay reconciles if Redis enqueue fails
+      }
+    }
     return doc;
   } catch (err) {
     if (err.code === 11000) {

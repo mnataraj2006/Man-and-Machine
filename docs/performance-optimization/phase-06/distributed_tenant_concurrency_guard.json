@@ -1,0 +1,5 @@
+{
+  "file": "backend/src/middleware/tenantConcurrencyGuard.js",
+  "redisAtomicIncrDecr": true,
+  "fallbackLocalMapWhenRedisDown": true
+}

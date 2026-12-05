@@ -1,0 +1,73 @@
+const { QUEUE_NAMES, getQueue } = require('../queueRegistry');
+const { getQueueConfig } = require('../queueRedis');
+
+const RECURRING_SCHEDULES = [
+  {
+    schedulerId: 'sched-sms-pass',
+    queueName: QUEUE_NAMES.SMS_SCHEDULER,
+    jobName: 'run-scheduled-sms-pass',
+    everyMs: 60 * 1000,
+    data: { schemaVersion: 1, operation: 'SCHEDULED_SMS_PASS' },
+  },
+  {
+    schedulerId: 'sched-biometric-retry',
+    queueName: QUEUE_NAMES.BIOMETRIC_RETRY,
+    jobName: 'run-biometric-retry-sweep',
+    everyMs: 60 * 1000,
+    data: { schemaVersion: 1, operation: 'RETRY_SWEEP', limit: 10 },
+  },
+  {
+    schedulerId: 'sched-membership-expiry',
+    queueName: QUEUE_NAMES.MEMBERSHIP_EXPIRY,
+    jobName: 'run-membership-expiry-sweep',
+    everyMs: 5 * 60 * 1000,
+    data: { schemaVersion: 1, operation: 'MEMBERSHIP_EXPIRY_SWEEP' },
+  },
+  {
+    schedulerId: 'sched-saas-renewal',
+    queueName: QUEUE_NAMES.SAAS_RENEWAL,
+    jobName: 'run-saas-lifecycle-sweep',
+    everyMs: 60 * 60 * 1000,
+    data: { schemaVersion: 1, operation: 'SAAS_LIFECYCLE_SWEEP' },
+  },
+  {
+    schedulerId: 'sched-outbox-relay',
+    queueName: QUEUE_NAMES.OUTBOX_EVENTS,
+    jobName: 'relay-pending-outbox-events',
+    everyMs: 30 * 1000,
+    data: { schemaVersion: 1, operation: 'RELAY_PENDING_OUTBOX', limit: 20 },
+  },
+];
+
+async function registerDistributedSchedulers() {
+  const cfg = getQueueConfig();
+  if (cfg.mode !== 'bullmq' || !cfg.queueRedisEnabled || !cfg.schedulersEnabled) {
+    return { registered: [], skipped: true, reason: `mode=${cfg.mode}, schedulersEnabled=${cfg.schedulersEnabled}` };
+  }
+
+  const registered = [];
+  for (const sched of RECURRING_SCHEDULES) {
+    const queue = getQueue(sched.queueName);
+    if (!queue) continue;
+    await queue.upsertJobScheduler(
+      sched.schedulerId,
+      { every: sched.everyMs },
+      {
+        name: sched.jobName,
+        data: sched.data,
+      }
+    );
+    registered.push({
+      schedulerId: sched.schedulerId,
+      queueName: sched.queueName,
+      everyMs: sched.everyMs,
+    });
+  }
+
+  return { registered, skipped: false };
+}
+
+module.exports = {
+  RECURRING_SCHEDULES,
+  registerDistributedSchedulers,
+};

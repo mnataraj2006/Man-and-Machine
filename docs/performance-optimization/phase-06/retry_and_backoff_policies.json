@@ -1,0 +1,8 @@
+{
+  "backoffType": "exponential",
+  "jitterEnabled": true,
+  "unrecoverableErrorClass": "bullmq.UnrecoverableError",
+  "dlqRetention": {
+    "removeOnFail": false
+  }
+}

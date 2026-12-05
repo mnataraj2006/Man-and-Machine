@@ -542,6 +542,78 @@ const updateTenantFeatureOverride = async (req, res, next) => {
   }
 };
 
+const getQueuesHealth = async (req, res, next) => {
+  try {
+    const { getQueueHealthMetrics } = require('../jobs/queueRegistry');
+    const { getQueueRedisHealth } = require('../jobs/queueRedis');
+    const OutboxEvent = require('../models/OutboxEvent');
+    const [queueHealth, queueRedis, pendingOutbox, deadLetterOutbox] = await Promise.all([
+      getQueueHealthMetrics(),
+      getQueueRedisHealth(),
+      OutboxEvent.countDocuments({ status: 'PENDING' }),
+      OutboxEvent.countDocuments({ status: 'DEAD_LETTER' }),
+    ]);
+    res.status(200).json({
+      success: true,
+      queueHealth,
+      queueRedis,
+      outbox: { pending: pendingOutbox, deadLetter: deadLetterOutbox },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const listQueueFailedJobs = async (req, res, next) => {
+  try {
+    const { listFailedJobs } = require('../jobs/queueRegistry');
+    const jobs = await listFailedJobs(req.params.queueName, Number(req.query?.limit) || 25);
+    res.status(200).json({ success: true, jobs });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const retryQueueFailedJob = async (req, res, next) => {
+  try {
+    const { retryFailedJob } = require('../jobs/queueRegistry');
+    const result = await retryFailedJob(req.params.queueName, req.params.jobId);
+    await platformService.recordAuditLog({
+      actorUserId: req.user?._id,
+      actorRole: req.user?.role,
+      action: 'PLATFORM_QUEUE_JOB_RETRIED',
+      targetEntity: 'BullMQJob',
+      targetId: `${req.params.queueName}:${req.params.jobId}`,
+      reason: String(req.body?.reason || 'Manual retry by platform administrator'),
+      req,
+    });
+    res.status(200).json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const runLegacyInvoiceMaintenance = async (req, res, next) => {
+  try {
+    const { runLegacyInvoiceBackfill } = require('../services/legacyInvoiceMaintenanceService');
+    const { dryRun = true, tenantId = null, batchSize = 50 } = req.body || {};
+    const result = await runLegacyInvoiceBackfill({ dryRun: Boolean(dryRun), tenantId, batchSize });
+    await platformService.recordAuditLog({
+      actorUserId: req.user?._id,
+      actorRole: req.user?.role,
+      action: dryRun ? 'PLATFORM_LEGACY_INVOICE_DRY_RUN' : 'PLATFORM_LEGACY_INVOICE_SYNC',
+      targetEntity: 'MaintenanceJob',
+      targetId: tenantId || 'ALL',
+      newState: result,
+      reason: 'Platform maintenance execution',
+      req,
+    });
+    res.status(200).json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   getFeatureCatalog,
   getFeatureDetail,
@@ -551,6 +623,10 @@ module.exports = {
   searchOverrideGyms,
   getTenantFeatureOverrides,
   updateTenantFeatureOverride,
+  getQueuesHealth,
+  listQueueFailedJobs,
+  retryQueueFailedJob,
+  runLegacyInvoiceMaintenance,
   getBackupStatus,
   runBackupNow,
   login,

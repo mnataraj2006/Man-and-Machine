@@ -1,0 +1,223 @@
+const crypto = require('crypto');
+const { Queue, Worker, QueueEvents, UnrecoverableError } = require('bullmq');
+const {
+  getQueueConfig,
+  getProducerConnection,
+  getWorkerConnection,
+  closeQueueConnections,
+} = require('./queueRedis');
+const { QUEUE_NAMES, QUEUE_POLICIES, validateJobPayload, classifyJobError } = require('./queueConfig');
+
+const queues = new Map();
+const workers = new Map();
+const queueEventsMap = new Map();
+const processors = new Map();
+
+const runtimeStats = {
+  submitted: 0,
+  completed: 0,
+  failed: 0,
+  unrecoverable: 0,
+  stalled: 0,
+  workerRestarts: 0,
+  totalDurationMs: 0,
+};
+
+function getQueue(queueName) {
+  if (!Object.values(QUEUE_NAMES).includes(queueName)) {
+    throw new Error(`Unknown queue name: ${queueName}`);
+  }
+  if (queues.has(queueName)) return queues.get(queueName);
+  const conn = getProducerConnection();
+  if (!conn) return null;
+  const cfg = getQueueConfig();
+  const policy = QUEUE_POLICIES[queueName];
+  const q = new Queue(queueName, {
+    connection: conn,
+    prefix: cfg.prefix,
+    defaultJobOptions: {
+      attempts: policy.attempts,
+      backoff: policy.backoff,
+      removeOnComplete: policy.removeOnComplete,
+      removeOnFail: policy.removeOnFail,
+    },
+  });
+  queues.set(queueName, q);
+  return q;
+}
+
+function registerProcessor(queueName, handler) {
+  processors.set(queueName, handler);
+}
+
+async function submitJob(queueName, jobName, payload = {}, opts = {}) {
+  const queue = getQueue(queueName);
+  if (!queue) {
+    const err = new Error(`Queue "${queueName}" is unavailable (Queue Redis disabled or disconnected).`);
+    err.code = 'QUEUE_UNAVAILABLE';
+    throw err;
+  }
+  const safePayload = validateJobPayload(jobName, {
+    correlationId: payload.correlationId || crypto.randomBytes(6).toString('hex'),
+    ...payload,
+  });
+  const job = await queue.add(jobName, safePayload, opts);
+  runtimeStats.submitted += 1;
+  return job;
+}
+
+function startWorkers({ groups = null } = {}) {
+  const cfg = getQueueConfig();
+  if (!cfg.queueRedisEnabled || !cfg.workersEnabled) return [];
+  const conn = getWorkerConnection();
+  if (!conn) return [];
+
+  const started = [];
+  for (const [queueName, handler] of processors.entries()) {
+    const policy = QUEUE_POLICIES[queueName];
+    if (Array.isArray(groups) && !groups.includes(policy.group)) continue;
+    if (workers.has(queueName)) continue;
+
+    const worker = new Worker(
+      queueName,
+      async (job) => {
+        const startedAt = Date.now();
+        try {
+          const result = await handler(job);
+          runtimeStats.completed += 1;
+          runtimeStats.totalDurationMs += Date.now() - startedAt;
+          return result;
+        } catch (err) {
+          const cls = classifyJobError(err);
+          if (!cls.retryable) {
+            runtimeStats.unrecoverable += 1;
+            throw new UnrecoverableError(err.message || 'Unrecoverable job failure');
+          }
+          throw err;
+        }
+      },
+      {
+        connection: conn,
+        prefix: cfg.prefix,
+        concurrency: policy.concurrency,
+        lockDuration: policy.lockDuration,
+        ...(policy.limiter ? { limiter: policy.limiter } : {}),
+      }
+    );
+
+    worker.on('failed', () => {
+      runtimeStats.failed += 1;
+    });
+    worker.on('stalled', () => {
+      runtimeStats.stalled += 1;
+    });
+    worker.on('error', (err) => {
+      console.error(`[BullMQ Worker:${queueName}] error:`, err?.message || err);
+    });
+
+    workers.set(queueName, worker);
+    started.push(queueName);
+
+    if (!queueEventsMap.has(queueName)) {
+      const qe = new QueueEvents(queueName, { connection: conn, prefix: cfg.prefix });
+      qe.on('error', () => {});
+      queueEventsMap.set(queueName, qe);
+    }
+  }
+  return started;
+}
+
+async function getQueueHealthMetrics() {
+  const cfg = getQueueConfig();
+  const perQueue = {};
+  if (!cfg.queueRedisEnabled) {
+    return { enabled: false, mode: cfg.mode, queues: perQueue, runtimeStats };
+  }
+
+  for (const name of Object.values(QUEUE_NAMES)) {
+    const q = getQueue(name);
+    if (!q) continue;
+    try {
+      const [counts, waitingJobs] = await Promise.all([
+        q.getJobCounts('waiting', 'active', 'delayed', 'completed', 'failed', 'paused'),
+        q.getWaiting(0, 0),
+      ]);
+      const oldest = waitingJobs[0];
+      const oldestAgeMs = oldest?.timestamp ? Math.max(0, Date.now() - oldest.timestamp) : 0;
+      perQueue[name] = {
+        ...counts,
+        oldestPendingAgeMs: oldestAgeMs,
+        workerActive: workers.has(name),
+      };
+    } catch (err) {
+      perQueue[name] = { error: err?.message || 'Unavailable', workerActive: workers.has(name) };
+    }
+  }
+
+  return {
+    enabled: true,
+    mode: cfg.mode,
+    processRole: cfg.processRole,
+    prefix: cfg.prefix,
+    queues: perQueue,
+    runtimeStats: {
+      ...runtimeStats,
+      avgDurationMs:
+        runtimeStats.completed > 0 ? Number((runtimeStats.totalDurationMs / runtimeStats.completed).toFixed(2)) : 0,
+    },
+  };
+}
+
+async function listFailedJobs(queueName, limit = 25) {
+  const q = getQueue(queueName);
+  if (!q) return [];
+  const failed = await q.getFailed(0, Math.max(0, limit - 1));
+  return failed.map((j) => ({
+    id: j.id,
+    name: j.name,
+    queue: queueName,
+    tenantId: j.data?.tenantId || null,
+    correlationId: j.data?.correlationId || null,
+    attemptsMade: j.attemptsMade,
+    failedReason: String(j.failedReason || '').slice(0, 300),
+    timestamp: j.timestamp ? new Date(j.timestamp).toISOString() : null,
+    finishedOn: j.finishedOn ? new Date(j.finishedOn).toISOString() : null,
+  }));
+}
+
+async function retryFailedJob(queueName, jobId) {
+  const q = getQueue(queueName);
+  if (!q) throw new Error('Queue unavailable');
+  const job = await q.getJob(jobId);
+  if (!job) throw new Error('Failed job not found');
+  await job.retry();
+  return { retried: true, id: job.id, queue: queueName };
+}
+
+async function shutdownQueuesAndWorkers() {
+  const workerList = Array.from(workers.values());
+  workers.clear();
+  await Promise.allSettled(workerList.map((w) => w.close()));
+
+  const qeList = Array.from(queueEventsMap.values());
+  queueEventsMap.clear();
+  await Promise.allSettled(qeList.map((qe) => qe.close()));
+
+  const qList = Array.from(queues.values());
+  queues.clear();
+  await Promise.allSettled(qList.map((q) => q.close()));
+
+  await closeQueueConnections();
+}
+
+module.exports = {
+  QUEUE_NAMES,
+  getQueue,
+  registerProcessor,
+  submitJob,
+  startWorkers,
+  getQueueHealthMetrics,
+  listFailedJobs,
+  retryFailedJob,
+  shutdownQueuesAndWorkers,
+};

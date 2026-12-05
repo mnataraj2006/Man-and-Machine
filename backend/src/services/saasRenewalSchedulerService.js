@@ -220,7 +220,15 @@ function startSaasRenewalScheduler(intervalMs = 60 * 60 * 1000) {
   }
 }
 
+function stopSaasRenewalScheduler() {
+  if (renewalTimer) {
+    clearInterval(renewalTimer);
+    renewalTimer = null;
+  }
+}
+
 module.exports = {
   runSaasLifecycleSweep,
   startSaasRenewalScheduler,
+  stopSaasRenewalScheduler,
 };

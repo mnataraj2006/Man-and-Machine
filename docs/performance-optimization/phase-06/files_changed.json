@@ -1,0 +1,31 @@
+{
+  "created": [
+    "backend/src/jobs/queueRedis.js",
+    "backend/src/jobs/queueConfig.js",
+    "backend/src/jobs/queueRegistry.js",
+    "backend/src/jobs/processors/registerAllProcessors.js",
+    "backend/src/jobs/schedulers/registerSchedulers.js",
+    "backend/src/services/legacyInvoiceMaintenanceService.js",
+    "backend/src/worker.js",
+    "backend/src/scheduler.js",
+    "backend/src/apiOnly.js",
+    "backend/src/testing/phase6BullmqIntegration.test.js",
+    "backend/src/testing/phase6Benchmark.js"
+  ],
+  "modified": [
+    "backend/package.json",
+    "backend/src/server.js",
+    "backend/src/config/redis.js",
+    "backend/src/services/outboxService.js",
+    "backend/src/services/smsSchedulerService.js",
+    "backend/src/services/biometricDeviceSyncService.js",
+    "backend/src/services/membershipEligibilityService.js",
+    "backend/src/services/saasRenewalSchedulerService.js",
+    "backend/src/services/saasUsageEntitlementService.js",
+    "backend/src/middleware/tenantConcurrencyGuard.js",
+    "backend/src/controllers/platformController.js",
+    "backend/src/routes/platformRoutes.js",
+    "backend/src/testing/phase3SecurityAndConcurrency.test.js",
+    "backend/src/testing/phase4RedisIntegration.test.js"
+  ]
+}

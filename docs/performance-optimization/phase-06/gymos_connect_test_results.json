@@ -1,0 +1,6 @@
+{
+  "command": "npm test",
+  "passed": 4,
+  "failed": 0,
+  "status": "PASS"
+}

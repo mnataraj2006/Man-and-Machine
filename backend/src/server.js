@@ -11,10 +11,10 @@ const { monitoringMiddleware } = require('./services/monitoringService');
 const seedAdmin = require('./scripts/seedAdmin');
 const bootstrapPlatformOwner = require('./scripts/bootstrapPlatformOwner');
 const { initSocketServer } = require('./services/socketService');
-const { startSmsScheduler } = require('./services/smsSchedulerService');
-const { startBiometricRetryScheduler } = require('./services/biometricDeviceSyncService');
-const { startMembershipExpiryScheduler } = require('./services/membershipEligibilityService');
-const { startSaasRenewalScheduler } = require('./services/saasRenewalSchedulerService');
+const { startSmsScheduler, stopSmsScheduler } = require('./services/smsSchedulerService');
+const { startBiometricRetryScheduler, stopBiometricRetryScheduler } = require('./services/biometricDeviceSyncService');
+const { startMembershipExpiryScheduler, stopMembershipExpiryScheduler } = require('./services/membershipEligibilityService');
+const { startSaasRenewalScheduler, stopSaasRenewalScheduler } = require('./services/saasRenewalSchedulerService');
 const { startOutboxWorker, stopOutboxWorker } = require('./services/outboxService');
 const authRoutes = require('./routes/authRoutes');
 const branchRoutes = require('./routes/branchRoutes');
@@ -485,23 +485,49 @@ const startServer = async () => {
     const httpServer = http.createServer(app);
     httpServer.requestTimeout = 30000;
     initSocketServer(httpServer, corsOptions);
-    httpServer.listen(PORT, () => {
-      console.log(`Server running on port ${PORT} (${envCheck.environment})`);
-      startSmsScheduler();
-      startBiometricRetryScheduler();
-      startMembershipExpiryScheduler();
-      startSaasRenewalScheduler();
-      startOutboxWorker();
+    httpServer.listen(PORT, async () => {
+      const queueRedis = require('./jobs/queueRedis');
+      const qCfg = queueRedis.getQueueConfig();
+      console.log(`Server running on port ${PORT} (${envCheck.environment}) role=${qCfg.processRole} bgMode=${qCfg.mode}`);
+
+      if (qCfg.mode === 'bullmq' && qCfg.queueRedisEnabled) {
+        try {
+          if (qCfg.processRole === 'all' && qCfg.workersEnabled) {
+            const { registerAllProcessors } = require('./jobs/processors/registerAllProcessors');
+            const { startWorkers } = require('./jobs/queueRegistry');
+            registerAllProcessors();
+            startWorkers();
+          }
+          if (qCfg.schedulersEnabled && (qCfg.processRole === 'all' || qCfg.processRole === 'scheduler')) {
+            const { registerDistributedSchedulers } = require('./jobs/schedulers/registerSchedulers');
+            await registerDistributedSchedulers();
+          }
+        } catch (qErr) {
+          console.error('[BullMQ] Startup initialization error:', qErr?.message || qErr);
+        }
+      } else if (qCfg.mode === 'legacy' && qCfg.processRole !== 'api') {
+        startSmsScheduler();
+        startBiometricRetryScheduler();
+        startMembershipExpiryScheduler();
+        startSaasRenewalScheduler();
+        startOutboxWorker();
+      }
     });
 
     const shutdown = (signal) => {
       console.log(`Received ${signal}. Starting graceful shutdown...`);
+      stopSmsScheduler();
+      stopBiometricRetryScheduler();
+      stopMembershipExpiryScheduler();
+      stopSaasRenewalScheduler();
       stopOutboxWorker();
       httpServer.close(async () => {
         try {
           const mongoose = require('mongoose');
           const redisManager = require('./config/redis');
           const passwordService = require('./services/passwordService');
+          const { shutdownQueuesAndWorkers } = require('./jobs/queueRegistry');
+          await shutdownQueuesAndWorkers();
           await passwordService.shutdown();
           await redisManager.closeAll();
           await mongoose.disconnect();
@@ -536,6 +562,8 @@ const startServer = async () => {
     process.exit(1);
   }
 };
+
+app.startServer = startServer;
 
 // Only run listener if this file is executed directly
 if (require.main === module) {

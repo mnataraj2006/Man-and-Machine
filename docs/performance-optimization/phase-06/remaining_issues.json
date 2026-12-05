@@ -1,0 +1,22 @@
+{
+  "issues": [
+    {
+      "id": "P6-COND-01",
+      "severity": "medium",
+      "title": "30-minute staging soak test not executed",
+      "details": "Local 30-second endurance test passed (3,210 requests, 0 errors, p95 event-loop lag 18.73 ms), but 30-minute continuous staging soak remains pending."
+    },
+    {
+      "id": "P6-COND-02",
+      "severity": "low",
+      "title": "Client list c=10 p95 (236.31 ms) above 180 ms aspirational target",
+      "details": "Improved 23.25% over Phase 5 (307.89 ms -> 236.31 ms), but still above 180 ms under local single-host load."
+    },
+    {
+      "id": "P6-COND-03",
+      "severity": "low",
+      "title": "Pre-existing Playwright selector/fixture drift in auth & routing-sync specs",
+      "details": "qa-playwright/tests/routing-sync.spec.ts (1/2 pass) and qa-playwright/tests/auth/ (5/12 pass) have stale selectors and QA tenant subscription fixture state."
+    }
+  ]
+}

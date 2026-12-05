@@ -1,0 +1,59 @@
+{
+  "suites": [
+    {
+      "name": "phase6BullmqIntegration.test.js",
+      "status": "PASS",
+      "exitCode": 0
+    },
+    {
+      "name": "test:safety",
+      "status": "PASS",
+      "exitCode": 0
+    },
+    {
+      "name": "test:phase1",
+      "status": "PASS",
+      "exitCode": 0
+    },
+    {
+      "name": "test:renewal",
+      "status": "PASS",
+      "exitCode": 0
+    },
+    {
+      "name": "test:biometric-setup",
+      "status": "PASS",
+      "exitCode": 0
+    },
+    {
+      "name": "phase2PaginationAndIsolation.test.js",
+      "status": "PASS",
+      "exitCode": 0
+    },
+    {
+      "name": "phase3SecurityAndConcurrency.test.js",
+      "status": "PASS",
+      "exitCode": 0
+    },
+    {
+      "name": "phase4RedisIntegration.test.js",
+      "status": "PASS",
+      "exitCode": 0
+    },
+    {
+      "name": "phase5PasswordAndRuntime.test.js",
+      "status": "PASS",
+      "exitCode": 0
+    },
+    {
+      "name": "platformPlansRedesign.test.js",
+      "status": "PASS",
+      "exitCode": 0
+    },
+    {
+      "name": "platformFeatureManagement.test.js",
+      "status": "PASS",
+      "exitCode": 0
+    }
+  ]
+}

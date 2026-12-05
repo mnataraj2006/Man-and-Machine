@@ -1,0 +1,8 @@
+{
+  "endpoints": [
+    "GET /api/platform/queues/health",
+    "GET /api/platform/queues/:queueName/failed",
+    "POST /api/platform/queues/:queueName/failed/:jobId/retry",
+    "POST /api/platform/maintenance/legacy-invoice-sync"
+  ]
+}
