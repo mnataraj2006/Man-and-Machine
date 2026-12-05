@@ -6,7 +6,6 @@ const { requireFeature } = require('../services/saasUsageEntitlementService');
 const adminController = require('../controllers/adminController');
 const valueConfigController = require('../controllers/valueConfigController');
 const financeRoutes = require('./financeRoutes');
-const websiteAdminRoutes = require('./websiteAdminRoutes');
 const employeeRoutes = require('./employeeRoutes');
 const smsRoutes = require('./smsRoutes');
 const employeeController = require('../controllers/employeeController');
@@ -34,9 +33,6 @@ router.put('/tenant-config/:section', tenantConfigController.updateSection);
 
 // Finance Module Routes (/api/admin/finance/*)
 router.use('/finance', financeRoutes);
-
-// Website Content & Gallery CMS Routes (/api/admin/website/*)
-router.use('/website', websiteAdminRoutes);
 
 // Employee Management Routes (/api/admin/employees/*)
 router.use('/employees', employeeRoutes);

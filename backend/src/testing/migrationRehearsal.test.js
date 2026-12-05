@@ -22,10 +22,7 @@ const { createTestEnvironment, assertFixture } = require('./testEnvironment');
   const BiometricDevice = require('../models/BiometricDevice');
   const BiometricUserMapping = require('../models/BiometricUserMapping');
   const BiometricEnrollment = require('../models/BiometricEnrollment');
-  const WebsiteContent = require('../models/WebsiteContent');
   const branchMigration = require('../scripts/migrateLegacyBranchOwnership');
-  const websiteMigration = require('../scripts/migrateWebsiteContentTenancy');
-  const { MIGRATIONS } = require('../scripts/migrationRunner');
 
   const tenantA = await Tenant.create({ name: 'Legacy Gym', slug: 'legacy-gym' });
   const tenantB = await Tenant.create({ name: 'Second Gym', slug: 'second-gym' });
@@ -51,28 +48,6 @@ const { createTestEnvironment, assertFixture } = require('./testEnvironment');
   const mapping = await BiometricUserMapping.create({ tenantId: tenantA._id, branchId, deviceId: device._id, biometricUserId: '9001', clientProfileId: client._id });
   const enrollment = await BiometricEnrollment.create({ tenantId: tenantA._id, branchId, deviceId: device._id, biometricUserId: '9001', clientProfileId: client._id });
   const attendance = await Attendance.create({ tenantId: tenantA._id, branchId, userId: user._id, date: new Date(), type: 'CHECK_IN' });
-
-  await WebsiteContent.collection.insertOne({ _id: new mongoose.Types.ObjectId(), key: 'main', hero: { headline: 'Legacy tenant page' } });
-  await WebsiteContent.collection.dropIndex('key_1');
-  await WebsiteContent.collection.createIndex({ key: 1 }, { unique: true, name: 'key_1' });
-  const contentId = (await WebsiteContent.collection.findOne({ key: 'main' }))._id;
-  const websiteDry = await websiteMigration.run({ dryRun: true });
-  assert.equal(websiteDry.unresolved.length, 1);
-  const websiteApply = await websiteMigration.run({ dryRun: false, tenantId: String(tenantA._id), contentId: String(contentId) });
-  assert.equal(websiteApply.assignedCount, 1);
-  const indexMigration = MIGRATIONS.find((migration) => migration.id === '20261204_01_tenant_website_content_index');
-  assert.ok(indexMigration);
-  const indexResult = await indexMigration.run({ dryRun: false });
-  assert.equal(indexResult.droppedGlobalIndex, true);
-  await assert.rejects(() => WebsiteContent.collection.insertOne({ key: 'main', tenantId: tenantA._id }));
-  await WebsiteContent.collection.insertOne({ key: 'main', tenantId: tenantB._id });
-  const indexes = await WebsiteContent.collection.indexes();
-  assert.equal(indexes.some((i) => i.name === 'key_1' && i.unique), false);
-  assert.equal(indexes.some((i) => i.unique && i.key.tenantId === 1 && i.key.key === 1), true);
-  await WebsiteContent.collection.dropIndex('tenantId_1_key_1'); // Simulate interruption after the old index drop but before replacement creation.
-  const recoveredIndex = await indexMigration.run({ dryRun: false });
-  assert.equal(recoveredIndex.tenantIndexEnsured, true, 'rerun completes an interrupted old-index transition');
-  assert.equal((await WebsiteContent.collection.indexes()).some((i) => i.unique && i.key.tenantId === 1 && i.key.key === 1), true);
 
   const mappingPath = path.join(os.tmpdir(), `gymos-migration-${fixture.id}.json`);
   fs.writeFileSync(mappingPath, JSON.stringify([{ branchId: String(branchId), tenantId: String(tenantA._id), confirmedBy: 'Fixture Administrator' }]));

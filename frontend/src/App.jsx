@@ -47,8 +47,6 @@ const WhatsAppSettings = lazy(() => import('./pages/Admin/WhatsApp.jsx'));
 const AdminSmsSettings = lazy(() => import('./pages/Admin/SmsSettings.jsx'));
 const AdminFinanceSummary = lazy(() => import('./pages/Admin/Finance/FinanceSummary.jsx'));
 const AdminCashApprovals = lazy(() => import('./pages/Admin/Finance/CashApprovals.jsx'));
-const AdminWebsiteGallery = lazy(() => import('./pages/Admin/Website/GalleryManager.jsx'));
-const AdminWebsiteContent = lazy(() => import('./pages/Admin/Website/ContentManager.jsx'));
 const AdminAllInvoices = lazy(() => import('./pages/Admin/Finance/AllInvoices.jsx'));
 const AdminTodayInvoices = lazy(() => import('./pages/Admin/Finance/TodayInvoices.jsx'));
 const AdminDailyCollections = lazy(() => import('./pages/Admin/Finance/DailyCollections.jsx'));
@@ -426,10 +424,6 @@ export default function App() {
       adminContent = gateIfMissing('ADVANCED_REPORTS', 'Advanced Reports', <AdminReports initialCategory={cat || null} onNavigate={navigate} />);
     } else if (currentPath === '/admin/notifications') {
       adminContent = <AdminNotifications onNavigate={navigate} />;
-    } else if (currentPath === '/admin/website/gallery') {
-      adminContent = <AdminWebsiteGallery onNavigate={navigate} />;
-    } else if (currentPath === '/admin/website/content') {
-      adminContent = <AdminWebsiteContent onNavigate={navigate} />;
     } else if (currentPath === '/admin/settings') {
       adminContent = (
         <AdminSettings

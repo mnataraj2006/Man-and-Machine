@@ -14,12 +14,9 @@ const { validateEnvironment } = require('../config/envValidator');
   const SaasSubscription = require('../models/SaasSubscription');
   const TrainerProfile = require('../models/TrainerProfile');
   const MembershipPlan = require('../models/MembershipPlan');
-  const WebsiteContent = require('../models/WebsiteContent');
-  const WebsiteMedia = require('../models/WebsiteMedia');
   const serverApp = require('../server');
 
   await Branch.init();
-  await WebsiteContent.init();
   const initialBranchCount = await Branch.countDocuments({});
   assert.equal(initialBranchCount, 0, 'fresh fixture must have no legacy branches');
 
@@ -31,12 +28,6 @@ const { validateEnvironment } = require('../config/envValidator');
   const branchB = await Branch.create({ tenantId: tenantB._id, name: 'Beta Central', code: 'BC1', city: 'Chennai' });
   assert.notEqual(String(branchA.tenantId), String(branchB.tenantId));
   await assert.rejects(() => Branch.create({ name: 'Unowned', city: 'No City' }));
-
-  await WebsiteContent.create({ tenantId: tenantA._id, key: 'main' });
-  await WebsiteContent.create({ tenantId: tenantB._id, key: 'main' });
-  assert.equal(await WebsiteContent.countDocuments({ key: 'main' }), 2);
-  const concurrent = await Promise.all(Array.from({ length: 12 }, () => WebsiteContent.getOrCreateMain(tenantA._id)));
-  assert.equal(new Set(concurrent.map((d) => String(d._id))).size, 1, 'concurrent initialization returns one CMS record');
 
   await MembershipPlan.create({ tenantId: tenantA._id, name: 'A Plan', durationDays: 30, branchPricing: [{ branchId: branchA._id, basePrice: 1200, finalPrice: 1200, isAvailable: true }] });
   await MembershipPlan.create({ tenantId: tenantB._id, name: 'B Plan', durationDays: 30, branchPricing: [{ branchId: branchB._id, basePrice: 2700, finalPrice: 2700, isAvailable: true }] });
@@ -62,17 +53,8 @@ const { validateEnvironment } = require('../config/envValidator');
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
   const tokenFor = (user) => jwt.sign({ id: String(user._id), tokenVersion: 0 }, process.env.JWT_SECRET, { algorithm: 'HS256' });
   const adminBToken = tokenFor(adminB);
-  let response = await fetch(`${baseUrl}/api/admin/website/content?tenantId=${tenantA._id}`, { headers: { Authorization: `Bearer ${adminBToken}` } });
-  let tenantBContent = (await response.json()).content;
-  assert.equal(String(tenantBContent.tenantId), String(tenantB._id), 'tenant query injection cannot read another gym CMS');
-  response = await fetch(`${baseUrl}/api/admin/website/content/hero`, { method: 'PUT', headers: { Authorization: `Bearer ${adminBToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ tenantId: String(tenantA._id), headline: 'Beta private headline' }) });
-  assert.equal(response.status, 200);
-  const tenantAContentAfter = await WebsiteContent.findOne({ tenantId: tenantA._id, key: 'main' }).lean();
-  const tenantBContentAfter = await WebsiteContent.findOne({ tenantId: tenantB._id, key: 'main' }).lean();
-  assert.notEqual(tenantAContentAfter.hero.headline, 'Beta private headline', 'tenant B write cannot modify tenant A content');
-  assert.equal(tenantBContentAfter.hero.headline, 'Beta private headline', 'tenant B can modify its own CMS content');
-  response = await fetch(`${baseUrl}/api/admin/website/content`, { headers: { Authorization: `Bearer ${tokenFor(platformAdmin)}` } });
-  assert.equal(response.status, 403, 'platform users cannot modify tenant CMS through gym admin routes');
+  let response = await fetch(`${baseUrl}/api/admin/website/content`, { headers: { Authorization: `Bearer ${adminBToken}` } });
+  assert.equal(response.status, 404, 'retired admin website CMS endpoint must return 404');
   response = await fetch(`${baseUrl}/api/membership-plans/available`);
   assert.equal(response.status, 400, 'membership preview requires explicit branch');
   response = await fetch(`${baseUrl}/api/membership-plans/available?branchId=${branchA._id}`);
@@ -105,13 +87,8 @@ const { validateEnvironment } = require('../config/envValidator');
   assert.equal(noClaimsPublic.rating, null, 'missing rating must not be invented');
   assert.equal(noClaimsPublic.ratingCount, 0, 'missing review count remains zero');
   assert.equal(directory.trainers.some((trainer) => trainer.name === 'Unpublished Coach' || trainer.name === 'Inactive Coach'), false, 'only active trainers with explicit publication consent are listed');
-  const noTenantContent = await fetch(`${baseUrl}/api/public/website-content`);
-  assert.equal(noTenantContent.status, 400, 'website content requires selected listed tenant');
-  assert.equal((await fetch(`${baseUrl}/api/public/website-content?tenantId=${tenantB._id}`)).status, 404, 'suspended tenant content hidden');
-  assert.equal((await fetch(`${baseUrl}/api/public/gallery?tenantId=${tenantA._id}&limit=1000`)).status, 200);
-  const maximumPage = await (await fetch(`${baseUrl}/api/public/gallery?tenantId=${tenantA._id}&page=1&limit=1000`)).json();
-  assert.equal(maximumPage.limit, 100, 'gallery page size is capped');
-  assert.equal((await fetch(`${baseUrl}/api/public/gallery?tenantId=${tenantA._id}&page=2&limit=1`)).status, 200, 'gallery pagination accepts later pages');
+  assert.equal((await fetch(`${baseUrl}/api/public/website-content`)).status, 404, 'retired public website-content returns 404');
+  assert.equal((await fetch(`${baseUrl}/api/public/gallery?tenantId=${tenantA._id}`)).status, 404, 'retired public gallery returns 404');
 
   const trainerToken = tokenFor(userA);
   response = await fetch(`${baseUrl}/api/trainer/profile`, { method: 'PUT', headers: { Authorization: `Bearer ${trainerToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ isPubliclyVisible: true }) });
@@ -119,27 +96,10 @@ const { validateEnvironment } = require('../config/envValidator');
   response = await fetch(`${baseUrl}/api/trainer/profile`, { method: 'PUT', headers: { Authorization: `Bearer ${trainerToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ isPubliclyVisible: 'yes' }) });
   assert.equal(response.status, 400, 'invalid publication consent value rejected');
 
-  await Tenant.updateOne({ _id: tenantB._id }, { $set: { status: 'ACTIVE', 'memberRegistrationSettings.isPubliclyListed': false } });
-  assert.equal((await fetch(`${baseUrl}/api/public/website-content?tenantId=${tenantB._id}`)).status, 404, 'private gym content hidden');
   await Tenant.updateOne({ _id: tenantB._id }, { $set: { status: 'ARCHIVED', 'memberRegistrationSettings.isPubliclyListed': true } });
-  assert.equal((await fetch(`${baseUrl}/api/public/website-content?tenantId=${tenantB._id}`)).status, 404, 'archived gym content hidden');
+  assert.equal((await fetch(`${baseUrl}/api/public/website-content?tenantId=${tenantB._id}`)).status, 404, 'retired public website-content returns 404');
+  assert.equal((await fetch(`${baseUrl}/api/public/gallery?tenantId=${tenantA._id}`)).status, 404, 'retired public gallery returns 404');
   assert.equal((await fetch(`${baseUrl}/api/membership-plans/available?branchId=${branchB._id}`)).status, 404, 'archived gym membership previews are unavailable');
-
-  await Tenant.updateOne({ _id: tenantB._id }, { $set: { status: 'ACTIVE', 'memberRegistrationSettings.isPubliclyListed': true } });
-  const { invalidateEntitlementCache } = require('../services/saasUsageEntitlementService');
-  invalidateEntitlementCache(tenantB._id);
-
-  const mediaA = await WebsiteMedia.create({ tenantId: tenantA._id, type: 'VIDEO', title: 'A Media', mediaUrl: 'https://www.youtube.com/watch?v=sample', category: 'GYM' });
-  const mediaB = await WebsiteMedia.create({ tenantId: tenantB._id, type: 'VIDEO', title: 'B Media', mediaUrl: 'https://www.youtube.com/watch?v=sample', category: 'GYM' });
-  require('../utils/dashboardCache').clearAllDashboardCache();
-  const mediaResponse = await fetch(`${baseUrl}/api/public/gallery?tenantId=${tenantA._id}`);
-  const galleryA = await mediaResponse.json();
-  assert.equal(galleryA.total, 1);
-  assert.equal(galleryA.items[0].title, 'A Media');
-  assert.equal(galleryA.items.some((item) => String(item._id) === String(mediaB._id)), false);
-  assert.equal(galleryA.items[0].tenantId, undefined, 'public media excludes tenant identity and storage keys');
-  assert.equal(galleryA.limit, 24);
-  assert.equal((await fetch(`${baseUrl}/api/public/gallery?tenantId=${tenantA._id}&limit=1000`)).status, 200);
 
   const freshEnv = validateEnvironment({ NODE_ENV: 'test', APP_ENV: 'test' });
   assert.equal(freshEnv.ok, true);

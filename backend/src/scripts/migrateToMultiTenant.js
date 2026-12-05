@@ -54,8 +54,6 @@ const EmailLog = require('../models/EmailLog');
 const WhatsAppAutomation = require('../models/WhatsAppAutomation');
 const WhatsAppTemplate = require('../models/WhatsAppTemplate');
 const WhatsAppMessage = require('../models/WhatsAppMessage');
-const WebsiteContent = require('../models/WebsiteContent');
-const WebsiteMedia = require('../models/WebsiteMedia');
 
 const { PLATFORM_ROLES } = require('../utils/platformPermissions');
 
@@ -103,8 +101,6 @@ const TENANT_OWNED_MODELS = [
   { name: 'WhatsAppAutomation', model: WhatsAppAutomation },
   { name: 'WhatsAppTemplate', model: WhatsAppTemplate },
   { name: 'WhatsAppMessage', model: WhatsAppMessage },
-  { name: 'WebsiteContent', model: WebsiteContent },
-  { name: 'WebsiteMedia', model: WebsiteMedia },
 ];
 
 async function migrateToMultiTenant({ dryRun = false } = {}) {

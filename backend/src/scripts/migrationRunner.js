@@ -15,39 +15,11 @@ const BiometricEnrollment = require('../models/BiometricEnrollment');
 const Tenant = require('../models/Tenant');
 const saasSubscriptionService = require('../services/saasSubscriptionService');
 const entitlementService = require('../services/saasUsageEntitlementService');
-const WebsiteContent = require('../models/WebsiteContent');
 
 const MIGRATION_LOCK_KEY = 'DATABASE_MIGRATION_RUNNER';
 const MIGRATION_INSTANCE_ID = `${os.hostname()}-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
 
 const MIGRATIONS = [
-  {
-    id: '20261204_01_tenant_website_content_index',
-    description: 'Replace WebsiteContent global key uniqueness with tenant-qualified key uniqueness after reporting ownership conflicts',
-    run: async ({ dryRun }) => {
-      const col = WebsiteContent.collection;
-      const docs = await col.find({}).toArray();
-      const unresolved = docs.filter((d) => !d.tenantId).map((d) => ({ id: String(d._id), key: d.key || 'main' }));
-      const duplicateGroups = await col.aggregate([
-        { $match: { tenantId: { $type: 'objectId' } } },
-        { $group: { _id: { tenantId: '$tenantId', key: '$key' }, count: { $sum: 1 } } },
-        { $match: { count: { $gt: 1 } } },
-      ]).toArray();
-      if (duplicateGroups.length) {
-        throw new Error(`Duplicate tenant website content keys found (${duplicateGroups.length} groups). Resolve before index migration.`);
-      }
-      const indexes = await col.indexes().catch(() => []);
-      const globalUnique = indexes.find((i) => i.name === 'key_1' && i.unique);
-      if (unresolved.length) {
-        return { documentsInspected: docs.length, unresolved, duplicateGroups, droppedGlobalIndex: false, tenantIndexEnsured: false, dryRun, mutated: false, blocked: 'EXPLICIT_TENANT_MAPPING_REQUIRED' };
-      }
-      if (!dryRun) {
-        if (globalUnique) await col.dropIndex('key_1');
-        await col.createIndex({ tenantId: 1, key: 1 }, { unique: true, partialFilterExpression: { tenantId: { $type: 'objectId' } }, background: true });
-      }
-      return { documentsInspected: docs.length, unresolved, duplicateGroups, droppedGlobalIndex: Boolean(globalUnique && !dryRun), tenantIndexEnsured: !dryRun, dryRun, mutated: !dryRun };
-    },
-  },
   {
     id: '20261204_02_unowned_branch_review',
     description: 'Report unowned legacy branches and dependency counts without assigning or mutating ownership',

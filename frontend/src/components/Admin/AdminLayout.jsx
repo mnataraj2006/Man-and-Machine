@@ -27,8 +27,6 @@ import {
   PieChart,
   SlidersHorizontal,
   Fingerprint,
-  Globe,
-  Image as ImageIcon,
   Briefcase,
   MessageSquare,
 } from 'lucide-react';
@@ -120,8 +118,6 @@ export default function AdminLayout({ children, currentPath, onNavigate, onLogou
         { label: 'Announcements', path: '/admin/notifications', icon: Megaphone },
         { label: 'WhatsApp', path: '/admin/settings/whatsapp', icon: MessageCircle, featureKey: 'WHATSAPP_NOTIFICATIONS' },
         { label: 'Communication Settings', path: '/admin/settings/sms', icon: MessageSquare },
-        { label: 'Gym Gallery', path: '/admin/website/gallery', icon: ImageIcon },
-        { label: 'Website Content', path: '/admin/website/content', icon: Globe },
         { label: 'Setup & Onboarding', path: '/admin/onboarding', icon: SlidersHorizontal },
         { label: 'Gym Configuration', path: '/admin/settings/tenant', icon: SlidersHorizontal },
         { label: 'Value Configuration', path: '/admin/settings/value-configuration', icon: SlidersHorizontal },
