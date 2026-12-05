@@ -1,7 +1,0 @@
-{
-  "productionPrerequisites": [
-    "Set MFA_ENCRYPTION_KEY / MFA_ENCRYPTION_KEYS in production secret manager and run migrateMfaSecrets.js --dry-run then --apply",
-    "Set TRUST_PROXY explicitly to match production reverse proxy hop count (e.g. 1)",
-    "Run Phase 1 unique index migrations in production maintenance window"
-  ]
-}

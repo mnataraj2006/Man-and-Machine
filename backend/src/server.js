@@ -183,9 +183,13 @@ app.get('/api/health', (req, res) => {
 app.get('/api/health/ready', async (req, res) => {
   const mongoose = require('mongoose');
   const redisManager = require('./config/redis');
+  const queueRegistry = require('./jobs/queueRegistry');
   const { getAdapterStatus } = require('./services/socketService');
   const dbReady = mongoose.connection.readyState === 1;
   const redisHealth = await redisManager.getHealthSummary();
+  const queueHealth = typeof queueRegistry.getHealthSummary === 'function'
+    ? await Promise.resolve(queueRegistry.getHealthSummary()).catch(() => null)
+    : null;
   const degraded = redisHealth.enabled && redisHealth.status !== redisManager.STATES.READY;
   res.status(dbReady ? 200 : 503).json({
     success: dbReady,
@@ -198,6 +202,7 @@ app.get('/api/health/ready', async (req, res) => {
       lastLatencyMs: redisHealth.lastLatencyMs,
       socketAdapter: getAdapterStatus(),
     },
+    ...(queueHealth ? { bullmq: queueHealth } : {}),
     release: getReleaseMetadata(),
   });
 });

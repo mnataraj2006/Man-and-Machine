@@ -31,12 +31,24 @@ Thumbs.db
 *.swp
 *.swo
 
-# Test coverage
+# Test coverage and Playwright artifacts
 coverage/
+test-results/
+**/test-results/
+playwright-report/
+**/playwright-report/
+redis-binaries/
 
-# Local ADMS bridge runtime data
+# Backup and installer artifacts
+*.before-*
+dist-installer/
+performance-testing/k6/results/
+
+# Local ADMS bridge and GymOS Connect runtime data
 ManAndMachine-ADMS-Bridge/data/
 ManAndMachine-ADMS-Bridge/logs/
+gymos-connect/data/
+gymos-connect/logs/
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal

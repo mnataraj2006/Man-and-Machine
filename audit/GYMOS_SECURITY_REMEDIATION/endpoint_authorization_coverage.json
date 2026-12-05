@@ -1,6 +1,0 @@
-{
-  "billingEndpointsTested": 8,
-  "authMfaEndpointsTested": 5,
-  "registrationEndpointsTested": 2,
-  "tenantIsolationEndpointsTested": 2
-}

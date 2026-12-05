@@ -1,8 +1,0 @@
-{
-  "dashboardPendingBalance": 1000,
-  "pendingBalanceReminderCount": 1,
-  "assertions": {
-    "calc001_dashboardPending1000": true,
-    "calc001_reminderHasPartialInvoice": true
-  }
-}

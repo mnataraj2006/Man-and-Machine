@@ -52,6 +52,7 @@ function createRetryManager({ queue, renderClient, settings, logger }) {
       attemptCount: retryUpdate.attemptCount,
       error: errorMessage,
     });
+    return { rateLimited: result.statusCode === 429 };
   }
 
   async function flushOnce() {
@@ -70,7 +71,11 @@ function createRetryManager({ queue, renderClient, settings, logger }) {
 
         for (const event of batch) {
           if (stopped) break;
-          await processSingleEvent(event);
+          const outcome = await processSingleEvent(event);
+          if (outcome && outcome.rateLimited) {
+            logger.warn('Pausing ADMS batch flush due to HTTP 429 rate limit');
+            break;
+          }
         }
       } while (flushRequested && !stopped);
     } catch (err) {

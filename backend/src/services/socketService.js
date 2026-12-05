@@ -9,6 +9,9 @@ const redisManager = require('../config/redis');
 let io = null;
 let adapterStatus = 'IN_MEMORY';
 const ALLOWED_SOCKET_ROLES = ['GYM_OWNER', 'GYM_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'RECEPTIONIST'];
+const MAX_TOTAL_CONNECTIONS = Math.max(100, parseInt(process.env.SOCKET_MAX_TOTAL_CONNECTIONS, 10) || 5000);
+const MAX_TENANT_CONNECTIONS = Math.max(20, parseInt(process.env.SOCKET_MAX_CONNECTIONS_PER_TENANT, 10) || 500);
+const tenantConnectionCounts = new Map();
 
 const initSocketServer = (httpServer, corsOptions = {}) => {
   if (io) return io;
@@ -86,6 +89,15 @@ const initSocketServer = (httpServer, corsOptions = {}) => {
         }
       }
 
+      if (io && io.engine && io.engine.clientsCount >= MAX_TOTAL_CONNECTIONS) {
+        return next(new Error('Service Unavailable: Socket connection capacity reached'));
+      }
+
+      const tenantKey = user.tenantId ? String(user.tenantId) : 'GLOBAL';
+      if ((tenantConnectionCounts.get(tenantKey) || 0) >= MAX_TENANT_CONNECTIONS) {
+        return next(new Error('Too Many Connections: Tenant WebSocket limit reached'));
+      }
+
       socket.user = {
         id: String(user._id),
         role: user.role,
@@ -101,6 +113,13 @@ const initSocketServer = (httpServer, corsOptions = {}) => {
 
   io.on('connection', (socket) => {
     const { id, tenantId, branchId } = socket.user;
+    const tenantKey = tenantId || 'GLOBAL';
+    tenantConnectionCounts.set(tenantKey, (tenantConnectionCounts.get(tenantKey) || 0) + 1);
+    socket.once('disconnect', () => {
+      const cur = tenantConnectionCounts.get(tenantKey) || 0;
+      if (cur <= 1) tenantConnectionCounts.delete(tenantKey);
+      else tenantConnectionCounts.set(tenantKey, cur - 1);
+    });
     socket.join(`user:${id}`);
     if (tenantId) {
       socket.join(`tenant:${tenantId}`);
@@ -139,6 +158,7 @@ const getIO = () => io;
 const getAdapterStatus = () => adapterStatus;
 
 const closeSocketServer = async () => {
+  tenantConnectionCounts.clear();
   if (io) {
     await io.close();
     io = null;

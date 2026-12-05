@@ -1,9 +1,0 @@
-{
-  "adminMembershipsQueryStringBugFixed": "frontend/src/services/adminService.js buildQueryString() strips undefined/null/empty params",
-  "csvExportVerified": {
-    "filename": "mm_members_1796487769254.csv",
-    "bytes": 206,
-    "hasHeaderRow": true
-  },
-  "biometricSetupWizardNullGuardVerified": true
-}

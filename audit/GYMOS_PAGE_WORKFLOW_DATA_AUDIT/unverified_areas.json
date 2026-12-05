@@ -1,6 +1,0 @@
-[
-  "Physical biometric ADMS hardware relay activation (simulated API only)",
-  "Live Razorpay production payment capture & bank settlement (sandbox only)",
-  "Live SMTP/SMS/WhatsApp external carrier delivery",
-  "Interactive browser mutation tests on all 77 pages beyond route sweep + auth/signup/entitlement smoke tests"
-]
