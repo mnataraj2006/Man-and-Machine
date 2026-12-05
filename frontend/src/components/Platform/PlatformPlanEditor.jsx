@@ -255,7 +255,8 @@ export default function PlatformPlanEditor({
     return () => {
       active = false;
     };
-  }, [isNew, planId, allPlans.length]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isNew, planId]);
 
   const isDirty = useMemo(
     () => JSON.stringify(draft) !== JSON.stringify(originalDraft),
@@ -356,6 +357,8 @@ export default function PlatformPlanEditor({
     const errMsg = validateDraft();
     if (errMsg) {
       setValidationError(errMsg);
+      onNotify?.('error', errMsg);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
     setValidationError('');
@@ -372,7 +375,10 @@ export default function PlatformPlanEditor({
       setImpactModal(null);
       onSaved?.();
     } catch (err) {
-      setValidationError(err.message || 'Failed to save subscription plan.');
+      const msg = err.message || 'Failed to save subscription plan.';
+      setValidationError(msg);
+      onNotify?.('error', msg);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
       setSaving(false);
     }
@@ -1194,7 +1200,7 @@ export default function PlatformPlanEditor({
             ) : (
               <button
                 type="button"
-                disabled={saving || !isDirty}
+                disabled={saving}
                 onClick={() => handleSave()}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#D62E1F] px-4 py-2 text-xs font-semibold text-white hover:bg-[#B82417] disabled:opacity-50 cursor-pointer"
               >
