@@ -418,7 +418,7 @@ export default function BiometricDeviceSetupWizard({
                       </button>
                     </div>
 
-                    {setupContext?.bridges?.length === 0 ? (
+                    {!setupContext?.bridges?.length ? (
                       <div className="p-4 rounded-md bg-[#FAFAFB] border border-[#E2E4E9] space-y-3">
                         <div>
                           <h4 className="text-sm font-semibold text-[#141418]">Set up GymOS Connect first</h4>
@@ -478,7 +478,7 @@ export default function BiometricDeviceSetupWizard({
                       </div>
                     ) : (
                       <div className="space-y-2">
-                        {setupContext.bridges.map((b) => (
+                        {(setupContext?.bridges || []).map((b) => (
                           <label
                             key={b._id}
                             className={`flex items-start justify-between gap-3 p-3 rounded-md border cursor-pointer ${
