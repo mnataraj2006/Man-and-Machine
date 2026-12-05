@@ -1,5 +1,16 @@
-import React, { useState, useEffect, useCallback, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useCallback, Suspense, lazy as reactLazy } from 'react';
 import { Routes, Route, Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { isChunkLoadError, reloadOnceForStaleChunk } from './utils/chunkRecovery.js';
+
+const lazy = (importer) =>
+  reactLazy(() =>
+    importer().catch((error) => {
+      if (isChunkLoadError(error) && reloadOnceForStaleChunk()) {
+        return new Promise(() => {});
+      }
+      throw error;
+    })
+  );
 
 const LandingPage = lazy(() => import('./pages/LandingPage.jsx'));
 const LegalPage = lazy(() => import('./pages/LegalPage.jsx'));

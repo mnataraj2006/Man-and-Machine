@@ -10,6 +10,15 @@ import './index.css';
 import './styles/theme.css';
 import App from './App.jsx';
 import { ThemeProvider } from './context/ThemeContext.jsx';
+import { reloadOnceForStaleChunk } from './utils/chunkRecovery.js';
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (event) => {
+    if (reloadOnceForStaleChunk()) {
+      event.preventDefault();
+    }
+  });
+}
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
