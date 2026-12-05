@@ -1234,7 +1234,10 @@ const getClientDetails = async (req, res, next) => {
         ? { $or: [{ userId: client._id }, { clientProfileId: profile._id }] }
         : { userId: client._id }
       : { clientProfileId: profile._id };
-    const memberships = await Membership.find(identityQuery).sort({ createdAt: -1 }).populate('branchId', 'city name');
+    const memberships = await Membership.find(identityQuery)
+      .sort({ expiryDate: -1, createdAt: -1 })
+      .populate('branchId', 'city name')
+      .populate('renewedBy', 'name role');
     const payments = await Payment.find(identityQuery).sort({ date: -1 }).populate('branchId', 'city');
     const attendances = client ? await Attendance.find({ userId: id }).sort({ date: -1 }).limit(30).populate('branchId', 'city') : [];
     const workouts = client ? await WorkoutPlan.find({ assignedTo: id }).sort({ createdAt: -1 }) : [];
@@ -3641,13 +3644,74 @@ const createClientMembership = async (req, res, next) => {
   }
 };
 
+const getMembershipRenewalContext = async (req, res, next) => {
+  try {
+    const tenantId = requireTenantId(req);
+    const membershipRenewalService = require('../services/membershipRenewalService');
+    const context = await membershipRenewalService.getRenewalContext({
+      tenantId,
+      actorUser: req.user,
+      clientProfileId: req.query.clientProfileId || null,
+      userId: req.query.userId || null,
+      membershipId: req.query.membershipId || null,
+    });
+    res.status(200).json({ success: true, ...context });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const previewMembershipRenewal = async (req, res, next) => {
+  try {
+    const tenantId = requireTenantId(req);
+    const membershipRenewalService = require('../services/membershipRenewalService');
+    const context = await membershipRenewalService.getRenewalContext({
+      tenantId,
+      actorUser: req.user,
+      clientProfileId: req.body.clientProfileId || null,
+      userId: req.body.userId || null,
+      membershipId: req.body.membershipId || null,
+    });
+    const preview = membershipRenewalService.validateAndComputeRenewal({
+      context,
+      actorUser: req.user,
+      ...req.body,
+    });
+    res.status(200).json({ success: true, preview });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const renewClientMembership = async (req, res, next) => {
+  try {
+    const tenantId = requireTenantId(req);
+    const membershipRenewalService = require('../services/membershipRenewalService');
+    const idempotencyKey =
+      req.headers['idempotency-key'] ||
+      req.body.idempotencyKey ||
+      `renew:${req.body.clientProfileId || req.body.userId || req.body.membershipId}:${Date.now()}`;
+    const result = await membershipRenewalService.executeMembershipRenewal({
+      tenantId,
+      actorUser: req.user,
+      idempotencyKey,
+      payload: req.body,
+    });
+    res.status(200).json(result);
+  } catch (err) {
+    next(err);
+  }
+};
+
 const updateClientMembershipStatus = async (req, res, next) => {
   try {
+    const tenantId = requireTenantId(req);
     const { id } = req.params;
     const { action, extensionMonths, newExpiryDate } = req.body;
 
-    const membership = await Membership.findById(id);
+    const membership = await Membership.findOne({ _id: id, tenantId });
     if (!membership) return res.status(404).json({ success: false, message: 'Membership record not found' });
+    enforceAdminBranchAccess(req.user, membership.branchId);
 
     if (action === 'RENEW') {
       const currentExpiry = new Date(membership.expiryDate);
@@ -5112,6 +5176,9 @@ module.exports = {
   deleteMembershipPlan,
   getClientMemberships,
   createClientMembership,
+  getMembershipRenewalContext,
+  previewMembershipRenewal,
+  renewClientMembership,
   updateClientMembershipStatus,
   getAttendanceOverview,
   getAttendanceEvents,

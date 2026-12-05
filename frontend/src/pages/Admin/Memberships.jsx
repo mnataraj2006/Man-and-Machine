@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import adminService from '../../services/adminService.js';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
+import MembershipRenewalModal from '../../components/Admin/MembershipRenewalModal.jsx';
 
 export default function Memberships({ onNavigate }) {
   const { branches, selectedBranch } = useAdmin();
@@ -37,7 +38,8 @@ export default function Memberships({ onNavigate }) {
 
   // Modals
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
-  const [actionModal, setActionModal] = useState(null); // { membership, action: 'RENEW' | 'EXTEND' | 'PAUSE' | 'CANCEL' }
+  const [renewalTarget, setRenewalTarget] = useState(null);
+  const [actionModal, setActionModal] = useState(null); // { membership, action: 'EXTEND' | 'PAUSE' | 'RESUME' | 'CANCEL' }
   const [actionExtensionMonths, setActionExtensionMonths] = useState(1);
 
   // Forms
@@ -223,7 +225,7 @@ export default function Memberships({ onNavigate }) {
             CLIENT MEMBERSHIPS &amp; SUBSCRIPTIONS
           </h2>
           <p className="text-xs text-[#9CA0A8]">
-            Manage active athlete subscriptions, validity periods, expirations, and renewals.
+            Manage active member subscriptions, validity periods, expirations, and renewals.
           </p>
         </div>
 
@@ -384,7 +386,13 @@ export default function Memberships({ onNavigate }) {
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 type="button"
-                                onClick={() => setActionModal({ membership: m, action: 'RENEW' })}
+                                onClick={() =>
+                                  setRenewalTarget({
+                                    clientProfileId: m.clientProfileId?._id || m.clientProfileId || m.clientSummary?.id || null,
+                                    userId: m.userId?._id || m.userId || null,
+                                    membershipId: m._id,
+                                  })
+                                }
                                 className="px-2 py-1 rounded bg-[#1E1E24] hover:bg-[#D62E1F] hover:text-white text-[#F5F5F7] font-semibold text-[11px] transition-colors cursor-pointer"
                               >
                                 Renew
@@ -596,7 +604,7 @@ export default function Memberships({ onNavigate }) {
           </div>
         </div>
       )}
-      {/* ── ACTION MODAL (RENEW / EXTEND / PAUSE) ── */}
+      {/* ── ACTION MODAL (EXTEND / PAUSE / RESUME / CANCEL) ── */}
       {actionModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
           <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl w-full max-w-sm p-6 relative">
@@ -604,16 +612,16 @@ export default function Memberships({ onNavigate }) {
               className="text-base font-bold uppercase tracking-tight text-[#F5F5F7] mb-2"
               style={{ fontFamily: "'Barlow', sans-serif" }}
             >
-              {actionModal.action === 'RENEW'
-                ? 'Renew Athlete Membership'
-                : actionModal.action === 'EXTEND'
+              {actionModal.action === 'EXTEND'
                 ? 'Extend Expiry Date'
                 : actionModal.action === 'PAUSE'
                 ? 'Pause Subscription'
+                : actionModal.action === 'RESUME'
+                ? 'Resume Subscription'
                 : 'Membership Action'}
             </h3>
             <p className="text-xs text-[#9CA0A8] mb-4">
-              Athlete:{' '}
+              Member:{' '}
               <strong className="text-[#F5F5F7]">
                 {actionModal.membership.clientSummary?.name ||
                   actionModal.membership.userId?.name?.trim() ||
@@ -625,7 +633,7 @@ export default function Memberships({ onNavigate }) {
             </p>
 
             <form onSubmit={handleMembershipAction} className="space-y-4">
-              {(actionModal.action === 'RENEW' || actionModal.action === 'EXTEND') && (
+              {actionModal.action === 'EXTEND' && (
                 <div>
                   <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">
                     Months to Add:
@@ -662,6 +670,17 @@ export default function Memberships({ onNavigate }) {
           </div>
         </div>
       )}
+
+      {/* ── REDESIGNED MEMBERSHIP RENEWAL WORKFLOW ── */}
+      <MembershipRenewalModal
+        isOpen={Boolean(renewalTarget)}
+        onClose={() => setRenewalTarget(null)}
+        clientProfileId={renewalTarget?.clientProfileId}
+        userId={renewalTarget?.userId}
+        membershipId={renewalTarget?.membershipId}
+        onSuccess={() => fetchData()}
+        onNavigate={onNavigate}
+      />
     </div>
   );
 }

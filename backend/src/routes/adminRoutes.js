@@ -97,6 +97,24 @@ router.post('/membership-plans/:id/duplicate', adminController.duplicateMembersh
 router.delete('/membership-plans/:id', adminController.deleteMembershipPlan);
 router.get('/memberships', adminController.getClientMemberships);
 router.post('/memberships', adminController.createClientMembership);
+router.get(
+  '/memberships/renewal-context',
+  requireFeature('MEMBERSHIP_MANAGEMENT'),
+  requireTenantPermission('memberships.renew'),
+  adminController.getMembershipRenewalContext
+);
+router.post(
+  '/memberships/renewal-preview',
+  requireFeature('MEMBERSHIP_MANAGEMENT'),
+  requireTenantPermission('memberships.renew'),
+  adminController.previewMembershipRenewal
+);
+router.post(
+  '/memberships/renew',
+  requireFeature('MEMBERSHIP_MANAGEMENT'),
+  requireTenantPermission('memberships.renew'),
+  adminController.renewClientMembership
+);
 router.put('/memberships/:id/status', adminController.updateClientMembershipStatus);
 
 // 6. Attendance Management

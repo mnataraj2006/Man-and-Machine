@@ -113,6 +113,88 @@ const membershipSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    previousMembershipId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Membership',
+      default: null,
+      index: true,
+    },
+    transactionType: {
+      type: String,
+      enum: ['INITIAL', 'RENEWAL', 'UPGRADE', 'DOWNGRADE', 'REACTIVATION'],
+      default: 'INITIAL',
+      index: true,
+    },
+    discountAmount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    discountReason: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    taxRate: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    taxAmount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    invoiceId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Invoice',
+      default: null,
+      index: true,
+    },
+    invoiceNumber: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    paymentStatus: {
+      type: String,
+      enum: ['PAID', 'PARTIALLY_PAID', 'UNPAID', 'PENDING_APPROVAL'],
+      default: 'PAID',
+    },
+    paidAmount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    outstandingAmount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    notes: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    renewedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    renewedAt: {
+      type: Date,
+      default: null,
+    },
+    pricingSnapshot: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
+    reversal: {
+      isReversed: { type: Boolean, default: false },
+      reversedAt: { type: Date, default: null },
+      reversedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+      reason: { type: String, trim: true, default: '' },
+    },
   },
   {
     timestamps: true,

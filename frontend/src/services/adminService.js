@@ -358,6 +358,29 @@ class AdminService {
     });
   }
 
+  async getMembershipRenewalContext(params = {}) {
+    const clean = Object.fromEntries(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    );
+    const query = new URLSearchParams(clean).toString();
+    return this.request(`/memberships/renewal-context?${query}`);
+  }
+
+  async previewMembershipRenewal(payload) {
+    return this.request('/memberships/renewal-preview', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async renewClientMembership(payload, idempotencyKey) {
+    return this.request('/memberships/renew', {
+      method: 'POST',
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
+      body: JSON.stringify({ ...payload, idempotencyKey }),
+    });
+  }
+
   // 6. Attendance Management
   async getAttendance(params = {}) {
     const query = new URLSearchParams(params).toString();

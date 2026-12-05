@@ -125,10 +125,18 @@ const resolveBranchCode = async (branchId) => {
   return city.replace(/[^a-z0-9]/g, '').toUpperCase().slice(0, 3) || 'GEN';
 };
 
-const generateSequentialNumber = async ({ kind = 'INVOICE', branchId, tenantId = null, date = new Date() }) => {
+const generateSequentialNumber = async ({
+  kind = 'INVOICE',
+  branchId,
+  tenantId = null,
+  date = new Date(),
+  session = null,
+}) => {
   let resolvedTenantId = tenantId || null;
   if (!resolvedTenantId && branchId && mongoose.Types.ObjectId.isValid(branchId)) {
-    const br = await Branch.findById(branchId).select('tenantId').lean();
+    const brQuery = Branch.findById(branchId).select('tenantId');
+    if (session) brQuery.session(session);
+    const br = await brQuery.lean();
     resolvedTenantId = br?.tenantId || null;
   }
 
@@ -144,21 +152,26 @@ const generateSequentialNumber = async ({ kind = 'INVOICE', branchId, tenantId =
   const counterKey = `${kind}:${prefix}:${branchCode}:${year}`;
   const startSeed = Math.max(1, Number(config.invoiceSettings?.sequenceStart) || 1);
   const counterFilter = { tenantId: resolvedTenantId, key: counterKey };
+  const opts = session ? { new: true, session } : { new: true };
 
   let counter = await FinanceCounter.findOneAndUpdate(
     counterFilter,
     { $inc: { seq: 1 } },
-    { new: true }
+    opts
   );
 
   if (!counter) {
     try {
-      counter = await FinanceCounter.create({ tenantId: resolvedTenantId, key: counterKey, seq: startSeed });
+      const [created] = await FinanceCounter.create(
+        [{ tenantId: resolvedTenantId, key: counterKey, seq: startSeed }],
+        session ? { session } : {}
+      );
+      counter = created;
     } catch {
       counter = await FinanceCounter.findOneAndUpdate(
         counterFilter,
         { $inc: { seq: 1 } },
-        { new: true }
+        opts
       );
     }
   }
@@ -293,8 +306,14 @@ const createInvoiceAndOptionalPayment = async ({
   existingPayment = null,
   pendingApproval = false,
   pendingAmount = 0,
+  session = null,
 }) => {
-  const config = await FinanceConfig.getOrCreateConfig();
+  const resolvedTenantId =
+    tenantId ||
+    (branchId
+      ? (await (session ? Branch.findById(branchId).select('tenantId').session(session) : Branch.findById(branchId).select('tenantId')).lean())?.tenantId || null
+      : null);
+  const config = await FinanceConfig.getOrCreateConfig(resolvedTenantId);
   const safeDate = invoiceDate ? new Date(invoiceDate) : new Date();
 
   const resolvedSubtotal = roundMoney(subtotal !== undefined ? subtotal : totalAmount || 0);
@@ -336,7 +355,9 @@ const createInvoiceAndOptionalPayment = async ({
   const invoiceNumber = await generateSequentialNumber({
     kind: 'INVOICE',
     branchId,
+    tenantId: resolvedTenantId,
     date: safeDate,
+    session,
   });
 
   const defaultDueDays = Number(config.invoiceSettings?.defaultDueDays ?? 7);
@@ -399,48 +420,52 @@ const createInvoiceAndOptionalPayment = async ({
             : []),
         ];
 
-  const resolvedTenantId = tenantId || (branchId ? (await Branch.findById(branchId).select('tenantId').lean())?.tenantId || null : null);
-
-  const invoice = await Invoice.create({
-    tenantId: resolvedTenantId,
-    invoiceNumber,
-    clientId,
-    clientProfileId,
-    membershipId,
-    trainerBookingId,
-    branchId,
-    category,
-    description: description || 'Membership & Gym Services',
-    items: builtItems,
-    subtotal: resolvedSubtotal,
-    joiningFee: resolvedJoiningFee,
-    discount: resolvedDiscount,
-    additionalCharges: resolvedAdditional,
-    taxRate: resolvedTaxRate,
-    taxAmount: resolvedTaxAmount,
-    totalAmount: computedTotal,
-    paidAmount: initialPaid,
-    refundedAmount: existingPayment?.status === 'REFUNDED' ? roundMoney(existingPayment.amount) : 0,
-    balanceAmount,
-    status,
-    paymentMethod: normalizedMethod,
-    invoiceDate: safeDate,
-    dueDate: resolvedDueDate,
-    notes: notes || '',
-    createdBy,
-    auditLogs: [
+  const createOpts = session ? { session } : {};
+  const [invoice] = await Invoice.create(
+    [
       {
-        action: 'INVOICE_CREATED',
-        oldAmount: null,
-        newAmount: computedTotal,
-        oldStatus: null,
-        newStatus: status,
-        reason: `Invoice ${invoiceNumber} generated`,
-        userId: createdBy,
-        timestamp: new Date(),
+        tenantId: resolvedTenantId,
+        invoiceNumber,
+        clientId,
+        clientProfileId,
+        membershipId,
+        trainerBookingId,
+        branchId,
+        category,
+        description: description || 'Membership & Gym Services',
+        items: builtItems,
+        subtotal: resolvedSubtotal,
+        joiningFee: resolvedJoiningFee,
+        discount: resolvedDiscount,
+        additionalCharges: resolvedAdditional,
+        taxRate: resolvedTaxRate,
+        taxAmount: resolvedTaxAmount,
+        totalAmount: computedTotal,
+        paidAmount: initialPaid,
+        refundedAmount: existingPayment?.status === 'REFUNDED' ? roundMoney(existingPayment.amount) : 0,
+        balanceAmount,
+        status,
+        paymentMethod: normalizedMethod,
+        invoiceDate: safeDate,
+        dueDate: resolvedDueDate,
+        notes: notes || '',
+        createdBy,
+        auditLogs: [
+          {
+            action: 'INVOICE_CREATED',
+            oldAmount: null,
+            newAmount: computedTotal,
+            oldStatus: null,
+            newStatus: status,
+            reason: `Invoice ${invoiceNumber} generated`,
+            userId: createdBy,
+            timestamp: new Date(),
+          },
+        ],
       },
     ],
-  });
+    createOpts
+  );
 
   let linkedPayment = existingPayment;
   if (existingPayment) {
@@ -452,75 +477,93 @@ const createInvoiceAndOptionalPayment = async ({
       existingPayment.receiptNumber = await generateSequentialNumber({
         kind: 'RECEIPT',
         branchId,
+        tenantId: resolvedTenantId,
         date: existingPayment.date || safeDate,
+        session,
       });
     }
-    await existingPayment.save();
+    await existingPayment.save(createOpts);
   } else if (isCashPendingApproval && computedTotal > 0) {
     const submittedCashAmount = pendingAmount > 0 ? Math.min(computedTotal, roundMoney(pendingAmount)) : computedTotal;
-    linkedPayment = await Payment.create({
-      userId: clientId,
-      clientProfileId,
-      branchId,
-      invoiceId: invoice._id,
-      membershipId,
-      transactionId: generateTransactionRef('CSH'),
-      referenceNumber: referenceNumber || '',
-      description: `${invoice.description} (${invoice.invoiceNumber})`,
-      amount: submittedCashAmount,
-      paymentMethod: 'CASH',
-      status: 'PENDING_APPROVAL',
-      date: safeDate,
-      notes: notes || '',
-      createdBy,
-      auditLogs: [
+    const [createdCash] = await Payment.create(
+      [
         {
-          action: 'CASH_PAYMENT_SUBMITTED',
-          oldAmount: 0,
-          newAmount: submittedCashAmount,
-          oldStatus: null,
-          newStatus: 'PENDING_APPROVAL',
-          reason: `Cash payment submitted at desk for ${invoice.invoiceNumber} — awaiting Admin approval`,
-          userId: createdBy,
-          timestamp: new Date(),
+          tenantId: resolvedTenantId,
+          userId: clientId,
+          clientProfileId,
+          branchId,
+          invoiceId: invoice._id,
+          membershipId,
+          transactionId: generateTransactionRef('CSH'),
+          referenceNumber: referenceNumber || '',
+          description: `${invoice.description} (${invoice.invoiceNumber})`,
+          amount: submittedCashAmount,
+          paymentMethod: 'CASH',
+          status: 'PENDING_APPROVAL',
+          date: safeDate,
+          notes: notes || '',
+          createdBy,
+          auditLogs: [
+            {
+              action: 'CASH_PAYMENT_SUBMITTED',
+              oldAmount: 0,
+              newAmount: submittedCashAmount,
+              oldStatus: null,
+              newStatus: 'PENDING_APPROVAL',
+              reason: `Cash payment submitted at desk for ${invoice.invoiceNumber} — awaiting Admin approval`,
+              userId: createdBy,
+              timestamp: new Date(),
+            },
+          ],
         },
       ],
-    });
+      createOpts
+    );
+    linkedPayment = createdCash;
   } else if (initialPaid > 0) {
     const receiptNumber = await generateSequentialNumber({
       kind: 'RECEIPT',
       branchId,
+      tenantId: resolvedTenantId,
       date: safeDate,
+      session,
     });
-    linkedPayment = await Payment.create({
-      userId: clientId,
-      clientProfileId,
-      branchId,
-      invoiceId: invoice._id,
-      membershipId,
-      transactionId: generateTransactionRef('INV'),
-      receiptNumber,
-      referenceNumber: referenceNumber || '',
-      description: `${invoice.description} (${invoice.invoiceNumber})`,
-      amount: initialPaid,
-      paymentMethod: normalizedMethod,
-      status: 'PAID',
-      date: safeDate,
-      notes: notes || '',
-      createdBy,
-      auditLogs: [
+    const [createdPay] = await Payment.create(
+      [
         {
-          action: 'PAYMENT_RECORDED',
-          oldAmount: 0,
-          newAmount: initialPaid,
-          oldStatus: null,
-          newStatus: 'PAID',
-          reason: `Payment against ${invoice.invoiceNumber}`,
-          userId: createdBy,
-          timestamp: new Date(),
+          tenantId: resolvedTenantId,
+          userId: clientId,
+          clientProfileId,
+          branchId,
+          invoiceId: invoice._id,
+          membershipId,
+          transactionId: generateTransactionRef('INV'),
+          receiptNumber,
+          referenceNumber: referenceNumber || '',
+          description: `${invoice.description} (${invoice.invoiceNumber})`,
+          amount: initialPaid,
+          paymentMethod: normalizedMethod,
+          status: 'PAID',
+          date: safeDate,
+          notes: notes || '',
+          createdBy,
+          auditLogs: [
+            {
+              action: 'PAYMENT_RECORDED',
+              oldAmount: 0,
+              newAmount: initialPaid,
+              oldStatus: null,
+              newStatus: 'PAID',
+              reason: `Payment against ${invoice.invoiceNumber}`,
+              userId: createdBy,
+              timestamp: new Date(),
+            },
+          ],
         },
       ],
-    });
+      createOpts
+    );
+    linkedPayment = createdPay;
   }
 
   return { invoice, payment: linkedPayment };

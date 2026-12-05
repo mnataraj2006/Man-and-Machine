@@ -35,6 +35,7 @@ import adminService from '../../services/adminService.js';
 import biometricService from '../../services/biometricService.js';
 import TrainerAvatar from '../../components/UI/TrainerAvatar.jsx';
 import BiometricAccessModal from '../../components/Admin/BiometricAccessModal.jsx';
+import MembershipRenewalModal from '../../components/Admin/MembershipRenewalModal.jsx';
 import { mapBiometricUiState } from '../../utils/biometricStatus.js';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
 
@@ -96,6 +97,7 @@ export default function Clients() {
     referenceNumber: '',
   });
   const [assignLoading, setAssignLoading] = useState(false);
+  const [renewalModalTarget, setRenewalModalTarget] = useState(null);
 
   const [isTrainerModalOpen, setIsTrainerModalOpen] = useState(false);
   const [trainerModalClient, setTrainerModalClient] = useState(null);
@@ -988,6 +990,16 @@ export default function Clients() {
     return { basePrice, joiningFee, discount, finalPrice };
   };
 
+  const handleOpenRenewalModal = (client) => {
+    setActionSheetClient(null);
+    const profileId = client?.profileId || client?._id || null;
+    const uId = client?.userId || client?.id || null;
+    setRenewalModalTarget({
+      clientProfileId: profileId,
+      userId: uId,
+    });
+  };
+
   const handleOpenAssignMembershipModal = (client) => {
     setActionSheetClient(null);
     setAssignError(null);
@@ -1872,13 +1884,17 @@ export default function Clients() {
                   ) : (
                     <button
                       type="button"
-                      onClick={() => handleOpenAssignMembershipModal(actionSheetClient)}
+                      onClick={() =>
+                        mInfo.state === 'EXPIRED' || mInfo.state === 'CANCELLED'
+                          ? handleOpenRenewalModal(actionSheetClient)
+                          : handleOpenAssignMembershipModal(actionSheetClient)
+                      }
                       className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#F03B2E]/15 hover:bg-[#F03B2E]/25 border border-[#F03B2E]/40 text-xs font-bold uppercase tracking-wider text-[#F5F5F7] flex items-center gap-2 cursor-pointer"
                     >
                       <CreditCard className="w-4 h-4 text-[#F03B2E] shrink-0" />
                       <span className="truncate">
                         {mInfo.state === 'EXPIRED' || mInfo.state === 'CANCELLED'
-                          ? 'Renew Pass'
+                          ? 'Renew membership'
                           : 'Assign Membership'}
                       </span>
                     </button>
@@ -2267,28 +2283,44 @@ export default function Clients() {
                     </div>
 
                     {clientDetailData.activeMembership ? (
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                        <div>
-                          <span className="text-[11px] text-[#9CA0A8] block uppercase">Plan</span>
-                          <p className="font-bold text-[#F5F5F7]">{clientDetailData.activeMembership.planName}</p>
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                          <div>
+                            <span className="text-[11px] text-[#9CA0A8] block uppercase">Plan</span>
+                            <p className="font-bold text-[#F5F5F7]">{clientDetailData.activeMembership.planName}</p>
+                          </div>
+                          <div>
+                            <span className="text-[11px] text-[#9CA0A8] block uppercase">Start Date</span>
+                            <p className="font-mono text-[#F5F5F7]">
+                              {new Date(clientDetailData.activeMembership.startDate).toLocaleDateString()}
+                            </p>
+                          </div>
+                          <div>
+                            <span className="text-[11px] text-[#9CA0A8] block uppercase">Expiry Date</span>
+                            <p className="font-mono text-emerald-400 font-bold">
+                              {new Date(clientDetailData.activeMembership.expiryDate).toLocaleDateString()}
+                            </p>
+                          </div>
+                          <div>
+                            <span className="text-[11px] text-[#9CA0A8] block uppercase">Price</span>
+                            <p className="font-bold text-[#F03B2E]">
+                              ₹{clientDetailData.activeMembership.finalAmount || clientDetailData.activeMembership.amount || 0}
+                            </p>
+                          </div>
                         </div>
-                        <div>
-                          <span className="text-[11px] text-[#9CA0A8] block uppercase">Start Date</span>
-                          <p className="font-mono text-[#F5F5F7]">
-                            {new Date(clientDetailData.activeMembership.startDate).toLocaleDateString()}
-                          </p>
-                        </div>
-                        <div>
-                          <span className="text-[11px] text-[#9CA0A8] block uppercase">Expiry Date</span>
-                          <p className="font-mono text-emerald-400 font-bold">
-                            {new Date(clientDetailData.activeMembership.expiryDate).toLocaleDateString()}
-                          </p>
-                        </div>
-                        <div>
-                          <span className="text-[11px] text-[#9CA0A8] block uppercase">Price</span>
-                          <p className="font-bold text-[#F03B2E]">
-                            ₹{clientDetailData.activeMembership.finalAmount || clientDetailData.activeMembership.amount || 0}
-                          </p>
+                        <div className="pt-2 border-t border-[#1E1E24] flex items-center justify-end">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleOpenRenewalModal({
+                                profileId: clientDetailData.profile?._id,
+                                id: clientDetailData.client?.id,
+                              })
+                            }
+                            className="min-h-[38px] px-4 py-1.5 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-xs font-semibold transition-all cursor-pointer"
+                          >
+                            Renew membership
+                          </button>
                         </div>
                       </div>
                     ) : (
@@ -2301,15 +2333,68 @@ export default function Clients() {
                         </p>
                         <div className="pt-2 border-t border-[#1E1E24] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                           <p className="text-xs text-[#9CA0A8]">
-                            Assign a verified plan pass directly from Admin.
+                            {clientDetailData.latestMembership
+                              ? 'Renew membership with plan selection, billing summary, and biometric sync.'
+                              : 'Assign a verified plan pass directly from Admin.'}
                           </p>
                           <button
                             type="button"
-                            onClick={() => handleOpenAssignMembershipModal(clientDetailData.client)}
+                            onClick={() =>
+                              clientDetailData.latestMembership
+                                ? handleOpenRenewalModal({
+                                    profileId: clientDetailData.profile?._id,
+                                    id: clientDetailData.client?.id,
+                                  })
+                                : handleOpenAssignMembershipModal(clientDetailData.client)
+                            }
                             className="min-h-[44px] px-4 py-2 rounded-lg bg-[#F03B2E] hover:bg-[#FF493B] text-white text-xs font-bold uppercase transition-all cursor-pointer w-full sm:w-auto"
                           >
-                            {clientDetailData.latestMembership ? 'Renew Membership' : 'Assign Membership'}
+                            {clientDetailData.latestMembership ? 'Renew membership' : 'Assign Membership'}
                           </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Membership Renewal History */}
+                    {(clientDetailData.memberships || []).length > 0 && (
+                      <div className="pt-3 border-t border-[#1E1E24] space-y-2">
+                        <span className="text-[11px] font-mono uppercase text-[#9CA0A8] font-bold block">
+                          Membership &amp; Renewal History
+                        </span>
+                        <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                          {clientDetailData.memberships.map((m) => (
+                            <div
+                              key={m._id}
+                              className="p-2.5 rounded-lg bg-[#111114] border border-[#22222A] text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                            >
+                              <div className="space-y-0.5 min-w-0">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="font-semibold text-[#F5F5F7]">{m.planName}</span>
+                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#1E1E24] text-[#9CA0A8]">
+                                    {m.transactionType || 'INITIAL'}
+                                  </span>
+                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#1E1E24] text-[#F5F5F7]">
+                                    {m.status}
+                                  </span>
+                                </div>
+                                <p className="text-[11px] text-[#9CA0A8]">
+                                  {new Date(m.startDate).toLocaleDateString()} – {new Date(m.expiryDate).toLocaleDateString()}
+                                  {m.invoiceNumber ? ` · Inv: ${m.invoiceNumber}` : ''}
+                                  {m.renewedBy?.name ? ` · Renewed by ${m.renewedBy.name}` : ''}
+                                </p>
+                                {m.notes && <p className="text-[11px] text-[#9CA0A8] italic">{m.notes}</p>}
+                              </div>
+                              <div className="text-left sm:text-right shrink-0">
+                                <div className="font-semibold text-[#F5F5F7]">
+                                  ₹{m.finalAmount ?? m.amount ?? 0}
+                                </div>
+                                <div className="text-[10px] text-[#9CA0A8]">
+                                  {m.paymentStatus || 'PAID'}
+                                  {m.discountAmount > 0 ? ` · Disc: ₹${m.discountAmount}` : ''}
+                                </div>
+                              </div>
+                            </div>
+                          ))}
                         </div>
                       </div>
                     )}
@@ -4073,6 +4158,20 @@ export default function Clients() {
         onRetrySetup={handleRetryBiometricSync}
         onConfirmFace={handleConfirmPhysicalFaceEnrollment}
         onRefresh={handleRefreshBiometricModal}
+      />
+
+      {/* ── REDESIGNED MEMBERSHIP RENEWAL WORKFLOW ── */}
+      <MembershipRenewalModal
+        isOpen={Boolean(renewalModalTarget)}
+        onClose={() => setRenewalModalTarget(null)}
+        clientProfileId={renewalModalTarget?.clientProfileId}
+        userId={renewalModalTarget?.userId}
+        onSuccess={() => {
+          fetchClients();
+          if (selectedClientId) {
+            handleOpenClientDetails(selectedClientId, 'membership');
+          }
+        }}
       />
     </div>
   );
