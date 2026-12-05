@@ -192,8 +192,12 @@ html[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
 [data-theme="light"] .mm-dashboard-theme .bg-\[\#111114\],
 [data-theme="light"] .mm-dashboard-theme .bg-\[\#111114\]\/60,
 [data-theme="light"] .mm-dashboard-theme .bg-\[\#0B0B0B\],
+[data-theme="light"] .mm-dashboard-theme .bg-\[\#0B0B0D\],
 [data-theme="light"] .mm-dashboard-theme .bg-\[\#0D0D0D\],
-[data-theme="light"] .mm-dashboard-theme .bg-\[\#0F0F0F\] {
+[data-theme="light"] .mm-dashboard-theme .bg-\[\#0F0F0F\],
+[data-theme="light"] .mm-dashboard-theme .bg-\[\#111\],
+[data-theme="light"] .mm-dashboard-theme .bg-\[\#111111\],
+[data-theme="light"] .mm-dashboard-theme .bg-\[\#111114\] {
   background-color: var(--bg-secondary);
 }
 
@@ -430,10 +434,11 @@ html[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
 }
 
 /* Form Elements & Placeholders */
-[data-theme="light"] .mm-dashboard-theme input,
+[data-theme="light"] .mm-dashboard-theme input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
 [data-theme="light"] .mm-dashboard-theme select,
 [data-theme="light"] .mm-dashboard-theme textarea {
   color: var(--text-primary);
+  background-color: var(--bg-card);
 }
 
 [data-theme="light"] .mm-dashboard-theme input::placeholder,
