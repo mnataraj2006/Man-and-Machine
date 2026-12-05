@@ -1,0 +1,12 @@
+{
+  "entryFile": "frontend/src/App.jsx",
+  "portals": [
+    "public",
+    "platform",
+    "admin",
+    "trainer",
+    "client"
+  ],
+  "vercelSpaFallbackConfigured": true,
+  "chunkRecoveryEnabled": true
+}

@@ -1,0 +1,6152 @@
+{
+  "generatedAt": "2026-12-05T14:40:34.884Z",
+  "totalSourceFiles": 1015,
+  "totalSourceLines": 244857,
+  "byArea": {
+    ".agent": {
+      "count": 57,
+      "lines": 20600
+    },
+    ".github": {
+      "count": 2,
+      "lines": 116
+    },
+    "root": {
+      "count": 2,
+      "lines": 62
+    },
+    ".impeccable": {
+      "count": 1,
+      "lines": 4
+    },
+    "audit": {
+      "count": 180,
+      "lines": 37905
+    },
+    "backend": {
+      "count": 442,
+      "lines": 96711
+    },
+    "docs": {
+      "count": 71,
+      "lines": 2441
+    },
+    "frontend": {
+      "count": 166,
+      "lines": 70299
+    },
+    "gymos-connect": {
+      "count": 28,
+      "lines": 8295
+    },
+    "infra": {
+      "count": 1,
+      "lines": 51
+    },
+    "load-tests": {
+      "count": 6,
+      "lines": 1671
+    },
+    "ManAndMachine-ADMS-Bridge": {
+      "count": 31,
+      "lines": 3623
+    },
+    "qa-playwright": {
+      "count": 28,
+      "lines": 3079
+    }
+  },
+  "skippedDirs": [],
+  "files": [
+    {
+      "path": ".agent/skills/impeccable/reference/adapt.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 319
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/adapt.native.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 59
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/android.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 47
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/animate.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 107
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/audit.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 161
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/audit.native.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 154
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/bolder.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 34
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/clarify.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 95
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/colorize.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 87
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/component-review.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 64
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/craft-floor.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 45
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/craft.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 6
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/critique-rubric.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 497
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/critique.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 339
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/degraded/asset-producer.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 42
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/degraded/documenter.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 24
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/degraded/finish-reviewer.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 38
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/degraded/manual-edit-applier.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 93
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/degraded/motion-reviewer.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 29
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/delight.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 71
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/distill.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 112
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/doctor.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 59
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/document.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 419
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/extract.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 70
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/foundations.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 52
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/generate.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 102
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/harden.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 363
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/hooks.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 121
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/init.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 136
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/ios.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 52
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/layout.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 85
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/live-setup.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 105
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/live.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 344
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/mode-operate.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 22
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/mode-persuade.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 20
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/mode-read.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 22
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/new-work-comp.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 25
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/new-work-world.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 21
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/new-work.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 124
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/onboard.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 236
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/operate.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 62
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/optimize.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 258
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/overdrive.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 128
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/polish.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 106
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/quieter.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 100
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/region-map.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 27
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/routing.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 25
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/shape.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 60
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/typeset.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 97
+    },
+    {
+      "path": ".agent/skills/impeccable/reference/visualize.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 48
+    },
+    {
+      "path": ".agent/skills/impeccable/scripts/command-metadata.json",
+      "area": ".agent",
+      "ext": ".json",
+      "lines": 99
+    },
+    {
+      "path": ".agent/skills/impeccable/scripts/live-browser-dom.js",
+      "area": ".agent",
+      "ext": ".js",
+      "lines": 321
+    },
+    {
+      "path": ".agent/skills/impeccable/scripts/live-browser-ignores.js",
+      "area": ".agent",
+      "ext": ".js",
+      "lines": 247
+    },
+    {
+      "path": ".agent/skills/impeccable/scripts/live-browser-session.js",
+      "area": ".agent",
+      "ext": ".js",
+      "lines": 184
+    },
+    {
+      "path": ".agent/skills/impeccable/scripts/live-browser.js",
+      "area": ".agent",
+      "ext": ".js",
+      "lines": 13931
+    },
+    {
+      "path": ".agent/skills/impeccable/scripts/modern-screenshot.umd.js",
+      "area": ".agent",
+      "ext": ".js",
+      "lines": 15
+    },
+    {
+      "path": ".agent/skills/impeccable/SKILL.md",
+      "area": ".agent",
+      "ext": ".md",
+      "lines": 91
+    },
+    {
+      "path": ".github/workflows/ci-cd.yml",
+      "area": ".github",
+      "ext": ".yml",
+      "lines": 69
+    },
+    {
+      "path": ".github/workflows/playwright-qa.yml",
+      "area": ".github",
+      "ext": ".yml",
+      "lines": 47
+    },
+    {
+      "path": ".gitignore",
+      "area": "root",
+      "ext": ".gitignore",
+      "lines": 43
+    },
+    {
+      "path": ".impeccable/config.json",
+      "area": ".impeccable",
+      "ext": ".json",
+      "lines": 4
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/00_EXECUTIVE_SUMMARY.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 66
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/01_ARCHITECTURE_AUDIT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 34
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/02_FRONTEND_ROUTE_AUDIT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 124
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/03_PAGE_CONNECTIVITY_AUDIT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 109
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/04_PUBLIC_REGISTRATION_AUDIT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 11
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/05_AUTHENTICATION_AUDIT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 10
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/06_ROLE_PERMISSION_AUDIT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 25
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/07_MULTI_TENANT_SECURITY_AUDIT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 10
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/08_SUBSCRIPTION_ENTITLEMENT_AUDIT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 10
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/09_PLATFORM_ADMIN_AUDIT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 24
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/10_GYM_ADMIN_AUDIT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 11
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/11_CLIENT_PORTAL_AUDIT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 37
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/12_TRAINER_EMPLOYEE_AUDIT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 42
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/13_BIOMETRIC_ADMS_AUDIT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 4
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/14_FINANCE_PAYMENT_AUDIT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 10
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/15_DATABASE_INTEGRITY_AUDIT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 84
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/16_API_CONNECTIVITY_AUDIT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 26
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/17_APPLICATION_SECURITY_AUDIT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 12
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/18_NOTIFICATION_BACKGROUND_JOB_AUDIT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 8
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/19_UI_RESPONSIVE_ACCESSIBILITY_AUDIT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 9
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/20_PERFORMANCE_SCALABILITY_AUDIT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 9
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/21_DEPLOYMENT_INFRASTRUCTURE_AUDIT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 9
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/22_RELIABILITY_RECOVERY_AUDIT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 9
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/23_CODE_QUALITY_TECHNICAL_DEBT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 12
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/24_TEST_COVERAGE_AUDIT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 22
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/25_END_TO_END_WORKFLOW_AUDIT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 18
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/26_COMPLETE_ISSUE_REGISTER.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 311
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/27_PRIORITIZED_REMEDIATION_ROADMAP.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 50
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/28_PRODUCTION_READINESS_VERDICT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 6
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/api_endpoint_inventory.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 5842
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/audit_coverage_summary.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 26
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/biometric_workflow_coverage.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 31
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/complete_issue_register.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 293
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/database_relationship_matrix.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 836
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/feature_entitlement_matrix.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 325
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/frontend_api_mapping.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 568
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/frontend_routes.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 3967
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/page_connectivity_matrix.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 512
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/repository_inventory.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 1185
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/role_permission_matrix.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 230
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/security_findings.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 114
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/tenant_isolation_coverage.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 6616
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/test_execution_results.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 109
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/unverified_areas.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 8
+    },
+    {
+      "path": "audit/GYMOS_COMPLETE_SYSTEM_AUDIT/workflow_verification_results.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 106
+    },
+    {
+      "path": "audit/GYMOS_FUNCTIONAL_REMEDIATION/00_REMEDIATION_EXECUTIVE_SUMMARY.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 20
+    },
+    {
+      "path": "audit/GYMOS_FUNCTIONAL_REMEDIATION/01_SECURITY_AND_TENANT_ISOLATION_FIXES.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 15
+    },
+    {
+      "path": "audit/GYMOS_FUNCTIONAL_REMEDIATION/02_FINANCIAL_AND_DASHBOARD_CALCULATION_FIXES.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 12
+    },
+    {
+      "path": "audit/GYMOS_FUNCTIONAL_REMEDIATION/03_PAGE_CONNECTIVITY_AND_ROUTING_FIXES.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 10
+    },
+    {
+      "path": "audit/GYMOS_FUNCTIONAL_REMEDIATION/04_ENTITLEMENT_AND_ACCESS_CONTROL_FIXES.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 10
+    },
+    {
+      "path": "audit/GYMOS_FUNCTIONAL_REMEDIATION/05_UI_UX_AND_TENANT_CONFIG_FIXES.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 11
+    },
+    {
+      "path": "audit/GYMOS_FUNCTIONAL_REMEDIATION/06_LEGACY_FILE_CLEANUP_REPORT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 11
+    },
+    {
+      "path": "audit/GYMOS_FUNCTIONAL_REMEDIATION/07_API_JOURNEYS_A_TO_M_VERIFICATION.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 18
+    },
+    {
+      "path": "audit/GYMOS_FUNCTIONAL_REMEDIATION/08_BROWSER_AND_BUILD_VERIFICATION.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 10
+    },
+    {
+      "path": "audit/GYMOS_FUNCTIONAL_REMEDIATION/09_FINAL_FUNCTIONAL_READINESS_VERDICT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 6
+    },
+    {
+      "path": "audit/GYMOS_FUNCTIONAL_REMEDIATION/api_journeys_A_to_M.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 116
+    },
+    {
+      "path": "audit/GYMOS_FUNCTIONAL_REMEDIATION/browser_remediation_verification.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 52
+    },
+    {
+      "path": "audit/GYMOS_FUNCTIONAL_REMEDIATION/calc_001_dashboard_balance_verification.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 8
+    },
+    {
+      "path": "audit/GYMOS_FUNCTIONAL_REMEDIATION/data_003_member_count_verification.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 8
+    },
+    {
+      "path": "audit/GYMOS_FUNCTIONAL_REMEDIATION/final_readiness_summary.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 9
+    },
+    {
+      "path": "audit/GYMOS_FUNCTIONAL_REMEDIATION/financial_and_security_verification.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 39
+    },
+    {
+      "path": "audit/GYMOS_FUNCTIONAL_REMEDIATION/frontend_build_verification.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 6
+    },
+    {
+      "path": "audit/GYMOS_FUNCTIONAL_REMEDIATION/legacy_001_cleanup_inventory.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 11
+    },
+    {
+      "path": "audit/GYMOS_FUNCTIONAL_REMEDIATION/modified_files_manifest.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 20
+    },
+    {
+      "path": "audit/GYMOS_FUNCTIONAL_REMEDIATION/nav_001_route_redirect_verification.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 6
+    },
+    {
+      "path": "audit/GYMOS_FUNCTIONAL_REMEDIATION/page_001_entitlement_gate_verification.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 13
+    },
+    {
+      "path": "audit/GYMOS_FUNCTIONAL_REMEDIATION/remediation_issue_status.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 90
+    },
+    {
+      "path": "audit/GYMOS_FUNCTIONAL_REMEDIATION/sec_fin_001_verification.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 4
+    },
+    {
+      "path": "audit/GYMOS_FUNCTIONAL_REMEDIATION/ui_002_accessibility_responsive_verification.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 29
+    },
+    {
+      "path": "audit/GYMOS_FUNCTIONAL_REMEDIATION/ux_001_tenant_config_verification.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 13
+    },
+    {
+      "path": "audit/GYMOS_INTERACTIVE_FUNCTIONAL_VERIFICATION/api_and_database_verification.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 189
+    },
+    {
+      "path": "audit/GYMOS_INTERACTIVE_FUNCTIONAL_VERIFICATION/business_journeys.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 169
+    },
+    {
+      "path": "audit/GYMOS_INTERACTIVE_FUNCTIONAL_VERIFICATION/COMPLETE_BUSINESS_JOURNEY_RESULTS.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 16
+    },
+    {
+      "path": "audit/GYMOS_INTERACTIVE_FUNCTIONAL_VERIFICATION/coverage_summary.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 9
+    },
+    {
+      "path": "audit/GYMOS_INTERACTIVE_FUNCTIONAL_VERIFICATION/cross_page_synchronization.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 140
+    },
+    {
+      "path": "audit/GYMOS_INTERACTIVE_FUNCTIONAL_VERIFICATION/FINAL_FUNCTIONAL_VERDICT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 6
+    },
+    {
+      "path": "audit/GYMOS_INTERACTIVE_FUNCTIONAL_VERIFICATION/fixed_issues.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 63
+    },
+    {
+      "path": "audit/GYMOS_INTERACTIVE_FUNCTIONAL_VERIFICATION/FUNCTIONAL_FIXES_IMPLEMENTED.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 33
+    },
+    {
+      "path": "audit/GYMOS_INTERACTIVE_FUNCTIONAL_VERIFICATION/INTERACTIVE_VERIFICATION_SUMMARY.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 10
+    },
+    {
+      "path": "audit/GYMOS_INTERACTIVE_FUNCTIONAL_VERIFICATION/page_verification.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 306
+    },
+    {
+      "path": "audit/GYMOS_INTERACTIVE_FUNCTIONAL_VERIFICATION/raw_interactive_run.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 404
+    },
+    {
+      "path": "audit/GYMOS_INTERACTIVE_FUNCTIONAL_VERIFICATION/raw_journeys_and_fixes.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 178
+    },
+    {
+      "path": "audit/GYMOS_INTERACTIVE_FUNCTIONAL_VERIFICATION/REMAINING_BLOCKERS_AND_LIMITATIONS.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 7
+    },
+    {
+      "path": "audit/GYMOS_INTERACTIVE_FUNCTIONAL_VERIFICATION/responsive_verification.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 32
+    },
+    {
+      "path": "audit/GYMOS_INTERACTIVE_FUNCTIONAL_VERIFICATION/test_execution_results.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 22
+    },
+    {
+      "path": "audit/GYMOS_INTERACTIVE_FUNCTIONAL_VERIFICATION/ui_action_verification.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 75
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/00_EXECUTIVE_SUMMARY.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 26
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/01_COMPLETE_PAGE_INVENTORY.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 95
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/02_PAGE_CONNECTIVITY_REPORT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 10
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/03_UI_ACTION_COVERAGE.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 6
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/04_FRONTEND_BACKEND_API_MAPPING.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 7
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/05_DATA_ACCURACY_REPORT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 14
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/06_CROSS_PAGE_SYNCHRONIZATION_REPORT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 5
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/07_PUBLIC_REGISTRATION_WORKFLOW.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 6
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/08_PLATFORM_ADMIN_WORKFLOW.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 6
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/09_GYM_ADMIN_WORKFLOW.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 4
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/10_TRAINER_EMPLOYEE_WORKFLOW.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 4
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/11_CLIENT_PORTAL_WORKFLOW.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 4
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/12_FINANCIAL_DATA_VERIFICATION.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 5
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/13_BIOMETRIC_FRONTEND_WORKFLOW.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 4
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/14_COMPLETE_BUSINESS_JOURNEYS.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 7
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/15_UI_UX_RESPONSIVENESS_REPORT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 6
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/16_SEARCH_FILTER_EXPORT_REPORT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 5
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/17_ERROR_STATE_VERIFICATION.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 5
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/18_COMPLETE_ISSUE_REGISTER.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 13
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/19_PRIORITIZED_CORRECTION_PLAN.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 14
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/20_FINAL_FUNCTIONAL_READINESS_VERDICT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 6
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/browser_test_results.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 1067
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/business_journey_results.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 9
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/coverage_summary.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 34
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/cross_page_synchronization_results.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 11
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/data_accuracy_results.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 904
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/financial_calculation_results.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 904
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/frontend_backend_api_mapping.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 5028
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/issue_register.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 106
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/page_data_source_matrix.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 653
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/page_inventory.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 1275
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/responsive_test_results.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 172
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/route_connectivity_matrix.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 880
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/test_execution_results.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 358
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/ui_action_coverage.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 860
+    },
+    {
+      "path": "audit/GYMOS_PAGE_WORKFLOW_DATA_AUDIT/unverified_areas.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 6
+    },
+    {
+      "path": "audit/GYMOS_REMEDIATION_PHASE_1/PHASE_1_COMPLETION_VERDICT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 10
+    },
+    {
+      "path": "audit/GYMOS_REMEDIATION_PHASE_1/PHASE_1_DATABASE_INDEX_CHANGES.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 16
+    },
+    {
+      "path": "audit/GYMOS_REMEDIATION_PHASE_1/PHASE_1_DATABASE_MIGRATION_GUIDE.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 18
+    },
+    {
+      "path": "audit/GYMOS_REMEDIATION_PHASE_1/PHASE_1_DEPLOYMENT_AND_RECOVERY_GUIDE.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 74
+    },
+    {
+      "path": "audit/GYMOS_REMEDIATION_PHASE_1/PHASE_1_FILES_CHANGED.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 77
+    },
+    {
+      "path": "audit/GYMOS_REMEDIATION_PHASE_1/PHASE_1_IMPLEMENTATION_REPORT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 40
+    },
+    {
+      "path": "audit/GYMOS_REMEDIATION_PHASE_1/PHASE_1_ISSUE_RESOLUTION.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 11
+    },
+    {
+      "path": "audit/GYMOS_REMEDIATION_PHASE_1/PHASE_1_LEGACY_CLEANUP_REPORT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 16
+    },
+    {
+      "path": "audit/GYMOS_REMEDIATION_PHASE_1/PHASE_1_MIGRATION_REHEARSAL_RESULTS.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 26
+    },
+    {
+      "path": "audit/GYMOS_REMEDIATION_PHASE_1/PHASE_1_PUBLIC_ENDPOINT_SECURITY_RESULTS.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 18
+    },
+    {
+      "path": "audit/GYMOS_REMEDIATION_PHASE_1/PHASE_1_REMAINING_ISSUES.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 10
+    },
+    {
+      "path": "audit/GYMOS_REMEDIATION_PHASE_1/PHASE_1_TENANT_ISOLATION_REPORT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 15
+    },
+    {
+      "path": "audit/GYMOS_REMEDIATION_PHASE_1/PHASE_1_TENANT_ISOLATION_RESULTS.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 17
+    },
+    {
+      "path": "audit/GYMOS_REMEDIATION_PHASE_1/PHASE_1_TEST_RESULTS.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 24
+    },
+    {
+      "path": "audit/GYMOS_REMEDIATION_PHASE_1/PHASE_1_TEST_SAFETY_REPORT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 19
+    },
+    {
+      "path": "audit/GYMOS_REMEDIATION_PHASE_1/PHASE_1_WORKFLOW_REGRESSION_RESULTS.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 23
+    },
+    {
+      "path": "audit/GYMOS_SECURITY_REMEDIATION/AUTHENTICATION_AND_MFA_REMEDIATION.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 6
+    },
+    {
+      "path": "audit/GYMOS_SECURITY_REMEDIATION/AUTHORIZATION_AND_PERMISSION_REMEDIATION.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 6
+    },
+    {
+      "path": "audit/GYMOS_SECURITY_REMEDIATION/branch_isolation_results.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 6
+    },
+    {
+      "path": "audit/GYMOS_SECURITY_REMEDIATION/coverage_summary.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 10
+    },
+    {
+      "path": "audit/GYMOS_SECURITY_REMEDIATION/dependency_audit_raw.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 23
+    },
+    {
+      "path": "audit/GYMOS_SECURITY_REMEDIATION/dependency_security_results.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 18
+    },
+    {
+      "path": "audit/GYMOS_SECURITY_REMEDIATION/endpoint_authorization_coverage.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 6
+    },
+    {
+      "path": "audit/GYMOS_SECURITY_REMEDIATION/files_changed.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 18
+    },
+    {
+      "path": "audit/GYMOS_SECURITY_REMEDIATION/FINAL_SECURITY_VERDICT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 6
+    },
+    {
+      "path": "audit/GYMOS_SECURITY_REMEDIATION/frontend_audit_raw.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 98
+    },
+    {
+      "path": "audit/GYMOS_SECURITY_REMEDIATION/functional_regression_results.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 6
+    },
+    {
+      "path": "audit/GYMOS_SECURITY_REMEDIATION/issue_resolution.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 55
+    },
+    {
+      "path": "audit/GYMOS_SECURITY_REMEDIATION/mfa_verification_results.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 44
+    },
+    {
+      "path": "audit/GYMOS_SECURITY_REMEDIATION/rate_limit_results.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 9
+    },
+    {
+      "path": "audit/GYMOS_SECURITY_REMEDIATION/raw_security_results.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 141
+    },
+    {
+      "path": "audit/GYMOS_SECURITY_REMEDIATION/remaining_issues.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 7
+    },
+    {
+      "path": "audit/GYMOS_SECURITY_REMEDIATION/REMAINING_SECURITY_LIMITATIONS.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 6
+    },
+    {
+      "path": "audit/GYMOS_SECURITY_REMEDIATION/role_permission_matrix.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 63
+    },
+    {
+      "path": "audit/GYMOS_SECURITY_REMEDIATION/SECURITY_IMPLEMENTATION_SUMMARY.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 4
+    },
+    {
+      "path": "audit/GYMOS_SECURITY_REMEDIATION/SECURITY_MIGRATION_AND_DEPLOYMENT_GUIDE.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 7
+    },
+    {
+      "path": "audit/GYMOS_SECURITY_REMEDIATION/security_migration_results.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 24
+    },
+    {
+      "path": "audit/GYMOS_SECURITY_REMEDIATION/SECURITY_REGRESSION_RESULTS.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 12
+    },
+    {
+      "path": "audit/GYMOS_SECURITY_REMEDIATION/SESSION_RATE_LIMIT_AND_WEBSOCKET_SECURITY.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 5
+    },
+    {
+      "path": "audit/GYMOS_SECURITY_REMEDIATION/session_security_results.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 4
+    },
+    {
+      "path": "audit/GYMOS_SECURITY_REMEDIATION/TENANT_BRANCH_AND_RESOURCE_ISOLATION.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 4
+    },
+    {
+      "path": "audit/GYMOS_SECURITY_REMEDIATION/tenant_isolation_results.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 9
+    },
+    {
+      "path": "audit/GYMOS_SECURITY_REMEDIATION/test_execution_results.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 18
+    },
+    {
+      "path": "audit/GYMOS_SECURITY_REMEDIATION/websocket_security_results.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 7
+    },
+    {
+      "path": "audit/GYMOS_UI_UX_TRANSFORMATION/accessibility_verification.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 7
+    },
+    {
+      "path": "audit/GYMOS_UI_UX_TRANSFORMATION/DESIGN_SYSTEM_CHANGES.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 5
+    },
+    {
+      "path": "audit/GYMOS_UI_UX_TRANSFORMATION/FINAL_UI_UX_VERDICT.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 6
+    },
+    {
+      "path": "audit/GYMOS_UI_UX_TRANSFORMATION/functional_regression_results.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 32
+    },
+    {
+      "path": "audit/GYMOS_UI_UX_TRANSFORMATION/FUNCTIONAL_REGRESSION_RESULTS.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 7
+    },
+    {
+      "path": "audit/GYMOS_UI_UX_TRANSFORMATION/page_design_coverage.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 10
+    },
+    {
+      "path": "audit/GYMOS_UI_UX_TRANSFORMATION/performance_comparison.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 15
+    },
+    {
+      "path": "audit/GYMOS_UI_UX_TRANSFORMATION/PORTAL_AND_PAGE_IMPROVEMENTS.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 6
+    },
+    {
+      "path": "audit/GYMOS_UI_UX_TRANSFORMATION/raw_uiux_after.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 85
+    },
+    {
+      "path": "audit/GYMOS_UI_UX_TRANSFORMATION/remaining_issues.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 16
+    },
+    {
+      "path": "audit/GYMOS_UI_UX_TRANSFORMATION/RESPONSIVE_AND_ACCESSIBILITY_RESULTS.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 5
+    },
+    {
+      "path": "audit/GYMOS_UI_UX_TRANSFORMATION/responsive_verification.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 47
+    },
+    {
+      "path": "audit/GYMOS_UI_UX_TRANSFORMATION/shared_component_changes.json",
+      "area": "audit",
+      "ext": ".json",
+      "lines": 16
+    },
+    {
+      "path": "audit/GYMOS_UI_UX_TRANSFORMATION/UI_UX_IMPLEMENTATION_SUMMARY.md",
+      "area": "audit",
+      "ext": ".md",
+      "lines": 7
+    },
+    {
+      "path": "backend/.env.example",
+      "area": "backend",
+      "ext": ".example",
+      "lines": 57
+    },
+    {
+      "path": "backend/.gitignore",
+      "area": "backend",
+      "ext": ".gitignore",
+      "lines": 7
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/accesscontrolevents.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/accesscontrollers.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/admsbridgestates.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/attendancenotifications.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/attendances.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/backuprecords.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/biometricconsents.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/biometricdevicecommands.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/biometricdevicelogs.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/biometricdevices.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/biometricdevicesyncjobs.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/biometricenrollments.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/biometricpinsequences.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/biometricusermappings.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/branches.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/bridgeregistrations.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/clientprofiles.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/clientsequences.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/dashboardconfigurations.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/emaillogs.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/emailtemplates.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/employees.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/enquiries.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/exercises.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/expenses.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/financeconfigs.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/financecounters.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/invoices.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/manifest.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 542
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/membershipplans.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/memberships.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/notifications.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/payments.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/pendinggymregistrations.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/platformannouncements.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/platformauditlogs.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/platformsettings.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/platformsupportaccesssessions.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/progressrecords.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/ratelimitbuckets.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/revokedtokens.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/saasbillingconfigs.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/saasfeatures.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/saasinvoices.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/saaspayments.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/saasplans.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/saassubscriptions.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/saaswebhookevents.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/schedulerlocks.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/smslogs.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/smssettings.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/smstemplates.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/supporttickets.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/tenants.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/tenantusagecounters.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/trainerbookings.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/trainernotes.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/trainerprofiles.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/trainingappointments.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/users.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/websitecontents.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/websitemedias.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/whatsappautomations.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/whatsappmessages.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/whatsapptemplates.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/workoutplans.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-46-50-035Z/workoutsessions.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/accesscontrolevents.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/accesscontrollers.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/admsbridgestates.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/attendancenotifications.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/attendances.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/backuprecords.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/biometricconsents.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/biometricdevicecommands.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/biometricdevicelogs.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/biometricdevices.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/biometricdevicesyncjobs.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/biometricenrollments.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/biometricpinsequences.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/biometricusermappings.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/branches.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/bridgeregistrations.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/clientprofiles.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/clientsequences.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/dashboardconfigurations.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/emaillogs.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/emailtemplates.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/employees.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/enquiries.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/exercises.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/expenses.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/financeconfigs.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/financecounters.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/invoices.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/manifest.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 542
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/membershipplans.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/memberships.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/notifications.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/payments.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/pendinggymregistrations.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/platformannouncements.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/platformauditlogs.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/platformsettings.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/platformsupportaccesssessions.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/progressrecords.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/ratelimitbuckets.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/revokedtokens.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/saasbillingconfigs.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/saasfeatures.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/saasinvoices.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/saaspayments.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/saasplans.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/saassubscriptions.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/saaswebhookevents.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/schedulerlocks.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/smslogs.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/smssettings.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/smstemplates.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/supporttickets.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/tenants.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/tenantusagecounters.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/trainerbookings.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/trainernotes.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/trainerprofiles.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/trainingappointments.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/users.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/websitecontents.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/websitemedias.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/whatsappautomations.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/whatsappmessages.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/whatsapptemplates.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/workoutplans.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/backups/pre-reset-2026-12-04T22-57-05-609Z/workoutsessions.ejson.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 1
+    },
+    {
+      "path": "backend/Dockerfile",
+      "area": "backend",
+      "ext": "Dockerfile",
+      "lines": 19
+    },
+    {
+      "path": "backend/package-lock.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 3584
+    },
+    {
+      "path": "backend/package.json",
+      "area": "backend",
+      "ext": ".json",
+      "lines": 59
+    },
+    {
+      "path": "backend/src/apiOnly.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 6
+    },
+    {
+      "path": "backend/src/config/db.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 81
+    },
+    {
+      "path": "backend/src/config/envValidator.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 76
+    },
+    {
+      "path": "backend/src/config/redis.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 218
+    },
+    {
+      "path": "backend/src/config/seedBranches.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 39
+    },
+    {
+      "path": "backend/src/controllers/accessControllerController.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 86
+    },
+    {
+      "path": "backend/src/controllers/adminController.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 5517
+    },
+    {
+      "path": "backend/src/controllers/authController.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 666
+    },
+    {
+      "path": "backend/src/controllers/biometricController.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 650
+    },
+    {
+      "path": "backend/src/controllers/branchController.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 56
+    },
+    {
+      "path": "backend/src/controllers/bridgeController.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 217
+    },
+    {
+      "path": "backend/src/controllers/clientController.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 2175
+    },
+    {
+      "path": "backend/src/controllers/employeeController.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 174
+    },
+    {
+      "path": "backend/src/controllers/financeController.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 1610
+    },
+    {
+      "path": "backend/src/controllers/onboardingController.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 31
+    },
+    {
+      "path": "backend/src/controllers/platformController.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 677
+    },
+    {
+      "path": "backend/src/controllers/reportController.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 24
+    },
+    {
+      "path": "backend/src/controllers/saasBillingController.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 503
+    },
+    {
+      "path": "backend/src/controllers/settingsController.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 75
+    },
+    {
+      "path": "backend/src/controllers/smsController.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 235
+    },
+    {
+      "path": "backend/src/controllers/tenantConfigController.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 90
+    },
+    {
+      "path": "backend/src/controllers/trainerController.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 1832
+    },
+    {
+      "path": "backend/src/controllers/valueConfigController.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 183
+    },
+    {
+      "path": "backend/src/controllers/whatsappController.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 32
+    },
+    {
+      "path": "backend/src/jobs/processors/registerAllProcessors.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 122
+    },
+    {
+      "path": "backend/src/jobs/queueConfig.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 131
+    },
+    {
+      "path": "backend/src/jobs/queueRedis.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 157
+    },
+    {
+      "path": "backend/src/jobs/queueRegistry.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 224
+    },
+    {
+      "path": "backend/src/jobs/schedulers/registerSchedulers.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 74
+    },
+    {
+      "path": "backend/src/middleware/authMiddleware.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 306
+    },
+    {
+      "path": "backend/src/middleware/rateLimitMiddleware.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 166
+    },
+    {
+      "path": "backend/src/middleware/tenantConcurrencyGuard.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 73
+    },
+    {
+      "path": "backend/src/models/AccessControlEvent.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 98
+    },
+    {
+      "path": "backend/src/models/AccessController.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 126
+    },
+    {
+      "path": "backend/src/models/AdmsBridgeState.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 74
+    },
+    {
+      "path": "backend/src/models/Attendance.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 181
+    },
+    {
+      "path": "backend/src/models/AttendanceNotification.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 137
+    },
+    {
+      "path": "backend/src/models/BackupRecord.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 82
+    },
+    {
+      "path": "backend/src/models/BiometricConsent.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 66
+    },
+    {
+      "path": "backend/src/models/BiometricDevice.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 287
+    },
+    {
+      "path": "backend/src/models/BiometricDeviceCommand.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 118
+    },
+    {
+      "path": "backend/src/models/BiometricDeviceLog.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 62
+    },
+    {
+      "path": "backend/src/models/BiometricDeviceSyncJob.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 138
+    },
+    {
+      "path": "backend/src/models/BiometricEnrollment.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 286
+    },
+    {
+      "path": "backend/src/models/BiometricPinSequence.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 62
+    },
+    {
+      "path": "backend/src/models/BiometricUserMapping.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 72
+    },
+    {
+      "path": "backend/src/models/Branch.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 105
+    },
+    {
+      "path": "backend/src/models/BridgePairingCode.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 102
+    },
+    {
+      "path": "backend/src/models/BridgeRegistration.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 196
+    },
+    {
+      "path": "backend/src/models/ClientProfile.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 128
+    },
+    {
+      "path": "backend/src/models/ClientSequence.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 107
+    },
+    {
+      "path": "backend/src/models/CustomRole.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 41
+    },
+    {
+      "path": "backend/src/models/DashboardConfiguration.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 197
+    },
+    {
+      "path": "backend/src/models/EmailLog.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 128
+    },
+    {
+      "path": "backend/src/models/EmailTemplate.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 61
+    },
+    {
+      "path": "backend/src/models/Employee.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 227
+    },
+    {
+      "path": "backend/src/models/Enquiry.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 71
+    },
+    {
+      "path": "backend/src/models/Exercise.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 72
+    },
+    {
+      "path": "backend/src/models/Expense.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 130
+    },
+    {
+      "path": "backend/src/models/FinanceConfig.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 107
+    },
+    {
+      "path": "backend/src/models/FinanceCounter.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 29
+    },
+    {
+      "path": "backend/src/models/IdempotencyRecord.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 60
+    },
+    {
+      "path": "backend/src/models/Invoice.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 211
+    },
+    {
+      "path": "backend/src/models/Membership.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 227
+    },
+    {
+      "path": "backend/src/models/MembershipPlan.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 159
+    },
+    {
+      "path": "backend/src/models/MigrationRecord.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 49
+    },
+    {
+      "path": "backend/src/models/Notification.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 56
+    },
+    {
+      "path": "backend/src/models/OutboxEvent.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 84
+    },
+    {
+      "path": "backend/src/models/Payment.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 183
+    },
+    {
+      "path": "backend/src/models/PendingBiometricDevice.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 98
+    },
+    {
+      "path": "backend/src/models/PendingGymRegistration.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 127
+    },
+    {
+      "path": "backend/src/models/PlatformAnnouncement.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 89
+    },
+    {
+      "path": "backend/src/models/PlatformAuditLog.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 78
+    },
+    {
+      "path": "backend/src/models/PlatformSettings.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 100
+    },
+    {
+      "path": "backend/src/models/PlatformSupportAccessSession.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 46
+    },
+    {
+      "path": "backend/src/models/plugins/tenantPlugin.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 167
+    },
+    {
+      "path": "backend/src/models/ProgressRecord.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 92
+    },
+    {
+      "path": "backend/src/models/RefundRecord.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 96
+    },
+    {
+      "path": "backend/src/models/RevokedToken.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 36
+    },
+    {
+      "path": "backend/src/models/SaasBillingConfig.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 80
+    },
+    {
+      "path": "backend/src/models/SaasFeature.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 72
+    },
+    {
+      "path": "backend/src/models/SaasInvoice.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 93
+    },
+    {
+      "path": "backend/src/models/SaasPayment.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 92
+    },
+    {
+      "path": "backend/src/models/SaasPlan.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 148
+    },
+    {
+      "path": "backend/src/models/SaasPlanVersion.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 42
+    },
+    {
+      "path": "backend/src/models/SaasSubscription.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 166
+    },
+    {
+      "path": "backend/src/models/SaasWebhookEvent.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 57
+    },
+    {
+      "path": "backend/src/models/SchedulerLock.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 131
+    },
+    {
+      "path": "backend/src/models/SmsLog.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 125
+    },
+    {
+      "path": "backend/src/models/SmsSettings.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 119
+    },
+    {
+      "path": "backend/src/models/SmsTemplate.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 66
+    },
+    {
+      "path": "backend/src/models/StaffInvitation.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 64
+    },
+    {
+      "path": "backend/src/models/SupportTicket.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 84
+    },
+    {
+      "path": "backend/src/models/Tenant.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 161
+    },
+    {
+      "path": "backend/src/models/TenantUsageCounter.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 32
+    },
+    {
+      "path": "backend/src/models/TrainerBooking.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 123
+    },
+    {
+      "path": "backend/src/models/TrainerNote.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 56
+    },
+    {
+      "path": "backend/src/models/TrainerProfile.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 191
+    },
+    {
+      "path": "backend/src/models/TrainingAppointment.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 103
+    },
+    {
+      "path": "backend/src/models/User.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 247
+    },
+    {
+      "path": "backend/src/models/WhatsAppAutomation.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 17
+    },
+    {
+      "path": "backend/src/models/WhatsAppMessage.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 24
+    },
+    {
+      "path": "backend/src/models/WhatsAppTemplate.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 20
+    },
+    {
+      "path": "backend/src/models/WorkoutPlan.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 155
+    },
+    {
+      "path": "backend/src/models/WorkoutSession.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 87
+    },
+    {
+      "path": "backend/src/routes/adminRoutes.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 166
+    },
+    {
+      "path": "backend/src/routes/admsRoutes.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 459
+    },
+    {
+      "path": "backend/src/routes/authRoutes.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 49
+    },
+    {
+      "path": "backend/src/routes/biometricRoutes.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 104
+    },
+    {
+      "path": "backend/src/routes/branchRoutes.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 8
+    },
+    {
+      "path": "backend/src/routes/bridgeRoutes.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 306
+    },
+    {
+      "path": "backend/src/routes/clientRoutes.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 81
+    },
+    {
+      "path": "backend/src/routes/employeeRoutes.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 21
+    },
+    {
+      "path": "backend/src/routes/financeRoutes.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 49
+    },
+    {
+      "path": "backend/src/routes/platformRoutes.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 106
+    },
+    {
+      "path": "backend/src/routes/reportRoutes.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 29
+    },
+    {
+      "path": "backend/src/routes/saasBillingRoutes.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 76
+    },
+    {
+      "path": "backend/src/routes/settingsRoutes.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 20
+    },
+    {
+      "path": "backend/src/routes/smsRoutes.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 26
+    },
+    {
+      "path": "backend/src/routes/supportRoutes.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 49
+    },
+    {
+      "path": "backend/src/routes/trainerRoutes.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 68
+    },
+    {
+      "path": "backend/src/routes/webhookRoutes.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 99
+    },
+    {
+      "path": "backend/src/routes/whatsappRoutes.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 15
+    },
+    {
+      "path": "backend/src/scheduler.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 26
+    },
+    {
+      "path": "backend/src/scripts/bootstrapPlatformOwner.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 73
+    },
+    {
+      "path": "backend/src/scripts/cleanupLegacyWebsiteCmsCollections.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 58
+    },
+    {
+      "path": "backend/src/scripts/financialReconciliation.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 136
+    },
+    {
+      "path": "backend/src/scripts/fixDeviceSerialNumber.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 174
+    },
+    {
+      "path": "backend/src/scripts/indexAudit.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 145
+    },
+    {
+      "path": "backend/src/scripts/migrateBiometricDevicePurpose.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 46
+    },
+    {
+      "path": "backend/src/scripts/migrateClientIds.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 82
+    },
+    {
+      "path": "backend/src/scripts/migrateClientProfilesForWalkIns.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 15
+    },
+    {
+      "path": "backend/src/scripts/migrateLegacyBranchOwnership.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 115
+    },
+    {
+      "path": "backend/src/scripts/migrateMfaSecrets.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 60
+    },
+    {
+      "path": "backend/src/scripts/migrateToAtlas.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 118
+    },
+    {
+      "path": "backend/src/scripts/migrateToMultiTenant.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 202
+    },
+    {
+      "path": "backend/src/scripts/migrationRunner.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 494
+    },
+    {
+      "path": "backend/src/scripts/resetGymOSDatabase.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 644
+    },
+    {
+      "path": "backend/src/scripts/safeIndexMigration.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 109
+    },
+    {
+      "path": "backend/src/scripts/seedAdmin.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 65
+    },
+    {
+      "path": "backend/src/scripts/seedBranchPricing.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 112
+    },
+    {
+      "path": "backend/src/scripts/setGlobalAdminScope.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 149
+    },
+    {
+      "path": "backend/src/scripts/testSafetyGuard.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 28
+    },
+    {
+      "path": "backend/src/server.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 574
+    },
+    {
+      "path": "backend/src/services/accessControllers/adapterRegistry.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 97
+    },
+    {
+      "path": "backend/src/services/accessControllers/BaseAccessControllerAdapter.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 75
+    },
+    {
+      "path": "backend/src/services/accessControllers/HttpRestAccessControllerAdapter.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 114
+    },
+    {
+      "path": "backend/src/services/accessControllers/MockAccessControllerAdapter.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 154
+    },
+    {
+      "path": "backend/src/services/accessControllers/ProtocolAdapterInterfaces.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 70
+    },
+    {
+      "path": "backend/src/services/accessControllerService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 486
+    },
+    {
+      "path": "backend/src/services/attendanceNotificationService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 325
+    },
+    {
+      "path": "backend/src/services/authService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 948
+    },
+    {
+      "path": "backend/src/services/backupService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 193
+    },
+    {
+      "path": "backend/src/services/biometricAccessControlService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 857
+    },
+    {
+      "path": "backend/src/services/biometricAdapters/deviceCatalog.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 296
+    },
+    {
+      "path": "backend/src/services/biometricDeviceService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 3370
+    },
+    {
+      "path": "backend/src/services/biometricDeviceSyncService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 635
+    },
+    {
+      "path": "backend/src/services/biometricEnrollmentService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 2798
+    },
+    {
+      "path": "backend/src/services/biometricSetupService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 344
+    },
+    {
+      "path": "backend/src/services/bridgeService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 892
+    },
+    {
+      "path": "backend/src/services/communicationService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 502
+    },
+    {
+      "path": "backend/src/services/dashboardConfigService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 423
+    },
+    {
+      "path": "backend/src/services/dashboardMetricsService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 700
+    },
+    {
+      "path": "backend/src/services/distributedCacheService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 229
+    },
+    {
+      "path": "backend/src/services/emailProviderService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 418
+    },
+    {
+      "path": "backend/src/services/emailService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 489
+    },
+    {
+      "path": "backend/src/services/employeeService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 873
+    },
+    {
+      "path": "backend/src/services/financeService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 1321
+    },
+    {
+      "path": "backend/src/services/legacyInvoiceMaintenanceService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 61
+    },
+    {
+      "path": "backend/src/services/membershipEligibilityService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 389
+    },
+    {
+      "path": "backend/src/services/membershipRenewalService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 1096
+    },
+    {
+      "path": "backend/src/services/monitoringService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 90
+    },
+    {
+      "path": "backend/src/services/notificationService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 17
+    },
+    {
+      "path": "backend/src/services/onboardingService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 553
+    },
+    {
+      "path": "backend/src/services/outboxService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 186
+    },
+    {
+      "path": "backend/src/services/passwordService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 220
+    },
+    {
+      "path": "backend/src/services/passwordWorker.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 21
+    },
+    {
+      "path": "backend/src/services/platformService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 4013
+    },
+    {
+      "path": "backend/src/services/publicGymRegistrationService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 906
+    },
+    {
+      "path": "backend/src/services/reportService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 1338
+    },
+    {
+      "path": "backend/src/services/saasPaymentGatewayService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 165
+    },
+    {
+      "path": "backend/src/services/saasRenewalSchedulerService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 235
+    },
+    {
+      "path": "backend/src/services/saasSubscriptionService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 1920
+    },
+    {
+      "path": "backend/src/services/saasUsageEntitlementService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 962
+    },
+    {
+      "path": "backend/src/services/smsProviderService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 176
+    },
+    {
+      "path": "backend/src/services/smsSchedulerService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 912
+    },
+    {
+      "path": "backend/src/services/smsService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 869
+    },
+    {
+      "path": "backend/src/services/socketService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 199
+    },
+    {
+      "path": "backend/src/services/supportTicketService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 190
+    },
+    {
+      "path": "backend/src/services/tenantConfigService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 457
+    },
+    {
+      "path": "backend/src/services/trainerPhotoService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 198
+    },
+    {
+      "path": "backend/src/services/whatsappService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 86
+    },
+    {
+      "path": "backend/src/testing/biometricDeviceSetup.test.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 228
+    },
+    {
+      "path": "backend/src/testing/gymosConnectPairing.test.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 172
+    },
+    {
+      "path": "backend/src/testing/membershipRenewal.test.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 454
+    },
+    {
+      "path": "backend/src/testing/migrationRehearsal.test.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 95
+    },
+    {
+      "path": "backend/src/testing/phase1AuditBenchmark.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 429
+    },
+    {
+      "path": "backend/src/testing/phase1Isolation.test.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 109
+    },
+    {
+      "path": "backend/src/testing/phase2BenchmarkAndScale.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 376
+    },
+    {
+      "path": "backend/src/testing/phase2PaginationAndIsolation.test.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 206
+    },
+    {
+      "path": "backend/src/testing/phase3Baseline.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 270
+    },
+    {
+      "path": "backend/src/testing/phase3BenchmarkAndExplain.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 438
+    },
+    {
+      "path": "backend/src/testing/phase3SecurityAndConcurrency.test.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 136
+    },
+    {
+      "path": "backend/src/testing/phase4Benchmark.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 326
+    },
+    {
+      "path": "backend/src/testing/phase4RedisIntegration.test.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 209
+    },
+    {
+      "path": "backend/src/testing/phase5Baseline.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 204
+    },
+    {
+      "path": "backend/src/testing/phase5Benchmark.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 359
+    },
+    {
+      "path": "backend/src/testing/phase5PasswordAndRuntime.test.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 98
+    },
+    {
+      "path": "backend/src/testing/phase6Benchmark.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 395
+    },
+    {
+      "path": "backend/src/testing/phase6BullmqIntegration.test.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 352
+    },
+    {
+      "path": "backend/src/testing/platformFeatureManagement.test.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 316
+    },
+    {
+      "path": "backend/src/testing/platformPlansRedesign.test.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 196
+    },
+    {
+      "path": "backend/src/testing/safetyGuard.test.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 27
+    },
+    {
+      "path": "backend/src/testing/testEnvironment.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 124
+    },
+    {
+      "path": "backend/src/utils/attendanceSummary.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 143
+    },
+    {
+      "path": "backend/src/utils/dashboardCache.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 109
+    },
+    {
+      "path": "backend/src/utils/emailService.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 336
+    },
+    {
+      "path": "backend/src/utils/financialAudit.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 44
+    },
+    {
+      "path": "backend/src/utils/generateToken.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 49
+    },
+    {
+      "path": "backend/src/utils/idempotency.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 124
+    },
+    {
+      "path": "backend/src/utils/membershipSync.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 240
+    },
+    {
+      "path": "backend/src/utils/money.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 87
+    },
+    {
+      "path": "backend/src/utils/pagination.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 72
+    },
+    {
+      "path": "backend/src/utils/phone.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 8
+    },
+    {
+      "path": "backend/src/utils/platformPermissions.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 113
+    },
+    {
+      "path": "backend/src/utils/referentialIntegrity.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 108
+    },
+    {
+      "path": "backend/src/utils/securityAudit.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 55
+    },
+    {
+      "path": "backend/src/utils/smsCatalog.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 392
+    },
+    {
+      "path": "backend/src/utils/tenantContext.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 211
+    },
+    {
+      "path": "backend/src/utils/tenantPermissions.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 187
+    },
+    {
+      "path": "backend/src/utils/tokenUtils.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 32
+    },
+    {
+      "path": "backend/src/utils/totpMfa.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 180
+    },
+    {
+      "path": "backend/src/utils/trainerAssignment.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 50
+    },
+    {
+      "path": "backend/src/worker.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 71
+    },
+    {
+      "path": "backend/test-access-controllers-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 203
+    },
+    {
+      "path": "backend/test-admin-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 389
+    },
+    {
+      "path": "backend/test-adms-remote-user-creation-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 454
+    },
+    {
+      "path": "backend/test-adms-table-mismatch-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 232
+    },
+    {
+      "path": "backend/test-auto-biometric-enrollment-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 331
+    },
+    {
+      "path": "backend/test-biometric-access-control-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 561
+    },
+    {
+      "path": "backend/test-biometric-audit-phase1.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 455
+    },
+    {
+      "path": "backend/test-biometric-checkin-checkout-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 387
+    },
+    {
+      "path": "backend/test-biometric-complete-suite.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 327
+    },
+    {
+      "path": "backend/test-biometric-comprehensive-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 268
+    },
+    {
+      "path": "backend/test-biometric-config-refactor-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 449
+    },
+    {
+      "path": "backend/test-biometric-consent-workflow.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 290
+    },
+    {
+      "path": "backend/test-biometric-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 294
+    },
+    {
+      "path": "backend/test-biometric-enrollment-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 255
+    },
+    {
+      "path": "backend/test-biometric-phase1-fixes-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 203
+    },
+    {
+      "path": "backend/test-biometric-remediation.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 393
+    },
+    {
+      "path": "backend/test-biometric-replica-set.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 228
+    },
+    {
+      "path": "backend/test-biometric-status-correction-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 341
+    },
+    {
+      "path": "backend/test-cash-approval.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 482
+    },
+    {
+      "path": "backend/test-client-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 286
+    },
+    {
+      "path": "backend/test-client-id-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 199
+    },
+    {
+      "path": "backend/test-conditional-workouts-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 298
+    },
+    {
+      "path": "backend/test-device-user-sync-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 300
+    },
+    {
+      "path": "backend/test-dynamic-saas-entitlements.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 412
+    },
+    {
+      "path": "backend/test-email-system-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 556
+    },
+    {
+      "path": "backend/test-employee-management-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 419
+    },
+    {
+      "path": "backend/test-final-production-readiness.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 361
+    },
+    {
+      "path": "backend/test-homepage-membership-preview.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 233
+    },
+    {
+      "path": "backend/test-membership-access-control-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 261
+    },
+    {
+      "path": "backend/test-membership-bug-fix.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 265
+    },
+    {
+      "path": "backend/test-membership-client-display.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 221
+    },
+    {
+      "path": "backend/test-membership-plans-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 359
+    },
+    {
+      "path": "backend/test-membership-purchase-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 368
+    },
+    {
+      "path": "backend/test-multi-punch-attendance-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 258
+    },
+    {
+      "path": "backend/test-multi-tenant-isolation-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 476
+    },
+    {
+      "path": "backend/test-multi-tenant-security-audit-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 329
+    },
+    {
+      "path": "backend/test-phase-1-security-remediation-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 398
+    },
+    {
+      "path": "backend/test-phase-10-commercial-acceptance-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 233
+    },
+    {
+      "path": "backend/test-phase-2-6-cleanup-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 251
+    },
+    {
+      "path": "backend/test-phase-2-database-migration-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 173
+    },
+    {
+      "path": "backend/test-phase-3-1-completion-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 241
+    },
+    {
+      "path": "backend/test-phase-3-financial-integrity-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 167
+    },
+    {
+      "path": "backend/test-phase-3-onboarding-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 285
+    },
+    {
+      "path": "backend/test-phase-4-rbac-identity-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 165
+    },
+    {
+      "path": "backend/test-phase-4-tenant-config-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 262
+    },
+    {
+      "path": "backend/test-phase-5-biometric-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 652
+    },
+    {
+      "path": "backend/test-phase-6-saas-billing-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 475
+    },
+    {
+      "path": "backend/test-phase-7-platform-control-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 405
+    },
+    {
+      "path": "backend/test-phase-8-biometric-reliability-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 97
+    },
+    {
+      "path": "backend/test-phase-8-production-readiness-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 192
+    },
+    {
+      "path": "backend/test-phase-9-full-integration-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 470
+    },
+    {
+      "path": "backend/test-phase-9-performance-benchmark.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 161
+    },
+    {
+      "path": "backend/test-platform-owner-control-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 121
+    },
+    {
+      "path": "backend/test-public-registration-entitlements-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 199
+    },
+    {
+      "path": "backend/test-realtime-notifications-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 409
+    },
+    {
+      "path": "backend/test-reports-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 183
+    },
+    {
+      "path": "backend/test-sms-system-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 321
+    },
+    {
+      "path": "backend/test-staff-biometric-enrollment.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 263
+    },
+    {
+      "path": "backend/test-staging-functional-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 311
+    },
+    {
+      "path": "backend/test-suspended-biometric-access-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 246
+    },
+    {
+      "path": "backend/test-trainer-booking-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 297
+    },
+    {
+      "path": "backend/test-trainer-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 499
+    },
+    {
+      "path": "backend/test-trainer-onboarding-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 382
+    },
+    {
+      "path": "backend/test-trainer-photo.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 366
+    },
+    {
+      "path": "backend/test-unified-login-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 370
+    },
+    {
+      "path": "backend/test-value-configuration-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 373
+    },
+    {
+      "path": "backend/test-walkin-registration-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 421
+    },
+    {
+      "path": "backend/test-web-vs-walkin-biometric-e2e.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 262
+    },
+    {
+      "path": "backend/test-website-cms.js",
+      "area": "backend",
+      "ext": ".js",
+      "lines": 313
+    },
+    {
+      "path": "docker-compose.redis.yml",
+      "area": "root",
+      "ext": ".yml",
+      "lines": 19
+    },
+    {
+      "path": "docs/BIOMETRIC_HARDWARE_STAGING_CHECKLIST.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 58
+    },
+    {
+      "path": "docs/BIOMETRIC_SETUP_GUIDE.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 18
+    },
+    {
+      "path": "docs/DESIGN_SYSTEM.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 101
+    },
+    {
+      "path": "docs/GYM_ONBOARDING_GUIDE.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 13
+    },
+    {
+      "path": "docs/MAN_AND_MACHINE_BIOMETRIC_SETUP_GUIDE.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 54
+    },
+    {
+      "path": "docs/MAN_AND_MACHINE_FINAL_ARCHITECTURE.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 57
+    },
+    {
+      "path": "docs/MAN_AND_MACHINE_FINAL_COMMERCIAL_READINESS_REPORT.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 67
+    },
+    {
+      "path": "docs/MAN_AND_MACHINE_GYM_OWNER_GUIDE.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 38
+    },
+    {
+      "path": "docs/MAN_AND_MACHINE_PLATFORM_OWNER_GUIDE.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 41
+    },
+    {
+      "path": "docs/MAN_AND_MACHINE_SUPPORT_AND_RECOVERY_GUIDE.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 48
+    },
+    {
+      "path": "docs/PHASE_10_COMPLETE_SOURCE_AUDIT.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 52
+    },
+    {
+      "path": "docs/PHASE_10_DATABASE_INTEGRITY_REPORT.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 40
+    },
+    {
+      "path": "docs/PHASE_10_PRODUCTION_DEPLOYMENT_GUIDE.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 56
+    },
+    {
+      "path": "docs/PHASE_10_PRODUCTION_MIGRATION_RUNBOOK.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 65
+    },
+    {
+      "path": "docs/PHASE_11_IMPECCABLE_DESIGN_TRANSFORMATION_REPORT.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 49
+    },
+    {
+      "path": "docs/PHASE_11_IMPECCABLE_INSTALLATION.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 41
+    },
+    {
+      "path": "docs/PHASE_1_SECURITY_COVERAGE.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 45
+    },
+    {
+      "path": "docs/PHASE_1_SECURITY_REMEDIATION_REPORT.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 89
+    },
+    {
+      "path": "docs/PHASE_2_DATABASE_ARCHITECTURE.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 29
+    },
+    {
+      "path": "docs/PHASE_2_DATABASE_MIGRATION_GUIDE.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 42
+    },
+    {
+      "path": "docs/PHASE_2_DATABASE_MIGRATION_REQUIREMENTS.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 79
+    },
+    {
+      "path": "docs/PHASE_2_DATABASE_REMEDIATION_REPORT.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 28
+    },
+    {
+      "path": "docs/PHASE_2_INDEX_MIGRATION_MATRIX.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 20
+    },
+    {
+      "path": "docs/PHASE_3_1_FINANCIAL_COMPLETION_REPORT.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 24
+    },
+    {
+      "path": "docs/PHASE_3_FINANCIAL_ARCHITECTURE.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 25
+    },
+    {
+      "path": "docs/PHASE_3_FINANCIAL_INTEGRITY_REPORT.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 23
+    },
+    {
+      "path": "docs/PHASE_3_FINANCIAL_MIGRATION_REQUIREMENTS.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 9
+    },
+    {
+      "path": "docs/PHASE_3_FINANCIAL_RECONCILIATION.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 15
+    },
+    {
+      "path": "docs/PHASE_3_TRANSACTION_COVERAGE.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 10
+    },
+    {
+      "path": "docs/PHASE_4_API_AUTHORIZATION_COVERAGE.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 4
+    },
+    {
+      "path": "docs/PHASE_4_AUTHENTICATION_AND_RBAC_REPORT.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 14
+    },
+    {
+      "path": "docs/PHASE_4_AUTHENTICATION_ARCHITECTURE.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 21
+    },
+    {
+      "path": "docs/PHASE_4_IDENTITY_MIGRATION_REQUIREMENTS.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 8
+    },
+    {
+      "path": "docs/PHASE_4_ROLE_PERMISSION_MATRIX.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 19
+    },
+    {
+      "path": "docs/PHASE_5_APPLICATION_CONNECTIVITY_MATRIX.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 12
+    },
+    {
+      "path": "docs/PHASE_5_APPLICATION_WORKFLOWS.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 14
+    },
+    {
+      "path": "docs/PHASE_5_FRONTEND_INTEGRATION_REPORT.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 18
+    },
+    {
+      "path": "docs/PHASE_5_FRONTEND_PAGE_INVENTORY.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 8
+    },
+    {
+      "path": "docs/PHASE_5_ROUTE_MAP.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 9
+    },
+    {
+      "path": "docs/PHASE_5_UI_ACTION_COVERAGE.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 4
+    },
+    {
+      "path": "docs/PHASE_6_FEATURE_ENTITLEMENT_MATRIX.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 14
+    },
+    {
+      "path": "docs/PHASE_6_PAYMENT_GATEWAY_GUIDE.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 7
+    },
+    {
+      "path": "docs/PHASE_6_RESOURCE_LIMIT_MATRIX.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 12
+    },
+    {
+      "path": "docs/PHASE_6_SAAS_ARCHITECTURE.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 21
+    },
+    {
+      "path": "docs/PHASE_6_SAAS_BILLING_AND_ENTITLEMENTS_REPORT.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 10
+    },
+    {
+      "path": "docs/PHASE_6_SAAS_MIGRATION_REQUIREMENTS.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 6
+    },
+    {
+      "path": "docs/PHASE_7_PLATFORM_ARCHITECTURE.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 6
+    },
+    {
+      "path": "docs/PHASE_7_PLATFORM_CONTROL_CENTER_REPORT.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 9
+    },
+    {
+      "path": "docs/PHASE_7_PLATFORM_MIGRATION_REQUIREMENTS.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 4
+    },
+    {
+      "path": "docs/PHASE_7_PLATFORM_OWNER_GUIDE.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 8
+    },
+    {
+      "path": "docs/PHASE_7_PLATFORM_PAGE_COVERAGE.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 17
+    },
+    {
+      "path": "docs/PHASE_7_PLATFORM_PERMISSION_MATRIX.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 8
+    },
+    {
+      "path": "docs/PHASE_8_ADMS_BRIDGE_OPERATIONS_AND_RECOVERY.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 8
+    },
+    {
+      "path": "docs/PHASE_8_BIOMETRIC_ARCHITECTURE.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 17
+    },
+    {
+      "path": "docs/PHASE_8_BIOMETRIC_MIGRATION_REQUIREMENTS.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 6
+    },
+    {
+      "path": "docs/PHASE_8_BIOMETRIC_PRODUCTION_RELIABILITY_REPORT.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 23
+    },
+    {
+      "path": "docs/PHASE_8_CUSTOMER_BIOMETRIC_SETUP_GUIDE.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 8
+    },
+    {
+      "path": "docs/PHASE_8_HARDWARE_COMPATIBILITY_MATRIX.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 6
+    },
+    {
+      "path": "docs/PHASE_8_PHYSICAL_HARDWARE_ACCEPTANCE.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 10
+    },
+    {
+      "path": "docs/PHASE_9_AWS_DEPLOYMENT_ARCHITECTURE.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 10
+    },
+    {
+      "path": "docs/PHASE_9_BACKUP_AND_DISASTER_RECOVERY.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 6
+    },
+    {
+      "path": "docs/PHASE_9_CAPACITY_AND_LOAD_TEST_REPORT.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 6
+    },
+    {
+      "path": "docs/PHASE_9_DEPLOYMENT_GUIDE.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 13
+    },
+    {
+      "path": "docs/PHASE_9_MONITORING_AND_OPERATIONS.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 6
+    },
+    {
+      "path": "docs/PHASE_9_OPTIMIZATION_REPORT.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 6
+    },
+    {
+      "path": "docs/PHASE_9_PERFORMANCE_AND_INFRASTRUCTURE_REPORT.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 12
+    },
+    {
+      "path": "docs/PHASE_9_PERFORMANCE_BASELINE.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 17
+    },
+    {
+      "path": "docs/platform-feature-management-redesign/IMPLEMENTATION_REPORT.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 60
+    },
+    {
+      "path": "docs/platform-plans-redesign/IMPLEMENTATION_REPORT.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 66
+    },
+    {
+      "path": "docs/PRODUCTION_OPERATIONS_GUIDE.md",
+      "area": "docs",
+      "ext": ".md",
+      "lines": 69
+    },
+    {
+      "path": "docs/stitch_source.html",
+      "area": "docs",
+      "ext": ".html",
+      "lines": 603
+    },
+    {
+      "path": "frontend/.env.example",
+      "area": "frontend",
+      "ext": ".example",
+      "lines": 2
+    },
+    {
+      "path": "frontend/Dockerfile",
+      "area": "frontend",
+      "ext": "Dockerfile",
+      "lines": 12
+    },
+    {
+      "path": "frontend/index.html",
+      "area": "frontend",
+      "ext": ".html",
+      "lines": 64
+    },
+    {
+      "path": "frontend/package-lock.json",
+      "area": "frontend",
+      "ext": ".json",
+      "lines": 2886
+    },
+    {
+      "path": "frontend/package.json",
+      "area": "frontend",
+      "ext": ".json",
+      "lines": 27
+    },
+    {
+      "path": "frontend/postcss.config.js",
+      "area": "frontend",
+      "ext": ".js",
+      "lines": 7
+    },
+    {
+      "path": "frontend/src/App.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 464
+    },
+    {
+      "path": "frontend/src/components/Admin/AccessControllersPanel.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 472
+    },
+    {
+      "path": "frontend/src/components/Admin/AdminLayout.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 444
+    },
+    {
+      "path": "frontend/src/components/Admin/BiometricAccessModal.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 310
+    },
+    {
+      "path": "frontend/src/components/Admin/BiometricDeviceSetupWizard.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 968
+    },
+    {
+      "path": "frontend/src/components/Admin/BiometricOnboardingWizard.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 619
+    },
+    {
+      "path": "frontend/src/components/Admin/BridgeManagerPanel.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 596
+    },
+    {
+      "path": "frontend/src/components/Admin/ConfiguredKpiGrid.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 119
+    },
+    {
+      "path": "frontend/src/components/Admin/ConfiguredRemindersPanel.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 231
+    },
+    {
+      "path": "frontend/src/components/Admin/EmployeeFormModal.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 558
+    },
+    {
+      "path": "frontend/src/components/Admin/EmployeeStatusModal.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 148
+    },
+    {
+      "path": "frontend/src/components/Admin/FeatureUpgradeGate.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 67
+    },
+    {
+      "path": "frontend/src/components/Admin/MembershipRenewalModal.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 986
+    },
+    {
+      "path": "frontend/src/components/Admin/NotificationBell.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 189
+    },
+    {
+      "path": "frontend/src/components/Admin/ReportCharts.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 216
+    },
+    {
+      "path": "frontend/src/components/Admin/StaffBiometricSection.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 328
+    },
+    {
+      "path": "frontend/src/components/Admin/TrainerPhotoField.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 141
+    },
+    {
+      "path": "frontend/src/components/Brand/BrandLogo.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 166
+    },
+    {
+      "path": "frontend/src/components/Client/ClientLayout.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 441
+    },
+    {
+      "path": "frontend/src/components/Finance/FinanceShared.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 1155
+    },
+    {
+      "path": "frontend/src/components/Landing/BiometricSpotlight.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 179
+    },
+    {
+      "path": "frontend/src/components/Landing/CapabilitiesStrip.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 37
+    },
+    {
+      "path": "frontend/src/components/Landing/FeatureShowcase.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 352
+    },
+    {
+      "path": "frontend/src/components/Landing/FinalCTA.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 35
+    },
+    {
+      "path": "frontend/src/components/Landing/landing.css",
+      "area": "frontend",
+      "ext": ".css",
+      "lines": 221
+    },
+    {
+      "path": "frontend/src/components/Landing/LandingData.js",
+      "area": "frontend",
+      "ext": ".js",
+      "lines": 150
+    },
+    {
+      "path": "frontend/src/components/Landing/LandingFAQ.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 65
+    },
+    {
+      "path": "frontend/src/components/Landing/LandingFooter.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 149
+    },
+    {
+      "path": "frontend/src/components/Landing/LandingHeader.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 190
+    },
+    {
+      "path": "frontend/src/components/Landing/LandingHero.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 60
+    },
+    {
+      "path": "frontend/src/components/Landing/MultiBranchShowcase.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 112
+    },
+    {
+      "path": "frontend/src/components/Landing/OnboardingSteps.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 64
+    },
+    {
+      "path": "frontend/src/components/Landing/OperationalWorkflow.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 61
+    },
+    {
+      "path": "frontend/src/components/Landing/PricingSection.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 264
+    },
+    {
+      "path": "frontend/src/components/Landing/ProductShowcase.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 428
+    },
+    {
+      "path": "frontend/src/components/Landing/SecuritySection.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 54
+    },
+    {
+      "path": "frontend/src/components/Platform/PlatformAnnouncementsView.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 1011
+    },
+    {
+      "path": "frontend/src/components/Platform/PlatformDashboardView.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 618
+    },
+    {
+      "path": "frontend/src/components/Platform/PlatformDevicesView.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 831
+    },
+    {
+      "path": "frontend/src/components/Platform/PlatformFeaturesView.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 1858
+    },
+    {
+      "path": "frontend/src/components/Platform/PlatformLayout.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 227
+    },
+    {
+      "path": "frontend/src/components/Platform/PlatformPlanEditor.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 1313
+    },
+    {
+      "path": "frontend/src/components/Platform/PlatformRevenueView.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 670
+    },
+    {
+      "path": "frontend/src/components/Platform/PlatformSettingsView.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 1576
+    },
+    {
+      "path": "frontend/src/components/Platform/PlatformTenantsView.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 956
+    },
+    {
+      "path": "frontend/src/components/Registration/GymLocationStep.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 334
+    },
+    {
+      "path": "frontend/src/components/Registration/OwnerBranchStep.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 536
+    },
+    {
+      "path": "frontend/src/components/Registration/PlanSelectionStep.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 309
+    },
+    {
+      "path": "frontend/src/components/Registration/registrationConstants.js",
+      "area": "frontend",
+      "ext": ".js",
+      "lines": 163
+    },
+    {
+      "path": "frontend/src/components/Registration/RegistrationLayout.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 112
+    },
+    {
+      "path": "frontend/src/components/Registration/RegistrationStepper.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 92
+    },
+    {
+      "path": "frontend/src/components/Registration/RegistrationSuccessStep.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 83
+    },
+    {
+      "path": "frontend/src/components/Registration/ReviewPayStep.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 289
+    },
+    {
+      "path": "frontend/src/components/Registration/SubscriptionSummary.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 115
+    },
+    {
+      "path": "frontend/src/components/Settings/AppearanceSettings.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 151
+    },
+    {
+      "path": "frontend/src/components/Trainer/TrainerLayout.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 267
+    },
+    {
+      "path": "frontend/src/components/UI/DashboardMobileDrawer.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 218
+    },
+    {
+      "path": "frontend/src/components/UI/DesignSystem.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 904
+    },
+    {
+      "path": "frontend/src/components/UI/NotFound.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 66
+    },
+    {
+      "path": "frontend/src/components/UI/TrainerAvatar.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 85
+    },
+    {
+      "path": "frontend/src/config/branding.js",
+      "area": "frontend",
+      "ext": ".js",
+      "lines": 109
+    },
+    {
+      "path": "frontend/src/config/dashboardWidgetRegistry.js",
+      "area": "frontend",
+      "ext": ".js",
+      "lines": 189
+    },
+    {
+      "path": "frontend/src/context/AttendanceNotificationContext.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 444
+    },
+    {
+      "path": "frontend/src/context/ThemeContext.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 250
+    },
+    {
+      "path": "frontend/src/hooks/useMobileDrawer.js",
+      "area": "frontend",
+      "ext": ".js",
+      "lines": 67
+    },
+    {
+      "path": "frontend/src/index.css",
+      "area": "frontend",
+      "ext": ".css",
+      "lines": 2
+    },
+    {
+      "path": "frontend/src/main.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 32
+    },
+    {
+      "path": "frontend/src/pages/ActivateAccount.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 273
+    },
+    {
+      "path": "frontend/src/pages/Admin/Attendance.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 738
+    },
+    {
+      "path": "frontend/src/pages/Admin/BiometricDevices.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 2705
+    },
+    {
+      "path": "frontend/src/pages/Admin/Branches.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 442
+    },
+    {
+      "path": "frontend/src/pages/Admin/Clients.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 4201
+    },
+    {
+      "path": "frontend/src/pages/Admin/DashboardHome.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 685
+    },
+    {
+      "path": "frontend/src/pages/Admin/EmployeeProfile.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 524
+    },
+    {
+      "path": "frontend/src/pages/Admin/Employees.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 443
+    },
+    {
+      "path": "frontend/src/pages/Admin/Finance/AllInvoices.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 452
+    },
+    {
+      "path": "frontend/src/pages/Admin/Finance/CashApprovals.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 474
+    },
+    {
+      "path": "frontend/src/pages/Admin/Finance/DailyCollections.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 257
+    },
+    {
+      "path": "frontend/src/pages/Admin/Finance/Expenses.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 531
+    },
+    {
+      "path": "frontend/src/pages/Admin/Finance/FinanceConfigPage.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 341
+    },
+    {
+      "path": "frontend/src/pages/Admin/Finance/FinanceSummary.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 574
+    },
+    {
+      "path": "frontend/src/pages/Admin/Finance/MonthlyCollections.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 232
+    },
+    {
+      "path": "frontend/src/pages/Admin/Finance/TodayInvoices.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 262
+    },
+    {
+      "path": "frontend/src/pages/Admin/MembershipPlans.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 2038
+    },
+    {
+      "path": "frontend/src/pages/Admin/Memberships.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 758
+    },
+    {
+      "path": "frontend/src/pages/Admin/Notifications.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 218
+    },
+    {
+      "path": "frontend/src/pages/Admin/Onboarding.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 329
+    },
+    {
+      "path": "frontend/src/pages/Admin/Payments.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 540
+    },
+    {
+      "path": "frontend/src/pages/Admin/PlatformBillingAdmin.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 1052
+    },
+    {
+      "path": "frontend/src/pages/Admin/Reports.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 948
+    },
+    {
+      "path": "frontend/src/pages/Admin/Settings.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 328
+    },
+    {
+      "path": "frontend/src/pages/Admin/SmsSettings.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 1523
+    },
+    {
+      "path": "frontend/src/pages/Admin/SubscriptionBilling.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 499
+    },
+    {
+      "path": "frontend/src/pages/Admin/SupportTickets.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 148
+    },
+    {
+      "path": "frontend/src/pages/Admin/TenantConfiguration.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 522
+    },
+    {
+      "path": "frontend/src/pages/Admin/Trainers.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 2127
+    },
+    {
+      "path": "frontend/src/pages/Admin/ValueConfiguration.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 610
+    },
+    {
+      "path": "frontend/src/pages/Admin/WhatsApp.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 28
+    },
+    {
+      "path": "frontend/src/pages/Client/Attendance.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 254
+    },
+    {
+      "path": "frontend/src/pages/Client/BiometricAccess.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 340
+    },
+    {
+      "path": "frontend/src/pages/Client/DashboardHome.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 776
+    },
+    {
+      "path": "frontend/src/pages/Client/Membership.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 1121
+    },
+    {
+      "path": "frontend/src/pages/Client/Notifications.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 177
+    },
+    {
+      "path": "frontend/src/pages/Client/Payments.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 166
+    },
+    {
+      "path": "frontend/src/pages/Client/Profile.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 279
+    },
+    {
+      "path": "frontend/src/pages/Client/Progress.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 387
+    },
+    {
+      "path": "frontend/src/pages/Client/Settings.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 290
+    },
+    {
+      "path": "frontend/src/pages/Client/Trainer.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 1004
+    },
+    {
+      "path": "frontend/src/pages/Client/WorkoutDetail.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 376
+    },
+    {
+      "path": "frontend/src/pages/Client/Workouts.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 312
+    },
+    {
+      "path": "frontend/src/pages/ForgotPassword.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 144
+    },
+    {
+      "path": "frontend/src/pages/LandingPage.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 94
+    },
+    {
+      "path": "frontend/src/pages/LegalPage.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 68
+    },
+    {
+      "path": "frontend/src/pages/Login.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 376
+    },
+    {
+      "path": "frontend/src/pages/Platform/PlatformControlCenter.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 1072
+    },
+    {
+      "path": "frontend/src/pages/RegisterGym.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 431
+    },
+    {
+      "path": "frontend/src/pages/RegisterMember.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 722
+    },
+    {
+      "path": "frontend/src/pages/ResetPassword.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 213
+    },
+    {
+      "path": "frontend/src/pages/Signup.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 147
+    },
+    {
+      "path": "frontend/src/pages/Trainer/Attendance.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 132
+    },
+    {
+      "path": "frontend/src/pages/Trainer/ClientDetail.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 627
+    },
+    {
+      "path": "frontend/src/pages/Trainer/Clients.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 203
+    },
+    {
+      "path": "frontend/src/pages/Trainer/DashboardHome.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 332
+    },
+    {
+      "path": "frontend/src/pages/Trainer/Notifications.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 257
+    },
+    {
+      "path": "frontend/src/pages/Trainer/Profile.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 194
+    },
+    {
+      "path": "frontend/src/pages/Trainer/Progress.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 289
+    },
+    {
+      "path": "frontend/src/pages/Trainer/Schedule.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 436
+    },
+    {
+      "path": "frontend/src/pages/Trainer/Sessions.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 330
+    },
+    {
+      "path": "frontend/src/pages/Trainer/Settings.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 170
+    },
+    {
+      "path": "frontend/src/pages/Trainer/WorkoutCreate.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 391
+    },
+    {
+      "path": "frontend/src/pages/Trainer/Workouts.jsx",
+      "area": "frontend",
+      "ext": ".jsx",
+      "lines": 229
+    },
+    {
+      "path": "frontend/src/services/adminService.js",
+      "area": "frontend",
+      "ext": ".js",
+      "lines": 600
+    },
+    {
+      "path": "frontend/src/services/api.js",
+      "area": "frontend",
+      "ext": ".js",
+      "lines": 33
+    },
+    {
+      "path": "frontend/src/services/attendanceNotificationService.js",
+      "area": "frontend",
+      "ext": ".js",
+      "lines": 57
+    },
+    {
+      "path": "frontend/src/services/auth.js",
+      "area": "frontend",
+      "ext": ".js",
+      "lines": 482
+    },
+    {
+      "path": "frontend/src/services/biometricService.js",
+      "area": "frontend",
+      "ext": ".js",
+      "lines": 342
+    },
+    {
+      "path": "frontend/src/services/branchService.js",
+      "area": "frontend",
+      "ext": ".js",
+      "lines": 53
+    },
+    {
+      "path": "frontend/src/services/clientService.js",
+      "area": "frontend",
+      "ext": ".js",
+      "lines": 383
+    },
+    {
+      "path": "frontend/src/services/employeeService.js",
+      "area": "frontend",
+      "ext": ".js",
+      "lines": 105
+    },
+    {
+      "path": "frontend/src/services/financeService.js",
+      "area": "frontend",
+      "ext": ".js",
+      "lines": 258
+    },
+    {
+      "path": "frontend/src/services/platformService.js",
+      "area": "frontend",
+      "ext": ".js",
+      "lines": 304
+    },
+    {
+      "path": "frontend/src/services/reportService.js",
+      "area": "frontend",
+      "ext": ".js",
+      "lines": 199
+    },
+    {
+      "path": "frontend/src/services/saasBillingService.js",
+      "area": "frontend",
+      "ext": ".js",
+      "lines": 261
+    },
+    {
+      "path": "frontend/src/services/settingsService.js",
+      "area": "frontend",
+      "ext": ".js",
+      "lines": 47
+    },
+    {
+      "path": "frontend/src/services/smsService.js",
+      "area": "frontend",
+      "ext": ".js",
+      "lines": 118
+    },
+    {
+      "path": "frontend/src/services/trainerService.js",
+      "area": "frontend",
+      "ext": ".js",
+      "lines": 283
+    },
+    {
+      "path": "frontend/src/services/whatsappService.js",
+      "area": "frontend",
+      "ext": ".js",
+      "lines": 19
+    },
+    {
+      "path": "frontend/src/styles/components.css",
+      "area": "frontend",
+      "ext": ".css",
+      "lines": 263
+    },
+    {
+      "path": "frontend/src/styles/global.css",
+      "area": "frontend",
+      "ext": ".css",
+      "lines": 273
+    },
+    {
+      "path": "frontend/src/styles/tailwind-base.css",
+      "area": "frontend",
+      "ext": ".css",
+      "lines": 3
+    },
+    {
+      "path": "frontend/src/styles/theme.css",
+      "area": "frontend",
+      "ext": ".css",
+      "lines": 491
+    },
+    {
+      "path": "frontend/src/styles/typography.css",
+      "area": "frontend",
+      "ext": ".css",
+      "lines": 93
+    },
+    {
+      "path": "frontend/src/styles/variables.css",
+      "area": "frontend",
+      "ext": ".css",
+      "lines": 80
+    },
+    {
+      "path": "frontend/src/utils/biometricStatus.js",
+      "area": "frontend",
+      "ext": ".js",
+      "lines": 190
+    },
+    {
+      "path": "frontend/src/utils/chartTheme.js",
+      "area": "frontend",
+      "ext": ".js",
+      "lines": 48
+    },
+    {
+      "path": "frontend/src/utils/chunkRecovery.js",
+      "area": "frontend",
+      "ext": ".js",
+      "lines": 30
+    },
+    {
+      "path": "frontend/src/utils/requestCache.js",
+      "area": "frontend",
+      "ext": ".js",
+      "lines": 64
+    },
+    {
+      "path": "frontend/tailwind.config.js",
+      "area": "frontend",
+      "ext": ".js",
+      "lines": 122
+    },
+    {
+      "path": "frontend/vercel.json",
+      "area": "frontend",
+      "ext": ".json",
+      "lines": 32
+    },
+    {
+      "path": "frontend/vite.config.js",
+      "area": "frontend",
+      "ext": ".js",
+      "lines": 11
+    },
+    {
+      "path": "gymos-connect/.gitignore",
+      "area": "gymos-connect",
+      "ext": ".gitignore",
+      "lines": 4
+    },
+    {
+      "path": "gymos-connect/bridge/src/adms/protocolHandler.js",
+      "area": "gymos-connect",
+      "ext": ".js",
+      "lines": 58
+    },
+    {
+      "path": "gymos-connect/bridge/src/adms/requestHandler.js",
+      "area": "gymos-connect",
+      "ext": ".js",
+      "lines": 349
+    },
+    {
+      "path": "gymos-connect/bridge/src/adms/responseHandler.js",
+      "area": "gymos-connect",
+      "ext": ".js",
+      "lines": 42
+    },
+    {
+      "path": "gymos-connect/bridge/src/cli/logs.js",
+      "area": "gymos-connect",
+      "ext": ".js",
+      "lines": 36
+    },
+    {
+      "path": "gymos-connect/bridge/src/cli/queue.js",
+      "area": "gymos-connect",
+      "ext": ".js",
+      "lines": 61
+    },
+    {
+      "path": "gymos-connect/bridge/src/cli/status.js",
+      "area": "gymos-connect",
+      "ext": ".js",
+      "lines": 43
+    },
+    {
+      "path": "gymos-connect/bridge/src/cloud/renderClient.js",
+      "area": "gymos-connect",
+      "ext": ".js",
+      "lines": 243
+    },
+    {
+      "path": "gymos-connect/bridge/src/cloud/retryManager.js",
+      "area": "gymos-connect",
+      "ext": ".js",
+      "lines": 130
+    },
+    {
+      "path": "gymos-connect/bridge/src/config/credentialStore.js",
+      "area": "gymos-connect",
+      "ext": ".js",
+      "lines": 225
+    },
+    {
+      "path": "gymos-connect/bridge/src/config/networkUtils.js",
+      "area": "gymos-connect",
+      "ext": ".js",
+      "lines": 137
+    },
+    {
+      "path": "gymos-connect/bridge/src/config/settings.js",
+      "area": "gymos-connect",
+      "ext": ".js",
+      "lines": 136
+    },
+    {
+      "path": "gymos-connect/bridge/src/monitoring/dashboard.js",
+      "area": "gymos-connect",
+      "ext": ".js",
+      "lines": 165
+    },
+    {
+      "path": "gymos-connect/bridge/src/monitoring/health.js",
+      "area": "gymos-connect",
+      "ext": ".js",
+      "lines": 45
+    },
+    {
+      "path": "gymos-connect/bridge/src/monitoring/logger.js",
+      "area": "gymos-connect",
+      "ext": ".js",
+      "lines": 96
+    },
+    {
+      "path": "gymos-connect/bridge/src/security/deviceRegistry.js",
+      "area": "gymos-connect",
+      "ext": ".js",
+      "lines": 169
+    },
+    {
+      "path": "gymos-connect/bridge/src/security/deviceValidation.js",
+      "area": "gymos-connect",
+      "ext": ".js",
+      "lines": 82
+    },
+    {
+      "path": "gymos-connect/bridge/src/server.js",
+      "area": "gymos-connect",
+      "ext": ".js",
+      "lines": 158
+    },
+    {
+      "path": "gymos-connect/bridge/src/storage/database.js",
+      "area": "gymos-connect",
+      "ext": ".js",
+      "lines": 139
+    },
+    {
+      "path": "gymos-connect/bridge/src/storage/eventQueue.js",
+      "area": "gymos-connect",
+      "ext": ".js",
+      "lines": 341
+    },
+    {
+      "path": "gymos-connect/electron/main.js",
+      "area": "gymos-connect",
+      "ext": ".js",
+      "lines": 632
+    },
+    {
+      "path": "gymos-connect/electron/preload.js",
+      "area": "gymos-connect",
+      "ext": ".js",
+      "lines": 23
+    },
+    {
+      "path": "gymos-connect/electron/renderer/app.js",
+      "area": "gymos-connect",
+      "ext": ".js",
+      "lines": 454
+    },
+    {
+      "path": "gymos-connect/electron/renderer/index.html",
+      "area": "gymos-connect",
+      "ext": ".html",
+      "lines": 66
+    },
+    {
+      "path": "gymos-connect/electron/renderer/styles.css",
+      "area": "gymos-connect",
+      "ext": ".css",
+      "lines": 259
+    },
+    {
+      "path": "gymos-connect/package-lock.json",
+      "area": "gymos-connect",
+      "ext": ".json",
+      "lines": 4053
+    },
+    {
+      "path": "gymos-connect/package.json",
+      "area": "gymos-connect",
+      "ext": ".json",
+      "lines": 67
+    },
+    {
+      "path": "gymos-connect/tests/connect.test.js",
+      "area": "gymos-connect",
+      "ext": ".js",
+      "lines": 82
+    },
+    {
+      "path": "infra/aws/cloudformation-ecs-fargate.yaml",
+      "area": "infra",
+      "ext": ".yaml",
+      "lines": 51
+    },
+    {
+      "path": "load-tests/config.js",
+      "area": "load-tests",
+      "ext": ".js",
+      "lines": 21
+    },
+    {
+      "path": "load-tests/k6/smoke-and-load.js",
+      "area": "load-tests",
+      "ext": ".js",
+      "lines": 26
+    },
+    {
+      "path": "load-tests/README.md",
+      "area": "load-tests",
+      "ext": ".md",
+      "lines": 30
+    },
+    {
+      "path": "load-tests/results/latest-benchmark.json",
+      "area": "load-tests",
+      "ext": ".json",
+      "lines": 808
+    },
+    {
+      "path": "load-tests/run-load-tests.js",
+      "area": "load-tests",
+      "ext": ".js",
+      "lines": 554
+    },
+    {
+      "path": "load-tests/seed-data.js",
+      "area": "load-tests",
+      "ext": ".js",
+      "lines": 232
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge/.env.example",
+      "area": "ManAndMachine-ADMS-Bridge",
+      "ext": ".example",
+      "lines": 39
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge/.gitignore",
+      "area": "ManAndMachine-ADMS-Bridge",
+      "ext": ".gitignore",
+      "lines": 10
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge/installer/configure-firewall.ps1",
+      "area": "ManAndMachine-ADMS-Bridge",
+      "ext": ".ps1",
+      "lines": 37
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge/installer/export-migration.ps1",
+      "area": "ManAndMachine-ADMS-Bridge",
+      "ext": ".ps1",
+      "lines": 65
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge/installer/import-migration.ps1",
+      "area": "ManAndMachine-ADMS-Bridge",
+      "ext": ".ps1",
+      "lines": 57
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge/installer/install-service.ps1",
+      "area": "ManAndMachine-ADMS-Bridge",
+      "ext": ".ps1",
+      "lines": 55
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge/installer/protect-files.ps1",
+      "area": "ManAndMachine-ADMS-Bridge",
+      "ext": ".ps1",
+      "lines": 32
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge/installer/setup-wizard.ps1",
+      "area": "ManAndMachine-ADMS-Bridge",
+      "ext": ".ps1",
+      "lines": 214
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge/installer/uninstall-service.ps1",
+      "area": "ManAndMachine-ADMS-Bridge",
+      "ext": ".ps1",
+      "lines": 24
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge/MIGRATION_GUIDE.md",
+      "area": "ManAndMachine-ADMS-Bridge",
+      "ext": ".md",
+      "lines": 30
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge/package-lock.json",
+      "area": "ManAndMachine-ADMS-Bridge",
+      "ext": ".json",
+      "lines": 16
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge/package.json",
+      "area": "ManAndMachine-ADMS-Bridge",
+      "ext": ".json",
+      "lines": 18
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge/README.md",
+      "area": "ManAndMachine-ADMS-Bridge",
+      "ext": ".md",
+      "lines": 157
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge/src/adms/protocolHandler.js",
+      "area": "ManAndMachine-ADMS-Bridge",
+      "ext": ".js",
+      "lines": 58
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge/src/adms/requestHandler.js",
+      "area": "ManAndMachine-ADMS-Bridge",
+      "ext": ".js",
+      "lines": 326
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge/src/adms/responseHandler.js",
+      "area": "ManAndMachine-ADMS-Bridge",
+      "ext": ".js",
+      "lines": 42
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge/src/cli/logs.js",
+      "area": "ManAndMachine-ADMS-Bridge",
+      "ext": ".js",
+      "lines": 36
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge/src/cli/queue.js",
+      "area": "ManAndMachine-ADMS-Bridge",
+      "ext": ".js",
+      "lines": 61
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge/src/cli/status.js",
+      "area": "ManAndMachine-ADMS-Bridge",
+      "ext": ".js",
+      "lines": 43
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge/src/cloud/renderClient.js",
+      "area": "ManAndMachine-ADMS-Bridge",
+      "ext": ".js",
+      "lines": 186
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge/src/cloud/retryManager.js",
+      "area": "ManAndMachine-ADMS-Bridge",
+      "ext": ".js",
+      "lines": 130
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge/src/config/settings.js",
+      "area": "ManAndMachine-ADMS-Bridge",
+      "ext": ".js",
+      "lines": 120
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge/src/monitoring/dashboard.js",
+      "area": "ManAndMachine-ADMS-Bridge",
+      "ext": ".js",
+      "lines": 165
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge/src/monitoring/health.js",
+      "area": "ManAndMachine-ADMS-Bridge",
+      "ext": ".js",
+      "lines": 45
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge/src/monitoring/logger.js",
+      "area": "ManAndMachine-ADMS-Bridge",
+      "ext": ".js",
+      "lines": 96
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge/src/security/deviceRegistry.js",
+      "area": "ManAndMachine-ADMS-Bridge",
+      "ext": ".js",
+      "lines": 169
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge/src/security/deviceValidation.js",
+      "area": "ManAndMachine-ADMS-Bridge",
+      "ext": ".js",
+      "lines": 82
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge/src/server.js",
+      "area": "ManAndMachine-ADMS-Bridge",
+      "ext": ".js",
+      "lines": 146
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge/src/storage/database.js",
+      "area": "ManAndMachine-ADMS-Bridge",
+      "ext": ".js",
+      "lines": 87
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge/src/storage/eventQueue.js",
+      "area": "ManAndMachine-ADMS-Bridge",
+      "ext": ".js",
+      "lines": 286
+    },
+    {
+      "path": "ManAndMachine-ADMS-Bridge/tests/bridge.test.js",
+      "area": "ManAndMachine-ADMS-Bridge",
+      "ext": ".js",
+      "lines": 791
+    },
+    {
+      "path": "qa-playwright/.env.example",
+      "area": "qa-playwright",
+      "ext": ".example",
+      "lines": 16
+    },
+    {
+      "path": "qa-playwright/.gitignore",
+      "area": "qa-playwright",
+      "ext": ".gitignore",
+      "lines": 6
+    },
+    {
+      "path": "qa-playwright/AUDIT_AND_INVENTORY.md",
+      "area": "qa-playwright",
+      "ext": ".md",
+      "lines": 94
+    },
+    {
+      "path": "qa-playwright/COVERAGE_MATRIX.md",
+      "area": "qa-playwright",
+      "ext": ".md",
+      "lines": 21
+    },
+    {
+      "path": "qa-playwright/fixtures/auth.fixture.ts",
+      "area": "qa-playwright",
+      "ext": ".ts",
+      "lines": 172
+    },
+    {
+      "path": "qa-playwright/helpers/test-server.js",
+      "area": "qa-playwright",
+      "ext": ".js",
+      "lines": 275
+    },
+    {
+      "path": "qa-playwright/package-lock.json",
+      "area": "qa-playwright",
+      "ext": ".json",
+      "lines": 108
+    },
+    {
+      "path": "qa-playwright/package.json",
+      "area": "qa-playwright",
+      "ext": ".json",
+      "lines": 25
+    },
+    {
+      "path": "qa-playwright/playwright.config.ts",
+      "area": "qa-playwright",
+      "ext": ".ts",
+      "lines": 88
+    },
+    {
+      "path": "qa-playwright/README.md",
+      "area": "qa-playwright",
+      "ext": ".md",
+      "lines": 33
+    },
+    {
+      "path": "qa-playwright/reporters/qa-summary-reporter.ts",
+      "area": "qa-playwright",
+      "ext": ".ts",
+      "lines": 154
+    },
+    {
+      "path": "qa-playwright/tests/admin/admin-navigation.spec.ts",
+      "area": "qa-playwright",
+      "ext": ".ts",
+      "lines": 53
+    },
+    {
+      "path": "qa-playwright/tests/admin/admin-workflows.spec.ts",
+      "area": "qa-playwright",
+      "ext": ".ts",
+      "lines": 237
+    },
+    {
+      "path": "qa-playwright/tests/api/api-and-security.spec.ts",
+      "area": "qa-playwright",
+      "ext": ".ts",
+      "lines": 134
+    },
+    {
+      "path": "qa-playwright/tests/auth/auth.spec.ts",
+      "area": "qa-playwright",
+      "ext": ".ts",
+      "lines": 247
+    },
+    {
+      "path": "qa-playwright/tests/auth/connectivity-regression.spec.ts",
+      "area": "qa-playwright",
+      "ext": ".ts",
+      "lines": 369
+    },
+    {
+      "path": "qa-playwright/tests/auth/landing-and-registration.spec.ts",
+      "area": "qa-playwright",
+      "ext": ".ts",
+      "lines": 84
+    },
+    {
+      "path": "qa-playwright/tests/biometric/biometric-integration.spec.ts",
+      "area": "qa-playwright",
+      "ext": ".ts",
+      "lines": 156
+    },
+    {
+      "path": "qa-playwright/tests/client/client-portal.spec.ts",
+      "area": "qa-playwright",
+      "ext": ".ts",
+      "lines": 62
+    },
+    {
+      "path": "qa-playwright/tests/employee/employee-management.spec.ts",
+      "area": "qa-playwright",
+      "ext": ".ts",
+      "lines": 78
+    },
+    {
+      "path": "qa-playwright/tests/phase1-perf-baseline.spec.ts",
+      "area": "qa-playwright",
+      "ext": ".ts",
+      "lines": 39
+    },
+    {
+      "path": "qa-playwright/tests/phase3-browser-compat.spec.ts",
+      "area": "qa-playwright",
+      "ext": ".ts",
+      "lines": 34
+    },
+    {
+      "path": "qa-playwright/tests/platform-features-redesign.spec.ts",
+      "area": "qa-playwright",
+      "ext": ".ts",
+      "lines": 196
+    },
+    {
+      "path": "qa-playwright/tests/platform-plans-redesign.spec.ts",
+      "area": "qa-playwright",
+      "ext": ".ts",
+      "lines": 151
+    },
+    {
+      "path": "qa-playwright/tests/responsive/responsive-and-visual.spec.ts",
+      "area": "qa-playwright",
+      "ext": ".ts",
+      "lines": 89
+    },
+    {
+      "path": "qa-playwright/tests/routing-sync.spec.ts",
+      "area": "qa-playwright",
+      "ext": ".ts",
+      "lines": 99
+    },
+    {
+      "path": "qa-playwright/tests/trainer/trainer-portal.spec.ts",
+      "area": "qa-playwright",
+      "ext": ".ts",
+      "lines": 44
+    },
+    {
+      "path": "qa-playwright/tsconfig.json",
+      "area": "qa-playwright",
+      "ext": ".json",
+      "lines": 15
+    }
+  ]
+}

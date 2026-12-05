@@ -1,0 +1,72 @@
+{
+  "generatedAt": "2026-12-05T14:56:35.114Z",
+  "totalSourceFiles": 1015,
+  "totalSourceLines": 244857,
+  "byArea": {
+    ".agent": {
+      "count": 57,
+      "lines": 20600
+    },
+    ".github": {
+      "count": 2,
+      "lines": 116
+    },
+    "root": {
+      "count": 2,
+      "lines": 62
+    },
+    ".impeccable": {
+      "count": 1,
+      "lines": 4
+    },
+    "audit": {
+      "count": 180,
+      "lines": 37905
+    },
+    "backend": {
+      "count": 442,
+      "lines": 96711
+    },
+    "docs": {
+      "count": 71,
+      "lines": 2441
+    },
+    "frontend": {
+      "count": 166,
+      "lines": 70299
+    },
+    "gymos-connect": {
+      "count": 28,
+      "lines": 8295
+    },
+    "infra": {
+      "count": 1,
+      "lines": 51
+    },
+    "load-tests": {
+      "count": 6,
+      "lines": 1671
+    },
+    "ManAndMachine-ADMS-Bridge": {
+      "count": 31,
+      "lines": 3623
+    },
+    "qa-playwright": {
+      "count": 28,
+      "lines": 3079
+    }
+  },
+  "excludedDirectories": [
+    "node_modules",
+    ".git",
+    "dist",
+    "build",
+    "coverage",
+    "test-results",
+    "playwright-report",
+    ".vercel",
+    ".cache",
+    "docs/performance-optimization"
+  ],
+  "note": "Automated line-count inventory covered 1,015 source files across 244,857 lines; targeted deep line-by-line review focused on security, tenant isolation, BullMQ, CI/TypeScript, and UI crash paths."
+}

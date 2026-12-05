@@ -1,0 +1,4 @@
+{
+  "migrationRehearsal": "PASS (exit 0)",
+  "concurrencyAndCounters": "PASS (phase3SecurityAndConcurrency.test.js exit 0)"
+}

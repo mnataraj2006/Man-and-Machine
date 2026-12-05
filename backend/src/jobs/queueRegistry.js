@@ -131,34 +131,68 @@ async function getQueueHealthMetrics() {
   const cfg = getQueueConfig();
   const perQueue = {};
   if (!cfg.queueRedisEnabled) {
-    return { enabled: false, mode: cfg.mode, queues: perQueue, runtimeStats };
+    return {
+      enabled: false,
+      healthy: cfg.mode !== 'bullmq',
+      mode: cfg.mode,
+      degradedReasons: cfg.mode === 'bullmq' ? ['QUEUE_REDIS_DISABLED'] : [],
+      queues: perQueue,
+      runtimeStats,
+    };
   }
+
+  const degradedReasons = [];
+  let totalDistributedWorkers = 0;
 
   for (const name of Object.values(QUEUE_NAMES)) {
     const q = getQueue(name);
-    if (!q) continue;
+    if (!q) {
+      perQueue[name] = { error: 'Queue client unavailable', workerActive: false, distributedWorkerCount: 0, healthy: false };
+      degradedReasons.push(`queue_unavailable:${name}`);
+      continue;
+    }
     try {
-      const [counts, waitingJobs] = await Promise.all([
+      const [counts, waitingJobs, distributedWorkers] = await Promise.all([
         q.getJobCounts('waiting', 'active', 'delayed', 'completed', 'failed', 'paused'),
         q.getWaiting(0, 0),
+        typeof q.getWorkers === 'function' ? q.getWorkers().catch(() => []) : Promise.resolve([]),
       ]);
       const oldest = waitingJobs[0];
       const oldestAgeMs = oldest?.timestamp ? Math.max(0, Date.now() - oldest.timestamp) : 0;
+      const distributedWorkerCount = Array.isArray(distributedWorkers) ? distributedWorkers.length : 0;
+      const localWorkerActive = workers.has(name);
+      totalDistributedWorkers += distributedWorkerCount + (localWorkerActive ? 1 : 0);
       perQueue[name] = {
         ...counts,
         oldestPendingAgeMs: oldestAgeMs,
-        workerActive: workers.has(name),
+        workerActive: localWorkerActive || distributedWorkerCount > 0,
+        localWorkerActive,
+        distributedWorkerCount,
+        healthy: true,
       };
     } catch (err) {
-      perQueue[name] = { error: err?.message || 'Unavailable', workerActive: workers.has(name) };
+      perQueue[name] = {
+        error: err?.message || 'Unavailable',
+        workerActive: workers.has(name),
+        distributedWorkerCount: 0,
+        healthy: false,
+      };
+      degradedReasons.push(`queue_error:${name}`);
     }
+  }
+
+  if (cfg.mode === 'bullmq' && totalDistributedWorkers === 0) {
+    degradedReasons.push('NO_ACTIVE_DISTRIBUTED_WORKERS');
   }
 
   return {
     enabled: true,
+    healthy: degradedReasons.length === 0,
+    degradedReasons,
     mode: cfg.mode,
     processRole: cfg.processRole,
     prefix: cfg.prefix,
+    totalDistributedWorkers,
     queues: perQueue,
     runtimeStats: {
       ...runtimeStats,

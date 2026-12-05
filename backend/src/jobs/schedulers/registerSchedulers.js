@@ -42,29 +42,58 @@ const RECURRING_SCHEDULES = [
 async function registerDistributedSchedulers() {
   const cfg = getQueueConfig();
   if (cfg.mode !== 'bullmq' || !cfg.queueRedisEnabled || !cfg.schedulersEnabled) {
-    return { registered: [], skipped: true, reason: `mode=${cfg.mode}, schedulersEnabled=${cfg.schedulersEnabled}` };
+    return {
+      ok: cfg.mode !== 'bullmq',
+      registered: [],
+      missingQueues: [],
+      failedSchedulers: [],
+      skipped: true,
+      reason: `mode=${cfg.mode}, schedulersEnabled=${cfg.schedulersEnabled}`,
+    };
   }
 
   const registered = [];
+  const missingQueues = [];
+  const failedSchedulers = [];
+
   for (const sched of RECURRING_SCHEDULES) {
     const queue = getQueue(sched.queueName);
-    if (!queue) continue;
-    await queue.upsertJobScheduler(
-      sched.schedulerId,
-      { every: sched.everyMs },
-      {
-        name: sched.jobName,
-        data: sched.data,
-      }
-    );
-    registered.push({
-      schedulerId: sched.schedulerId,
-      queueName: sched.queueName,
-      everyMs: sched.everyMs,
+    if (!queue) {
+      missingQueues.push({ schedulerId: sched.schedulerId, queueName: sched.queueName });
+      continue;
+    }
+    try {
+      await queue.upsertJobScheduler(
+        sched.schedulerId,
+        { every: sched.everyMs },
+        {
+          name: sched.jobName,
+          data: sched.data,
+        }
+      );
+      registered.push({
+        schedulerId: sched.schedulerId,
+        queueName: sched.queueName,
+        everyMs: sched.everyMs,
+      });
+    } catch (err) {
+      failedSchedulers.push({
+        schedulerId: sched.schedulerId,
+        queueName: sched.queueName,
+        error: err?.message || 'Unknown scheduler registration error',
+      });
+    }
+  }
+
+  const ok = missingQueues.length === 0 && failedSchedulers.length === 0;
+  if (!ok) {
+    console.error('[bullmq-scheduler] Incomplete scheduler registration:', {
+      missingQueues,
+      failedSchedulers,
     });
   }
 
-  return { registered, skipped: false };
+  return { ok, registered, missingQueues, failedSchedulers, skipped: false };
 }
 
 module.exports = {

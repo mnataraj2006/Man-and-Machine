@@ -1,0 +1,5 @@
+{
+  "biometricSetupWizardNullGuardFixed": true,
+  "chunkReloadRecoveryImplemented": true,
+  "vercelRewriteExcludesAssets": true
+}

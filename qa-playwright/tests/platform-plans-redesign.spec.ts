@@ -1,10 +1,11 @@
+import type { Page, APIRequestContext } from '@playwright/test';
 import { test, expect, attachTelemetry, TEST_USERS, API_URL } from '../fixtures/auth.fixture';
 import path from 'node:path';
 import fs from 'node:fs';
 
 const EVIDENCE_DIR = path.resolve(__dirname, '../../docs/platform-plans-redesign/evidence');
 
-async function loginAsPlatformOwner(page, request) {
+async function loginAsPlatformOwner(page: Page, request: APIRequestContext) {
   const res = await request.post(`${API_URL}/auth/login`, {
     data: {
       email: TEST_USERS.PLATFORM_OWNER.email,
@@ -15,7 +16,7 @@ async function loginAsPlatformOwner(page, request) {
   const payload = await res.json();
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.evaluate(
-    ({ token, user }) => {
+    ({ token, user }: { token: string; user: unknown }) => {
       localStorage.setItem('mm_auth_token', token);
       localStorage.setItem('mm_auth_user', JSON.stringify(user));
     },

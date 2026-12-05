@@ -1,0 +1,23 @@
+{
+  "frontendBuild": {
+    "command": "npm --prefix frontend run build",
+    "status": "PASS",
+    "modulesTransformed": 2336,
+    "exitCode": 0
+  },
+  "playwrightRedesignSpecs": {
+    "passed": 2,
+    "failed": 0,
+    "status": "PASS"
+  },
+  "playwrightAuthAndRoutingEarlierRun": {
+    "routingSync": {
+      "passed": 1,
+      "failed": 1
+    },
+    "authSuite": {
+      "passed": 5,
+      "failed": 7
+    }
+  }
+}

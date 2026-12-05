@@ -1,0 +1,8 @@
+{
+  "verifiedBy": [
+    "phase1Isolation.test.js",
+    "membershipRenewal.test.js",
+    "migrationRehearsal.test.js"
+  ],
+  "status": "PASS"
+}

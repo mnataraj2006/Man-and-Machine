@@ -1,0 +1,17 @@
+{
+  "admsBridgeTests": {
+    "passed": 25,
+    "failed": 0,
+    "status": "PASS"
+  },
+  "gymosConnectTests": {
+    "passed": 4,
+    "failed": 0,
+    "status": "PASS"
+  },
+  "backendBiometricSuites": [
+    "biometricDeviceSetup.test.js (PASS)",
+    "gymosConnectPairing.test.js (PASS)"
+  ],
+  "physicalHardwareAcceptance": "EXTERNALLY_BLOCKED (requires physical eSSL X2008 terminal & EM lock)"
+}

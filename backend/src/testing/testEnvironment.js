@@ -86,10 +86,25 @@ async function createTestEnvironment({ name = 'suite', port = 0 } = {}) {
       },
       async cleanup() {
         await this.verifyConnection();
-        if (this.server?.listening) await new Promise((resolve, reject) => this.server.close((e) => e ? reject(e) : resolve()));
+        if (this.server?.listening) {
+          this.server.closeAllConnections?.();
+          await new Promise((resolve, reject) => this.server.close((e) => e ? reject(e) : resolve()));
+        }
         await mongoose.connection.dropDatabase();
         await mongoose.disconnect();
         await replSet.stop();
+        try {
+          const pwPath = require.resolve('../services/passwordService');
+          if (require.cache[pwPath]?.exports?.shutdown) {
+            await require.cache[pwPath].exports.shutdown();
+          }
+        } catch {}
+        try {
+          const redisPath = require.resolve('../config/redis');
+          if (require.cache[redisPath]?.exports?.closeAll) {
+            await require.cache[redisPath].exports.closeAll();
+          }
+        } catch {}
         for (const key of keys) {
           if (previous[key] === undefined) delete process.env[key];
           else process.env[key] = previous[key];

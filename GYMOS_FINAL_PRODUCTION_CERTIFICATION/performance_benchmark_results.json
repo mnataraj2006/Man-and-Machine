@@ -1,0 +1,138 @@
+{
+  "meta": {
+    "runId": "p6-bench-1796479700979",
+    "generatedAt": "2026-12-05T14:08:20.979Z",
+    "nodeVersion": "v22.18.0",
+    "bullmqVersion": "6.7.12",
+    "cpus": 4,
+    "cpuModel": "Intel(R) Core(TM) i3-10110U CPU @ 2.10GHz",
+    "totalMemoryMb": 7943,
+    "dataset": {
+      "tenants": 10,
+      "clients": 500,
+      "memberships": 200,
+      "payments": 100
+    }
+  },
+  "api": {
+    "loginBurstC5": {
+      "requests": 15,
+      "concurrency": 5,
+      "errors": 0,
+      "errorRatePct": 0,
+      "wallMs": 1004.16,
+      "rps": 14.94,
+      "p50Ms": 299.07,
+      "p95Ms": 412.71,
+      "p99Ms": 412.71,
+      "eventLoopP95Ms": 21.17
+    },
+    "clientsC10": {
+      "requests": 30,
+      "concurrency": 10,
+      "errors": 0,
+      "errorRatePct": 0,
+      "wallMs": 448.43,
+      "rps": 66.9,
+      "p50Ms": 142.99,
+      "p95Ms": 236.31,
+      "p99Ms": 236.81
+    },
+    "clientsC25": {
+      "requests": 50,
+      "concurrency": 25,
+      "errors": 0,
+      "errorRatePct": 0,
+      "wallMs": 625.15,
+      "rps": 79.98,
+      "p50Ms": 298.68,
+      "p95Ms": 397.2,
+      "p99Ms": 397.99
+    },
+    "dashboardWarmC10": {
+      "requests": 30,
+      "concurrency": 10,
+      "errors": 0,
+      "errorRatePct": 0,
+      "wallMs": 205.08,
+      "rps": 146.28,
+      "p50Ms": 58.3,
+      "p95Ms": 91.74,
+      "p99Ms": 91.94
+    },
+    "coldDashboardRunsMs": [
+      61.05,
+      52.09,
+      46.26,
+      50.93,
+      47.64
+    ],
+    "coldDashboardP50Ms": 50.93,
+    "coldDashboardP95Ms": 61.05,
+    "biometricDuringBackground": {
+      "requests": 10,
+      "concurrency": 5,
+      "errors": 0,
+      "errorRatePct": 0,
+      "wallMs": 227.15,
+      "rps": 44.02,
+      "p50Ms": 111.64,
+      "p95Ms": 115.55,
+      "p99Ms": 115.55
+    }
+  },
+  "bullmqBacklog1000": {
+    "jobs": 1000,
+    "submitMs": 173.93,
+    "submitJobsPerSec": 5749.44,
+    "totalDrainMs": 39597.83,
+    "drainJobsPerSec": 25.25,
+    "apiDuringBacklog": {
+      "requests": 30,
+      "concurrency": 10,
+      "errors": 0,
+      "errorRatePct": 0,
+      "wallMs": 340.13,
+      "rps": 88.2,
+      "p50Ms": 114.02,
+      "p95Ms": 140.06,
+      "p99Ms": 140.41,
+      "eventLoopP95Ms": 31.49
+    }
+  },
+  "tenantFairness": {
+    "noisyTenant": {
+      "requests": 20,
+      "concurrency": 10,
+      "errors": 0,
+      "errorRatePct": 0,
+      "wallMs": 393.45,
+      "rps": 50.83,
+      "p50Ms": 140.44,
+      "p95Ms": 248.37,
+      "p99Ms": 250.69
+    },
+    "normalTenant": {
+      "requests": 20,
+      "concurrency": 5,
+      "errors": 0,
+      "errorRatePct": 0,
+      "wallMs": 560.1,
+      "rps": 35.71,
+      "p50Ms": 74.05,
+      "p95Ms": 364.11,
+      "p99Ms": 364.4
+    }
+  },
+  "endurance30s": {
+    "durationSec": 30,
+    "note": "30-second local endurance run executed; full 30-minute soak deferred to staging due to local session bounds.",
+    "totalRequests": 3210,
+    "errors": 0,
+    "eventLoopP95Ms": 18.73,
+    "rssStartMb": 149.6,
+    "rssEndMb": 253.9,
+    "heapStartMb": 58.6,
+    "heapEndMb": 59.3
+  }
+}

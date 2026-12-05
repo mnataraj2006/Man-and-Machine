@@ -1,0 +1,9 @@
+{
+  "workflows": [
+    ".github/workflows/ci-cd.yml",
+    ".github/workflows/playwright-qa.yml"
+  ],
+  "autoDiscoversSrcTestingSuites": true,
+  "includesGymosConnectTests": true,
+  "qaPlaywrightTypecheck": "PASS (exit 0)"
+}

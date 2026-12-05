@@ -101,13 +101,25 @@ function tenantPlugin(schema, options = {}) {
     const ctxTenantId = new mongoose.Types.ObjectId(String(ctx.tenantId));
     const pipeline = this.pipeline();
     const first = pipeline[0];
-    if (first && first.$match && first.$match.tenantId) {
-      if (String(first.$match.tenantId) !== String(ctxTenantId)) {
+    if (first && first.$geoNear) {
+      const geoQuery = first.$geoNear.query && typeof first.$geoNear.query === 'object' ? first.$geoNear.query : {};
+      if (Object.prototype.hasOwnProperty.call(geoQuery, 'tenantId')) {
+        const gVal = geoQuery.tenantId;
+        if (gVal === null || (typeof gVal === 'object' && !(gVal instanceof mongoose.Types.ObjectId)) || String(gVal) !== String(ctxTenantId)) {
+          const err = new Error('Forbidden: Cross-tenant $geoNear aggregation rejected.');
+          err.statusCode = 403;
+          throw err;
+        }
+      }
+      first.$geoNear.query = { ...geoQuery, tenantId: ctxTenantId };
+    } else if (first && first.$match && Object.prototype.hasOwnProperty.call(first.$match, 'tenantId')) {
+      const mVal = first.$match.tenantId;
+      if (mVal === null || (typeof mVal === 'object' && !(mVal instanceof mongoose.Types.ObjectId)) || String(mVal) !== String(ctxTenantId)) {
         const err = new Error('Forbidden: Cross-tenant aggregation rejected.');
         err.statusCode = 403;
         throw err;
       }
-    } else if (!first || !first.$geoNear) {
+    } else {
       pipeline.unshift({ $match: { tenantId: ctxTenantId } });
     }
   });

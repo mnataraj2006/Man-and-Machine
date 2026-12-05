@@ -1,0 +1,6 @@
+{
+  "membershipRenewal": "PASS (exit 0)",
+  "biometricSetupAndPairing": "PASS (exit 0)",
+  "platformPlansAndFeatures": "PASS (exit 0)",
+  "liveRazorpayProductionPayment": "EXTERNALLY_BLOCKED (requires production Razorpay credentials)"
+}

@@ -162,8 +162,15 @@ const { markTestServer } = require('../scripts/testSafetyGuard');
 
     console.log('PASS: GymOS Connect pairing, atomic concurrency, cross-tenant isolation, replacement, and revocation verified.');
   } finally {
-    server.close();
-    await fixture.cleanup();
+    server.closeAllConnections?.();
+    await new Promise((resolve) => server.close(() => resolve()));
+    const passwordService = require('../services/passwordService');
+    const { closeAll } = require('../config/redis');
+    await Promise.allSettled([
+      passwordService.shutdown(),
+      closeAll(),
+      fixture.cleanup(),
+    ]);
   }
 })().catch((err) => {
   console.error(err);

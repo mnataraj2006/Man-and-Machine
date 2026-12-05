@@ -1,0 +1,10 @@
+{
+  "externalAcceptanceRequired": [
+    "Physical eSSL X2008 biometric terminal + electromagnetic lock site acceptance before enabling physical access control.",
+    "Live Razorpay production keys & webhook verification before enabling commercial payment collection."
+  ],
+  "stagingConditions": [
+    "Execute 30-minute staging soak test.",
+    "Update qa-playwright/tests/auth/ selectors and routing-sync QA tenant subscription fixture."
+  ]
+}

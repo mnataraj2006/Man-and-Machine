@@ -20,15 +20,29 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Install backend & bridge dependencies
+      - name: Install backend, bridge & GymOS Connect dependencies
         run: |
           npm --prefix backend ci
           npm --prefix ManAndMachine-ADMS-Bridge ci
+          npm --prefix gymos-connect ci
 
-      - name: Run ADMS Bridge unit tests
-        run: node --test ManAndMachine-ADMS-Bridge/tests/bridge.test.js
+      - name: Run ADMS Bridge & GymOS Connect unit tests
+        run: |
+          node --test ManAndMachine-ADMS-Bridge/tests/bridge.test.js
+          npm --prefix gymos-connect test
 
-      - name: Run Backend Multi-Tenant, Biometric, Billing & Platform E2E Suites
+      - name: Run Backend src/testing Suites (auto-discovered)
+        working-directory: backend
+        env:
+          NODE_ENV: test
+          JWT_SECRET: ci-test-jwt-secret-must-be-at-least-32-chars
+        run: |
+          for f in src/testing/*.test.js; do
+            echo "=== Running $f ==="
+            node "$f"
+          done
+
+      - name: Run Backend Legacy Multi-Tenant, Biometric, Billing & Platform E2E Suites
         working-directory: backend
         env:
           NODE_ENV: test

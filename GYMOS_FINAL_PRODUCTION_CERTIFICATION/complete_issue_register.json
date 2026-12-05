@@ -1,0 +1,81 @@
+{
+  "issues": [
+    {
+      "id": "CERT-P1-01",
+      "severity": "P1",
+      "area": "frontend/vercel",
+      "title": "Stale chunk MIME text/html error on Vercel deploys",
+      "status": "FIXED_AND_VERIFIED"
+    },
+    {
+      "id": "CERT-P1-02",
+      "severity": "P1",
+      "area": "frontend/biometric",
+      "title": "BiometricDeviceSetupWizard crashes when setupContext is null",
+      "status": "FIXED_AND_VERIFIED"
+    },
+    {
+      "id": "CERT-P1-03",
+      "severity": "P1",
+      "area": "ci/qa-playwright",
+      "title": "Implicit any TypeScript errors blocking Playwright CI",
+      "status": "FIXED_AND_VERIFIED"
+    },
+    {
+      "id": "CERT-P1-04",
+      "severity": "P1",
+      "area": "backend/security",
+      "title": "tenantPlugin $geoNear stage skipped tenantId injection",
+      "status": "FIXED_AND_VERIFIED"
+    },
+    {
+      "id": "CERT-P1-05",
+      "severity": "P1",
+      "area": "backend/bullmq",
+      "title": "Local-only worker health & silent scheduler skip",
+      "status": "FIXED_AND_VERIFIED"
+    },
+    {
+      "id": "CERT-P2-01",
+      "severity": "P2",
+      "area": "backend/tests",
+      "title": "gymosConnectPairing & migrationRehearsal hung on exit",
+      "status": "FIXED_AND_VERIFIED"
+    },
+    {
+      "id": "CERT-P2-02",
+      "severity": "P2",
+      "area": "ci/workflows",
+      "title": "ci-cd.yml missed src/testing/*.test.js and gymos-connect",
+      "status": "FIXED_AND_VERIFIED"
+    },
+    {
+      "id": "CERT-EXT-01",
+      "severity": "P1",
+      "area": "hardware",
+      "title": "Physical eSSL X2008 & EM lock acceptance pending",
+      "status": "EXTERNALLY_BLOCKED"
+    },
+    {
+      "id": "CERT-EXT-02",
+      "severity": "P1",
+      "area": "payments",
+      "title": "Live Razorpay production credentials & webhook check pending",
+      "status": "EXTERNALLY_BLOCKED"
+    },
+    {
+      "id": "CERT-COND-01",
+      "severity": "P2",
+      "area": "qa-playwright",
+      "title": "Legacy auth & routing-sync Playwright selectors/seed drift",
+      "status": "OPEN_CONDITION"
+    },
+    {
+      "id": "CERT-COND-02",
+      "severity": "P2",
+      "area": "performance",
+      "title": "30-minute staging soak test not executed locally",
+      "status": "OPEN_CONDITION"
+    }
+  ]
+}
