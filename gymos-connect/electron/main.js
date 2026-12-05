@@ -1,0 +1,631 @@
+const { app, BrowserWindow, Tray, Menu, ipcMain, shell, dialog, nativeImage } = require('electron');
+const path = require('node:path');
+const fs = require('node:fs');
+const os = require('node:os');
+const http = require('node:http');
+const { execFileSync } = require('node:child_process');
+
+const credentialStore = require('../bridge/src/config/credentialStore');
+const networkUtils = require('../bridge/src/config/networkUtils');
+const { openDatabase, checkDatabaseHealth } = require('../bridge/src/storage/database');
+const { createEventQueue } = require('../bridge/src/storage/eventQueue');
+
+let mainWindow = null;
+let tray = null;
+let isQuitting = false;
+
+const APP_VERSION = '2.0.0';
+
+function createTrayIcon() {
+  // 16x16 minimal PNG (GymOS crimson-slate badge)
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+    <rect width="32" height="32" rx="7" fill="#0F172A"/>
+    <path d="M8 16h4l3-6 4 12 3-6h4" stroke="#EF4444" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`;
+  return nativeImage.createFromDataURL(`data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`);
+}
+
+async function fetchJson(url, options = {}) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), options.timeoutMs || 10000);
+  try {
+    const res = await fetch(url, {
+      ...options,
+      signal: controller.signal,
+    });
+    const text = await res.text();
+    let json = null;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      // non-json
+    }
+    return { ok: res.ok, status: res.status, json, text };
+  } catch (err) {
+    return { ok: false, status: 0, json: null, error: err.message };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function getLocalBridgeHealth(port = 8081) {
+  return new Promise((resolve) => {
+    const req = http.get(`http://127.0.0.1:${port}/health`, { timeout: 2500 }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => {
+        try {
+          const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+          resolve({ reachable: true, statusCode: res.statusCode, data: parsed });
+        } catch {
+          resolve({ reachable: false, statusCode: res.statusCode, data: null });
+        }
+      });
+    });
+    req.on('error', (err) => resolve({ reachable: false, statusCode: 0, error: err.message }));
+    req.on('timeout', () => {
+      req.destroy();
+      resolve({ reachable: false, statusCode: 0, error: 'Timeout' });
+    });
+  });
+}
+
+function readLocalSqliteSnapshot() {
+  const paths = credentialStore.getPaths();
+  if (!fs.existsSync(paths.sqlitePath)) {
+    return {
+      exists: false,
+      queue: { pending: 0, processing: 0, delivered: 0, failed: 0, oldestPendingAt: null, lastDeliveredAt: null },
+      todaySyncedCount: 0,
+      devices: [],
+      activity: [],
+      dbHealth: { ok: false, integrityOk: false, diskFreeBytes: null, diskLowWarning: false },
+    };
+  }
+  const db = openDatabase(paths.sqlitePath);
+  try {
+    const queue = createEventQueue(db);
+    return {
+      exists: true,
+      queue: queue.getQueueStats(),
+      todaySyncedCount: queue.getTodaySyncedCount(),
+      devices: queue.getDeviceStates(),
+      activity: queue.getRecentActivity(50),
+      dbHealth: checkDatabaseHealth(db, paths.sqlitePath),
+    };
+  } finally {
+    db.close();
+  }
+}
+
+function restartWindowsServiceSync() {
+  if (process.platform !== 'win32') {
+    return { ok: false, message: 'Windows Service control is only available on Windows.' };
+  }
+  const svc = networkUtils.getWindowsServiceStatus('GymOSConnectBridge');
+  if (!svc.installed) {
+    return { ok: false, message: 'GymOSConnectBridge service is not installed on this machine.' };
+  }
+  try {
+    if (svc.running) {
+      execFileSync('sc.exe', ['stop', 'GymOSConnectBridge'], { windowsHide: true, timeout: 10000 });
+    }
+    execFileSync('sc.exe', ['start', 'GymOSConnectBridge'], { windowsHide: true, timeout: 10000 });
+    return { ok: true, message: 'Background service restarted.' };
+  } catch (err) {
+    return { ok: false, message: err.message || 'Service restart requires Administrator privileges.' };
+  }
+}
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1120,
+    height: 760,
+    minWidth: 940,
+    minHeight: 640,
+    title: 'GymOS Connect',
+    backgroundColor: '#F8FAFC',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+    },
+  });
+
+  mainWindow.setMenuBarVisibility(false);
+
+  // Prevent arbitrary navigation or popups inside privileged Electron window
+  mainWindow.webContents.on('will-navigate', (event) => {
+    event.preventDefault();
+  });
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+
+  mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+
+  mainWindow.on('close', (event) => {
+    if (!isQuitting && tray) {
+      event.preventDefault();
+      mainWindow.hide();
+    }
+  });
+}
+
+function setupTray() {
+  tray = new Tray(createTrayIcon());
+  tray.setToolTip('GymOS Connect — Biometric Bridge');
+  const buildMenu = () => {
+    const cfg = credentialStore.loadConfig();
+    const label = cfg.paired ? `Connected: ${cfg.branch?.name || cfg.bridgeName || 'Paired'}` : 'Setup Required';
+    return Menu.buildFromTemplate([
+      { label: `GymOS Connect (${label})`, enabled: false },
+      { type: 'separator' },
+      {
+        label: 'Open GymOS Connect',
+        click: () => {
+          if (mainWindow) {
+            mainWindow.show();
+            mainWindow.focus();
+          }
+        },
+      },
+      {
+        label: 'Run Diagnostics',
+        click: () => {
+          if (mainWindow) {
+            mainWindow.show();
+            mainWindow.focus();
+            mainWindow.webContents.send('navigate-tab', 'diagnostics');
+          }
+        },
+      },
+      {
+        label: 'Open GymOS Web Dashboard',
+        click: () => {
+          const current = credentialStore.loadConfig();
+          const base = current.dashboardUrl || 'https://manandmachine.in';
+          shell.openExternal(base);
+        },
+      },
+      { type: 'separator' },
+      {
+        label: 'Exit Desktop Interface (Service Keeps Running)',
+        click: () => {
+          isQuitting = true;
+          app.quit();
+        },
+      },
+    ]);
+  };
+  tray.setContextMenu(buildMenu());
+  tray.on('double-click', () => {
+    if (mainWindow) {
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  });
+}
+
+function registerIpcHandlers() {
+  ipcMain.handle('get-state', async () => {
+    const config = credentialStore.loadConfig();
+    const adapters = networkUtils.detectNetworkAdapters();
+    const recommendedAdapter = adapters.find((a) => a.recommended) || adapters[0] || null;
+    const serviceStatus = networkUtils.getWindowsServiceStatus('GymOSConnectBridge');
+    const firewallStatus = networkUtils.getFirewallRuleStatus('GymOS Connect ADMS');
+    const localHealth = await getLocalBridgeHealth(config.bridgePort || 8081);
+    const sqlite = readLocalSqliteSnapshot();
+
+    const ipChanged = Boolean(
+      config.lastKnownIp &&
+      recommendedAdapter &&
+      config.lastKnownIp !== recommendedAdapter.address
+    );
+
+    return {
+      appVersion: APP_VERSION,
+      config,
+      adapters,
+      recommendedIp: recommendedAdapter?.address || '127.0.0.1',
+      ipChanged,
+      serviceStatus,
+      firewallStatus,
+      localHealth,
+      sqlite,
+    };
+  });
+
+  ipcMain.handle('pair-gym', async (_event, payload = {}) => {
+    const config = credentialStore.loadConfig();
+    const cloudUrl = (config.cloudUrl || credentialStore.DEFAULT_PRODUCTION_CLOUD_URL).replace(/\/+$/, '');
+    const adapters = networkUtils.detectNetworkAdapters();
+    const primary = adapters.find((a) => a.recommended) || adapters[0];
+
+    const res = await fetchJson(`${cloudUrl}/api/bridge/pair`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        pairingCode: String(payload.pairingCode || '').trim(),
+        computerName: String(payload.computerName || os.hostname()).trim(),
+        hostName: os.hostname(),
+        osInfo: `${os.type()} ${os.release()} (${os.arch()})`,
+        installationId: config.installationId,
+        softwareVersion: APP_VERSION,
+        installerVersion: APP_VERSION,
+        localIp: primary?.address || '',
+        bridgePort: config.bridgePort || 8081,
+      }),
+    });
+
+    if (!res.ok || !res.json?.success) {
+      return {
+        success: false,
+        message: res.json?.message || res.error || `Pairing failed (HTTP ${res.status}).`,
+      };
+    }
+
+    credentialStore.saveCredential(res.json.bridgeCredential);
+    const saved = credentialStore.saveConfig({
+      paired: true,
+      bridgeId: res.json.bridgeId,
+      bridgeName: res.json.bridge?.bridgeName || payload.computerName || os.hostname(),
+      tenant: res.json.tenant,
+      branch: res.json.branch,
+      replacesBridgeId: res.json.replacesBridgeId || null,
+      lastKnownIp: primary?.address || '',
+      pairedAt: new Date().toISOString(),
+    });
+
+    // Ensure SQLite exists and log pairing activity
+    const paths = credentialStore.ensureDirectories();
+    const db = openDatabase(paths.sqlitePath);
+    try {
+      const q = createEventQueue(db);
+      q.logActivity('PAIRING', 'INFO', `Paired with ${res.json.tenant?.name} — ${res.json.branch?.name}.`);
+    } finally {
+      db.close();
+    }
+
+    // Attempt to start/restart background service if installed
+    restartWindowsServiceSync();
+
+    return {
+      success: true,
+      config: saved,
+      assignedDevices: res.json.assignedDevices || [],
+      replacesBridgeId: res.json.replacesBridgeId || null,
+    };
+  });
+
+  ipcMain.handle('detect-network', async (_event, port = 8081) => {
+    const adapters = networkUtils.detectNetworkAdapters();
+    const portCheck = await networkUtils.checkPortAvailable(Number(port) || 8081);
+    const serviceStatus = networkUtils.getWindowsServiceStatus('GymOSConnectBridge');
+    const firewallStatus = networkUtils.getFirewallRuleStatus('GymOS Connect ADMS');
+    const localHealth = await getLocalBridgeHealth(Number(port) || 8081);
+    return {
+      adapters,
+      portCheck,
+      serviceStatus,
+      firewallStatus,
+      localHealth,
+    };
+  });
+
+  ipcMain.handle('save-settings', async (_event, payload = {}) => {
+    const next = {};
+    if (payload.bridgeName) next.bridgeName = String(payload.bridgeName).trim().slice(0, 80);
+    if (Number.isFinite(Number(payload.bridgePort))) {
+      const p = Number(payload.bridgePort);
+      if (p >= 1024 && p <= 65535) next.bridgePort = p;
+    }
+    if (payload.selectedAdapterIp) next.lastKnownIp = String(payload.selectedAdapterIp).trim();
+    if (typeof payload.notificationsEnabled === 'boolean') {
+      next.notificationsEnabled = payload.notificationsEnabled;
+    }
+    const saved = credentialStore.saveConfig(next);
+    return { success: true, config: saved };
+  });
+
+  ipcMain.handle('list-devices', async () => {
+    const config = credentialStore.loadConfig();
+    const secret = credentialStore.loadCredential();
+    if (!config.paired || !secret) {
+      return { success: false, devices: [], supportedModels: [], message: 'Bridge is not paired.' };
+    }
+    const cloudUrl = config.cloudUrl.replace(/\/+$/, '');
+    const res = await fetchJson(`${cloudUrl}/api/bridge/devices`, {
+      method: 'GET',
+      headers: { 'x-adms-secret': secret },
+    });
+    const sqlite = readLocalSqliteSnapshot();
+    const localMap = new Map(sqlite.devices.map((d) => [String(d.deviceSerial || '').toUpperCase(), d]));
+    const devices = (res.json?.devices || []).map((d) => {
+      const local = localMap.get(String(d.serialNumber || '').toUpperCase());
+      return {
+        ...d,
+        localLastSeenAt: local?.lastSeenAt || null,
+        localLastAttlogAt: local?.lastAttlogAt || null,
+        localLastIp: local?.lastIp || d.localIp || '',
+      };
+    });
+    return {
+      success: Boolean(res.ok),
+      devices,
+      supportedModels: res.json?.supportedModels || [],
+      message: res.json?.message || res.error || '',
+    };
+  });
+
+  ipcMain.handle('register-device', async (_event, payload = {}) => {
+    const config = credentialStore.loadConfig();
+    const secret = credentialStore.loadCredential();
+    if (!config.paired || !secret) {
+      return { success: false, message: 'Pair this computer before registering devices.' };
+    }
+    const cloudUrl = config.cloudUrl.replace(/\/+$/, '');
+    const res = await fetchJson(`${cloudUrl}/api/bridge/devices`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-adms-secret': secret,
+      },
+      body: JSON.stringify({
+        deviceName: String(payload.deviceName || '').trim(),
+        serialNumber: String(payload.serialNumber || '').trim().toUpperCase(),
+        manufacturer: String(payload.manufacturer || 'eSSL').trim(),
+        model: String(payload.model || 'X2008').trim(),
+        devicePurpose: String(payload.devicePurpose || 'CHECK_IN').toUpperCase(),
+        localIp: String(payload.localIp || '').trim(),
+      }),
+    });
+    if (!res.ok || !res.json?.success) {
+      return { success: false, message: res.json?.message || res.error || 'Failed to register device.' };
+    }
+    return { success: true, device: res.json.device, alreadyRegistered: Boolean(res.json.alreadyRegistered) };
+  });
+
+  ipcMain.handle('run-diagnostics', async () => {
+    const config = credentialStore.loadConfig();
+    const secret = credentialStore.loadCredential();
+    const cloudUrl = config.cloudUrl.replace(/\/+$/, '');
+    const port = config.bridgePort || 8081;
+
+    const results = [];
+    // 1. Internet & 2. Cloud Endpoint
+    const healthRes = await fetchJson(`${cloudUrl}/api/health`, { timeoutMs: 6000 });
+    results.push({
+      key: 'internet',
+      label: 'Internet Connectivity',
+      status: healthRes.status > 0 ? 'PASSED' : 'FAILED',
+      evidence: healthRes.status > 0 ? 'HTTPS connection to GymOS Cloud succeeded.' : `Network error: ${healthRes.error || 'Unreachable'}`,
+      action: healthRes.status > 0 ? '' : 'Check LAN cable, Wi-Fi, or router internet access.',
+    });
+    results.push({
+      key: 'cloud',
+      label: 'GymOS Cloud Endpoint',
+      status: healthRes.ok ? 'PASSED' : 'FAILED',
+      evidence: healthRes.ok ? `Cloud API online (HTTP ${healthRes.status}).` : `HTTP ${healthRes.status || 0} (${healthRes.error || 'Unavailable'})`,
+      action: healthRes.ok ? '' : 'Wait a moment and retry, or contact GymOS Support.',
+    });
+
+    // 3. Bridge Auth & 4. Subscription Entitlement
+    let diagRes = null;
+    if (config.paired && secret) {
+      diagRes = await fetchJson(`${cloudUrl}/api/bridge/diagnostics`, {
+        headers: { 'x-adms-secret': secret },
+      });
+    }
+    results.push({
+      key: 'auth',
+      label: 'Bridge Authentication',
+      status: !config.paired ? 'NOT_TESTED' : diagRes?.ok ? 'PASSED' : 'FAILED',
+      evidence: !config.paired
+        ? 'Bridge is not paired yet.'
+        : diagRes?.ok
+          ? `Authenticated as ${diagRes.json?.bridge?.bridgeId}.`
+          : diagRes?.json?.message || 'Bridge credential rejected or revoked.',
+      action: diagRes?.ok ? '' : 'Re-pair this computer using a new pairing code from GymOS.',
+    });
+    results.push({
+      key: 'entitlement',
+      label: 'Subscription Entitlement',
+      status: !config.paired ? 'NOT_TESTED' : diagRes?.json?.entitlementActive ? 'PASSED' : diagRes?.status === 403 ? 'FAILED' : 'NOT_TESTED',
+      evidence: diagRes?.json?.entitlementActive
+        ? 'Biometric Integration entitlement is active.'
+        : diagRes?.status === 403
+          ? diagRes?.json?.message || 'Biometric Integration is not active on your plan.'
+          : 'Requires active cloud authentication.',
+      action: diagRes?.status === 403 ? 'Check your gym SaaS subscription in GymOS Billing.' : '',
+    });
+
+    // 5. Background Service & 6. Local ADMS Listener
+    const svc = networkUtils.getWindowsServiceStatus('GymOSConnectBridge');
+    const localHealth = await getLocalBridgeHealth(port);
+    results.push({
+      key: 'service',
+      label: 'Background Service Status',
+      status: !svc.supported ? 'WARNING' : svc.running ? 'PASSED' : svc.installed ? 'FAILED' : 'WARNING',
+      evidence: svc.statusText,
+      action: svc.running ? '' : 'Click "Restart Service" or verify Windows Services (GymOSConnectBridge).',
+    });
+    results.push({
+      key: 'listener',
+      label: `Local ADMS Listener (Port ${port})`,
+      status: localHealth.reachable ? 'PASSED' : 'FAILED',
+      evidence: localHealth.reachable ? `Listening on 127.0.0.1:${port}.` : `Listener not responding (${localHealth.error || 'offline'}).`,
+      action: localHealth.reachable ? '' : 'Start the GymOS Connect background service and check for port conflicts.',
+    });
+
+    // 7. Firewall
+    const fw = networkUtils.getFirewallRuleStatus('GymOS Connect ADMS');
+    results.push({
+      key: 'firewall',
+      label: 'Windows Firewall Rule',
+      status: !fw.supported ? 'NOT_TESTED' : fw.configured ? 'PASSED' : 'WARNING',
+      evidence: fw.details,
+      action: fw.configured ? '' : 'Re-run installer as Administrator to add the Private/Domain LAN rule.',
+    });
+
+    // 8. SQLite Health
+    const sqlite = readLocalSqliteSnapshot();
+    results.push({
+      key: 'sqlite',
+      label: 'SQLite Database Health',
+      status: !sqlite.exists ? 'WARNING' : sqlite.dbHealth.ok ? (sqlite.dbHealth.diskLowWarning ? 'WARNING' : 'PASSED') : 'FAILED',
+      evidence: !sqlite.exists
+        ? 'Database will be created when service starts.'
+        : sqlite.dbHealth.ok
+          ? `Integrity OK. Pending: ${sqlite.queue.pending}, Delivered today: ${sqlite.todaySyncedCount}.`
+          : `Integrity check failed: ${sqlite.dbHealth.error}`,
+      action: sqlite.dbHealth.diskLowWarning ? 'Free up disk space on the system drive (<100 MB free).' : '',
+    });
+
+    // 9. Device Communication & 10. Event Sync & 11. Command Sync
+    const devices = diagRes?.json?.devices || [];
+    const seenDevices = devices.filter((d) => Boolean(d.lastHeartbeatAt) || sqlite.devices.some((sd) => sd.deviceSerial === d.serialNumber && sd.lastSeenAt));
+    results.push({
+      key: 'devices',
+      label: 'Device Communication',
+      status: devices.length === 0 ? 'NOT_TESTED' : seenDevices.length > 0 ? 'PASSED' : 'WARNING',
+      evidence:
+        devices.length === 0
+          ? 'No biometric devices registered yet.'
+          : `${seenDevices.length}/${devices.length} registered device(s) have communicated.`,
+      action: devices.length > 0 && seenDevices.length === 0 ? 'Verify ADMS Server IP and Port on the biometric terminal.' : '',
+    });
+
+    results.push({
+      key: 'sync',
+      label: 'Event Synchronization',
+      status: !sqlite.exists ? 'NOT_TESTED' : sqlite.queue.failed > 0 ? 'WARNING' : 'PASSED',
+      evidence: `Pending: ${sqlite.queue.pending}, Failed: ${sqlite.queue.failed}, Delivered today: ${sqlite.todaySyncedCount}.`,
+      action: sqlite.queue.failed > 0 ? 'Review failed events in the Activity tab.' : '',
+    });
+
+    results.push({
+      key: 'commands',
+      label: 'Device Command Communication',
+      status: devices.length === 0 ? 'NOT_TESTED' : seenDevices.length > 0 ? 'PASSED' : 'NOT_TESTED',
+      evidence: seenDevices.length > 0 ? 'ADMS /iclock/getrequest polling active.' : 'Waiting for first device heartbeat.',
+      action: '',
+    });
+
+    return {
+      ranAt: new Date().toISOString(),
+      results,
+    };
+  });
+
+  ipcMain.handle('export-diagnostics', async () => {
+    const config = credentialStore.loadConfig();
+    const sqlite = readLocalSqliteSnapshot();
+    const adapters = networkUtils.detectNetworkAdapters();
+    const sanitized = {
+      exportedAt: new Date().toISOString(),
+      appVersion: APP_VERSION,
+      bridgeId: config.bridgeId || null,
+      bridgeName: config.bridgeName || null,
+      tenant: config.tenant || null,
+      branch: config.branch || null,
+      bridgePort: config.bridgePort,
+      adapters: adapters.map((a) => ({ name: a.name, address: a.address, recommended: a.recommended })),
+      serviceStatus: networkUtils.getWindowsServiceStatus('GymOSConnectBridge'),
+      firewallStatus: networkUtils.getFirewallRuleStatus('GymOS Connect ADMS'),
+      sqliteQueue: sqlite.queue,
+      todaySyncedCount: sqlite.todaySyncedCount,
+      dbHealth: sqlite.dbHealth,
+      recentActivity: sqlite.activity.slice(0, 30),
+    };
+
+    const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+      title: 'Export Sanitized GymOS Connect Diagnostics',
+      defaultPath: `gymos-connect-diagnostics-${Date.now()}.json`,
+      filters: [{ name: 'JSON Files', extensions: ['json'] }],
+    });
+
+    if (canceled || !filePath) return { success: false, canceled: true };
+    fs.writeFileSync(filePath, JSON.stringify(sanitized, null, 2), 'utf8');
+    return { success: true, filePath };
+  });
+
+  ipcMain.handle('restart-service', async () => restartWindowsServiceSync());
+
+  ipcMain.handle('complete-replacement', async (_event, revokeOldBridge = true) => {
+    const config = credentialStore.loadConfig();
+    const secret = credentialStore.loadCredential();
+    if (!config.paired || !secret) return { success: false, message: 'Not paired.' };
+    const cloudUrl = config.cloudUrl.replace(/\/+$/, '');
+    const res = await fetchJson(`${cloudUrl}/api/bridge/migration/complete`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-adms-secret': secret },
+      body: JSON.stringify({ revokeOldBridge: Boolean(revokeOldBridge) }),
+    });
+    if (res.ok && res.json?.success) {
+      credentialStore.saveConfig({ replacesBridgeId: null });
+    }
+    return res.json || { success: false, message: res.error || 'Migration failed.' };
+  });
+
+  ipcMain.handle('disconnect-bridge', async () => {
+    const config = credentialStore.loadConfig();
+    const secret = credentialStore.loadCredential();
+    if (config.paired && secret) {
+      const cloudUrl = config.cloudUrl.replace(/\/+$/, '');
+      await fetchJson(`${cloudUrl}/api/bridge/disconnect`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-adms-secret': secret },
+        body: JSON.stringify({}),
+      }).catch(() => {});
+    }
+    const cleared = credentialStore.clearPairing();
+    return { success: true, config: cleared };
+  });
+
+  ipcMain.handle('check-updates', async () => {
+    const config = credentialStore.loadConfig();
+    const cloudUrl = config.cloudUrl.replace(/\/+$/, '');
+    const res = await fetchJson(`${cloudUrl}/api/bridge/updates/latest`);
+    if (!res.ok || !res.json?.release) {
+      return { success: false, message: res.error || 'Unable to reach update server.' };
+    }
+    const rel = res.json.release;
+    return {
+      success: true,
+      currentVersion: APP_VERSION,
+      latestVersion: rel.version,
+      updateAvailable: rel.version !== APP_VERSION,
+      signed: Boolean(rel.signed),
+      autoUpdateEnabled: Boolean(rel.autoUpdateEnabled),
+      release: rel,
+    };
+  });
+
+  ipcMain.handle('open-external', async (_event, targetUrl) => {
+    try {
+      const parsed = new URL(String(targetUrl || ''));
+      if (!['https:', 'http:'].includes(parsed.protocol)) {
+        return { success: false, message: 'Only HTTP/HTTPS URLs are allowed.' };
+      }
+      await shell.openExternal(parsed.toString());
+      return { success: true };
+    } catch {
+      return { success: false, message: 'Invalid URL.' };
+    }
+  });
+}
+
+app.whenReady().then(() => {
+  registerIpcHandlers();
+  setupTray();
+  createWindow();
+});
+
+app.on('window-all-closed', () => {
+  // Keep tray active; closing window never stops the Windows background service
+  if (process.platform !== 'win32' && !tray) {
+    app.quit();
+  }
+});

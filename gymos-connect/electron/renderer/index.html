@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none';" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GymOS Connect</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">G</div>
+        <div>
+          <div class="brand-title">GymOS Connect</div>
+          <div class="brand-sub" id="sidebar-version">v2.0.0</div>
+        </div>
+      </div>
+
+      <div id="sidebar-nav" class="nav-list">
+        <button class="nav-item active" data-tab="overview">Overview</button>
+        <button class="nav-item" data-tab="devices">Devices</button>
+        <button class="nav-item" data-tab="activity">Activity</button>
+        <button class="nav-item" data-tab="diagnostics">Diagnostics</button>
+        <button class="nav-item" data-tab="settings">Settings</button>
+      </div>
+
+      <div id="wizard-progress" class="wizard-steps hidden">
+        <div class="wizard-step-label">Setup Wizard</div>
+        <div class="wizard-step" data-step="1">1. Welcome</div>
+        <div class="wizard-step" data-step="2">2. Pair Your Gym</div>
+        <div class="wizard-step" data-step="3">3. Confirm Branch</div>
+        <div class="wizard-step" data-step="4">4. Network Setup</div>
+        <div class="wizard-step" data-step="5">5. Add Devices</div>
+        <div class="wizard-step" data-step="6">6. Verify</div>
+        <div class="wizard-step" data-step="7">7. Complete</div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="status-pill" id="sidebar-status-pill">Checking...</div>
+        <div class="footer-note">Closing this window keeps the background service running.</div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <h1 id="page-title">GymOS Connect</h1>
+          <p id="page-subtitle" class="subtitle">Biometric connectivity & offline synchronization</p>
+        </div>
+        <div class="topbar-actions">
+          <button id="btn-refresh" class="btn btn-secondary">Refresh</button>
+          <button id="btn-open-dashboard" class="btn btn-primary">Open GymOS</button>
+        </div>
+      </header>
+
+      <div id="banner-warning" class="alert alert-warning hidden"></div>
+      <div id="banner-error" class="alert alert-error hidden"></div>
+      <div id="view-container"></div>
+    </main>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -13,9 +13,15 @@ import biometricService from '../../services/biometricService';
 
 export default function BridgeManagerPanel({ branches = [], devices = [], showToast }) {
   const [bridges, setBridges] = useState([]);
+  const [pairingCodes, setPairingCodes] = useState([]);
+  const [releaseInfo, setReleaseInfo] = useState(null);
   const [loading, setLoading] = useState(false);
   const [showRegister, setShowRegister] = useState(false);
   const [oneTimeSecret, setOneTimeSecret] = useState('');
+  const [generatedPairing, setGeneratedPairing] = useState(null);
+  const [countdownSec, setCountdownSec] = useState(0);
+  const [pairingBranchId, setPairingBranchId] = useState(branches[0]?._id || '');
+  const [pairingLabel, setPairingLabel] = useState('');
   const [bundleModal, setBundleModal] = useState(null);
 
   const [form, setForm] = useState({
@@ -28,8 +34,14 @@ export default function BridgeManagerPanel({ branches = [], devices = [], showTo
   const loadBridges = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await biometricService.listBridges();
-      setBridges(res.bridges || []);
+      const [bridgesRes, codesRes, relRes] = await Promise.all([
+        biometricService.listBridges(),
+        biometricService.listPairingCodes().catch(() => ({ pairingCodes: [] })),
+        biometricService.getGymOsConnectRelease().catch(() => ({ release: null })),
+      ]);
+      setBridges(bridgesRes.bridges || []);
+      setPairingCodes(codesRes.pairingCodes || []);
+      setReleaseInfo(relRes.release || null);
     } catch (err) {
       showToast?.('error', err.message || 'Failed to load ADMS bridges');
     } finally {
@@ -45,7 +57,49 @@ export default function BridgeManagerPanel({ branches = [], devices = [], showTo
     if (!form.branchId && branches.length > 0) {
       setForm((f) => ({ ...f, branchId: branches[0]._id }));
     }
-  }, [branches, form.branchId]);
+    if (!pairingBranchId && branches.length > 0) {
+      setPairingBranchId(branches[0]._id);
+    }
+  }, [branches, form.branchId, pairingBranchId]);
+
+  useEffect(() => {
+    if (!generatedPairing?.pairingRecord?.expiresAt) {
+      setCountdownSec(0);
+      return;
+    }
+    const tick = () => {
+      const diff = Math.max(0, Math.floor((new Date(generatedPairing.pairingRecord.expiresAt).getTime() - Date.now()) / 1000));
+      setCountdownSec(diff);
+    };
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [generatedPairing]);
+
+  const handleGeneratePairingCode = async (replaceBridgeId = null) => {
+    try {
+      const res = replaceBridgeId
+        ? await biometricService.replaceBridge(replaceBridgeId, { label: pairingLabel || 'Replacement PC' })
+        : await biometricService.createPairingCode({ branchId: pairingBranchId, label: pairingLabel });
+      setGeneratedPairing(res);
+      setPairingLabel('');
+      showToast?.('success', 'Pairing code generated (expires in 10 minutes).');
+      loadBridges();
+    } catch (err) {
+      showToast?.('error', err.message || 'Failed to generate pairing code');
+    }
+  };
+
+  const handleCancelPairingCode = async (id) => {
+    try {
+      await biometricService.cancelPairingCode(id);
+      if (generatedPairing?.pairingRecord?._id === id) setGeneratedPairing(null);
+      showToast?.('success', 'Pairing code cancelled.');
+      loadBridges();
+    } catch (err) {
+      showToast?.('error', err.message || 'Failed to cancel pairing code');
+    }
+  };
 
   const handleRegister = async (e) => {
     e.preventDefault();
@@ -104,9 +158,9 @@ export default function BridgeManagerPanel({ branches = [], devices = [], showTo
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-[#F5F5F7]">ADMS Bridge Registrations</h2>
+          <h2 className="text-lg font-bold text-[#F5F5F7]">GymOS Connect & Biometric Bridges</h2>
           <p className="text-xs text-[#9A9A9A]">
-            Manage local Windows ADMS Bridge installations, rotate credentials, and assign devices per branch.
+            Download GymOS Connect on your gym reception Windows PC and pair it securely using a 10-minute pairing code.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -120,10 +174,160 @@ export default function BridgeManagerPanel({ branches = [], devices = [], showTo
           <button
             type="button"
             onClick={() => setShowRegister((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#D62E1F] px-4 py-2 text-xs font-bold uppercase text-white hover:bg-[#d63425]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#2A2A32] bg-[#16161A] px-3.5 py-2 text-xs font-semibold text-[#D0D0D0] hover:border-[#F24B3D]"
           >
-            <Plus className="h-4 w-4" /> Register Bridge
+            <Plus className="h-3.5 w-3.5" /> Manual Token
           </button>
+        </div>
+      </div>
+
+      {/* GymOS Connect Installer & Pairing Workflow */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="rounded-2xl border border-[#2B2B2B] bg-[#141414] p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-white">1. Download GymOS Connect</h3>
+            {releaseInfo && (
+              <span className="rounded-full border border-[#2A2A32] px-2.5 py-0.5 text-[11px] font-mono text-[#9A9A9A]">
+                v{releaseInfo.version} • {releaseInfo.supportedOs}
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-[#9A9A9A]">
+            No Node.js, Command Prompt, or .env editing required. Install on your reception Windows 10/11 (64-bit) PC.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {releaseInfo?.installerAvailable ? (
+              <button
+                type="button"
+                onClick={() =>
+                  biometricService
+                    .downloadArtifact(releaseInfo.downloadUrl, releaseInfo.installerFileName || 'GymOS-Connect-Setup.exe')
+                    .catch((err) => showToast?.('error', err.message))
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#D62E1F] px-4 py-2 text-xs font-bold uppercase text-white hover:bg-[#d63425]"
+              >
+                <Download className="h-4 w-4" /> Download GymOS-Connect-Setup.exe
+              </button>
+            ) : (
+              <span className="text-xs text-amber-400">
+                Installer package is not hosted on this server yet.
+              </span>
+            )}
+            {releaseInfo?.manualAvailable && (
+              <button
+                type="button"
+                onClick={() =>
+                  biometricService
+                    .downloadArtifact(releaseInfo.manualUrl, 'GymOS-Connect-User-Manual.pdf')
+                    .catch((err) => showToast?.('error', err.message))
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-xs font-semibold text-[#D0D0D0] hover:border-[#F24B3D]"
+              >
+                User Manual (PDF)
+              </button>
+            )}
+            {releaseInfo?.quickStartAvailable && (
+              <button
+                type="button"
+                onClick={() =>
+                  biometricService
+                    .downloadArtifact(releaseInfo.quickStartUrl, 'GymOS-Connect-Quick-Start.pdf')
+                    .catch((err) => showToast?.('error', err.message))
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-xs font-semibold text-[#D0D0D0] hover:border-[#F24B3D]"
+              >
+                Quick Start (PDF)
+              </button>
+            )}
+            {releaseInfo?.sizeBytes > 0 && (
+              <span className="text-[11px] text-[#9A9A9A]">
+                {(releaseInfo.sizeBytes / (1024 * 1024)).toFixed(1)} MB
+              </span>
+            )}
+          </div>
+          {releaseInfo && !releaseInfo.signed && (
+            <div className="text-[11px] text-amber-400">
+              Internal Testing Release (Unsigned): Windows SmartScreen may show &quot;More info → Run anyway&quot;.
+            </div>
+          )}
+          {releaseInfo?.sha256 && (
+            <div className="text-[11px] font-mono text-[#777] break-all">
+              SHA-256: {releaseInfo.sha256}
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-2xl border border-[#2B2B2B] bg-[#141414] p-5 space-y-3">
+          <h3 className="text-sm font-bold text-white">2. Connect New Computer (Pairing Code)</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[11px] uppercase text-[#9A9A9A] mb-1">Branch</label>
+              <select
+                value={pairingBranchId}
+                onChange={(e) => setPairingBranchId(e.target.value)}
+                className="w-full rounded-xl border border-[#2A2A32] bg-[#0D0D0D] px-3 py-2 text-xs text-white"
+              >
+                {branches.map((b) => (
+                  <option key={b._id} value={b._id}>{b.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] uppercase text-[#9A9A9A] mb-1">Computer Label (Optional)</label>
+              <input
+                type="text"
+                value={pairingLabel}
+                onChange={(e) => setPairingLabel(e.target.value)}
+                placeholder="e.g. Reception PC"
+                className="w-full rounded-xl border border-[#2A2A32] bg-[#0D0D0D] px-3 py-2 text-xs text-white"
+              />
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => handleGeneratePairingCode(null)}
+            disabled={!pairingBranchId}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#D62E1F] px-4 py-2 text-xs font-bold uppercase text-white hover:bg-[#d63425] disabled:opacity-50"
+          >
+            <KeyRound className="h-3.5 w-3.5" /> Generate Pairing Code
+          </button>
+
+          {generatedPairing && (
+            <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] text-emerald-400 font-bold uppercase">
+                <span>Single-Use Pairing Code</span>
+                <span>
+                  {countdownSec > 0
+                    ? `Expires in ${Math.floor(countdownSec / 60)}:${String(countdownSec % 60).padStart(2, '0')}`
+                    : 'Expired'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <code className="text-lg font-mono font-bold tracking-widest text-white">
+                  {generatedPairing.pairingCode}
+                </code>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(generatedPairing.pairingCode);
+                      showToast?.('success', 'Pairing code copied');
+                    }}
+                    className="rounded-lg border border-emerald-500/40 px-2.5 py-1 text-xs text-emerald-300"
+                  >
+                    Copy
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCancelPairingCode(generatedPairing.pairingRecord._id)}
+                    className="rounded-lg border border-rose-500/40 px-2.5 py-1 text-xs text-rose-300"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -294,6 +498,13 @@ export default function BridgeManagerPanel({ branches = [], devices = [], showTo
                 </button>
                 {b.status !== 'REVOKED' && (
                   <>
+                    <button
+                      type="button"
+                      onClick={() => handleGeneratePairingCode(b._id)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-1.5 text-xs text-sky-300 hover:bg-sky-500/20"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" /> Replace Computer
+                    </button>
                     <button
                       type="button"
                       onClick={() => handleRotate(b._id)}

@@ -65,6 +65,10 @@ const pendingGymRegistrationSchema = new mongoose.Schema(
         trim: true,
         default: 'Mon-Sat: 5:30 AM - 9:30 PM | Sun: 6:00 AM - 12:00 PM',
       },
+      operatingSchedule: {
+        type: mongoose.Schema.Types.Mixed,
+        default: null,
+      },
       timezone: { type: String, trim: true, default: 'Asia/Kolkata' },
       currency: { type: String, trim: true, default: 'INR' },
     },

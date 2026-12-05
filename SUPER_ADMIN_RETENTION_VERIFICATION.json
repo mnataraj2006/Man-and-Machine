@@ -1,0 +1,13 @@
+{
+  "verifiedAt": "2026-12-05T00:27:41.812Z",
+  "phase": "POST_RESET",
+  "superAdmin": {
+    "_id": "6b10e6f0bdbd5d56da525794",
+    "email": "nataraj21@gmail.com",
+    "role": "PLATFORM_OWNER",
+    "status": "ACTIVE",
+    "tokenVersion": 2,
+    "hasPasswordHash": true
+  },
+  "passed": false
+}

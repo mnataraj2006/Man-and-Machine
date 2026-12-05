@@ -27,6 +27,7 @@ const whatsappRoutes = require('./routes/whatsappRoutes');
 const webhookRoutes = require('./routes/webhookRoutes');
 const reportRoutes = require('./routes/reportRoutes');
 const biometricRoutes = require('./routes/biometricRoutes');
+const bridgeRoutes = require('./routes/bridgeRoutes');
 const admsRoutes = require('./routes/admsRoutes');
 const saasBillingRoutes = require('./routes/saasBillingRoutes');
 const platformRoutes = require('./routes/platformRoutes');
@@ -388,6 +389,7 @@ app.use('/api/trainer', trainerRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/biometric', biometricRoutes);
+app.use('/api/bridge', bridgeRoutes);
 app.use('/api/billing', saasBillingRoutes);
 app.use('/api/platform', platformRoutes);
 app.use('/api/support', supportRoutes);
@@ -467,7 +469,9 @@ const startServer = async () => {
     }
 
     await connectDB();
-    await seedAdmin();
+    if (process.env.ENABLE_LEGACY_SEED_ADMIN === 'true') {
+      await seedAdmin();
+    }
     await bootstrapPlatformOwner();
     const httpServer = http.createServer(app);
     httpServer.requestTimeout = 30000;

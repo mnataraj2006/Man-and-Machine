@@ -100,6 +100,7 @@ async function notifyTenantOwners(tenantId, { eventKey, subject, message }) {
 
 async function ensureDefaultPlans() {
   await entitlementService.ensureFeatureRegistrySynced();
+  if (process.env.AUTO_SEED_DEFAULT_SAAS_PLANS !== 'true') return;
   const count = await SaasPlan.countDocuments();
   if (count > 0) return;
 

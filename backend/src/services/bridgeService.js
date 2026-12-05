@@ -1,12 +1,20 @@
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const mongoose = require('mongoose');
 const BridgeRegistration = require('../models/BridgeRegistration');
+const BridgePairingCode = require('../models/BridgePairingCode');
 const BiometricDevice = require('../models/BiometricDevice');
 const Branch = require('../models/Branch');
 const Tenant = require('../models/Tenant');
+const PlatformAuditLog = require('../models/PlatformAuditLog');
 const { SUPPORTED_DEVICE_MODELS } = require('./biometricAdapters/deviceCatalog');
+const entitlementService = require('./saasUsageEntitlementService');
 
 const BRIDGE_ONLINE_THRESHOLD_MS = 180 * 1000;
+const PAIRING_CODE_TTL_MS = 10 * 60 * 1000;
+const PAIRING_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const CURRENT_CONNECT_VERSION = '2.0.0';
 
 function hashBridgeCredential(token) {
   return crypto.createHash('sha256').update(String(token || '')).digest('hex');
@@ -308,10 +316,19 @@ async function recordRegisteredBridgeHeartbeat(bridgeId, payload = {}) {
   const update = {
     lastHeartbeatAt: new Date(),
     ...(payload.softwareVersion ? { softwareVersion: String(payload.softwareVersion).trim() } : {}),
+    ...(payload.installerVersion ? { installerVersion: String(payload.installerVersion).trim() } : {}),
+    ...(payload.installationId ? { installationId: String(payload.installationId).trim() } : {}),
+    ...(payload.osInfo ? { osInfo: String(payload.osInfo).trim() } : {}),
     ...(payload.hostName ? { hostName: String(payload.hostName).trim() } : {}),
     ...(payload.bridgeHost ? { localIp: String(payload.bridgeHost).trim() } : {}),
     ...(payload.backendUrl ? { backendUrl: String(payload.backendUrl).trim() } : {}),
     ...(Number.isFinite(Number(payload.bridgePort)) ? { bridgePort: Number(payload.bridgePort) } : {}),
+    ...(Array.isArray(payload.capabilities) && payload.capabilities.length > 0
+      ? { capabilities: payload.capabilities.map((c) => String(c).trim()).filter(Boolean) }
+      : {}),
+    ...(Number.isFinite(Number(payload.todaySyncedCount))
+      ? { todaySyncedCount: Math.max(0, Number(payload.todaySyncedCount)) }
+      : {}),
     queuePending: Math.max(0, Number(payload.queuePending) || 0),
     queueFailed: Math.max(0, Number(payload.queueFailed) || 0),
     lastError: String(payload.lastError || '').trim(),
@@ -328,8 +345,426 @@ async function recordRegisteredBridgeHeartbeat(bridgeId, payload = {}) {
   ).lean();
 }
 
-async function getPlatformFleetOverview() {
-  const [deviceAgg, bridgeAgg, tenants] = await Promise.all([
+function normalizePairingCode(raw) {
+  return String(raw || '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
+}
+
+function generateRawPairingCode() {
+  const bytes = crypto.randomBytes(8);
+  let chars = '';
+  for (let i = 0; i < 8; i += 1) {
+    chars += PAIRING_ALPHABET[bytes[i] % PAIRING_ALPHABET.length];
+  }
+  return `${chars.slice(0, 4)}-${chars.slice(4, 8)}`;
+}
+
+async function createPairingCode({ branchId, label = '', replaceBridgeId = null } = {}, adminUser) {
+  const tenantId = getTenantId(adminUser);
+  if (!tenantId) {
+    const err = new Error('Tenant context is required to generate a pairing code.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  let resolvedBranchId = branchId;
+  let assignedDeviceIds = [];
+  let resolvedReplaceBridgeId = null;
+
+  if (replaceBridgeId) {
+    if (!mongoose.Types.ObjectId.isValid(replaceBridgeId)) {
+      const err = new Error('Invalid replaceBridgeId.');
+      err.statusCode = 400;
+      throw err;
+    }
+    const existingBridge = await BridgeRegistration.findById(replaceBridgeId).lean();
+    if (!existingBridge) {
+      const err = new Error('Bridge to replace was not found.');
+      err.statusCode = 404;
+      throw err;
+    }
+    assertTenantAdmin(adminUser, existingBridge.tenantId);
+    resolvedBranchId = existingBridge.branchId;
+    assignedDeviceIds = existingBridge.assignedDeviceIds || [];
+    resolvedReplaceBridgeId = existingBridge._id;
+  }
+
+  await assertBranchAndDevicesBelongToTenant({
+    tenantId,
+    branchId: resolvedBranchId,
+    assignedDeviceIds,
+  });
+
+  const formattedCode = generateRawPairingCode();
+  const normalized = normalizePairingCode(formattedCode);
+  const codeHash = hashBridgeCredential(normalized);
+  const codeHint = `XXXX-${formattedCode.slice(-4)}`;
+  const expiresAt = new Date(Date.now() + PAIRING_CODE_TTL_MS);
+
+  const doc = await BridgePairingCode.create({
+    tenantId,
+    branchId: resolvedBranchId,
+    codeHash,
+    codeHint,
+    status: 'PENDING',
+    expiresAt,
+    replaceBridgeId: resolvedReplaceBridgeId,
+    assignedDeviceIds,
+    label: String(label || '').trim().slice(0, 80),
+    createdBy: adminUser?._id || null,
+  });
+
+  await PlatformAuditLog.create({
+    actorUserId: adminUser?._id || null,
+    actorRole: adminUser?.role || 'GYM_ADMIN',
+    action: resolvedReplaceBridgeId ? 'BRIDGE_REPLACEMENT_CODE_CREATED' : 'BRIDGE_PAIRING_CODE_CREATED',
+    targetEntity: 'BridgePairingCode',
+    targetId: String(doc._id),
+    tenantId,
+    newState: { branchId: String(resolvedBranchId), codeHint, expiresAt },
+    reason: resolvedReplaceBridgeId ? 'Computer replacement pairing code generated' : 'New bridge pairing code generated',
+  }).catch(() => {});
+
+  const populated = await BridgePairingCode.findById(doc._id)
+    .populate('branchId', 'name code city')
+    .lean();
+
+  return {
+    pairingCode: formattedCode,
+    pairingRecord: populated,
+    expiresInSeconds: Math.floor(PAIRING_CODE_TTL_MS / 1000),
+  };
+}
+
+async function listPairingCodes(tenantId, branchId = null) {
+  const now = new Date();
+  await BridgePairingCode.updateMany(
+    { tenantId, status: 'PENDING', expiresAt: { $lte: now } },
+    { $set: { status: 'EXPIRED' } }
+  );
+
+  const filter = { tenantId, status: { $in: ['PENDING', 'CONSUMED'] } };
+  if (branchId && branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(branchId)) {
+    filter.branchId = branchId;
+  }
+
+  return BridgePairingCode.find(filter)
+    .populate('branchId', 'name code city')
+    .sort({ createdAt: -1 })
+    .limit(20)
+    .lean();
+}
+
+async function cancelPairingCode(id, adminUser) {
+  const doc = await BridgePairingCode.findById(id);
+  if (!doc) {
+    const err = new Error('Pairing code not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  assertTenantAdmin(adminUser, doc.tenantId);
+
+  if (doc.status !== 'PENDING') {
+    const err = new Error(`Cannot cancel pairing code with status ${doc.status}.`);
+    err.statusCode = 400;
+    throw err;
+  }
+
+  doc.status = 'CANCELLED';
+  doc.cancelledBy = adminUser?._id || null;
+  doc.cancelledAt = new Date();
+  await doc.save();
+
+  await PlatformAuditLog.create({
+    actorUserId: adminUser?._id || null,
+    actorRole: adminUser?.role || 'GYM_ADMIN',
+    action: 'BRIDGE_PAIRING_CODE_CANCELLED',
+    targetEntity: 'BridgePairingCode',
+    targetId: String(doc._id),
+    tenantId: doc.tenantId,
+    reason: 'Pairing code cancelled by gym administrator',
+  }).catch(() => {});
+
+  return doc.toObject();
+}
+
+async function redeemPairingCode({
+  pairingCode,
+  hostName = '',
+  osInfo = '',
+  installationId = '',
+  softwareVersion = CURRENT_CONNECT_VERSION,
+  installerVersion = CURRENT_CONNECT_VERSION,
+  localIp = '',
+  bridgePort = 8081,
+  computerName = '',
+} = {}) {
+  const normalized = normalizePairingCode(pairingCode);
+  if (!normalized || normalized.length < 8) {
+    const err = new Error('Invalid pairing code format. Expected an 8-character code.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const codeHash = hashBridgeCredential(normalized);
+  const now = new Date();
+
+  // Atomic single-use consumption prevents concurrent redemption of the same code
+  const pairing = await BridgePairingCode.findOneAndUpdate(
+    {
+      codeHash,
+      status: 'PENDING',
+      expiresAt: { $gt: now },
+      $expr: { $lt: ['$attempts', '$maxAttempts'] },
+    },
+    {
+      $set: { status: 'CONSUMED', usedAt: now },
+      $inc: { attempts: 1 },
+    },
+    { returnDocument: 'before' }
+  ).lean();
+
+  if (!pairing) {
+    const err = new Error('Invalid, expired, or already used pairing code.');
+    err.statusCode = 401;
+    throw err;
+  }
+
+  const [tenant, branch, entitlements] = await Promise.all([
+    Tenant.findById(pairing.tenantId).select('name slug status').lean(),
+    Branch.findById(pairing.branchId).select('name code city isActive tenantId').lean(),
+    entitlementService.getTenantEntitlements(pairing.tenantId),
+  ]);
+
+  if (!tenant || tenant.status !== 'ACTIVE') {
+    const err = new Error('Gym account is not active.');
+    err.statusCode = 403;
+    throw err;
+  }
+  if (!branch || !branch.isActive || String(branch.tenantId) !== String(tenant._id)) {
+    const err = new Error('Target branch is unavailable.');
+    err.statusCode = 403;
+    throw err;
+  }
+  if (!entitlements.isEntitled || !entitlements.features.includes('BIOMETRIC_INTEGRATION')) {
+    const err = new Error('Gym subscription does not include Biometric Integration.');
+    err.statusCode = 403;
+    throw err;
+  }
+
+  const token = generateBridgeToken();
+  const credentialHash = hashBridgeCredential(token);
+  const credentialPrefix = token.slice(0, 12);
+  const bridgeId = `brg_${crypto.randomBytes(6).toString('hex')}`;
+  const displayName =
+    String(computerName || pairing.label || hostName || '').trim() ||
+    `${branch.name} Reception PC`;
+
+  const bridge = await BridgeRegistration.create({
+    tenantId: tenant._id,
+    branchId: branch._id,
+    bridgeId,
+    bridgeName: displayName.slice(0, 80),
+    credentialHash,
+    credentialPrefix,
+    assignedDeviceIds: pairing.assignedDeviceIds || [],
+    status: 'ACTIVE',
+    softwareVersion: String(softwareVersion || CURRENT_CONNECT_VERSION).trim(),
+    installerVersion: String(installerVersion || CURRENT_CONNECT_VERSION).trim(),
+    installationId: String(installationId || '').trim(),
+    osInfo: String(osInfo || '').trim(),
+    hostName: String(hostName || '').trim(),
+    localIp: String(localIp || '').trim(),
+    bridgePort: Number(bridgePort) || 8081,
+    pairingMethod: pairing.replaceBridgeId ? 'REPLACEMENT' : 'PAIRING_CODE',
+    replacesBridgeId: pairing.replaceBridgeId || null,
+    installedAt: now,
+    lastHeartbeatAt: now,
+    createdBy: pairing.createdBy || null,
+    auditLogs: [
+      {
+        action: pairing.replaceBridgeId ? 'BRIDGE_PAIRED_REPLACEMENT' : 'BRIDGE_PAIRED',
+        actorUserId: pairing.createdBy || null,
+        note: `GymOS Connect paired on "${displayName}" (${osInfo || 'Windows'}).`,
+      },
+    ],
+  });
+
+  await BridgePairingCode.updateOne(
+    { _id: pairing._id },
+    { $set: { consumedByBridgeId: bridge._id } }
+  );
+
+  const assignedDevices = await BiometricDevice.find({
+    tenantId: tenant._id,
+    branchId: branch._id,
+    isActive: true,
+  })
+    .select('_id deviceName serialNumber manufacturer model devicePurpose localIp status lastHeartbeatAt')
+    .lean();
+
+  await PlatformAuditLog.create({
+    actorUserId: pairing.createdBy || null,
+    actorRole: 'BRIDGE_PAIRING',
+    action: 'BRIDGE_PAIRED',
+    targetEntity: 'BridgeRegistration',
+    targetId: String(bridge._id),
+    tenantId: tenant._id,
+    newState: {
+      bridgeId,
+      branchId: String(branch._id),
+      pairingMethod: bridge.pairingMethod,
+      replacesBridgeId: pairing.replaceBridgeId ? String(pairing.replaceBridgeId) : null,
+    },
+    reason: 'GymOS Connect desktop bridge paired via single-use pairing code',
+  }).catch(() => {});
+
+  return {
+    bridge: formatBridgeForUi(bridge),
+    bridgeId,
+    bridgeCredential: token,
+    tenant: {
+      id: String(tenant._id),
+      name: tenant.name,
+      slug: tenant.slug,
+    },
+    branch: {
+      id: String(branch._id),
+      name: branch.name,
+      code: branch.code || '',
+      city: branch.city || '',
+    },
+    replacesBridgeId: pairing.replaceBridgeId ? String(pairing.replaceBridgeId) : null,
+    assignedDevices,
+    supportedCapabilities: bridge.capabilities,
+  };
+}
+
+async function completeBridgeReplacement(newBridge, { revokeOldBridge = true } = {}) {
+  if (!newBridge?.replacesBridgeId) {
+    return { migrated: false, message: 'No replacement source bridge linked to this installation.' };
+  }
+
+  const oldBridge = await BridgeRegistration.findById(newBridge.replacesBridgeId);
+  if (!oldBridge || String(oldBridge.tenantId) !== String(newBridge.tenantId)) {
+    const err = new Error('Source bridge for replacement was not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const mergedDeviceIds = Array.from(
+    new Set([
+      ...(newBridge.assignedDeviceIds || []).map(String),
+      ...(oldBridge.assignedDeviceIds || []).map(String),
+    ])
+  );
+
+  await BridgeRegistration.updateOne(
+    { _id: newBridge._id },
+    {
+      $set: { assignedDeviceIds: mergedDeviceIds },
+      $push: {
+        auditLogs: {
+          action: 'REPLACEMENT_MIGRATION_COMPLETED',
+          note: `Inherited ${mergedDeviceIds.length} device(s) from bridge ${oldBridge.bridgeId}.`,
+        },
+      },
+    }
+  );
+
+  if (revokeOldBridge && oldBridge.status !== 'REVOKED') {
+    oldBridge.status = 'REVOKED';
+    oldBridge.revokedAt = new Date();
+    oldBridge.replacedByBridgeId = newBridge._id;
+    oldBridge.auditLogs.push({
+      action: 'BRIDGE_REVOKED_BY_REPLACEMENT',
+      note: `Replaced by new bridge ${newBridge.bridgeId}.`,
+    });
+    await oldBridge.save();
+  }
+
+  await PlatformAuditLog.create({
+    actorRole: 'BRIDGE_REPLACEMENT',
+    action: 'BRIDGE_REPLACED',
+    targetEntity: 'BridgeRegistration',
+    targetId: String(newBridge._id),
+    tenantId: newBridge.tenantId,
+    previousState: { oldBridgeId: oldBridge.bridgeId },
+    newState: { newBridgeId: newBridge.bridgeId, revokedOld: Boolean(revokeOldBridge) },
+    reason: 'Completed guided computer replacement for GymOS Connect',
+  }).catch(() => {});
+
+  return {
+    migrated: true,
+    oldBridgeId: oldBridge.bridgeId,
+    oldBridgeRevoked: Boolean(revokeOldBridge),
+    assignedDeviceCount: mergedDeviceIds.length,
+  };
+}
+
+function getReleaseMetadata() {
+  const installerPath = path.resolve(__dirname, '../../../gymos-connect/dist/GymOS-Connect-Setup.exe');
+  const altInstallerPath = path.resolve(__dirname, '../../../releases/GymOS-Connect-Setup.exe');
+  const existingPath = fs.existsSync(installerPath)
+    ? installerPath
+    : fs.existsSync(altInstallerPath)
+      ? altInstallerPath
+      : null;
+
+  const manualPdfPath = path.resolve(__dirname, '../../../GymOS-Connect-User-Manual.pdf');
+  const quickStartPdfPath = path.resolve(__dirname, '../../../GymOS-Connect-Quick-Start.pdf');
+  const externalDownloadUrl = String(process.env.GYMOS_CONNECT_DOWNLOAD_URL || '').trim();
+
+  let sizeBytes = Number(process.env.GYMOS_CONNECT_INSTALLER_SIZE_BYTES || 0) || 0;
+  let sha256 = String(process.env.GYMOS_CONNECT_INSTALLER_SHA256 || '').trim() || null;
+  if (existingPath) {
+    const stat = fs.statSync(existingPath);
+    sizeBytes = stat.size;
+    sha256 = crypto.createHash('sha256').update(fs.readFileSync(existingPath)).digest('hex');
+  }
+
+  const signed = process.env.GYMOS_CONNECT_CODE_SIGNED === 'true';
+  const installerAvailable = Boolean(existingPath || externalDownloadUrl);
+
+  return {
+    productName: 'GymOS Connect',
+    version: process.env.GYMOS_CONNECT_LATEST_VERSION || CURRENT_CONNECT_VERSION,
+    bridgeEngineVersion: CURRENT_CONNECT_VERSION,
+    installerVersion: process.env.GYMOS_CONNECT_LATEST_VERSION || CURRENT_CONNECT_VERSION,
+    releaseDate: process.env.GYMOS_CONNECT_RELEASE_DATE || '2026-12-05',
+    releaseChannel: signed ? 'PRODUCTION_SIGNED' : 'INTERNAL_TESTING_UNSIGNED',
+    supportedOs: 'Windows 10 / Windows 11 (64-bit x64)',
+    installerFileName: 'GymOS-Connect-Setup.exe',
+    installerAvailable,
+    installerPath: existingPath,
+    externalDownloadUrl: externalDownloadUrl || null,
+    manualPdfPath: fs.existsSync(manualPdfPath) ? manualPdfPath : null,
+    quickStartPdfPath: fs.existsSync(quickStartPdfPath) ? quickStartPdfPath : null,
+    manualAvailable: fs.existsSync(manualPdfPath),
+    quickStartAvailable: fs.existsSync(quickStartPdfPath),
+    sizeBytes,
+    sha256,
+    signed,
+    autoUpdateEnabled: signed,
+    releaseNotes: [
+      'Standalone Windows installer with bundled Node.js bridge runtime and Electron desktop utility.',
+      'Secure 8-character single-use pairing code workflow with per-bridge revocable credentials.',
+      '7-step guided setup wizard with network adapter detection, port conflict checks, and live diagnostics.',
+      'Persistent SQLite offline queue with exponential backoff, disk-space safeguards, and system tray controls.',
+    ],
+    prerequisites: [
+      'Windows 10 or Windows 11 (64-bit)',
+      'Administrator privileges during installation (for Windows Service & Firewall setup)',
+      'Local LAN connection to your biometric terminal(s)',
+      'Active GymOS Biometric Integration subscription',
+    ],
+  };
+}
+
+async function getPlatformFleetOverview(filters = {}) {
+  const nowMs = Date.now();
+  const [deviceAgg, allBridges, tenants] = await Promise.all([
     BiometricDevice.aggregate([
       {
         $group: {
@@ -340,25 +775,54 @@ async function getPlatformFleetOverview() {
         },
       },
     ]),
-    BridgeRegistration.aggregate([
-      {
-        $group: {
-          _id: '$tenantId',
-          totalBridges: { $sum: 1 },
-          activeBridges: { $sum: { $cond: [{ $eq: ['$status', 'ACTIVE'] }, 1, 0] } },
-        },
-      },
-    ]),
+    BridgeRegistration.find({})
+      .populate('tenantId', 'name slug status')
+      .populate('branchId', 'name code city')
+      .populate('assignedDeviceIds', 'deviceName serialNumber manufacturer model devicePurpose status')
+      .sort({ createdAt: -1 })
+      .lean(),
     Tenant.find({}).select('name slug status').lean(),
   ]);
 
   const tenantMap = new Map(tenants.map((t) => [String(t._id), t]));
-  const bridgeMap = new Map(bridgeAgg.map((b) => [String(b._id), b]));
+  const bridgeAggByTenant = new Map();
+  const formattedBridges = allBridges.map((b) => {
+    const formatted = formatBridgeForUi(b, nowMs);
+    const tid = String(b.tenantId?._id || b.tenantId || '');
+    if (tid) {
+      const prev = bridgeAggByTenant.get(tid) || { totalBridges: 0, activeBridges: 0 };
+      prev.totalBridges += 1;
+      if (b.status === 'ACTIVE') prev.activeBridges += 1;
+      bridgeAggByTenant.set(tid, prev);
+    }
+    return {
+      ...formatted,
+      isOutdated: Boolean(formatted.softwareVersion && formatted.softwareVersion !== CURRENT_CONNECT_VERSION),
+    };
+  });
+
+  const filteredBridges = formattedBridges.filter((b) => {
+    if (filters.tenantId && String(b.tenantId?._id || b.tenantId || '') !== String(filters.tenantId)) return false;
+    if (filters.branchId && String(b.branchId?._id || b.branchId || '') !== String(filters.branchId)) return false;
+    if (filters.status) {
+      const s = String(filters.status).toUpperCase();
+      if (s === 'ONLINE' && !b.connected) return false;
+      if (s === 'OFFLINE' && (b.connected || b.status === 'REVOKED')) return false;
+      if (s === 'REVOKED' && b.status !== 'REVOKED') return false;
+    }
+    if (filters.version && String(b.softwareVersion || '') !== String(filters.version)) return false;
+    if (filters.search) {
+      const q = String(filters.search).toLowerCase();
+      const hay = `${b.bridgeName} ${b.bridgeId} ${b.hostName} ${b.tenantId?.name || ''} ${b.branchId?.name || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
 
   const tenantSummaries = deviceAgg.map((d) => {
     const key = String(d._id || '');
     const t = tenantMap.get(key);
-    const b = bridgeMap.get(key);
+    const b = bridgeAggByTenant.get(key);
     return {
       tenantId: key || null,
       tenantName: t?.name || 'Legacy / Unassigned',
@@ -375,11 +839,21 @@ async function getPlatformFleetOverview() {
   return {
     supportedModels: SUPPORTED_DEVICE_MODELS,
     tenantSummaries,
+    bridges: filteredBridges,
+    bridgeTotals: {
+      totalBridges: formattedBridges.length,
+      onlineBridges: formattedBridges.filter((b) => b.connected).length,
+      offlineBridges: formattedBridges.filter((b) => b.status === 'ACTIVE' && !b.connected).length,
+      revokedBridges: formattedBridges.filter((b) => b.status === 'REVOKED').length,
+      outdatedBridges: formattedBridges.filter((b) => b.isOutdated && b.status === 'ACTIVE').length,
+      totalPendingEvents: formattedBridges.reduce((s, b) => s + (b.queuePending || 0), 0),
+      totalFailedEvents: formattedBridges.reduce((s, b) => s + (b.queueFailed || 0), 0),
+    },
     totals: {
       tenantsWithDevices: tenantSummaries.length,
       totalDevices: tenantSummaries.reduce((sum, t) => sum + t.totalDevices, 0),
       onlineDevices: tenantSummaries.reduce((sum, t) => sum + t.onlineDevices, 0),
-      activeBridges: tenantSummaries.reduce((sum, t) => sum + t.activeBridges, 0),
+      activeBridges: formattedBridges.filter((b) => b.status === 'ACTIVE').length,
     },
   };
 }
@@ -395,4 +869,11 @@ module.exports = {
   resolveBridgeByCredential,
   recordRegisteredBridgeHeartbeat,
   getPlatformFleetOverview,
+  createPairingCode,
+  listPairingCodes,
+  cancelPairingCode,
+  redeemPairingCode,
+  completeBridgeReplacement,
+  getReleaseMetadata,
+  normalizePairingCode,
 };

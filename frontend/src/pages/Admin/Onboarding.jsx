@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Circle, SkipForward, ArrowRight, ExternalLink, Sparkles, Building2 } from 'lucide-react';
+import { CheckCircle2, Circle, SkipForward, ArrowRight, ExternalLink, Sparkles, Building2, Cpu } from 'lucide-react';
 import authService from '../../services/auth.js';
+import saasBillingService from '../../services/saasBillingService.js';
 
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 export default function Onboarding({ onNavigate }) {
   const [status, setStatus] = useState(null);
+  const [hasBiometricEntitlement, setHasBiometricEntitlement] = useState(false);
   const [activeStep, setActiveStep] = useState('firstBranch');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -47,6 +49,10 @@ export default function Onboarding({ onNavigate }) {
       }
       const nextPending = data.steps?.find((s) => s.status === 'PENDING');
       if (nextPending) setActiveStep(nextPending.key);
+      saasBillingService.getOverview().then((ov) => {
+        const feats = ov?.entitlements?.features || [];
+        setHasBiometricEntitlement(feats.includes('BIOMETRIC_INTEGRATION'));
+      }).catch(() => {});
     } catch (err) {
       setError(err.message);
     } finally {
@@ -77,6 +83,10 @@ export default function Onboarding({ onNavigate }) {
       setMessage(payload?.skip ? 'Step skipped. You can complete it anytime.' : 'Step saved successfully.');
       const nextPending = data.steps?.find((s) => s.status === 'PENDING');
       if (nextPending) setActiveStep(nextPending.key);
+      saasBillingService.getOverview().then((ov) => {
+        const feats = ov?.entitlements?.features || [];
+        setHasBiometricEntitlement(feats.includes('BIOMETRIC_INTEGRATION'));
+      }).catch(() => {});
     } catch (err) {
       setError(err.message);
     } finally {
@@ -291,6 +301,28 @@ export default function Onboarding({ onNavigate }) {
           )}
         </div>
       </div>
+
+      {hasBiometricEntitlement && (
+        <div className="bg-[#16161A] border border-[#2B2B2B] rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <Cpu className="w-5 h-5 text-[#F24B3D] mt-0.5 shrink-0" />
+            <div>
+              <h3 className="text-sm font-semibold text-[#F5F5F7]">Install &amp; Pair GymOS Connect (Optional)</h3>
+              <p className="text-xs text-[#A5A5A5] mt-0.5">
+                Your subscription includes Biometric Integration. Download GymOS Connect and pair your biometric terminals when you are ready.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate?.('/admin/biometric')}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#D62E1F] px-4 py-2 text-xs font-semibold text-white hover:bg-[#BD2417] cursor-pointer"
+          >
+            <span>Set up GymOS Connect</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

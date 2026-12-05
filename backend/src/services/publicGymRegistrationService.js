@@ -344,6 +344,7 @@ async function initiatePublicRegistration(payload = {}) {
       openingHours: String(
         branch.openingHours || 'Mon-Sat: 5:30 AM - 9:30 PM | Sun: 6:00 AM - 12:00 PM'
       ).trim(),
+      operatingSchedule: branch.operatingSchedule || null,
       timezone: String(branch.timezone || 'Asia/Kolkata').trim(),
       currency: String(branch.currency || quote.pricing.currency || 'INR').trim(),
     },
@@ -542,6 +543,7 @@ async function finalizePendingRegistration({ pendingReg, paymentId, signature = 
             phone: claimed.branch.phone || claimed.gym.phone,
             email: claimed.gym.email,
             openingHours: claimed.branch.openingHours,
+            operatingSchedule: claimed.branch.operatingSchedule || null,
             timezone: claimed.branch.timezone || 'Asia/Kolkata',
             isActive: true,
           },

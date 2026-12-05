@@ -26,9 +26,17 @@ router.use(protect, authorize('GYM_OWNER', 'GYM_ADMIN', 'ADMIN'), requireFeature
 router.get('/supported-models', biometricController.getSupportedModels);
 router.get('/setup-guide', biometricController.getSetupGuide);
 
-// Bridge Registration & Management
+// Bridge Registration, Pairing & GymOS Connect Release
+router.get('/gymos-connect/release', bridgeController.getGymOsConnectRelease);
+router.get('/gymos-connect/download', bridgeController.downloadGymOsConnectInstaller);
+router.get('/gymos-connect/manual', bridgeController.downloadGymOsConnectManual);
+router.get('/gymos-connect/quick-start', bridgeController.downloadGymOsConnectQuickStart);
+router.get('/bridges/pairing-codes', bridgeController.listPairingCodes);
+router.post('/bridges/pairing-codes', bridgeController.createPairingCode);
+router.post('/bridges/pairing-codes/:id/cancel', bridgeController.cancelPairingCode);
 router.get('/bridges', bridgeController.listBridges);
 router.post('/bridges', bridgeController.registerBridge);
+router.post('/bridges/:id/replace', bridgeController.startReplaceBridge);
 router.post('/bridges/:id/rotate', bridgeController.rotateCredential);
 router.post('/bridges/:id/revoke', bridgeController.revokeBridge);
 router.put('/bridges/:id/reassign', bridgeController.reassignBridge);

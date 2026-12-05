@@ -63,6 +63,49 @@ const bridgeRegistrationSchema = new mongoose.Schema(
       trim: true,
       default: '2.0.0',
     },
+    installerVersion: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    installationId: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    osInfo: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    capabilities: {
+      type: [String],
+      default: ['ADMS_X2008', 'OFFLINE_SQLITE_QUEUE', 'REMOTE_USER_SYNC'],
+    },
+    pairingMethod: {
+      type: String,
+      enum: ['PAIRING_CODE', 'MANUAL_TOKEN', 'REPLACEMENT'],
+      default: 'MANUAL_TOKEN',
+    },
+    installedAt: {
+      type: Date,
+      default: Date.now,
+    },
+    todaySyncedCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    replacesBridgeId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'BridgeRegistration',
+      default: null,
+    },
+    replacedByBridgeId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'BridgeRegistration',
+      default: null,
+    },
     hostName: {
       type: String,
       trim: true,

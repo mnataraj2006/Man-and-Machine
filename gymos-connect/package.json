@@ -1,0 +1,66 @@
+{
+  "name": "gymos-connect",
+  "version": "2.0.0",
+  "description": "GymOS Connect — Production Windows Biometric Connectivity & ADMS Bridge Application",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "bridge": "node bridge/src/server.js",
+    "test": "node --test tests/*.test.js",
+    "build:win": "electron-builder --win nsis --x64"
+  },
+  "author": "GymOS / Man & Machine",
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "in.manandmachine.gymosconnect",
+    "productName": "GymOS Connect",
+    "copyright": "Copyright © 2026 GymOS / Man & Machine",
+    "npmRebuild": false,
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "bridge/**/*",
+      "assets/**/*",
+      "package.json",
+      "!**/node_modules/**"
+    ],
+    "extraResources": [
+      {
+        "from": "service/",
+        "to": "service/"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "requestedExecutionLevel": "requireAdministrator",
+      "artifactName": "GymOS-Connect-Setup.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "GymOS Connect",
+      "runAfterFinish": true,
+      "include": "build/installer.nsh"
+    }
+  },
+  "dependencies": {
+    "man-and-machine-workspace": "file:.."
+  }
+}

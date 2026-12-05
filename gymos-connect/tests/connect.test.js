@@ -1,0 +1,81 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gymos-connect-test-'));
+process.env.GYMOS_CONNECT_DATA_DIR = tempRoot;
+process.env.GYMOS_CONNECT_DISABLE_DPAPI = 'true';
+process.env.NODE_ENV = 'test';
+
+const credentialStore = require('../bridge/src/config/credentialStore');
+const networkUtils = require('../bridge/src/config/networkUtils');
+const { openDatabase, checkDatabaseHealth } = require('../bridge/src/storage/database');
+const { createEventQueue } = require('../bridge/src/storage/eventQueue');
+const { loadSettings } = require('../bridge/src/config/settings');
+
+test('1. Credential store protects secret and never writes plaintext to config JSON', () => {
+  credentialStore.ensureDirectories();
+  credentialStore.saveCredential('mmb_super_secret_token_12345');
+  const cfg = credentialStore.saveConfig({
+    paired: true,
+    bridgeId: 'brg_test01',
+    bridgeName: 'Reception PC',
+    cloudUrl: 'https://man-and-machine-2we2.onrender.com',
+    bridgePort: 8081,
+  });
+
+  assert.equal(cfg.paired, true);
+  const rawConfigText = fs.readFileSync(credentialStore.getPaths().configPath, 'utf8');
+  assert.equal(rawConfigText.includes('mmb_super_secret_token_12345'), false);
+  assert.equal(credentialStore.loadCredential(), 'mmb_super_secret_token_12345');
+
+  const settings = loadSettings({ skipEnvFile: true });
+  assert.equal(settings.bridgeId, 'brg_test01');
+  assert.equal(settings.bridgeSharedSecret, 'mmb_super_secret_token_12345');
+});
+
+test('2. Network adapter filter marks virtual/VPN adapters as non-recommended', () => {
+  assert.equal(networkUtils.isVirtualOrVpnAdapter('vEthernet (Default Switch)'), true);
+  assert.equal(networkUtils.isVirtualOrVpnAdapter('Tailscale Tunnel'), true);
+  assert.equal(networkUtils.isVirtualOrVpnAdapter('Ethernet'), false);
+  const adapters = networkUtils.detectNetworkAdapters();
+  assert.ok(Array.isArray(adapters));
+});
+
+test('3. SQLite v2 activity_log, todaySyncedCount, and health check work', () => {
+  const dbPath = path.join(tempRoot, 'data', 'test.sqlite');
+  const db = openDatabase(dbPath);
+  try {
+    const queue = createEventQueue(db);
+    queue.logActivity('SYNC', 'INFO', 'Synced 2 events');
+    const activity = queue.getRecentActivity(10);
+    assert.equal(activity.length, 1);
+    assert.equal(activity[0].category, 'SYNC');
+
+    const enq = queue.enqueueEvent({
+      deviceSerial: 'TDBD242100623',
+      tableName: 'ATTLOG',
+      queryString: 'SN=TDBD242100623&table=ATTLOG',
+      rawPayload: '101\t2026-12-05 09:00:00\t0\t1',
+      lineCount: 1,
+    });
+    const claimed = queue.claimPendingBatch(10);
+    assert.equal(claimed.length, 1);
+    queue.markDelivered(enq.id, 200);
+    assert.equal(queue.getTodaySyncedCount(), 1);
+
+    const health = checkDatabaseHealth(db, dbPath);
+    assert.equal(health.ok, true);
+    assert.equal(health.integrityOk, true);
+  } finally {
+    db.close();
+  }
+});
+
+test('4. Clear pairing removes stored credential cleanly', () => {
+  const cleared = credentialStore.clearPairing();
+  assert.equal(cleared.paired, false);
+  assert.equal(credentialStore.loadCredential(), '');
+});

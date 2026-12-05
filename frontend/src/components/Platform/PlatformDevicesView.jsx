@@ -555,20 +555,33 @@ export default function PlatformDevicesView({
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
             {/* Local Bridge Monitoring */}
             <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
-              <div className="flex items-center gap-2">
-                <Server className="h-4 w-4 text-[#F24B3D]" />
-                <h2 className="text-sm font-bold uppercase text-white">Local ADMS Bridges ({bridges.length})</h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Server className="h-4 w-4 text-[#F24B3D]" />
+                  <h2 className="text-sm font-bold uppercase text-white">GymOS Connect Bridges ({bridges.length})</h2>
+                </div>
+                {devicesData?.bridgeTotals && (
+                  <div className="flex flex-wrap gap-2 text-[11px] font-mono text-[#9CA0A8]">
+                    <span className="text-emerald-400">Online: {devicesData.bridgeTotals.onlineBridges || 0}</span>
+                    <span className="text-amber-300">Offline: {devicesData.bridgeTotals.offlineBridges || 0}</span>
+                    <span className="text-rose-400">Revoked: {devicesData.bridgeTotals.revokedBridges || 0}</span>
+                    <span>Pending: {devicesData.bridgeTotals.totalPendingEvents || 0}</span>
+                  </div>
+                )}
               </div>
               {bridges.length === 0 ? (
-                <p className="text-[#9CA0A8]">No local bridges registered.</p>
+                <p className="text-[#9CA0A8]">No GymOS Connect bridges registered.</p>
               ) : (
                 <div className="space-y-2 max-h-60 overflow-y-auto">
                   {bridges.map((b) => (
                     <div key={b._id} className="rounded-xl border border-[#202027] bg-[#16161A] p-3 flex items-center justify-between gap-2">
                       <div>
-                        <div className="font-semibold text-white">{b.bridgeName} ({b.bridgeId})</div>
+                        <div className="font-semibold text-white">
+                          {b.bridgeName} ({b.bridgeId})
+                          {b.isOutdated && <span className="ml-2 text-[10px] text-amber-400 font-mono">OUTDATED</span>}
+                        </div>
                         <div className="text-[11px] text-[#9CA0A8]">
-                          {b.branchId?.name || '—'} • v{b.softwareVersion || '2.0.0'} • Heartbeat: {formatDateTime(b.lastHeartbeatAt)}
+                          {b.tenantId?.name || '—'} • {b.branchId?.name || '—'} • v{b.softwareVersion || '2.0.0'} • Pending: {b.queuePending || 0} • Heartbeat: {formatDateTime(b.lastHeartbeatAt)}
                         </div>
                       </div>
                       <div className="flex items-center gap-2">

@@ -49,6 +49,10 @@ const branchSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    operatingSchedule: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
     weeklyHolidays: {
       type: [String],
       default: [],

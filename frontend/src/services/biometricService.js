@@ -267,6 +267,53 @@ class BiometricService {
   getBridgeInstallerBundle(id) {
     return this.request(`/bridges/${id}/installer-bundle`);
   }
+
+  getGymOsConnectRelease() {
+    return this.request('/gymos-connect/release');
+  }
+
+  listPairingCodes(params = {}) {
+    const qs = new URLSearchParams(params).toString();
+    return this.request(`/bridges/pairing-codes${qs ? `?${qs}` : ''}`);
+  }
+
+  createPairingCode(payload) {
+    return this.request('/bridges/pairing-codes', { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  cancelPairingCode(id) {
+    return this.request(`/bridges/pairing-codes/${id}/cancel`, { method: 'POST' });
+  }
+
+  replaceBridge(id, payload = {}) {
+    return this.request(`/bridges/${id}/replace`, { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  async downloadArtifact(endpointOrUrl, filename) {
+    if (!endpointOrUrl) throw new Error('Download URL is not available.');
+    if (/^https?:\/\//i.test(endpointOrUrl)) {
+      window.open(endpointOrUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    const cleanEndpoint = endpointOrUrl.replace(/^\/api\/biometric/, '');
+    const url = `${API_BASE_URL}/biometric${cleanEndpoint}`;
+    const headers = this.getAuthHeaders();
+    delete headers['Content-Type'];
+    const response = await fetch(url, { headers });
+    if (!response.ok) {
+      const errJson = await response.json().catch(() => ({}));
+      throw new Error(errJson.message || `Download failed (${response.status})`);
+    }
+    const blob = await response.blob();
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(blobUrl);
+  }
 }
 
 export default new BiometricService();

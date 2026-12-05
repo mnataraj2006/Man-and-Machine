@@ -1,0 +1,690 @@
+{
+  "generatedAt": "2026-12-04T22:47:55.841Z",
+  "mode": "DRY_RUN",
+  "target": {
+    "environment": "development",
+    "deploymentType": "MongoDB Atlas",
+    "host": "ac-xm2pe1b-shard-00-01.oytly1c.mongodb.net",
+    "port": 27017,
+    "databaseName": "man_and_machine"
+  },
+  "retainedSuperAdmin": {
+    "_id": "6b10e6f0bdbd5d56da525794",
+    "name": "Platform Owner",
+    "email": "nataraj21@gmail.com",
+    "role": "PLATFORM_OWNER",
+    "status": "ACTIVE",
+    "tokenVersionBefore": 1,
+    "tokenVersionAfter": 2,
+    "mfaEnabled": false,
+    "hasPasswordHash": true
+  },
+  "summary": {
+    "collectionsInspected": 66,
+    "totalDocumentsBefore": 451,
+    "estimatedDocumentsDeleted": 447,
+    "estimatedDocumentsRetainedAfterReset": 5
+  },
+  "collections": [
+    {
+      "collection": "biometricdevicelogs",
+      "category": "Biometric & ADMS",
+      "action": "CLEAR_ALL",
+      "currentCount": 125,
+      "estimatedDelete": 125,
+      "estimatedRetain": 0,
+      "indexCount": 8,
+      "reason": "Historical raw biometric device logs"
+    },
+    {
+      "collection": "accesscontrolevents",
+      "category": "Biometric & ADMS",
+      "action": "CLEAR_ALL",
+      "currentCount": 0,
+      "estimatedDelete": 0,
+      "estimatedRetain": 0,
+      "indexCount": 10,
+      "reason": "Historical access control events"
+    },
+    {
+      "collection": "biometricdevicecommands",
+      "category": "Biometric & ADMS",
+      "action": "CLEAR_ALL",
+      "currentCount": 17,
+      "estimatedDelete": 17,
+      "estimatedRetain": 0,
+      "indexCount": 11,
+      "reason": "Pending/historical device commands"
+    },
+    {
+      "collection": "biometricdevicesyncjobs",
+      "category": "Biometric & ADMS",
+      "action": "CLEAR_ALL",
+      "currentCount": 5,
+      "estimatedDelete": 5,
+      "estimatedRetain": 0,
+      "indexCount": 13,
+      "reason": "Device synchronization job history"
+    },
+    {
+      "collection": "biometricenrollments",
+      "category": "Biometric & ADMS",
+      "action": "CLEAR_ALL",
+      "currentCount": 5,
+      "estimatedDelete": 5,
+      "estimatedRetain": 0,
+      "indexCount": 21,
+      "reason": "Member/staff biometric enrollment records"
+    },
+    {
+      "collection": "biometricconsents",
+      "category": "Biometric & ADMS",
+      "action": "CLEAR_ALL",
+      "currentCount": 3,
+      "estimatedDelete": 3,
+      "estimatedRetain": 0,
+      "indexCount": 7,
+      "reason": "Member biometric consent records"
+    },
+    {
+      "collection": "biometricusermappings",
+      "category": "Biometric & ADMS",
+      "action": "CLEAR_ALL",
+      "currentCount": 5,
+      "estimatedDelete": 5,
+      "estimatedRetain": 0,
+      "indexCount": 12,
+      "reason": "Biometric PIN-to-user mappings"
+    },
+    {
+      "collection": "biometricpinsequences",
+      "category": "Biometric & ADMS",
+      "action": "CLEAR_ALL",
+      "currentCount": 1,
+      "estimatedDelete": 1,
+      "estimatedRetain": 0,
+      "indexCount": 3,
+      "reason": "Tenant biometric PIN counters (reset to clean state)"
+    },
+    {
+      "collection": "admsbridgestates",
+      "category": "Biometric & ADMS",
+      "action": "CLEAR_ALL",
+      "currentCount": 1,
+      "estimatedDelete": 1,
+      "estimatedRetain": 0,
+      "indexCount": 4,
+      "reason": "ADMS bridge heartbeat/sync states"
+    },
+    {
+      "collection": "bridgeregistrations",
+      "category": "Biometric & ADMS",
+      "action": "CLEAR_ALL",
+      "currentCount": 0,
+      "estimatedDelete": 0,
+      "estimatedRetain": 0,
+      "indexCount": 8,
+      "reason": "ADMS bridge registrations and pairings"
+    },
+    {
+      "collection": "biometricdevices",
+      "category": "Biometric & ADMS",
+      "action": "CLEAR_ALL",
+      "currentCount": 1,
+      "estimatedDelete": 1,
+      "estimatedRetain": 0,
+      "indexCount": 10,
+      "reason": "Registered biometric hardware devices"
+    },
+    {
+      "collection": "accesscontrollers",
+      "category": "Biometric & ADMS",
+      "action": "CLEAR_ALL",
+      "currentCount": 0,
+      "estimatedDelete": 0,
+      "estimatedRetain": 0,
+      "indexCount": 8,
+      "reason": "Registered physical access controllers"
+    },
+    {
+      "collection": "attendancenotifications",
+      "category": "Attendance & Fitness",
+      "action": "CLEAR_ALL",
+      "currentCount": 16,
+      "estimatedDelete": 16,
+      "estimatedRetain": 0,
+      "indexCount": 12,
+      "reason": "Historical attendance alerts"
+    },
+    {
+      "collection": "attendances",
+      "category": "Attendance & Fitness",
+      "action": "CLEAR_ALL",
+      "currentCount": 18,
+      "estimatedDelete": 18,
+      "estimatedRetain": 0,
+      "indexCount": 24,
+      "reason": "Historical check-in/check-out records"
+    },
+    {
+      "collection": "workoutsessions",
+      "category": "Attendance & Fitness",
+      "action": "CLEAR_ALL",
+      "currentCount": 0,
+      "estimatedDelete": 0,
+      "estimatedRetain": 0,
+      "indexCount": 10,
+      "reason": "Member workout session records"
+    },
+    {
+      "collection": "workoutplans",
+      "category": "Attendance & Fitness",
+      "action": "CLEAR_ALL",
+      "currentCount": 0,
+      "estimatedDelete": 0,
+      "estimatedRetain": 0,
+      "indexCount": 10,
+      "reason": "Trainer/member workout plans"
+    },
+    {
+      "collection": "progressrecords",
+      "category": "Attendance & Fitness",
+      "action": "CLEAR_ALL",
+      "currentCount": 0,
+      "estimatedDelete": 0,
+      "estimatedRetain": 0,
+      "indexCount": 8,
+      "reason": "Member body measurement & progress records"
+    },
+    {
+      "collection": "exercises",
+      "category": "Attendance & Fitness",
+      "action": "CLEAR_ALL",
+      "currentCount": 11,
+      "estimatedDelete": 11,
+      "estimatedRetain": 0,
+      "indexCount": 7,
+      "reason": "Tenant-scoped exercise catalog records"
+    },
+    {
+      "collection": "trainernotes",
+      "category": "Attendance & Fitness",
+      "action": "CLEAR_ALL",
+      "currentCount": 0,
+      "estimatedDelete": 0,
+      "estimatedRetain": 0,
+      "indexCount": 7,
+      "reason": "Trainer notes on members"
+    },
+    {
+      "collection": "trainerbookings",
+      "category": "Attendance & Fitness",
+      "action": "CLEAR_ALL",
+      "currentCount": 1,
+      "estimatedDelete": 1,
+      "estimatedRetain": 0,
+      "indexCount": 13,
+      "reason": "Personal training bookings"
+    },
+    {
+      "collection": "trainingappointments",
+      "category": "Attendance & Fitness",
+      "action": "CLEAR_ALL",
+      "currentCount": 1,
+      "estimatedDelete": 1,
+      "estimatedRetain": 0,
+      "indexCount": 12,
+      "reason": "Training appointments"
+    },
+    {
+      "collection": "trainerprofiles",
+      "category": "Attendance & Fitness",
+      "action": "CLEAR_ALL",
+      "currentCount": 1,
+      "estimatedDelete": 1,
+      "estimatedRetain": 0,
+      "indexCount": 11,
+      "reason": "Trainer profiles"
+    },
+    {
+      "collection": "memberships",
+      "category": "Memberships & CRM",
+      "action": "CLEAR_ALL",
+      "currentCount": 4,
+      "estimatedDelete": 4,
+      "estimatedRetain": 0,
+      "indexCount": 14,
+      "reason": "Member subscriptions & renewals"
+    },
+    {
+      "collection": "membershipplans",
+      "category": "Memberships & CRM",
+      "action": "CLEAR_ALL",
+      "currentCount": 4,
+      "estimatedDelete": 4,
+      "estimatedRetain": 0,
+      "indexCount": 6,
+      "reason": "Gym-level membership plans"
+    },
+    {
+      "collection": "clientprofiles",
+      "category": "Memberships & CRM",
+      "action": "CLEAR_ALL",
+      "currentCount": 4,
+      "estimatedDelete": 4,
+      "estimatedRetain": 0,
+      "indexCount": 11,
+      "reason": "Gym member/client profiles"
+    },
+    {
+      "collection": "clientsequences",
+      "category": "Memberships & CRM",
+      "action": "CLEAR_ALL",
+      "currentCount": 1,
+      "estimatedDelete": 1,
+      "estimatedRetain": 0,
+      "indexCount": 1,
+      "reason": "Gym member ID sequences"
+    },
+    {
+      "collection": "employees",
+      "category": "Memberships & CRM",
+      "action": "CLEAR_ALL",
+      "currentCount": 1,
+      "estimatedDelete": 1,
+      "estimatedRetain": 0,
+      "indexCount": 13,
+      "reason": "Gym staff & employee records"
+    },
+    {
+      "collection": "enquiries",
+      "category": "Memberships & CRM",
+      "action": "CLEAR_ALL",
+      "currentCount": 0,
+      "estimatedDelete": 0,
+      "estimatedRetain": 0,
+      "indexCount": 6,
+      "reason": "Gym leads & enquiries"
+    },
+    {
+      "collection": "payments",
+      "category": "Gym Financials",
+      "action": "CLEAR_ALL",
+      "currentCount": 5,
+      "estimatedDelete": 5,
+      "estimatedRetain": 0,
+      "indexCount": 17,
+      "reason": "Member payment transactions"
+    },
+    {
+      "collection": "invoices",
+      "category": "Gym Financials",
+      "action": "CLEAR_ALL",
+      "currentCount": 5,
+      "estimatedDelete": 5,
+      "estimatedRetain": 0,
+      "indexCount": 18,
+      "reason": "Member invoices"
+    },
+    {
+      "collection": "expenses",
+      "category": "Gym Financials",
+      "action": "CLEAR_ALL",
+      "currentCount": 0,
+      "estimatedDelete": 0,
+      "estimatedRetain": 0,
+      "indexCount": 12,
+      "reason": "Gym expense records"
+    },
+    {
+      "collection": "financecounters",
+      "category": "Gym Financials",
+      "action": "CLEAR_ALL",
+      "currentCount": 7,
+      "estimatedDelete": 7,
+      "estimatedRetain": 0,
+      "indexCount": 4,
+      "reason": "Tenant invoice/receipt numbering sequences"
+    },
+    {
+      "collection": "financeconfigs",
+      "category": "Gym Financials",
+      "action": "CLEAR_ALL",
+      "currentCount": 1,
+      "estimatedDelete": 1,
+      "estimatedRetain": 0,
+      "indexCount": 4,
+      "reason": "Tenant financial configurations"
+    },
+    {
+      "collection": "notifications",
+      "category": "Communications",
+      "action": "CLEAR_ALL",
+      "currentCount": 10,
+      "estimatedDelete": 10,
+      "estimatedRetain": 0,
+      "indexCount": 8,
+      "reason": "In-app notifications"
+    },
+    {
+      "collection": "emaillogs",
+      "category": "Communications",
+      "action": "CLEAR_ALL",
+      "currentCount": 22,
+      "estimatedDelete": 22,
+      "estimatedRetain": 0,
+      "indexCount": 13,
+      "reason": "Email delivery logs"
+    },
+    {
+      "collection": "emailtemplates",
+      "category": "Communications",
+      "action": "CLEAR_ALL",
+      "currentCount": 45,
+      "estimatedDelete": 45,
+      "estimatedRetain": 0,
+      "indexCount": 6,
+      "reason": "Tenant-scoped email templates"
+    },
+    {
+      "collection": "smslogs",
+      "category": "Communications",
+      "action": "CLEAR_ALL",
+      "currentCount": 0,
+      "estimatedDelete": 0,
+      "estimatedRetain": 0,
+      "indexCount": 13,
+      "reason": "SMS delivery logs"
+    },
+    {
+      "collection": "smstemplates",
+      "category": "Communications",
+      "action": "CLEAR_ALL",
+      "currentCount": 45,
+      "estimatedDelete": 45,
+      "estimatedRetain": 0,
+      "indexCount": 6,
+      "reason": "Tenant-scoped SMS templates"
+    },
+    {
+      "collection": "smssettings",
+      "category": "Communications",
+      "action": "CLEAR_ALL",
+      "currentCount": 1,
+      "estimatedDelete": 1,
+      "estimatedRetain": 0,
+      "indexCount": 5,
+      "reason": "Tenant SMS provider settings"
+    },
+    {
+      "collection": "whatsappmessages",
+      "category": "Communications",
+      "action": "CLEAR_ALL",
+      "currentCount": 0,
+      "estimatedDelete": 0,
+      "estimatedRetain": 0,
+      "indexCount": 7,
+      "reason": "WhatsApp message histories"
+    },
+    {
+      "collection": "whatsapptemplates",
+      "category": "Communications",
+      "action": "CLEAR_ALL",
+      "currentCount": 0,
+      "estimatedDelete": 0,
+      "estimatedRetain": 0,
+      "indexCount": 6,
+      "reason": "WhatsApp templates"
+    },
+    {
+      "collection": "whatsappautomations",
+      "category": "Communications",
+      "action": "CLEAR_ALL",
+      "currentCount": 1,
+      "estimatedDelete": 1,
+      "estimatedRetain": 0,
+      "indexCount": 5,
+      "reason": "Tenant WhatsApp automation rules"
+    },
+    {
+      "collection": "websitecontents",
+      "category": "Tenant & CMS",
+      "action": "CLEAR_ALL",
+      "currentCount": 1,
+      "estimatedDelete": 1,
+      "estimatedRetain": 0,
+      "indexCount": 4,
+      "reason": "Tenant website CMS content"
+    },
+    {
+      "collection": "websitemedias",
+      "category": "Tenant & CMS",
+      "action": "CLEAR_ALL",
+      "currentCount": 4,
+      "estimatedDelete": 4,
+      "estimatedRetain": 0,
+      "indexCount": 10,
+      "reason": "Tenant website media records"
+    },
+    {
+      "collection": "dashboardconfigurations",
+      "category": "Tenant & CMS",
+      "action": "CLEAR_ALL",
+      "currentCount": 1,
+      "estimatedDelete": 1,
+      "estimatedRetain": 0,
+      "indexCount": 4,
+      "reason": "Tenant dashboard configurations"
+    },
+    {
+      "collection": "tenantusagecounters",
+      "category": "Tenant & CMS",
+      "action": "CLEAR_ALL",
+      "currentCount": 1,
+      "estimatedDelete": 1,
+      "estimatedRetain": 0,
+      "indexCount": 2,
+      "reason": "Tenant quota & usage counters"
+    },
+    {
+      "collection": "branches",
+      "category": "Tenant & CMS",
+      "action": "CLEAR_ALL",
+      "currentCount": 3,
+      "estimatedDelete": 3,
+      "estimatedRetain": 0,
+      "indexCount": 5,
+      "reason": "Gym branches"
+    },
+    {
+      "collection": "saaswebhookevents",
+      "category": "SaaS Billing & Plans",
+      "action": "CLEAR_ALL",
+      "currentCount": 0,
+      "estimatedDelete": 0,
+      "estimatedRetain": 0,
+      "indexCount": 6,
+      "reason": "SaaS payment webhook events"
+    },
+    {
+      "collection": "saaspayments",
+      "category": "SaaS Billing & Plans",
+      "action": "CLEAR_ALL",
+      "currentCount": 1,
+      "estimatedDelete": 1,
+      "estimatedRetain": 0,
+      "indexCount": 8,
+      "reason": "SaaS subscription payment records"
+    },
+    {
+      "collection": "saasinvoices",
+      "category": "SaaS Billing & Plans",
+      "action": "CLEAR_ALL",
+      "currentCount": 1,
+      "estimatedDelete": 1,
+      "estimatedRetain": 0,
+      "indexCount": 7,
+      "reason": "SaaS platform invoices"
+    },
+    {
+      "collection": "saassubscriptions",
+      "category": "SaaS Billing & Plans",
+      "action": "CLEAR_ALL",
+      "currentCount": 1,
+      "estimatedDelete": 1,
+      "estimatedRetain": 0,
+      "indexCount": 9,
+      "reason": "Tenant SaaS subscriptions"
+    },
+    {
+      "collection": "saasplans",
+      "category": "SaaS Billing & Plans",
+      "action": "CLEAR_ALL",
+      "currentCount": 4,
+      "estimatedDelete": 4,
+      "estimatedRetain": 0,
+      "indexCount": 4,
+      "reason": "Commercial SaaS subscription plans"
+    },
+    {
+      "collection": "saasfeatures",
+      "category": "SaaS Billing & Plans",
+      "action": "CLEAR_ALL",
+      "currentCount": 22,
+      "estimatedDelete": 22,
+      "estimatedRetain": 0,
+      "indexCount": 1,
+      "reason": "Previous feature catalog DB records (technical catalog auto-syncs from source code)"
+    },
+    {
+      "collection": "pendinggymregistrations",
+      "category": "SaaS Billing & Plans",
+      "action": "CLEAR_ALL",
+      "currentCount": 1,
+      "estimatedDelete": 1,
+      "estimatedRetain": 0,
+      "indexCount": 7,
+      "reason": "Pending gym registrations"
+    },
+    {
+      "collection": "supporttickets",
+      "category": "Platform Operations",
+      "action": "CLEAR_ALL",
+      "currentCount": 0,
+      "estimatedDelete": 0,
+      "estimatedRetain": 0,
+      "indexCount": 9,
+      "reason": "Tenant support tickets"
+    },
+    {
+      "collection": "platformannouncements",
+      "category": "Platform Operations",
+      "action": "CLEAR_ALL",
+      "currentCount": 0,
+      "estimatedDelete": 0,
+      "estimatedRetain": 0,
+      "indexCount": 10,
+      "reason": "Platform announcements"
+    },
+    {
+      "collection": "platformsupportaccesssessions",
+      "category": "Platform Operations",
+      "action": "CLEAR_ALL",
+      "currentCount": 0,
+      "estimatedDelete": 0,
+      "estimatedRetain": 0,
+      "indexCount": 5,
+      "reason": "Support impersonation sessions"
+    },
+    {
+      "collection": "backuprecords",
+      "category": "Platform Operations",
+      "action": "CLEAR_ALL",
+      "currentCount": 0,
+      "estimatedDelete": 0,
+      "estimatedRetain": 0,
+      "indexCount": 4,
+      "reason": "Historical backup metadata records"
+    },
+    {
+      "collection": "tenants",
+      "category": "Tenants",
+      "action": "CLEAR_ALL",
+      "currentCount": 1,
+      "estimatedDelete": 1,
+      "estimatedRetain": 0,
+      "indexCount": 4,
+      "reason": "Registered gym tenants"
+    },
+    {
+      "collection": "users",
+      "category": "Users & Auth",
+      "action": "RETAIN_SUPER_ADMIN_ONLY",
+      "currentCount": 7,
+      "estimatedDelete": 6,
+      "estimatedRetain": 1,
+      "indexCount": 9,
+      "reason": "Retain ONLY verified PLATFORM_OWNER; delete all other users; increment tokenVersion to revoke old sessions"
+    },
+    {
+      "collection": "revokedtokens",
+      "category": "Auth & Runtime",
+      "action": "CLEAR_ALL",
+      "currentCount": 10,
+      "estimatedDelete": 10,
+      "estimatedRetain": 0,
+      "indexCount": 4,
+      "reason": "Expired/historical revoked JWT records"
+    },
+    {
+      "collection": "ratelimitbuckets",
+      "category": "Auth & Runtime",
+      "action": "CLEAR_ALL",
+      "currentCount": 13,
+      "estimatedDelete": 13,
+      "estimatedRetain": 0,
+      "indexCount": 1,
+      "reason": "Transient rate-limit buckets"
+    },
+    {
+      "collection": "schedulerlocks",
+      "category": "Auth & Runtime",
+      "action": "CLEAR_ALL",
+      "currentCount": 3,
+      "estimatedDelete": 3,
+      "estimatedRetain": 0,
+      "indexCount": 3,
+      "reason": "Scheduler lease locks"
+    },
+    {
+      "collection": "platformsettings",
+      "category": "Platform Infrastructure",
+      "action": "RETAIN_PLATFORM_SETTINGS",
+      "currentCount": 1,
+      "estimatedDelete": 0,
+      "estimatedRetain": 1,
+      "indexCount": 2,
+      "reason": "Retain PLATFORM_SETTINGS doc for platform startup & settings page; clear updatedBy"
+    },
+    {
+      "collection": "saasbillingconfigs",
+      "category": "Platform Infrastructure",
+      "action": "RETAIN_AND_RESET_SAAS_BILLING_CONFIG",
+      "currentCount": 2,
+      "estimatedDelete": 0,
+      "estimatedRetain": 2,
+      "indexCount": 2,
+      "reason": "Retain PLATFORM_SAAS_CONFIG & DEFAULT config docs; reset invoiceSequence to 0"
+    },
+    {
+      "collection": "platformauditlogs",
+      "category": "Platform Audit",
+      "action": "CLEAR_AND_LOG_RESET",
+      "currentCount": 7,
+      "estimatedDelete": 7,
+      "estimatedRetain": 1,
+      "indexCount": 7,
+      "reason": "Clear historical audit records and write 1 administrative reset audit entry"
+    }
+  ]
+}

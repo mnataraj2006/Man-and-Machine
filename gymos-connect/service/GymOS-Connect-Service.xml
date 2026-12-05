@@ -1,0 +1,23 @@
+<service>
+  <id>GymOSConnectBridge</id>
+  <name>GymOS Connect Background Bridge</name>
+  <description>Receives local biometric terminal ADMS events, stores them safely in SQLite, and syncs them to GymOS Cloud.</description>
+  <executable>%BASE%\..\GymOS Connect.exe</executable>
+  <arguments>"%BASE%\..\resources\app.asar\bridge\src\server.js"</arguments>
+  <workingdirectory>%ProgramData%\GymOS Connect</workingdirectory>
+  <startmode>Automatic</startmode>
+  <delayedAutoStart>false</delayedAutoStart>
+  <env name="ELECTRON_RUN_AS_NODE" value="1" />
+  <env name="NODE_ENV" value="production" />
+  <env name="GYMOS_CONNECT_DATA_DIR" value="%ProgramData%\GymOS Connect" />
+  <logpath>%ProgramData%\GymOS Connect\logs</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>8</keepFiles>
+  </log>
+  <onfailure action="restart" delay="5 sec" />
+  <onfailure action="restart" delay="10 sec" />
+  <onfailure action="restart" delay="30 sec" />
+  <resetfailure>1 day</resetfailure>
+  <stoptimeout>15 sec</stoptimeout>
+</service>
