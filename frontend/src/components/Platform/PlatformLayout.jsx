@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Activity,
   Bell,
@@ -59,26 +60,30 @@ const NAV_GROUPS = [
 const FLAT_NAV = NAV_GROUPS.flatMap((g) => g.items);
 
 export default function PlatformLayout({ activeSection, onSelectSection, onNavigate, children }) {
+  const rrNavigate = useNavigate();
   const user = authService.getUser();
   const { resolvedTheme } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const closeDrawer = useCallback(() => setMobileMenuOpen(false), []);
+  const activeItem = FLAT_NAV.find((i) => i.key === activeSection) || FLAT_NAV[0];
 
   useEffect(() => {
     applyTenantTheme({
       appName: `${DEFAULT_SAAS_BRAND.appName} Control Center`,
       faviconUrl: DEFAULT_SAAS_BRAND.faviconSvgPath,
     });
-  }, []);
+    if (typeof document !== 'undefined') {
+      document.title = `${activeItem?.label || 'Control Center'} | ${DEFAULT_SAAS_BRAND.appName}`;
+    }
+  }, [activeItem?.label]);
 
   const handleLogout = async () => {
     setMobileMenuOpen(false);
     await authService.logout();
     if (onNavigate) onNavigate('/login');
-    else window.location.href = '/login';
+    else rrNavigate('/login', { replace: true });
   };
-
-  const closeDrawer = useCallback(() => setMobileMenuOpen(false), []);
-  const activeItem = FLAT_NAV.find((i) => i.key === activeSection) || FLAT_NAV[0];
 
   return (
     <div

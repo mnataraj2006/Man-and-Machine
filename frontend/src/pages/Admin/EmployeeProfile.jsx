@@ -105,9 +105,6 @@ export default function EmployeeProfile({ employeeId, onNavigate }) {
   const goBack = () => {
     if (onNavigate) {
       onNavigate('/admin/employees');
-    } else {
-      window.history.pushState({}, '', '/admin/employees');
-      window.dispatchEvent(new PopStateEvent('popstate'));
     }
   };
 

@@ -120,10 +120,6 @@ export default function RegisterGym({ currentPath, onNavigate }) {
   const go = useCallback(
     (path) => {
       if (onNavigate) onNavigate(path);
-      else {
-        window.history.pushState({}, '', path);
-        window.dispatchEvent(new PopStateEvent('popstate'));
-      }
     },
     [onNavigate]
   );
@@ -133,7 +129,7 @@ export default function RegisterGym({ currentPath, onNavigate }) {
     setStep(nextStep);
     const targetPath = STEP_PATHS[nextStep];
     if (targetPath && (currentPath || window.location.pathname) !== targetPath) {
-      window.history.pushState({}, '', targetPath);
+      go(targetPath);
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };

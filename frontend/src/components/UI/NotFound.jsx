@@ -1,8 +1,10 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, Home } from 'lucide-react';
 import authService from '../../services/auth.js';
 
 export default function NotFound({ path = '', onNavigate, compact = false }) {
+  const rrNavigate = useNavigate();
   const isAuthed = authService.isAuthenticated();
   const user = authService.getUser();
   const homeTarget = isAuthed ? authService.getDashboardRoute(user) : '/';
@@ -12,8 +14,7 @@ export default function NotFound({ path = '', onNavigate, compact = false }) {
     if (onNavigate) {
       onNavigate(target);
     } else {
-      window.history.pushState({}, '', target);
-      window.dispatchEvent(new PopStateEvent('popstate'));
+      rrNavigate(target);
     }
   };
 

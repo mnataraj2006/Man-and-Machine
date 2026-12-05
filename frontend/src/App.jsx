@@ -1,4 +1,5 @@
-import React, { useState, useEffect, Suspense, lazy, startTransition } from 'react';
+import React, { useState, useEffect, useCallback, Suspense, lazy } from 'react';
+import { Routes, Route, Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 
 const LandingPage = lazy(() => import('./pages/LandingPage.jsx'));
 const LegalPage = lazy(() => import('./pages/LegalPage.jsx'));
@@ -27,7 +28,7 @@ const Profile = lazy(() => import('./pages/Client/Profile.jsx'));
 const Settings = lazy(() => import('./pages/Client/Settings.jsx'));
 const ClientBiometricAccess = lazy(() => import('./pages/Client/BiometricAccess.jsx'));
 
-// Admin Application Suite (shell static to eliminate layout flashes; pages lazy-loaded inside main)
+// Admin Application Suite
 import AdminLayout from './components/Admin/AdminLayout.jsx';
 const AdminDashboardHome = lazy(() => import('./pages/Admin/DashboardHome.jsx'));
 const AdminBranches = lazy(() => import('./pages/Admin/Branches.jsx'));
@@ -58,7 +59,7 @@ const AdminBiometricDevices = lazy(() => import('./pages/Admin/BiometricDevices.
 const AdminEmployees = lazy(() => import('./pages/Admin/Employees.jsx'));
 const AdminEmployeeProfile = lazy(() => import('./pages/Admin/EmployeeProfile.jsx'));
 
-// Trainer Application Suite (shell static to eliminate layout flashes; pages lazy-loaded inside main)
+// Trainer Application Suite
 import TrainerLayout from './components/Trainer/TrainerLayout.jsx';
 const TrainerDashboardHome = lazy(() => import('./pages/Trainer/DashboardHome.jsx'));
 const TrainerClients = lazy(() => import('./pages/Trainer/Clients.jsx'));
@@ -92,18 +93,223 @@ const PortalContentFallback = () => (
   </div>
 );
 
+function FeatureGate({ featureCode, featureLabel, portalType = 'admin', dashboardPath = '/admin/dashboard', onNavigate, children }) {
+  const user = authService.getUser();
+  const ent = user?.entitlements || null;
+  if (
+    ent &&
+    !ent.isLegacyUnassigned &&
+    (!Array.isArray(ent.features) || !ent.features.includes(featureCode))
+  ) {
+    return (
+      <FeatureUpgradeGate
+        featureCode={featureCode}
+        featureLabel={featureLabel}
+        entitlements={ent}
+        onNavigate={onNavigate}
+        portalType={portalType}
+        dashboardPath={dashboardPath}
+      />
+    );
+  }
+  return children;
+}
+
+function AdminPortalShell({ onNavigate, onLogout }) {
+  const location = useLocation();
+  const isAuthed = authService.isAuthenticated();
+  const user = authService.getUser();
+  if (!isAuthed) return <Navigate to="/login" replace />;
+  if (!authService.isTenantAdminRole(user)) return <Navigate to={authService.getDashboardRoute(user)} replace />;
+
+  return (
+    <AdminLayout currentPath={location.pathname} onNavigate={onNavigate} onLogout={onLogout}>
+      <Suspense key={location.pathname} fallback={<PortalContentFallback />}>
+        <Outlet />
+      </Suspense>
+    </AdminLayout>
+  );
+}
+
+function ClientPortalShell({ onNavigate, onLogout }) {
+  const location = useLocation();
+  const isAuthed = authService.isAuthenticated();
+  const user = authService.getUser();
+  if (!isAuthed) return <Navigate to="/login" replace />;
+  const role = user?.role;
+  const isEmployeePortalOnly =
+    role === 'EMPLOYEE' &&
+    !authService.isTenantAdminRole(user) &&
+    (location.pathname === '/client' || location.pathname === '/client/dashboard' || location.pathname === '/client/settings');
+  if (role !== 'CLIENT' && !isEmployeePortalOnly) {
+    return <Navigate to={authService.getDashboardRoute(user)} replace />;
+  }
+
+  return (
+    <ClientLayout currentPath={location.pathname} onNavigate={onNavigate} onLogout={onLogout}>
+      <Suspense key={location.pathname} fallback={<PortalContentFallback />}>
+        <Outlet />
+      </Suspense>
+    </ClientLayout>
+  );
+}
+
+function TrainerPortalShell({ onNavigate, onLogout }) {
+  const location = useLocation();
+  const isAuthed = authService.isAuthenticated();
+  const user = authService.getUser();
+  if (!isAuthed) return <Navigate to="/login" replace />;
+  if (user?.role !== 'TRAINER' && !authService.isTenantAdminRole(user)) {
+    return <Navigate to={authService.getDashboardRoute(user)} replace />;
+  }
+
+  return (
+    <TrainerLayout currentPath={location.pathname} onNavigate={onNavigate} onLogout={onLogout}>
+      <Suspense key={location.pathname} fallback={<PortalContentFallback />}>
+        <Outlet />
+      </Suspense>
+    </TrainerLayout>
+  );
+}
+
+function PlatformPortalShell({ onNavigate }) {
+  const location = useLocation();
+  const isAuthed = authService.isAuthenticated();
+  const user = authService.getUser();
+  if (!isAuthed) return <Navigate to="/login" replace />;
+  if (!authService.isPlatformRole(user)) return <Navigate to={authService.getDashboardRoute(user)} replace />;
+
+  return (
+    <Suspense fallback={<RouteFallback />}>
+      <PlatformControlCenter currentPath={location.pathname} onNavigate={onNavigate} />
+    </Suspense>
+  );
+}
+
+function AccountRedirect() {
+  if (!authService.isAuthenticated()) return <Navigate to="/login" replace />;
+  return <Navigate to={authService.getDashboardRoute(authService.getUser())} replace />;
+}
+
+function MembershipRedirect() {
+  if (!authService.isAuthenticated()) return <Navigate to="/login" replace />;
+  const user = authService.getUser();
+  return <Navigate to={user?.role === 'CLIENT' ? '/client/membership' : authService.getDashboardRoute(user)} replace />;
+}
+
+function PlatformLoginRedirect() {
+  const user = authService.getUser();
+  if (authService.isAuthenticated() && authService.isPlatformRole(user)) {
+    return <Navigate to="/platform/dashboard" replace />;
+  }
+  return <Navigate to="/login" replace />;
+}
+
+function LegacyValueConfigRedirect() {
+  if (!authService.isAuthenticated()) return <Navigate to="/login" replace />;
+  const user = authService.getUser();
+  if (!authService.isTenantAdminRole(user)) return <Navigate to={authService.getDashboardRoute(user)} replace />;
+  return <Navigate to="/admin/settings/value-configuration" replace />;
+}
+
+function LegacyPlatformBillingRedirect() {
+  if (!authService.isAuthenticated()) return <Navigate to="/login" replace />;
+  const user = authService.getUser();
+  return <Navigate to={authService.isPlatformRole(user) ? '/platform/plans' : authService.getDashboardRoute(user)} replace />;
+}
+
+function AdminEmployeeProfileRoute({ onNavigate }) {
+  const { empId } = useParams();
+  return <AdminEmployeeProfile employeeId={empId} onNavigate={onNavigate} />;
+}
+
+function AdminReportsCategoryRoute({ onNavigate }) {
+  const { category } = useParams();
+  return <AdminReports initialCategory={category || null} onNavigate={onNavigate} />;
+}
+
+function ClientWorkoutDetailRoute({ onNavigate }) {
+  const { workoutId } = useParams();
+  return <WorkoutDetail workoutId={workoutId} onNavigate={onNavigate} />;
+}
+
+function ClientTrainerDetailRoute({ onNavigate }) {
+  const { trainerId } = useParams();
+  return <Trainer selectedTrainerId={trainerId} onNavigate={onNavigate} />;
+}
+
+function TrainerClientDetailRoute({ onNavigate }) {
+  const { clientId } = useParams();
+  return <TrainerClientDetail clientId={clientId} onNavigate={onNavigate} />;
+}
+
+function TrainerWorkoutCreateRoute({ onNavigate }) {
+  const { workoutId } = useParams();
+  return <TrainerWorkoutCreate workoutId={workoutId || 'create'} onNavigate={onNavigate} />;
+}
+
+function ActivateAccountRoute({ onNavigate }) {
+  const { token } = useParams();
+  return <ActivateAccount token={token} onNavigate={onNavigate} />;
+}
+
+function ResetPasswordRoute({ onNavigate }) {
+  const { token } = useParams();
+  return <ResetPassword token={token} onNavigate={onNavigate} />;
+}
+
+function PublicLight({ children }) {
+  return (
+    <div className="mm-dashboard-theme min-h-screen">
+      <Suspense fallback={<RouteFallback />}>{children}</Suspense>
+    </div>
+  );
+}
+
+function NotFoundRoute({ compact = false, onNavigate }) {
+  const location = useLocation();
+  return <NotFound compact={compact} path={location.pathname} onNavigate={onNavigate} />;
+}
+
 export default function App() {
-  const [currentPath, setCurrentPath] = useState(window.location.pathname);
+  const location = useLocation();
+  const rrNavigate = useNavigate();
   const { setRoutePath } = useTheme();
+  const [, setAuthTick] = useState(0);
+
+  const navigate = useCallback(
+    (rawPath) => {
+      if (!rawPath) return;
+      rrNavigate(rawPath);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [rrNavigate]
+  );
+
+  const handleLogout = useCallback(async () => {
+    await authService.logout();
+    rrNavigate('/login', { replace: true });
+  }, [rrNavigate]);
 
   useEffect(() => {
-    setRoutePath(currentPath);
+    const onAuthChange = () => setAuthTick((t) => t + 1);
+    window.addEventListener('storage', onAuthChange);
+    window.addEventListener('mm-auth-changed', onAuthChange);
+    return () => {
+      window.removeEventListener('storage', onAuthChange);
+      window.removeEventListener('mm-auth-changed', onAuthChange);
+    };
+  }, []);
+
+  useEffect(() => {
+    const pathname = location.pathname;
+    setRoutePath(pathname);
     const isPortalRoute =
-      currentPath.startsWith('/admin') ||
-      currentPath.startsWith('/client') ||
-      currentPath.startsWith('/trainer') ||
-      currentPath.startsWith('/platform') ||
-      currentPath === '/account';
+      pathname.startsWith('/admin') ||
+      pathname.startsWith('/client') ||
+      pathname.startsWith('/trainer') ||
+      pathname.startsWith('/platform') ||
+      pathname === '/account';
     if (!isPortalRoute && typeof document !== 'undefined') {
       document.title = `${DEFAULT_SAAS_BRAND.appName} | ${DEFAULT_SAAS_BRAND.subtitle}`;
       const iconLink = document.querySelector("link[rel~='icon']");
@@ -111,513 +317,136 @@ export default function App() {
         iconLink.href = DEFAULT_SAAS_BRAND.faviconSvgPath;
       }
     }
-  }, [currentPath, setRoutePath]);
+  }, [location.pathname, setRoutePath]);
 
-  const splitPathAndSearch = (rawPath) => {
-    const str = String(rawPath || '/');
-    const qIdx = str.indexOf('?');
-    const rawPathname = qIdx === -1 ? str : str.slice(0, qIdx);
-    const search = qIdx === -1 ? '' : str.slice(qIdx);
-    const pathname = rawPathname.length > 1 ? rawPathname.replace(/\/+$/, '') || '/' : rawPathname || '/';
-    return { pathname, search };
-  };
-
-  // Route Guard: verify authentication and role permissions
-  const checkRoutePermission = (rawPath) => {
-    const { pathname: path } = splitPathAndSearch(rawPath);
-    const isAuthed = authService.isAuthenticated();
-    const user = authService.getUser();
-    const role = user ? user.role : null;
-    const authSubject = user || role;
-
-    if (path === '/platform/login') {
-      return isAuthed && authService.isPlatformRole(authSubject) ? '/platform/dashboard' : '/login';
-    }
-
-    if (path.startsWith('/platform')) {
-      if (!isAuthed) {
-        return '/login';
-      }
-      if (!authService.isPlatformRole(authSubject)) {
-        return authService.getDashboardRoute(authSubject);
-      }
-      return path;
-    }
-
-    // Protected routes requiring authentication
-    if (path.startsWith('/client') || path.startsWith('/admin') || path.startsWith('/trainer') || path === '/account' || path === '/settings/value-configuration') {
-      if (!isAuthed) {
-        return '/login';
-      }
-
-      if (path === '/settings/value-configuration') {
-        if (!authService.isTenantAdminRole(authSubject)) {
-          return authService.getDashboardRoute(authSubject);
-        }
-        return '/admin/settings/value-configuration';
-      }
-
-      if (path === '/admin/platform-billing') {
-        if (authService.isPlatformRole(authSubject)) {
-          return '/platform/plans';
-        }
-        return authService.getDashboardRoute(authSubject);
-      }
-
-      if (path.startsWith('/client')) {
-        const isEmployeePortalOnly =
-          role === 'EMPLOYEE' &&
-          !authService.isTenantAdminRole(authSubject) &&
-          (path === '/client' || path === '/client/dashboard' || path === '/client/settings');
-        if (role !== 'CLIENT' && !isEmployeePortalOnly) {
-          return authService.getDashboardRoute(authSubject);
-        }
-        return path;
-      }
-
-      if (path.startsWith('/admin')) {
-        if (!authService.isTenantAdminRole(authSubject)) {
-          return authService.getDashboardRoute(authSubject);
-        }
-        return path;
-      }
-
-      if (path.startsWith('/trainer')) {
-        if (role !== 'TRAINER' && !authService.isTenantAdminRole(authSubject)) {
-          return authService.getDashboardRoute(authSubject);
-        }
-        return path;
-      }
-
-      if (path === '/account') {
-        return authService.getDashboardRoute(authSubject);
-      }
-    }
-
-    if (path === '/membership') {
-      if (isAuthed && role === 'CLIENT') {
-        return '/client/membership';
-      }
-      return isAuthed ? authService.getDashboardRoute(authSubject) : '/login';
-    }
-
-    if (path === '/' || path === '' || path === '/pricing' || path === '/terms' || path === '/privacy') {
-      return path === '' ? '/' : path;
-    }
-
-    return path;
-  };
-
-  useEffect(() => {
-    const handleLocationChange = () => {
-      const path = window.location.pathname;
-      const validPath = checkRoutePermission(path);
-      if (validPath !== path) {
-        window.history.replaceState({}, '', `${validPath}${window.location.search || ''}`);
-      }
-      startTransition(() => {
-        setCurrentPath(validPath);
-      });
-    };
-
-    handleLocationChange();
-    window.addEventListener('popstate', handleLocationChange);
-    window.addEventListener('pageshow', handleLocationChange);
-    window.addEventListener('storage', handleLocationChange);
-    window.addEventListener('mm-auth-changed', handleLocationChange);
-    return () => {
-      window.removeEventListener('popstate', handleLocationChange);
-      window.removeEventListener('pageshow', handleLocationChange);
-      window.removeEventListener('storage', handleLocationChange);
-      window.removeEventListener('mm-auth-changed', handleLocationChange);
-    };
-  }, []);
-
-  // Enforce permission synchronously on render so unauthorized frames never mount lazy routes
-  const resolvedPath = checkRoutePermission(currentPath);
-  if (resolvedPath !== currentPath) {
-    if (typeof window !== 'undefined') {
-      window.history.replaceState({}, '', `${resolvedPath}${window.location.search || ''}`);
-    }
-    return <RouteFallback />;
+  // Normalize trailing slashes cleanly
+  if (location.pathname.length > 1 && location.pathname.endsWith('/')) {
+    const clean = location.pathname.replace(/\/+$/, '') || '/';
+    return <Navigate to={`${clean}${location.search || ''}`} replace />;
   }
 
-  const navigate = (rawPath) => {
-    const { pathname, search } = splitPathAndSearch(rawPath);
-    const validPath = checkRoutePermission(pathname);
-    const nextUrl = validPath === pathname ? `${validPath}${search}` : validPath;
-    if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
-      window.history.pushState({}, '', nextUrl);
-      startTransition(() => {
-        setCurrentPath(validPath);
-      });
-    }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  return (
+    <Routes>
+      {/* Public & Auth Routes */}
+      <Route path="/" element={<PublicLight><LandingPage onNavigate={navigate} /></PublicLight>} />
+      <Route path="/pricing" element={<PublicLight><LandingPage onNavigate={navigate} /></PublicLight>} />
+      <Route path="/terms" element={<PublicLight><LegalPage type="terms" onNavigate={navigate} /></PublicLight>} />
+      <Route path="/privacy" element={<PublicLight><LegalPage type="privacy" onNavigate={navigate} /></PublicLight>} />
 
-  // ── ROUTE MATCHERS ──
+      <Route path="/register-gym" element={<PublicLight><RegisterGym currentPath={location.pathname} onNavigate={navigate} /></PublicLight>} />
+      <Route path="/register" element={<PublicLight><RegisterGym currentPath={location.pathname} onNavigate={navigate} /></PublicLight>} />
+      <Route path="/register/plan" element={<PublicLight><RegisterGym currentPath={location.pathname} onNavigate={navigate} /></PublicLight>} />
+      <Route path="/register/business" element={<PublicLight><RegisterGym currentPath={location.pathname} onNavigate={navigate} /></PublicLight>} />
+      <Route path="/register/owner" element={<PublicLight><RegisterGym currentPath={location.pathname} onNavigate={navigate} /></PublicLight>} />
+      <Route path="/register/review" element={<PublicLight><RegisterGym currentPath={location.pathname} onNavigate={navigate} /></PublicLight>} />
+      <Route path="/register/payment" element={<PublicLight><RegisterGym currentPath={location.pathname} onNavigate={navigate} /></PublicLight>} />
+      <Route path="/register/success" element={<PublicLight><RegisterGym currentPath={location.pathname} onNavigate={navigate} /></PublicLight>} />
 
-  // Client Application Area: Unified Layout with Dedicated Pages
-  if (currentPath.startsWith('/client') || currentPath === '/account') {
-    const clientUser = authService.getUser();
-    const clientEnt = clientUser?.entitlements || null;
-    const gateClientIfMissing = (featureCode, featureLabel, node) => {
-      if (
-        clientEnt &&
-        !clientEnt.isLegacyUnassigned &&
-        (!Array.isArray(clientEnt.features) || !clientEnt.features.includes(featureCode))
-      ) {
-        return (
-          <FeatureUpgradeGate
-            featureCode={featureCode}
-            featureLabel={featureLabel}
-            entitlements={clientEnt}
-            onNavigate={navigate}
-            portalType="client"
-            dashboardPath="/client/dashboard"
-          />
-        );
-      }
-      return node;
-    };
+      <Route path="/login" element={<PublicLight><Login onNavigate={navigate} /></PublicLight>} />
+      <Route path="/login/:tenantSlug" element={<PublicLight><Login onNavigate={navigate} /></PublicLight>} />
+      <Route path="/platform/login" element={<PlatformLoginRedirect />} />
+      <Route path="/signup" element={<PublicLight><Signup onNavigate={navigate} /></PublicLight>} />
+      <Route path="/register-member" element={<PublicLight><RegisterMember onNavigate={navigate} /></PublicLight>} />
+      <Route path="/register-member/:tenantSlug" element={<PublicLight><RegisterMember onNavigate={navigate} /></PublicLight>} />
+      <Route path="/signup/:tenantSlug" element={<PublicLight><RegisterMember onNavigate={navigate} /></PublicLight>} />
+      <Route path="/register/:tenantSlug" element={<PublicLight><RegisterMember onNavigate={navigate} /></PublicLight>} />
+      <Route path="/activate-account/:token" element={<PublicLight><ActivateAccountRoute onNavigate={navigate} /></PublicLight>} />
+      <Route path="/forgot-password" element={<PublicLight><ForgotPassword onNavigate={navigate} /></PublicLight>} />
+      <Route path="/reset-password/:token" element={<PublicLight><ResetPasswordRoute onNavigate={navigate} /></PublicLight>} />
 
-    let clientContent = null;
+      {/* Legacy Redirects */}
+      <Route path="/account" element={<AccountRedirect />} />
+      <Route path="/membership" element={<MembershipRedirect />} />
+      <Route path="/settings/value-configuration" element={<LegacyValueConfigRedirect />} />
+      <Route path="/admin/platform-billing" element={<LegacyPlatformBillingRedirect />} />
 
-    if (currentPath === '/client/dashboard' || currentPath === '/client' || currentPath === '/account') {
-      clientContent = <DashboardHome onNavigate={navigate} />;
-    } else if (currentPath === '/client/workouts') {
-      clientContent = gateClientIfMissing('WORKOUT_MANAGEMENT', 'Workout Plans & Sessions', <Workouts onNavigate={navigate} />);
-    } else if (currentPath.startsWith('/client/workouts/')) {
-      const workoutId = currentPath.replace('/client/workouts/', '');
-      clientContent = gateClientIfMissing('WORKOUT_MANAGEMENT', 'Workout Plans & Sessions', <WorkoutDetail workoutId={workoutId} onNavigate={navigate} />);
-    } else if (currentPath === '/client/attendance') {
-      clientContent = gateClientIfMissing('ATTENDANCE_TRACKING', 'Attendance Tracking', <Attendance onNavigate={navigate} />);
-    } else if (currentPath === '/client/biometric') {
-      clientContent = gateClientIfMissing('BIOMETRIC_INTEGRATION', 'Biometric Access', <ClientBiometricAccess onNavigate={navigate} />);
-    } else if (currentPath === '/client/progress') {
-      clientContent = gateClientIfMissing('FITNESS_PROGRESS', 'Fitness Progress Tracking', <Progress onNavigate={navigate} />);
-    } else if (currentPath === '/client/membership' || currentPath === '/client/membership/plans') {
-      clientContent = gateClientIfMissing('MEMBERSHIP_MANAGEMENT', 'Membership Plans', <Membership onNavigate={navigate} />);
-    } else if (currentPath === '/client/payments') {
-      clientContent = gateClientIfMissing('FINANCIAL_ANALYTICS', 'Payments & Invoices', <Payments onNavigate={navigate} />);
-    } else if (currentPath === '/client/my-trainer' || currentPath === '/client/trainer') {
-      clientContent = gateClientIfMissing('TRAINER_MANAGEMENT', 'Personal Trainer & Bookings', <Trainer onNavigate={navigate} />);
-    } else if (currentPath.startsWith('/client/my-trainer/')) {
-      const selectedTrainerId = currentPath.replace('/client/my-trainer/', '');
-      clientContent = gateClientIfMissing('TRAINER_MANAGEMENT', 'Personal Trainer & Bookings', <Trainer selectedTrainerId={selectedTrainerId} onNavigate={navigate} />);
-    } else if (currentPath === '/client/notifications') {
-      clientContent = <Notifications onNavigate={navigate} />;
-    } else if (currentPath === '/client/profile') {
-      clientContent = <Profile onNavigate={navigate} />;
-    } else if (currentPath === '/client/settings') {
-      clientContent = (
-        <Settings
-          onNavigate={navigate}
-          onLogout={async () => {
-            await authService.logout();
-            navigate('/login');
-          }}
-        />
-      );
-    } else {
-      clientContent = <NotFound compact path={currentPath} onNavigate={navigate} />;
-    }
+      {/* Platform Super Admin Portal */}
+      <Route path="/platform/*" element={<PlatformPortalShell onNavigate={navigate} />} />
 
-    return (
-      <ClientLayout
-        currentPath={currentPath}
-        onNavigate={navigate}
-        onLogout={async () => {
-          await authService.logout();
-          navigate('/login');
-        }}
-      >
-        <Suspense fallback={<PortalContentFallback />}>
-          {clientContent}
-        </Suspense>
-      </ClientLayout>
-    );
-  }
+      {/* Admin Portal */}
+      <Route path="/admin" element={<AdminPortalShell onNavigate={navigate} onLogout={handleLogout} />}>
+        <Route index element={<AdminDashboardHome onNavigate={navigate} />} />
+        <Route path="dashboard" element={<AdminDashboardHome onNavigate={navigate} />} />
+        <Route path="onboarding" element={<AdminOnboarding onNavigate={navigate} />} />
+        <Route path="settings/tenant" element={<AdminTenantConfiguration onNavigate={navigate} />} />
+        <Route path="settings/billing" element={<AdminSubscriptionBilling onNavigate={navigate} />} />
+        <Route path="support" element={<AdminSupportTickets onNavigate={navigate} />} />
+        <Route path="branches" element={<AdminBranches onNavigate={navigate} />} />
+        <Route path="clients/*" element={<AdminClients onNavigate={navigate} />} />
+        <Route path="trainers/*" element={<FeatureGate featureCode="TRAINER_MANAGEMENT" featureLabel="Trainer Management" onNavigate={navigate}><AdminTrainers onNavigate={navigate} /></FeatureGate>} />
+        <Route path="employees" element={<FeatureGate featureCode="EMPLOYEE_MANAGEMENT" featureLabel="Employee Management" onNavigate={navigate}><AdminEmployees onNavigate={navigate} /></FeatureGate>} />
+        <Route path="employees/:empId" element={<FeatureGate featureCode="EMPLOYEE_MANAGEMENT" featureLabel="Employee Management" onNavigate={navigate}><AdminEmployeeProfileRoute onNavigate={navigate} /></FeatureGate>} />
+        <Route path="membership-plans/*" element={<AdminMembershipPlans onNavigate={navigate} />} />
+        <Route path="memberships" element={<AdminMemberships onNavigate={navigate} />} />
+        <Route path="attendance" element={<AdminAttendance onNavigate={navigate} />} />
+        <Route path="biometric/*" element={<FeatureGate featureCode="BIOMETRIC_INTEGRATION" featureLabel="Biometric Devices & Access" onNavigate={navigate}><AdminBiometricDevices onNavigate={navigate} /></FeatureGate>} />
+        <Route path="payments" element={<AdminPayments onNavigate={navigate} />} />
+        <Route path="finance" element={<FeatureGate featureCode="FINANCIAL_ANALYTICS" featureLabel="Finance & Invoices" onNavigate={navigate}><AdminFinanceSummary onNavigate={navigate} /></FeatureGate>} />
+        <Route path="finance/summary" element={<FeatureGate featureCode="FINANCIAL_ANALYTICS" featureLabel="Finance & Invoices" onNavigate={navigate}><AdminFinanceSummary onNavigate={navigate} /></FeatureGate>} />
+        <Route path="finance/cash-approvals" element={<FeatureGate featureCode="FINANCIAL_ANALYTICS" featureLabel="Finance & Invoices" onNavigate={navigate}><AdminCashApprovals onNavigate={navigate} /></FeatureGate>} />
+        <Route path="finance/invoices/today" element={<FeatureGate featureCode="FINANCIAL_ANALYTICS" featureLabel="Finance & Invoices" onNavigate={navigate}><AdminTodayInvoices onNavigate={navigate} /></FeatureGate>} />
+        <Route path="finance/invoices" element={<FeatureGate featureCode="FINANCIAL_ANALYTICS" featureLabel="Finance & Invoices" onNavigate={navigate}><AdminAllInvoices onNavigate={navigate} /></FeatureGate>} />
+        <Route path="finance/collections/daily" element={<FeatureGate featureCode="FINANCIAL_ANALYTICS" featureLabel="Finance & Invoices" onNavigate={navigate}><AdminDailyCollections onNavigate={navigate} /></FeatureGate>} />
+        <Route path="finance/collections/monthly" element={<FeatureGate featureCode="FINANCIAL_ANALYTICS" featureLabel="Finance & Invoices" onNavigate={navigate}><AdminMonthlyCollections onNavigate={navigate} /></FeatureGate>} />
+        <Route path="finance/expenses" element={<FeatureGate featureCode="FINANCIAL_ANALYTICS" featureLabel="Finance & Invoices" onNavigate={navigate}><AdminExpenses onNavigate={navigate} /></FeatureGate>} />
+        <Route path="finance/config" element={<FeatureGate featureCode="FINANCIAL_ANALYTICS" featureLabel="Finance & Invoices" onNavigate={navigate}><AdminFinanceConfig onNavigate={navigate} /></FeatureGate>} />
+        <Route path="reports" element={<FeatureGate featureCode="ADVANCED_REPORTS" featureLabel="Advanced Reports" onNavigate={navigate}><AdminReports initialCategory={null} onNavigate={navigate} /></FeatureGate>} />
+        <Route path="reports/:category" element={<FeatureGate featureCode="ADVANCED_REPORTS" featureLabel="Advanced Reports" onNavigate={navigate}><AdminReportsCategoryRoute onNavigate={navigate} /></FeatureGate>} />
+        <Route path="notifications" element={<AdminNotifications onNavigate={navigate} />} />
+        <Route path="settings" element={<AdminSettings onNavigate={navigate} onLogout={handleLogout} />} />
+        <Route path="settings/value-configuration" element={<AdminValueConfiguration onNavigate={navigate} />} />
+        <Route path="settings/sms" element={<AdminSmsSettings onNavigate={navigate} />} />
+        <Route path="settings/communications" element={<AdminSmsSettings onNavigate={navigate} />} />
+        <Route path="settings/whatsapp" element={<FeatureGate featureCode="WHATSAPP_NOTIFICATIONS" featureLabel="WhatsApp Business" onNavigate={navigate}><WhatsAppSettings initialTab="connection" /></FeatureGate>} />
+        <Route path="settings/whatsapp/templates" element={<FeatureGate featureCode="WHATSAPP_NOTIFICATIONS" featureLabel="WhatsApp Business" onNavigate={navigate}><WhatsAppSettings initialTab="templates" /></FeatureGate>} />
+        <Route path="settings/whatsapp/automation" element={<FeatureGate featureCode="WHATSAPP_NOTIFICATIONS" featureLabel="WhatsApp Business" onNavigate={navigate}><WhatsAppSettings initialTab="automation" /></FeatureGate>} />
+        <Route path="settings/whatsapp/logs" element={<FeatureGate featureCode="WHATSAPP_NOTIFICATIONS" featureLabel="WhatsApp Business" onNavigate={navigate}><WhatsAppSettings initialTab="logs" /></FeatureGate>} />
+        <Route path="whatsapp/logs" element={<FeatureGate featureCode="WHATSAPP_NOTIFICATIONS" featureLabel="WhatsApp Business" onNavigate={navigate}><WhatsAppSettings initialTab="logs" /></FeatureGate>} />
+        <Route path="*" element={<NotFoundRoute compact onNavigate={navigate} />} />
+      </Route>
 
-  // Platform Control Center Routes
-  if (currentPath.startsWith('/platform')) {
-    return (
-      <Suspense fallback={<RouteFallback />}>
-        <PlatformControlCenter currentPath={currentPath} onNavigate={navigate} />
-      </Suspense>
-    );
-  }
+      {/* Client Portal */}
+      <Route path="/client" element={<ClientPortalShell onNavigate={navigate} onLogout={handleLogout} />}>
+        <Route index element={<DashboardHome onNavigate={navigate} />} />
+        <Route path="dashboard" element={<DashboardHome onNavigate={navigate} />} />
+        <Route path="workouts" element={<FeatureGate portalType="client" dashboardPath="/client/dashboard" featureCode="WORKOUT_MANAGEMENT" featureLabel="Workout Plans & Sessions" onNavigate={navigate}><Workouts onNavigate={navigate} /></FeatureGate>} />
+        <Route path="workouts/:workoutId" element={<FeatureGate portalType="client" dashboardPath="/client/dashboard" featureCode="WORKOUT_MANAGEMENT" featureLabel="Workout Plans & Sessions" onNavigate={navigate}><ClientWorkoutDetailRoute onNavigate={navigate} /></FeatureGate>} />
+        <Route path="attendance" element={<FeatureGate portalType="client" dashboardPath="/client/dashboard" featureCode="ATTENDANCE_TRACKING" featureLabel="Attendance Tracking" onNavigate={navigate}><Attendance onNavigate={navigate} /></FeatureGate>} />
+        <Route path="biometric" element={<FeatureGate portalType="client" dashboardPath="/client/dashboard" featureCode="BIOMETRIC_INTEGRATION" featureLabel="Biometric Access" onNavigate={navigate}><ClientBiometricAccess onNavigate={navigate} /></FeatureGate>} />
+        <Route path="progress" element={<FeatureGate portalType="client" dashboardPath="/client/dashboard" featureCode="FITNESS_PROGRESS" featureLabel="Fitness Progress Tracking" onNavigate={navigate}><Progress onNavigate={navigate} /></FeatureGate>} />
+        <Route path="membership" element={<FeatureGate portalType="client" dashboardPath="/client/dashboard" featureCode="MEMBERSHIP_MANAGEMENT" featureLabel="Membership Plans" onNavigate={navigate}><Membership onNavigate={navigate} /></FeatureGate>} />
+        <Route path="membership/plans" element={<FeatureGate portalType="client" dashboardPath="/client/dashboard" featureCode="MEMBERSHIP_MANAGEMENT" featureLabel="Membership Plans" onNavigate={navigate}><Membership onNavigate={navigate} /></FeatureGate>} />
+        <Route path="payments" element={<FeatureGate portalType="client" dashboardPath="/client/dashboard" featureCode="FINANCIAL_ANALYTICS" featureLabel="Payments & Invoices" onNavigate={navigate}><Payments onNavigate={navigate} /></FeatureGate>} />
+        <Route path="my-trainer" element={<FeatureGate portalType="client" dashboardPath="/client/dashboard" featureCode="TRAINER_MANAGEMENT" featureLabel="Personal Trainer & Bookings" onNavigate={navigate}><Trainer onNavigate={navigate} /></FeatureGate>} />
+        <Route path="trainer" element={<FeatureGate portalType="client" dashboardPath="/client/dashboard" featureCode="TRAINER_MANAGEMENT" featureLabel="Personal Trainer & Bookings" onNavigate={navigate}><Trainer onNavigate={navigate} /></FeatureGate>} />
+        <Route path="my-trainer/:trainerId" element={<FeatureGate portalType="client" dashboardPath="/client/dashboard" featureCode="TRAINER_MANAGEMENT" featureLabel="Personal Trainer & Bookings" onNavigate={navigate}><ClientTrainerDetailRoute onNavigate={navigate} /></FeatureGate>} />
+        <Route path="notifications" element={<Notifications onNavigate={navigate} />} />
+        <Route path="profile" element={<Profile onNavigate={navigate} />} />
+        <Route path="settings" element={<Settings onNavigate={navigate} onLogout={handleLogout} />} />
+        <Route path="*" element={<NotFoundRoute compact onNavigate={navigate} />} />
+      </Route>
 
-  // Admin Application Area: Unified Multi-Branch Admin Suite
-  if (currentPath.startsWith('/admin')) {
-    const currentUser = authService.getUser();
-    const userEnt = currentUser?.entitlements || null;
-    const gateIfMissing = (featureCode, featureLabel, node) => {
-      if (
-        userEnt &&
-        !userEnt.isLegacyUnassigned &&
-        (!Array.isArray(userEnt.features) || !userEnt.features.includes(featureCode))
-      ) {
-        return (
-          <FeatureUpgradeGate
-            featureCode={featureCode}
-            featureLabel={featureLabel}
-            entitlements={userEnt}
-            onNavigate={navigate}
-          />
-        );
-      }
-      return node;
-    };
+      {/* Trainer Portal */}
+      <Route path="/trainer" element={<TrainerPortalShell onNavigate={navigate} onLogout={handleLogout} />}>
+        <Route index element={<FeatureGate portalType="trainer" dashboardPath="/trainer/dashboard" featureCode="TRAINER_MANAGEMENT" featureLabel="Trainer Portal" onNavigate={navigate}><TrainerDashboardHome onNavigate={navigate} /></FeatureGate>} />
+        <Route path="dashboard" element={<FeatureGate portalType="trainer" dashboardPath="/trainer/dashboard" featureCode="TRAINER_MANAGEMENT" featureLabel="Trainer Portal" onNavigate={navigate}><TrainerDashboardHome onNavigate={navigate} /></FeatureGate>} />
+        <Route path="clients" element={<FeatureGate portalType="trainer" dashboardPath="/trainer/dashboard" featureCode="TRAINER_MANAGEMENT" featureLabel="Trainer Clients" onNavigate={navigate}><TrainerClients onNavigate={navigate} /></FeatureGate>} />
+        <Route path="clients/:clientId" element={<FeatureGate portalType="trainer" dashboardPath="/trainer/dashboard" featureCode="TRAINER_MANAGEMENT" featureLabel="Trainer Client Dossier" onNavigate={navigate}><TrainerClientDetailRoute onNavigate={navigate} /></FeatureGate>} />
+        <Route path="workouts/create" element={<FeatureGate portalType="trainer" dashboardPath="/trainer/dashboard" featureCode="WORKOUT_MANAGEMENT" featureLabel="Workout Plans" onNavigate={navigate}><TrainerWorkoutCreate workoutId="create" onNavigate={navigate} /></FeatureGate>} />
+        <Route path="workouts/:workoutId" element={<FeatureGate portalType="trainer" dashboardPath="/trainer/dashboard" featureCode="WORKOUT_MANAGEMENT" featureLabel="Workout Plans" onNavigate={navigate}><TrainerWorkoutCreateRoute onNavigate={navigate} /></FeatureGate>} />
+        <Route path="workouts" element={<FeatureGate portalType="trainer" dashboardPath="/trainer/dashboard" featureCode="WORKOUT_MANAGEMENT" featureLabel="Workout Plans" onNavigate={navigate}><TrainerWorkouts onNavigate={navigate} /></FeatureGate>} />
+        <Route path="schedule" element={<FeatureGate portalType="trainer" dashboardPath="/trainer/dashboard" featureCode="TRAINER_MANAGEMENT" featureLabel="Trainer Schedule" onNavigate={navigate}><TrainerSchedule onNavigate={navigate} /></FeatureGate>} />
+        <Route path="sessions" element={<FeatureGate portalType="trainer" dashboardPath="/trainer/dashboard" featureCode="TRAINER_MANAGEMENT" featureLabel="Trainer Sessions" onNavigate={navigate}><TrainerSessions onNavigate={navigate} /></FeatureGate>} />
+        <Route path="progress" element={<FeatureGate portalType="trainer" dashboardPath="/trainer/dashboard" featureCode="FITNESS_PROGRESS" featureLabel="Fitness Progress Tracking" onNavigate={navigate}><TrainerProgress onNavigate={navigate} /></FeatureGate>} />
+        <Route path="attendance" element={<FeatureGate portalType="trainer" dashboardPath="/trainer/dashboard" featureCode="ATTENDANCE_TRACKING" featureLabel="Attendance Tracking" onNavigate={navigate}><TrainerAttendance onNavigate={navigate} /></FeatureGate>} />
+        <Route path="notifications" element={<TrainerNotifications onNavigate={navigate} />} />
+        <Route path="profile" element={<TrainerProfile onNavigate={navigate} />} />
+        <Route path="settings" element={<TrainerSettings onNavigate={navigate} onLogout={handleLogout} />} />
+        <Route path="*" element={<NotFoundRoute compact onNavigate={navigate} />} />
+      </Route>
 
-    let adminContent = null;
-
-    if (currentPath === '/admin/dashboard' || currentPath === '/admin') {
-      adminContent = <AdminDashboardHome onNavigate={navigate} />;
-    } else if (currentPath === '/admin/onboarding') {
-      adminContent = <AdminOnboarding onNavigate={navigate} />;
-    } else if (currentPath === '/admin/settings/tenant') {
-      adminContent = <AdminTenantConfiguration onNavigate={navigate} />;
-    } else if (currentPath === '/admin/settings/billing') {
-      adminContent = <AdminSubscriptionBilling onNavigate={navigate} />;
-    } else if (currentPath === '/admin/support') {
-      adminContent = <AdminSupportTickets onNavigate={navigate} />;
-    } else if (currentPath === '/admin/branches') {
-      adminContent = <AdminBranches onNavigate={navigate} />;
-    } else if (currentPath === '/admin/clients' || currentPath.startsWith('/admin/clients/')) {
-      adminContent = <AdminClients onNavigate={navigate} />;
-    } else if (currentPath === '/admin/trainers' || currentPath.startsWith('/admin/trainers/')) {
-      adminContent = gateIfMissing('TRAINER_MANAGEMENT', 'Trainer Management', <AdminTrainers onNavigate={navigate} />);
-    } else if (currentPath === '/admin/employees') {
-      adminContent = gateIfMissing('EMPLOYEE_MANAGEMENT', 'Employee Management', <AdminEmployees onNavigate={navigate} />);
-    } else if (currentPath.startsWith('/admin/employees/')) {
-      const empId = currentPath.replace('/admin/employees/', '').split('/')[0];
-      adminContent = gateIfMissing('EMPLOYEE_MANAGEMENT', 'Employee Management', <AdminEmployeeProfile employeeId={empId} onNavigate={navigate} />);
-    } else if (currentPath === '/admin/membership-plans' || currentPath.startsWith('/admin/membership-plans/')) {
-      adminContent = <AdminMembershipPlans onNavigate={navigate} />;
-    } else if (currentPath === '/admin/memberships') {
-      adminContent = <AdminMemberships onNavigate={navigate} />;
-    } else if (currentPath === '/admin/attendance') {
-      adminContent = <AdminAttendance onNavigate={navigate} />;
-    } else if (currentPath === '/admin/biometric' || currentPath.startsWith('/admin/biometric/')) {
-      adminContent = gateIfMissing('BIOMETRIC_INTEGRATION', 'Biometric Devices & Access', <AdminBiometricDevices onNavigate={navigate} />);
-    } else if (currentPath === '/admin/payments') {
-      adminContent = <AdminPayments onNavigate={navigate} />;
-    } else if (currentPath === '/admin/finance' || currentPath === '/admin/finance/summary') {
-      adminContent = gateIfMissing('FINANCIAL_ANALYTICS', 'Finance & Invoices', <AdminFinanceSummary onNavigate={navigate} />);
-    } else if (currentPath === '/admin/finance/cash-approvals') {
-      adminContent = gateIfMissing('FINANCIAL_ANALYTICS', 'Finance & Invoices', <AdminCashApprovals onNavigate={navigate} />);
-    } else if (currentPath === '/admin/finance/invoices/today') {
-      adminContent = gateIfMissing('FINANCIAL_ANALYTICS', 'Finance & Invoices', <AdminTodayInvoices onNavigate={navigate} />);
-    } else if (currentPath === '/admin/finance/invoices') {
-      adminContent = gateIfMissing('FINANCIAL_ANALYTICS', 'Finance & Invoices', <AdminAllInvoices onNavigate={navigate} />);
-    } else if (currentPath === '/admin/finance/collections/daily') {
-      adminContent = gateIfMissing('FINANCIAL_ANALYTICS', 'Finance & Invoices', <AdminDailyCollections onNavigate={navigate} />);
-    } else if (currentPath === '/admin/finance/collections/monthly') {
-      adminContent = gateIfMissing('FINANCIAL_ANALYTICS', 'Finance & Invoices', <AdminMonthlyCollections onNavigate={navigate} />);
-    } else if (currentPath === '/admin/finance/expenses') {
-      adminContent = gateIfMissing('FINANCIAL_ANALYTICS', 'Finance & Invoices', <AdminExpenses onNavigate={navigate} />);
-    } else if (currentPath === '/admin/finance/config') {
-      adminContent = gateIfMissing('FINANCIAL_ANALYTICS', 'Finance & Invoices', <AdminFinanceConfig onNavigate={navigate} />);
-    } else if (currentPath === '/admin/reports' || currentPath.startsWith('/admin/reports/')) {
-      const cat = currentPath.startsWith('/admin/reports/') ? currentPath.replace('/admin/reports/', '').split('/')[0] : null;
-      adminContent = gateIfMissing('ADVANCED_REPORTS', 'Advanced Reports', <AdminReports initialCategory={cat || null} onNavigate={navigate} />);
-    } else if (currentPath === '/admin/notifications') {
-      adminContent = <AdminNotifications onNavigate={navigate} />;
-    } else if (currentPath === '/admin/settings') {
-      adminContent = (
-        <AdminSettings
-          onNavigate={navigate}
-          onLogout={async () => {
-            await authService.logout();
-            navigate('/login');
-          }}
-        />
-      );
-    } else if (currentPath === '/admin/settings/value-configuration') {
-      adminContent = <AdminValueConfiguration onNavigate={navigate} />;
-    } else if (currentPath === '/admin/settings/sms' || currentPath === '/admin/settings/communications') {
-      adminContent = <AdminSmsSettings onNavigate={navigate} />;
-    } else if (currentPath === '/admin/settings/whatsapp') {
-      adminContent = gateIfMissing('WHATSAPP_NOTIFICATIONS', 'WhatsApp Business', <WhatsAppSettings initialTab="connection" />);
-    } else if (currentPath === '/admin/settings/whatsapp/templates') {
-      adminContent = gateIfMissing('WHATSAPP_NOTIFICATIONS', 'WhatsApp Business', <WhatsAppSettings initialTab="templates" />);
-    } else if (currentPath === '/admin/settings/whatsapp/automation') {
-      adminContent = gateIfMissing('WHATSAPP_NOTIFICATIONS', 'WhatsApp Business', <WhatsAppSettings initialTab="automation" />);
-    } else if (currentPath === '/admin/settings/whatsapp/logs' || currentPath === '/admin/whatsapp/logs') {
-      adminContent = gateIfMissing('WHATSAPP_NOTIFICATIONS', 'WhatsApp Business', <WhatsAppSettings initialTab="logs" />);
-    } else {
-      adminContent = <NotFound compact path={currentPath} onNavigate={navigate} />;
-    }
-
-    return (
-      <AdminLayout
-        currentPath={currentPath}
-        onNavigate={navigate}
-        onLogout={async () => {
-          await authService.logout();
-          navigate('/login');
-        }}
-      >
-        <Suspense fallback={<PortalContentFallback />}>
-          {adminContent}
-        </Suspense>
-      </AdminLayout>
-    );
-  }
-
-  // Trainer Application Area: Unified Multi-Page Trainer Portal
-  if (currentPath.startsWith('/trainer')) {
-    const trainerUser = authService.getUser();
-    const trainerEnt = trainerUser?.entitlements || null;
-    const gateTrainerIfMissing = (featureCode, featureLabel, node) => {
-      if (
-        trainerEnt &&
-        !trainerEnt.isLegacyUnassigned &&
-        (!Array.isArray(trainerEnt.features) || !trainerEnt.features.includes(featureCode))
-      ) {
-        return (
-          <FeatureUpgradeGate
-            featureCode={featureCode}
-            featureLabel={featureLabel}
-            entitlements={trainerEnt}
-            onNavigate={navigate}
-            portalType={authService.isAdminRole(trainerUser) ? 'admin' : 'trainer'}
-            dashboardPath="/trainer/dashboard"
-          />
-        );
-      }
-      return node;
-    };
-
-    let trainerContent = null;
-
-    if (currentPath === '/trainer/dashboard' || currentPath === '/trainer') {
-      trainerContent = gateTrainerIfMissing('TRAINER_MANAGEMENT', 'Trainer Portal', <TrainerDashboardHome onNavigate={navigate} />);
-    } else if (currentPath.startsWith('/trainer/clients/')) {
-      const clientId = currentPath.replace('/trainer/clients/', '');
-      trainerContent = gateTrainerIfMissing('TRAINER_MANAGEMENT', 'Trainer Client Dossier', <TrainerClientDetail clientId={clientId} onNavigate={navigate} />);
-    } else if (currentPath === '/trainer/clients') {
-      trainerContent = gateTrainerIfMissing('TRAINER_MANAGEMENT', 'Trainer Clients', <TrainerClients onNavigate={navigate} />);
-    } else if (currentPath === '/trainer/workouts/create') {
-      trainerContent = gateTrainerIfMissing('WORKOUT_MANAGEMENT', 'Workout Plans', <TrainerWorkoutCreate workoutId="create" onNavigate={navigate} />);
-    } else if (currentPath.startsWith('/trainer/workouts/')) {
-      const workoutId = currentPath.replace('/trainer/workouts/', '');
-      trainerContent = gateTrainerIfMissing('WORKOUT_MANAGEMENT', 'Workout Plans', <TrainerWorkoutCreate workoutId={workoutId} onNavigate={navigate} />);
-    } else if (currentPath === '/trainer/workouts') {
-      trainerContent = gateTrainerIfMissing('WORKOUT_MANAGEMENT', 'Workout Plans', <TrainerWorkouts onNavigate={navigate} />);
-    } else if (currentPath === '/trainer/schedule') {
-      trainerContent = gateTrainerIfMissing('TRAINER_MANAGEMENT', 'Trainer Schedule', <TrainerSchedule onNavigate={navigate} />);
-    } else if (currentPath === '/trainer/sessions') {
-      trainerContent = gateTrainerIfMissing('TRAINER_MANAGEMENT', 'Trainer Sessions', <TrainerSessions onNavigate={navigate} />);
-    } else if (currentPath === '/trainer/progress') {
-      trainerContent = gateTrainerIfMissing('FITNESS_PROGRESS', 'Fitness Progress Tracking', <TrainerProgress onNavigate={navigate} />);
-    } else if (currentPath === '/trainer/attendance') {
-      trainerContent = gateTrainerIfMissing('ATTENDANCE_TRACKING', 'Attendance Tracking', <TrainerAttendance onNavigate={navigate} />);
-    } else if (currentPath === '/trainer/notifications') {
-      trainerContent = <TrainerNotifications onNavigate={navigate} />;
-    } else if (currentPath === '/trainer/profile') {
-      trainerContent = <TrainerProfile onNavigate={navigate} />;
-    } else if (currentPath === '/trainer/settings') {
-      trainerContent = (
-        <TrainerSettings
-          onNavigate={navigate}
-          onLogout={async () => {
-            await authService.logout();
-            navigate('/login');
-          }}
-        />
-      );
-    } else {
-      trainerContent = <NotFound compact path={currentPath} onNavigate={navigate} />;
-    }
-
-    return (
-      <TrainerLayout
-        currentPath={currentPath}
-        onNavigate={navigate}
-        onLogout={async () => {
-          await authService.logout();
-          navigate('/login');
-        }}
-      >
-        <Suspense fallback={<PortalContentFallback />}>
-          {trainerContent}
-        </Suspense>
-      </TrainerLayout>
-    );
-  }
-
-  const renderPublicLight = (node) => (
-    <div className="mm-dashboard-theme min-h-screen">
-      <Suspense fallback={<RouteFallback />}>{node}</Suspense>
-    </div>
+      {/* Top-level 404 */}
+      <Route path="*" element={<PublicLight><NotFoundRoute onNavigate={navigate} /></PublicLight>} />
+    </Routes>
   );
-
-  // Public Landing Page (/ and /pricing)
-  if (currentPath === '/' || currentPath === '/pricing') {
-    return renderPublicLight(<LandingPage onNavigate={navigate} />);
-  }
-
-  // Legal Pages (/terms and /privacy)
-  if (currentPath === '/terms' || currentPath === '/privacy') {
-    return renderPublicLight(
-      <LegalPage type={currentPath === '/privacy' ? 'privacy' : 'terms'} onNavigate={navigate} />
-    );
-  }
-
-  // Dedicated Gym Organization Registration (/register-gym, /register, /register/plan|business|owner|review|payment|success)
-  const isGymRegSubpath = [
-    '/register-gym',
-    '/register',
-    '/register/plan',
-    '/register/business',
-    '/register/owner',
-    '/register/review',
-    '/register/payment',
-    '/register/success',
-  ].includes(currentPath);
-
-  if (isGymRegSubpath) {
-    return renderPublicLight(<RegisterGym currentPath={currentPath} onNavigate={navigate} />);
-  }
-
-  // Dedicated Tenant Login (/login/:tenantSlug)
-  if (currentPath === '/login' || currentPath.startsWith('/login/')) {
-    return renderPublicLight(<Login onNavigate={navigate} />);
-  }
-
-  // Common GymOS Registration Hub (/signup)
-  if (currentPath === '/signup') {
-    return renderPublicLight(<Signup onNavigate={navigate} />);
-  }
-
-  // Dedicated Member Registration routes (/register-member, /register-member/:tenantSlug, /signup/:tenantSlug, /register/:tenantSlug)
-  if (
-    currentPath === '/register-member' ||
-    currentPath.startsWith('/register-member/') ||
-    currentPath.startsWith('/signup/') ||
-    currentPath.startsWith('/register/')
-  ) {
-    return renderPublicLight(<RegisterMember onNavigate={navigate} />);
-  }
-
-  // Dedicated Account Activation route (/activate-account/:token)
-  if (currentPath.startsWith('/activate-account/')) {
-    const token = currentPath.replace('/activate-account/', '').split('?')[0];
-    return renderPublicLight(<ActivateAccount token={token} onNavigate={navigate} />);
-  }
-
-  // Forgot & Reset Password routes
-  if (currentPath === '/forgot-password') {
-    return renderPublicLight(<ForgotPassword onNavigate={navigate} />);
-  }
-
-  if (currentPath.startsWith('/reset-password/')) {
-    const token = currentPath.replace('/reset-password/', '').split('?')[0];
-    return renderPublicLight(<ResetPassword token={token} onNavigate={navigate} />);
-  }
-
-  // Unknown top-level route: render 404 Not Found
-  return renderPublicLight(<NotFound path={currentPath} onNavigate={navigate} />);
 }

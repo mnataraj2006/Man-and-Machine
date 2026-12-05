@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Download, RefreshCw, Send } from 'lucide-react';
 import PlatformLayout from '../../components/Platform/PlatformLayout';
 import PlatformDashboardView from '../../components/Platform/PlatformDashboardView';
@@ -42,16 +43,12 @@ const resolveTenantIdFromPath = (path) => {
   return m ? m[1] : null;
 };
 
-export default function PlatformControlCenter({ currentPath, onNavigate }) {
-  const [section, setSection] = useState(() => resolveSectionFromPath(currentPath || window.location.pathname));
-
-  useEffect(() => {
-    const next = resolveSectionFromPath(currentPath || window.location.pathname);
-    setSection(next);
-  }, [currentPath]);
+export default function PlatformControlCenter({ currentPath: propCurrentPath, onNavigate }) {
+  const location = useLocation();
+  const activePath = location?.pathname || propCurrentPath || '/platform/dashboard';
+  const section = resolveSectionFromPath(activePath);
 
   const handleSelectSection = (nextSection) => {
-    setSection(nextSection);
     if (onNavigate) {
       onNavigate(`/platform/${nextSection}`);
     }

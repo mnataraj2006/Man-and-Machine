@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, createContext, useContext } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import {
   LayoutDashboard,
@@ -47,7 +48,10 @@ export const AdminContext = createContext({
 
 export const useAdmin = () => useContext(AdminContext);
 
-export default function AdminLayout({ children, currentPath, onNavigate, onLogout }) {
+export default function AdminLayout({ children, currentPath: propCurrentPath, onNavigate, onLogout }) {
+  const location = useLocation();
+  const rrNavigate = useNavigate();
+  const currentPath = location?.pathname || propCurrentPath || '/admin/dashboard';
   const { resolvedTheme } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedBranch, setSelectedBranch] = useState('ALL');
@@ -130,6 +134,7 @@ export default function AdminLayout({ children, currentPath, onNavigate, onLogou
   const filteredGroups = navGroups
     .map((g) => ({ ...g, items: g.items.filter((i) => hasFeature(i.featureKey)) }))
     .filter((g) => g.items.length > 0);
+  const allNavItems = navGroups.flatMap((g) => g.items);
   const navItems = filteredGroups.flatMap((g) => g.items);
 
   const fetchBranches = async () => {
@@ -159,12 +164,18 @@ export default function AdminLayout({ children, currentPath, onNavigate, onLogou
 
   const isNavItemActive = (item) => {
     if (item.children) {
-      return currentPath.startsWith(item.path);
+      return currentPath === item.path || currentPath.startsWith(`${item.path}/`);
     }
-    return (
-      currentPath === item.path ||
-      (item.path !== '/admin/dashboard' && currentPath.startsWith(`${item.path}/`))
-    );
+    if (item.path === '/admin/dashboard') {
+      return currentPath === '/admin/dashboard' || currentPath === '/admin';
+    }
+    if (item.path === '/admin/settings') {
+      return currentPath === '/admin/settings';
+    }
+    if (item.path === '/admin/settings/sms') {
+      return currentPath === '/admin/settings/sms' || currentPath === '/admin/settings/communications';
+    }
+    return currentPath === item.path || currentPath.startsWith(`${item.path}/`);
   };
 
   const handleNav = (path) => {
@@ -172,8 +183,7 @@ export default function AdminLayout({ children, currentPath, onNavigate, onLogou
     if (onNavigate) {
       onNavigate(path);
     } else {
-      window.history.pushState({}, '', path);
-      window.dispatchEvent(new PopStateEvent('popstate'));
+      rrNavigate(path);
     }
   };
 
@@ -182,7 +192,7 @@ export default function AdminLayout({ children, currentPath, onNavigate, onLogou
       await onLogout();
     } else {
       await authService.logout();
-      handleNav('/login');
+      rrNavigate('/login', { replace: true });
     }
   };
 
@@ -190,8 +200,15 @@ export default function AdminLayout({ children, currentPath, onNavigate, onLogou
     const subMatch = financeSubItems.find((s) => currentPath === s.path);
     if (subMatch) return `Finance / ${subMatch.label}`;
     if (currentPath === '/admin/finance') return 'Finance / Summary';
-    const item = navItems.find((n) => currentPath === n.path || (n.path !== '/admin/dashboard' && currentPath.startsWith(n.path)));
-    return item ? item.label : 'Admin Console';
+    if (currentPath === '/admin/dashboard' || currentPath === '/admin') return 'Dashboard';
+    if (currentPath === '/admin/notifications') return 'Notifications';
+    const exact = allNavItems.find((n) => currentPath === n.path);
+    if (exact) return exact.label;
+    const sortedByLen = [...allNavItems].sort((a, b) => b.path.length - a.path.length);
+    const prefixMatch = sortedByLen.find(
+      (n) => n.path !== '/admin/dashboard' && n.path !== '/admin/settings' && currentPath.startsWith(`${n.path}/`)
+    );
+    return prefixMatch ? prefixMatch.label : 'Admin Console';
   };
 
   const activeBranchName =
@@ -200,10 +217,14 @@ export default function AdminLayout({ children, currentPath, onNavigate, onLogou
       : branches.find((b) => b._id === selectedBranch)?.city || 'Selected Branch';
 
   const tenantBrand = getTenantBrand(user);
+  const pageTitle = getPageTitle();
 
   useEffect(() => {
     applyTenantTheme(tenantBrand);
-  }, [tenantBrand.appName, tenantBrand.faviconUrl]);
+    if (typeof document !== 'undefined') {
+      document.title = `${pageTitle} | ${tenantBrand.appName}`;
+    }
+  }, [tenantBrand.appName, tenantBrand.faviconUrl, pageTitle]);
 
   return (
     <AdminContext.Provider

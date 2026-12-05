@@ -21,8 +21,6 @@ const ADMIN_ROUTES = [
   '/admin/finance/config',
   '/admin/reports',
   '/admin/notifications',
-  '/admin/website/gallery',
-  '/admin/website/content',
   '/admin/settings',
   '/admin/settings/sms',
   '/admin/settings/whatsapp',

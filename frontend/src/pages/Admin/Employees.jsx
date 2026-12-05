@@ -121,9 +121,6 @@ export default function Employees({ onNavigate }) {
     const target = `/admin/employees/${emp._id}`;
     if (onNavigate) {
       onNavigate(target);
-    } else {
-      window.history.pushState({}, '', target);
-      window.dispatchEvent(new PopStateEvent('popstate'));
     }
   };
 

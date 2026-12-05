@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import {
   LayoutDashboard,
@@ -119,13 +120,16 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
     setMobileMenuOpen(false);
   }, []);
 
+  const location = useLocation();
+  const rrNavigate = useNavigate();
+  const activePath = location?.pathname || currentPath || '/client/dashboard';
+
   const handleNav = (path) => {
     setMobileMenuOpen(false);
     if (onNavigate) {
       onNavigate(path);
     } else {
-      window.history.pushState({}, '', path);
-      window.dispatchEvent(new PopStateEvent('popstate'));
+      rrNavigate(path);
     }
   };
 
@@ -135,8 +139,7 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
       await onLogout();
     } else {
       await authService.logout();
-      window.history.pushState({}, '', '/login');
-      window.dispatchEvent(new PopStateEvent('popstate'));
+      rrNavigate('/login', { replace: true });
     }
   };
 
@@ -147,10 +150,14 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
     tenantBrand.branchLabel;
 
   const portalBadge = isEmployee ? 'Staff Portal' : 'Member Portal';
+  const activeClientNav = navItems.find((item) => isItemActive(item));
 
   useEffect(() => {
     applyTenantTheme(tenantBrand);
-  }, [tenantBrand.appName, tenantBrand.faviconUrl]);
+    if (typeof document !== 'undefined') {
+      document.title = `${activeClientNav?.label || portalBadge} | ${tenantBrand.appName}`;
+    }
+  }, [tenantBrand.appName, tenantBrand.faviconUrl, activeClientNav?.label, portalBadge, activePath]);
 
   return (
     <div data-theme={resolvedTheme} className="mm-dashboard-theme min-h-screen bg-[#09090B] text-[#F5F5F7] flex selection:bg-[#D62E1F] selection:text-white antialiased">

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import {
   LayoutDashboard,
@@ -22,7 +23,10 @@ import DashboardMobileDrawer from '../UI/DashboardMobileDrawer.jsx';
 import TrainerAvatar from '../UI/TrainerAvatar.jsx';
 import BrandLogo from '../Brand/BrandLogo.jsx';
 
-export default function TrainerLayout({ children, currentPath, onNavigate, onLogout }) {
+export default function TrainerLayout({ children, currentPath: propCurrentPath, onNavigate, onLogout }) {
+  const location = useLocation();
+  const rrNavigate = useNavigate();
+  const currentPath = location?.pathname || propCurrentPath || '/trainer/dashboard';
   const { resolvedTheme } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [user, setUser] = useState(authService.getUser());
@@ -79,8 +83,7 @@ export default function TrainerLayout({ children, currentPath, onNavigate, onLog
     if (onNavigate) {
       onNavigate(path);
     } else {
-      window.history.pushState({}, '', path);
-      window.dispatchEvent(new PopStateEvent('popstate'));
+      rrNavigate(path);
     }
   };
 
@@ -89,7 +92,7 @@ export default function TrainerLayout({ children, currentPath, onNavigate, onLog
       await onLogout();
     } else {
       await authService.logout();
-      window.location.href = '/login';
+      rrNavigate('/login', { replace: true });
     }
   };
 
@@ -101,10 +104,14 @@ export default function TrainerLayout({ children, currentPath, onNavigate, onLog
   };
 
   const tenantBrand = getTenantBrand(user);
+  const activeTrainerNav = navItems.find((n) => isActive(n.path));
 
   useEffect(() => {
     applyTenantTheme(tenantBrand);
-  }, [tenantBrand.appName, tenantBrand.faviconUrl]);
+    if (typeof document !== 'undefined') {
+      document.title = `${activeTrainerNav?.label || 'Trainer Portal'} | ${tenantBrand.appName}`;
+    }
+  }, [tenantBrand.appName, tenantBrand.faviconUrl, activeTrainerNav?.label, currentPath]);
 
   return (
     <div data-theme={resolvedTheme} className="mm-dashboard-theme min-h-screen bg-[#09090B] text-[#F5F5F7] flex flex-col lg:flex-row antialiased selection:bg-[#D62E1F] selection:text-white">
