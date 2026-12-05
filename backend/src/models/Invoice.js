@@ -199,6 +199,22 @@ invoiceSchema.index({ branchId: 1, invoiceDate: -1 });
 invoiceSchema.index({ status: 1, balanceAmount: -1 });
 invoiceSchema.index({ clientId: 1, invoiceDate: -1 });
 
+invoiceSchema.pre('save', function () {
+  if (this.status === 'CANCELLED' || this.status === 'REFUNDED' || this.status === 'PAID') {
+    this.balanceAmount = 0;
+  } else if (this.status === 'PENDING' || this.status === 'PARTIALLY_PAID') {
+    const expected = Math.round(Math.max(0, (Number(this.totalAmount) || 0) - (Number(this.paidAmount) || 0)) * 100) / 100;
+    if (
+      this.isModified('totalAmount') ||
+      this.isModified('paidAmount') ||
+      this.isModified('status') ||
+      (this.balanceAmount === 0 && expected > 0)
+    ) {
+      this.balanceAmount = expected;
+    }
+  }
+});
+
 invoiceSchema.plugin(tenantPlugin, { compoundDateIndex: true });
 invoiceSchema.index(
   { tenantId: 1, invoiceNumber: 1 },

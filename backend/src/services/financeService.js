@@ -639,6 +639,7 @@ const recordPaymentOnInvoice = async (
   // for clean partial payment audit trail, if it's a partial settlement on an existing single PENDING payment, keep full history as new PAID payment or convert only when full match if no partials exist.
   // Creating an explicit PAID Payment record for each settlement guarantees exact date-wise cash/UPI reporting!
   const payment = await Payment.create({
+    tenantId: invoice.tenantId,
     userId: invoice.clientId,
     clientProfileId: invoice.clientProfileId || null,
     branchId: invoice.branchId,
