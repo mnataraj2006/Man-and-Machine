@@ -45,6 +45,7 @@ export default function DashboardHome({ onNavigate }) {
   const [configuredSummary, setConfiguredSummary] = useState(null);
   const [error, setError] = useState(null);
   const [whatsappSummary, setWhatsappSummary] = useState(null);
+  const [plans, setPlans] = useState([]);
 
   // Renew Membership Member Search & Renewal Modal state
   const [isRenewSearchOpen, setIsRenewSearchOpen] = useState(false);
@@ -59,14 +60,16 @@ export default function DashboardHome({ onNavigate }) {
     setLoading(true);
     setError(null);
     try {
-      const [res, summaryRes, waRes] = await Promise.all([
+      const [res, summaryRes, waRes, plansRes] = await Promise.all([
         adminService.getDashboardOverview(selectedBranch, range),
         adminService.getConfiguredDashboardSummary(selectedBranch).catch(() => null),
         whatsappService.summary().catch(() => ({ summary: null })),
+        adminService.getMembershipPlans().catch(() => ({ plans: [] })),
       ]);
       setData(res);
       setConfiguredSummary(summaryRes);
       setWhatsappSummary(waRes?.summary || null);
+      setPlans(plansRes?.plans || []);
     } catch (err) {
       setError(err.message || 'Failed to load dashboard metrics');
     } finally {
