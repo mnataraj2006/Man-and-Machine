@@ -42,14 +42,26 @@ const ensureTemplatesSeeded = async (actorUser = null) => {
 const getOrCreateSettings = async (actorUser = null) => {
   const tenantFilter = getTenantFilter(actorUser);
   const tenantId = getTenantId(actorUser) || null;
-  let doc = await SmsSettings.findOne({ ...tenantFilter, scopeKey: 'GLOBAL' });
-  if (!doc) {
-    doc = await SmsSettings.create({
-      tenantId,
-      scopeKey: 'GLOBAL',
-      memberNotifications: defaultToggleMap(MEMBER_NOTIFICATIONS),
-      staffNotifications: defaultToggleMap(STAFF_NOTIFICATIONS),
-    });
+  const filter = { ...tenantFilter, scopeKey: 'GLOBAL' };
+  let doc;
+  try {
+    doc = await SmsSettings.findOneAndUpdate(
+      filter,
+      {
+        $setOnInsert: {
+          tenantId,
+          scopeKey: 'GLOBAL',
+          memberNotifications: defaultToggleMap(MEMBER_NOTIFICATIONS),
+          staffNotifications: defaultToggleMap(STAFF_NOTIFICATIONS),
+        },
+      },
+      { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
+    );
+  } catch (err) {
+    if (err && err.code === 11000) {
+      doc = await SmsSettings.findOne(filter);
+    }
+    if (!doc) throw err;
   }
   await ensureTemplatesSeeded(actorUser);
 

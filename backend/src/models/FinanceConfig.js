@@ -94,12 +94,23 @@ const financeConfigSchema = new mongoose.Schema(
 financeConfigSchema.index({ tenantId: 1, key: 1 }, { unique: true });
 
 financeConfigSchema.statics.getOrCreateConfig = async function (tenantId = null) {
-  const filter = tenantId ? { tenantId, key: 'default' } : { key: 'default' };
-  let config = await this.findOne(filter);
-  if (!config) {
-    config = await this.create({ tenantId: tenantId || null, key: 'default' });
+  const normalizedTenantId = tenantId || null;
+  const filter = normalizedTenantId
+    ? { tenantId: normalizedTenantId, key: 'default' }
+    : { tenantId: null, key: 'default' };
+  try {
+    return await this.findOneAndUpdate(
+      filter,
+      { $setOnInsert: { tenantId: normalizedTenantId, key: 'default' } },
+      { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
+    );
+  } catch (err) {
+    if (err && err.code === 11000) {
+      const existing = await this.findOne(filter);
+      if (existing) return existing;
+    }
+    throw err;
   }
-  return config;
 };
 
 financeConfigSchema.plugin(tenantPlugin);
