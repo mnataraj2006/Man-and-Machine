@@ -1,0 +1,10 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T10:56:30.500Z",
+    "phase": 4,
+    "environment": "isolated-localhost-RedisMemoryServer+MongoMemoryReplSet",
+    "productionDatabaseTouched": false
+  },
+  "strategy": "Optional positive-only jti cache (REDIS_AUTH_REVOCATION_CACHE_ENABLED); never caches negative results",
+  "redisFlushRevocationTest": "PASS (revoked token still rejected 401 by MongoDB after Redis FLUSHALL)"
+}

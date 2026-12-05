@@ -166,6 +166,8 @@ attendanceSchema.index({ userId: 1, date: -1 });
 attendanceSchema.index({ clientProfileId: 1, date: -1 });
 attendanceSchema.index({ employeeId: 1, date: -1 });
 attendanceSchema.index({ branchId: 1, date: -1 });
+attendanceSchema.index({ tenantId: 1, date: -1 });
+attendanceSchema.index({ tenantId: 1, branchId: 1, checkInTime: 1 });
 attendanceSchema.index({ branchId: 1, eventType: 1, checkInTime: -1 });
 attendanceSchema.index({ deviceId: 1, checkInTime: -1 });
 attendanceSchema.index(

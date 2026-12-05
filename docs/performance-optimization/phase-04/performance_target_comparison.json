@@ -1,0 +1,59 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T10:56:30.500Z",
+    "phase": 4,
+    "environment": "isolated-localhost-RedisMemoryServer+MongoMemoryReplSet",
+    "productionDatabaseTouched": false
+  },
+  "targets": [
+    {
+      "metric": "Warm dashboard p95 (c=10)",
+      "phase3": "116.5 ms",
+      "target": "< 100 ms",
+      "phase4": "97.49 ms",
+      "status": "PASS"
+    },
+    {
+      "metric": "Client list p95 (c=10)",
+      "phase3": "201.59 ms",
+      "target": "< 180 ms",
+      "phase4": "161.7 ms",
+      "status": "PASS"
+    },
+    {
+      "metric": "Membership list p95 (c=10)",
+      "phase3": "186.94 ms",
+      "target": "< 150 ms",
+      "phase4": "175.57 ms",
+      "status": "CLOSE (175.57 ms vs 150 ms)"
+    },
+    {
+      "metric": "Payments p95 (c=10)",
+      "phase3": "173.05 ms",
+      "target": "< 150 ms",
+      "phase4": "110.04 ms",
+      "status": "PASS"
+    },
+    {
+      "metric": "MongoDB rate-limit ops",
+      "phase3": "1/req",
+      "target": "0",
+      "phase4": "0",
+      "status": "PASS"
+    },
+    {
+      "metric": "Cache hit ratio",
+      "phase3": "Process-local",
+      "target": ">= 80%",
+      "phase4": "99.6%",
+      "status": "PASS"
+    },
+    {
+      "metric": "Mixed workload error rate",
+      "phase3": "20% (bad route)",
+      "target": "< 0.1%",
+      "phase4": "0%",
+      "status": "PASS"
+    }
+  ]
+}

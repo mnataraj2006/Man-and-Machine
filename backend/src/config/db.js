@@ -43,15 +43,21 @@ const connectDB = async () => {
 
     // Use MONGODB_DB_NAME when set (e.g., for isolated staging) while keeping 'man_and_machine' as the backward-compatible default
     const isProd = process.env.NODE_ENV === 'production';
+    const maxPoolSize = Math.max(5, parseInt(process.env.MONGODB_MAX_POOL_SIZE, 10) || (isProd ? 50 : 20));
+    const minPoolSize = Math.min(maxPoolSize, Math.max(0, parseInt(process.env.MONGODB_MIN_POOL_SIZE, 10) || (isProd ? 5 : 2)));
     const conn = await mongoose.connect(uri, {
       dbName: process.env.MONGODB_DB_NAME || (process.env.NODE_ENV === 'test' ? undefined : 'man_and_machine'),
       autoIndex: !isProd,
       autoCreate: !isProd,
       ...(allowInvalidCertsInDev ? { tlsAllowInvalidCertificates: true } : {}),
-      serverSelectionTimeoutMS: 10000,
-      socketTimeoutMS: 45000,
-      maxPoolSize: 20,
-      minPoolSize: 2,
+      serverSelectionTimeoutMS: parseInt(process.env.MONGODB_SERVER_SELECTION_TIMEOUT_MS, 10) || 10000,
+      connectTimeoutMS: parseInt(process.env.MONGODB_CONNECT_TIMEOUT_MS, 10) || 10000,
+      socketTimeoutMS: parseInt(process.env.MONGODB_SOCKET_TIMEOUT_MS, 10) || 45000,
+      maxIdleTimeMS: parseInt(process.env.MONGODB_MAX_IDLE_TIME_MS, 10) || 60000,
+      waitQueueTimeoutMS: parseInt(process.env.MONGODB_WAIT_QUEUE_TIMEOUT_MS, 10) || 10000,
+      maxPoolSize,
+      minPoolSize,
+      retryWrites: true,
     });
 
     if (isAtlas) {

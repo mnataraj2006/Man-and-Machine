@@ -1,0 +1,25 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T10:35:34.528Z",
+    "phase": 3,
+    "environment": "isolated-localhost-MongoMemoryReplSet",
+    "productionDatabaseTouched": false
+  },
+  "resolved": [
+    {
+      "location": "adminController.getFinancialOverview",
+      "before": "Branch.find() + Payment.find() inside Promise.all loop",
+      "after": "Single Payment.aggregate $facet branchRev stage"
+    },
+    {
+      "location": "adminController.getReportsData (BRANCH_PERFORMANCE)",
+      "before": "4 DB queries per branch inside loop",
+      "after": "3 batched $group aggregations + 1 Branch.find"
+    },
+    {
+      "location": "adminController.getReportsData (TRAINER_PERFORMANCE)",
+      "before": "2 countDocuments per trainer inside loop",
+      "after": "2 batched $group aggregations"
+    }
+  ]
+}

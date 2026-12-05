@@ -1,0 +1,12 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T10:35:34.528Z",
+    "phase": 3,
+    "environment": "isolated-localhost-MongoMemoryReplSet",
+    "productionDatabaseTouched": false
+  },
+  "rateLimiterDbOpsBefore": 2,
+  "rateLimiterDbOpsAfter": 1,
+  "reductionPct": 50,
+  "mechanism": "Single atomic aggregation-pipeline findOneAndUpdate in backend/src/middleware/rateLimitMiddleware.js"
+}

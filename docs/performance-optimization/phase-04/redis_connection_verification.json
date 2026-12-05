@@ -1,0 +1,30 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T10:56:30.500Z",
+    "phase": 4,
+    "environment": "isolated-localhost-RedisMemoryServer+MongoMemoryReplSet",
+    "productionDatabaseTouched": false
+  },
+  "healthSummary": {
+    "status": "READY",
+    "enabled": true,
+    "flags": {
+      "cache": true,
+      "rateLimit": true,
+      "socketAdapter": true,
+      "authRevocationCache": false
+    },
+    "reconnectCount": 0,
+    "errorCount": 0,
+    "lastLatencyMs": 23.33,
+    "memoryUsedBytes": 859464,
+    "lastError": null
+  },
+  "statesSupported": [
+    "DISABLED",
+    "CONNECTING",
+    "READY",
+    "DEGRADED",
+    "DISCONNECTED"
+  ]
+}

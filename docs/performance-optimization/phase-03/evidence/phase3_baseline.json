@@ -1,0 +1,80 @@
+{
+  "generatedAt": "2026-12-05T10:14:28.468Z",
+  "authQueryCounts": {
+    "GYM_OWNER": 16,
+    "TRAINER": 10,
+    "CLIENT": 5,
+    "PLATFORM_OWNER": 2
+  },
+  "authLatency": {
+    "GYM_OWNER": {
+      "concurrency": 10,
+      "totalRequests": 100,
+      "ok": 100,
+      "failed": 0,
+      "rps": 34.1,
+      "p50Ms": 281.91,
+      "p95Ms": 457.04,
+      "p99Ms": 470.79,
+      "cpuUserMs": 2156,
+      "rssMb": 146.8,
+      "eventLoopP95Ms": 100.99
+    },
+    "TRAINER": {
+      "concurrency": 10,
+      "totalRequests": 100,
+      "ok": 100,
+      "failed": 0,
+      "rps": 53.71,
+      "p50Ms": 166.43,
+      "p95Ms": 269.41,
+      "p99Ms": 284.75,
+      "cpuUserMs": 1500,
+      "rssMb": 148.1,
+      "eventLoopP95Ms": 74.65
+    },
+    "CLIENT": {
+      "concurrency": 10,
+      "totalRequests": 100,
+      "ok": 100,
+      "failed": 0,
+      "rps": 81.23,
+      "p50Ms": 120.99,
+      "p95Ms": 152.41,
+      "p99Ms": 157.07,
+      "cpuUserMs": 1172,
+      "rssMb": 149,
+      "eventLoopP95Ms": 32.49
+    },
+    "PLATFORM_OWNER": {
+      "concurrency": 10,
+      "totalRequests": 100,
+      "ok": 100,
+      "failed": 0,
+      "rps": 119.18,
+      "p50Ms": 81.95,
+      "p95Ms": 101.29,
+      "p99Ms": 103.78,
+      "cpuUserMs": 875,
+      "rssMb": 152.9,
+      "eventLoopP95Ms": 30.85
+    }
+  },
+  "dashboardUncached": {
+    "concurrency": 1,
+    "totalRequests": 5,
+    "ok": 5,
+    "failed": 0,
+    "rps": 0.12,
+    "p50Ms": 18.8,
+    "p95Ms": 40472.34,
+    "p99Ms": 40472.34,
+    "cpuUserMs": 21156,
+    "rssMb": 177.8,
+    "eventLoopP95Ms": 16.7
+  },
+  "unionExplainSummary": {
+    "ok": 1,
+    "stagesCount": 4
+  }
+}

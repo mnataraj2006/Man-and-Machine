@@ -1,4 +1,26 @@
 const mongoose = require('mongoose');
+const redisManager = require('../config/redis');
+
+const rateLimitStats = {
+  redisDecisions: 0,
+  mongoFallbackDecisions: 0,
+  memoryFallbackDecisions: 0,
+  blockedCount: 0,
+};
+
+// Atomic fixed-window counter with guaranteed PEXPIRE on first increment
+const LUA_FIXED_WINDOW = `
+local current = redis.call("INCR", KEYS[1])
+if current == 1 then
+  redis.call("PEXPIRE", KEYS[1], ARGV[1])
+end
+local pttl = redis.call("PTTL", KEYS[1])
+if pttl < 0 then
+  redis.call("PEXPIRE", KEYS[1], ARGV[1])
+  pttl = tonumber(ARGV[1])
+end
+return {current, pttl}
+`;
 
 const rateLimitBucketSchema = new mongoose.Schema(
   {
@@ -41,20 +63,64 @@ const createRateLimiter = ({
 
     try {
       let count;
-      if (mongoose.connection.readyState === 1) {
+      let usedRedis = false;
+      const redisCfg = redisManager.getConfig();
+      const redisClient = redisManager.getClient();
+
+      if (redisCfg.rateLimitEnabled && redisClient && redisClient.status === 'ready') {
+        try {
+          const rKey = `${redisCfg.keyPrefix}rl:${key}`;
+          const resArr = await redisClient.eval(LUA_FIXED_WINDOW, 1, rKey, String(windowMs));
+          count = Number(resArr?.[0] || 1);
+          usedRedis = true;
+          rateLimitStats.redisDecisions += 1;
+        } catch {
+          // Fall through to MongoDB or in-memory fallback without silently disabling limits
+        }
+      }
+
+      if (!usedRedis && mongoose.connection.readyState === 1) {
+        rateLimitStats.mongoFallbackDecisions += 1;
+        const nowDate = new Date(now);
         const expiresAt = new Date(now + windowMs);
-        // Reset expired bucket atomically or increment active bucket
-        await RateLimitBucket.deleteOne({ key, expiresAt: { $lte: new Date(now) } }).catch(() => {});
+        // Single atomic aggregation-pipeline upsert resets expired bucket or increments active bucket
         const doc = await RateLimitBucket.findOneAndUpdate(
           { key },
-          {
-            $inc: { count: 1 },
-            $setOnInsert: { expiresAt },
-          },
-          { upsert: true, new: true }
+          [
+            {
+              $set: {
+                count: {
+                  $cond: [
+                    {
+                      $or: [
+                        { $eq: [{ $ifNull: ['$expiresAt', null] }, null] },
+                        { $lte: ['$expiresAt', nowDate] },
+                      ],
+                    },
+                    1,
+                    { $add: [{ $ifNull: ['$count', 0] }, 1] },
+                  ],
+                },
+                expiresAt: {
+                  $cond: [
+                    {
+                      $or: [
+                        { $eq: [{ $ifNull: ['$expiresAt', null] }, null] },
+                        { $lte: ['$expiresAt', nowDate] },
+                      ],
+                    },
+                    expiresAt,
+                    '$expiresAt',
+                  ],
+                },
+              },
+            },
+          ],
+          { upsert: true, returnDocument: 'after' }
         ).lean();
         count = doc?.count || 1;
-      } else {
+      } else if (!usedRedis) {
+        rateLimitStats.memoryFallbackDecisions += 1;
         let record = fallbackHits.get(key);
         if (!record || now > record.resetAt) {
           record = { count: 0, resetAt: now + windowMs };
@@ -69,6 +135,7 @@ const createRateLimiter = ({
       res.setHeader('X-RateLimit-Remaining', String(remaining));
 
       if (count > max) {
+        rateLimitStats.blockedCount += 1;
         res.setHeader('Retry-After', String(Math.ceil(windowMs / 1000)));
         return res.status(429).json({
           success: false,
@@ -93,4 +160,6 @@ const createRateLimiter = ({
   };
 };
 
-module.exports = { createRateLimiter, RateLimitBucket };
+const getRateLimitStats = () => ({ ...rateLimitStats });
+
+module.exports = { createRateLimiter, RateLimitBucket, getRateLimitStats };

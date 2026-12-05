@@ -1,0 +1,134 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T10:35:34.528Z",
+    "phase": 3,
+    "environment": "isolated-localhost-MongoMemoryReplSet",
+    "productionDatabaseTouched": false
+  },
+  "explainResults": [
+    {
+      "name": "User auth lookup by _id",
+      "collection": "users",
+      "executionTimeMillis": 0,
+      "totalDocsExamined": 1,
+      "totalKeysExamined": 1,
+      "nReturned": 1,
+      "hasCollScan": false,
+      "hasBlockingSort": false
+    },
+    {
+      "name": "RevokedToken exists by jti",
+      "collection": "revokedtokens",
+      "executionTimeMillis": 0,
+      "totalDocsExamined": 0,
+      "totalKeysExamined": 0,
+      "nReturned": 0,
+      "hasCollScan": false,
+      "hasBlockingSort": false
+    },
+    {
+      "name": "User client list by tenant + role + createdAt",
+      "collection": "users",
+      "executionTimeMillis": 2,
+      "totalDocsExamined": 1,
+      "totalKeysExamined": 1,
+      "nReturned": 1,
+      "hasCollScan": false,
+      "hasBlockingSort": false
+    },
+    {
+      "name": "ClientProfile walk-in pagination",
+      "collection": "clientprofiles",
+      "executionTimeMillis": 2,
+      "totalDocsExamined": 25,
+      "totalKeysExamined": 25,
+      "nReturned": 25,
+      "hasCollScan": false,
+      "hasBlockingSort": false
+    },
+    {
+      "name": "Membership active expiry lookup",
+      "collection": "memberships",
+      "executionTimeMillis": 1,
+      "totalDocsExamined": 25,
+      "totalKeysExamined": 25,
+      "nReturned": 25,
+      "hasCollScan": false,
+      "hasBlockingSort": false
+    },
+    {
+      "name": "Membership default expiry list",
+      "collection": "memberships",
+      "executionTimeMillis": 1,
+      "totalDocsExamined": 25,
+      "totalKeysExamined": 25,
+      "nReturned": 25,
+      "hasCollScan": false,
+      "hasBlockingSort": false
+    },
+    {
+      "name": "Payment list by tenant + status + date",
+      "collection": "payments",
+      "executionTimeMillis": 2,
+      "totalDocsExamined": 25,
+      "totalKeysExamined": 25,
+      "nReturned": 25,
+      "hasCollScan": false,
+      "hasBlockingSort": false
+    },
+    {
+      "name": "Payment branch list by branchId + status + date",
+      "collection": "payments",
+      "executionTimeMillis": 1,
+      "totalDocsExamined": 25,
+      "totalKeysExamined": 25,
+      "nReturned": 25,
+      "hasCollScan": false,
+      "hasBlockingSort": false
+    },
+    {
+      "name": "Attendance list by tenant + date",
+      "collection": "attendances",
+      "executionTimeMillis": 1,
+      "totalDocsExamined": 25,
+      "totalKeysExamined": 25,
+      "nReturned": 25,
+      "hasCollScan": false,
+      "hasBlockingSort": false
+    },
+    {
+      "name": "Attendance events by tenant + branch + checkInTime",
+      "collection": "attendances",
+      "executionTimeMillis": 2,
+      "totalDocsExamined": 25,
+      "totalKeysExamined": 25,
+      "nReturned": 25,
+      "hasCollScan": false,
+      "hasBlockingSort": false
+    },
+    {
+      "name": "BiometricDevice list by tenant",
+      "collection": "biometricdevices",
+      "executionTimeMillis": 1,
+      "totalDocsExamined": 2,
+      "totalKeysExamined": 2,
+      "nReturned": 2,
+      "hasCollScan": false,
+      "hasBlockingSort": false
+    },
+    {
+      "name": "Branch list by tenant",
+      "collection": "branches",
+      "executionTimeMillis": 1,
+      "totalDocsExamined": 1,
+      "totalKeysExamined": 1,
+      "nReturned": 1,
+      "hasCollScan": false,
+      "hasBlockingSort": false
+    }
+  ],
+  "unionExplainBaseline": {
+    "ok": 1,
+    "stagesCount": 4
+  }
+}

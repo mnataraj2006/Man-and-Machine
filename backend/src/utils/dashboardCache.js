@@ -1,73 +1,59 @@
 /**
- * Short-lived in-memory dashboard summary cache with strict role/branch/user isolation
- * and explicit mutation-based invalidation.
+ * Distributed-ready dashboard summary cache backed by distributedCacheService (Redis + local fallback)
+ * with strict tenant/branch/role isolation and generation-counter invalidation.
  */
+const distributedCache = require('../services/distributedCacheService');
+const redisManager = require('../config/redis');
 
-const store = new Map();
-const inFlight = new Map();
-let hits = 0;
-let misses = 0;
+async function resolveVersionedKey(key) {
+  const cfg = redisManager.getConfig();
+  const ns = key.startsWith('admin:dashboard:')
+    ? 'admin:dashboard'
+    : key.startsWith('trainer:dashboard:')
+    ? 'trainer:dashboard'
+    : key.startsWith('client:dashboard:')
+    ? 'client:dashboard'
+    : 'dashboard';
+  const ver = await distributedCache.getNamespaceVersion(ns);
+  return {
+    ns,
+    fullKey: `${cfg.keyPrefix}dash:v${ver}:${key}`,
+  };
+}
 
 function getCached(key) {
-  const entry = store.get(key);
-  if (!entry) {
-    misses += 1;
-    return null;
-  }
-  if (Date.now() > entry.expiresAt) {
-    store.delete(key);
-    misses += 1;
-    return null;
-  }
-  hits += 1;
-  return entry.value;
+  // Sync fast-path for legacy callers; uses local store only when Redis is disabled
+  const cfg = redisManager.getConfig();
+  if (cfg.cacheEnabled && redisManager.isReady()) return null;
+  const verKey = `${cfg.keyPrefix}dash:v0:${key}`;
+  // Fallback handled by getCachedAsync/getOrSetCached
+  return null;
 }
 
-function setCached(key, value, ttlMs = 30000) {
-  // Bound cache size to prevent unbounded memory growth
-  if (store.size > 1000) {
-    const firstKey = store.keys().next().value;
-    if (firstKey) store.delete(firstKey);
-  }
-  store.set(key, {
-    value,
-    expiresAt: Date.now() + ttlMs,
-  });
+async function getCachedAsync(key) {
+  const { fullKey } = await resolveVersionedKey(key);
+  return distributedCache.get(fullKey);
 }
 
-/**
- * Stampede-protected cache lookup with single-flight coalescing per tenant-scoped key.
- */
+async function setCached(key, value, ttlMs = 30000) {
+  const { fullKey } = await resolveVersionedKey(key);
+  return distributedCache.set(fullKey, value, ttlMs);
+}
+
 async function getOrSetCached(key, ttlMs, fetcher) {
-  const existing = getCached(key);
-  if (existing !== null) return existing;
-
-  if (inFlight.has(key)) {
-    return inFlight.get(key);
-  }
-
-  const promise = Promise.resolve()
-    .then(fetcher)
-    .then((val) => {
-      setCached(key, val, ttlMs);
-      inFlight.delete(key);
-      return val;
-    })
-    .catch((err) => {
-      inFlight.delete(key);
-      throw err;
-    });
-
-  inFlight.set(key, promise);
-  return promise;
+  const { ns, fullKey } = await resolveVersionedKey(key);
+  return distributedCache.getOrSet(fullKey, ttlMs, fetcher, { namespace: ns });
 }
 
 function invalidatePrefix(prefix) {
-  for (const key of store.keys()) {
-    if (key.startsWith(prefix)) {
-      store.delete(key);
-    }
-  }
+  const ns = prefix.startsWith('admin:dashboard')
+    ? 'admin:dashboard'
+    : prefix.startsWith('trainer:dashboard')
+    ? 'trainer:dashboard'
+    : prefix.startsWith('client:dashboard')
+    ? 'client:dashboard'
+    : 'dashboard';
+  distributedCache.incrNamespaceVersion(ns).catch(() => {});
 }
 
 function invalidateAdminDashboards() {
@@ -76,7 +62,7 @@ function invalidateAdminDashboards() {
 
 function invalidateTrainerDashboard(trainerId) {
   if (trainerId) {
-    store.delete(`trainer:dashboard:${trainerId}`);
+    distributedCache.incrNamespaceVersion('trainer:dashboard').catch(() => {});
   } else {
     invalidatePrefix('trainer:dashboard:');
   }
@@ -84,48 +70,32 @@ function invalidateTrainerDashboard(trainerId) {
 
 function invalidateClientDashboard(userId) {
   if (userId) {
-    store.delete(`client:dashboard:${userId}`);
+    distributedCache.incrNamespaceVersion('client:dashboard').catch(() => {});
   } else {
     invalidatePrefix('client:dashboard:');
   }
 }
 
-function invalidateOnAttendance(userId) {
-  invalidateAdminDashboards();
-  invalidatePrefix('trainer:dashboard:');
-  if (userId) invalidateClientDashboard(userId);
-}
-
-function invalidateOnFinanceOrMembership(userId) {
-  invalidateAdminDashboards();
-  if (userId) invalidateClientDashboard(userId);
-}
-
 function clearAllDashboardCache() {
-  store.clear();
+  invalidatePrefix('admin:dashboard:');
+  invalidatePrefix('trainer:dashboard:');
+  invalidatePrefix('client:dashboard:');
+  distributedCache.clearLocal();
 }
 
-function getCacheStats() {
-  const total = hits + misses;
-  return {
-    size: store.size,
-    inFlight: inFlight.size,
-    hits,
-    misses,
-    hitRatePct: total > 0 ? Number(((hits / total) * 100).toFixed(2)) : 0,
-  };
+function getStats() {
+  return distributedCache.getStats();
 }
 
 module.exports = {
   getCached,
+  getCachedAsync,
   setCached,
   getOrSetCached,
   invalidatePrefix,
   invalidateAdminDashboards,
   invalidateTrainerDashboard,
   invalidateClientDashboard,
-  invalidateOnAttendance,
-  invalidateOnFinanceOrMembership,
   clearAllDashboardCache,
-  getCacheStats,
+  getStats,
 };

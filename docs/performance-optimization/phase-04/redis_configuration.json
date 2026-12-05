@@ -1,0 +1,19 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T10:56:30.500Z",
+    "phase": 4,
+    "environment": "isolated-localhost-RedisMemoryServer+MongoMemoryReplSet",
+    "productionDatabaseTouched": false
+  },
+  "clientLibrary": "ioredis",
+  "socketAdapter": "@socket.io/redis-adapter",
+  "featureFlags": [
+    "REDIS_ENABLED",
+    "REDIS_CACHE_ENABLED",
+    "REDIS_RATE_LIMIT_ENABLED",
+    "REDIS_SOCKET_ADAPTER_ENABLED",
+    "REDIS_AUTH_REVOCATION_CACHE_ENABLED"
+  ],
+  "envExampleUpdated": "backend/.env.example",
+  "dockerComposeFile": "docker-compose.redis.yml"
+}

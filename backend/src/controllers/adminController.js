@@ -171,7 +171,7 @@ const getDashboardOverview = async (req, res, next) => {
     const tenantId = getTenantId(req);
     const tenantFilter = getTenantFilter(req);
     const cacheKey = `admin:dashboard:${tenantId || 'GLOBAL'}:${branchId || 'ALL'}:${range || 'thisMonth'}`;
-    const cachedPayload = dashboardCache.getCached(cacheKey);
+    const cachedPayload = await dashboardCache.getCachedAsync(cacheKey);
     if (cachedPayload) {
       return res.status(200).json(cachedPayload);
     }
@@ -182,8 +182,11 @@ const getDashboardOverview = async (req, res, next) => {
 
     const rawBranchFilter = getBranchFilter(branchId);
     const branchFilter = { ...tenantFilter, ...rawBranchFilter };
+    const aggTenantFilter = tenantFilter.tenantId
+      ? { tenantId: new mongoose.Types.ObjectId(String(tenantFilter.tenantId)) }
+      : tenantFilter;
     const aggBranchFilter = {
-      ...tenantFilter,
+      ...aggTenantFilter,
       ...(rawBranchFilter.branchId ? { branchId: new mongoose.Types.ObjectId(rawBranchFilter.branchId) } : {}),
     };
     const now = new Date();
@@ -216,7 +219,7 @@ const getDashboardOverview = async (req, res, next) => {
       newEnquiriesAlerts,
     ] = await Promise.all([
       User.aggregate([
-        { $match: { ...tenantFilter, role: { $in: ['CLIENT', 'TRAINER'] } } },
+        { $match: { ...aggTenantFilter, role: { $in: ['CLIENT', 'TRAINER'] } } },
         { $project: { role: 1, status: 1, branchId: 1, createdAt: 1 } },
         {
           $facet: {
@@ -241,7 +244,7 @@ const getDashboardOverview = async (req, res, next) => {
         },
       ]),
       Membership.aggregate([
-        { $match: tenantFilter },
+        { $match: aggTenantFilter },
         { $project: { userId: 1, branchId: 1, status: 1, startDate: 1, expiryDate: 1 } },
         {
           $facet: {
@@ -279,7 +282,7 @@ const getDashboardOverview = async (req, res, next) => {
         },
       ]),
       Payment.aggregate([
-        { $match: tenantFilter },
+        { $match: aggTenantFilter },
         { $project: { branchId: 1, status: 1, date: 1, amount: 1 } },
         {
           $facet: {
@@ -574,7 +577,7 @@ const getBranches = async (req, res, next) => {
     const tenantId = getTenantId(req);
     const tenantFilter = getTenantFilter(req);
     const cacheKey = `admin:dashboard:branches:${tenantId || 'GLOBAL'}`;
-    const cached = dashboardCache.getCached(cacheKey);
+    const cached = await dashboardCache.getCachedAsync(cacheKey);
     if (cached) {
       return res.status(200).json(cached);
     }
@@ -4487,51 +4490,75 @@ const assignWorkoutToClient = async (req, res, next) => {
 const getFinancialOverview = async (req, res, next) => {
   try {
     const { branchId } = req.query;
-    const branchFilter = getBranchFilter(branchId);
+    const tenantFilter = getTenantFilter(req);
+    const rawBranchFilter = getBranchFilter(branchId);
+    const aggTenantFilter = tenantFilter.tenantId
+      ? { tenantId: new mongoose.Types.ObjectId(String(tenantFilter.tenantId)) }
+      : tenantFilter;
+    const aggScopeFilter = {
+      ...aggTenantFilter,
+      ...(rawBranchFilter.branchId ? { branchId: new mongoose.Types.ObjectId(String(rawBranchFilter.branchId)) } : {}),
+    };
+
     const now = new Date();
-
-    // Today's collections
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const todayPayments = await Payment.find({ ...branchFilter, status: 'PAID', date: { $gte: startOfToday } });
-    const todayCollections = todayPayments.reduce((acc, p) => acc + (p.amount || 0), 0);
-
-    // This month's collections
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    const thisMonthPayments = await Payment.find({ ...branchFilter, status: 'PAID', date: { $gte: startOfMonth } });
-    const thisMonthCollections = thisMonthPayments.reduce((acc, p) => acc + (p.amount || 0), 0);
-
-    // Last month's collections
     const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
     const endOfLastMonth = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
-    const lastMonthPayments = await Payment.find({ ...branchFilter, status: 'PAID', date: { $gte: startOfLastMonth, $lte: endOfLastMonth } });
-    const lastMonthCollections = lastMonthPayments.reduce((acc, p) => acc + (p.amount || 0), 0);
 
-    // Outstanding / Pending payments
-    const pendingPayments = await Payment.find({ ...branchFilter, status: 'PENDING' });
-    const outstandingTotal = pendingPayments.reduce((acc, p) => acc + (p.amount || 0), 0);
+    const [paymentStats, branches] = await Promise.all([
+      Payment.aggregate([
+        { $match: aggTenantFilter },
+        { $project: { branchId: 1, status: 1, date: 1, amount: 1 } },
+        {
+          $facet: {
+            todayCollections: [
+              { $match: { ...aggScopeFilter, status: 'PAID', date: { $gte: startOfToday } } },
+              { $group: { _id: null, total: { $sum: { $ifNull: ['$amount', 0] } } } },
+            ],
+            thisMonthCollections: [
+              { $match: { ...aggScopeFilter, status: 'PAID', date: { $gte: startOfMonth } } },
+              { $group: { _id: null, total: { $sum: { $ifNull: ['$amount', 0] } } } },
+            ],
+            lastMonthCollections: [
+              { $match: { ...aggScopeFilter, status: 'PAID', date: { $gte: startOfLastMonth, $lte: endOfLastMonth } } },
+              { $group: { _id: null, total: { $sum: { $ifNull: ['$amount', 0] } } } },
+            ],
+            outstandingTotal: [
+              { $match: { ...aggScopeFilter, status: 'PENDING' } },
+              { $group: { _id: null, total: { $sum: { $ifNull: ['$amount', 0] } } } },
+            ],
+            refundsTotal: [
+              { $match: { ...aggScopeFilter, status: 'REFUNDED' } },
+              { $group: { _id: null, total: { $sum: { $ifNull: ['$amount', 0] } } } },
+            ],
+            branchRev: [
+              { $match: { status: 'PAID', date: { $gte: startOfMonth } } },
+              { $group: { _id: '$branchId', total: { $sum: { $ifNull: ['$amount', 0] } } } },
+            ],
+          },
+        },
+      ]),
+      Branch.find(tenantFilter).select('name city').lean(),
+    ]);
 
-    // Refunds
-    const refundedPayments = await Payment.find({ ...branchFilter, status: 'REFUNDED' });
-    const refundsTotal = refundedPayments.reduce((acc, p) => acc + (p.amount || 0), 0);
-
-    // Branch-wise revenue breakdown
-    const branches = await Branch.find();
-    const branchBreakdown = await Promise.all(
-      branches.map(async (b) => {
-        const pList = await Payment.find({ branchId: b._id, status: 'PAID', date: { $gte: startOfMonth } });
-        const total = pList.reduce((acc, p) => acc + (p.amount || 0), 0);
-        return { branchId: b._id, city: b.city, name: b.name, revenue: total };
-      })
-    );
+    const facets = paymentStats[0] || {};
+    const revByBranch = new Map((facets.branchRev || []).map((r) => [String(r._id), r.total || 0]));
+    const branchBreakdown = branches.map((b) => ({
+      branchId: b._id,
+      city: b.city,
+      name: b.name,
+      revenue: revByBranch.get(String(b._id)) || 0,
+    }));
 
     res.status(200).json({
       success: true,
       summary: {
-        todayCollections,
-        thisMonthCollections,
-        lastMonthCollections,
-        outstandingTotal,
-        refundsTotal,
+        todayCollections: facets.todayCollections?.[0]?.total || 0,
+        thisMonthCollections: facets.thisMonthCollections?.[0]?.total || 0,
+        lastMonthCollections: facets.lastMonthCollections?.[0]?.total || 0,
+        outstandingTotal: facets.outstandingTotal?.[0]?.total || 0,
+        refundsTotal: facets.refundsTotal?.[0]?.total || 0,
         branchBreakdown,
       },
     });
@@ -4753,7 +4780,11 @@ const updatePaymentStatus = async (req, res, next) => {
 const getReportsData = async (req, res, next) => {
   try {
     const { reportType, branchId, startDate, endDate } = req.query;
-    const branchFilter = getBranchFilter(branchId);
+    const tenantFilter = getTenantFilter(req);
+    const aggTenantFilter = tenantFilter.tenantId
+      ? { tenantId: new mongoose.Types.ObjectId(String(tenantFilter.tenantId)) }
+      : tenantFilter;
+    const branchFilter = { ...tenantFilter, ...getBranchFilter(branchId) };
     const dateFilter = getDateRangeFilter('custom', startDate, endDate, 'createdAt');
     const paymentDateFilter = getDateRangeFilter('custom', startDate, endDate, 'date');
 
@@ -4764,70 +4795,119 @@ const getReportsData = async (req, res, next) => {
       case 'CLIENT_REGISTRATION':
         reportData = await User.find({ role: 'CLIENT', ...branchFilter, ...dateFilter })
           .sort({ createdAt: -1 })
-          .populate('branchId', 'name city');
+          .select('name email phone status branchId createdAt')
+          .populate('branchId', 'name city')
+          .lean();
         break;
 
       case 'ACTIVE_MEMBERSHIP':
         reportData = await Membership.find({ ...branchFilter, status: 'ACTIVE', expiryDate: { $gte: now } })
           .sort({ expiryDate: 1 })
+          .select('userId clientProfileId branchId planName status startDate expiryDate finalAmount')
           .populate('userId', 'name phone email')
-          .populate('branchId', 'name city');
+          .populate('branchId', 'name city')
+          .lean();
         break;
 
       case 'EXPIRED_MEMBERSHIP':
         reportData = await Membership.find({ ...branchFilter, $or: [{ status: 'EXPIRED' }, { expiryDate: { $lt: now } }] })
           .sort({ expiryDate: -1 })
+          .select('userId clientProfileId branchId planName status startDate expiryDate finalAmount')
           .populate('userId', 'name phone email')
-          .populate('branchId', 'name city');
+          .populate('branchId', 'name city')
+          .lean();
         break;
 
-      case 'BRANCH_PERFORMANCE':
-        const allBranches = await Branch.find();
-        reportData = await Promise.all(
-          allBranches.map(async (b) => {
-            const clients = await User.countDocuments({ role: 'CLIENT', branchId: b._id });
-            const trainers = await User.countDocuments({ role: 'TRAINER', branchId: b._id });
-            const active = await Membership.countDocuments({ branchId: b._id, status: 'ACTIVE', expiryDate: { $gte: now } });
-            const payments = await Payment.find({ branchId: b._id, status: 'PAID' });
-            const rev = payments.reduce((acc, p) => acc + (p.amount || 0), 0);
-            return { branch: b.city, name: b.name, totalClients: clients, totalTrainers: trainers, activeMemberships: active, totalRevenue: rev };
-          })
-        );
+      case 'BRANCH_PERFORMANCE': {
+        const [allBranches, userCounts, activeMemCounts, revSums] = await Promise.all([
+          Branch.find(tenantFilter).select('name city').lean(),
+          User.aggregate([
+            { $match: { ...aggTenantFilter, role: { $in: ['CLIENT', 'TRAINER'] } } },
+            { $group: { _id: { branchId: '$branchId', role: '$role' }, count: { $sum: 1 } } },
+          ]),
+          Membership.aggregate([
+            { $match: { ...aggTenantFilter, status: 'ACTIVE', expiryDate: { $gte: now } } },
+            { $group: { _id: '$branchId', count: { $sum: 1 } } },
+          ]),
+          Payment.aggregate([
+            { $match: { ...aggTenantFilter, status: 'PAID' } },
+            { $group: { _id: '$branchId', total: { $sum: { $ifNull: ['$amount', 0] } } } },
+          ]),
+        ]);
+        const clientMap = new Map();
+        const trainerMap = new Map();
+        for (const u of userCounts) {
+          const bid = String(u._id.branchId);
+          if (u._id.role === 'CLIENT') clientMap.set(bid, u.count);
+          else if (u._id.role === 'TRAINER') trainerMap.set(bid, u.count);
+        }
+        const activeMap = new Map(activeMemCounts.map((m) => [String(m._id), m.count]));
+        const revMap = new Map(revSums.map((p) => [String(p._id), p.total || 0]));
+        reportData = allBranches.map((b) => {
+          const bid = String(b._id);
+          return {
+            branch: b.city,
+            name: b.name,
+            totalClients: clientMap.get(bid) || 0,
+            totalTrainers: trainerMap.get(bid) || 0,
+            activeMemberships: activeMap.get(bid) || 0,
+            totalRevenue: revMap.get(bid) || 0,
+          };
+        });
         break;
+      }
 
       case 'ATTENDANCE_REPORT':
         reportData = await Attendance.find({ ...branchFilter, ...paymentDateFilter })
           .sort({ date: -1 })
+          .select('userId clientProfileId branchId date checkInTime eventType accessDecision')
           .populate('userId', 'name phone')
-          .populate('branchId', 'city');
+          .populate('branchId', 'city')
+          .lean();
         break;
 
       case 'MONTHLY_REVENUE':
       case 'PAYMENT_COLLECTION':
         reportData = await Payment.find({ ...branchFilter, ...paymentDateFilter })
           .sort({ date: -1 })
+          .select('userId branchId amount paymentMethod status date transactionId receiptNumber')
           .populate('userId', 'name phone')
-          .populate('branchId', 'city');
+          .populate('branchId', 'city')
+          .lean();
         break;
 
-      case 'TRAINER_PERFORMANCE':
-        const trainers = await User.find({ role: 'TRAINER', ...branchFilter }).populate('branchId', 'city');
-        reportData = await Promise.all(
-          trainers.map(async (t) => {
-            const clientCount = await ClientProfile.countDocuments({ trainerId: t._id });
-            const workoutsCount = await WorkoutPlan.countDocuments({ trainerId: t._id });
-            return {
-              trainerName: t.name,
-              branch: t.branchId?.city || 'HQ',
-              email: t.email,
-              phone: t.phone,
-              assignedClients: clientCount,
-              workoutsCreated: workoutsCount,
-              status: t.status,
-            };
-          })
-        );
+      case 'TRAINER_PERFORMANCE': {
+        const trainers = await User.find({ role: 'TRAINER', ...branchFilter })
+          .select('name email phone status branchId')
+          .populate('branchId', 'city')
+          .lean();
+        const trainerIds = trainers.map((t) => t._id);
+        const [clientCountsAgg, workoutCountsAgg] =
+          trainerIds.length > 0
+            ? await Promise.all([
+                ClientProfile.aggregate([
+                  { $match: { ...aggTenantFilter, trainerId: { $in: trainerIds } } },
+                  { $group: { _id: '$trainerId', count: { $sum: 1 } } },
+                ]),
+                WorkoutPlan.aggregate([
+                  { $match: { ...aggTenantFilter, trainerId: { $in: trainerIds } } },
+                  { $group: { _id: '$trainerId', count: { $sum: 1 } } },
+                ]),
+              ])
+            : [[], []];
+        const cMap = new Map(clientCountsAgg.map((c) => [String(c._id), c.count]));
+        const wMap = new Map(workoutCountsAgg.map((w) => [String(w._id), w.count]));
+        reportData = trainers.map((t) => ({
+          trainerName: t.name,
+          branch: t.branchId?.city || 'HQ',
+          email: t.email,
+          phone: t.phone,
+          assignedClients: cMap.get(String(t._id)) || 0,
+          workoutsCreated: wMap.get(String(t._id)) || 0,
+          status: t.status,
+        }));
         break;
+      }
 
       case 'CLIENT_RETENTION':
         const totalRegistered = await User.countDocuments({ role: 'CLIENT', ...branchFilter });

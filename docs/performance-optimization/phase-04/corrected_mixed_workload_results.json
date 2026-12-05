@@ -1,0 +1,21 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T10:56:30.500Z",
+    "phase": 4,
+    "environment": "isolated-localhost-RedisMemoryServer+MongoMemoryReplSet",
+    "productionDatabaseTouched": false
+  },
+  "fixedRoute": "/api/admin/payments/overview",
+  "phase3ErrorPct": 20,
+  "phase4Result": {
+    "concurrency": 15,
+    "totalRequests": 90,
+    "ok": 90,
+    "failed": 0,
+    "errorRatePct": 0,
+    "rps": 102.62,
+    "p50Ms": 147.1,
+    "p95Ms": 208.41,
+    "p99Ms": 261.25
+  }
+}

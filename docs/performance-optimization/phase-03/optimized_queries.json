@@ -1,0 +1,15 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T10:35:34.528Z",
+    "phase": 3,
+    "environment": "isolated-localhost-MongoMemoryReplSet",
+    "productionDatabaseTouched": false
+  },
+  "items": [
+    "authMiddleware.protect: parallel RevokedToken.exists + User.aggregate ($lookup tenants + customroles) without Mongoose hydration or Branch/branding bloat",
+    "adminController.getDashboardOverview: ObjectId-cast aggTenantFilter for aggregate() index usage",
+    "adminController.getFinancialOverview: consolidated 6 Payment.find + JS reduce() loops into 1 Payment.aggregate $facet + 1 Branch.find",
+    "adminController.getReportsData: added tenantId scoping, .lean(), .select(), and batched $group aggregations for BRANCH_PERFORMANCE and TRAINER_PERFORMANCE",
+    "rateLimitMiddleware: consolidated deleteOne + findOneAndUpdate into 1 atomic aggregation-pipeline findOneAndUpdate"
+  ]
+}

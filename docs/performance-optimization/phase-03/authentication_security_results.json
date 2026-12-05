@@ -1,0 +1,47 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T10:35:34.528Z",
+    "phase": 3,
+    "environment": "isolated-localhost-MongoMemoryReplSet",
+    "productionDatabaseTouched": false
+  },
+  "suite": "backend/src/testing/phase3SecurityAndConcurrency.test.js",
+  "checks": [
+    {
+      "check": "Missing token rejected (401)",
+      "status": "PASS"
+    },
+    {
+      "check": "Invalid JWT rejected (401)",
+      "status": "PASS"
+    },
+    {
+      "check": "Expired JWT rejected (401)",
+      "status": "PASS"
+    },
+    {
+      "check": "Revoked jti in RevokedToken rejected (401)",
+      "status": "PASS"
+    },
+    {
+      "check": "Stale tokenVersion rejected (401)",
+      "status": "PASS"
+    },
+    {
+      "check": "Suspended & pending users rejected (403)",
+      "status": "PASS"
+    },
+    {
+      "check": "Suspended tenant rejected (403 TENANT_SUSPENDED)",
+      "status": "PASS"
+    },
+    {
+      "check": "Cross-tenant JWT claim mismatch rejected (401)",
+      "status": "PASS"
+    },
+    {
+      "check": "Concurrent multi-tenant /api/auth/me isolation",
+      "status": "PASS"
+    }
+  ]
+}

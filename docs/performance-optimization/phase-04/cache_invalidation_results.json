@@ -1,0 +1,10 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T10:56:30.500Z",
+    "phase": 4,
+    "environment": "isolated-localhost-RedisMemoryServer+MongoMemoryReplSet",
+    "productionDatabaseTouched": false
+  },
+  "mechanism": "O(1) Redis INCR generation counter (nsver:<namespace>) + local store purge (zero KEYS * or FLUSHALL)",
+  "staleRefillRaceTest": "PASS (mid-fetch invalidation discarded stale refill)"
+}

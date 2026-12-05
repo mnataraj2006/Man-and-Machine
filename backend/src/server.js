@@ -180,12 +180,24 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-app.get('/api/health/ready', (req, res) => {
+app.get('/api/health/ready', async (req, res) => {
   const mongoose = require('mongoose');
+  const redisManager = require('./config/redis');
+  const { getAdapterStatus } = require('./services/socketService');
   const dbReady = mongoose.connection.readyState === 1;
+  const redisHealth = await redisManager.getHealthSummary();
+  const degraded = redisHealth.enabled && redisHealth.status !== redisManager.STATES.READY;
   res.status(dbReady ? 200 : 503).json({
     success: dbReady,
+    degraded,
     database: dbReady ? 'CONNECTED' : 'DISCONNECTED',
+    redis: {
+      status: redisHealth.status,
+      enabled: redisHealth.enabled,
+      flags: redisHealth.flags,
+      lastLatencyMs: redisHealth.lastLatencyMs,
+      socketAdapter: getAdapterStatus(),
+    },
     release: getReleaseMetadata(),
   });
 });
@@ -464,6 +476,8 @@ const startServer = async () => {
     }
 
     await connectDB();
+    const redisManager = require('./config/redis');
+    redisManager.initRedis();
     if (process.env.ENABLE_LEGACY_SEED_ADMIN === 'true') {
       await seedAdmin();
     }
@@ -486,6 +500,8 @@ const startServer = async () => {
       httpServer.close(async () => {
         try {
           const mongoose = require('mongoose');
+          const redisManager = require('./config/redis');
+          await redisManager.closeAll();
           await mongoose.disconnect();
         } catch {
           // ignore

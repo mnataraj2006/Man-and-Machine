@@ -1,0 +1,21 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T10:35:34.528Z",
+    "phase": 3,
+    "environment": "isolated-localhost-MongoMemoryReplSet",
+    "productionDatabaseTouched": false
+  },
+  "result": {
+    "concurrency": 15,
+    "totalRequests": 90,
+    "ok": 72,
+    "failed": 18,
+    "errorRatePct": 20,
+    "rps": 2.65,
+    "p50Ms": 178.83,
+    "p95Ms": 33238.52,
+    "p99Ms": 33954.29,
+    "eventLoopP95Ms": 16.35
+  },
+  "note": "18/90 failures (20%) were 404s from benchmark script requesting /api/admin/financial-overview instead of /api/admin/finance/overview; remaining 72 requests succeeded."
+}

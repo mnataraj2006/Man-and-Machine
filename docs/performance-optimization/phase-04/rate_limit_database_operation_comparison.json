@@ -1,0 +1,12 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T10:56:30.500Z",
+    "phase": 4,
+    "environment": "isolated-localhost-RedisMemoryServer+MongoMemoryReplSet",
+    "productionDatabaseTouched": false
+  },
+  "phase1MongoOpsPerReq": 2,
+  "phase3MongoOpsPerReq": 1,
+  "phase4MongoOpsPerReqWithRedis": 0,
+  "verifiedMongoDocsCreatedInBench": 0
+}

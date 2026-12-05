@@ -1,0 +1,127 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T10:35:34.528Z",
+    "phase": 3,
+    "environment": "isolated-localhost-MongoMemoryReplSet",
+    "productionDatabaseTouched": false
+  },
+  "before": {
+    "GYM_OWNER": {
+      "concurrency": 10,
+      "totalRequests": 100,
+      "ok": 100,
+      "failed": 0,
+      "rps": 34.1,
+      "p50Ms": 281.91,
+      "p95Ms": 457.04,
+      "p99Ms": 470.79,
+      "cpuUserMs": 2156,
+      "rssMb": 146.8,
+      "eventLoopP95Ms": 100.99
+    },
+    "TRAINER": {
+      "concurrency": 10,
+      "totalRequests": 100,
+      "ok": 100,
+      "failed": 0,
+      "rps": 53.71,
+      "p50Ms": 166.43,
+      "p95Ms": 269.41,
+      "p99Ms": 284.75,
+      "cpuUserMs": 1500,
+      "rssMb": 148.1,
+      "eventLoopP95Ms": 74.65
+    },
+    "CLIENT": {
+      "concurrency": 10,
+      "totalRequests": 100,
+      "ok": 100,
+      "failed": 0,
+      "rps": 81.23,
+      "p50Ms": 120.99,
+      "p95Ms": 152.41,
+      "p99Ms": 157.07,
+      "cpuUserMs": 1172,
+      "rssMb": 149,
+      "eventLoopP95Ms": 32.49
+    },
+    "PLATFORM_OWNER": {
+      "concurrency": 10,
+      "totalRequests": 100,
+      "ok": 100,
+      "failed": 0,
+      "rps": 119.18,
+      "p50Ms": 81.95,
+      "p95Ms": 101.29,
+      "p99Ms": 103.78,
+      "cpuUserMs": 875,
+      "rssMb": 152.9,
+      "eventLoopP95Ms": 30.85
+    }
+  },
+  "after": {
+    "GYM_OWNER": {
+      "concurrency": 10,
+      "totalRequests": 100,
+      "ok": 100,
+      "failed": 0,
+      "errorRatePct": 0,
+      "rps": 110.74,
+      "p50Ms": 85.49,
+      "p95Ms": 135,
+      "p99Ms": 141.58,
+      "cpuUserMs": 1172,
+      "rssMb": 286.4,
+      "heapUsedMb": 63.8,
+      "eventLoopP95Ms": 43.58
+    },
+    "TRAINER": {
+      "concurrency": 10,
+      "totalRequests": 100,
+      "ok": 100,
+      "failed": 0,
+      "errorRatePct": 0,
+      "rps": 126.48,
+      "p50Ms": 76.92,
+      "p95Ms": 104.02,
+      "p99Ms": 105.38,
+      "cpuUserMs": 859,
+      "rssMb": 288,
+      "heapUsedMb": 63.2,
+      "eventLoopP95Ms": 47.94
+    },
+    "CLIENT": {
+      "concurrency": 10,
+      "totalRequests": 100,
+      "ok": 100,
+      "failed": 0,
+      "errorRatePct": 0,
+      "rps": 137.84,
+      "p50Ms": 64.15,
+      "p95Ms": 112.49,
+      "p99Ms": 118.18,
+      "cpuUserMs": 703,
+      "rssMb": 288.1,
+      "heapUsedMb": 71.9,
+      "eventLoopP95Ms": 45.51
+    },
+    "PLATFORM_OWNER": {
+      "concurrency": 10,
+      "totalRequests": 100,
+      "ok": 100,
+      "failed": 0,
+      "errorRatePct": 0,
+      "rps": 146.83,
+      "p50Ms": 67.8,
+      "p95Ms": 84.55,
+      "p99Ms": 85.92,
+      "cpuUserMs": 688,
+      "rssMb": 290.1,
+      "heapUsedMb": 80,
+      "eventLoopP95Ms": 37.16
+    }
+  },
+  "ownerP95ReductionPct": 70.46,
+  "platformOwnerP95BeforeMs": 101.29,
+  "platformOwnerP95AfterMs": 84.55
+}

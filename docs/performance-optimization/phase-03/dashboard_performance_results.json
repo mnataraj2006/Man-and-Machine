@@ -1,0 +1,12 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T10:35:34.528Z",
+    "phase": 3,
+    "environment": "isolated-localhost-MongoMemoryReplSet",
+    "productionDatabaseTouched": false
+  },
+  "warmDashboardBeforeP95Ms": 149.33,
+  "warmDashboardAfterP95Ms": 116.5,
+  "warmDashboardP95ReductionPct": 21.98,
+  "coldDashboardBaselineP95Ms": 40472.34
+}

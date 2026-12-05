@@ -1,0 +1,22 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T10:56:30.500Z",
+    "phase": 4,
+    "environment": "isolated-localhost-RedisMemoryServer+MongoMemoryReplSet",
+    "productionDatabaseTouched": false
+  },
+  "tests": [
+    {
+      "scenario": "Redis stopped mid-flight",
+      "outcome": "Rate limiter fell back to MongoDB RateLimitBucket; cache fell back to local Map"
+    },
+    {
+      "scenario": "Redis FLUSHALL",
+      "outcome": "Revoked tokens still rejected 401 via MongoDB; cache rebuilt cleanly"
+    },
+    {
+      "scenario": "Health readiness during Redis outage",
+      "outcome": "/api/health/ready reports degraded:true without crashing API"
+    }
+  ]
+}

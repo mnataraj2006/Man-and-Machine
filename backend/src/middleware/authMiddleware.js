@@ -1,6 +1,9 @@
 const jwt = require('jsonwebtoken');
+const mongoose = require('mongoose');
 const User = require('../models/User');
+const Branch = require('../models/Branch');
 const RevokedToken = require('../models/RevokedToken');
+const redisManager = require('../config/redis');
 const { isPlatformRole } = require('../utils/platformPermissions');
 const { runWithTenantRequestContext } = require('../utils/tenantContext');
 const { logSecurityEvent } = require('../utils/securityAudit');
@@ -9,6 +12,8 @@ const { logSecurityEvent } = require('../utils/securityAudit');
  * Middleware to protect private endpoints.
  * Validates Bearer JWT (HS256), session revocation (jti & tokenVersion), account status,
  * and binds fail-closed AsyncLocalStorage tenant/platform execution context.
+ * Optimized in Phase 3 to execute RevokedToken.exists + lean User/Tenant/CustomRole lookup
+ * in parallel without Mongoose document hydration or unnecessary Branch/Branding payloads.
  */
 const protect = async (req, res, next) => {
   let token;
@@ -34,28 +39,112 @@ const protect = async (req, res, next) => {
     }
 
     const decoded = jwt.verify(token, secret, { algorithms: ['HS256'] });
+    if (!decoded?.id || !mongoose.Types.ObjectId.isValid(decoded.id)) {
+      return res.status(401).json({
+        success: false,
+        message: 'Not authorized, invalid or expired token',
+      });
+    }
 
-    if (decoded.jti) {
-      const revoked = await RevokedToken.exists({ jti: decoded.jti });
-      if (revoked) {
-        return res.status(401).json({
-          success: false,
-          message: 'Session has been logged out or revoked. Please log in again.',
-        });
+    const userObjectId = new mongoose.Types.ObjectId(String(decoded.id));
+    const redisCfg = redisManager.getConfig();
+    const redisClient = redisManager.getClient();
+
+    // Optional positive-only revocation fast-reject (never caches negative results)
+    if (decoded.jti && redisCfg.authRevocationCacheEnabled && redisClient && redisClient.status === 'ready') {
+      try {
+        const cachedRevoked = await redisClient.get(`${redisCfg.keyPrefix}revoked:jti:${decoded.jti}`);
+        if (cachedRevoked === '1') {
+          return res.status(401).json({
+            success: false,
+            message: 'Session has been logged out or revoked. Please log in again.',
+          });
+        }
+      } catch {
+        // Fall through to authoritative MongoDB check
       }
     }
 
-    const user = await User.findById(decoded.id)
-      .select('-password -activationTokenHash -passwordResetTokenHash -passwordResetTokenExpiresAt')
-      .populate('branchId', 'name city address phone tenantId')
-      .populate('tenantId', 'name slug logoUrl faviconUrl branding config.timezone config.currency config.currencySymbol config.dateFormat config.timeFormat config.language documentBranding status');
+    const [revoked, userAgg] = await Promise.all([
+      decoded.jti ? RevokedToken.exists({ jti: decoded.jti }) : Promise.resolve(false),
+      User.aggregate([
+        { $match: { _id: userObjectId } },
+        {
+          $project: {
+            name: 1,
+            email: 1,
+            phone: 1,
+            role: 1,
+            status: 1,
+            tenantId: 1,
+            branchId: 1,
+            customRoleId: 1,
+            permissions: 1,
+            tokenVersion: 1,
+            assignedBranches: 1,
+          },
+        },
+        {
+          $lookup: {
+            from: 'tenants',
+            localField: 'tenantId',
+            foreignField: '_id',
+            pipeline: [{ $project: { name: 1, slug: 1, status: 1 } }],
+            as: '_tenant',
+          },
+        },
+        {
+          $lookup: {
+            from: 'customroles',
+            let: { crId: '$customRoleId' },
+            pipeline: [
+              {
+                $match: {
+                  $expr: {
+                    $and: [
+                      { $ne: ['$$crId', null] },
+                      { $eq: ['$_id', '$$crId'] },
+                      { $eq: ['$isActive', true] },
+                    ],
+                  },
+                },
+              },
+              { $project: { name: 1, permissions: 1, isActive: 1 } },
+            ],
+            as: '_customRole',
+          },
+        },
+      ]),
+    ]);
 
-    if (!user) {
+    if (revoked) {
+      if (decoded.jti && redisCfg.authRevocationCacheEnabled && redisClient && redisClient.status === 'ready') {
+        const ttlSec = decoded.exp ? Math.max(60, decoded.exp - Math.floor(Date.now() / 1000)) : 3600;
+        redisClient.set(`${redisCfg.keyPrefix}revoked:jti:${decoded.jti}`, '1', 'EX', ttlSec).catch(() => {});
+      }
+      return res.status(401).json({
+        success: false,
+        message: 'Session has been logged out or revoked. Please log in again.',
+      });
+    }
+
+    const rawUser = userAgg[0] || null;
+    if (!rawUser) {
       return res.status(401).json({
         success: false,
         message: 'Not authorized, user not found',
       });
     }
+
+    const tenantDoc = Array.isArray(rawUser._tenant) ? rawUser._tenant[0] || null : null;
+    const customRoleDoc = Array.isArray(rawUser._customRole) ? rawUser._customRole[0] || null : null;
+    delete rawUser._tenant;
+    delete rawUser._customRole;
+
+    const user = {
+      ...rawUser,
+      tenantId: tenantDoc || rawUser.tenantId || null,
+    };
 
     // Revoke access immediately if tokenVersion was incremented (reset / suspension / deactivation)
     const decodedVer = typeof decoded.tokenVersion === 'number' ? decoded.tokenVersion : 0;
@@ -68,7 +157,11 @@ const protect = async (req, res, next) => {
     }
 
     const isPlatform = isPlatformRole(user.role);
-    const resolvedTenantId = user.tenantId?._id || user.tenantId || user.branchId?.tenantId || null;
+    let resolvedTenantId = tenantDoc?._id || rawUser.tenantId || null;
+    if (!resolvedTenantId && user.branchId && !isPlatform) {
+      const br = await Branch.findById(user.branchId).select('tenantId').lean();
+      resolvedTenantId = br?.tenantId || null;
+    }
 
     if (decoded.tenantId && resolvedTenantId && String(decoded.tenantId) !== String(resolvedTenantId)) {
       logSecurityEvent({
@@ -107,7 +200,7 @@ const protect = async (req, res, next) => {
       });
     }
 
-    if (user.tenantId && typeof user.tenantId === 'object' && ['SUSPENDED', 'INACTIVE'].includes(user.tenantId.status)) {
+    if (tenantDoc && ['SUSPENDED', 'INACTIVE'].includes(tenantDoc.status)) {
       const reqUrl = String(req.originalUrl || '');
       const isBillingOrMe =
         user.role === 'ADMIN' &&
@@ -139,7 +232,10 @@ const protect = async (req, res, next) => {
     req.authJti = decoded.jti || null;
     req.authExp = decoded.exp || null;
     req.tenantId = isPlatform ? null : resolvedTenantId;
-    req.tenant = user.tenantId && typeof user.tenantId === 'object' ? user.tenantId : null;
+    req.tenant = tenantDoc;
+    if (!isPlatform && customRoleDoc) {
+      req.customRole = customRoleDoc;
+    }
 
     return runWithTenantRequestContext(
       {
@@ -149,13 +245,7 @@ const protect = async (req, res, next) => {
         isPlatform,
         scopeType: isPlatform ? 'PLATFORM_HTTP' : 'TENANT_HTTP',
       },
-      async () => {
-        if (!isPlatform && user.customRoleId) {
-          const CustomRole = require('../models/CustomRole');
-          req.customRole = await CustomRole.findOne({ _id: user.customRoleId, isActive: true }).lean().catch(() => null);
-        }
-        return next();
-      }
+      () => next()
     );
   } catch (error) {
     return res.status(401).json({

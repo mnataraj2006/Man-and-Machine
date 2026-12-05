@@ -1,0 +1,40 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-05T10:56:30.500Z",
+    "phase": 4,
+    "environment": "isolated-localhost-RedisMemoryServer+MongoMemoryReplSet",
+    "productionDatabaseTouched": false
+  },
+  "result": {
+    "noisyTenant": {
+      "concurrency": 15,
+      "totalRequests": 45,
+      "ok": 45,
+      "failed": 0,
+      "errorRatePct": 0,
+      "rps": 21.75,
+      "p50Ms": 580.29,
+      "p95Ms": 1146.18,
+      "p99Ms": 1197.27,
+      "cpuUserMs": 766,
+      "rssMb": 337.9,
+      "heapUsedMb": 156.2,
+      "eventLoopP95Ms": 243.92
+    },
+    "normalTenant": {
+      "concurrency": 5,
+      "totalRequests": 25,
+      "ok": 25,
+      "failed": 0,
+      "errorRatePct": 0,
+      "rps": 11.82,
+      "p50Ms": 236.89,
+      "p95Ms": 1005.33,
+      "p99Ms": 1006.21,
+      "cpuUserMs": 813,
+      "rssMb": 338,
+      "heapUsedMb": 158.1,
+      "eventLoopP95Ms": 243.92
+    }
+  }
+}

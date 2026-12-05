@@ -1,10 +1,13 @@
 const { Server } = require('socket.io');
+const { createAdapter } = require('@socket.io/redis-adapter');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Tenant = require('../models/Tenant');
 const RevokedToken = require('../models/RevokedToken');
+const redisManager = require('../config/redis');
 
 let io = null;
+let adapterStatus = 'IN_MEMORY';
 const ALLOWED_SOCKET_ROLES = ['GYM_OWNER', 'GYM_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'RECEPTIONIST'];
 
 const initSocketServer = (httpServer, corsOptions = {}) => {
@@ -15,6 +18,24 @@ const initSocketServer = (httpServer, corsOptions = {}) => {
     pingTimeout: 30000,
     pingInterval: 25000,
   });
+
+  // Attach Redis pub/sub adapter asynchronously when enabled (falls back safely to in-memory)
+  const redisCfg = redisManager.getConfig();
+  if (redisCfg.socketAdapterEnabled && redisCfg.url) {
+    redisManager
+      .getPubSubClients()
+      .then((clients) => {
+        if (clients && io) {
+          io.adapter(createAdapter(clients.pubClient, clients.subClient));
+          adapterStatus = 'REDIS_ADAPTER';
+        }
+      })
+      .catch(() => {
+        adapterStatus = 'IN_MEMORY_FALLBACK';
+      });
+  } else {
+    adapterStatus = 'IN_MEMORY';
+  }
 
   // Authenticate every socket connection; enforce token revocation, active user, active tenant, and authorized role
   io.use(async (socket, next) => {
@@ -115,6 +136,7 @@ const disconnectTenantSockets = (tenantId) => {
 };
 
 const getIO = () => io;
+const getAdapterStatus = () => adapterStatus;
 
 const closeSocketServer = async () => {
   if (io) {
@@ -166,6 +188,7 @@ const emitAttendanceUpdated = (payload) =>
 module.exports = {
   initSocketServer,
   getIO,
+  getAdapterStatus,
   closeSocketServer,
   disconnectUserSockets,
   disconnectTenantSockets,
