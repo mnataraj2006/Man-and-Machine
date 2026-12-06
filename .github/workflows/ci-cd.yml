@@ -2,9 +2,9 @@ name: Man & Machine CI Pipeline
 
 on:
   push:
-    branches: [main, staging]
+    branches: [main]
   pull_request:
-    branches: [main, staging]
+    branches: [main]
 
 jobs:
   backend-and-bridge-tests:
