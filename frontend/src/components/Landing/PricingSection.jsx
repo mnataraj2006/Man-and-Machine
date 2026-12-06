@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { ArrowRight, Check, RefreshCw } from 'lucide-react';
 import { BILLING_INTERVALS, FEATURE_LABELS, formatLimit } from './LandingData.js';
 
 export default function PricingSection({
   plans,
+  featureCatalog = [],
   loadingPlans,
   plansError,
   interval,
@@ -13,6 +14,16 @@ export default function PricingSection({
 }) {
   const activeIntervalMeta =
     BILLING_INTERVALS.find((item) => item.id === interval) || BILLING_INTERVALS[0];
+
+  const featureNameMap = useMemo(() => {
+    const map = { ...FEATURE_LABELS };
+    for (const item of featureCatalog) {
+      if (item?.key && item?.displayName) {
+        map[item.key] = item.displayName;
+      }
+    }
+    return map;
+  }, [featureCatalog]);
 
   const getPriceForInterval = (plan) => {
     const field =
@@ -30,23 +41,16 @@ export default function PricingSection({
   };
 
   return (
-    <section
-      id="pricing"
-      className="gl-section border-y border-[#E4DDE0] bg-[#F9F7F4] lg:bg-white"
-    >
-      <div className="gl-container flex flex-col gap-8 lg:gap-10">
-        <div className="flex flex-col gap-2.5 lg:mx-auto lg:max-w-2xl lg:items-center lg:gap-3 lg:text-center">
-          <span className="gl-kicker">Subscription plans</span>
-          <h2 className="gl-h2 text-[#19191F]">Powerful software. Straightforward pricing.</h2>
-          <p className="gl-body text-[#62626D]">
-            Actual subscription plans, prices in INR, and feature limits are dynamically supplied
-            by the GymOS platform.
-          </p>
+    <section id="pricing" className="gl-section bg-[#FFFFFF]">
+      <div className="gl-container flex flex-col gap-10">
+        <div className="flex flex-col gap-3 lg:mx-auto lg:max-w-xl lg:items-center lg:text-center">
+          <h2 className="gl-h2 text-[#17171A]">Simple pricing. Powerful features.</h2>
+          <p className="gl-lead text-[#62626A]">Choose the right plan for your gym.</p>
 
           <div
             role="tablist"
             aria-label="Billing interval"
-            className="mt-2 grid grid-cols-2 gap-1 rounded-[6px] border border-[#E4DDE0] bg-white p-1 sm:inline-flex sm:items-center sm:bg-[#F9F7F4]"
+            className="mt-2 grid grid-cols-2 gap-1 rounded-[6px] border border-[#E5E5E5] bg-[#F7F7F5] p-1 sm:inline-flex sm:items-center"
           >
             {BILLING_INTERVALS.map((item) => {
               const selected = interval === item.id;
@@ -57,10 +61,10 @@ export default function PricingSection({
                   type="button"
                   aria-selected={selected}
                   onClick={() => setInterval(item.id)}
-                  className={`rounded-[4px] px-3.5 py-2 text-[13px] font-medium transition-colors duration-150 ${
+                  className={`rounded-[4px] px-3.5 py-2 text-[13px] font-medium transition-colors duration-150 cursor-pointer ${
                     selected
-                      ? 'bg-[#19191F] text-white'
-                      : 'text-[#62626D] hover:text-[#19191F]'
+                      ? 'bg-[#17171A] text-white'
+                      : 'text-[#62626A] hover:text-[#17171A]'
                   }`}
                 >
                   {item.label}
@@ -70,34 +74,29 @@ export default function PricingSection({
           </div>
         </div>
 
-        {/* Loading State */}
         {loadingPlans && (
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {[0, 1, 2].map((idx) => (
-              <div
-                key={idx}
-                className="gl-card h-[400px] animate-pulse bg-[#F9F7F4] p-7"
-              >
-                <div className="h-4 w-24 rounded-[4px] bg-[#E4DDE0]" />
-                <div className="mt-3 h-7 w-36 rounded-[4px] bg-[#E4DDE0]" />
-                <div className="mt-6 h-10 w-32 rounded-[4px] bg-[#E4DDE0]" />
+          <div className="mx-auto grid w-full max-w-4xl grid-cols-1 gap-6 md:grid-cols-2">
+            {[0, 1].map((idx) => (
+              <div key={idx} className="gl-card h-[380px] animate-pulse bg-[#F7F7F5] p-7">
+                <div className="h-5 w-28 rounded-[4px] bg-[#E5E5E5]" />
+                <div className="mt-3 h-4 w-56 rounded-[4px] bg-[#E5E5E5]" />
+                <div className="mt-6 h-10 w-36 rounded-[4px] bg-[#E5E5E5]" />
                 <div className="mt-6 space-y-3">
-                  <div className="h-4 w-full rounded-[4px] bg-[#E4DDE0]" />
-                  <div className="h-4 w-5/6 rounded-[4px] bg-[#E4DDE0]" />
-                  <div className="h-4 w-4/6 rounded-[4px] bg-[#E4DDE0]" />
+                  <div className="h-4 w-full rounded-[4px] bg-[#E5E5E5]" />
+                  <div className="h-4 w-5/6 rounded-[4px] bg-[#E5E5E5]" />
+                  <div className="h-4 w-4/6 rounded-[4px] bg-[#E5E5E5]" />
                 </div>
               </div>
             ))}
           </div>
         )}
 
-        {/* Error State */}
         {!loadingPlans && plansError && (
-          <div className="gl-card mx-auto max-w-lg border-[#C51D35]/30 bg-[#FBECEF] p-7 text-center">
-            <p className="text-[16px] font-semibold text-[#19191F]">
+          <div className="gl-card mx-auto max-w-lg border-[#C51D35]/30 bg-[#F7F7F5] p-7 text-center">
+            <p className="text-[15px] font-semibold text-[#17171A]">
               Unable to load subscription plans
             </p>
-            <p className="gl-body-sm mt-2 text-[#62626D]">{plansError}</p>
+            <p className="gl-body-sm mt-2 text-[#62626A]">{plansError}</p>
             <button
               type="button"
               onClick={onRetryPlans}
@@ -109,21 +108,18 @@ export default function PricingSection({
           </div>
         )}
 
-        {/* Empty State */}
         {!loadingPlans && !plansError && plans.length === 0 && (
-          <div className="gl-card mx-auto max-w-lg bg-[#F9F7F4] p-7 text-center">
-            <p className="text-[16px] font-semibold text-[#19191F]">No public plans available</p>
-            <p className="gl-body-sm mt-2 text-[#62626D]">
-              Subscription plans are not currently published. Please check back shortly or contact
-              support.
+          <div className="gl-card mx-auto max-w-lg bg-[#F7F7F5] p-7 text-center">
+            <p className="text-[15px] font-semibold text-[#17171A]">No public plans available</p>
+            <p className="gl-body-sm mt-2 text-[#62626A]">
+              Subscription plans are not currently published. Please check back shortly.
             </p>
           </div>
         )}
 
-        {/* Dynamic Plan Cards */}
         {!loadingPlans && !plansError && plans.length > 0 && (
           <div
-            className={`grid grid-cols-1 items-stretch gap-5 lg:gap-6 ${
+            className={`grid grid-cols-1 items-stretch gap-6 ${
               plans.length === 1
                 ? 'mx-auto w-full max-w-md'
                 : plans.length === 2
@@ -133,101 +129,107 @@ export default function PricingSection({
           >
             {plans.map((plan) => {
               const { raw, discountPct, net } = getPriceForInterval(plan);
-              const isFeatured = Boolean(plan.isPopular || plan.code === 'PREMIUM');
-              const enabledFeatures = Array.isArray(plan.features)
-                ? plan.features
-                : Object.entries(plan.features || {})
-                    .filter(([, enabled]) => Boolean(enabled))
-                    .map(([key]) => key);
+              const isPremiumTier =
+                String(plan.code || '').toUpperCase().includes('PREMIUM') ||
+                String(plan.code || '').toUpperCase().includes('PRO');
+              const rawFeatures = Array.isArray(plan.enabledFeatures)
+                ? plan.enabledFeatures
+                : Array.isArray(plan.features)
+                  ? plan.features
+                  : Object.entries(plan.features || {})
+                      .filter(([, enabled]) => Boolean(enabled))
+                      .map(([key]) => key);
+              const features = rawFeatures.slice(0, 7);
+              const limits = plan.limits || plan.quotas || {};
+              const taxInclusive = Boolean(plan.pricing?.taxSettings?.taxInclusive);
+              const taxExempt = plan.pricing?.taxSettings?.taxMode === 'EXEMPT';
 
               return (
                 <article
                   key={plan._id || plan.code}
-                  className={`flex flex-col justify-between gap-6 rounded-[8px] p-6 lg:p-7 ${
-                    isFeatured
-                      ? 'border border-[#C51D35] bg-[#FBECEF]'
-                      : 'border border-[#E4DDE0] bg-white lg:bg-[#F9F7F4]'
+                  className={`flex flex-col justify-between gap-6 rounded-[8px] border p-6 lg:p-7 ${
+                    isPremiumTier
+                      ? 'border-[#C51D35] bg-[#FFFFFF]'
+                      : 'border-[#E5E5E5] bg-[#F7F7F5]'
                   }`}
                 >
                   <div className="flex flex-col gap-5">
-                    <header className="flex flex-col gap-1">
-                      <span
-                        className={`text-[12px] font-medium ${
-                          isFeatured ? 'text-[#C51D35]' : 'text-[#62626D]'
-                        }`}
-                      >
-                        {isFeatured ? 'Most popular' : 'GymOS plan'}
-                      </span>
-                      <h3 className="text-[22px] font-semibold tracking-tight text-[#19191F]">
+                    <header className="space-y-1.5">
+                      <h3 className="text-[20px] font-semibold tracking-tight text-[#17171A]">
                         {plan.name}
                       </h3>
-                      {plan.description && (
-                        <p className="gl-body-sm text-[#62626D]">{plan.description}</p>
-                      )}
+                      <p className="gl-body-sm text-[#62626A]">
+                        {plan.description ||
+                          (isPremiumTier
+                            ? 'More control. More automation. More room to grow.'
+                            : 'Everything you need to manage your gym.')}
+                      </p>
                     </header>
 
-                    <div
-                      className={`border-y py-4 ${
-                        isFeatured ? 'border-[#C51D35]/20' : 'border-[#E4DDE0]'
-                      }`}
-                    >
+                    <div className="border-y border-[#E5E5E5] py-4">
                       <div className="flex items-baseline gap-2">
-                        <span className="text-[32px] font-semibold tracking-tight text-[#19191F] tabular-nums">
+                        <span className="text-[32px] font-semibold tracking-tight text-[#17171A] tabular-nums">
                           ₹{net.toLocaleString('en-IN')}
                         </span>
-                        <span className="gl-body-sm text-[#62626D]">
+                        <span className="gl-body-sm text-[#62626A]">
                           {activeIntervalMeta.suffix}
                         </span>
                       </div>
-                      {discountPct > 0 && raw > net && (
-                        <div className="mt-1.5 flex items-center gap-2">
-                          <span className="gl-body-sm text-[#62626D] line-through tabular-nums">
-                            ₹{raw.toLocaleString('en-IN')}
-                          </span>
-                          <span className="rounded-[4px] bg-[#DCFCE7] px-2 py-0.5 text-[11px] font-medium text-[#14532D]">
-                            Save {discountPct}%
-                          </span>
-                        </div>
-                      )}
-                    </div>
-
-                    <div
-                      className={`grid grid-cols-3 gap-2 rounded-[6px] border bg-white p-3 text-center ${
-                        isFeatured ? 'border-[#C51D35]/20' : 'border-[#E4DDE0]'
-                      }`}
-                    >
-                      <div>
-                        <p className="text-[11px] font-medium text-[#62626D]">Members</p>
-                        <p className="mt-0.5 text-[13px] font-semibold text-[#19191F] tabular-nums">
-                          {formatLimit(plan.limits?.maxMembers, 'Members')}
-                        </p>
-                      </div>
-                      <div className="border-x border-[#E4DDE0]">
-                        <p className="text-[11px] font-medium text-[#62626D]">Branches</p>
-                        <p className="mt-0.5 text-[13px] font-semibold text-[#19191F] tabular-nums">
-                          {formatLimit(plan.limits?.maxBranches, 'Branches')}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-[11px] font-medium text-[#62626D]">Staff</p>
-                        <p className="mt-0.5 text-[13px] font-semibold text-[#19191F] tabular-nums">
-                          {formatLimit(plan.limits?.maxStaff, 'Staff')}
-                        </p>
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px] text-[#62626A]">
+                        {discountPct > 0 && raw > net && (
+                          <>
+                            <span className="line-through tabular-nums">
+                              ₹{raw.toLocaleString('en-IN')}
+                            </span>
+                            <span className="rounded-[4px] bg-[#DCFCE7] px-1.5 py-0.5 font-medium text-[#14532D]">
+                              Save {discountPct}%
+                            </span>
+                          </>
+                        )}
+                        <span>
+                          {taxExempt
+                            ? 'Tax exempt'
+                            : taxInclusive
+                              ? 'Incl. applicable taxes'
+                              : 'Excl. applicable taxes'}
+                        </span>
                       </div>
                     </div>
 
-                    {enabledFeatures.length > 0 && (
+                    <div className="grid grid-cols-3 gap-2 rounded-[6px] border border-[#E5E5E5] bg-white p-3 text-center">
+                      <div>
+                        <p className="text-[11px] font-medium text-[#62626A]">Members</p>
+                        <p className="mt-0.5 text-[12px] font-semibold text-[#17171A] tabular-nums">
+                          {formatLimit(limits.maxMembers, 'Members')}
+                        </p>
+                      </div>
+                      <div className="border-x border-[#E5E5E5]">
+                        <p className="text-[11px] font-medium text-[#62626A]">Branches</p>
+                        <p className="mt-0.5 text-[12px] font-semibold text-[#17171A] tabular-nums">
+                          {formatLimit(limits.maxBranches, 'Branches')}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[11px] font-medium text-[#62626A]">Staff</p>
+                        <p className="mt-0.5 text-[12px] font-semibold text-[#17171A] tabular-nums">
+                          {formatLimit(limits.maxStaff, 'Staff')}
+                        </p>
+                      </div>
+                    </div>
+
+                    {features.length > 0 && (
                       <ul className="flex flex-col gap-2.5">
-                        {enabledFeatures.map((feat) => (
+                        {features.map((feat) => (
                           <li
                             key={feat}
-                            className="flex items-center gap-2.5 text-[13px] text-[#19191F]"
+                            className="flex items-center gap-2.5 text-[13px] text-[#17171A]"
                           >
                             <Check
                               className="h-4 w-4 shrink-0 text-[#C51D35]"
                               strokeWidth={2}
+                              aria-hidden="true"
                             />
-                            <span>{FEATURE_LABELS[feat] || feat.replace(/_/g, ' ')}</span>
+                            <span>{featureNameMap[feat] || feat.replace(/_/g, ' ')}</span>
                           </li>
                         ))}
                       </ul>
@@ -243,13 +245,13 @@ export default function PricingSection({
                         )
                       }
                       className={
-                        isFeatured
+                        isPremiumTier
                           ? 'gl-btn-primary h-11 w-full px-5'
                           : 'gl-btn-secondary h-11 w-full px-5'
                       }
                     >
-                      <span>Register Your Gym</span>
-                      {isFeatured && <ArrowRight className="h-4 w-4" strokeWidth={1.75} />}
+                      <span>Choose {plan.name}</span>
+                      {isPremiumTier && <ArrowRight className="h-4 w-4" strokeWidth={1.75} />}
                     </button>
                   </footer>
                 </article>

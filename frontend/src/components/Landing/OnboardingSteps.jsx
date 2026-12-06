@@ -1,61 +1,49 @@
 import React from 'react';
-import { ONBOARDING_STEPS } from './LandingData.js';
+import { Building2, CreditCard, PlayCircle } from 'lucide-react';
+
+const STEPS = [
+  {
+    num: '01',
+    title: 'Choose your plan',
+    detail: 'Select the subscription that fits your gym.',
+    Icon: CreditCard,
+  },
+  {
+    num: '02',
+    title: 'Set up your gym',
+    detail: 'Add your branches, staff and memberships.',
+    Icon: Building2,
+  },
+  {
+    num: '03',
+    title: 'Start managing',
+    detail: 'Connect your devices and run daily operations.',
+    Icon: PlayCircle,
+  },
+];
 
 export default function OnboardingSteps() {
   return (
-    <section className="gl-section border-y border-[#E4DDE0] bg-white lg:border-y-0 lg:bg-[#F9F7F4]">
-      <div className="gl-container flex flex-col gap-8 lg:gap-10">
-        <div className="flex max-w-2xl flex-col gap-2">
-          <span className="gl-kicker hidden lg:block">Onboarding</span>
-          <h2 className="gl-h2 text-[#19191F]">Your gym. Up and running.</h2>
-        </div>
+    <section id="how-it-works" className="gl-section border-y border-[#E5E5E5] bg-[#F7F7F5]">
+      <div className="gl-container flex flex-col gap-10">
+        <h2 className="gl-h2 text-[#17171A]">Get your gym up and running.</h2>
 
-        {/* Desktop 4-Column Architectural Cards */}
-        <div className="hidden grid-cols-4 gap-5 lg:grid">
-          {ONBOARDING_STEPS.map((step) => {
-            const isRose = step.accent === 'rose';
-            const numColor =
-              step.accent === 'primary' || isRose ? 'text-[#C51D35]' : 'text-[#19191F]';
-            return (
-              <div
-                key={step.num}
-                className={`gl-card flex flex-col gap-3 p-6 ${
-                  isRose ? 'border-[#C51D35]/25 bg-[#FBECEF]' : 'bg-white'
-                }`}
-              >
-                <span className={`text-[18px] font-semibold tabular-nums ${numColor}`}>
-                  {step.num}
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+          {STEPS.map(({ num, title, detail, Icon }) => (
+            <div
+              key={num}
+              className="gl-card flex flex-col gap-3 bg-white p-6"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[14px] font-semibold tabular-nums text-[#C51D35]">
+                  {num}
                 </span>
-                <h3 className="text-[15px] font-semibold text-[#19191F]">{step.title}</h3>
-                <p className="gl-body-sm text-[#62626D]">{step.detail}</p>
+                <Icon className="h-4 w-4 text-[#62626A]" strokeWidth={1.75} aria-hidden="true" />
               </div>
-            );
-          })}
-        </div>
-
-        {/* Mobile Stacked Cards */}
-        <div className="grid grid-cols-1 gap-3 lg:hidden">
-          {ONBOARDING_STEPS.map((step) => {
-            const isRose = step.accent === 'rose';
-            const numColor =
-              step.accent === 'primary' || isRose ? 'text-[#C51D35]' : 'text-[#19191F]';
-            return (
-              <div
-                key={step.num}
-                className={`gl-card flex items-start gap-3.5 p-4 ${
-                  isRose ? 'border-[#C51D35]/25 bg-[#FBECEF]' : 'bg-[#F9F7F4]'
-                }`}
-              >
-                <span className={`text-[16px] font-semibold tabular-nums ${numColor}`}>
-                  {step.num}
-                </span>
-                <div>
-                  <h3 className="text-[15px] font-semibold text-[#19191F]">{step.title}</h3>
-                  <p className="gl-body-sm mt-0.5 text-[#62626D]">{step.mobileDetail}</p>
-                </div>
-              </div>
-            );
-          })}
+              <h3 className="gl-h3 text-[#17171A]">{title}</h3>
+              <p className="gl-body-sm text-[#62626A]">{detail}</p>
+            </div>
+          ))}
         </div>
       </div>
     </section>

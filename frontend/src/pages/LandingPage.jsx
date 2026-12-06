@@ -5,9 +5,8 @@ import LandingHeader from '../components/Landing/LandingHeader.jsx';
 import LandingHero from '../components/Landing/LandingHero.jsx';
 import CapabilitiesStrip from '../components/Landing/CapabilitiesStrip.jsx';
 import FeatureShowcase from '../components/Landing/FeatureShowcase.jsx';
-import OperationalWorkflow from '../components/Landing/OperationalWorkflow.jsx';
 import BiometricSpotlight from '../components/Landing/BiometricSpotlight.jsx';
-import MultiBranchShowcase from '../components/Landing/MultiBranchShowcase.jsx';
+import MemberExperienceSection from '../components/Landing/MemberExperienceSection.jsx';
 import OnboardingSteps from '../components/Landing/OnboardingSteps.jsx';
 import PricingSection from '../components/Landing/PricingSection.jsx';
 import SecuritySection from '../components/Landing/SecuritySection.jsx';
@@ -17,6 +16,7 @@ import LandingFooter from '../components/Landing/LandingFooter.jsx';
 
 export default function LandingPage({ onNavigate }) {
   const [plans, setPlans] = useState([]);
+  const [featureCatalog, setFeatureCatalog] = useState([]);
   const [loadingPlans, setLoadingPlans] = useState(true);
   const [plansError, setPlansError] = useState('');
   const [interval, setInterval] = useState('MONTHLY');
@@ -52,6 +52,7 @@ export default function LandingPage({ onNavigate }) {
     try {
       const data = await saasBillingService.getPublicPlans();
       setPlans(Array.isArray(data.plans) ? data.plans : []);
+      setFeatureCatalog(Array.isArray(data.featureCatalog) ? data.featureCatalog : []);
     } catch (err) {
       setPlansError(err?.message || 'Unable to load subscription plans.');
     } finally {
@@ -78,12 +79,12 @@ export default function LandingPage({ onNavigate }) {
         <LandingHero go={go} scrollToSection={scrollToSection} />
         <CapabilitiesStrip />
         <FeatureShowcase />
-        <OperationalWorkflow />
         <BiometricSpotlight />
-        <MultiBranchShowcase />
+        <MemberExperienceSection />
         <OnboardingSteps />
         <PricingSection
           plans={plans}
+          featureCatalog={featureCatalog}
           loadingPlans={loadingPlans}
           plansError={plansError}
           interval={interval}
@@ -93,7 +94,7 @@ export default function LandingPage({ onNavigate }) {
         />
         <SecuritySection />
         <LandingFAQ />
-        <FinalCTA go={go} scrollToSection={scrollToSection} />
+        <FinalCTA go={go} />
       </main>
       <LandingFooter go={go} scrollToSection={scrollToSection} />
     </div>

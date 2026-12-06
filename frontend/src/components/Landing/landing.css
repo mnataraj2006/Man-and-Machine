@@ -1,35 +1,24 @@
-/* Mature Enterprise SaaS Design System for GymOS Public Landing Page */
+/* GymOS Public Landing Page Design System */
 .gymos-landing {
-  /* Palette (preserved) */
+  --gl-bg: #FFFFFF;
+  --gl-bg-alt: #F7F7F5;
+  --gl-text: #17171A;
+  --gl-muted: #62626A;
   --gl-crimson: #C51D35;
   --gl-crimson-hover: #A8102A;
-  --gl-graphite: #19191F;
-  --gl-ivory: #F9F7F4;
-  --gl-white: #FFFFFF;
-  --gl-rose: #FBECEF;
-  --gl-on-rose: #680013;
-  --gl-muted: #62626D;
-  --gl-border: #E4DDE0;
-  --gl-border-strong: #C8C5CE;
+  --gl-border: #E5E5E5;
+  --gl-border-strong: #D4D4D8;
   --gl-success: #15803D;
-  --gl-success-bg: #DCFCE7;
-  --gl-on-success: #14532D;
 
-  /* Controlled Radius System */
   --gl-r-sm: 4px;
   --gl-r-btn: 6px;
   --gl-r-card: 8px;
-  --gl-r-preview: 10px;
 
-  /* Restrained Shadows */
-  --gl-shadow-subtle: 0 1px 2px rgba(25, 25, 31, 0.04);
-  --gl-shadow-preview: 0 1px 3px rgba(25, 25, 31, 0.05), 0 14px 36px -14px rgba(25, 25, 31, 0.1);
+  --gl-shadow-subtle: 0 1px 2px rgba(23, 23, 26, 0.04);
+  --gl-font: 'Geist', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
-  /* Typography */
-  --gl-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-
-  background-color: var(--gl-ivory);
-  color: var(--gl-graphite);
+  background-color: var(--gl-bg);
+  color: var(--gl-text);
   font-family: var(--gl-font);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   min-height: 100vh;
@@ -48,78 +37,69 @@
   font-family: var(--gl-font);
 }
 
+.gymos-landing section[id] {
+  scroll-margin-top: 72px;
+}
+
 /* Scope color protection against .mm-dashboard-theme global overrides */
 .gymos-landing .text-white { color: #FFFFFF !important; }
-.gymos-landing .text-white\/90 { color: rgba(255, 255, 255, 0.9) !important; }
-.gymos-landing .text-white\/70 { color: rgba(255, 255, 255, 0.7) !important; }
-.gymos-landing .text-white\/50 { color: rgba(255, 255, 255, 0.5) !important; }
-.gymos-landing .text-\[\#19191F\] { color: #19191F !important; }
+.gymos-landing .text-\[\#17171A\] { color: #17171A !important; }
+.gymos-landing .text-\[\#62626A\] { color: #62626A !important; }
 .gymos-landing .text-\[\#C51D35\] { color: #C51D35 !important; }
-.gymos-landing .text-\[\#62626D\] { color: #62626D !important; }
-.gymos-landing .text-\[\#FBECEF\] { color: #FBECEF !important; }
-.gymos-landing .text-\[\#C8C5CE\] { color: #C8C5CE !important; }
 .gymos-landing .text-\[\#15803D\] { color: #15803D !important; }
-.gymos-landing .text-\[\#14532D\] { color: #14532D !important; }
-.gymos-landing .text-\[\#680013\] { color: #680013 !important; }
 
-/* Responsive Typography Scale via clamp() */
+/* Typography Scale */
 .gymos-landing .gl-h1 {
-  font-size: clamp(2.125rem, 4.1vw, 3.5rem); /* 34px -> 56px */
+  font-size: clamp(2.125rem, 3.8vw, 3.25rem);
   line-height: 1.08;
-  letter-spacing: -0.032em;
-  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-weight: 600;
 }
 
 .gymos-landing .gl-h2 {
-  font-size: clamp(1.625rem, 2.7vw, 2.375rem); /* 26px -> 38px */
+  font-size: clamp(1.625rem, 2.5vw, 2.25rem);
   line-height: 1.15;
   letter-spacing: -0.025em;
   font-weight: 600;
 }
 
 .gymos-landing .gl-h3 {
-  font-size: clamp(1.0625rem, 1.3vw, 1.25rem); /* 17px -> 20px */
+  font-size: clamp(1.0625rem, 1.3vw, 1.25rem);
   line-height: 1.3;
   letter-spacing: -0.015em;
   font-weight: 600;
 }
 
 .gymos-landing .gl-lead {
-  font-size: clamp(1rem, 1.2vw, 1.0625rem); /* 16px -> 17px */
+  font-size: clamp(1rem, 1.15vw, 1.0625rem);
   line-height: 1.55;
-  letter-spacing: -0.005em;
   font-weight: 400;
 }
 
 .gymos-landing .gl-body {
-  font-size: 0.9375rem; /* 15px */
+  font-size: 0.9375rem;
   line-height: 1.55;
   font-weight: 400;
 }
 
 .gymos-landing .gl-body-sm {
-  font-size: 0.8125rem; /* 13px */
+  font-size: 0.8125rem;
   line-height: 1.45;
   font-weight: 400;
 }
 
 .gymos-landing .gl-kicker {
-  font-size: 0.8125rem; /* 13px */
+  font-size: 0.75rem;
   line-height: 1.3;
-  letter-spacing: -0.005em;
+  letter-spacing: 0.06em;
   font-weight: 600;
+  text-transform: uppercase;
   color: var(--gl-crimson);
 }
 
-.gymos-landing .gl-label {
-  font-size: 0.75rem; /* 12px */
-  line-height: 1.35;
-  font-weight: 500;
-}
-
-/* Architectural Container & Section Rhythm (4, 8, 12, 16, 24, 32, 48, 64, 96) */
+/* Container & Section Spacing */
 .gymos-landing .gl-container {
-  max-width: 1240px;
+  max-width: 1320px;
   margin-left: auto;
   margin-right: auto;
   padding-left: 20px;
@@ -134,31 +114,33 @@
 }
 
 .gymos-landing .gl-section {
-  padding-top: 64px;
-  padding-bottom: 64px;
+  padding-top: 56px;
+  padding-bottom: 56px;
 }
 
 @media (min-width: 1024px) {
   .gymos-landing .gl-section {
-    padding-top: 96px;
-    padding-bottom: 96px;
+    padding-top: 80px;
+    padding-bottom: 80px;
   }
 }
 
-/* Surfaces & Elevation */
+/* Surfaces */
 .gymos-landing .gl-card {
   border-radius: var(--gl-r-card);
   border: 1px solid var(--gl-border);
   box-shadow: var(--gl-shadow-subtle);
 }
 
-.gymos-landing .gl-preview-frame {
-  border-radius: var(--gl-r-preview);
+.gymos-landing .gl-media-frame {
+  border-radius: var(--gl-r-card);
   border: 1px solid var(--gl-border);
-  box-shadow: var(--gl-shadow-preview);
+  box-shadow: var(--gl-shadow-subtle);
+  overflow: hidden;
+  background-color: var(--gl-bg);
 }
 
-/* Professional SaaS Buttons (6px radius, 40px/44px heights, crisp states) */
+/* Buttons */
 .gymos-landing .gl-btn-primary {
   display: inline-flex;
   align-items: center;
@@ -171,6 +153,7 @@
   font-weight: 500;
   line-height: 1;
   transition: background-color 150ms ease;
+  cursor: pointer;
 }
 
 .gymos-landing .gl-btn-primary:hover {
@@ -183,21 +166,22 @@
   justify-content: center;
   gap: 8px;
   border-radius: var(--gl-r-btn);
-  background-color: var(--gl-white);
+  background-color: #FFFFFF;
   border: 1px solid var(--gl-border-strong);
-  color: var(--gl-graphite) !important;
+  color: var(--gl-text) !important;
   font-size: 0.875rem;
   font-weight: 500;
   line-height: 1;
   transition: background-color 150ms ease, border-color 150ms ease;
+  cursor: pointer;
 }
 
 .gymos-landing .gl-btn-secondary:hover {
-  background-color: var(--gl-rose);
-  border-color: var(--gl-crimson);
+  background-color: var(--gl-bg-alt);
+  border-color: var(--gl-text);
 }
 
-/* FAQ Accordion Transition */
+/* FAQ Accordion */
 .gymos-landing .gl-faq-content {
   display: grid;
   grid-template-rows: 0fr;
