@@ -27,6 +27,11 @@ const bridgePairingCodeSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    pairingCode: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     status: {
       type: String,
       enum: ['PENDING', 'CONSUMED', 'CANCELLED', 'EXPIRED', 'LOCKED'],

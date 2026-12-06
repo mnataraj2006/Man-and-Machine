@@ -407,6 +407,7 @@ async function createPairingCode({ branchId, label = '', replaceBridgeId = null 
     branchId: resolvedBranchId,
     codeHash,
     codeHint,
+    pairingCode: formattedCode,
     status: 'PENDING',
     expiresAt,
     replaceBridgeId: resolvedReplaceBridgeId,
@@ -441,7 +442,7 @@ async function listPairingCodes(tenantId, branchId = null) {
   const now = new Date();
   await BridgePairingCode.updateMany(
     { tenantId, status: 'PENDING', expiresAt: { $lte: now } },
-    { $set: { status: 'EXPIRED' } }
+    { $set: { status: 'EXPIRED', pairingCode: '' } }
   );
 
   const filter = { tenantId, status: { $in: ['PENDING', 'CONSUMED'] } };
@@ -472,6 +473,7 @@ async function cancelPairingCode(id, adminUser) {
   }
 
   doc.status = 'CANCELLED';
+  doc.pairingCode = '';
   doc.cancelledBy = adminUser?._id || null;
   doc.cancelledAt = new Date();
   await doc.save();
@@ -519,7 +521,7 @@ async function redeemPairingCode({
       $expr: { $lt: ['$attempts', '$maxAttempts'] },
     },
     {
-      $set: { status: 'CONSUMED', usedAt: now },
+      $set: { status: 'CONSUMED', usedAt: now, pairingCode: '' },
       $inc: { attempts: 1 },
     },
     { returnDocument: 'before' }
@@ -714,10 +716,15 @@ function getReleaseMetadata() {
 
   const manualPdfPath = path.resolve(__dirname, '../../../GymOS-Connect-User-Manual.pdf');
   const quickStartPdfPath = path.resolve(__dirname, '../../../GymOS-Connect-Quick-Start.pdf');
-  const externalDownloadUrl = String(process.env.GYMOS_CONNECT_DOWNLOAD_URL || '').trim();
+  const defaultReleaseUrl =
+    'https://github.com/mnataraj2006/Man-and-Machine/releases/download/gymos-connect-v2.0.0/GymOS-Connect-Setup.exe';
+  const externalDownloadUrl =
+    String(process.env.GYMOS_CONNECT_DOWNLOAD_URL || '').trim() || (!existingPath ? defaultReleaseUrl : '');
 
-  let sizeBytes = Number(process.env.GYMOS_CONNECT_INSTALLER_SIZE_BYTES || 0) || 0;
-  let sha256 = String(process.env.GYMOS_CONNECT_INSTALLER_SHA256 || '').trim() || null;
+  let sizeBytes = Number(process.env.GYMOS_CONNECT_INSTALLER_SIZE_BYTES || 0) || (!existingPath ? 127403516 : 0);
+  let sha256 =
+    String(process.env.GYMOS_CONNECT_INSTALLER_SHA256 || '').trim() ||
+    (!existingPath ? '51aa56cc7e7871e496a9101ca35256158e4959ba2e4f672d04bce5eabff136a0' : null);
   if (existingPath) {
     const stat = fs.statSync(existingPath);
     sizeBytes = stat.size;

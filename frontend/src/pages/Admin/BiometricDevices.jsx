@@ -1040,7 +1040,10 @@ export default function BiometricDevices({ onNavigate = null }) {
                   <button
                     type="button"
                     onClick={() =>
-                      biometricService.downloadArtifact('/biometric/gymos-connect/download', 'GymOS-Connect-Setup.exe')
+                      biometricService.downloadArtifact(
+                        releaseInfo?.downloadUrl || '/biometric/gymos-connect/download',
+                        releaseInfo?.installerFileName || 'GymOS-Connect-Setup.exe'
+                      )
                     }
                     className="min-h-[40px] px-4 py-2 rounded-lg border border-[#2A2A32] bg-[#1E1E24] hover:bg-[#2A2A32] text-[#F5F5F7] text-xs sm:text-sm font-medium cursor-pointer"
                   >

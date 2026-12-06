@@ -152,6 +152,8 @@ export default function GymOsConnectHub({
   const [downloadError, setDownloadError] = useState('');
   const [releaseModalTab, setReleaseModalTab] = useState(null); // null | 'guide' | 'requirements' | 'notes'
   const [copiedSha, setCopiedSha] = useState(false);
+  const [copiedPairingCode, setCopiedPairingCode] = useState(false);
+  const [revealedPairingCode, setRevealedPairingCode] = useState('');
   const [busyAction, setBusyAction] = useState(false);
   const [confirmUnpairBridge, setConfirmUnpairBridge] = useState(null);
 
@@ -198,7 +200,8 @@ export default function GymOsConnectHub({
     setDownloading(true);
     setDownloadError('');
     try {
-      await biometricService.downloadArtifact('/biometric/gymos-connect/download', 'GymOS-Connect-Setup.exe');
+      const targetUrl = releaseInfo?.downloadUrl || '/biometric/gymos-connect/download';
+      await biometricService.downloadArtifact(targetUrl, releaseInfo?.installerFileName || 'GymOS-Connect-Setup.exe');
       showToast?.('success', 'GymOS-Connect-Setup.exe download started.');
     } catch (err) {
       const msg = err?.message || 'Installer download failed. Please check release availability.';
@@ -220,8 +223,9 @@ export default function GymOsConnectHub({
       if (state.activePairingCode?._id) {
         await biometricService.cancelPairingCode(state.activePairingCode._id).catch(() => {});
       }
-      await biometricService.createPairingCode({ branchId: targetBranchId, label: 'Gym Reception PC' });
-      showToast?.('success', 'New pairing code generated.');
+      const res = await biometricService.createPairingCode({ branchId: targetBranchId, label: 'Gym Reception PC' });
+      setRevealedPairingCode(res?.pairingCode || '');
+      showToast?.('success', res?.pairingCode ? `New pairing code generated: ${res.pairingCode}` : 'New pairing code generated.');
       await onRefresh?.();
     } catch (err) {
       showToast?.('error', err?.message || 'Failed to regenerate pairing code.');
@@ -235,6 +239,7 @@ export default function GymOsConnectHub({
     setBusyAction(true);
     try {
       await biometricService.cancelPairingCode(state.activePairingCode._id);
+      setRevealedPairingCode('');
       showToast?.('success', 'Pairing session cancelled.');
       await onRefresh?.();
     } catch (err) {
@@ -415,9 +420,37 @@ export default function GymOsConnectHub({
               Pairing code active — enter this code in the GymOS Connect desktop app
             </p>
             <div className="flex flex-wrap items-center gap-3">
-              <code className="px-2.5 py-1 rounded bg-[#111114] border border-amber-500/30 text-sm font-mono font-bold text-[#F5F5F7]">
-                {state.activePairingCode.codePrefix || 'Active'}••••••••
-              </code>
+              {(() => {
+                const visibleCode =
+                  state.activePairingCode.pairingCode ||
+                  revealedPairingCode ||
+                  state.activePairingCode.codeHint ||
+                  'Active••••••••';
+                const canCopy = Boolean(state.activePairingCode.pairingCode || revealedPairingCode);
+                return (
+                  <>
+                    <code className="px-2.5 py-1 rounded bg-[#111114] border border-amber-500/30 text-sm font-mono font-bold tracking-wider text-[#F5F5F7]">
+                      {visibleCode}
+                    </code>
+                    {canCopy && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(visibleCode);
+                            setCopiedPairingCode(true);
+                            setTimeout(() => setCopiedPairingCode(false), 2000);
+                          } catch {}
+                        }}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-amber-500/30 bg-amber-500/10 text-amber-300 text-xs font-medium cursor-pointer"
+                      >
+                        <Copy className="w-3 h-3" />
+                        <span>{copiedPairingCode ? 'Copied' : 'Copy'}</span>
+                      </button>
+                    )}
+                  </>
+                );
+              })()}
               <span className="text-xs text-[#9CA0A8]">
                 Expires: {formatTimestamp(state.activePairingCode.expiresAt)}
               </span>
@@ -428,7 +461,7 @@ export default function GymOsConnectHub({
               type="button"
               disabled={busyAction}
               onClick={handleRegeneratePairing}
-              className="px-3 py-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-200 text-xs font-medium cursor-pointer"
+              className="px-3 py-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-300 text-xs font-medium cursor-pointer"
             >
               Regenerate Code
             </button>
