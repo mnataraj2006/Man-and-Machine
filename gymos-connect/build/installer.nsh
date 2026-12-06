@@ -25,6 +25,7 @@
   nsExec::ExecToLog '"$INSTDIR\resources\service\GymOS-Connect-Service.exe" uninstall'
   nsExec::ExecToLog '"$INSTDIR\resources\service\GymOS-Connect-Service.exe" install'
   nsExec::ExecToLog 'sc.exe failure GymOSConnectBridge reset= 86400 actions= restart/5000/restart/10000/restart/30000'
+  nsExec::ExecToLog 'sc.exe start GymOSConnectBridge'
 
   ; Configure restricted Windows Firewall rule (Private and Domain LAN profiles only, never Public)
   nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="GymOS Connect ADMS"'

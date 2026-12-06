@@ -127,6 +127,13 @@ function createRequestHandler({
         pathname === '/iclock/devicecmd' || pathname === '/iclock/devicecmd.aspx';
 
       if (isCdata || isGetRequest || isDeviceCmd) {
+        if (settings.paired === false) {
+          logger.warn('Rejected ADMS request while bridge is unpaired', {
+            remoteIp: normalizeIp(remoteIp),
+            pathname,
+          });
+          return sendText(res, 503, 'ERROR: GymOS Connect is not paired with a GymOS workspace yet.');
+        }
         const sn = parsedUrl.searchParams.get('SN') || parsedUrl.searchParams.get('sn') || '';
         if (deviceRegistry && sn && !deviceRegistry.isSerialAuthorized(sn)) {
           await deviceRegistry.refreshIfNeededForUnknown(sn);
@@ -142,7 +149,7 @@ function createRequestHandler({
           if (
             (isCdata || isGetRequest) &&
             sn &&
-            validation.reason === 'UNAUTHORIZED_SERIAL' &&
+            (validation.reason === 'SERIAL_NOT_ALLOWED' || validation.reason === 'UNAUTHORIZED_SERIAL') &&
             typeof renderClient?.reportPendingDevice === 'function'
           ) {
             const cleanSn = String(sn).trim().toUpperCase();

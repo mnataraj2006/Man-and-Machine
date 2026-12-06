@@ -33,6 +33,23 @@ function fmtTime(val) {
   }
 }
 
+function formatCheckStatus(status) {
+  switch (status) {
+    case 'PASSED':
+      return 'Passed';
+    case 'FAILED':
+      return 'Failed';
+    case 'WAITING_FOR_DEVICE':
+      return 'Waiting for device';
+    case 'REQUIRES_MANUAL_ACTION':
+      return 'Requires manual action';
+    case 'NOT_APPLICABLE':
+      return 'Not applicable';
+    default:
+      return String(status || 'Unknown');
+  }
+}
+
 function showError(msg) {
   state.error = msg || '';
   const box = el('banner-error');
@@ -198,7 +215,8 @@ function renderWizard() {
 
   if (step === 4) {
     const net = state.networkCheck || { adapters: d.adapters, portCheck: { available: true }, serviceStatus: d.serviceStatus, firewallStatus: d.firewallStatus };
-    const options = (net.adapters || []).map((a) => `<option value="${escapeHtml(a.address)}" ${a.recommended ? 'selected' : ''}>${escapeHtml(a.name)} — ${escapeHtml(a.address)} ${a.virtual ? '(Virtual/VPN - Not Recommended)' : a.recommended ? '(Recommended LAN)' : ''}</option>`).join('');
+    const preferredIp = d.selectedIp || d.recommendedIp;
+    const options = (net.adapters || []).map((a) => `<option value="${escapeHtml(a.address)}" ${a.address === preferredIp ? 'selected' : ''}>${escapeHtml(a.name)} — ${escapeHtml(a.address)} ${a.virtual ? '(Virtual/VPN - Not Recommended)' : a.recommended ? '(Recommended LAN)' : ''}</option>`).join('');
     container.innerHTML = `
       <div class="card">
         <h2>Network Setup</h2>
@@ -212,7 +230,7 @@ function renderWizard() {
           <div class="stat-box"><div class="stat-label">Background Service</div><div class="stat-value">${escapeHtml(net.serviceStatus?.statusText || 'Unknown')}</div></div>
           <div class="stat-box"><div class="stat-label">Windows Firewall</div><div class="stat-value">${net.firewallStatus?.configured ? 'Configured' : 'Check Rule'}</div></div>
         </div>
-        <div class="alert alert-warning" style="margin-top:14px;">Tip: Reserve this computer's IP address (${escapeHtml(d.recommendedIp)}) in your router's DHCP settings so biometric terminals never lose connection after a reboot.</div>
+        <div class="alert alert-warning" style="margin-top:14px;">Tip: Reserve this computer's IP address (${escapeHtml(preferredIp)}) in your router's DHCP settings so biometric terminals never lose connection after a reboot.</div>
         <div class="row-actions">
           <button id="wiz-next-4" class="btn btn-primary">Save Network & Continue</button>
         </div>
@@ -231,7 +249,7 @@ function renderWizard() {
     container.innerHTML = `
       <div class="card">
         <h2>Add Biometric Devices</h2>
-        <p>Register your eSSL X2008 / ZKTeco ADMS terminal(s) for <strong>${escapeHtml(d.config.branch?.name || '')}</strong>, then set the terminal's ADMS Server IP to <strong class="mono">${escapeHtml(d.recommendedIp)}</strong> and Port to <strong class="mono">${escapeHtml(d.config.bridgePort || 8081)}</strong>.</p>
+        <p>Register your eSSL X2008 / ZKTeco ADMS terminal(s) for <strong>${escapeHtml(d.config.branch?.name || '')}</strong>, then set the terminal's ADMS Server IP to <strong class="mono">${escapeHtml(d.selectedIp || d.recommendedIp)}</strong> and Port to <strong class="mono">${escapeHtml(d.config.bridgePort || 8081)}</strong>.</p>
         <div class="grid-2">
           <div class="form-group"><label>Device Name</label><input id="dev-name" class="input" placeholder="e.g. Main Entrance X2008" /></div>
           <div class="form-group"><label>Serial Number</label><input id="dev-sn" class="input" placeholder="e.g. TDBD242100623" /></div>
@@ -267,7 +285,7 @@ function renderWizard() {
   }
 
   if (step === 6) {
-    const rows = (state.diagnostics?.results || []).map((r) => `<tr><td><strong>${escapeHtml(r.label)}</strong></td><td><span class="badge ${escapeHtml(r.status)}">${escapeHtml(r.status)}</span></td><td>${escapeHtml(r.evidence)} ${r.action ? `<div class="stat-sub">${escapeHtml(r.action)}</div>` : ''}</td></tr>`).join('');
+    const rows = (state.diagnostics?.results || []).map((r) => `<tr><td><strong>${escapeHtml(r.label)}</strong></td><td><span class="badge ${escapeHtml(r.status)}">${escapeHtml(formatCheckStatus(r.status))}</span></td><td>${escapeHtml(r.evidence)} ${r.action ? `<div class="stat-sub">${escapeHtml(r.action)}</div>` : ''}</td></tr>`).join('');
     container.innerHTML = `
       <div class="card">
         <h2>Verify Connectivity</h2>
@@ -311,14 +329,31 @@ function renderMainTabs() {
   if (state.activeTab === 'overview') {
     el('page-title').textContent = 'Overview';
     el('page-subtitle').textContent = `${cfg.tenant?.name || 'Gym'} — ${cfg.branch?.name || 'Branch'}`;
+    const localIp = d.selectedIp || d.recommendedIp;
+    const adapterName = d.selectedAdapter?.name || 'No physical LAN adapter';
+    const admsPort = cfg.bridgePort || 8081;
+    const cloudInfo = d.localHealth?.data?.cloud || {};
+    const lastDeviceComm = state.devices
+      .map((dev) => dev.localLastSeenAt || dev.lastHeartbeatAt)
+      .filter(Boolean)
+      .sort()
+      .pop();
+    const configError = !d.localHealth?.reachable
+      ? 'Local ADMS listener is not responding. Check Windows Service or port conflicts.'
+      : cloudInfo.reachable === false
+        ? `Cloud sync error: ${cloudInfo.lastError || 'GymOS Cloud unreachable'}`
+        : !d.firewallStatus?.configured && d.firewallStatus?.supported
+          ? 'Windows Firewall rule "GymOS Connect ADMS" is missing or disabled.'
+          : '';
     container.innerHTML = `
+      ${configError ? `<div class="alert alert-warning">${escapeHtml(configError)}</div>` : ''}
       <div class="grid-3" style="margin-bottom:14px;">
-        <div class="stat-box"><div class="stat-label">Bridge Status</div><div class="stat-value">${d.localHealth?.reachable ? 'Connected' : 'Offline'}</div><div class="stat-sub">${escapeHtml(cfg.bridgeName || '')}</div></div>
-        <div class="stat-box"><div class="stat-label">Background Service</div><div class="stat-value">${escapeHtml(d.serviceStatus?.statusText || 'Unknown')}</div><div class="stat-sub">ADMS Port ${escapeHtml(cfg.bridgePort || 8081)}</div></div>
-        <div class="stat-box"><div class="stat-label">Local Server IP</div><div class="stat-value mono">${escapeHtml(d.recommendedIp)}:${escapeHtml(cfg.bridgePort || 8081)}</div><div class="stat-sub">Set this on biometric terminals</div></div>
+        <div class="stat-box"><div class="stat-label">Workspace Pairing</div><div class="stat-value">${cfg.paired ? 'Paired' : 'Not Paired'}</div><div class="stat-sub">${escapeHtml(cfg.bridgeName || cfg.tenant?.name || '')}</div></div>
+        <div class="stat-box"><div class="stat-label">Local Service & Cloud</div><div class="stat-value">${d.localHealth?.reachable ? 'Listening' : 'Offline'} / ${cloudInfo.reachable === false ? 'Cloud Offline' : 'Cloud OK'}</div><div class="stat-sub">Service: ${escapeHtml(d.serviceStatus?.statusText || 'Unknown')}</div></div>
+        <div class="stat-box"><div class="stat-label">Device Server Config</div><div class="stat-value mono">${escapeHtml(localIp)}:${escapeHtml(admsPort)}</div><div class="stat-sub">Adapter: ${escapeHtml(adapterName)}</div></div>
       </div>
       <div class="grid-3">
-        <div class="stat-box"><div class="stat-label">Registered Devices</div><div class="stat-value">${state.devices.length}</div></div>
+        <div class="stat-box"><div class="stat-label">Connected Devices</div><div class="stat-value">${state.devices.length}</div><div class="stat-sub">Last comm: ${fmtTime(lastDeviceComm)}</div></div>
         <div class="stat-box"><div class="stat-label">Pending Offline Events</div><div class="stat-value">${q.pending}</div><div class="stat-sub">Failed: ${q.failed}</div></div>
         <div class="stat-box"><div class="stat-label">Synced Today</div><div class="stat-value">${d.sqlite?.todaySyncedCount || 0}</div><div class="stat-sub">Last sync: ${fmtTime(q.lastDeliveredAt)}</div></div>
       </div>`;
@@ -376,7 +411,7 @@ function renderMainTabs() {
   if (state.activeTab === 'diagnostics') {
     el('page-title').textContent = 'Diagnostics';
     el('page-subtitle').textContent = 'Real-time connectivity, firewall, service, and SQLite health';
-    const rows = (state.diagnostics?.results || []).map((r) => `<tr><td><strong>${escapeHtml(r.label)}</strong></td><td><span class="badge ${escapeHtml(r.status)}">${escapeHtml(r.status)}</span></td><td>${escapeHtml(r.evidence)} ${r.action ? `<div class="stat-sub">${escapeHtml(r.action)}</div>` : ''}</td></tr>`).join('');
+    const rows = (state.diagnostics?.results || []).map((r) => `<tr><td><strong>${escapeHtml(r.label)}</strong></td><td><span class="badge ${escapeHtml(r.status)}">${escapeHtml(formatCheckStatus(r.status))}</span></td><td>${escapeHtml(r.evidence)} ${r.action ? `<div class="stat-sub">${escapeHtml(r.action)}</div>` : ''}</td></tr>`).join('');
     container.innerHTML = `
       <div class="card">
         <div class="row-actions" style="margin-top:0; margin-bottom:14px;">

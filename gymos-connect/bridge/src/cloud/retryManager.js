@@ -69,11 +69,23 @@ function createRetryManager({ queue, renderClient, settings, logger }) {
         const batch = queue.claimPendingBatch(settings.batchFlushLimit, Date.now());
         if (batch.length === 0) break;
 
-        for (const event of batch) {
-          if (stopped) break;
+        for (let i = 0; i < batch.length; i += 1) {
+          const event = batch[i];
+          if (stopped) {
+            if (typeof queue.releaseToPending === 'function') {
+              queue.releaseToPending(batch.slice(i).map((e) => e.id), 0);
+            }
+            break;
+          }
           const outcome = await processSingleEvent(event);
           if (outcome && outcome.rateLimited) {
             logger.warn('Pausing ADMS batch flush due to HTTP 429 rate limit');
+            if (typeof queue.releaseToPending === 'function') {
+              queue.releaseToPending(
+                batch.slice(i + 1).map((e) => e.id),
+                settings.retryBaseDelayMs
+              );
+            }
             break;
           }
         }

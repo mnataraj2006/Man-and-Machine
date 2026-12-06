@@ -721,10 +721,10 @@ function getReleaseMetadata() {
   const externalDownloadUrl =
     String(process.env.GYMOS_CONNECT_DOWNLOAD_URL || '').trim() || (!existingPath ? defaultReleaseUrl : '');
 
-  let sizeBytes = Number(process.env.GYMOS_CONNECT_INSTALLER_SIZE_BYTES || 0) || (!existingPath ? 127403516 : 0);
+  let sizeBytes = Number(process.env.GYMOS_CONNECT_INSTALLER_SIZE_BYTES || 0) || (!existingPath ? 127404999 : 0);
   let sha256 =
     String(process.env.GYMOS_CONNECT_INSTALLER_SHA256 || '').trim() ||
-    (!existingPath ? '51aa56cc7e7871e496a9101ca35256158e4959ba2e4f672d04bce5eabff136a0' : null);
+    (!existingPath ? 'a662dbbc449908e530c6e565cd04ebe595da467b02693ffa56678591d3b3c0b5' : null);
   if (existingPath) {
     const stat = fs.statSync(existingPath);
     sizeBytes = stat.size;

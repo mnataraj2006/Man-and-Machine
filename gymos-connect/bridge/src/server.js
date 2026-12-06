@@ -1,6 +1,7 @@
 const http = require('node:http');
 const os = require('node:os');
 const { loadSettings } = require('./config/settings');
+const credentialStore = require('./config/credentialStore');
 const { createLogger } = require('./monitoring/logger');
 const { openDatabase } = require('./storage/database');
 const { createEventQueue } = require('./storage/eventQueue');
@@ -36,8 +37,11 @@ function createBridgeServer(customSettings = null, customOptions = {}) {
 
   const server = http.createServer(requestHandler);
   let bridgeHeartbeatTimer = null;
+  let pairingWatchTimer = null;
+  let activeRuntimeStarted = false;
 
   function emitBridgeHeartbeat() {
+    if (settings.paired === false) return Promise.resolve();
     const stats = queue.getQueueStats();
     const todaySyncedCount = typeof queue.getTodaySyncedCount === 'function' ? queue.getTodaySyncedCount() : 0;
     return renderClient
@@ -58,13 +62,9 @@ function createBridgeServer(customSettings = null, customOptions = {}) {
       .catch(() => {});
   }
 
-  async function start() {
-    if (typeof queue.logActivity === 'function') {
-      queue.logActivity('SERVICE', 'INFO', `GymOS Connect bridge engine started on port ${settings.bridgePort}.`);
-    }
-    if (typeof queue.pruneOldDeliveredEvents === 'function') {
-      queue.pruneOldDeliveredEvents(14);
-    }
+  function startActiveBridgeRuntime() {
+    if (activeRuntimeStarted) return;
+    activeRuntimeStarted = true;
     deviceRegistry.start();
     retryManager.start();
     if (!customOptions.disableFileLogs) {
@@ -74,10 +74,64 @@ function createBridgeServer(customSettings = null, customOptions = {}) {
     if (typeof bridgeHeartbeatTimer.unref === 'function') {
       bridgeHeartbeatTimer.unref();
     }
+  }
+
+  async function start() {
+    if (typeof queue.logActivity === 'function') {
+      queue.logActivity(
+        'SERVICE',
+        'INFO',
+        settings.paired === false
+          ? `GymOS Connect bridge engine started in standby on port ${settings.bridgePort} (awaiting pairing).`
+          : `GymOS Connect bridge engine started on port ${settings.bridgePort}.`
+      );
+    }
+    if (typeof queue.pruneOldDeliveredEvents === 'function') {
+      queue.pruneOldDeliveredEvents(14);
+    }
+
+    if (settings.paired !== false) {
+      startActiveBridgeRuntime();
+    } else {
+      logger.info('GymOS Connect started in standby mode awaiting workspace pairing');
+      pairingWatchTimer = setInterval(() => {
+        try {
+          const refreshed = loadSettings({ ...customOptions, allowUnpaired: true });
+          if (refreshed.paired && refreshed.bridgeSharedSecret) {
+            Object.assign(settings, refreshed);
+            clearInterval(pairingWatchTimer);
+            pairingWatchTimer = null;
+            logger.info('Pairing detected; activating GymOS Connect bridge runtime', {
+              bridgeId: settings.bridgeId,
+            });
+            if (typeof queue.logActivity === 'function') {
+              queue.logActivity('PAIRING', 'INFO', 'Bridge pairing detected; background sync activated.');
+            }
+            startActiveBridgeRuntime();
+          }
+        } catch {
+          // Ignore transient read errors while config is being written
+        }
+      }, 2000);
+      if (typeof pairingWatchTimer.unref === 'function') {
+        pairingWatchTimer.unref();
+      }
+    }
+
     await new Promise((resolve, reject) => {
-      server.once('error', reject);
+      server.once('error', (err) => {
+        if (err.code === 'EADDRINUSE') {
+          reject(
+            new Error(
+              `Port ${settings.bridgePort} is already in use by another application. Free port ${settings.bridgePort} or change ADMS Listening Port in GymOS Connect Settings.`
+            )
+          );
+          return;
+        }
+        reject(err);
+      });
       server.listen(settings.bridgePort, settings.bridgeHost, () => {
-        server.removeListener('error', reject);
+        server.removeAllListeners('error');
         resolve();
       });
     });
@@ -96,6 +150,10 @@ function createBridgeServer(customSettings = null, customOptions = {}) {
 
   async function stop() {
     logger.info('Stopping ManAndMachine-ADMS-Bridge');
+    if (pairingWatchTimer) {
+      clearInterval(pairingWatchTimer);
+      pairingWatchTimer = null;
+    }
     if (bridgeHeartbeatTimer) {
       clearInterval(bridgeHeartbeatTimer);
       bridgeHeartbeatTimer = null;
@@ -126,7 +184,7 @@ function createBridgeServer(customSettings = null, customOptions = {}) {
 if (require.main === module) {
   let bridge;
   try {
-    bridge = createBridgeServer();
+    bridge = createBridgeServer(null, { allowUnpaired: true });
   } catch (err) {
     console.error(`[FATAL] Failed to initialize ManAndMachine-ADMS-Bridge: ${err.message}`);
     process.exit(1);

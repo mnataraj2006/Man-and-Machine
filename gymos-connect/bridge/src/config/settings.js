@@ -81,12 +81,14 @@ function loadSettings(options = {}) {
   }
 
   const bridgeSharedSecret = (process.env.BRIDGE_SHARED_SECRET || storedSecret || '').trim();
-  if (!bridgeSharedSecret) {
+  const isPaired = Boolean(bridgeSharedSecret);
+  if (!isPaired && !options.allowUnpaired) {
     const err = new Error('GymOS Connect is not paired yet. Open GymOS Connect to enter your pairing code.');
     err.code = 'NOT_PAIRED';
     throw err;
   }
   if (
+    isPaired &&
     bridgeSharedSecret === 'replace-with-strong-shared-secret' &&
     process.env.NODE_ENV !== 'test'
   ) {
@@ -96,16 +98,17 @@ function loadSettings(options = {}) {
   const allowedDeviceSerials = parseCsvList(process.env.ALLOWED_DEVICE_SERIALS);
   const allowedDeviceIps = parseCsvList(process.env.ALLOWED_DEVICE_IPS);
 
-  const defaultDbPath = storedConfig.paired ? storePaths.sqlitePath : './data/bridge.sqlite';
+  const defaultDbPath = !options.skipCredentialStore ? storePaths.sqlitePath : './data/bridge.sqlite';
   const sqliteDbPathRaw = (process.env.SQLITE_DB_PATH || defaultDbPath).trim();
   const sqliteDbPath =
     sqliteDbPathRaw === ':memory:' ? ':memory:' : path.resolve(cwd, sqliteDbPathRaw);
 
-  const defaultLogDir = storedConfig.paired ? storePaths.logsDir : './logs';
+  const defaultLogDir = !options.skipCredentialStore ? storePaths.logsDir : './logs';
   const logDirRaw = (process.env.LOG_DIR || defaultLogDir).trim();
   const logDir = path.resolve(cwd, logDirRaw);
 
   return {
+    paired: isPaired,
     bridgeId: (process.env.BRIDGE_ID || storedConfig.bridgeId || 'default').trim(),
     installationId: storedConfig.installationId || '',
     softwareVersion: '2.0.0',

@@ -147,6 +147,29 @@ function createEventQueue(db) {
     return res.changes;
   }
 
+  function releaseToPending(ids = [], delayMs = 0) {
+    if (!Array.isArray(ids) || ids.length === 0) return 0;
+    const now = Date.now();
+    const nextRetryAt = now + Math.max(0, Number(delayMs) || 0);
+    const stmt = db.prepare(`
+      UPDATE outbox_events
+      SET status = 'PENDING', next_retry_at = ?, updated_at = ?
+      WHERE id = ? AND status = 'PROCESSING'
+    `);
+    let updated = 0;
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      for (const id of ids) {
+        updated += stmt.run(nextRetryAt, now, id).changes;
+      }
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+    return updated;
+  }
+
   function claimPendingBatch(limit = 20, nowMs = Date.now()) {
     db.exec('BEGIN IMMEDIATE');
     try {
@@ -320,6 +343,7 @@ function createEventQueue(db) {
   return {
     enqueueEvent,
     recoverStuckProcessing,
+    releaseToPending,
     claimPendingBatch,
     markDelivered,
     markRetryOrFailed,

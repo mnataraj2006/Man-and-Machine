@@ -238,9 +238,9 @@ h1 { margin: 0; font-size: 20px; font-weight: 700; }
   border: 1px solid var(--border);
 }
 .badge.PASSED, .badge.ONLINE, .badge.ACTIVE { background: var(--ok-bg); color: var(--ok-text); border-color: var(--ok-border); }
-.badge.WARNING, .badge.OFFLINE { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-border); }
+.badge.WARNING, .badge.OFFLINE, .badge.WAITING_FOR_DEVICE, .badge.REQUIRES_MANUAL_ACTION, .badge.PENDING { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-border); }
 .badge.FAILED, .badge.REVOKED { background: var(--err-bg); color: var(--err-text); border-color: var(--err-border); }
-.badge.NOT_TESTED { background: #F1F5F9; color: var(--muted); }
+.badge.NOT_TESTED, .badge.NOT_APPLICABLE { background: #F1F5F9; color: var(--muted); }
 
 .alert {
   padding: 11px 14px;

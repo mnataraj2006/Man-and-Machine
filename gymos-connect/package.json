@@ -46,7 +46,7 @@
           ]
         }
       ],
-      "requestedExecutionLevel": "requireAdministrator",
+      "requestedExecutionLevel": "asInvoker",
       "artifactName": "GymOS-Connect-Setup.exe"
     },
     "nsis": {

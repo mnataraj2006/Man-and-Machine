@@ -213,6 +213,8 @@ function registerIpcHandlers() {
     const config = credentialStore.loadConfig();
     const adapters = networkUtils.detectNetworkAdapters();
     const recommendedAdapter = adapters.find((a) => a.recommended) || adapters[0] || null;
+    const selectedAdapter =
+      adapters.find((a) => config.lastKnownIp && a.address === config.lastKnownIp) || recommendedAdapter;
     const serviceStatus = networkUtils.getWindowsServiceStatus('GymOSConnectBridge');
     const firewallStatus = networkUtils.getFirewallRuleStatus('GymOS Connect ADMS');
     const localHealth = await getLocalBridgeHealth(config.bridgePort || 8081);
@@ -221,13 +223,15 @@ function registerIpcHandlers() {
     const ipChanged = Boolean(
       config.lastKnownIp &&
       recommendedAdapter &&
-      config.lastKnownIp !== recommendedAdapter.address
+      !adapters.some((a) => a.address === config.lastKnownIp)
     );
 
     return {
       appVersion: APP_VERSION,
       config,
       adapters,
+      selectedAdapter,
+      selectedIp: selectedAdapter?.address || '127.0.0.1',
       recommendedIp: recommendedAdapter?.address || '127.0.0.1',
       ipChanged,
       serviceStatus,
@@ -392,26 +396,135 @@ function registerIpcHandlers() {
     const secret = credentialStore.loadCredential();
     const cloudUrl = config.cloudUrl.replace(/\/+$/, '');
     const port = config.bridgePort || 8081;
+    const adapters = networkUtils.detectNetworkAdapters();
+    const lanAdapters = adapters.filter((a) => a.recommended);
+    const selectedAdapter =
+      adapters.find((a) => config.lastKnownIp && a.address === config.lastKnownIp) || lanAdapters[0] || adapters[0] || null;
 
     const results = [];
-    // 1. Internet & 2. Cloud Endpoint
-    const healthRes = await fetchJson(`${cloudUrl}/api/health`, { timeoutMs: 6000 });
+
+    // 1. Windows service running
+    const svc = networkUtils.getWindowsServiceStatus('GymOSConnectBridge');
     results.push({
-      key: 'internet',
-      label: 'Internet Connectivity',
-      status: healthRes.status > 0 ? 'PASSED' : 'FAILED',
-      evidence: healthRes.status > 0 ? 'HTTPS connection to GymOS Cloud succeeded.' : `Network error: ${healthRes.error || 'Unreachable'}`,
-      action: healthRes.status > 0 ? '' : 'Check LAN cable, Wi-Fi, or router internet access.',
-    });
-    results.push({
-      key: 'cloud',
-      label: 'GymOS Cloud Endpoint',
-      status: healthRes.ok ? 'PASSED' : 'FAILED',
-      evidence: healthRes.ok ? `Cloud API online (HTTP ${healthRes.status}).` : `HTTP ${healthRes.status || 0} (${healthRes.error || 'Unavailable'})`,
-      action: healthRes.ok ? '' : 'Wait a moment and retry, or contact GymOS Support.',
+      key: 'service',
+      label: '1. Windows Service Running',
+      status: !svc.supported
+        ? 'NOT_APPLICABLE'
+        : svc.running
+          ? 'PASSED'
+          : svc.installed
+            ? 'FAILED'
+            : 'REQUIRES_MANUAL_ACTION',
+      evidence: svc.statusText,
+      action: !svc.supported || svc.running
+        ? ''
+        : svc.installed
+          ? 'Click "Restart Service" or start GymOSConnectBridge in Windows Services (services.msc).'
+          : 'Re-run the GymOS Connect installer as Administrator to register the Windows Service.',
     });
 
-    // 3. Bridge Auth & 4. Subscription Entitlement
+    // 2. Local database writable
+    const paths = credentialStore.getPaths();
+    let dbWritable = false;
+    let dbWriteErr = '';
+    try {
+      credentialStore.ensureDirectories();
+      fs.accessSync(paths.dataDir, fs.constants.W_OK);
+      dbWritable = true;
+    } catch (err) {
+      dbWriteErr = err.message;
+    }
+    const sqlite = readLocalSqliteSnapshot();
+    const dbOk = dbWritable && (!sqlite.exists || sqlite.dbHealth.ok);
+    results.push({
+      key: 'sqlite',
+      label: '2. Local Database Writable',
+      status: dbOk ? 'PASSED' : 'FAILED',
+      evidence: !dbWritable
+        ? `Database directory not writable: ${dbWriteErr}`
+        : sqlite.exists && !sqlite.dbHealth.ok
+          ? `SQLite integrity check failed: ${sqlite.dbHealth.error}`
+          : sqlite.dbHealth.diskLowWarning
+            ? `Database writable, but low disk space (<100 MB free).`
+            : `Writable (${paths.sqlitePath}). Pending: ${sqlite.queue.pending}, Delivered today: ${sqlite.todaySyncedCount}.`,
+      action: dbOk ? '' : 'Re-run the installer as Administrator to repair ProgramData folder permissions.',
+    });
+
+    // 3. LAN network available
+    results.push({
+      key: 'lan',
+      label: '3. LAN Network Available',
+      status: lanAdapters.length > 0 ? 'PASSED' : adapters.length > 0 ? 'REQUIRES_MANUAL_ACTION' : 'FAILED',
+      evidence:
+        lanAdapters.length > 0
+          ? `${lanAdapters.length} local LAN adapter(s) detected (${lanAdapters.map((a) => `${a.name}: ${a.address}`).join(', ')}).`
+          : adapters.length > 0
+            ? `Only virtual/VPN adapters detected (${adapters.map((a) => a.address).join(', ')}).`
+            : 'No active IPv4 network adapters detected.',
+      action:
+        lanAdapters.length > 0
+          ? ''
+          : 'Connect this PC to the same Wi-Fi or Ethernet router as your biometric device and disable guest/client isolation.',
+    });
+
+    // 4. Correct local IP selected
+    const ipValid = Boolean(selectedAdapter && !selectedAdapter.virtual);
+    results.push({
+      key: 'local_ip',
+      label: '4. Correct Local IP Selected',
+      status: !selectedAdapter ? 'FAILED' : ipValid ? 'PASSED' : 'REQUIRES_MANUAL_ACTION',
+      evidence: selectedAdapter
+        ? `Selected ${selectedAdapter.address} (${selectedAdapter.name})${selectedAdapter.virtual ? ' — Virtual/VPN adapter' : ''}.`
+        : 'No local IPv4 address selected.',
+      action: ipValid
+        ? ''
+        : 'Open Network Setup (or Overview) and select your physical Wi-Fi or Ethernet LAN adapter.',
+    });
+
+    // 5. ADMS port listening
+    const localHealth = await getLocalBridgeHealth(port);
+    const portCheck = !localHealth.reachable ? await networkUtils.checkPortAvailable(port) : { available: true };
+    results.push({
+      key: 'listener',
+      label: `5. ADMS Port ${port} Listening`,
+      status: localHealth.reachable ? 'PASSED' : !portCheck.available ? 'FAILED' : 'REQUIRES_MANUAL_ACTION',
+      evidence: localHealth.reachable
+        ? `ADMS listener active on 0.0.0.0:${port} (local health HTTP ${localHealth.statusCode}).`
+        : !portCheck.available
+          ? `The configured ADMS port ${port} is already in use by another application.`
+          : `ADMS listener is not responding on port ${port} (${localHealth.error || 'offline'}).`,
+      action: localHealth.reachable
+        ? ''
+        : !portCheck.available
+          ? `Free port ${port} or change ADMS Listening Port in Settings.`
+          : 'Start the GymOS Connect background service.',
+    });
+
+    // 6. Windows Firewall configuration
+    const fw = networkUtils.getFirewallRuleStatus('GymOS Connect ADMS');
+    results.push({
+      key: 'firewall',
+      label: '6. Windows Firewall Configuration',
+      status: !fw.supported ? 'NOT_APPLICABLE' : fw.configured ? 'PASSED' : 'REQUIRES_MANUAL_ACTION',
+      evidence: fw.details,
+      action: !fw.supported || fw.configured
+        ? ''
+        : 'The Windows Firewall may be blocking device communication. Re-run the installer as Administrator to create the inbound LAN rule.',
+    });
+
+    // 7. Cloud API reachable
+    const healthRes = await fetchJson(`${cloudUrl}/api/health`, { timeoutMs: 6000 });
+    results.push({
+      key: 'cloud',
+      label: '7. Cloud API Reachable',
+      status: healthRes.ok ? 'PASSED' : 'FAILED',
+      evidence: healthRes.ok
+        ? `GymOS Cloud API reachable (${cloudUrl}, HTTP ${healthRes.status}).`
+        : `Cloud API unreachable (${healthRes.error || `HTTP ${healthRes.status || 0}`}).`,
+      action: healthRes.ok ? '' : 'Verify internet connectivity and DNS access to GymOS Cloud.',
+    });
+
+    // 8. Gym workspace pairing valid
     let diagRes = null;
     if (config.paired && secret) {
       diagRes = await fetchJson(`${cloudUrl}/api/bridge/diagnostics`, {
@@ -419,98 +532,79 @@ function registerIpcHandlers() {
       });
     }
     results.push({
-      key: 'auth',
-      label: 'Bridge Authentication',
-      status: !config.paired ? 'NOT_TESTED' : diagRes?.ok ? 'PASSED' : 'FAILED',
+      key: 'pairing',
+      label: '8. Gym Workspace Pairing Valid',
+      status: !config.paired ? 'REQUIRES_MANUAL_ACTION' : diagRes?.ok ? 'PASSED' : 'FAILED',
       evidence: !config.paired
-        ? 'Bridge is not paired yet.'
+        ? 'GymOS Connect is not paired with a gym workspace yet.'
         : diagRes?.ok
-          ? `Authenticated as ${diagRes.json?.bridge?.bridgeId}.`
-          : diagRes?.json?.message || 'Bridge credential rejected or revoked.',
-      action: diagRes?.ok ? '' : 'Re-pair this computer using a new pairing code from GymOS.',
-    });
-    results.push({
-      key: 'entitlement',
-      label: 'Subscription Entitlement',
-      status: !config.paired ? 'NOT_TESTED' : diagRes?.json?.entitlementActive ? 'PASSED' : diagRes?.status === 403 ? 'FAILED' : 'NOT_TESTED',
-      evidence: diagRes?.json?.entitlementActive
-        ? 'Biometric Integration entitlement is active.'
-        : diagRes?.status === 403
-          ? diagRes?.json?.message || 'Biometric Integration is not active on your plan.'
-          : 'Requires active cloud authentication.',
-      action: diagRes?.status === 403 ? 'Check your gym SaaS subscription in GymOS Billing.' : '',
+          ? `Paired with ${diagRes.json?.tenant?.name || 'Gym'} — ${diagRes.json?.branch?.name || 'Branch'} (${diagRes.json?.bridge?.bridgeId}).`
+          : diagRes?.json?.message || 'The GymOS workspace pairing has expired, been revoked, or is invalid.',
+      action: !config.paired || !diagRes?.ok
+        ? 'Generate a new pairing code in GymOS Web Dashboard → Biometric Devices and re-pair this computer.'
+        : '',
     });
 
-    // 5. Background Service & 6. Local ADMS Listener
-    const svc = networkUtils.getWindowsServiceStatus('GymOSConnectBridge');
-    const localHealth = await getLocalBridgeHealth(port);
-    results.push({
-      key: 'service',
-      label: 'Background Service Status',
-      status: !svc.supported ? 'WARNING' : svc.running ? 'PASSED' : svc.installed ? 'FAILED' : 'WARNING',
-      evidence: svc.statusText,
-      action: svc.running ? '' : 'Click "Restart Service" or verify Windows Services (GymOSConnectBridge).',
-    });
-    results.push({
-      key: 'listener',
-      label: `Local ADMS Listener (Port ${port})`,
-      status: localHealth.reachable ? 'PASSED' : 'FAILED',
-      evidence: localHealth.reachable ? `Listening on 127.0.0.1:${port}.` : `Listener not responding (${localHealth.error || 'offline'}).`,
-      action: localHealth.reachable ? '' : 'Start the GymOS Connect background service and check for port conflicts.',
-    });
-
-    // 7. Firewall
-    const fw = networkUtils.getFirewallRuleStatus('GymOS Connect ADMS');
-    results.push({
-      key: 'firewall',
-      label: 'Windows Firewall Rule',
-      status: !fw.supported ? 'NOT_TESTED' : fw.configured ? 'PASSED' : 'WARNING',
-      evidence: fw.details,
-      action: fw.configured ? '' : 'Re-run installer as Administrator to add the Private/Domain LAN rule.',
-    });
-
-    // 8. SQLite Health
-    const sqlite = readLocalSqliteSnapshot();
-    results.push({
-      key: 'sqlite',
-      label: 'SQLite Database Health',
-      status: !sqlite.exists ? 'WARNING' : sqlite.dbHealth.ok ? (sqlite.dbHealth.diskLowWarning ? 'WARNING' : 'PASSED') : 'FAILED',
-      evidence: !sqlite.exists
-        ? 'Database will be created when service starts.'
-        : sqlite.dbHealth.ok
-          ? `Integrity OK. Pending: ${sqlite.queue.pending}, Delivered today: ${sqlite.todaySyncedCount}.`
-          : `Integrity check failed: ${sqlite.dbHealth.error}`,
-      action: sqlite.dbHealth.diskLowWarning ? 'Free up disk space on the system drive (<100 MB free).' : '',
-    });
-
-    // 9. Device Communication & 10. Event Sync & 11. Command Sync
+    // 9. Registered biometric device authorized
     const devices = diagRes?.json?.devices || [];
-    const seenDevices = devices.filter((d) => Boolean(d.lastHeartbeatAt) || sqlite.devices.some((sd) => sd.deviceSerial === d.serialNumber && sd.lastSeenAt));
+    const activeDevices = devices.filter((d) => d.isActive !== false);
     results.push({
-      key: 'devices',
-      label: 'Device Communication',
-      status: devices.length === 0 ? 'NOT_TESTED' : seenDevices.length > 0 ? 'PASSED' : 'WARNING',
-      evidence:
-        devices.length === 0
-          ? 'No biometric devices registered yet.'
-          : `${seenDevices.length}/${devices.length} registered device(s) have communicated.`,
-      action: devices.length > 0 && seenDevices.length === 0 ? 'Verify ADMS Server IP and Port on the biometric terminal.' : '',
+      key: 'devices_auth',
+      label: '9. Registered Biometric Device Authorized',
+      status: !config.paired || !diagRes?.ok
+        ? 'NOT_APPLICABLE'
+        : activeDevices.length > 0
+          ? 'PASSED'
+          : 'REQUIRES_MANUAL_ACTION',
+      evidence: !config.paired || !diagRes?.ok
+        ? 'Requires valid workspace pairing.'
+        : activeDevices.length > 0
+          ? `${activeDevices.length} authorized biometric device(s) assigned to this branch.`
+          : 'No biometric devices registered for this branch yet.',
+      action: activeDevices.length === 0 && config.paired && diagRes?.ok
+        ? 'Register your eSSL X2008 serial number in the Devices tab or GymOS Web Dashboard.'
+        : '',
     });
 
+    // 10. Biometric device heartbeat received
+    const seenDevices = activeDevices.filter(
+      (d) => Boolean(d.lastHeartbeatAt) || sqlite.devices.some((sd) => sd.deviceSerial === d.serialNumber && sd.lastSeenAt)
+    );
+    results.push({
+      key: 'heartbeat',
+      label: '10. Biometric Device Heartbeat Received',
+      status: activeDevices.length === 0
+        ? 'NOT_APPLICABLE'
+        : seenDevices.length > 0
+          ? 'PASSED'
+          : 'WAITING_FOR_DEVICE',
+      evidence: activeDevices.length === 0
+        ? 'No registered devices to monitor.'
+        : seenDevices.length > 0
+          ? `${seenDevices.length}/${activeDevices.length} device(s) have sent a live ADMS heartbeat.`
+          : 'The biometric device has not communicated with this computer yet.',
+      action: activeDevices.length > 0 && seenDevices.length === 0
+        ? `On the biometric terminal, set ADMS Server IP to ${selectedAdapter?.address || 'this PC LAN IP'} and Port to ${port}, and ensure both are on the same LAN.`
+        : '',
+    });
+
+    // 11. Attendance synchronization operational
     results.push({
       key: 'sync',
-      label: 'Event Synchronization',
-      status: !sqlite.exists ? 'NOT_TESTED' : sqlite.queue.failed > 0 ? 'WARNING' : 'PASSED',
-      evidence: `Pending: ${sqlite.queue.pending}, Failed: ${sqlite.queue.failed}, Delivered today: ${sqlite.todaySyncedCount}.`,
-      action: sqlite.queue.failed > 0 ? 'Review failed events in the Activity tab.' : '',
-    });
-
-    results.push({
-      key: 'commands',
-      label: 'Device Command Communication',
-      status: devices.length === 0 ? 'NOT_TESTED' : seenDevices.length > 0 ? 'PASSED' : 'NOT_TESTED',
-      evidence: seenDevices.length > 0 ? 'ADMS /iclock/getrequest polling active.' : 'Waiting for first device heartbeat.',
-      action: '',
+      label: '11. Attendance Synchronization Operational',
+      status: !config.paired || !diagRes?.ok
+        ? 'NOT_APPLICABLE'
+        : sqlite.queue.failed > 0
+          ? 'FAILED'
+          : seenDevices.length === 0
+            ? 'WAITING_FOR_DEVICE'
+            : 'PASSED',
+      evidence: !config.paired || !diagRes?.ok
+        ? 'Requires valid workspace pairing.'
+        : `Pending: ${sqlite.queue.pending}, Failed: ${sqlite.queue.failed}, Delivered today: ${sqlite.todaySyncedCount}.`,
+      action: sqlite.queue.failed > 0
+        ? 'Review failed events in the Activity tab and verify cloud subscription entitlement.'
+        : '',
     });
 
     return {
