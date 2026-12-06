@@ -6,11 +6,11 @@ export default function LandingFAQ() {
   const [openIndex, setOpenIndex] = useState(0);
 
   return (
-    <section className="gl-section border-t border-[#E4E4E7] bg-[#F4F3EF]">
+    <section className="gl-section border-t border-[#DCE2E9] bg-[#F1F4F8]">
       <div className="gl-container flex max-w-3xl flex-col gap-8">
-        <h2 className="gl-h2 text-center text-[#19191D]">Frequently asked questions.</h2>
+        <h2 className="gl-h2 text-center text-[#141820]">Frequently asked questions.</h2>
 
-        <div className="divide-y divide-[#E4E4E7] border-y border-[#E4E4E7] bg-[#FFFFFF] px-5 sm:px-7">
+        <div className="divide-y divide-[#DCE2E9] rounded-[8px] border border-[#DCE2E9] bg-[#FFFFFF] px-5 sm:px-7">
           {LANDING_FAQS.map((faq, idx) => {
             const isOpen = openIndex === idx;
             return (
@@ -23,21 +23,21 @@ export default function LandingFAQ() {
                 >
                   <span
                     className={`text-[15px] font-semibold lg:text-[16px] ${
-                      isOpen ? 'text-[#C51D35]' : 'text-[#19191D]'
+                      isOpen ? 'text-[#C8102E]' : 'text-[#141820]'
                     }`}
                   >
                     {faq.q}
                   </span>
                   <ChevronDown
                     className={`h-4 w-4 shrink-0 transition-transform duration-150 ${
-                      isOpen ? 'rotate-180 text-[#C51D35]' : 'text-[#71717A]'
+                      isOpen ? 'rotate-180 text-[#C8102E]' : 'text-[#64748B]'
                     }`}
                     strokeWidth={1.75}
                   />
                 </button>
                 <div className="gl-faq-content" data-open={isOpen ? 'true' : 'false'}>
                   <div className="gl-faq-inner">
-                    <p className="gl-body pb-4 text-[#71717A] lg:pb-5">{faq.a}</p>
+                    <p className="gl-body pb-4 text-[#64748B] lg:pb-5">{faq.a}</p>
                   </div>
                 </div>
               </div>

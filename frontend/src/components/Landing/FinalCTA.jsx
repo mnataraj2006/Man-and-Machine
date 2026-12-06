@@ -5,13 +5,13 @@ export default function FinalCTA({ go }) {
   return (
     <section className="gl-section bg-[#FFFFFF]">
       <div className="gl-container">
-        <div className="gl-obsidian-grid flex flex-col items-center gap-4 rounded-[8px] bg-[#19191D] px-6 py-12 text-center sm:px-12 lg:py-16">
-          <span className="h-1 w-10 rounded-full bg-[#C51D35]" aria-hidden="true" />
-          <h2 className="gl-h2 text-balance text-white">
+        <div className="gl-obsidian-grid flex flex-col items-center gap-4 rounded-[8px] bg-[#141820] px-6 py-12 text-center sm:px-12 lg:py-16">
+          <span className="h-1 w-10 rounded-full bg-[#C8102E]" aria-hidden="true" />
+          <h2 className="gl-h2 text-balance text-[#FFFFFF]">
             <span className="block">Spend less time managing.</span>
             <span className="block">More time growing.</span>
           </h2>
-          <p className="gl-lead max-w-xl text-white/70">
+          <p className="gl-lead max-w-xl text-[#CBD5E1]">
             Bring your entire gym business together with GymOS.
           </p>
           <div className="pt-2">

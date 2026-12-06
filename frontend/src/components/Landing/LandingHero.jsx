@@ -6,18 +6,18 @@ const BAR_MONTHS = ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export default function LandingHero({ go, scrollToSection }) {
   return (
-    <section className="relative overflow-hidden bg-[#FFFFFF]">
+    <section className="relative overflow-hidden bg-[#F1F4F8]">
       <div className="gl-container grid grid-cols-1 items-center gap-10 pb-12 pt-8 lg:grid-cols-12 lg:gap-10 lg:pb-16 lg:pt-12">
         {/* Left Column */}
         <div className="gl-hero-enter flex flex-col gap-5 lg:col-span-5">
           <p className="gl-kicker">Gym management software</p>
 
-          <h1 className="gl-h1 text-balance text-[#19191D]">
+          <h1 className="gl-h1 text-balance text-[#141820]">
             <span className="block">Your gym.</span>
-            <span className="block text-[#C51D35]">One powerful platform.</span>
+            <span className="block text-[#C8102E]">One powerful platform.</span>
           </h1>
 
-          <p className="gl-lead max-w-md text-pretty text-[#71717A]">
+          <p className="gl-lead max-w-md text-pretty text-[#475569]">
             Manage memberships, payments, attendance and your team — all in one place.
           </p>
 
@@ -34,28 +34,28 @@ export default function LandingHero({ go, scrollToSection }) {
             <button
               type="button"
               onClick={() => scrollToSection('pricing')}
-              className="text-[14px] font-medium text-[#19191D] underline decoration-[#D4D4D8] underline-offset-4 transition-colors duration-150 hover:text-[#C51D35] hover:decoration-[#C51D35] cursor-pointer"
+              className="text-[14px] font-medium text-[#141820] underline decoration-[#CBD5E1] underline-offset-4 transition-colors duration-150 hover:text-[#C8102E] hover:decoration-[#C8102E] cursor-pointer"
             >
               View Pricing
             </button>
           </div>
 
-          <p className="gl-body-sm pt-1 text-[#71717A]">
+          <p className="gl-body-sm pt-1 text-[#475569]">
             Joining an existing gym?{' '}
             <button
               type="button"
               onClick={() => go('/register-member')}
-              className="font-medium text-[#19191D] underline decoration-[#D4D4D8] underline-offset-4 transition-colors duration-150 hover:text-[#C51D35] hover:decoration-[#C51D35] cursor-pointer"
+              className="font-medium text-[#141820] underline decoration-[#CBD5E1] underline-offset-4 transition-colors duration-150 hover:text-[#C8102E] hover:decoration-[#C8102E] cursor-pointer"
             >
               Join your gym →
             </button>
           </p>
         </div>
 
-        {/* Right Column — Layered Product Composition over Architectural Gym Backdrop */}
+        {/* Right Column — Layered Product Composition over Cool Arctic Backdrop */}
         <div className="gl-hero-enter-delay lg:col-span-7">
-          <div className="relative rounded-[8px] border border-[#E4E4E7] bg-[#F4F3EF] p-4 sm:p-6 lg:p-7">
-            {/* Architectural Gym Reception Backdrop */}
+          <div className="relative rounded-[8px] border border-[#DCE2E9] bg-[#E8EDF3] p-4 sm:p-6 lg:p-7">
+            {/* Architectural Backdrop with Cool Slate Scrim */}
             <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[8px]">
               <img
                 src="/landing/gym-reception.webp"
@@ -64,24 +64,24 @@ export default function LandingHero({ go, scrollToSection }) {
                 height="720"
                 loading="eager"
                 fetchPriority="high"
-                className="h-full w-full object-cover opacity-25"
+                className="h-full w-full object-cover opacity-20 saturate-50"
               />
-              <div className="absolute inset-0 bg-gradient-to-tr from-[#F4F3EF]/90 via-[#F4F3EF]/65 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-tr from-[#E8EDF3]/95 via-[#F1F4F8]/75 to-[#E8EDF3]/45" />
             </div>
 
             <div className="relative z-10 flex flex-col gap-4 lg:pb-8">
               {/* Laptop Admin Display */}
-              <div className="gl-device-shadow overflow-hidden rounded-[8px] border border-[#19191D]/15 bg-[#FFFFFF]">
-                <div className="flex items-center justify-between border-b border-[#E4E4E7] bg-[#F4F3EF] px-3.5 py-2">
+              <div className="gl-device-shadow overflow-hidden rounded-[8px] border border-[#DCE2E9] bg-[#FFFFFF]">
+                <div className="flex items-center justify-between border-b border-[#DCE2E9] bg-[#141820] px-3.5 py-2 text-white">
                   <div className="flex items-center gap-1.5" aria-hidden="true">
-                    <span className="h-2 w-2 rounded-full bg-[#D4D4D8]" />
-                    <span className="h-2 w-2 rounded-full bg-[#D4D4D8]" />
-                    <span className="h-2 w-2 rounded-full bg-[#D4D4D8]" />
+                    <span className="h-2 w-2 rounded-full bg-white/25" />
+                    <span className="h-2 w-2 rounded-full bg-white/25" />
+                    <span className="h-2 w-2 rounded-full bg-white/25" />
                   </div>
-                  <span className="text-[11px] font-medium text-[#71717A]">
+                  <span className="text-[11px] font-medium text-[#F8FAFC]">
                     GymOS Admin · Overview
                   </span>
-                  <span className="text-[10px] font-medium text-[#71717A]">
+                  <span className="text-[10px] font-medium text-white/60">
                     Product preview
                   </span>
                 </div>
@@ -89,24 +89,24 @@ export default function LandingHero({ go, scrollToSection }) {
                 <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-12 sm:p-5">
                   {/* KPI Row */}
                   <div className="grid grid-cols-3 gap-2.5 sm:col-span-12">
-                    <div className="rounded-[6px] border border-[#E4E4E7] bg-[#FFFFFF] p-2.5 sm:p-3">
-                      <p className="text-[10px] font-medium text-[#71717A] sm:text-[11px]">
+                    <div className="rounded-[6px] border border-[#DCE2E9] bg-[#F1F4F8]/70 p-2.5 sm:p-3">
+                      <p className="text-[10px] font-medium text-[#475569] sm:text-[11px]">
                         Active Members
                       </p>
-                      <p className="mt-1 text-[16px] font-semibold text-[#19191D] tabular-nums sm:text-[20px]">
+                      <p className="mt-1 text-[16px] font-semibold text-[#141820] tabular-nums sm:text-[20px]">
                         1,104
                       </p>
                     </div>
-                    <div className="rounded-[6px] border border-[#E4E4E7] bg-[#FFFFFF] p-2.5 sm:p-3">
-                      <p className="text-[10px] font-medium text-[#71717A] sm:text-[11px]">
+                    <div className="rounded-[6px] border border-[#DCE2E9] bg-[#F1F4F8]/70 p-2.5 sm:p-3">
+                      <p className="text-[10px] font-medium text-[#475569] sm:text-[11px]">
                         Monthly Revenue
                       </p>
-                      <p className="mt-1 text-[16px] font-semibold text-[#19191D] tabular-nums sm:text-[20px]">
+                      <p className="mt-1 text-[16px] font-semibold text-[#141820] tabular-nums sm:text-[20px]">
                         ₹6,84,500
                       </p>
                     </div>
-                    <div className="rounded-[6px] border border-[#E4E4E7] bg-[#FFFFFF] p-2.5 sm:p-3">
-                      <p className="text-[10px] font-medium text-[#71717A] sm:text-[11px]">
+                    <div className="rounded-[6px] border border-[#DCE2E9] bg-[#F1F4F8]/70 p-2.5 sm:p-3">
+                      <p className="text-[10px] font-medium text-[#475569] sm:text-[11px]">
                         Check-ins Today
                       </p>
                       <p className="mt-1 text-[16px] font-semibold text-[#15803D] tabular-nums sm:text-[20px]">
@@ -116,9 +116,9 @@ export default function LandingHero({ go, scrollToSection }) {
                   </div>
 
                   {/* Mini Revenue Trend */}
-                  <div className="rounded-[6px] border border-[#E4E4E7] bg-[#FFFFFF] p-3.5 sm:col-span-7">
+                  <div className="rounded-[6px] border border-[#DCE2E9] bg-[#FFFFFF] p-3.5 sm:col-span-7">
                     <div className="flex items-center justify-between">
-                      <span className="text-[12px] font-semibold text-[#19191D]">
+                      <span className="text-[12px] font-semibold text-[#141820]">
                         Monthly Collections
                       </span>
                       <span className="text-[11px] font-medium text-[#15803D] tabular-nums">
@@ -131,20 +131,20 @@ export default function LandingHero({ go, scrollToSection }) {
                           <div
                             className={`w-full rounded-[3px] ${
                               idx === BAR_HEIGHTS.length - 1
-                                ? 'bg-[#C51D35]'
-                                : 'bg-[#19191D]/15'
+                                ? 'bg-[#C8102E]'
+                                : 'bg-[#141820]/15'
                             }`}
                             style={{ height: `${h}%` }}
                           />
-                          <span className="text-[10px] text-[#71717A]">{BAR_MONTHS[idx]}</span>
+                          <span className="text-[10px] text-[#64748B]">{BAR_MONTHS[idx]}</span>
                         </div>
                       ))}
                     </div>
                   </div>
 
                   {/* Live Gate Feed */}
-                  <div className="rounded-[6px] border border-[#E4E4E7] bg-[#FFFFFF] p-3.5 sm:col-span-5">
-                    <span className="text-[12px] font-semibold text-[#19191D]">
+                  <div className="rounded-[6px] border border-[#DCE2E9] bg-[#FFFFFF] p-3.5 sm:col-span-5">
+                    <span className="text-[12px] font-semibold text-[#141820]">
                       Entrance Feed
                     </span>
                     <div className="mt-2.5 space-y-2 text-[11px]">
@@ -155,11 +155,11 @@ export default function LandingHero({ go, scrollToSection }) {
                       ].map(([name, time, status]) => (
                         <div
                           key={name}
-                          className="flex items-center justify-between border-b border-[#F4F3EF] pb-1.5 last:border-b-0 last:pb-0"
+                          className="flex items-center justify-between border-b border-[#F1F4F8] pb-1.5 last:border-b-0 last:pb-0"
                         >
                           <div>
-                            <p className="font-medium text-[#19191D]">{name}</p>
-                            <p className="text-[10px] text-[#71717A] tabular-nums">{time}</p>
+                            <p className="font-medium text-[#141820]">{name}</p>
+                            <p className="text-[10px] text-[#64748B] tabular-nums">{time}</p>
                           </div>
                           <span className="rounded-[4px] bg-[#DCFCE7] px-1.5 py-0.5 text-[10px] font-medium text-[#14532D]">
                             {status}
@@ -171,10 +171,9 @@ export default function LandingHero({ go, scrollToSection }) {
                 </div>
               </div>
 
-              {/* Overlapping Devices Row (Mobile Member Portal + Biometric Hardware Terminal) */}
+              {/* Overlapping Devices Row */}
               <div className="grid grid-cols-2 gap-3 lg:absolute lg:bottom-0 lg:right-4 lg:flex lg:items-end lg:gap-4">
-                {/* Biometric Facial Recognition Terminal */}
-                <div className="gl-overlay-shadow flex items-center gap-3 rounded-[8px] border border-[#E4E4E7] bg-[#FFFFFF] p-2.5 sm:w-56">
+                <div className="gl-overlay-shadow flex items-center gap-3 rounded-[8px] border border-[#DCE2E9] bg-[#FFFFFF] p-2.5 sm:w-56">
                   <img
                     src="/landing/biometric-terminal.webp"
                     alt="Supported wall-mounted biometric facial recognition terminal"
@@ -184,10 +183,10 @@ export default function LandingHero({ go, scrollToSection }) {
                     className="h-14 w-14 shrink-0 rounded-[6px] object-cover sm:h-16 sm:w-16"
                   />
                   <div className="min-w-0">
-                    <p className="truncate text-[11px] font-semibold text-[#19191D]">
+                    <p className="truncate text-[11px] font-semibold text-[#141820]">
                       Facial Terminal
                     </p>
-                    <p className="mt-0.5 text-[10px] text-[#71717A]">Main Entrance</p>
+                    <p className="mt-0.5 text-[10px] text-[#64748B]">Main Entrance</p>
                     <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-[#15803D]">
                       <span className="h-1.5 w-1.5 rounded-full bg-[#15803D]" />
                       Synced
@@ -195,17 +194,16 @@ export default function LandingHero({ go, scrollToSection }) {
                   </div>
                 </div>
 
-                {/* Mobile Member Portal */}
-                <div className="gl-overlay-shadow rounded-[8px] border border-[#19191D] bg-[#19191D] p-2.5 text-white sm:w-48">
-                  <div className="rounded-[5px] bg-[#FFFFFF] p-2.5 text-[#19191D]">
-                    <p className="text-[9px] font-semibold uppercase tracking-wider text-[#C51D35]">
+                <div className="gl-overlay-shadow rounded-[8px] border border-[#141820] bg-[#141820] p-2.5 text-white sm:w-48">
+                  <div className="rounded-[5px] bg-[#FFFFFF] p-2.5 text-[#141820]">
+                    <p className="text-[9px] font-semibold uppercase tracking-wider text-[#C8102E]">
                       Member Portal
                     </p>
-                    <p className="mt-0.5 text-[12px] font-semibold text-[#19191D]">
+                    <p className="mt-0.5 text-[12px] font-semibold text-[#141820]">
                       Annual Strength
                     </p>
                     <div className="mt-1.5 flex items-center justify-between text-[10px]">
-                      <span className="text-[#71717A]">22 visits</span>
+                      <span className="text-[#64748B]">22 visits</span>
                       <span className="rounded-[3px] bg-[#DCFCE7] px-1.5 py-0.5 font-medium text-[#14532D]">
                         Eligible
                       </span>

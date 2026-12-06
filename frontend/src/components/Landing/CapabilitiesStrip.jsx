@@ -10,11 +10,11 @@ const BENEFITS = [
 
 export default function CapabilitiesStrip() {
   return (
-    <section aria-label="Core benefits" className="border-y border-[#E5E5E5] bg-[#F7F7F5]">
+    <section aria-label="Core benefits" className="border-y border-[#DCE2E9] bg-[#FFFFFF]">
       <div className="gl-container grid grid-cols-2 gap-4 py-5 md:grid-cols-4 md:gap-6">
         {BENEFITS.map(({ id, label, Icon }) => (
-          <div key={id} className="flex items-center gap-2.5 text-[14px] font-medium text-[#17171A]">
-            <Icon className="h-4 w-4 shrink-0 text-[#C51D35]" strokeWidth={1.75} aria-hidden="true" />
+          <div key={id} className="flex items-center gap-2.5 text-[14px] font-medium text-[#141820]">
+            <Icon className="h-4 w-4 shrink-0 text-[#C8102E]" strokeWidth={1.75} aria-hidden="true" />
             <span>{label}</span>
           </div>
         ))}
