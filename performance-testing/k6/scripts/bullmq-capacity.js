@@ -80,18 +80,21 @@ async function runBusinessProcessorBenchmark(redisUrl) {
 
   const outboxQueue = queueRegistry.getQueue(QUEUE_NAMES.OUTBOX_EVENTS);
   const notifQueue = queueRegistry.getQueue(QUEUE_NAMES.NOTIFICATIONS);
-  const bioQueue = queueRegistry.getQueue(QUEUE_NAMES.BIOMETRIC_SYNC);
+  const bioQueue = queueRegistry.getQueue(QUEUE_NAMES.BIOMETRIC_RETRY);
 
   const queues = [
     { name: QUEUE_NAMES.OUTBOX_EVENTS, q: outboxQueue, jobName: 'process-outbox', count: 50 },
     { name: QUEUE_NAMES.NOTIFICATIONS, q: notifQueue, jobName: 'dispatch-notification', count: 50 },
-    { name: QUEUE_NAMES.BIOMETRIC_SYNC, q: bioQueue, jobName: 'sync-device-user', count: 50 },
+    { name: QUEUE_NAMES.BIOMETRIC_RETRY, q: bioQueue, jobName: 'sync-device-user', count: 50 },
   ].filter((x) => Boolean(x.q));
 
   const businessResults = [];
   for (const item of queues) {
     const tTotalStart = Date.now();
-    const qe = new QueueEvents(item.name, { connection: item.q.opts.connection });
+    const qUrl = new URL(process.env.QUEUE_REDIS_URL);
+    const qe = new QueueEvents(item.name, {
+      connection: { host: qUrl.hostname, port: Number(qUrl.port || 6379), maxRetriesPerRequest: null },
+    });
     let completed = 0;
     let failed = 0;
     qe.on('completed', () => { completed++; });

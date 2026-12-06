@@ -171,14 +171,11 @@ const getDashboardOverview = async (req, res, next) => {
     const tenantId = getTenantId(req);
     const tenantFilter = getTenantFilter(req);
     const cacheKey = `admin:dashboard:${tenantId || 'GLOBAL'}:${branchId || 'ALL'}:${range || 'thisMonth'}`;
-    const cachedPayload = await dashboardCache.getCachedAsync(cacheKey);
-    if (cachedPayload) {
-      return res.status(200).json(cachedPayload);
-    }
-
     if (branchId && branchId !== 'ALL' && branchId !== 'all' && mongoose.Types.ObjectId.isValid(branchId) && tenantId) {
       await assertBranchBelongsToTenant(branchId, tenantId);
     }
+
+    const payload = await dashboardCache.getOrSetCached(cacheKey, 45000, async () => {
 
     const rawBranchFilter = getBranchFilter(branchId);
     const branchFilter = { ...tenantFilter, ...rawBranchFilter };
@@ -560,8 +557,8 @@ const getDashboardOverview = async (req, res, next) => {
         newEnquiries: newEnquiriesAlerts,
       },
     };
+    });
 
-    dashboardCache.setCached(cacheKey, payload, 30000);
     res.status(200).json(payload);
   } catch (err) {
     next(err);
@@ -577,10 +574,7 @@ const getBranches = async (req, res, next) => {
     const tenantId = getTenantId(req);
     const tenantFilter = getTenantFilter(req);
     const cacheKey = `admin:dashboard:branches:${tenantId || 'GLOBAL'}`;
-    const cached = await dashboardCache.getCachedAsync(cacheKey);
-    if (cached) {
-      return res.status(200).json(cached);
-    }
+    const payload = await dashboardCache.getOrSetCached(cacheKey, 30000, async () => {
 
     const now = new Date();
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -637,11 +631,11 @@ const getBranches = async (req, res, next) => {
       };
     });
 
-    const payload = {
+    return {
       success: true,
       branches: branchesWithStats,
     };
-    dashboardCache.setCached(cacheKey, payload, 30000);
+    });
 
     res.status(200).json(payload);
   } catch (err) {

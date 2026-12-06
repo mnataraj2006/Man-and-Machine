@@ -2,26 +2,40 @@ const crypto = require('node:crypto');
 const redisManager = require('../config/redis');
 
 const MAX_PAYLOAD_BYTES = 512 * 1024;
-const LOCAL_MAX_KEYS = 1000;
+const LOCAL_MAX_KEYS = 1500;
 
 const localStore = new Map();
 const localGenerations = new Map();
+const nsMemCache = new Map(); // { ns -> { version, fetchedAt } }
 const inFlight = new Map();
+
+const LUA_RELEASE_LOCK = `
+if redis.call("get", KEYS[1]) == ARGV[1] then
+  return redis.call("del", KEYS[1])
+else
+  return 0
+end
+`;
 
 const metrics = {
   hits: 0,
   misses: 0,
   redisHits: 0,
   localHits: 0,
+  swrHits: 0,
   sets: 0,
   invalidations: 0,
   errors: 0,
   evictedOrOversized: 0,
   stampedeCoalesced: 0,
+  lockAcquired: 0,
+  lockContention: 0,
 };
 
 function canonicalizeParams(params = {}) {
-  const keys = Object.keys(params).filter((k) => params[k] !== undefined && params[k] !== null && params[k] !== '').sort();
+  const keys = Object.keys(params)
+    .filter((k) => params[k] !== undefined && params[k] !== null && params[k] !== '')
+    .sort();
   const obj = {};
   for (const k of keys) obj[k] = params[k];
   return JSON.stringify(obj);
@@ -34,12 +48,19 @@ function buildKey({ schemaVersion = 'v1', tenantId = 'GLOBAL', branchScope = 'AL
 }
 
 async function getNamespaceVersion(namespace) {
+  const cachedNs = nsMemCache.get(namespace);
+  if (cachedNs && Date.now() - cachedNs.fetchedAt < 750) {
+    return cachedNs.version;
+  }
+
   const cfg = redisManager.getConfig();
   const client = redisManager.getClient();
   if (cfg.cacheEnabled && client && client.status === 'ready') {
     try {
-      const v = await client.get(`${cfg.keyPrefix}nsver:${namespace}`);
-      return Number(v || 0);
+      const v = Number((await client.get(`${cfg.keyPrefix}nsver:${namespace}`)) || 0);
+      nsMemCache.set(namespace, { version: v, fetchedAt: Date.now() });
+      localGenerations.set(namespace, v);
+      return v;
     } catch {
       metrics.errors += 1;
     }
@@ -51,10 +72,10 @@ async function incrNamespaceVersion(namespace) {
   metrics.invalidations += 1;
   const nextLocal = (localGenerations.get(namespace) || 0) + 1;
   localGenerations.set(namespace, nextLocal);
+  nsMemCache.delete(namespace);
 
-  // Also clear matching local entries
   for (const k of localStore.keys()) {
-    if (k.includes(`:${namespace}:`) || k.startsWith(namespace)) {
+    if (k.includes(`:${namespace}:`) || k.includes(namespace)) {
       localStore.delete(k);
     }
   }
@@ -63,7 +84,10 @@ async function incrNamespaceVersion(namespace) {
   const client = redisManager.getClient();
   if (cfg.cacheEnabled && client && client.status === 'ready') {
     try {
-      return await client.incr(`${cfg.keyPrefix}nsver:${namespace}`);
+      const v = Number(await client.incr(`${cfg.keyPrefix}nsver:${namespace}`));
+      localGenerations.set(namespace, v);
+      nsMemCache.set(namespace, { version: v, fetchedAt: Date.now() });
+      return v;
     } catch {
       metrics.errors += 1;
     }
@@ -71,25 +95,44 @@ async function incrNamespaceVersion(namespace) {
   return nextLocal;
 }
 
-function getLocal(key) {
+function getLocalEntry(key, { allowStale = false } = {}) {
   const entry = localStore.get(key);
   if (!entry) return null;
-  if (Date.now() > entry.expiresAt) {
-    localStore.delete(key);
-    return null;
+  const now = Date.now();
+  if (now <= entry.expiresAt) {
+    return { value: entry.value, isStale: false };
   }
-  return entry.value;
+  if (allowStale && entry.staleUntil && now <= entry.staleUntil) {
+    return { value: entry.value, isStale: true };
+  }
+  localStore.delete(key);
+  return null;
 }
 
-function setLocal(key, value, ttlMs) {
+function setLocal(key, value, ttlMs, { l1TtlMs = null, swrMs = 0 } = {}) {
   if (localStore.size >= LOCAL_MAX_KEYS) {
     const firstKey = localStore.keys().next().value;
     if (firstKey) localStore.delete(firstKey);
   }
-  localStore.set(key, { value, expiresAt: Date.now() + ttlMs });
+  const effectiveL1 = l1TtlMs ? Math.min(ttlMs, l1TtlMs) : ttlMs;
+  const now = Date.now();
+  localStore.set(key, {
+    value,
+    expiresAt: now + effectiveL1,
+    staleUntil: swrMs > 0 ? now + effectiveL1 + swrMs : 0,
+  });
 }
 
-async function get(key) {
+async function get(key, { useL1 = false, swrMs = 0 } = {}) {
+  if (useL1) {
+    const l1 = getLocalEntry(key, { allowStale: swrMs > 0 });
+    if (l1 && !l1.isStale) {
+      metrics.hits += 1;
+      metrics.localHits += 1;
+      return l1.value;
+    }
+  }
+
   const cfg = redisManager.getConfig();
   const client = redisManager.getClient();
 
@@ -101,9 +144,11 @@ async function get(key) {
           const parsed = JSON.parse(raw);
           metrics.hits += 1;
           metrics.redisHits += 1;
+          if (useL1) {
+            setLocal(key, parsed, 2500, { l1TtlMs: 2500, swrMs });
+          }
           return parsed;
         } catch {
-          // Corrupted cache entry: self-heal by deleting
           await client.del(key).catch(() => {});
         }
       }
@@ -114,17 +159,17 @@ async function get(key) {
     }
   }
 
-  const localVal = getLocal(key);
-  if (localVal !== null) {
+  const localEntry = getLocalEntry(key);
+  if (localEntry !== null) {
     metrics.hits += 1;
     metrics.localHits += 1;
-    return localVal;
+    return localEntry.value;
   }
   metrics.misses += 1;
   return null;
 }
 
-async function set(key, value, ttlMs = 30000) {
+async function set(key, value, ttlMs = 30000, { l1TtlMs = 2500, swrMs = 0 } = {}) {
   let serialized;
   try {
     serialized = JSON.stringify(value);
@@ -136,12 +181,11 @@ async function set(key, value, ttlMs = 30000) {
     return false;
   }
 
-  // Add +/-10% TTL jitter to prevent synchronized expirations
   const jitter = Math.floor(ttlMs * 0.1 * Math.random());
   const effectiveTtlMs = Math.max(1000, ttlMs + jitter);
 
   metrics.sets += 1;
-  setLocal(key, value, effectiveTtlMs);
+  setLocal(key, value, effectiveTtlMs, { l1TtlMs, swrMs });
 
   const cfg = redisManager.getConfig();
   const client = redisManager.getClient();
@@ -170,12 +214,93 @@ async function del(key) {
   }
 }
 
+async function acquireLock(lockKey, lockTtlMs = 8000) {
+  const cfg = redisManager.getConfig();
+  const client = redisManager.getClient();
+  if (!cfg.cacheEnabled || !client || client.status !== 'ready') {
+    return null;
+  }
+  const token = crypto.randomBytes(12).toString('hex');
+  try {
+    const ok = await client.set(lockKey, token, 'PX', lockTtlMs, 'NX');
+    if (ok === 'OK') {
+      metrics.lockAcquired += 1;
+      return token;
+    }
+    metrics.lockContention += 1;
+    return false;
+  } catch {
+    return null;
+  }
+}
+
+async function releaseLock(lockKey, token) {
+  if (!token) return;
+  const client = redisManager.getClient();
+  if (!client || client.status !== 'ready') return;
+  try {
+    await client.eval(LUA_RELEASE_LOCK, 1, lockKey, token);
+  } catch {
+    // Lock expires automatically via PX
+  }
+}
+
 /**
- * Stampede-protected cache-aside retrieval with generation-counter stale-refill guard.
+ * Stampede-protected cache-aside retrieval with:
+ * - Optional L1 micro-cache & stale-while-revalidate (for non-authoritative read summaries)
+ * - In-process single-flight coalescing
+ * - Optional distributed Redis lock with bounded wait + ownership-aware release
+ * - Generation-counter stale-refill guard
  */
-async function getOrSet(key, ttlMs, fetcher, { namespace = null } = {}) {
-  const existing = await get(key);
-  if (existing !== null) return existing;
+async function getOrSet(
+  key,
+  ttlMs,
+  fetcher,
+  {
+    namespace = null,
+    useL1 = false,
+    l1TtlMs = 2500,
+    swrMs = 0,
+    distributedLock = false,
+    lockTtlMs = 8000,
+    lockWaitMs = 450,
+  } = {}
+) {
+  if (useL1) {
+    const l1 = getLocalEntry(key, { allowStale: swrMs > 0 });
+    if (l1 && !l1.isStale) {
+      metrics.hits += 1;
+      metrics.localHits += 1;
+      return l1.value;
+    }
+    if (l1 && l1.isStale) {
+      metrics.hits += 1;
+      metrics.swrHits += 1;
+      // Trigger non-blocking background refresh
+      if (!inFlight.has(key)) {
+        const bg = (async () => {
+          const startGen = namespace ? await getNamespaceVersion(namespace) : null;
+          const fresh = await fetcher();
+          if (fresh !== undefined && fresh !== null) {
+            const endGen = namespace ? await getNamespaceVersion(namespace) : null;
+            if (startGen === endGen) {
+              await set(key, fresh, ttlMs, { l1TtlMs, swrMs });
+            }
+          }
+        })()
+          .catch(() => {})
+          .finally(() => inFlight.delete(key));
+        inFlight.set(key, bg);
+      }
+      return l1.value;
+    }
+  }
+
+  const existing = await get(key, { useL1: false });
+  if (existing !== null) {
+    if (useL1) setLocal(key, existing, ttlMs, { l1TtlMs, swrMs });
+    return existing;
+  }
 
   if (inFlight.has(key)) {
     metrics.stampedeCoalesced += 1;
@@ -183,16 +308,39 @@ async function getOrSet(key, ttlMs, fetcher, { namespace = null } = {}) {
   }
 
   const promise = (async () => {
-    const startGen = namespace ? await getNamespaceVersion(namespace) : null;
-    const val = await fetcher();
-    if (val !== undefined && val !== null) {
-      const endGen = namespace ? await getNamespaceVersion(namespace) : null;
-      // Do not write stale result if invalidation occurred mid-fetch
-      if (startGen === endGen) {
-        await set(key, val, ttlMs);
+    const lockKey = `${key}:lock`;
+    let lockToken = null;
+    if (distributedLock) {
+      lockToken = await acquireLock(lockKey, lockTtlMs);
+      if (lockToken === false) {
+        // Another worker/process is rebuilding; wait briefly then re-check Redis
+        const deadline = Date.now() + lockWaitMs;
+        while (Date.now() < deadline) {
+          await new Promise((r) => setTimeout(r, 40 + Math.floor(Math.random() * 25)));
+          const populated = await get(key, { useL1: false });
+          if (populated !== null) {
+            if (useL1) setLocal(key, populated, ttlMs, { l1TtlMs, swrMs });
+            return populated;
+          }
+        }
       }
     }
-    return val;
+
+    try {
+      const startGen = namespace ? await getNamespaceVersion(namespace) : null;
+      const val = await fetcher();
+      if (val !== undefined && val !== null) {
+        const endGen = namespace ? await getNamespaceVersion(namespace) : null;
+        if (startGen === endGen) {
+          await set(key, val, ttlMs, { l1TtlMs, swrMs });
+        }
+      }
+      return val;
+    } finally {
+      if (lockToken) {
+        await releaseLock(lockKey, lockToken);
+      }
+    }
   })().finally(() => {
     inFlight.delete(key);
   });
@@ -201,28 +349,44 @@ async function getOrSet(key, ttlMs, fetcher, { namespace = null } = {}) {
   return promise;
 }
 
-function clearLocal() {
-  localStore.clear();
-  localGenerations.clear();
-}
-
 function getStats() {
   const total = metrics.hits + metrics.misses;
   return {
     ...metrics,
-    hitRatioPct: total > 0 ? Number(((metrics.hits / total) * 100).toFixed(2)) : 0,
+    hitRatePct: total > 0 ? Number(((metrics.hits / total) * 100).toFixed(2)) : 0,
     localSize: localStore.size,
+    inFlightSize: inFlight.size,
+    redisReady: redisManager.isReady(),
   };
+}
+
+function clearLocal() {
+  localStore.clear();
+  localGenerations.clear();
+  nsMemCache.clear();
+}
+
+async function flushAll() {
+  clearLocal();
+  const cfg = redisManager.getConfig();
+  const client = redisManager.getClient();
+  if (client && client.status === 'ready') {
+    const keys = await client.keys(`${cfg.keyPrefix}*`).catch(() => []);
+    if (keys.length > 0) {
+      await client.del(...keys).catch(() => {});
+    }
+  }
 }
 
 module.exports = {
   buildKey,
-  getNamespaceVersion,
-  incrNamespaceVersion,
   get,
   set,
   del,
   getOrSet,
-  clearLocal,
+  getNamespaceVersion,
+  incrNamespaceVersion,
   getStats,
+  clearLocal,
+  flushAll,
 };

@@ -20,6 +20,9 @@ const initSocketServer = (httpServer, corsOptions = {}) => {
     cors: corsOptions,
     pingTimeout: 30000,
     pingInterval: 25000,
+    perMessageDeflate: false,
+    maxHttpBufferSize: 512 * 1024,
+    connectTimeout: 10000,
   });
 
   // Attach Redis pub/sub adapter asynchronously when enabled (falls back safely to in-memory)
@@ -58,12 +61,14 @@ const initSocketServer = (httpServer, corsOptions = {}) => {
       }
 
       const decoded = jwt.verify(rawToken, secret, { algorithms: ['HS256'] });
-      if (decoded.jti) {
-        const revoked = await RevokedToken.exists({ jti: decoded.jti });
-        if (revoked) return next(new Error('Unauthorized: Token has been revoked'));
-      }
-
-      const user = await User.findById(decoded.id).select('-password').lean();
+      const [revoked, user] = await Promise.all([
+        decoded.jti ? RevokedToken.exists({ jti: decoded.jti }) : Promise.resolve(false),
+        User.findById(decoded.id)
+          .select('name role status tenantId branchId tokenVersion')
+          .populate('tenantId', 'status')
+          .lean(),
+      ]);
+      if (revoked) return next(new Error('Unauthorized: Token has been revoked'));
       if (!user) {
         return next(new Error('Unauthorized: User not found'));
       }
@@ -82,9 +87,10 @@ const initSocketServer = (httpServer, corsOptions = {}) => {
         return next(new Error('Forbidden: Authorized gym administration role required'));
       }
 
-      if (user.tenantId) {
-        const tenant = await Tenant.findById(user.tenantId).select('status').lean();
-        if (!tenant || tenant.status !== 'ACTIVE') {
+      const tenantIdVal = user.tenantId?._id || user.tenantId || null;
+      if (tenantIdVal) {
+        const tenantStatus = user.tenantId?.status;
+        if (!tenantStatus || tenantStatus !== 'ACTIVE') {
           return next(new Error('Forbidden: Tenant is not active'));
         }
       }
@@ -93,7 +99,7 @@ const initSocketServer = (httpServer, corsOptions = {}) => {
         return next(new Error('Service Unavailable: Socket connection capacity reached'));
       }
 
-      const tenantKey = user.tenantId ? String(user.tenantId) : 'GLOBAL';
+      const tenantKey = tenantIdVal ? String(tenantIdVal) : 'GLOBAL';
       if ((tenantConnectionCounts.get(tenantKey) || 0) >= MAX_TENANT_CONNECTIONS) {
         return next(new Error('Too Many Connections: Tenant WebSocket limit reached'));
       }
@@ -101,7 +107,7 @@ const initSocketServer = (httpServer, corsOptions = {}) => {
       socket.user = {
         id: String(user._id),
         role: user.role,
-        tenantId: user.tenantId ? String(user.tenantId) : null,
+        tenantId: tenantIdVal ? String(tenantIdVal) : null,
         branchId: user.branchId ? String(user.branchId) : null,
         name: user.name,
       };

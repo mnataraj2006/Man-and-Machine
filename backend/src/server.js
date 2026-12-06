@@ -150,8 +150,14 @@ const reqAllowsDots = () => true;
 app.use((req, _res, next) => {
   if (req.originalUrl && req.originalUrl.startsWith('/iclock')) return next();
   try {
-    if (req.body && typeof req.body === 'object') sanitizeUnsafeObject(req.body);
-    if (req.query && typeof req.query === 'object') sanitizeUnsafeObject(req.query);
+    if (req.method !== 'GET' && req.method !== 'HEAD' && req.body && typeof req.body === 'object') {
+      sanitizeUnsafeObject(req.body);
+    }
+    if (req.query && typeof req.query === 'object') {
+      for (const k of Object.keys(req.query)) {
+        sanitizeUnsafeObject(req.query[k]);
+      }
+    }
   } catch {
     // ignore read-only getter queries
   }

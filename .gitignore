@@ -52,3 +52,7 @@ gymos-connect/logs/
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal
+
+# Local performance reports and archives
+GYMOS_ADVANCED_LATENCY_OPTIMIZATION/
+GYMOS_ADVANCED_LATENCY_OPTIMIZATION.zip

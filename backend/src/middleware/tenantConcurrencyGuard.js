@@ -22,6 +22,7 @@ function createTenantConcurrencyGuard({ maxConcurrent = 6, scope = 'expensive' }
         }
         if (count > maxConcurrent) {
           client.decr(redisKey).catch(() => {});
+          res.setHeader('Retry-After', '1');
           return res.status(429).json({
             success: false,
             code: 'TENANT_CONCURRENCY_LIMIT',
@@ -44,6 +45,7 @@ function createTenantConcurrencyGuard({ maxConcurrent = 6, scope = 'expensive' }
 
     const current = activeByTenant.get(tenantKey) || 0;
     if (current >= maxConcurrent) {
+      res.setHeader('Retry-After', '1');
       return res.status(429).json({
         success: false,
         code: 'TENANT_CONCURRENCY_LIMIT',

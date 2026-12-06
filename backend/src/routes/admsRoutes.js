@@ -9,11 +9,11 @@ const { createRateLimiter } = require('../middleware/rateLimitMiddleware');
 // ADMS devices send text/plain tab-separated payloads (strict 256KB limit)
 router.use(express.text({ type: '*/*', limit: '256kb' }));
 
-// Rate limit ADMS endpoints to prevent flood/abuse while allowing continuous heartbeats
+// Rate limit ADMS endpoints to prevent flood/abuse while allowing continuous heartbeats and batch bursts
 router.use(
   createRateLimiter({
     windowMs: 60 * 1000,
-    max: 300,
+    max: process.env.NODE_ENV === 'test' ? 10000 : 3000,
     keyPrefix: 'adms',
     message: 'Too many ADMS requests.',
   })
@@ -304,9 +304,11 @@ router.post(['/cdata', '/cdata.aspx'], async (req, res) => {
       }
       if (result.disabled) return res.status(403).type('text/plain').send('ERROR: Device disabled');
       if (result.malformed) return res.status(400).type('text/plain').send('ERROR: Malformed ATTLOG payload');
-      console.info(
-        `[ADMS] SN=${cleanSn} table=${table} explicit=${Boolean(explicitTable)} processed=${result.processed} rejected=${result.rejected || 0} duplicates=${result.duplicates}`
-      );
+      if (process.env.ADMS_DEBUG_LOGS === 'true') {
+        console.info(
+          `[ADMS] SN=${cleanSn} table=${table} explicit=${Boolean(explicitTable)} processed=${result.processed} rejected=${result.rejected || 0} duplicates=${result.duplicates}`
+        );
+      }
       return res.status(200).type('text/plain').send(`OK: ${result.processed + result.duplicates}`);
     }
 
@@ -324,7 +326,9 @@ router.post(['/cdata', '/cdata.aspx'], async (req, res) => {
         await biometricDeviceService.recordUnregisteredAdmsAttempt({ tenantId: req.admsTenantId || null, serialNumber: sn, networkAddress, requestPath }).catch(() => {});
         return res.status(404).type('text/plain').send('ERROR: Device not registered');
       }
-      console.info(`[ADMS] SN=${cleanSn} table=OPERLOG processed=0 rejected=0 duplicates=0`);
+      if (process.env.ADMS_DEBUG_LOGS === 'true') {
+        console.info(`[ADMS] SN=${cleanSn} table=OPERLOG processed=0 rejected=0 duplicates=0`);
+      }
       return res.status(200).type('text/plain').send('OK: 1');
     }
 
@@ -341,7 +345,9 @@ router.post(['/cdata', '/cdata.aspx'], async (req, res) => {
     if (!hbDevice) {
       return res.status(404).type('text/plain').send('ERROR: Device not registered');
     }
-    console.info(`[ADMS] SN=${cleanSn} table=${explicitTable || 'NONE'} processed=0 rejected=0 duplicates=0`);
+    if (process.env.ADMS_DEBUG_LOGS === 'true') {
+      console.info(`[ADMS] SN=${cleanSn} table=${explicitTable || 'NONE'} processed=0 rejected=0 duplicates=0`);
+    }
     return res.status(200).type('text/plain').send('OK');
   } catch (err) {
     console.error('ADMS POST /iclock/cdata error:', err.message);

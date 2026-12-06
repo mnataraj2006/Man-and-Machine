@@ -8,6 +8,40 @@ const { isPlatformRole } = require('../utils/platformPermissions');
 const { runWithTenantRequestContext } = require('../utils/tenantContext');
 const { logSecurityEvent } = require('../utils/securityAudit');
 
+// Short-TTL (5s) bounded L1 cache for User+Tenant+CustomRole identity resolution.
+// Never bypasses JWT verification, tokenVersion check, or positive RevokedToken check.
+const AUTH_CACHE_TTL_MS = Math.max(0, parseInt(process.env.AUTH_IDENTITY_CACHE_MS, 10) || 5000);
+const AUTH_CACHE_MAX = 2000;
+const authIdentityCache = new Map();
+
+function getCachedIdentity(cacheKey) {
+  if (AUTH_CACHE_TTL_MS <= 0) return null;
+  const entry = authIdentityCache.get(cacheKey);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    authIdentityCache.delete(cacheKey);
+    return null;
+  }
+  return entry.value;
+}
+
+function setCachedIdentity(cacheKey, value) {
+  if (AUTH_CACHE_TTL_MS <= 0) return;
+  if (authIdentityCache.size >= AUTH_CACHE_MAX) {
+    const first = authIdentityCache.keys().next().value;
+    if (first) authIdentityCache.delete(first);
+  }
+  authIdentityCache.set(cacheKey, { value, expiresAt: Date.now() + AUTH_CACHE_TTL_MS });
+}
+
+function invalidateAuthUserCache(userId) {
+  if (!userId) return;
+  const prefix = `${String(userId)}:`;
+  for (const k of authIdentityCache.keys()) {
+    if (k.startsWith(prefix)) authIdentityCache.delete(k);
+  }
+}
+
 /**
  * Middleware to protect private endpoints.
  * Validates Bearer JWT (HS256), session revocation (jti & tokenVersion), account status,
@@ -65,58 +99,82 @@ const protect = async (req, res, next) => {
       }
     }
 
-    const [revoked, userAgg] = await Promise.all([
-      decoded.jti ? RevokedToken.exists({ jti: decoded.jti }) : Promise.resolve(false),
-      User.aggregate([
-        { $match: { _id: userObjectId } },
-        {
-          $project: {
-            name: 1,
-            email: 1,
-            phone: 1,
-            role: 1,
-            status: 1,
-            tenantId: 1,
-            branchId: 1,
-            customRoleId: 1,
-            permissions: 1,
-            preferences: 1,
-            tokenVersion: 1,
-            assignedBranches: 1,
+    const decodedVer = typeof decoded.tokenVersion === 'number' ? decoded.tokenVersion : 0;
+    const identityKey = `${String(decoded.id)}:${decodedVer}`;
+    const cachedIdentity = getCachedIdentity(identityKey);
+
+    let revoked = false;
+    let rawUser = null;
+    let tenantDoc = null;
+    let customRoleDoc = null;
+
+    if (cachedIdentity) {
+      revoked = decoded.jti ? await RevokedToken.exists({ jti: decoded.jti }) : false;
+      rawUser = cachedIdentity.rawUser;
+      tenantDoc = cachedIdentity.tenantDoc;
+      customRoleDoc = cachedIdentity.customRoleDoc;
+    } else {
+      const [revokedRes, userAgg] = await Promise.all([
+        decoded.jti ? RevokedToken.exists({ jti: decoded.jti }) : Promise.resolve(false),
+        User.aggregate([
+          { $match: { _id: userObjectId } },
+          {
+            $project: {
+              name: 1,
+              email: 1,
+              phone: 1,
+              role: 1,
+              status: 1,
+              tenantId: 1,
+              branchId: 1,
+              customRoleId: 1,
+              permissions: 1,
+              preferences: 1,
+              tokenVersion: 1,
+              assignedBranches: 1,
+            },
           },
-        },
-        {
-          $lookup: {
-            from: 'tenants',
-            localField: 'tenantId',
-            foreignField: '_id',
-            pipeline: [{ $project: { name: 1, slug: 1, status: 1 } }],
-            as: '_tenant',
+          {
+            $lookup: {
+              from: 'tenants',
+              localField: 'tenantId',
+              foreignField: '_id',
+              pipeline: [{ $project: { name: 1, slug: 1, status: 1 } }],
+              as: '_tenant',
+            },
           },
-        },
-        {
-          $lookup: {
-            from: 'customroles',
-            let: { crId: '$customRoleId' },
-            pipeline: [
-              {
-                $match: {
-                  $expr: {
-                    $and: [
-                      { $ne: ['$$crId', null] },
-                      { $eq: ['$_id', '$$crId'] },
-                      { $eq: ['$isActive', true] },
-                    ],
+          {
+            $lookup: {
+              from: 'customroles',
+              let: { crId: '$customRoleId' },
+              pipeline: [
+                {
+                  $match: {
+                    $expr: {
+                      $and: [
+                        { $ne: ['$$crId', null] },
+                        { $eq: ['$_id', '$$crId'] },
+                        { $eq: ['$isActive', true] },
+                      ],
+                    },
                   },
                 },
-              },
-              { $project: { name: 1, permissions: 1, isActive: 1 } },
-            ],
-            as: '_customRole',
+                { $project: { name: 1, permissions: 1, isActive: 1 } },
+              ],
+              as: '_customRole',
+            },
           },
-        },
-      ]),
-    ]);
+        ]),
+      ]);
+      revoked = revokedRes;
+      rawUser = userAgg[0] || null;
+      if (rawUser) {
+        tenantDoc = Array.isArray(rawUser._tenant) ? rawUser._tenant[0] || null : null;
+        customRoleDoc = Array.isArray(rawUser._customRole) ? rawUser._customRole[0] || null : null;
+        delete rawUser._tenant;
+        delete rawUser._customRole;
+      }
+    }
 
     if (revoked) {
       if (decoded.jti && redisCfg.authRevocationCacheEnabled && redisClient && redisClient.status === 'ready') {
@@ -129,7 +187,6 @@ const protect = async (req, res, next) => {
       });
     }
 
-    const rawUser = userAgg[0] || null;
     if (!rawUser) {
       return res.status(401).json({
         success: false,
@@ -137,10 +194,12 @@ const protect = async (req, res, next) => {
       });
     }
 
-    const tenantDoc = Array.isArray(rawUser._tenant) ? rawUser._tenant[0] || null : null;
-    const customRoleDoc = Array.isArray(rawUser._customRole) ? rawUser._customRole[0] || null : null;
-    delete rawUser._tenant;
-    delete rawUser._customRole;
+    if (!cachedIdentity && rawUser.status === 'ACTIVE') {
+      const userVerCheck = typeof rawUser.tokenVersion === 'number' ? rawUser.tokenVersion : 0;
+      if (decodedVer === userVerCheck) {
+        setCachedIdentity(identityKey, { rawUser, tenantDoc, customRoleDoc });
+      }
+    }
 
     const user = {
       ...rawUser,
@@ -148,7 +207,6 @@ const protect = async (req, res, next) => {
     };
 
     // Revoke access immediately if tokenVersion was incremented (reset / suspension / deactivation)
-    const decodedVer = typeof decoded.tokenVersion === 'number' ? decoded.tokenVersion : 0;
     const userVer = typeof user.tokenVersion === 'number' ? user.tokenVersion : 0;
     if (decodedVer !== userVer) {
       return res.status(401).json({
@@ -302,4 +360,4 @@ const authorizeTenantAdminPortal = (...roles) => {
   };
 };
 
-module.exports = { protect, authorize, authorizeTenantAdminPortal };
+module.exports = { protect, authorize, authorizeTenantAdminPortal, invalidateAuthUserCache };
