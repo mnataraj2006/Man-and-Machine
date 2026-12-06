@@ -1,12 +1,13 @@
-/* GymOS Public Landing Page Design System */
+/* GymOS Premium SaaS Design System */
 .gymos-landing {
   --gl-bg: #FFFFFF;
-  --gl-bg-alt: #F7F7F5;
-  --gl-text: #17171A;
-  --gl-muted: #62626A;
+  --gl-bg-warm: #F4F3EF;
+  --gl-obsidian: #19191D;
+  --gl-text: #19191D;
+  --gl-muted: #71717A;
   --gl-crimson: #C51D35;
-  --gl-crimson-hover: #A8102A;
-  --gl-border: #E5E5E5;
+  --gl-crimson-deep: #A9112B;
+  --gl-border: #E4E4E7;
   --gl-border-strong: #D4D4D8;
   --gl-success: #15803D;
 
@@ -14,27 +15,40 @@
   --gl-r-btn: 6px;
   --gl-r-card: 8px;
 
-  --gl-shadow-subtle: 0 1px 2px rgba(23, 23, 26, 0.04);
-  --gl-font: 'Geist', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --gl-shadow-subtle: 0 1px 2px rgba(25, 25, 29, 0.04);
+  --gl-shadow-device: 0 20px 50px -16px rgba(25, 25, 29, 0.16), 0 4px 12px -2px rgba(25, 25, 29, 0.06);
+  --gl-shadow-overlay: 0 16px 40px -12px rgba(25, 25, 29, 0.22), 0 2px 8px rgba(25, 25, 29, 0.08);
+
+  --gl-font-heading: 'Manrope', 'Geist', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --gl-font-body: 'Geist', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
   background-color: var(--gl-bg);
   color: var(--gl-text);
-  font-family: var(--gl-font);
+  font-family: var(--gl-font-body);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   min-height: 100vh;
   overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
 
+.gymos-landing p,
+.gymos-landing span,
+.gymos-landing button,
+.gymos-landing a,
+.gymos-landing li,
+.gymos-landing td,
+.gymos-landing th {
+  font-family: var(--gl-font-body);
+}
+
 .gymos-landing h1,
 .gymos-landing h2,
 .gymos-landing h3,
 .gymos-landing h4,
-.gymos-landing p,
-.gymos-landing span,
-.gymos-landing button,
-.gymos-landing a {
-  font-family: var(--gl-font);
+.gymos-landing .gl-h1,
+.gymos-landing .gl-h2,
+.gymos-landing .gl-h3 {
+  font-family: var(--gl-font-heading);
 }
 
 .gymos-landing section[id] {
@@ -43,24 +57,27 @@
 
 /* Scope color protection against .mm-dashboard-theme global overrides */
 .gymos-landing .text-white { color: #FFFFFF !important; }
-.gymos-landing .text-\[\#17171A\] { color: #17171A !important; }
-.gymos-landing .text-\[\#62626A\] { color: #62626A !important; }
+.gymos-landing .text-white\/90 { color: rgba(255, 255, 255, 0.9) !important; }
+.gymos-landing .text-white\/70 { color: rgba(255, 255, 255, 0.7) !important; }
+.gymos-landing .text-white\/50 { color: rgba(255, 255, 255, 0.5) !important; }
+.gymos-landing .text-\[\#19191D\] { color: #19191D !important; }
+.gymos-landing .text-\[\#71717A\] { color: #71717A !important; }
 .gymos-landing .text-\[\#C51D35\] { color: #C51D35 !important; }
 .gymos-landing .text-\[\#15803D\] { color: #15803D !important; }
 
 /* Typography Scale */
 .gymos-landing .gl-h1 {
-  font-size: clamp(2.125rem, 3.8vw, 3.25rem);
+  font-size: clamp(2.125rem, 3.8vw, 3.375rem);
   line-height: 1.08;
-  letter-spacing: -0.03em;
-  font-weight: 600;
+  letter-spacing: -0.032em;
+  font-weight: 700;
 }
 
 .gymos-landing .gl-h2 {
   font-size: clamp(1.625rem, 2.5vw, 2.25rem);
   line-height: 1.15;
   letter-spacing: -0.025em;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .gymos-landing .gl-h3 {
@@ -91,7 +108,7 @@
 .gymos-landing .gl-kicker {
   font-size: 0.75rem;
   line-height: 1.3;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   font-weight: 600;
   text-transform: uppercase;
   color: var(--gl-crimson);
@@ -114,15 +131,30 @@
 }
 
 .gymos-landing .gl-section {
-  padding-top: 56px;
-  padding-bottom: 56px;
+  padding-top: 64px;
+  padding-bottom: 64px;
 }
 
 @media (min-width: 1024px) {
   .gymos-landing .gl-section {
-    padding-top: 80px;
-    padding-bottom: 80px;
+    padding-top: 88px;
+    padding-bottom: 88px;
   }
+}
+
+/* Subtle Architectural Grid Texture */
+.gymos-landing .gl-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(25, 25, 29, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(25, 25, 29, 0.035) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.gymos-landing .gl-obsidian-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
 }
 
 /* Surfaces */
@@ -132,12 +164,12 @@
   box-shadow: var(--gl-shadow-subtle);
 }
 
-.gymos-landing .gl-media-frame {
-  border-radius: var(--gl-r-card);
-  border: 1px solid var(--gl-border);
-  box-shadow: var(--gl-shadow-subtle);
-  overflow: hidden;
-  background-color: var(--gl-bg);
+.gymos-landing .gl-device-shadow {
+  box-shadow: var(--gl-shadow-device);
+}
+
+.gymos-landing .gl-overlay-shadow {
+  box-shadow: var(--gl-shadow-overlay);
 }
 
 /* Buttons */
@@ -152,12 +184,16 @@
   font-size: 0.875rem;
   font-weight: 500;
   line-height: 1;
-  transition: background-color 150ms ease;
+  transition: background-color 150ms ease, transform 150ms ease;
   cursor: pointer;
 }
 
 .gymos-landing .gl-btn-primary:hover {
-  background-color: var(--gl-crimson-hover);
+  background-color: var(--gl-crimson-deep);
+}
+
+.gymos-landing .gl-btn-primary:active {
+  transform: translateY(1px);
 }
 
 .gymos-landing .gl-btn-secondary {
@@ -177,8 +213,39 @@
 }
 
 .gymos-landing .gl-btn-secondary:hover {
-  background-color: var(--gl-bg-alt);
+  background-color: var(--gl-bg-warm);
   border-color: var(--gl-text);
+}
+
+/* Subtle Entrance & Connection Animations */
+@keyframes glFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes glFlowDash {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.gymos-landing .gl-hero-enter {
+  animation: glFadeUp 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.gymos-landing .gl-hero-enter-delay {
+  animation: glFadeUp 560ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+}
+
+.gymos-landing .gl-flow-line {
+  stroke-dasharray: 6 6;
+  animation: glFlowDash 1.4s linear infinite;
 }
 
 /* FAQ Accordion */
@@ -200,5 +267,6 @@
   .gymos-landing * {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }

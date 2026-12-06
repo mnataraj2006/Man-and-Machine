@@ -4,7 +4,7 @@ import '../components/Landing/landing.css';
 import LandingHeader from '../components/Landing/LandingHeader.jsx';
 import LandingHero from '../components/Landing/LandingHero.jsx';
 import CapabilitiesStrip from '../components/Landing/CapabilitiesStrip.jsx';
-import FeatureShowcase from '../components/Landing/FeatureShowcase.jsx';
+import InteractiveProductExperience from '../components/Landing/InteractiveProductExperience.jsx';
 import BiometricSpotlight from '../components/Landing/BiometricSpotlight.jsx';
 import MemberExperienceSection from '../components/Landing/MemberExperienceSection.jsx';
 import OnboardingSteps from '../components/Landing/OnboardingSteps.jsx';
@@ -78,7 +78,7 @@ export default function LandingPage({ onNavigate }) {
       <main className="flex-1">
         <LandingHero go={go} scrollToSection={scrollToSection} />
         <CapabilitiesStrip />
-        <FeatureShowcase />
+        <InteractiveProductExperience />
         <BiometricSpotlight />
         <MemberExperienceSection />
         <OnboardingSteps />

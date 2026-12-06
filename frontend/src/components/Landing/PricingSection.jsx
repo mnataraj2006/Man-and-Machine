@@ -41,16 +41,17 @@ export default function PricingSection({
   };
 
   return (
-    <section id="pricing" className="gl-section bg-[#FFFFFF]">
+    <section id="pricing" className="gl-section border-y border-[#E4E4E7] bg-[#F4F3EF]">
       <div className="gl-container flex flex-col gap-10">
         <div className="flex flex-col gap-3 lg:mx-auto lg:max-w-xl lg:items-center lg:text-center">
-          <h2 className="gl-h2 text-[#17171A]">Simple pricing. Powerful features.</h2>
-          <p className="gl-lead text-[#62626A]">Choose the right plan for your gym.</p>
+          <p className="gl-kicker">Pricing</p>
+          <h2 className="gl-h2 text-[#19191D]">Simple pricing. Powerful features.</h2>
+          <p className="gl-lead text-[#71717A]">Choose the right plan for your gym.</p>
 
           <div
             role="tablist"
             aria-label="Billing interval"
-            className="mt-2 grid grid-cols-2 gap-1 rounded-[6px] border border-[#E5E5E5] bg-[#F7F7F5] p-1 sm:inline-flex sm:items-center"
+            className="mt-2 grid grid-cols-2 gap-1 rounded-[6px] border border-[#E4E4E7] bg-[#FFFFFF] p-1 sm:inline-flex sm:items-center"
           >
             {BILLING_INTERVALS.map((item) => {
               const selected = interval === item.id;
@@ -63,8 +64,8 @@ export default function PricingSection({
                   onClick={() => setInterval(item.id)}
                   className={`rounded-[4px] px-3.5 py-2 text-[13px] font-medium transition-colors duration-150 cursor-pointer ${
                     selected
-                      ? 'bg-[#17171A] text-white'
-                      : 'text-[#62626A] hover:text-[#17171A]'
+                      ? 'bg-[#19191D] text-white'
+                      : 'text-[#71717A] hover:text-[#19191D]'
                   }`}
                 >
                   {item.label}
@@ -77,14 +78,14 @@ export default function PricingSection({
         {loadingPlans && (
           <div className="mx-auto grid w-full max-w-4xl grid-cols-1 gap-6 md:grid-cols-2">
             {[0, 1].map((idx) => (
-              <div key={idx} className="gl-card h-[380px] animate-pulse bg-[#F7F7F5] p-7">
-                <div className="h-5 w-28 rounded-[4px] bg-[#E5E5E5]" />
-                <div className="mt-3 h-4 w-56 rounded-[4px] bg-[#E5E5E5]" />
-                <div className="mt-6 h-10 w-36 rounded-[4px] bg-[#E5E5E5]" />
+              <div key={idx} className="gl-card h-[380px] animate-pulse bg-[#FFFFFF] p-7">
+                <div className="h-5 w-28 rounded-[4px] bg-[#E4E4E7]" />
+                <div className="mt-3 h-4 w-56 rounded-[4px] bg-[#E4E4E7]" />
+                <div className="mt-6 h-10 w-36 rounded-[4px] bg-[#E4E4E7]" />
                 <div className="mt-6 space-y-3">
-                  <div className="h-4 w-full rounded-[4px] bg-[#E5E5E5]" />
-                  <div className="h-4 w-5/6 rounded-[4px] bg-[#E5E5E5]" />
-                  <div className="h-4 w-4/6 rounded-[4px] bg-[#E5E5E5]" />
+                  <div className="h-4 w-full rounded-[4px] bg-[#E4E4E7]" />
+                  <div className="h-4 w-5/6 rounded-[4px] bg-[#E4E4E7]" />
+                  <div className="h-4 w-4/6 rounded-[4px] bg-[#E4E4E7]" />
                 </div>
               </div>
             ))}
@@ -92,11 +93,11 @@ export default function PricingSection({
         )}
 
         {!loadingPlans && plansError && (
-          <div className="gl-card mx-auto max-w-lg border-[#C51D35]/30 bg-[#F7F7F5] p-7 text-center">
-            <p className="text-[15px] font-semibold text-[#17171A]">
+          <div className="gl-card mx-auto max-w-lg border-[#C51D35]/30 bg-[#FFFFFF] p-7 text-center">
+            <p className="text-[15px] font-semibold text-[#19191D]">
               Unable to load subscription plans
             </p>
-            <p className="gl-body-sm mt-2 text-[#62626A]">{plansError}</p>
+            <p className="gl-body-sm mt-2 text-[#71717A]">{plansError}</p>
             <button
               type="button"
               onClick={onRetryPlans}
@@ -109,9 +110,9 @@ export default function PricingSection({
         )}
 
         {!loadingPlans && !plansError && plans.length === 0 && (
-          <div className="gl-card mx-auto max-w-lg bg-[#F7F7F5] p-7 text-center">
-            <p className="text-[15px] font-semibold text-[#17171A]">No public plans available</p>
-            <p className="gl-body-sm mt-2 text-[#62626A]">
+          <div className="gl-card mx-auto max-w-lg bg-[#FFFFFF] p-7 text-center">
+            <p className="text-[15px] font-semibold text-[#19191D]">No public plans available</p>
+            <p className="gl-body-sm mt-2 text-[#71717A]">
               Subscription plans are not currently published. Please check back shortly.
             </p>
           </div>
@@ -147,18 +148,18 @@ export default function PricingSection({
               return (
                 <article
                   key={plan._id || plan.code}
-                  className={`flex flex-col justify-between gap-6 rounded-[8px] border p-6 lg:p-7 ${
+                  className={`flex flex-col justify-between gap-6 rounded-[8px] border bg-[#FFFFFF] p-6 lg:p-7 ${
                     isPremiumTier
-                      ? 'border-[#C51D35] bg-[#FFFFFF]'
-                      : 'border-[#E5E5E5] bg-[#F7F7F5]'
+                      ? 'gl-device-shadow border-[#19191D] ring-1 ring-[#19191D]/10'
+                      : 'gl-card border-[#E4E4E7]'
                   }`}
                 >
                   <div className="flex flex-col gap-5">
                     <header className="space-y-1.5">
-                      <h3 className="text-[20px] font-semibold tracking-tight text-[#17171A]">
+                      <h3 className="text-[20px] font-semibold tracking-tight text-[#19191D]">
                         {plan.name}
                       </h3>
-                      <p className="gl-body-sm text-[#62626A]">
+                      <p className="gl-body-sm text-[#71717A]">
                         {plan.description ||
                           (isPremiumTier
                             ? 'More control. More automation. More room to grow.'
@@ -166,16 +167,16 @@ export default function PricingSection({
                       </p>
                     </header>
 
-                    <div className="border-y border-[#E5E5E5] py-4">
+                    <div className="border-y border-[#E4E4E7] py-4">
                       <div className="flex items-baseline gap-2">
-                        <span className="text-[32px] font-semibold tracking-tight text-[#17171A] tabular-nums">
+                        <span className="text-[32px] font-semibold tracking-tight text-[#19191D] tabular-nums">
                           ₹{net.toLocaleString('en-IN')}
                         </span>
-                        <span className="gl-body-sm text-[#62626A]">
+                        <span className="gl-body-sm text-[#71717A]">
                           {activeIntervalMeta.suffix}
                         </span>
                       </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px] text-[#62626A]">
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px] text-[#71717A]">
                         {discountPct > 0 && raw > net && (
                           <>
                             <span className="line-through tabular-nums">
@@ -196,22 +197,22 @@ export default function PricingSection({
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2 rounded-[6px] border border-[#E5E5E5] bg-white p-3 text-center">
+                    <div className="grid grid-cols-3 gap-2 rounded-[6px] border border-[#E4E4E7] bg-[#F4F3EF]/60 p-3 text-center">
                       <div>
-                        <p className="text-[11px] font-medium text-[#62626A]">Members</p>
-                        <p className="mt-0.5 text-[12px] font-semibold text-[#17171A] tabular-nums">
+                        <p className="text-[11px] font-medium text-[#71717A]">Members</p>
+                        <p className="mt-0.5 text-[12px] font-semibold text-[#19191D] tabular-nums">
                           {formatLimit(limits.maxMembers, 'Members')}
                         </p>
                       </div>
-                      <div className="border-x border-[#E5E5E5]">
-                        <p className="text-[11px] font-medium text-[#62626A]">Branches</p>
-                        <p className="mt-0.5 text-[12px] font-semibold text-[#17171A] tabular-nums">
+                      <div className="border-x border-[#E4E4E7]">
+                        <p className="text-[11px] font-medium text-[#71717A]">Branches</p>
+                        <p className="mt-0.5 text-[12px] font-semibold text-[#19191D] tabular-nums">
                           {formatLimit(limits.maxBranches, 'Branches')}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[11px] font-medium text-[#62626A]">Staff</p>
-                        <p className="mt-0.5 text-[12px] font-semibold text-[#17171A] tabular-nums">
+                        <p className="text-[11px] font-medium text-[#71717A]">Staff</p>
+                        <p className="mt-0.5 text-[12px] font-semibold text-[#19191D] tabular-nums">
                           {formatLimit(limits.maxStaff, 'Staff')}
                         </p>
                       </div>
@@ -222,7 +223,7 @@ export default function PricingSection({
                         {features.map((feat) => (
                           <li
                             key={feat}
-                            className="flex items-center gap-2.5 text-[13px] text-[#17171A]"
+                            className="flex items-center gap-2.5 text-[13px] text-[#19191D]"
                           >
                             <Check
                               className="h-4 w-4 shrink-0 text-[#C51D35]"

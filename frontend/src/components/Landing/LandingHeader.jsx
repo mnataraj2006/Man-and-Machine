@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowRight, Menu, X } from 'lucide-react';
 
 export function StitchBrandMark({ size = 'md' }) {
@@ -8,7 +8,7 @@ export function StitchBrandMark({ size = 'md' }) {
       <span
         className={`${
           isSm ? 'h-6 w-6' : 'h-7 w-7'
-        } flex shrink-0 items-center justify-center rounded-[4px] bg-[#17171A]`}
+        } flex shrink-0 items-center justify-center rounded-[4px] bg-[#19191D]`}
       >
         <svg
           width={isSm ? 14 : 16}
@@ -24,18 +24,46 @@ export function StitchBrandMark({ size = 'md' }) {
         </svg>
       </span>
       <span className={`font-semibold tracking-tight ${isSm ? 'text-[17px]' : 'text-[19px]'}`}>
-        <span className="text-[#17171A]">Gym</span>
+        <span className="text-[#19191D]">Gym</span>
         <span className="text-[#C51D35]">OS</span>
       </span>
     </span>
   );
 }
 
+const NAV_ITEMS = [
+  { id: 'features', label: 'Features' },
+  { id: 'how-it-works', label: 'How It Works' },
+  { id: 'pricing', label: 'Pricing' },
+];
+
 export default function LandingHeader({ go, scrollToSection }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState('');
+
+  useEffect(() => {
+    const ids = NAV_ITEMS.map((i) => i.id);
+    const elements = ids.map((id) => document.getElementById(id)).filter(Boolean);
+    if (!elements.length || typeof IntersectionObserver === 'undefined') return undefined;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            setActiveSection(entry.target.id);
+          }
+        }
+      },
+      { rootMargin: '-35% 0px -55% 0px' }
+    );
+
+    elements.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
 
   const handleNav = (id) => {
     setMobileOpen(false);
+    setActiveSection(id);
     scrollToSection(id);
   };
 
@@ -45,7 +73,7 @@ export default function LandingHeader({ go, scrollToSection }) {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#E5E5E5] bg-[#FFFFFF]/95 backdrop-blur-sm">
+    <header className="sticky top-0 z-40 border-b border-[#E4E4E7] bg-[#FFFFFF]/98 backdrop-blur-sm">
       <div className="gl-container flex h-16 items-center justify-between gap-4">
         <button
           type="button"
@@ -57,34 +85,34 @@ export default function LandingHeader({ go, scrollToSection }) {
         </button>
 
         <nav aria-label="Primary navigation" className="hidden items-center gap-8 md:flex">
-          <button
-            type="button"
-            onClick={() => handleNav('features')}
-            className="text-[14px] font-medium text-[#62626A] transition-colors duration-150 hover:text-[#17171A] cursor-pointer"
-          >
-            Features
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNav('how-it-works')}
-            className="text-[14px] font-medium text-[#62626A] transition-colors duration-150 hover:text-[#17171A] cursor-pointer"
-          >
-            How It Works
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNav('pricing')}
-            className="text-[14px] font-medium text-[#62626A] transition-colors duration-150 hover:text-[#17171A] cursor-pointer"
-          >
-            Pricing
-          </button>
+          {NAV_ITEMS.map((item) => {
+            const isActive = activeSection === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleNav(item.id)}
+                className={`relative py-1 text-[14px] font-medium transition-colors duration-150 cursor-pointer ${
+                  isActive ? 'text-[#19191D]' : 'text-[#71717A] hover:text-[#19191D]'
+                }`}
+              >
+                <span>{item.label}</span>
+                {isActive && (
+                  <span
+                    className="absolute inset-x-0 -bottom-[2px] h-[2px] rounded-full bg-[#C51D35]"
+                    aria-hidden="true"
+                  />
+                )}
+              </button>
+            );
+          })}
         </nav>
 
-        <div className="hidden items-center gap-4 md:flex">
+        <div className="hidden items-center gap-5 md:flex">
           <button
             type="button"
             onClick={() => handleRoute('/login')}
-            className="px-2 py-2 text-[14px] font-medium text-[#17171A] transition-colors duration-150 hover:text-[#C51D35] cursor-pointer"
+            className="px-1 py-2 text-[14px] font-medium text-[#19191D] transition-colors duration-150 hover:text-[#C51D35] cursor-pointer"
           >
             Sign In
           </button>
@@ -112,7 +140,7 @@ export default function LandingHeader({ go, scrollToSection }) {
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileOpen}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-[6px] border border-[#E5E5E5] bg-white text-[#17171A] transition-colors duration-150 hover:bg-[#F7F7F5]"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-[6px] border border-[#E4E4E7] bg-white text-[#19191D] transition-colors duration-150 hover:bg-[#F4F3EF]"
           >
             {mobileOpen ? <X className="h-4 w-4" strokeWidth={1.75} /> : <Menu className="h-4 w-4" strokeWidth={1.75} />}
           </button>
@@ -122,34 +150,23 @@ export default function LandingHeader({ go, scrollToSection }) {
       {mobileOpen && (
         <nav
           aria-label="Mobile navigation"
-          className="gl-container flex flex-col gap-1 border-t border-[#E5E5E5] bg-white py-4 md:hidden"
+          className="gl-container flex flex-col gap-1 border-t border-[#E4E4E7] bg-white py-4 md:hidden"
         >
-          <button
-            type="button"
-            onClick={() => handleNav('features')}
-            className="py-2.5 text-left text-[15px] font-medium text-[#17171A]"
-          >
-            Features
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNav('how-it-works')}
-            className="py-2.5 text-left text-[15px] font-medium text-[#17171A]"
-          >
-            How It Works
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNav('pricing')}
-            className="py-2.5 text-left text-[15px] font-medium text-[#17171A]"
-          >
-            Pricing
-          </button>
-          <div className="mt-2 flex items-center justify-between border-t border-[#E5E5E5] pt-3">
+          {NAV_ITEMS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => handleNav(item.id)}
+              className="py-2.5 text-left text-[15px] font-medium text-[#19191D]"
+            >
+              {item.label}
+            </button>
+          ))}
+          <div className="mt-2 flex items-center justify-between border-t border-[#E4E4E7] pt-3">
             <button
               type="button"
               onClick={() => handleRoute('/login')}
-              className="py-1.5 text-[14px] font-medium text-[#17171A] hover:text-[#C51D35]"
+              className="py-1.5 text-[14px] font-medium text-[#19191D] hover:text-[#C51D35]"
             >
               Sign In
             </button>
