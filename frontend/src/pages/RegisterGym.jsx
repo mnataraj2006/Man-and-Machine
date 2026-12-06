@@ -19,20 +19,26 @@ import {
 const DRAFT_KEY = 'mm_gym_reg_draft_v1';
 
 const STEP_PATHS = {
-  1: '/register/plan',
-  2: '/register/business',
-  3: '/register/owner',
-  4: '/register/review',
-  5: '/register/success',
+  1: '/register-gym/plan',
+  2: '/register-gym/business',
+  3: '/register-gym/owner',
+  4: '/register-gym/review',
+  5: '/register-gym/success',
 };
 
 const stepFromPath = (path) => {
   if (!path) return null;
-  if (path === '/register/plan') return 1;
-  if (path === '/register/business') return 2;
-  if (path === '/register/owner') return 3;
-  if (path === '/register/review' || path === '/register/payment') return 4;
-  if (path === '/register/success') return 5;
+  if (path === '/register-gym/plan' || path === '/register/plan') return 1;
+  if (path === '/register-gym/business' || path === '/register/business') return 2;
+  if (path === '/register-gym/owner' || path === '/register/owner') return 3;
+  if (
+    path === '/register-gym/review' ||
+    path === '/register/review' ||
+    path === '/register/payment'
+  ) {
+    return 4;
+  }
+  if (path === '/register-gym/success' || path === '/register/success') return 5;
   return null;
 };
 
@@ -42,7 +48,9 @@ const createIdempotencyKey = () =>
 export default function RegisterGym({ currentPath, onNavigate }) {
   const params = new URLSearchParams(window.location.search);
   const initialPlanId = params.get('planId') || '';
+  const initialPlanCode = (params.get('plan') || '').trim().toUpperCase();
   const initialInterval = (params.get('interval') || 'MONTHLY').toUpperCase();
+  const hasUrlPlanSelection = Boolean(initialPlanId || initialPlanCode);
 
   const loadDraft = () => {
     try {
@@ -56,7 +64,13 @@ export default function RegisterGym({ currentPath, onNavigate }) {
 
   const pathStep = stepFromPath(currentPath || window.location.pathname);
   const [step, setStep] = useState(
-    pathStep && pathStep <= 4 ? pathStep : draft?.step && draft.step <= 4 ? draft.step : initialPlanId ? 2 : 1
+    pathStep && pathStep <= 4
+      ? pathStep
+      : hasUrlPlanSelection
+        ? 2
+        : draft?.step && draft.step <= 4
+          ? draft.step
+          : 1
   );
 
   const [plans, setPlans] = useState([]);
@@ -163,15 +177,96 @@ export default function RegisterGym({ currentPath, onNavigate }) {
       const list = Array.isArray(res?.plans) ? res.plans : [];
       setPlans(list);
       setFeatureCatalog(Array.isArray(res?.featureCatalog) ? res.featureCatalog : []);
-      if (list.length > 0 && !selectedPlanId) {
-        setSelectedPlanId(list[0]._id);
+      if (list.length > 0) {
+        if (initialPlanCode) {
+          const matched = list.find((p) => String(p.code || '').toUpperCase() === initialPlanCode);
+          if (matched) {
+            setSelectedPlanId(matched._id);
+            return;
+          }
+        }
+        if (!selectedPlanId) {
+          setSelectedPlanId(list[0]._id);
+        }
       }
     } catch (err) {
       setPlansError(err.message || 'Unable to load subscription plans.');
     } finally {
       setLoadingPlans(false);
     }
-  }, [selectedPlanId]);
+  }, [selectedPlanId, initialPlanCode]);
+
+  useEffect(() => {
+    if (authService.isAuthenticated() && step < 5 && !activationResult) {
+      go(authService.getDashboardRoute(authService.getUser()));
+    }
+  }, [go, step, activationResult]);
+
+  // Synchronize step with browser navigation and prevent skipping required steps
+  useEffect(() => {
+    const activePath = currentPath || window.location.pathname;
+    const urlStep = stepFromPath(activePath);
+    if (!urlStep) return;
+
+    const isGymValid = Boolean(
+      gym.name?.trim().length >= 2 &&
+        gym.email?.trim() &&
+        gym.phone?.trim() &&
+        gym.country?.trim() &&
+        gym.state?.trim() &&
+        gym.city?.trim() &&
+        gym.address?.trim().length >= 4
+    );
+    const isOwnerValid = Boolean(
+      owner.name?.trim().length >= 2 &&
+        owner.email?.trim() &&
+        owner.phone?.trim() &&
+        owner.password?.length >= 8 &&
+        owner.password === owner.confirmPassword &&
+        branch.name?.trim()
+    );
+
+    if (urlStep === 5 && !activationResult) {
+      go(STEP_PATHS[1]);
+      setStep(1);
+      return;
+    }
+    if (urlStep === 4 && (!selectedPlanId || !isGymValid || !isOwnerValid)) {
+      if (!selectedPlanId && !loadingPlans) {
+        go(STEP_PATHS[1]);
+        setStep(1);
+      } else if (!isGymValid) {
+        go(STEP_PATHS[2]);
+        setStep(2);
+      } else if (!isOwnerValid) {
+        if (owner.name && owner.email && !owner.password) {
+          setServerError('For security, please re-enter your password before completing registration.');
+        }
+        go(STEP_PATHS[3]);
+        setStep(3);
+      }
+      return;
+    }
+    if (urlStep === 3 && (!selectedPlanId || !isGymValid)) {
+      if (!selectedPlanId && !loadingPlans) {
+        go(STEP_PATHS[1]);
+        setStep(1);
+      } else if (!isGymValid) {
+        go(STEP_PATHS[2]);
+        setStep(2);
+      }
+      return;
+    }
+    if (urlStep === 2 && !selectedPlanId && !loadingPlans) {
+      go(STEP_PATHS[1]);
+      setStep(1);
+      return;
+    }
+
+    if (urlStep !== step) {
+      setStep(urlStep);
+    }
+  }, [currentPath, selectedPlanId, loadingPlans, gym, owner, branch, activationResult, step, go]);
 
   useEffect(() => {
     loadPlans();
@@ -225,7 +320,7 @@ export default function RegisterGym({ currentPath, onNavigate }) {
         branch: preparedBranch,
       });
 
-      if (initRes.alreadyCompleted) {
+      if (initRes.alreadyCompleted || (initRes.token && initRes.user)) {
         handlePaymentSuccess(initRes);
         return;
       }
@@ -421,7 +516,7 @@ export default function RegisterGym({ currentPath, onNavigate }) {
           activationResult={activationResult}
           activePlan={activePlan}
           branchName={branch.name}
-          onGoToDashboard={() => handleContinueSession('/admin')}
+          onGoToDashboard={() => handleContinueSession(authService.getDashboardRoute(activationResult?.user))}
           onGoToSetup={() => handleContinueSession('/admin/onboarding')}
         />
       )}

@@ -250,7 +250,7 @@ const loginUser = async ({ email, password, tenantSlug = '', mfaCode = '', recov
   const user = await User.findOne({ email: normalizedEmail })
     .select('+password +mfa.secretEncrypted +mfa.recoveryCodeHashes')
     .populate('branchId', 'name city address tenantId')
-    .populate('tenantId', 'name slug status config.timezone config.currency config.currencySymbol')
+    .populate('tenantId', 'name slug status onboarding.isCompleted onboarding.currentStep config.timezone config.currency config.currencySymbol')
     .populate('customRoleId', 'name permissions isActive');
   if (!user) {
     const passwordService = require('./passwordService');
@@ -460,6 +460,10 @@ const loginUser = async ({ email, password, tenantSlug = '', mfaCode = '', recov
         },
         documentBranding: user.tenantId.documentBranding || {},
         status: user.tenantId.status,
+        onboarding: {
+          isCompleted: user.tenantId.onboarding?.isCompleted !== false,
+          currentStep: user.tenantId.onboarding?.currentStep || 1,
+        },
       } : null,
       clientId: clientProfileData?.clientId || '',
       branch: !isPlatform && user.branchId ? {
@@ -486,7 +490,7 @@ const getMemberDetails = async (userId) => {
   const user = await User.findById(userId)
     .select('-password')
     .populate('branchId', 'name city address phone openingHours tenantId')
-    .populate('tenantId', 'name slug logoUrl faviconUrl branding config.timezone config.currency config.currencySymbol config.dateFormat config.timeFormat config.language documentBranding status');
+    .populate('tenantId', 'name slug logoUrl faviconUrl branding onboarding.isCompleted onboarding.currentStep config.timezone config.currency config.currencySymbol config.dateFormat config.timeFormat config.language documentBranding status');
 
   if (!user) return null;
 
@@ -544,6 +548,10 @@ const getMemberDetails = async (userId) => {
       slug: user.tenantId.slug,
       logoUrl: user.tenantId.logoUrl || '',
       status: user.tenantId.status,
+      onboarding: {
+        isCompleted: user.tenantId.onboarding?.isCompleted !== false,
+        currentStep: user.tenantId.onboarding?.currentStep || 1,
+      },
     } : null,
     clientId: clientProfileData?.clientId || '',
     branch: user.branchId,

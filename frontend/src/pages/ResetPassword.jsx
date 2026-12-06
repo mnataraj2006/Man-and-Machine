@@ -23,6 +23,10 @@ export default function ResetPassword({ token, onNavigate }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [resetDone, setResetDone] = useState(false);
 
+  const tenantSlug = new URLSearchParams(window.location.search).get('tenantSlug') || '';
+  const loginPath = tenantSlug ? `/login/${encodeURIComponent(tenantSlug)}` : '/login';
+  const forgotPath = tenantSlug ? `/forgot-password?tenantSlug=${encodeURIComponent(tenantSlug)}` : '/forgot-password';
+
   useEffect(() => {
     let isMounted = true;
     const validate = async () => {
@@ -66,8 +70,9 @@ export default function ResetPassword({ token, onNavigate }) {
       await authService.resetPassword(token, { password, confirmPassword });
       setResetDone(true);
       setTimeout(() => {
-        if (onNavigate) onNavigate('/login?reset=1');
-        else window.location.href = '/login?reset=1';
+        const target = `${loginPath}?reset=1`;
+        if (onNavigate) onNavigate(target);
+        else window.location.href = target;
       }, 1200);
     } catch (err) {
       setSubmitError(err.message || 'Password reset failed. Request a new link.');
@@ -79,15 +84,15 @@ export default function ResetPassword({ token, onNavigate }) {
   return (
     <div className="min-h-screen bg-[#09090B] text-[#F5F5F5] flex flex-col justify-between selection:bg-[#D62E1F] selection:text-white">
       <header className="h-16 px-6 sm:px-10 border-b border-[#252525] bg-[#111111] flex items-center justify-between">
-        <a href="/login" onClick={(e) => { e.preventDefault(); onNavigate ? onNavigate('/login') : (window.location.href = '/login'); }} className="flex items-center">
+        <a href={loginPath} onClick={(e) => { e.preventDefault(); onNavigate ? onNavigate(loginPath) : (window.location.href = loginPath); }} className="flex items-center">
           <BrandLogo variant="compact" theme="dark" size="sm" />
         </a>
 
         <a
-          href="/login"
+          href={loginPath}
           onClick={(e) => {
             e.preventDefault();
-            onNavigate ? onNavigate('/login') : (window.location.href = '/login');
+            onNavigate ? onNavigate(loginPath) : (window.location.href = loginPath);
           }}
           className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#C2C5CC] hover:text-[#F24B3D] transition-colors"
         >
@@ -116,7 +121,7 @@ export default function ResetPassword({ token, onNavigate }) {
               </div>
               <button
                 type="button"
-                onClick={() => (onNavigate ? onNavigate('/forgot-password') : (window.location.href = '/forgot-password'))}
+                onClick={() => (onNavigate ? onNavigate(forgotPath) : (window.location.href = forgotPath))}
                 className="mm-btn-primary w-full rounded-xl"
               >
                 <span>Request New Link</span>

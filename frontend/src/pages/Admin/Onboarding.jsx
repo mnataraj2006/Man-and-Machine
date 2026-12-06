@@ -49,6 +49,9 @@ export default function Onboarding({ onNavigate }) {
       }
       const nextPending = data.steps?.find((s) => s.status === 'PENDING');
       if (nextPending) setActiveStep(nextPending.key);
+      if (data.isCompleted) {
+        authService.getMe().catch(() => {});
+      }
       saasBillingService.getOverview().then((ov) => {
         const feats = ov?.entitlements?.features || [];
         setHasBiometricEntitlement(feats.includes('BIOMETRIC_INTEGRATION'));
@@ -83,6 +86,9 @@ export default function Onboarding({ onNavigate }) {
       setMessage(payload?.skip ? 'Step skipped. You can complete it anytime.' : 'Step saved successfully.');
       const nextPending = data.steps?.find((s) => s.status === 'PENDING');
       if (nextPending) setActiveStep(nextPending.key);
+      if (data.isCompleted) {
+        authService.getMe().catch(() => {});
+      }
       saasBillingService.getOverview().then((ov) => {
         const feats = ov?.entitlements?.features || [];
         setHasBiometricEntitlement(feats.includes('BIOMETRIC_INTEGRATION'));

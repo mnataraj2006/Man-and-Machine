@@ -78,7 +78,7 @@ export default function LandingHeader({ go, scrollToSection }) {
             onClick={() => handleNav('how-it-works')}
             className="text-[14px] font-medium text-[#62626D] transition-colors duration-150 hover:text-[#19191F]"
           >
-            How it works
+            How It Works
           </button>
           <button
             type="button"
@@ -92,17 +92,24 @@ export default function LandingHeader({ go, scrollToSection }) {
         <div className="hidden items-center gap-3 md:flex">
           <button
             type="button"
+            onClick={() => handleRoute('/register-member')}
+            className="rounded-[6px] px-2.5 py-2 text-[13px] font-medium text-[#62626D] transition-colors duration-150 hover:text-[#19191F]"
+          >
+            Join Your Gym
+          </button>
+          <button
+            type="button"
             onClick={() => handleRoute('/login')}
             className="rounded-[6px] px-3 py-2 text-[14px] font-medium text-[#19191F] transition-colors duration-150 hover:text-[#C51D35]"
           >
-            Sign in
+            Sign In
           </button>
           <button
             type="button"
             onClick={() => handleRoute('/register-gym')}
             className="gl-btn-primary h-9 px-4"
           >
-            <span>Get started</span>
+            <span>Register Your Gym</span>
             <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} />
           </button>
         </div>
@@ -113,7 +120,7 @@ export default function LandingHeader({ go, scrollToSection }) {
             onClick={() => handleRoute('/register-gym')}
             className="gl-btn-primary h-9 px-3.5 text-[13px]"
           >
-            <span>Get started</span>
+            <span>Register Your Gym</span>
             <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} />
           </button>
 
@@ -157,7 +164,7 @@ export default function LandingHeader({ go, scrollToSection }) {
             onClick={() => handleNav('how-it-works')}
             className="py-2 text-left text-[15px] font-medium text-[#19191F]"
           >
-            How it works
+            How It Works
           </button>
           <button
             type="button"
@@ -172,14 +179,14 @@ export default function LandingHeader({ go, scrollToSection }) {
               onClick={() => handleRoute('/login')}
               className="py-1.5 text-[14px] font-medium text-[#C51D35]"
             >
-              Sign in
+              Sign In
             </button>
             <button
               type="button"
               onClick={() => handleRoute('/register-member')}
               className="py-1.5 text-[13px] font-medium text-[#62626D]"
             >
-              Join your gym
+              Join Your Gym
             </button>
           </div>
         </nav>

@@ -25,6 +25,20 @@ export default function Login({ onNavigate }) {
     return pathMatch ? pathMatch[1].toLowerCase() : '';
   })();
 
+  const redirectParam = new URLSearchParams(window.location.search).get('redirect') || '';
+
+  useEffect(() => {
+    if (authService.isAuthenticated()) {
+      const target = authService.getSafeRedirectRoute(redirectParam, authService.getUser());
+      if (onNavigate) {
+        onNavigate(target);
+      } else {
+        window.history.replaceState({}, '', target);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      }
+    }
+  }, [onNavigate, redirectParam]);
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('activated') === '1') {
@@ -77,9 +91,9 @@ export default function Login({ onNavigate }) {
         ...(mfaRequired && !useRecovery && mfaCode ? { mfaCode: mfaCode.trim() } : {}),
         ...(mfaRequired && useRecovery && recoveryCode ? { recoveryCode: recoveryCode.trim() } : {}),
       });
-      let targetRoute = authService.getDashboardRoute(result.user);
+      let targetRoute = authService.getSafeRedirectRoute(redirectParam, result.user);
       const pendingPlanId = sessionStorage.getItem('mm_selected_plan_id');
-      if (result.user?.role === 'CLIENT' && pendingPlanId) {
+      if (result.user?.role === 'CLIENT' && pendingPlanId && !redirectParam) {
         targetRoute = `/client/membership?planId=${pendingPlanId}`;
       }
       if (onNavigate) {
@@ -254,7 +268,14 @@ export default function Login({ onNavigate }) {
                   </label>
                   <button
                     type="button"
-                    onClick={(e) => go('/forgot-password', e)}
+                    onClick={(e) =>
+                      go(
+                        resolvedTenantSlug
+                          ? `/forgot-password?tenantSlug=${encodeURIComponent(resolvedTenantSlug)}`
+                          : '/forgot-password',
+                        e
+                      )
+                    }
                     className="text-xs text-[#C2C5CC] hover:text-[#F24B3D] font-medium transition-colors cursor-pointer"
                   >
                     Forgot password?
@@ -347,14 +368,35 @@ export default function Login({ onNavigate }) {
 
             <div className="pt-5 border-t border-[#202027] flex flex-col gap-3 text-center">
               <span className="text-xs text-[#9CA0A8]">New to {DEFAULT_SAAS_BRAND.appName}?</span>
-              <button
-                type="button"
-                onClick={(e) => go(resolvedTenantSlug ? `/register-member/${resolvedTenantSlug}` : '/signup', e)}
-                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 bg-[#16161A] hover:bg-[#1E1E24] hover:border-[#F24B3D] text-[#F5F5F7] border border-[#2A2A32] font-semibold text-sm py-2.5 px-6 rounded-lg transition-colors cursor-pointer"
-              >
-                <span>Create Your Account</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </button>
+              {resolvedTenantSlug ? (
+                <button
+                  type="button"
+                  onClick={(e) => go(`/register-member/${resolvedTenantSlug}`, e)}
+                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 bg-[#16161A] hover:bg-[#1E1E24] hover:border-[#F24B3D] text-[#F5F5F7] border border-[#2A2A32] font-semibold text-sm py-2.5 px-6 rounded-lg transition-colors cursor-pointer"
+                >
+                  <span>Join {tenantBrand?.name || 'This Gym'}</span>
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </button>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={(e) => go('/register-gym', e)}
+                    className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 bg-[#16161A] hover:bg-[#1E1E24] hover:border-[#F24B3D] text-[#F5F5F7] border border-[#2A2A32] font-semibold text-xs py-2.5 px-4 rounded-lg transition-colors cursor-pointer"
+                  >
+                    <span>Register Your Gym</span>
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => go('/register-member', e)}
+                    className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 bg-[#16161A] hover:bg-[#1E1E24] hover:border-[#F24B3D] text-[#F5F5F7] border border-[#2A2A32] font-semibold text-xs py-2.5 px-4 rounded-lg transition-colors cursor-pointer"
+                  >
+                    <span>Join Your Gym</span>
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </section>
@@ -366,7 +408,7 @@ export default function Login({ onNavigate }) {
           <div className="flex items-center gap-4">
             <a href="/terms" onClick={(e) => go('/terms', e)} className="hover:text-white">Terms</a>
             <a href="/privacy" onClick={(e) => go('/privacy', e)} className="hover:text-white">Privacy</a>
-            <a href="/register" onClick={(e) => go('/register', e)} className="hover:text-white">Register a Gym</a>
+            <a href="/register-gym" onClick={(e) => go('/register-gym', e)} className="hover:text-white">Register Your Gym</a>
           </div>
         </div>
       </footer>

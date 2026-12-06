@@ -72,6 +72,14 @@ export default function RegisterMember({ onNavigate }) {
     }
   };
 
+  useEffect(() => {
+    if (authService.isAuthenticated() && step < 4 && !completionResult) {
+      const target = authService.getDashboardRoute(authService.getUser());
+      if (onNavigate) onNavigate(target);
+      else window.location.replace(target);
+    }
+  }, [onNavigate, step, completionResult]);
+
   // Load gyms dynamically from backend (never auto-selects a default gym or branch unless explicit slug is in URL)
   useEffect(() => {
     let mounted = true;
@@ -117,6 +125,9 @@ export default function RegisterMember({ onNavigate }) {
     setErrors({});
     setAccountMode('NEW');
     setStep(2);
+    if (gym?.slug && window.location.pathname !== `/register-member/${gym.slug}`) {
+      window.history.replaceState({}, '', `/register-member/${gym.slug}`);
+    }
   };
 
   const validateNewMember = () => {
@@ -234,8 +245,8 @@ export default function RegisterMember({ onNavigate }) {
               All Signup Options
             </a>
             <a
-              href="/login"
-              onClick={(e) => go('/login', e)}
+              href={selectedGym?.slug ? `/login/${selectedGym.slug}` : '/login'}
+              onClick={(e) => go(selectedGym?.slug ? `/login/${selectedGym.slug}` : '/login', e)}
               className="inline-flex items-center justify-center rounded-lg border border-[#DCE1E8] bg-white px-4 py-2 text-xs font-semibold text-[#111114] hover:border-[#D62E1F]"
             >
               Sign In
@@ -400,6 +411,9 @@ export default function RegisterMember({ onNavigate }) {
                     setSelectedGym(null);
                     setSelectedBranchId('');
                     setStep(1);
+                    if (window.location.pathname !== '/register-member') {
+                      window.history.replaceState({}, '', '/register-member');
+                    }
                   }}
                   className="text-xs font-semibold text-[#D62E1F] hover:underline cursor-pointer shrink-0"
                 >
@@ -702,7 +716,7 @@ export default function RegisterMember({ onNavigate }) {
                 )}
                 <button
                   type="button"
-                  onClick={() => go('/login')}
+                  onClick={() => go(selectedGym?.slug ? `/login/${selectedGym.slug}` : '/login')}
                   className="rounded-lg border border-[#DCE1E8] bg-white px-5 py-2.5 text-sm font-semibold text-[#111114] cursor-pointer"
                 >
                   Go to Sign In

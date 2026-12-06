@@ -126,11 +126,17 @@ function FeatureGate({ featureCode, featureLabel, portalType = 'admin', dashboar
   return children;
 }
 
+const buildLoginRedirect = (location) => {
+  const full = `${location.pathname || ''}${location.search || ''}`;
+  if (!full || full === '/' || full.startsWith('/login')) return '/login';
+  return `/login?redirect=${encodeURIComponent(full)}`;
+};
+
 function AdminPortalShell({ onNavigate, onLogout }) {
   const location = useLocation();
   const isAuthed = authService.isAuthenticated();
   const user = authService.getUser();
-  if (!isAuthed) return <Navigate to="/login" replace />;
+  if (!isAuthed) return <Navigate to={buildLoginRedirect(location)} replace />;
   if (!authService.isTenantAdminRole(user)) return <Navigate to={authService.getDashboardRoute(user)} replace />;
 
   return (
@@ -146,7 +152,7 @@ function ClientPortalShell({ onNavigate, onLogout }) {
   const location = useLocation();
   const isAuthed = authService.isAuthenticated();
   const user = authService.getUser();
-  if (!isAuthed) return <Navigate to="/login" replace />;
+  if (!isAuthed) return <Navigate to={buildLoginRedirect(location)} replace />;
   const role = user?.role;
   const isEmployeePortalOnly =
     role === 'EMPLOYEE' &&
@@ -169,7 +175,7 @@ function TrainerPortalShell({ onNavigate, onLogout }) {
   const location = useLocation();
   const isAuthed = authService.isAuthenticated();
   const user = authService.getUser();
-  if (!isAuthed) return <Navigate to="/login" replace />;
+  if (!isAuthed) return <Navigate to={buildLoginRedirect(location)} replace />;
   if (user?.role !== 'TRAINER' && !authService.isTenantAdminRole(user)) {
     return <Navigate to={authService.getDashboardRoute(user)} replace />;
   }
@@ -187,7 +193,7 @@ function PlatformPortalShell({ onNavigate }) {
   const location = useLocation();
   const isAuthed = authService.isAuthenticated();
   const user = authService.getUser();
-  if (!isAuthed) return <Navigate to="/login" replace />;
+  if (!isAuthed) return <Navigate to={buildLoginRedirect(location)} replace />;
   if (!authService.isPlatformRole(user)) return <Navigate to={authService.getDashboardRoute(user)} replace />;
 
   return (
@@ -269,6 +275,64 @@ function ResetPasswordRoute({ onNavigate }) {
   return <ResetPassword token={token} onNavigate={onNavigate} />;
 }
 
+const RESERVED_ROUTE_SLUGS = new Set([
+  'admin',
+  'client',
+  'trainer',
+  'platform',
+  'login',
+  'signup',
+  'register',
+  'register-gym',
+  'register-member',
+  'forgot-password',
+  'reset-password',
+  'activate-account',
+  'terms',
+  'privacy',
+  'pricing',
+  'account',
+  'membership',
+  'plan',
+  'business',
+  'owner',
+  'review',
+  'payment',
+  'success',
+  'settings',
+  'api',
+]);
+
+function PreserveSearchRedirect({ to }) {
+  const location = useLocation();
+  return <Navigate to={`${to}${location.search || ''}`} replace />;
+}
+
+function TenantLoginRoute({ onNavigate }) {
+  const { tenantSlug } = useParams();
+  if (!tenantSlug || RESERVED_ROUTE_SLUGS.has(tenantSlug.toLowerCase())) {
+    return <NotFoundRoute onNavigate={onNavigate} />;
+  }
+  return <Login onNavigate={onNavigate} />;
+}
+
+function TenantRegisterMemberRoute({ onNavigate }) {
+  const { tenantSlug } = useParams();
+  if (!tenantSlug || RESERVED_ROUTE_SLUGS.has(tenantSlug.toLowerCase())) {
+    return <NotFoundRoute onNavigate={onNavigate} />;
+  }
+  return <RegisterMember onNavigate={onNavigate} />;
+}
+
+function LegacyTenantRegisterRedirect({ onNavigate }) {
+  const { tenantSlug } = useParams();
+  const location = useLocation();
+  if (!tenantSlug || RESERVED_ROUTE_SLUGS.has(tenantSlug.toLowerCase())) {
+    return <NotFoundRoute onNavigate={onNavigate} />;
+  }
+  return <Navigate to={`/register-member/${tenantSlug.toLowerCase()}${location.search || ''}`} replace />;
+}
+
 function PublicLight({ children }) {
   return (
     <div className="mm-dashboard-theme min-h-screen">
@@ -344,23 +408,32 @@ export default function App() {
       <Route path="/terms" element={<PublicLight><LegalPage type="terms" onNavigate={navigate} /></PublicLight>} />
       <Route path="/privacy" element={<PublicLight><LegalPage type="privacy" onNavigate={navigate} /></PublicLight>} />
 
+      {/* Canonical Gym Owner Registration Routes */}
       <Route path="/register-gym" element={<PublicLight><RegisterGym currentPath={location.pathname} onNavigate={navigate} /></PublicLight>} />
-      <Route path="/register" element={<PublicLight><RegisterGym currentPath={location.pathname} onNavigate={navigate} /></PublicLight>} />
-      <Route path="/register/plan" element={<PublicLight><RegisterGym currentPath={location.pathname} onNavigate={navigate} /></PublicLight>} />
-      <Route path="/register/business" element={<PublicLight><RegisterGym currentPath={location.pathname} onNavigate={navigate} /></PublicLight>} />
-      <Route path="/register/owner" element={<PublicLight><RegisterGym currentPath={location.pathname} onNavigate={navigate} /></PublicLight>} />
-      <Route path="/register/review" element={<PublicLight><RegisterGym currentPath={location.pathname} onNavigate={navigate} /></PublicLight>} />
-      <Route path="/register/payment" element={<PublicLight><RegisterGym currentPath={location.pathname} onNavigate={navigate} /></PublicLight>} />
-      <Route path="/register/success" element={<PublicLight><RegisterGym currentPath={location.pathname} onNavigate={navigate} /></PublicLight>} />
+      <Route path="/register-gym/plan" element={<PublicLight><RegisterGym currentPath={location.pathname} onNavigate={navigate} /></PublicLight>} />
+      <Route path="/register-gym/business" element={<PublicLight><RegisterGym currentPath={location.pathname} onNavigate={navigate} /></PublicLight>} />
+      <Route path="/register-gym/owner" element={<PublicLight><RegisterGym currentPath={location.pathname} onNavigate={navigate} /></PublicLight>} />
+      <Route path="/register-gym/review" element={<PublicLight><RegisterGym currentPath={location.pathname} onNavigate={navigate} /></PublicLight>} />
+      <Route path="/register-gym/success" element={<PublicLight><RegisterGym currentPath={location.pathname} onNavigate={navigate} /></PublicLight>} />
 
+      {/* Legacy Gym Registration Redirects */}
+      <Route path="/register" element={<PreserveSearchRedirect to="/register-gym" />} />
+      <Route path="/register/plan" element={<PreserveSearchRedirect to="/register-gym/plan" />} />
+      <Route path="/register/business" element={<PreserveSearchRedirect to="/register-gym/business" />} />
+      <Route path="/register/owner" element={<PreserveSearchRedirect to="/register-gym/owner" />} />
+      <Route path="/register/review" element={<PreserveSearchRedirect to="/register-gym/review" />} />
+      <Route path="/register/payment" element={<PreserveSearchRedirect to="/register-gym/review" />} />
+      <Route path="/register/success" element={<PreserveSearchRedirect to="/register-gym/success" />} />
+
+      {/* Canonical Auth & Member Registration Routes */}
       <Route path="/login" element={<PublicLight><Login onNavigate={navigate} /></PublicLight>} />
-      <Route path="/login/:tenantSlug" element={<PublicLight><Login onNavigate={navigate} /></PublicLight>} />
+      <Route path="/login/:tenantSlug" element={<PublicLight><TenantLoginRoute onNavigate={navigate} /></PublicLight>} />
       <Route path="/platform/login" element={<PlatformLoginRedirect />} />
       <Route path="/signup" element={<PublicLight><Signup onNavigate={navigate} /></PublicLight>} />
       <Route path="/register-member" element={<PublicLight><RegisterMember onNavigate={navigate} /></PublicLight>} />
-      <Route path="/register-member/:tenantSlug" element={<PublicLight><RegisterMember onNavigate={navigate} /></PublicLight>} />
-      <Route path="/signup/:tenantSlug" element={<PublicLight><RegisterMember onNavigate={navigate} /></PublicLight>} />
-      <Route path="/register/:tenantSlug" element={<PublicLight><RegisterMember onNavigate={navigate} /></PublicLight>} />
+      <Route path="/register-member/:tenantSlug" element={<PublicLight><TenantRegisterMemberRoute onNavigate={navigate} /></PublicLight>} />
+      <Route path="/signup/:tenantSlug" element={<PublicLight><LegacyTenantRegisterRedirect onNavigate={navigate} /></PublicLight>} />
+      <Route path="/register/:tenantSlug" element={<PublicLight><LegacyTenantRegisterRedirect onNavigate={navigate} /></PublicLight>} />
       <Route path="/activate-account/:token" element={<PublicLight><ActivateAccountRoute onNavigate={navigate} /></PublicLight>} />
       <Route path="/forgot-password" element={<PublicLight><ForgotPassword onNavigate={navigate} /></PublicLight>} />
       <Route path="/reset-password/:token" element={<PublicLight><ResetPasswordRoute onNavigate={navigate} /></PublicLight>} />

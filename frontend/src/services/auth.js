@@ -400,6 +400,12 @@ export const authService = {
     if (PLATFORM_ROLES.includes(role)) {
       return '/platform/dashboard';
     }
+    if (
+      ['GYM_OWNER', 'ADMIN', 'GYM_ADMIN'].includes(role) &&
+      user?.tenant?.onboarding?.isCompleted === false
+    ) {
+      return '/admin/onboarding';
+    }
     if (TENANT_ADMIN_ROLES.includes(role)) {
       return '/admin/dashboard';
     }
@@ -426,6 +432,56 @@ export const authService = {
       return '/trainer/dashboard';
     }
     return '/client/dashboard';
+  },
+
+  /**
+   * Validate an intended post-login destination and ensure the user's role is authorized for it.
+   * Falls back to getDashboardRoute(user) if the target is unsafe, public-only, or unauthorized.
+   */
+  getSafeRedirectRoute: (rawTarget, roleOrUser) => {
+    const fallback = authService.getDashboardRoute(roleOrUser);
+    const { role, user } = extractRoleAndUser(roleOrUser);
+    if (!rawTarget || typeof rawTarget !== 'string') return fallback;
+
+    const target = rawTarget.trim();
+    if (!target.startsWith('/') || target.startsWith('//') || target.includes('://')) {
+      return fallback;
+    }
+
+    const pathname = target.split('?')[0].split('#')[0];
+    const publicOnlyPrefixes = [
+      '/login',
+      '/signup',
+      '/register',
+      '/register-gym',
+      '/register-member',
+      '/platform/login',
+      '/forgot-password',
+      '/reset-password',
+      '/activate-account',
+    ];
+    if (publicOnlyPrefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
+      return fallback;
+    }
+
+    if (pathname.startsWith('/platform')) {
+      return authService.isPlatformRole(user) ? target : fallback;
+    }
+    if (pathname.startsWith('/admin')) {
+      return authService.isTenantAdminRole(user) ? target : fallback;
+    }
+    if (pathname.startsWith('/trainer')) {
+      return role === 'TRAINER' || authService.isTenantAdminRole(user) ? target : fallback;
+    }
+    if (pathname.startsWith('/client')) {
+      const isEmployeePortalOnly =
+        role === 'EMPLOYEE' &&
+        !authService.isTenantAdminRole(user) &&
+        (pathname === '/client' || pathname === '/client/dashboard' || pathname === '/client/settings');
+      return role === 'CLIENT' || isEmployeePortalOnly ? target : fallback;
+    }
+
+    return fallback;
   },
 
   /**

@@ -43,21 +43,23 @@ export default function ForgotPassword({ onNavigate }) {
     }
   };
 
+  const loginPath = tenantSlug ? `/login/${encodeURIComponent(tenantSlug)}` : '/login';
+
   const goToLogin = (e) => {
     if (e) e.preventDefault();
-    if (onNavigate) onNavigate('/login');
-    else window.location.href = '/login';
+    if (onNavigate) onNavigate(loginPath);
+    else window.location.href = loginPath;
   };
 
   return (
     <div className="min-h-screen bg-[#09090B] text-[#F5F5F5] flex flex-col justify-between selection:bg-[#D62E1F] selection:text-white">
       <header className="h-16 px-6 sm:px-10 border-b border-[#252525] bg-[#111111] flex items-center justify-between">
-        <a href="/login" onClick={goToLogin} className="flex items-center">
+        <a href={loginPath} onClick={goToLogin} className="flex items-center">
           <BrandLogo variant="compact" theme="dark" size="sm" tenantBrand={tenantBrand} />
         </a>
 
         <a
-          href="/login"
+          href={loginPath}
           onClick={goToLogin}
           className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#C2C5CC] hover:text-[#F24B3D] transition-colors"
         >

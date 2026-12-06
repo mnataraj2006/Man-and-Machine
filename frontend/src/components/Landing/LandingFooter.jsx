@@ -55,11 +55,11 @@ export default function LandingFooter({ go, scrollToSection }) {
         </div>
 
         <div className="hidden flex-col gap-2.5 lg:col-span-2 lg:flex">
-          <h3 className="text-[12px] font-semibold text-[#19191F]">Get started</h3>
+          <h3 className="text-[12px] font-semibold text-[#19191F]">Accounts &amp; Access</h3>
           <ul className="flex flex-col gap-2 text-[13px] text-[#62626D]">
             <li>
               <button type="button" onClick={() => go('/login')} className="hover:text-[#C51D35]">
-                Sign in
+                Sign In
               </button>
             </li>
             <li>
@@ -68,7 +68,7 @@ export default function LandingFooter({ go, scrollToSection }) {
                 onClick={() => go('/register-gym')}
                 className="hover:text-[#C51D35]"
               >
-                Register your gym
+                Register Your Gym
               </button>
             </li>
             <li>
@@ -77,7 +77,7 @@ export default function LandingFooter({ go, scrollToSection }) {
                 onClick={() => go('/register-member')}
                 className="hover:text-[#C51D35]"
               >
-                Join your gym
+                Join Your Gym
               </button>
             </li>
           </ul>

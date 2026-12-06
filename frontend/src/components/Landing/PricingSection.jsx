@@ -248,7 +248,7 @@ export default function PricingSection({
                           : 'gl-btn-secondary h-11 w-full px-5'
                       }
                     >
-                      <span>Get started</span>
+                      <span>Register Your Gym</span>
                       {isFeatured && <ArrowRight className="h-4 w-4" strokeWidth={1.75} />}
                     </button>
                   </footer>

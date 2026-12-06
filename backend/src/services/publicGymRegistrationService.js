@@ -294,8 +294,71 @@ async function initiatePublicRegistration(payload = {}) {
   const registrationRef = `REG-${crypto.randomBytes(5).toString('hex').toUpperCase()}`;
   const passwordHash = await passwordService.hashPassword(String(owner.password), 10);
 
+  const amountPaise = Math.round(quote.pricing.totalAmount * 100);
+  if (amountPaise === 0) {
+    const freeOrderId = `free_${crypto.randomBytes(8).toString('hex')}`;
+    const freePaymentId = `pay_free_${crypto.randomBytes(8).toString('hex')}`;
+    const pendingReg = await PendingGymRegistration.create({
+      registrationRef,
+      idempotencyKey,
+      planId: quote.plan._id,
+      billingInterval: quote.billingInterval,
+      gym: {
+        name: String(gym.name).trim(),
+        legalName: String(gym.legalName || '').trim(),
+        gymType: String(gym.gymType || 'Fitness & Strength').trim(),
+        description: String(gym.description || '').trim(),
+        email: String(gym.email || normalizedOwnerEmail).toLowerCase().trim(),
+        phone: formatPhone(gym.phone || owner.phone),
+        website: String(gym.website || '').trim(),
+        gstin: String(gym.gstin || '').toUpperCase().trim(),
+        slug: String(gym.slug || '').toLowerCase().trim(),
+        country: String(gym.country || 'India').trim(),
+        state: String(gym.state).trim(),
+        district: String(gym.district || '').trim(),
+        city: String(gym.city).trim(),
+        area: String(gym.area || '').trim(),
+        address: String(gym.address).trim(),
+        addressLine2: String(gym.addressLine2 || '').trim(),
+        postalCode: String(gym.postalCode || '').trim(),
+        landmark: String(gym.landmark || '').trim(),
+      },
+      owner: {
+        name: String(owner.name).trim(),
+        email: normalizedOwnerEmail,
+        phone: formatPhone(owner.phone),
+        passwordHash,
+      },
+      branch: {
+        name: String(branch.name || 'Main Branch').trim(),
+        address: String(branch.address || gym.address).trim(),
+        phone: formatPhone(branch.phone || gym.phone || owner.phone),
+        openingHours: String(
+          branch.openingHours || 'Mon-Sat: 5:30 AM - 9:30 PM | Sun: 6:00 AM - 12:00 PM'
+        ).trim(),
+        operatingSchedule: branch.operatingSchedule || null,
+        timezone: String(branch.timezone || 'Asia/Kolkata').trim(),
+        currency: String(branch.currency || quote.pricing.currency || 'INR').trim(),
+      },
+      pricing: quote.pricing,
+      payment: {
+        provider: 'FREE_TRIAL',
+        orderId: freeOrderId,
+        status: 'PENDING',
+      },
+      status: 'PENDING_PAYMENT',
+    });
+
+    return finalizePendingRegistration({
+      pendingReg,
+      paymentId: freePaymentId,
+      signature: 'FREE_PLAN_ACTIVATION',
+      source: 'FREE_PLAN',
+    });
+  }
+
   const order = await paymentGateway.createOrder({
-    amountPaise: Math.round(quote.pricing.totalAmount * 100),
+    amountPaise,
     currency: quote.pricing.currency,
     receipt: registrationRef,
     notes: {
@@ -864,6 +927,11 @@ async function verifyAndCompleteRegistration({ orderId, paymentId, signature, am
 }
 
 async function completeSandboxRegistration({ orderId }) {
+  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_SANDBOX_BILLING !== 'true') {
+    const err = new Error('Simulated sandbox payment completion is disabled in production.');
+    err.statusCode = 403;
+    throw err;
+  }
   if (paymentGateway.getConfiguredProvider() !== 'SANDBOX') {
     const err = new Error('Sandbox completion is disabled in live billing mode.');
     err.statusCode = 403;

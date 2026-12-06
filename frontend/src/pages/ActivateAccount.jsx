@@ -25,6 +25,9 @@ export default function ActivateAccount({ token, onNavigate }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activatedSuccess, setActivatedSuccess] = useState(false);
 
+  const tenantSlug = new URLSearchParams(window.location.search).get('tenantSlug') || '';
+  const loginPath = tenantSlug ? `/login/${encodeURIComponent(tenantSlug)}` : '/login';
+
   useEffect(() => {
     let isMounted = true;
     const checkToken = async () => {
@@ -91,10 +94,11 @@ export default function ActivateAccount({ token, onNavigate }) {
       await authService.activateAccount(token, { password, confirmPassword });
       setActivatedSuccess(true);
       setTimeout(() => {
+        const target = `${loginPath}?activated=1`;
         if (onNavigate) {
-          onNavigate('/login?activated=1');
+          onNavigate(target);
         } else {
-          window.location.href = '/login?activated=1';
+          window.location.href = target;
         }
       }, 1200);
     } catch (err) {
@@ -106,19 +110,19 @@ export default function ActivateAccount({ token, onNavigate }) {
 
   const goToLogin = (e) => {
     if (e) e.preventDefault();
-    if (onNavigate) onNavigate('/login');
-    else window.location.href = '/login';
+    if (onNavigate) onNavigate(loginPath);
+    else window.location.href = loginPath;
   };
 
   return (
     <div className="min-h-screen bg-[#09090B] text-[#F5F5F5] flex flex-col justify-between selection:bg-[#D62E1F] selection:text-white">
       <header className="h-16 px-6 sm:px-10 border-b border-[#252525] bg-[#111111] flex items-center justify-between">
-        <a href="/login" onClick={goToLogin} className="flex items-center">
+        <a href={loginPath} onClick={goToLogin} className="flex items-center">
           <BrandLogo variant="compact" theme="dark" size="sm" />
         </a>
 
         <a
-          href="/login"
+          href={loginPath}
           onClick={goToLogin}
           className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#C2C5CC] hover:text-[#F24B3D] transition-colors"
         >

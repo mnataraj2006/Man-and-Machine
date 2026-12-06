@@ -1,9 +1,18 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { ArrowLeft, ArrowRight, Building2, CheckCircle2, UserPlus } from 'lucide-react';
 import BrandLogo from '../components/Brand/BrandLogo.jsx';
 import { DEFAULT_SAAS_BRAND } from '../config/branding.js';
+import authService from '../services/auth.js';
 
 export default function Signup({ onNavigate }) {
+  useEffect(() => {
+    if (authService.isAuthenticated()) {
+      const target = authService.getDashboardRoute(authService.getUser());
+      if (onNavigate) onNavigate(target);
+      else window.location.replace(target);
+    }
+  }, [onNavigate]);
+
   const go = (path, e) => {
     if (e) e.preventDefault();
     if (onNavigate) {
@@ -48,7 +57,7 @@ export default function Signup({ onNavigate }) {
         <div className="w-full max-w-4xl space-y-8">
           <div className="text-center max-w-xl mx-auto space-y-2.5">
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#111114]">
-              Get started with {DEFAULT_SAAS_BRAND.appName}
+              Join or register with {DEFAULT_SAAS_BRAND.appName}
             </h1>
             <p className="text-sm text-[#475569]">
               Choose whether you are setting up a gym business or joining an existing gym as a member.

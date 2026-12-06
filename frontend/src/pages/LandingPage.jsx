@@ -63,6 +63,14 @@ export default function LandingPage({ onNavigate }) {
     loadPlans();
   }, [loadPlans]);
 
+  useEffect(() => {
+    if (window.location.pathname === '/pricing') {
+      const timer = setTimeout(() => scrollToSection('pricing'), 80);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [scrollToSection]);
+
   return (
     <div id="top" className="gymos-landing flex flex-col">
       <LandingHeader go={go} scrollToSection={scrollToSection} />
