@@ -65,6 +65,11 @@ export default function MigrationCenter() {
   const [extractedPlans, setExtractedPlans] = useState([]);
   const [existingPlans, setExistingPlans] = useState([]);
   const [planMappings, setPlanMappings] = useState({});
+  const [orgEntities, setOrgEntities] = useState({ trainers: [], groups: [], branches: [], existingTrainers: [], existingBranches: [] });
+  const [trainerMappings, setTrainerMappings] = useState({});
+  const [branchMappings, setBranchMappings] = useState({});
+  const [fieldSearch, setFieldSearch] = useState('');
+  const [manualMappedCols, setManualMappedCols] = useState({});
   const [presetName, setPresetName] = useState('');
   const [wizardStep, setWizardStep] = useState(1);
   const [rollbackPreview, setRollbackPreview] = useState(null);
@@ -106,6 +111,9 @@ export default function MigrationCenter() {
     setExtractedPlans(planRes.extractedPlans || []);
     setExistingPlans(planRes.existingPlans || []);
     setPlanMappings(planRes.planMappings || sessRes.session?.config?.planMappings || {});
+    if (planRes.organizationEntities) setOrgEntities(planRes.organizationEntities);
+    setTrainerMappings(planRes.trainerMappings || sessRes.session?.config?.trainerMappings || {});
+    setBranchMappings(planRes.branchMappings || sessRes.session?.config?.branchMappings || {});
     if (searchParams.get('sessionId') !== String(sid)) {
       setSearchParams({ sessionId: String(sid) }, { replace: true });
     }
@@ -161,6 +169,8 @@ export default function MigrationCenter() {
       setLastMappingInfo(res.mappingSuggestion);
       setExtractedPlans(res.extractedPlans || []);
       setExistingPlans(res.existingPlans || []);
+      if (res.organizationEntities) setOrgEntities(res.organizationEntities);
+      setManualMappedCols({});
       setActiveSession(res.session);
       setWizardStep(2);
       setNotice(
@@ -201,9 +211,9 @@ export default function MigrationCenter() {
     setError('');
     try {
       await migrationService.updateConfig(activeSession._id, {
-        config: { planMappings },
+        config: { planMappings, trainerMappings, branchMappings },
       });
-      setNotice('Membership plan reconciliation saved.');
+      setNotice('Membership plan & organization reconciliation saved.');
       setWizardStep(5);
       await refreshActiveSession(activeSession._id);
     } catch (err) {
@@ -619,9 +629,16 @@ export default function MigrationCenter() {
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <h3 className="font-display text-sm font-bold uppercase text-[#F5F5F7]">Step 3: Column Mapping & Date Format</h3>
-                      <p className="text-[11px] text-[#9CA0A8]">Verify auto-mapped fields, set date format if ambiguous, or save a reusable mapping preset.</p>
+                      <p className="text-[11px] text-[#9CA0A8]">Verify auto-mapped fields, filter categorized GymOS destinations, or save a reusable mapping preset.</p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        placeholder="Filter destination fields..."
+                        value={fieldSearch}
+                        onChange={(e) => setFieldSearch(e.target.value)}
+                        className="min-h-[36px] px-3 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+                      />
                       <select
                         value={activeSession.config?.dateFormat || 'AUTO'}
                         onChange={(e) => handleSaveAndRestageMappings(null, e.target.value)}
@@ -634,98 +651,165 @@ export default function MigrationCenter() {
                       </select>
                       <button
                         type="button"
-                        onClick={() => setWizardStep(4)}
+                        onClick={() => {
+                          const latestSrc = (activeSession.sources || []).slice(-1)[0];
+                          const srcId = latestSrc?.sourceId;
+                          const curMap = (srcId && activeSession.columnMappings?.[srcId]) || lastMappingInfo?.mappings || {};
+                          const mappedTargets = new Set(Object.values(curMap).filter((v) => v && v !== '__IGNORE__' && v !== '__STAGED_METADATA__'));
+                          const missingReq = (lastMappingInfo?.availableFields || []).filter((f) => {
+                            if (f.key === 'fullName') return !(mappedTargets.has('fullName') || mappedTargets.has('firstName'));
+                            return f.required && !mappedTargets.has(f.key);
+                          });
+                          if (missingReq.length > 0) {
+                            setError(`Map required field(s) before proceeding: ${missingReq.map((m) => m.label).join(', ')}`);
+                            return;
+                          }
+                          setError('');
+                          setWizardStep(4);
+                        }}
                         className="min-h-[36px] px-3.5 rounded-lg bg-[#F03B2E] text-white text-xs font-bold uppercase cursor-pointer"
                       >
                         Continue to Plans →
                       </button>
                     </div>
                   </div>
-                  {lastMappingInfo && (
-                    <div className="space-y-3">
-                      <div className="flex flex-wrap gap-3 text-xs">
-                        <span className="px-2.5 py-1 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
-                          Auto-mapped: {lastMappingInfo.mappedCount ?? Object.values(lastMappingInfo.mappings || {}).filter((v) => v !== '__IGNORE__').length} / {lastMappingInfo.totalSourceColumns ?? 0} columns
-                        </span>
-                        {!lastMappingInfo.hasBiometricPinColumn && (
-                          <span className="px-2.5 py-1 rounded bg-sky-500/10 text-sky-300 border border-sky-500/30">
-                            No dedicated Biometric PIN column detected (optional for member-only migration)
+                  {lastMappingInfo && (() => {
+                    const latestSrc = (activeSession.sources || []).slice(-1)[0];
+                    const srcId = latestSrc?.sourceId;
+                    const curMap = (srcId && activeSession.columnMappings?.[srcId]) || lastMappingInfo.mappings || {};
+                    const allEntries = Object.entries(curMap);
+                    const manualCount = Object.keys(manualMappedCols).filter((c) => curMap[c] && curMap[c] !== '__IGNORE__').length;
+                    const totalMapped = allEntries.filter(([, v]) => v && v !== '__IGNORE__').length;
+                    const autoCount = Math.max(0, totalMapped - manualCount);
+                    const ignoredCount = allEntries.filter(([, v]) => v === '__IGNORE__').length;
+                    const mappedTargets = new Set(allEntries.map(([, v]) => v).filter((v) => v && v !== '__IGNORE__' && v !== '__STAGED_METADATA__'));
+                    const unresolvedRequired = (lastMappingInfo.availableFields || []).filter((f) => {
+                      if (f.key === 'fullName') return !(mappedTargets.has('fullName') || mappedTargets.has('firstName'));
+                      return f.required && !mappedTargets.has(f.key);
+                    });
+
+                    const searchLower = fieldSearch.trim().toLowerCase();
+                    const groupedFields = {};
+                    for (const f of (lastMappingInfo.availableFields || [])) {
+                      if (searchLower && !f.label.toLowerCase().includes(searchLower) && !String(f.group || '').toLowerCase().includes(searchLower)) {
+                        continue;
+                      }
+                      const g = f.group || 'Other';
+                      if (!groupedFields[g]) groupedFields[g] = [];
+                      groupedFields[g].push(f);
+                    }
+
+                    return (
+                      <div className="space-y-3">
+                        <div className="flex flex-wrap gap-2 text-xs">
+                          <span className="px-2.5 py-1 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
+                            Auto-mapped: {autoCount}
                           </span>
-                        )}
+                          <span className="px-2.5 py-1 rounded bg-indigo-500/10 text-indigo-300 border border-indigo-500/30">
+                            Manually mapped: {manualCount}
+                          </span>
+                          <span className="px-2.5 py-1 rounded bg-[#1E1E24] text-[#9CA0A8] border border-[#2A2A32]">
+                            Ignored: {ignoredCount}
+                          </span>
+                          <span className={`px-2.5 py-1 rounded border ${
+                            unresolvedRequired.length > 0
+                              ? 'bg-rose-500/10 text-rose-300 border-rose-500/30'
+                              : 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
+                          }`}>
+                            Unresolved Required: {unresolvedRequired.length}
+                          </span>
+                          {!mappedTargets.has('biometricPin') && (
+                            <span className="px-2.5 py-1 rounded bg-sky-500/10 text-sky-300 border border-sky-500/30">
+                              No dedicated Biometric PIN column (optional for software-only migration)
+                            </span>
+                          )}
+                        </div>
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left text-xs">
+                            <thead className="border-b border-[#2A2A32] text-[#9CA0A8] font-mono uppercase text-[11px]">
+                              <tr>
+                                <th className="py-2 pr-3">Source Column</th>
+                                <th className="py-2 pr-3">Confidence</th>
+                                <th className="py-2 pr-3">Sample Values</th>
+                                <th className="py-2">Mapped GymOS Field</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#2A2A32]">
+                              {(lastMappingInfo.details || []).map((d) => {
+                                const currentVal = curMap[d.sourceColumn] || d.suggestedField || '__IGNORE__';
+                                return (
+                                  <tr key={d.sourceColumn}>
+                                    <td className="py-2 pr-3 font-mono font-semibold text-[#F5F5F7]">{d.sourceColumn}</td>
+                                    <td className="py-2 pr-3">
+                                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                        manualMappedCols[d.sourceColumn] ? 'bg-indigo-500/20 text-indigo-300' :
+                                        d.confidence === 'HIGH' ? 'bg-emerald-500/20 text-emerald-300' :
+                                        d.confidence === 'MEDIUM' ? 'bg-amber-500/20 text-amber-300' :
+                                        'bg-[#1E1E24] text-[#9CA0A8]'
+                                      }`}>{manualMappedCols[d.sourceColumn] ? 'MANUAL' : d.confidence}</span>
+                                    </td>
+                                    <td className="py-2 pr-3 text-[#9CA0A8] font-mono text-[11px]">{(d.samples || []).join(', ') || '—'}</td>
+                                    <td className="py-2">
+                                      <select
+                                        value={currentVal}
+                                        onChange={(e) => {
+                                          if (!srcId) return;
+                                          const newTarget = e.target.value;
+                                          setManualMappedCols((prev) => ({ ...prev, [d.sourceColumn]: true }));
+                                          const nextMap = {
+                                            ...(activeSession.columnMappings || {}),
+                                            [srcId]: {
+                                              ...curMap,
+                                              [d.sourceColumn]: newTarget,
+                                            },
+                                          };
+                                          handleSaveAndRestageMappings(nextMap, null);
+                                        }}
+                                        className="min-h-[34px] px-2.5 rounded bg-[#111114] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+                                      >
+                                        <option value="__IGNORE__">-- Ignore Column --</option>
+                                        <option value="__STAGED_METADATA__">Preserve as Staged Metadata</option>
+                                        {Object.entries(groupedFields).map(([groupName, fields]) => (
+                                          <optgroup key={groupName} label={groupName}>
+                                            {fields.map((f) => {
+                                              const alreadyUsedElsewhere =
+                                                mappedTargets.has(f.key) && currentVal !== f.key;
+                                              return (
+                                                <option key={f.key} value={f.key} disabled={alreadyUsedElsewhere}>
+                                                  {f.label}{f.required ? ' *' : ''}{alreadyUsedElsewhere ? ' (already mapped)' : ''}
+                                                </option>
+                                              );
+                                            })}
+                                          </optgroup>
+                                        ))}
+                                      </select>
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 pt-2">
+                          <input
+                            type="text"
+                            placeholder="Save mapping template name (optional)"
+                            value={presetName}
+                            onChange={(e) => setPresetName(e.target.value)}
+                            className="min-h-[36px] px-3 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+                          />
+                          <button
+                            type="button"
+                            disabled={busy || !presetName.trim()}
+                            onClick={() => handleSaveAndRestageMappings(activeSession.columnMappings, null)}
+                            className="min-h-[36px] px-3.5 rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-xs text-[#F5F5F7] cursor-pointer disabled:opacity-50"
+                          >
+                            Save Mapping Template
+                          </button>
+                        </div>
                       </div>
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs">
-                          <thead className="border-b border-[#2A2A32] text-[#9CA0A8] font-mono uppercase text-[11px]">
-                            <tr>
-                              <th className="py-2 pr-3">Source Column</th>
-                              <th className="py-2 pr-3">Confidence</th>
-                              <th className="py-2 pr-3">Sample Values</th>
-                              <th className="py-2">Mapped GymOS Field</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-[#2A2A32]">
-                            {(lastMappingInfo.details || []).map((d) => {
-                              const latestSrc = (activeSession.sources || []).slice(-1)[0];
-                              const srcId = latestSrc?.sourceId;
-                              const currentVal = (srcId && activeSession.columnMappings?.[srcId]?.[d.sourceColumn]) || d.suggestedField;
-                              return (
-                                <tr key={d.sourceColumn}>
-                                  <td className="py-2 pr-3 font-mono font-semibold text-[#F5F5F7]">{d.sourceColumn}</td>
-                                  <td className="py-2 pr-3">
-                                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                      d.confidence === 'HIGH' ? 'bg-emerald-500/20 text-emerald-300' :
-                                      d.confidence === 'MEDIUM' ? 'bg-amber-500/20 text-amber-300' :
-                                      'bg-[#1E1E24] text-[#9CA0A8]'
-                                    }`}>{d.confidence}</span>
-                                  </td>
-                                  <td className="py-2 pr-3 text-[#9CA0A8] font-mono text-[11px]">{(d.samples || []).join(', ') || '—'}</td>
-                                  <td className="py-2">
-                                    <select
-                                      value={currentVal}
-                                      onChange={(e) => {
-                                        if (!srcId) return;
-                                        const nextMap = {
-                                          ...(activeSession.columnMappings || {}),
-                                          [srcId]: {
-                                            ...(activeSession.columnMappings?.[srcId] || {}),
-                                            [d.sourceColumn]: e.target.value,
-                                          },
-                                        };
-                                        handleSaveAndRestageMappings(nextMap, null);
-                                      }}
-                                      className="min-h-[34px] px-2.5 rounded bg-[#111114] border border-[#2A2A32] text-xs text-[#F5F5F7]"
-                                    >
-                                      <option value="__IGNORE__">-- Ignore Column --</option>
-                                      {(lastMappingInfo.availableFields || []).map((f) => (
-                                        <option key={f.key} value={f.key}>{f.label}{f.required ? ' *' : ''}</option>
-                                      ))}
-                                    </select>
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2 pt-2">
-                        <input
-                          type="text"
-                          placeholder="Save mapping template name (optional)"
-                          value={presetName}
-                          onChange={(e) => setPresetName(e.target.value)}
-                          className="min-h-[36px] px-3 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-[#F5F5F7]"
-                        />
-                        <button
-                          type="button"
-                          disabled={busy || !presetName.trim()}
-                          onClick={() => handleSaveAndRestageMappings(activeSession.columnMappings, null)}
-                          className="min-h-[36px] px-3.5 rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-xs text-[#F5F5F7] cursor-pointer disabled:opacity-50"
-                        >
-                          Save Mapping Template
-                        </button>
-                      </div>
-                    </div>
-                  )}
+                    );
+                  })()}
                 </div>
               )}
 
@@ -822,6 +906,72 @@ export default function MigrationCenter() {
                           })}
                         </tbody>
                       </table>
+                    </div>
+                  )}
+
+                  {/* Trainer, Group & Branch Reconciliation */}
+                  {(orgEntities.trainers?.length > 0 || orgEntities.groups?.length > 0 || orgEntities.branches?.length > 0) && (
+                    <div className="pt-4 border-t border-[#2A2A32] space-y-3">
+                      <h4 className="text-xs font-bold uppercase text-[#F5F5F7]">Trainer, Group & Branch Reconciliation</h4>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                        {orgEntities.trainers?.length > 0 && (
+                          <div className="p-3 rounded-lg bg-[#111114] border border-[#2A2A32] space-y-2">
+                            <div className="font-semibold text-[#F5F5F7]">Trainers ({orgEntities.trainers.length})</div>
+                            {orgEntities.trainers.map((t) => (
+                              <div key={t.importedKey} className="space-y-1">
+                                <div className="flex justify-between text-[11px]">
+                                  <span>{t.trainerName} ({t.recordCount})</span>
+                                  <span className={t.status === 'MATCHED' ? 'text-emerald-300' : 'text-amber-300'}>{t.status}</span>
+                                </div>
+                                <select
+                                  value={trainerMappings[t.importedKey] ?? t.matchedTrainerUserId ?? ''}
+                                  onChange={(e) => setTrainerMappings((prev) => ({ ...prev, [t.importedKey]: e.target.value }))}
+                                  className="w-full min-h-[30px] px-2 rounded bg-[#16161A] border border-[#2A2A32] text-[11px] text-[#F5F5F7]"
+                                >
+                                  <option value="">Preserve name in notes (unresolved)</option>
+                                  {(orgEntities.existingTrainers || []).map((et) => (
+                                    <option key={et.userId} value={et.userId}>{et.name}</option>
+                                  ))}
+                                </select>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        {orgEntities.groups?.length > 0 && (
+                          <div className="p-3 rounded-lg bg-[#111114] border border-[#2A2A32] space-y-1.5">
+                            <div className="font-semibold text-[#F5F5F7]">Member Groups ({orgEntities.groups.length})</div>
+                            {orgEntities.groups.map((g) => (
+                              <div key={g.importedKey} className="flex justify-between text-[11px] text-[#9CA0A8]">
+                                <span>{g.groupName}</span>
+                                <span className="font-mono">{g.recordCount}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        {orgEntities.branches?.length > 0 && (
+                          <div className="p-3 rounded-lg bg-[#111114] border border-[#2A2A32] space-y-2">
+                            <div className="font-semibold text-[#F5F5F7]">Branches ({orgEntities.branches.length})</div>
+                            {orgEntities.branches.map((b) => (
+                              <div key={b.importedKey} className="space-y-1">
+                                <div className="flex justify-between text-[11px]">
+                                  <span>{b.branchRef} ({b.recordCount})</span>
+                                  <span className={b.status === 'MATCHED' ? 'text-emerald-300' : 'text-amber-300'}>{b.status}</span>
+                                </div>
+                                <select
+                                  value={branchMappings[b.importedKey] ?? b.matchedBranchId ?? ''}
+                                  onChange={(e) => setBranchMappings((prev) => ({ ...prev, [b.importedKey]: e.target.value }))}
+                                  className="w-full min-h-[30px] px-2 rounded bg-[#16161A] border border-[#2A2A32] text-[11px] text-[#F5F5F7]"
+                                >
+                                  <option value="">Use Session Destination Branch</option>
+                                  {(orgEntities.existingBranches || []).map((eb) => (
+                                    <option key={eb._id} value={eb._id}>{eb.name}</option>
+                                  ))}
+                                </select>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -960,33 +1110,52 @@ export default function MigrationCenter() {
                         <table className="w-full text-left text-xs">
                           <thead className="border-b border-[#2A2A32] text-[#9CA0A8] font-mono uppercase text-[11px]">
                             <tr>
-                              <th className="py-2 pr-3">Category</th>
-                              <th className="py-2 pr-3">Source Identity</th>
-                              <th className="py-2 pr-3">PIN / Legacy ID</th>
+                              <th className="py-2 pr-3">Member</th>
+                              <th className="py-2 pr-3">ID / Phone</th>
+                              <th className="py-2 pr-3">Gender / Group</th>
+                              <th className="py-2 pr-3">Plan & Dates</th>
                               <th className="py-2 pr-3">Validation</th>
                               <th className="py-2 pr-3">Match Status</th>
                               <th className="py-2">Actions</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[#2A2A32]">
-                            {stagingRecords.slice(0, 25).map((r) => (
-                              <tr key={r._id}>
-                                <td className="py-2 pr-3 font-mono">{r.category}</td>
-                                <td className="py-2 pr-3">{r.normalizedData?.fullName || r.normalizedData?.memberRef || '—'}</td>
-                                <td className="py-2 pr-3 font-mono">{r.normalizedData?.biometricPin || r.normalizedData?.legacyMemberId || '—'}</td>
-                                <td className="py-2 pr-3">{r.validationStatus}</td>
-                                <td className="py-2 pr-3">{r.matchStatus}</td>
-                                <td className="py-2 flex gap-1.5">
-                                  {r.resolutionAction === 'PENDING' && (
-                                    <>
-                                      <button type="button" onClick={() => handleResolveConflict(r._id, 'CREATE_NEW')} className="px-2 py-1 rounded bg-[#1E1E24] text-[11px] cursor-pointer">New</button>
-                                      <button type="button" onClick={() => handleResolveConflict(r._id, 'SKIP')} className="px-2 py-1 rounded bg-[#1E1E24] text-[11px] cursor-pointer">Skip</button>
-                                    </>
-                                  )}
-                                  {r.resolutionAction !== 'PENDING' && <span className="font-mono text-[11px] text-[#9CA0A8]">{r.resolutionAction}</span>}
-                                </td>
-                              </tr>
-                            ))}
+                            {stagingRecords.slice(0, 25).map((r) => {
+                              const d = r.normalizedData || {};
+                              const sDt = d.startDate ? new Date(d.startDate).toLocaleDateString() : '';
+                              const eDt = d.expiryDate ? new Date(d.expiryDate).toLocaleDateString() : '';
+                              return (
+                                <tr key={r._id}>
+                                  <td className="py-2 pr-3">
+                                    <div className="font-semibold text-[#F5F5F7]">{d.fullName || d.memberRef || '—'}</div>
+                                    {d.trainerName && <div className="text-[10px] text-[#9CA0A8]">Trainer: {d.trainerName}</div>}
+                                  </td>
+                                  <td className="py-2 pr-3 font-mono text-[11px]">
+                                    <div>{d.legacyMemberId || d.biometricPin || '—'}</div>
+                                    <div className="text-[#9CA0A8]">{d.phone || '—'}</div>
+                                  </td>
+                                  <td className="py-2 pr-3 text-[11px]">
+                                    <div>{d.gender || '—'}</div>
+                                    <div className="text-[#9CA0A8]">{d.group || ''}</div>
+                                  </td>
+                                  <td className="py-2 pr-3 text-[11px]">
+                                    <div>{d.planName || '—'}</div>
+                                    {(sDt || eDt) && <div className="text-[#9CA0A8] font-mono">{sDt} → {eDt}</div>}
+                                  </td>
+                                  <td className="py-2 pr-3">{r.validationStatus}</td>
+                                  <td className="py-2 pr-3">{r.matchStatus}</td>
+                                  <td className="py-2 flex gap-1.5">
+                                    {r.resolutionAction === 'PENDING' && (
+                                      <>
+                                        <button type="button" onClick={() => handleResolveConflict(r._id, 'CREATE_NEW')} className="px-2 py-1 rounded bg-[#1E1E24] text-[11px] cursor-pointer">New</button>
+                                        <button type="button" onClick={() => handleResolveConflict(r._id, 'SKIP')} className="px-2 py-1 rounded bg-[#1E1E24] text-[11px] cursor-pointer">Skip</button>
+                                      </>
+                                    )}
+                                    {r.resolutionAction !== 'PENDING' && <span className="font-mono text-[11px] text-[#9CA0A8]">{r.resolutionAction}</span>}
+                                  </td>
+                                </tr>
+                              );
+                            })}
                           </tbody>
                         </table>
                       </div>

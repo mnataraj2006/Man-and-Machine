@@ -359,13 +359,43 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
   };
   await session.save();
 
-  const [plans, devices] = await Promise.all([
+  const Branch = require('../models/Branch');
+  const [plans, devices, branches, trainers] = await Promise.all([
     MembershipPlan.find({ tenantId }).lean(),
     BiometricDevice.find({ tenantId }).lean(),
+    Branch.find({ tenantId }).select('_id name code branchCode').lean(),
+    TrainerProfile.find({ tenantId }).populate('userId', 'name').select('_id userId').lean(),
   ]);
   const planByName = new Map(plans.map((p) => [String(p.name || '').trim().toLowerCase(), p]));
   const deviceBySerial = new Map(devices.map((d) => [String(d.serialNumber || '').trim().toUpperCase(), d]));
   const defaultDevice = devices.find((d) => String(d.branchId) === String(destBranchId) && d.isActive) || devices[0] || null;
+  const branchByKey = new Map();
+  for (const b of branches) {
+    if (b.name) branchByKey.set(String(b.name).trim().toUpperCase(), b._id);
+    if (b.code) branchByKey.set(String(b.code).trim().toUpperCase(), b._id);
+    if (b.branchCode) branchByKey.set(String(b.branchCode).trim().toUpperCase(), b._id);
+  }
+  const trainerUserByName = new Map(
+    trainers
+      .filter((t) => t.userId?.name)
+      .map((t) => [String(t.userId.name).trim().toUpperCase(), t.userId._id])
+  );
+
+  const resolveTargetBranchId = (d) => {
+    const bVal = String(d.branchName || d.externalBranchRef || '').trim().toUpperCase();
+    if (!bVal) return destBranchId;
+    const mapped = session.config?.branchMappings?.[bVal];
+    if (mapped && mongoose.Types.ObjectId.isValid(mapped)) return new mongoose.Types.ObjectId(mapped);
+    return branchByKey.get(bVal) || destBranchId;
+  };
+
+  const resolveTargetTrainerUserId = (d) => {
+    const tVal = String(d.trainerName || '').trim().toUpperCase();
+    if (!tVal) return null;
+    const mapped = session.config?.trainerMappings?.[tVal];
+    if (mapped && mongoose.Types.ObjectId.isValid(mapped)) return new mongoose.Types.ObjectId(mapped);
+    return trainerUserByName.get(tVal) || null;
+  };
 
   // Helper to resolve a memberRef (clientId, legacyMemberId, or phone) to ClientProfile
   const memberCache = new Map();
@@ -628,25 +658,44 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                 }
               }
 
+              const recordBranchId = resolveTargetBranchId(d);
+              const recordTrainerUserId = resolveTargetTrainerUserId(d);
+              const resolvedFullName = d.fullName || [d.firstName, d.lastName].filter(Boolean).join(' ').trim();
+              const extraMeta = {
+                ...(d.stagedMetadata || {}),
+                ...(d.externalBranchRef ? { externalBranchRef: d.externalBranchRef } : {}),
+                ...(d.trainerName && !recordTrainerUserId ? { unresolvedTrainerName: d.trainerName } : {}),
+              };
+
               try {
                 targetProfile = await ClientProfile.create({
                   tenantId,
-                  branchId: destBranchId,
+                  branchId: recordBranchId,
                   ...(desiredClientId ? { clientId: desiredClientId } : {}),
                   legacyMemberId: d.legacyMemberId || '',
                   memberIdSource,
                   idReconciliationStatus: desiredClientId || !effectivePin ? 'UNIFIED' : 'LEGACY_MISMATCH',
-                  name: d.fullName,
+                  name: resolvedFullName,
                   phone: d.phone || '',
+                  alternatePhone: d.alternatePhone || '',
                   email: d.email || '',
                   gender: d.gender || '',
                   dateOfBirth: d.dateOfBirth || null,
                   joiningDate: d.joiningDate || d.startDate || new Date(),
                   address: d.address || '',
+                  emergencyContactName: d.emergencyContactName || '',
                   emergencyContact: d.emergencyContact || '',
-                  notes: [d.group ? `Group: ${d.group}` : '', d.trainerName ? `Trainer: ${d.trainerName}` : '', d.remark || '']
+                  memberGroup: d.group || '',
+                  trainerId: recordTrainerUserId,
+                  trainingPreference: recordTrainerUserId ? 'PERSONAL_TRAINER' : 'SELF_TRAINED',
+                  notes: [
+                    d.remark || '',
+                    d.trainerName && !recordTrainerUserId ? `Trainer: ${d.trainerName}` : '',
+                  ]
                     .filter(Boolean)
                     .join(' | '),
+                  biometricMappingStatus: effectivePin ? 'MAPPED' : 'PENDING_BIOMETRIC_MAPPING',
+                  migrationMetadata: Object.keys(extraMeta).length > 0 ? extraMeta : null,
                   status: d.status || 'ACTIVE',
                   registrationSource: 'ADMIN_REGISTERED',
                   accountAccessStatus: 'NOT_CREATED',
@@ -709,7 +758,16 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                 }).lean();
 
                 if (!existingMem) {
-                  const memStatus = new Date(d.expiryDate) < new Date() ? 'EXPIRED' : 'ACTIVE';
+                  const memStatus = d.membershipStatus || (new Date(d.expiryDate) < new Date() ? 'EXPIRED' : 'ACTIVE');
+                  const recordTrainerUserId = targetProfile.trainerId || resolveTargetTrainerUserId(d);
+                  const memDuration =
+                    d.membershipDuration ||
+                    Math.max(1, Math.round((new Date(d.expiryDate).getTime() - new Date(d.startDate).getTime()) / 86400000) || resolvedPlan.durationDays || 30);
+                  const baseAmt = Number.isFinite(d.amount) ? Number(d.amount) : Number(resolvedPlan.price || 0);
+                  const discAmt = Number.isFinite(d.discountAmount) ? Number(d.discountAmount) : 0;
+                  const finalAmt = Math.max(0, baseAmt - discAmt);
+                  const paidAmt = Number.isFinite(d.paidAmount) ? Number(d.paidAmount) : 0;
+                  const outAmt = Number.isFinite(d.outstandingAmount) ? Number(d.outstandingAmount) : 0;
                   const createdMem = await Membership.create({
                     tenantId,
                     branchId: targetProfile.branchId || destBranchId,
@@ -719,14 +777,18 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                     planName: resolvedPlanName,
                     startDate: d.startDate,
                     expiryDate: d.expiryDate,
+                    durationDays: memDuration,
                     status: memStatus,
-                    basePrice: Number(resolvedPlan.price || 0),
-                    finalAmount: Number(resolvedPlan.price || 0),
-                    amount: Number(resolvedPlan.price || 0),
-                    discountAmount: 0,
-                    paidAmount: 0,
-                    outstandingAmount: 0,
-                    paymentStatus: 'PAID',
+                    trainerId: recordTrainerUserId || null,
+                    trainingPreference: recordTrainerUserId ? 'PERSONAL_TRAINER' : 'SELF_TRAINED',
+                    basePrice: baseAmt,
+                    discountAmount: discAmt,
+                    finalAmount: finalAmt,
+                    amount: finalAmt,
+                    paidAmount: paidAmt,
+                    outstandingAmount: outAmt,
+                    paymentMethod: d.paymentMethod || 'CASH',
+                    paymentStatus: outAmt > 0 ? 'PARTIALLY_PAID' : 'PAID',
                   });
                   rec.previousSnapshot = {
                     ...(rec.previousSnapshot || {}),
@@ -1007,6 +1069,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
             executionStatus: 'PROCESSED',
             ...(rec.createdTargetModel ? { createdTargetModel: rec.createdTargetModel } : {}),
             ...(rec.createdTargetId ? { createdTargetId: rec.createdTargetId } : {}),
+            ...(rec.previousSnapshot ? { previousSnapshot: rec.previousSnapshot } : {}),
           });
           batchSucceeded += 1;
         } catch (rowErr) {
@@ -1151,7 +1214,11 @@ const previewMigrationRollback = async ({ sessionId, tenantId }) => {
     createdTargetId: { $ne: null },
   }).lean();
 
-  const createdIdsSet = new Set(createdRecords.map((r) => String(r.createdTargetId)));
+  const createdIdsSet = new Set(
+    createdRecords.flatMap((r) =>
+      [r.createdTargetId, r.previousSnapshot?.createdMembershipId].filter(Boolean).map((id) => String(id))
+    )
+  );
   const createdClientIds = createdRecords
     .filter((r) => r.createdTargetModel === 'ClientProfile')
     .map((r) => r.createdTargetId);

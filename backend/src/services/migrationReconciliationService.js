@@ -84,16 +84,33 @@ const computeCanonicalSourceIdentity = ({ category, normalized, occurrenceMap })
 
 const applyMappingToRow = ({ rawRow, mapping = {}, category, dateFormat = 'AUTO' }) => {
   const out = {};
+  const stagedMetadata = {};
   for (const [srcCol, targetField] of Object.entries(mapping)) {
     if (!targetField || targetField === '__IGNORE__') continue;
     if (rawRow[srcCol] !== undefined) {
-      out[targetField] = rawRow[srcCol];
+      if (targetField === '__STAGED_METADATA__') {
+        if (String(rawRow[srcCol] || '').trim() !== '') {
+          stagedMetadata[srcCol] = rawRow[srcCol];
+        }
+      } else {
+        out[targetField] = rawRow[srcCol];
+      }
     }
+  }
+  if (Object.keys(stagedMetadata).length > 0) {
+    out.stagedMetadata = stagedMetadata;
   }
 
   // Normalize per category
-  if (out.fullName !== undefined) out.fullName = String(out.fullName || '').trim().replace(/\s+/g, ' ');
+  if (out.firstName !== undefined) out.firstName = String(out.firstName || '').trim().replace(/\s+/g, ' ');
+  if (out.lastName !== undefined) out.lastName = String(out.lastName || '').trim().replace(/\s+/g, ' ');
+  if (out.fullName !== undefined) {
+    out.fullName = String(out.fullName || '').trim().replace(/\s+/g, ' ');
+  } else if (out.firstName || out.lastName) {
+    out.fullName = [out.firstName, out.lastName].filter(Boolean).join(' ').trim();
+  }
   if (out.phone !== undefined) out.phone = normalizePhone(out.phone);
+  if (out.alternatePhone !== undefined) out.alternatePhone = normalizePhone(out.alternatePhone);
   if (out.email !== undefined) out.email = String(out.email || '').trim().toLowerCase();
   if (out.biometricPin !== undefined) out.biometricPin = String(out.biometricPin || '').trim();
   if (out.legacyMemberId !== undefined) out.legacyMemberId = String(out.legacyMemberId || '').trim();
@@ -101,31 +118,46 @@ const applyMappingToRow = ({ rawRow, mapping = {}, category, dateFormat = 'AUTO'
   if (out.deviceSerial !== undefined) out.deviceSerial = String(out.deviceSerial || '').trim().toUpperCase();
   if (out.gender !== undefined) out.gender = normalizeGender(out.gender);
   if (out.planName !== undefined) out.planName = normalizePlanName(out.planName);
-  if (out.group !== undefined) out.group = String(out.group || '').trim();
-  if (out.trainerName !== undefined) out.trainerName = String(out.trainerName || '').trim();
+  if (out.group !== undefined) out.group = String(out.group || '').trim().replace(/\s+/g, ' ');
+  if (out.trainerName !== undefined) out.trainerName = String(out.trainerName || '').trim().replace(/\s+/g, ' ');
   if (out.remark !== undefined) out.remark = String(out.remark || '').trim();
+  if (out.emergencyContactName !== undefined) out.emergencyContactName = String(out.emergencyContactName || '').trim();
+  if (out.emergencyContact !== undefined) out.emergencyContact = normalizePhone(out.emergencyContact);
+  if (out.branchName !== undefined) out.branchName = String(out.branchName || '').trim();
+  if (out.externalBranchRef !== undefined) out.externalBranchRef = String(out.externalBranchRef || '').trim();
+  if (out.membershipDuration !== undefined) {
+    const dur = Number.parseInt(String(out.membershipDuration).replace(/\D/g, ''), 10);
+    out.membershipDuration = Number.isFinite(dur) && dur > 0 ? dur : null;
+  }
 
-  if (category === 'MEMBERS') {
+  if (category === 'MEMBERS' || category === 'MEMBERSHIPS') {
     if (out.dateOfBirth) out.dateOfBirth = parseFlexibleDate(out.dateOfBirth, dateFormat);
     if (out.joiningDate) out.joiningDate = parseFlexibleDate(out.joiningDate, dateFormat);
     if (out.startDate) out.startDate = parseFlexibleDate(out.startDate, dateFormat);
     if (out.expiryDate) out.expiryDate = parseFlexibleDate(out.expiryDate, dateFormat);
-    if (out.status) {
-      const s = String(out.status).trim().toUpperCase();
-      out.status = ['ACTIVE', 'SUSPENDED', 'INACTIVE'].includes(s) ? s : 'ACTIVE';
-    } else {
-      out.status = 'ACTIVE';
+    if (out.paymentDate) out.paymentDate = parseFlexibleDate(out.paymentDate, dateFormat);
+    if (out.amount !== undefined) out.amount = normalizeCurrency(out.amount);
+    if (out.discountAmount !== undefined) out.discountAmount = normalizeCurrency(out.discountAmount);
+    if (out.paidAmount !== undefined) out.paidAmount = normalizeCurrency(out.paidAmount);
+    if (out.outstandingAmount !== undefined) out.outstandingAmount = normalizeCurrency(out.outstandingAmount);
+    if (out.paymentMethod !== undefined) out.paymentMethod = String(out.paymentMethod || '').trim().toUpperCase();
+    if (out.transactionRef !== undefined) out.transactionRef = String(out.transactionRef || '').trim();
+    if (out.membershipStatus) {
+      const ms = String(out.membershipStatus).trim().toUpperCase();
+      out.membershipStatus = ['ACTIVE', 'EXPIRED', 'PAUSED', 'FROZEN', 'CANCELLED', 'PENDING'].includes(ms) ? ms : '';
     }
-  } else if (category === 'MEMBERSHIPS') {
-    out.startDate = parseFlexibleDate(out.startDate, dateFormat);
-    out.expiryDate = parseFlexibleDate(out.expiryDate, dateFormat);
-    out.amount = normalizeCurrency(out.amount);
-    out.discountAmount = normalizeCurrency(out.discountAmount);
-    out.paidAmount = normalizeCurrency(out.paidAmount);
-    out.outstandingAmount = normalizeCurrency(out.outstandingAmount);
     if (out.status) {
       const s = String(out.status).trim().toUpperCase();
-      out.status = ['ACTIVE', 'EXPIRED', 'PAUSED', 'FROZEN', 'CANCELLED', 'PENDING'].includes(s) ? s : 'ACTIVE';
+      out.status =
+        category === 'MEMBERSHIPS'
+          ? ['ACTIVE', 'EXPIRED', 'PAUSED', 'FROZEN', 'CANCELLED', 'PENDING'].includes(s)
+            ? s
+            : 'ACTIVE'
+          : ['ACTIVE', 'SUSPENDED', 'INACTIVE'].includes(s)
+            ? s
+            : 'ACTIVE';
+    } else if (category === 'MEMBERS') {
+      out.status = 'ACTIVE';
     }
   } else if (category === 'PAYMENTS') {
     out.paymentDate = parseFlexibleDate(out.paymentDate, dateFormat);
@@ -158,12 +190,15 @@ const applyMappingToRow = ({ rawRow, mapping = {}, category, dateFormat = 'AUTO'
   return out;
 };
 
-const validateNormalizedRow = ({ category, normalized }) => {
+const validateNormalizedRow = ({ category, normalized, scenario = 'SOFTWARE_ONLY' }) => {
   const errors = [];
   if (category === 'MEMBERS') {
     if (!normalized.fullName) errors.push('Member name is required.');
     if (normalized.startDate && normalized.expiryDate && new Date(normalized.expiryDate) < new Date(normalized.startDate)) {
       errors.push('Membership expiry date cannot be earlier than start date.');
+    }
+    if (scenario === 'DEVICE_ONLY' && !normalized.biometricPin) {
+      errors.push('Biometric PIN is required for biometric-only migration.');
     }
     if (normalized.biometricPin && !isValidNumericMemberId(normalized.biometricPin)) {
       errors.push(`Biometric PIN "${normalized.biometricPin}" must be a positive 1-9 digit integer without leading zeros.`);
@@ -172,13 +207,17 @@ const validateNormalizedRow = ({ category, normalized }) => {
       errors.push(`Biometric PIN "${normalized.biometricPin}" is a reserved system PIN.`);
     }
   } else if (category === 'MEMBERSHIPS') {
-    if (!normalized.memberRef) errors.push('Member reference is required.');
+    const hasMemberIdentity = Boolean(normalized.memberRef || normalized.legacyMemberId || normalized.phone || normalized.fullName);
+    if (!hasMemberIdentity) errors.push('Member reference (Member ID, Phone, or Name) is required.');
     if (!normalized.planName) errors.push('Membership plan name is required.');
     if (!normalized.startDate) errors.push('Valid start date is required.');
     if (!normalized.expiryDate) errors.push('Valid expiry date is required.');
+    if (normalized.startDate && normalized.expiryDate && new Date(normalized.expiryDate) < new Date(normalized.startDate)) {
+      errors.push('Membership expiry date cannot be earlier than start date.');
+    }
     if (Number.isNaN(normalized.amount)) errors.push('Invalid monetary amount.');
   } else if (category === 'PAYMENTS') {
-    if (!normalized.memberRef) errors.push('Member reference is required.');
+    if (!normalized.memberRef && !normalized.legacyMemberId && !normalized.phone) errors.push('Member reference is required.');
     if (Number.isNaN(normalized.amount) || normalized.amount < 0) errors.push('Valid non-negative payment amount is required.');
     if (!normalized.paymentDate) errors.push('Valid payment date is required.');
   } else if (category === 'ATTENDANCE') {
@@ -274,7 +313,7 @@ const stageAndReconcileSourceRows = async ({
 
   const preNormalized = rows.map((rawRow) => {
     const normalized = applyMappingToRow({ rawRow, mapping, category, dateFormat });
-    const validationErrors = validateNormalizedRow({ category, normalized });
+    const validationErrors = validateNormalizedRow({ category, normalized, scenario: session.scenario });
     const { sourceIdentityKey, fingerprint } = computeCanonicalSourceIdentity({
       category,
       normalized,
@@ -579,10 +618,97 @@ const extractUniquePlansFromStaging = async ({ sessionId, tenantId }) => {
   };
 };
 
+const extractOrganizationEntitiesFromStaging = async ({ sessionId, tenantId }) => {
+  const Branch = require('../models/Branch');
+  const [records, trainers, branches] = await Promise.all([
+    MigrationStagingRecord.find({
+      sessionId,
+      tenantId,
+      category: { $in: ['MEMBERS', 'MEMBERSHIPS'] },
+    })
+      .select('normalizedData.trainerName normalizedData.group normalizedData.branchName normalizedData.externalBranchRef')
+      .lean(),
+    TrainerProfile.find({ tenantId })
+      .populate('userId', 'name email')
+      .select('_id userId branchId')
+      .lean(),
+    Branch.find({ tenantId }).select('_id name code branchCode').lean(),
+  ]);
+
+  const trainerByName = new Map(
+    trainers
+      .filter((t) => t.userId?.name)
+      .map((t) => [String(t.userId.name).trim().toUpperCase(), { trainerProfileId: String(t._id), userId: String(t.userId._id), name: t.userId.name }])
+  );
+  const branchByKey = new Map();
+  for (const b of branches) {
+    if (b.name) branchByKey.set(String(b.name).trim().toUpperCase(), b);
+    if (b.code) branchByKey.set(String(b.code).trim().toUpperCase(), b);
+    if (b.branchCode) branchByKey.set(String(b.branchCode).trim().toUpperCase(), b);
+  }
+
+  const trainerCounts = new Map();
+  const groupCounts = new Map();
+  const branchCounts = new Map();
+
+  for (const r of records) {
+    const d = r.normalizedData || {};
+    if (d.trainerName) {
+      const k = String(d.trainerName).trim().toUpperCase();
+      if (!trainerCounts.has(k)) {
+        const matched = trainerByName.get(k) || null;
+        trainerCounts.set(k, {
+          importedKey: k,
+          trainerName: d.trainerName,
+          recordCount: 0,
+          matchedTrainerUserId: matched?.userId || null,
+          matchedTrainerName: matched?.name || null,
+          status: matched ? 'MATCHED' : 'UNRESOLVED',
+        });
+      }
+      trainerCounts.get(k).recordCount += 1;
+    }
+    if (d.group) {
+      const k = String(d.group).trim().toUpperCase();
+      if (!groupCounts.has(k)) {
+        groupCounts.set(k, { importedKey: k, groupName: d.group, recordCount: 0 });
+      }
+      groupCounts.get(k).recordCount += 1;
+    }
+    const bVal = d.branchName || d.externalBranchRef;
+    if (bVal) {
+      const k = String(bVal).trim().toUpperCase();
+      if (!branchCounts.has(k)) {
+        const matched = branchByKey.get(k) || null;
+        branchCounts.set(k, {
+          importedKey: k,
+          branchRef: bVal,
+          recordCount: 0,
+          matchedBranchId: matched ? String(matched._id) : null,
+          matchedBranchName: matched?.name || null,
+          status: matched ? 'MATCHED' : 'UNRESOLVED',
+        });
+      }
+      branchCounts.get(k).recordCount += 1;
+    }
+  }
+
+  return {
+    trainers: Array.from(trainerCounts.values()).sort((a, b) => b.recordCount - a.recordCount),
+    groups: Array.from(groupCounts.values()).sort((a, b) => b.recordCount - a.recordCount),
+    branches: Array.from(branchCounts.values()).sort((a, b) => b.recordCount - a.recordCount),
+    existingTrainers: trainers
+      .filter((t) => t.userId?.name)
+      .map((t) => ({ userId: String(t.userId._id), name: t.userId.name })),
+    existingBranches: branches.map((b) => ({ _id: String(b._id), name: b.name, code: b.branchCode || b.code || '' })),
+  };
+};
+
 module.exports = {
   applyMappingToRow,
   validateNormalizedRow,
   stageAndReconcileSourceRows,
   resolveStagingConflict,
   extractUniquePlansFromStaging,
+  extractOrganizationEntitiesFromStaging,
 };

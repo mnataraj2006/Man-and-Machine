@@ -13,6 +13,7 @@ const {
   stageAndReconcileSourceRows,
   resolveStagingConflict,
   extractUniquePlansFromStaging,
+  extractOrganizationEntitiesFromStaging,
 } = require('../services/migrationReconciliationService');
 const {
   getDeviceDiscoveryCapabilityMatrix,
@@ -133,6 +134,7 @@ exports.uploadSourceFile = async (req, res) => {
     const sourceId = `src-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const mappingSuggestion = suggestColumnMappings({
       category,
+      scenario: session.scenario,
       headers: parsed.headers,
       sampleRows: parsed.rows.slice(0, 5),
     });
@@ -187,7 +189,10 @@ exports.uploadSourceFile = async (req, res) => {
       mapping: mappingSuggestion.mappings,
     });
 
-    const planRecon = await extractUniquePlansFromStaging({ sessionId: session._id, tenantId });
+    const [planRecon, orgEntities] = await Promise.all([
+      extractUniquePlansFromStaging({ sessionId: session._id, tenantId }),
+      extractOrganizationEntitiesFromStaging({ sessionId: session._id, tenantId }),
+    ]);
 
     res.json({
       success: true,
@@ -203,6 +208,7 @@ exports.uploadSourceFile = async (req, res) => {
       staged,
       extractedPlans: planRecon.extractedPlans,
       existingPlans: planRecon.existingPlans,
+      organizationEntities: orgEntities,
       session,
     });
   } catch (err) {
@@ -537,8 +543,18 @@ exports.getSessionPlans = async (req, res) => {
     const tenantId = getTenantId(req);
     const session = await MigrationSession.findOne({ _id: req.params.id, tenantId }).lean();
     if (!session) return res.status(404).json({ success: false, message: 'Migration session not found.' });
-    const planRecon = await extractUniquePlansFromStaging({ sessionId: session._id, tenantId });
-    res.json({ success: true, ...planRecon, planMappings: session.config?.planMappings || {} });
+    const [planRecon, orgEntities] = await Promise.all([
+      extractUniquePlansFromStaging({ sessionId: session._id, tenantId }),
+      extractOrganizationEntitiesFromStaging({ sessionId: session._id, tenantId }),
+    ]);
+    res.json({
+      success: true,
+      ...planRecon,
+      organizationEntities: orgEntities,
+      planMappings: session.config?.planMappings || {},
+      trainerMappings: session.config?.trainerMappings || {},
+      branchMappings: session.config?.branchMappings || {},
+    });
   } catch (err) {
     res.status(err.statusCode || 500).json({ success: false, message: err.message });
   }

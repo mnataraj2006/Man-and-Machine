@@ -3,163 +3,352 @@
  * Never sends sensitive member data to external AI services.
  */
 
+const FIELD_GROUPS = {
+  MEMBER: 'Member Information',
+  MEMBERSHIP: 'Membership Information',
+  BIOMETRIC: 'Biometric Information',
+  FINANCIAL: 'Financial Information',
+  ORGANIZATION: 'Organization Information',
+};
+
+const UNIVERSAL_MEMBER_FIELDS = [
+  // Member Information
+  {
+    key: 'legacyMemberId',
+    label: 'Member Reference ID',
+    group: FIELD_GROUPS.MEMBER,
+    required: false,
+    aliases: [
+      'member_id',
+      'legacy_member_id',
+      'client_id',
+      'customer_id',
+      'user_id',
+      'member_code',
+      'registration_number',
+      'registration_no',
+      'reg_no',
+      'customer_code',
+      'old_id',
+      'card_no',
+      'member_ref',
+    ],
+  },
+  {
+    key: 'fullName',
+    label: 'Full Name',
+    group: FIELD_GROUPS.MEMBER,
+    required: true,
+    aliases: ['member_name', 'full_name', 'fullname', 'client_name', 'customer_name', 'name'],
+  },
+  {
+    key: 'firstName',
+    label: 'First Name',
+    group: FIELD_GROUPS.MEMBER,
+    required: false,
+    aliases: ['first_name', 'fname', 'given_name'],
+  },
+  {
+    key: 'lastName',
+    label: 'Last Name',
+    group: FIELD_GROUPS.MEMBER,
+    required: false,
+    aliases: ['last_name', 'lname', 'surname', 'family_name'],
+  },
+  {
+    key: 'phone',
+    label: 'Phone Number',
+    group: FIELD_GROUPS.MEMBER,
+    required: false,
+    aliases: [
+      'contact',
+      'contact_number',
+      'contact_no',
+      'mobile',
+      'mobile_number',
+      'mobile_no',
+      'phone',
+      'phone_number',
+      'phone_no',
+      'whatsapp',
+      'cell',
+    ],
+  },
+  {
+    key: 'alternatePhone',
+    label: 'Alternate Phone Number',
+    group: FIELD_GROUPS.MEMBER,
+    required: false,
+    aliases: ['alternate_phone', 'alt_phone', 'secondary_phone', 'other_phone', 'alternate_mobile'],
+  },
+  {
+    key: 'email',
+    label: 'Email Address',
+    group: FIELD_GROUPS.MEMBER,
+    required: false,
+    aliases: ['email', 'email_id', 'email_address', 'e_mail', 'mail'],
+  },
+  {
+    key: 'gender',
+    label: 'Gender',
+    group: FIELD_GROUPS.MEMBER,
+    required: false,
+    aliases: ['gender', 'sex'],
+  },
+  {
+    key: 'dateOfBirth',
+    label: 'Date of Birth',
+    group: FIELD_GROUPS.MEMBER,
+    required: false,
+    aliases: ['dob', 'date_of_birth', 'birth_date', 'birthday'],
+  },
+  {
+    key: 'address',
+    label: 'Address',
+    group: FIELD_GROUPS.MEMBER,
+    required: false,
+    aliases: ['address', 'street', 'location', 'residence', 'city'],
+  },
+  {
+    key: 'emergencyContactName',
+    label: 'Emergency Contact Name',
+    group: FIELD_GROUPS.MEMBER,
+    required: false,
+    aliases: ['emergency_contact_name', 'emergency_name', 'ice_name', 'guardian_name'],
+  },
+  {
+    key: 'emergencyContact',
+    label: 'Emergency Contact Number',
+    group: FIELD_GROUPS.MEMBER,
+    required: false,
+    aliases: ['emergency_contact', 'emergency_contact_number', 'emergency_phone', 'ice_contact', 'ice_phone'],
+  },
+  {
+    key: 'group',
+    label: 'Member Group',
+    group: FIELD_GROUPS.MEMBER,
+    required: false,
+    aliases: ['group', 'member_group', 'batch', 'category', 'segment'],
+  },
+  {
+    key: 'trainerName',
+    label: 'Assigned Trainer',
+    group: FIELD_GROUPS.MEMBER,
+    required: false,
+    aliases: ['trainer', 'assigned_trainer', 'trainer_name', 'coach', 'instructor'],
+  },
+  {
+    key: 'joiningDate',
+    label: 'Joining Date',
+    group: FIELD_GROUPS.MEMBER,
+    required: false,
+    aliases: ['joining_date', 'join_date', 'doj', 'registration_date', 'created_at'],
+  },
+  {
+    key: 'remark',
+    label: 'Notes / Remarks',
+    group: FIELD_GROUPS.MEMBER,
+    required: false,
+    aliases: ['remark', 'remarks', 'notes', 'note', 'comment', 'comments', 'description'],
+  },
+  {
+    key: 'status',
+    label: 'Member Status',
+    group: FIELD_GROUPS.MEMBER,
+    required: false,
+    aliases: ['member_status', 'active_status', 'status'],
+  },
+
+  // Membership Information
+  {
+    key: 'planName',
+    label: 'Membership Plan',
+    group: FIELD_GROUPS.MEMBERSHIP,
+    required: false,
+    aliases: ['membership', 'membership_plan', 'plan', 'plan_name', 'package', 'package_name', 'subscription', 'tier'],
+  },
+  {
+    key: 'startDate',
+    label: 'Membership Start Date',
+    group: FIELD_GROUPS.MEMBERSHIP,
+    required: false,
+    aliases: ['start_date', 'membership_start_date', 'activation_date', 'from_date', 'valid_from'],
+  },
+  {
+    key: 'expiryDate',
+    label: 'Membership Expiry Date',
+    group: FIELD_GROUPS.MEMBERSHIP,
+    required: false,
+    aliases: ['end_date', 'expiry_date', 'expiration_date', 'valid_until', 'membership_end_date', 'valid_upto', 'valid_till', 'to_date', 'expire_on'],
+  },
+  {
+    key: 'membershipStatus',
+    label: 'Membership Status',
+    group: FIELD_GROUPS.MEMBERSHIP,
+    required: false,
+    aliases: ['membership_status', 'plan_status', 'subscription_status'],
+  },
+  {
+    key: 'membershipDuration',
+    label: 'Membership Duration',
+    group: FIELD_GROUPS.MEMBERSHIP,
+    required: false,
+    aliases: ['membership_duration', 'duration', 'duration_days', 'validity', 'tenure'],
+  },
+
+  // Biometric Information
+  {
+    key: 'biometricPin',
+    label: 'Biometric PIN',
+    group: FIELD_GROUPS.BIOMETRIC,
+    required: false,
+    optionalNote: 'Optional for software-only or member-only migration; required only when mapping directly to device PINs.',
+    aliases: [
+      'pin',
+      'bio_id',
+      'biometric_id',
+      'biometric_pin',
+      'device_user_id',
+      'existing_device_user_id',
+      'enrollment_id',
+      'enroll_id',
+      'enrollno',
+      'attendance_id',
+      'user_pin',
+      'device_pin',
+    ],
+  },
+  {
+    key: 'deviceSerial',
+    label: 'Device Serial Number',
+    group: FIELD_GROUPS.BIOMETRIC,
+    required: false,
+    aliases: ['device_serial', 'serial_number', 'sn', 'device_id', 'terminal'],
+  },
+
+  // Financial Information
+  {
+    key: 'amount',
+    label: 'Plan Amount',
+    group: FIELD_GROUPS.FINANCIAL,
+    required: false,
+    aliases: ['amount', 'plan_amount', 'fee', 'fees', 'price', 'final_amount', 'total_amount'],
+  },
+  {
+    key: 'discountAmount',
+    label: 'Discount Amount',
+    group: FIELD_GROUPS.FINANCIAL,
+    required: false,
+    aliases: ['discount', 'discount_amount', 'disc'],
+  },
+  {
+    key: 'paidAmount',
+    label: 'Paid Amount',
+    group: FIELD_GROUPS.FINANCIAL,
+    required: false,
+    aliases: ['paid_amount', 'paid', 'received'],
+  },
+  {
+    key: 'outstandingAmount',
+    label: 'Outstanding Balance',
+    group: FIELD_GROUPS.FINANCIAL,
+    required: false,
+    aliases: ['balance_due', 'outstanding', 'outstanding_amount', 'outstanding_balance', 'due', 'balance'],
+  },
+  {
+    key: 'paymentDate',
+    label: 'Payment Date',
+    group: FIELD_GROUPS.FINANCIAL,
+    required: false,
+    aliases: ['payment_date', 'paid_on', 'tx_date', 'receipt_date'],
+  },
+  {
+    key: 'paymentMethod',
+    label: 'Payment Method',
+    group: FIELD_GROUPS.FINANCIAL,
+    required: false,
+    aliases: ['payment_method', 'payment_mode', 'mode', 'via'],
+  },
+  {
+    key: 'transactionRef',
+    label: 'Payment Reference',
+    group: FIELD_GROUPS.FINANCIAL,
+    required: false,
+    aliases: ['payment_reference', 'transaction_ref', 'receipt_no', 'invoice_no', 'tx_id', 'ref_no'],
+  },
+
+  // Organization Information
+  {
+    key: 'branchName',
+    label: 'Branch',
+    group: FIELD_GROUPS.ORGANIZATION,
+    required: false,
+    aliases: ['branch', 'branch_name', 'center', 'club', 'outlet'],
+  },
+  {
+    key: 'externalBranchRef',
+    label: 'External Branch Reference',
+    group: FIELD_GROUPS.ORGANIZATION,
+    required: false,
+    aliases: ['external_branch_ref', 'branch_code', 'branch_id', 'center_code', 'location_code'],
+  },
+];
+
 const FIELD_DEFINITIONS = {
-  MEMBERS: [
-    {
-      key: 'legacyMemberId',
-      label: 'Member Reference ID',
-      required: false,
-      aliases: [
-        'member_id',
-        'legacy_member_id',
-        'client_id',
-        'customer_id',
-        'user_id',
-        'member_code',
-        'registration_number',
-        'registration_no',
-        'reg_no',
-        'customer_code',
-        'old_id',
-        'card_no',
-      ],
-    },
-    {
-      key: 'fullName',
-      label: 'Member Name',
-      required: true,
-      aliases: ['member_name', 'full_name', 'fullname', 'client_name', 'customer_name', 'name', 'first_name'],
-    },
-    {
-      key: 'phone',
-      label: 'Phone',
-      required: false,
-      aliases: [
-        'contact',
-        'contact_number',
-        'contact_no',
-        'mobile',
-        'mobile_number',
-        'mobile_no',
-        'phone',
-        'phone_number',
-        'phone_no',
-        'whatsapp',
-        'cell',
-      ],
-    },
-    {
-      key: 'email',
-      label: 'Email Address',
-      required: false,
-      aliases: ['email', 'email_id', 'email_address', 'e_mail', 'mail'],
-    },
-    {
-      key: 'biometricPin',
-      label: 'Biometric PIN',
-      required: false,
-      optionalNote: 'Optional for member-only migration; required only when linking directly to biometric device PINs.',
-      aliases: [
-        'pin',
-        'bio_id',
-        'biometric_id',
-        'biometric_pin',
-        'device_user_id',
-        'enrollment_id',
-        'enroll_id',
-        'enrollno',
-        'attendance_id',
-        'user_pin',
-        'device_pin',
-      ],
-    },
-    { key: 'gender', label: 'Gender', required: false, aliases: ['gender', 'sex'] },
-    { key: 'dateOfBirth', label: 'Date of Birth', required: false, aliases: ['dob', 'date_of_birth', 'birth_date', 'birthday'] },
-    {
-      key: 'planName',
-      label: 'Membership Plan',
-      required: false,
-      aliases: ['membership', 'membership_plan', 'plan', 'plan_name', 'package', 'package_name', 'subscription', 'tier'],
-    },
-    {
-      key: 'startDate',
-      label: 'Start Date',
-      required: false,
-      aliases: ['start_date', 'membership_start_date', 'activation_date', 'from_date', 'valid_from'],
-    },
-    {
-      key: 'expiryDate',
-      label: 'Expiry Date',
-      required: false,
-      aliases: ['end_date', 'expiry_date', 'expiration_date', 'valid_until', 'membership_end_date', 'valid_upto', 'valid_till', 'to_date', 'expire_on'],
-    },
-    {
-      key: 'joiningDate',
-      label: 'Joining Date',
-      required: false,
-      aliases: ['joining_date', 'join_date', 'doj', 'registration_date', 'created_at'],
-    },
-    { key: 'group', label: 'Group / Batch', required: false, aliases: ['group', 'member_group', 'batch', 'category'] },
-    { key: 'trainerName', label: 'Trainer', required: false, aliases: ['trainer', 'trainer_name', 'coach', 'instructor'] },
-    { key: 'remark', label: 'Remark / Notes', required: false, aliases: ['remark', 'remarks', 'note', 'notes', 'comment', 'comments'] },
-    { key: 'address', label: 'Address', required: false, aliases: ['address', 'street', 'location', 'residence', 'city'] },
-    { key: 'emergencyContact', label: 'Emergency Contact', required: false, aliases: ['emergency_contact', 'emergency_phone', 'ice_contact'] },
-    { key: 'status', label: 'Member Status', required: false, aliases: ['status', 'member_status', 'active_status'] },
-  ],
-  MEMBERSHIPS: [
-    { key: 'memberRef', label: 'Member Reference (ID / Phone / PIN)', required: true, aliases: ['member_ref', 'member_id', 'customer_code', 'phone', 'mobile_no', 'biometric_pin', 'user_pin', 'client_id', 'customer_id', 'member_code', 'registration_number'] },
-    { key: 'planName', label: 'Membership Plan', required: true, aliases: ['membership', 'membership_plan', 'plan_name', 'plan', 'package', 'package_name', 'subscription', 'tier'] },
-    { key: 'startDate', label: 'Start Date', required: true, aliases: ['start_date', 'joining_date', 'membership_start_date', 'from_date', 'valid_from', 'activation_date', 'join_date'] },
-    { key: 'expiryDate', label: 'Expiry Date', required: true, aliases: ['end_date', 'expiry_date', 'expiration_date', 'valid_until', 'membership_end_date', 'valid_upto', 'valid_till', 'to_date', 'expire_on'] },
-    { key: 'status', label: 'Membership Status', required: false, aliases: ['status', 'membership_status'] },
-    { key: 'amount', label: 'Plan Amount', required: false, aliases: ['amount', 'fee', 'fees', 'price', 'final_amount', 'total_amount'] },
-    { key: 'discountAmount', label: 'Discount Amount', required: false, aliases: ['discount', 'discount_amount', 'disc'] },
-    { key: 'paidAmount', label: 'Paid Amount', required: false, aliases: ['paid_amount', 'paid', 'received'] },
-    { key: 'outstandingAmount', label: 'Outstanding Balance', required: false, aliases: ['balance_due', 'outstanding', 'outstanding_amount', 'due', 'balance'] },
-  ],
+  MEMBERS: UNIVERSAL_MEMBER_FIELDS,
+  MEMBERSHIPS: UNIVERSAL_MEMBER_FIELDS.map((f) => {
+    if (['planName', 'startDate', 'expiryDate'].includes(f.key)) {
+      return { ...f, required: true };
+    }
+    if (f.key === 'fullName') {
+      return { ...f, required: false };
+    }
+    return f;
+  }),
   PAYMENTS: [
-    { key: 'memberRef', label: 'Member Reference (ID / Phone / PIN)', required: true, aliases: ['member_ref', 'member_id', 'customer_code', 'phone', 'mobile_no', 'biometric_pin', 'user_pin', 'client_id'] },
-    { key: 'amount', label: 'Payment Amount', required: true, aliases: ['paid_amount', 'amount', 'payment_amount', 'total', 'net_amount', 'received'] },
-    { key: 'paymentDate', label: 'Payment Date', required: true, aliases: ['payment_date', 'date', 'paid_on', 'tx_date', 'receipt_date'] },
-    { key: 'paymentMethod', label: 'Payment Method', required: false, aliases: ['payment_method', 'mode', 'payment_mode', 'method', 'via'] },
-    { key: 'transactionRef', label: 'Legacy Transaction / Receipt Ref', required: false, aliases: ['transaction_ref', 'receipt_no', 'invoice_no', 'tx_id', 'reference', 'ref_no'] },
-    { key: 'status', label: 'Payment Status', required: false, aliases: ['status', 'payment_status'] },
-    { key: 'refundedAmount', label: 'Refunded Amount', required: false, aliases: ['refund_amount', 'refunded_amount', 'refund'] },
-    { key: 'outstandingAmount', label: 'Outstanding Balance', required: false, aliases: ['balance_due', 'outstanding', 'due_amount'] },
-    { key: 'description', label: 'Description', required: false, aliases: ['description', 'notes', 'remarks', 'particulars'] },
+    { key: 'legacyMemberId', label: 'Member Reference ID', group: FIELD_GROUPS.MEMBER, required: true, aliases: ['member_ref', 'member_id', 'customer_code', 'client_id', 'phone', 'mobile_no'] },
+    { key: 'amount', label: 'Payment Amount', group: FIELD_GROUPS.FINANCIAL, required: true, aliases: ['paid_amount', 'amount', 'payment_amount', 'total', 'net_amount', 'received'] },
+    { key: 'paymentDate', label: 'Payment Date', group: FIELD_GROUPS.FINANCIAL, required: true, aliases: ['payment_date', 'date', 'paid_on', 'tx_date', 'receipt_date'] },
+    { key: 'paymentMethod', label: 'Payment Method', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['payment_method', 'mode', 'payment_mode', 'method', 'via'] },
+    { key: 'transactionRef', label: 'Payment Reference', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['transaction_ref', 'receipt_no', 'invoice_no', 'tx_id', 'reference', 'ref_no'] },
+    { key: 'status', label: 'Payment Status', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['status', 'payment_status'] },
+    { key: 'refundedAmount', label: 'Refunded Amount', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['refund_amount', 'refunded_amount', 'refund'] },
+    { key: 'outstandingAmount', label: 'Outstanding Balance', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['balance_due', 'outstanding', 'due_amount'] },
+    { key: 'description', label: 'Notes / Remarks', group: FIELD_GROUPS.MEMBER, required: false, aliases: ['description', 'notes', 'remarks', 'particulars'] },
   ],
   ATTENDANCE: [
-    { key: 'memberRef', label: 'Member Reference (PIN / ID / Phone)', required: true, aliases: ['biometric_pin', 'user_pin', 'pin', 'member_id', 'customer_code', 'phone', 'member_ref'] },
-    { key: 'eventTime', label: 'Attendance Timestamp', required: true, aliases: ['event_time', 'timestamp', 'punch_time', 'checkin_time', 'datetime', 'date_time', 'time'] },
-    { key: 'eventDate', label: 'Attendance Date (if separate)', required: false, aliases: ['date', 'attendance_date', 'punch_date'] },
-    { key: 'eventType', label: 'Direction (CHECK_IN / CHECK_OUT / UNKNOWN)', required: false, aliases: ['event_type', 'direction', 'in_out', 'punch_state', 'type', 'status'] },
-    { key: 'verificationMethod', label: 'Verification Method', required: false, aliases: ['verification_method', 'verify_mode', 'mode', 'method'] },
-    { key: 'deviceSerial', label: 'Device Serial Number', required: false, aliases: ['device_serial', 'serial_number', 'sn', 'device_id', 'terminal'] },
+    { key: 'memberRef', label: 'Member Reference (PIN / ID / Phone)', group: FIELD_GROUPS.MEMBER, required: true, aliases: ['biometric_pin', 'user_pin', 'pin', 'member_id', 'customer_code', 'phone', 'member_ref'] },
+    { key: 'eventTime', label: 'Attendance Timestamp', group: FIELD_GROUPS.BIOMETRIC, required: true, aliases: ['event_time', 'timestamp', 'punch_time', 'checkin_time', 'datetime', 'date_time', 'time'] },
+    { key: 'eventDate', label: 'Attendance Date (if separate)', group: FIELD_GROUPS.BIOMETRIC, required: false, aliases: ['date', 'attendance_date', 'punch_date'] },
+    { key: 'eventType', label: 'Direction (CHECK_IN / CHECK_OUT / UNKNOWN)', group: FIELD_GROUPS.BIOMETRIC, required: false, aliases: ['event_type', 'direction', 'in_out', 'punch_state', 'type', 'status'] },
+    { key: 'verificationMethod', label: 'Verification Method', group: FIELD_GROUPS.BIOMETRIC, required: false, aliases: ['verification_method', 'verify_mode', 'mode', 'method'] },
+    { key: 'deviceSerial', label: 'Device Serial Number', group: FIELD_GROUPS.BIOMETRIC, required: false, aliases: ['device_serial', 'serial_number', 'sn', 'device_id', 'terminal'] },
   ],
   TRAINERS: [
-    { key: 'fullName', label: 'Trainer Name', required: true, aliases: ['name', 'fullname', 'trainer_name', 'staff_name'] },
-    { key: 'phone', label: 'Phone Number', required: true, aliases: ['phone', 'mobile', 'mobile_no', 'contact'] },
-    { key: 'email', label: 'Email Address', required: true, aliases: ['email', 'email_id', 'mail'] },
-    { key: 'biometricPin', label: 'Biometric ID / PIN', required: false, aliases: ['biometric_pin', 'biometric_id', 'user_pin', 'pin'] },
-    { key: 'employmentStatus', label: 'Employment Type', required: false, aliases: ['employment_status', 'type', 'contract_type'] },
+    { key: 'fullName', label: 'Trainer Name', group: FIELD_GROUPS.MEMBER, required: true, aliases: ['name', 'fullname', 'trainer_name', 'staff_name'] },
+    { key: 'phone', label: 'Phone Number', group: FIELD_GROUPS.MEMBER, required: true, aliases: ['phone', 'mobile', 'mobile_no', 'contact'] },
+    { key: 'email', label: 'Email Address', group: FIELD_GROUPS.MEMBER, required: true, aliases: ['email', 'email_id', 'mail'] },
+    { key: 'biometricPin', label: 'Biometric PIN', group: FIELD_GROUPS.BIOMETRIC, required: false, aliases: ['biometric_pin', 'biometric_id', 'user_pin', 'pin'] },
+    { key: 'employmentStatus', label: 'Employment Type', group: FIELD_GROUPS.ORGANIZATION, required: false, aliases: ['employment_status', 'type', 'contract_type'] },
   ],
   EMPLOYEES: [
-    { key: 'fullName', label: 'Employee Name', required: true, aliases: ['name', 'fullname', 'employee_name', 'staff_name'] },
-    { key: 'phone', label: 'Phone Number', required: true, aliases: ['phone', 'mobile', 'mobile_no', 'contact'] },
-    { key: 'email', label: 'Email Address', required: false, aliases: ['email', 'email_id', 'mail'] },
-    { key: 'department', label: 'Department', required: true, aliases: ['department', 'dept'] },
-    { key: 'designation', label: 'Designation / Role', required: true, aliases: ['designation', 'role', 'title', 'position'] },
-    { key: 'biometricPin', label: 'Biometric ID / PIN', required: false, aliases: ['biometric_pin', 'biometric_id', 'user_pin', 'pin'] },
-    { key: 'legacyEmployeeId', label: 'Legacy Employee ID', required: false, aliases: ['employee_id', 'emp_id', 'staff_id', 'legacy_id'] },
-    { key: 'joiningDate', label: 'Joining Date', required: false, aliases: ['joining_date', 'join_date', 'doj'] },
+    { key: 'fullName', label: 'Employee Name', group: FIELD_GROUPS.MEMBER, required: true, aliases: ['name', 'fullname', 'employee_name', 'staff_name'] },
+    { key: 'phone', label: 'Phone Number', group: FIELD_GROUPS.MEMBER, required: true, aliases: ['phone', 'mobile', 'mobile_no', 'contact'] },
+    { key: 'email', label: 'Email Address', group: FIELD_GROUPS.MEMBER, required: false, aliases: ['email', 'email_id', 'mail'] },
+    { key: 'department', label: 'Department', group: FIELD_GROUPS.ORGANIZATION, required: true, aliases: ['department', 'dept'] },
+    { key: 'designation', label: 'Designation / Role', group: FIELD_GROUPS.ORGANIZATION, required: true, aliases: ['designation', 'role', 'title', 'position'] },
+    { key: 'biometricPin', label: 'Biometric PIN', group: FIELD_GROUPS.BIOMETRIC, required: false, aliases: ['biometric_pin', 'biometric_id', 'user_pin', 'pin'] },
+    { key: 'legacyEmployeeId', label: 'Legacy Employee ID', group: FIELD_GROUPS.ORGANIZATION, required: false, aliases: ['employee_id', 'emp_id', 'staff_id', 'legacy_id'] },
+    { key: 'joiningDate', label: 'Joining Date', group: FIELD_GROUPS.MEMBER, required: false, aliases: ['joining_date', 'join_date', 'doj'] },
   ],
   BIOMETRIC_MAPPINGS: [
-    { key: 'biometricPin', label: 'Biometric ID / PIN', required: true, aliases: ['biometric_pin', 'biometric_id', 'user_pin', 'pin', 'enroll_id'] },
-    { key: 'fullName', label: 'Device User Name', required: false, aliases: ['name', 'device_name', 'user_name', 'fullname'] },
-    { key: 'memberRef', label: 'Member Reference (ID / Phone)', required: false, aliases: ['member_id', 'customer_code', 'phone', 'mobile_no', 'member_ref'] },
-    { key: 'deviceSerial', label: 'Device Serial Number', required: false, aliases: ['device_serial', 'serial_number', 'sn'] },
-    { key: 'faceStatus', label: 'Face Status', required: false, aliases: ['face_status', 'face'] },
-    { key: 'fingerprintStatus', label: 'Fingerprint Status', required: false, aliases: ['fingerprint_status', 'fp_status', 'fingerprint'] },
+    { key: 'biometricPin', label: 'Biometric PIN', group: FIELD_GROUPS.BIOMETRIC, required: true, aliases: ['biometric_pin', 'biometric_id', 'user_pin', 'pin', 'enroll_id', 'device_user_id'] },
+    { key: 'fullName', label: 'Device User Name', group: FIELD_GROUPS.MEMBER, required: false, aliases: ['name', 'device_name', 'user_name', 'fullname'] },
+    { key: 'legacyMemberId', label: 'Member Reference ID', group: FIELD_GROUPS.MEMBER, required: false, aliases: ['member_id', 'customer_code', 'member_ref', 'client_id'] },
+    { key: 'phone', label: 'Phone Number', group: FIELD_GROUPS.MEMBER, required: false, aliases: ['phone', 'mobile_no', 'contact'] },
+    { key: 'deviceSerial', label: 'Device Serial Number', group: FIELD_GROUPS.BIOMETRIC, required: false, aliases: ['device_serial', 'serial_number', 'sn'] },
+    { key: 'faceStatus', label: 'Face Status', group: FIELD_GROUPS.BIOMETRIC, required: false, aliases: ['face_status', 'face'] },
+    { key: 'fingerprintStatus', label: 'Fingerprint Status', group: FIELD_GROUPS.BIOMETRIC, required: false, aliases: ['fingerprint_status', 'fp_status', 'fingerprint'] },
   ],
 };
 
@@ -183,7 +372,6 @@ const isSafeTokenMatch = (norm, alias) => {
   if (norm.length < 4 || alias.length < 4) return false;
   const normTokens = norm.split('_').filter(Boolean);
   const aliasTokens = alias.split('_').filter(Boolean);
-  // Require all tokens of the shorter phrase to appear in the longer phrase
   const [shorter, longer] = normTokens.length <= aliasTokens.length ? [normTokens, aliasTokens] : [aliasTokens, normTokens];
   if (shorter.length === 0) return false;
   return shorter.every((tok) => tok.length >= 3 && longer.includes(tok));
@@ -196,12 +384,11 @@ const scoreHeaderCells = (cells = [], category = 'ALL') => {
   const targetDefs =
     category && category !== 'ALL' && FIELD_DEFINITIONS[category]
       ? FIELD_DEFINITIONS[category]
-      : Object.values(FIELD_DEFINITIONS).flat();
+      : UNIVERSAL_MEMBER_FIELDS;
 
   let score = 0;
   let exactMatches = 0;
 
-  // Single-cell rows in multi-column sheets are almost always report titles or footer summaries
   if (nonEmpty.length === 1) {
     score -= 40;
   } else {
@@ -211,7 +398,6 @@ const scoreHeaderCells = (cells = [], category = 'ALL') => {
   for (const cell of nonEmpty) {
     const norm = normalizeHeader(cell);
     if (!norm) continue;
-    // Penalize numeric-only or date-like values as header cells
     if (/^\d+$/.test(norm) || /^\d{1,2}[-/][a-z0-9]{2,3}[-/]\d{2,4}$/i.test(cell)) {
       score -= 8;
       continue;
@@ -228,8 +414,8 @@ const scoreHeaderCells = (cells = [], category = 'ALL') => {
   return { score, exactMatches, nonEmptyCount: nonEmpty.length };
 };
 
-const suggestColumnMappings = ({ category, headers = [], sampleRows = [] }) => {
-  const defs = FIELD_DEFINITIONS[category] || [];
+const suggestColumnMappings = ({ category = 'MEMBERS', headers = [], sampleRows = [], scenario = 'SOFTWARE_ONLY' }) => {
+  const defs = FIELD_DEFINITIONS[category] || UNIVERSAL_MEMBER_FIELDS;
   const suggestions = {};
   const details = [];
   const usedTargets = new Set();
@@ -239,7 +425,6 @@ const suggestColumnMappings = ({ category, headers = [], sampleRows = [] }) => {
     let bestField = null;
     let confidence = 'LOW';
 
-    // Pass 1: exact key or exact alias match
     for (const def of defs) {
       if (usedTargets.has(def.key)) continue;
       const normKey = normalizeHeader(def.key);
@@ -250,7 +435,6 @@ const suggestColumnMappings = ({ category, headers = [], sampleRows = [] }) => {
       }
     }
 
-    // Pass 2: safe multi-token semantic match (never matches short/ambiguous tokens like 'id' alone)
     if (!bestField) {
       for (const def of defs) {
         if (usedTargets.has(def.key)) continue;
@@ -283,29 +467,45 @@ const suggestColumnMappings = ({ category, headers = [], sampleRows = [] }) => {
     });
   }
 
-  const mappedValues = new Set(Object.values(suggestions).filter((v) => v && v !== '__IGNORE__'));
+  const mappedValues = new Set(Object.values(suggestions).filter((v) => v && v !== '__IGNORE__' && v !== '__STAGED_METADATA__'));
+  const hasNameField = mappedValues.has('fullName') || (mappedValues.has('firstName') && mappedValues.has('lastName')) || mappedValues.has('firstName');
+
   const missingRequired = defs
-    .filter((d) => d.required && !mappedValues.has(d.key))
-    .map((d) => ({ key: d.key, label: d.label }));
+    .filter((d) => {
+      if (d.key === 'fullName' && category === 'MEMBERS') return !hasNameField;
+      if (d.key === 'biometricPin' && scenario === 'DEVICE_ONLY') return !mappedValues.has('biometricPin');
+      return d.required && !mappedValues.has(d.key);
+    })
+    .map((d) => ({ key: d.key, label: d.label, group: d.group }));
+
   const missingOptional = defs
     .filter((d) => !d.required && !mappedValues.has(d.key))
-    .map((d) => ({ key: d.key, label: d.label, note: d.optionalNote || '' }));
+    .map((d) => ({ key: d.key, label: d.label, group: d.group, note: d.optionalNote || '' }));
 
   return {
     category,
+    scenario,
     mappings: suggestions,
     details,
     mappedCount: mappedValues.size,
+    ignoredCount: Object.values(suggestions).filter((v) => v === '__IGNORE__').length,
     totalSourceColumns: headers.length,
     hasBiometricPinColumn: mappedValues.has('biometricPin'),
     hasCombinedMembershipColumns: mappedValues.has('planName') || mappedValues.has('startDate') || mappedValues.has('expiryDate'),
     missingRequired,
     missingOptional,
-    availableFields: defs.map((d) => ({ key: d.key, label: d.label, required: d.required })),
+    availableFields: defs.map((d) => ({
+      key: d.key,
+      label: d.label,
+      group: d.group || FIELD_GROUPS.MEMBER,
+      required: Boolean(d.required),
+    })),
   };
 };
 
 module.exports = {
+  FIELD_GROUPS,
+  UNIVERSAL_MEMBER_FIELDS,
   FIELD_DEFINITIONS,
   suggestColumnMappings,
   normalizeHeader,

@@ -175,4 +175,124 @@ test('5. Real-world Active Members.xlsx compatibility verification (local non-co
   assert.equal(planCounts.get('FITNESS 12M'), 14);
   assert.equal(planCounts.get('WEIGHT TRAINING 3 MONTH'), 7);
   assert.equal(planCounts.get('PERSONAL TRAINING 1 MONTH'), 1);
+
+  // Also verify MEMBERSHIPS category maps all 10 columns identically (never 4/10)
+  const msMapping = suggestColumnMappings({ category: 'MEMBERSHIPS', headers: parsed.headers, sampleRows: parsed.rows.slice(0, 3) });
+  assert.equal(msMapping.mappedCount, 10);
+  assert.equal(msMapping.mappings['MEMBER ID'], 'legacyMemberId');
+  assert.equal(msMapping.mappings['MEMBER NAME'], 'fullName');
+  assert.equal(msMapping.mappings.GENDER, 'gender');
+  assert.equal(msMapping.mappings.CONTACT, 'phone');
+  assert.equal(msMapping.mappings.GROUP, 'group');
+  assert.equal(msMapping.mappings.MEMBERSHIP, 'planName');
+  assert.equal(msMapping.mappings['START DATE'], 'startDate');
+  assert.equal(msMapping.mappings['END DATE'], 'expiryDate');
+  assert.equal(msMapping.mappings.TRAINER, 'trainerName');
+  assert.equal(msMapping.mappings.REMARK, 'remark');
+});
+
+test('6. Isolated MongoDB end-to-end persistence, idempotency, and rollback for Active Members.xlsx', async (t) => {
+  const realPath = 'C:/Users/DELL/Downloads/Active Members.xlsx';
+  if (!fs.existsSync(realPath)) {
+    t.skip('Local Active Members.xlsx fixture not present');
+    return;
+  }
+  const mongoose = require('mongoose');
+  const { MongoMemoryServer } = require('mongodb-memory-server');
+  const Tenant = require('../models/Tenant');
+  const Branch = require('../models/Branch');
+  const ClientProfile = require('../models/ClientProfile');
+  const Membership = require('../models/Membership');
+  const MembershipPlan = require('../models/MembershipPlan');
+  const Payment = require('../models/Payment');
+  const MigrationSession = require('../models/MigrationSession');
+  const { stageAndReconcileSourceRows } = require('../services/migrationReconciliationService');
+  const {
+    generateMigrationPreview,
+    approveMigrationSession,
+    executeMigrationSession,
+    executeMigrationRollback,
+  } = require('../services/migrationExecutionService');
+
+  const mongod = await MongoMemoryServer.create();
+  await mongoose.connect(mongod.getUri());
+  try {
+    const tenant = await Tenant.create({ name: 'Test Migration Gym', slug: `mig-test-${Date.now()}` });
+    const branch = await Branch.create({ tenantId: tenant._id, name: 'Main Branch', city: 'Chennai' });
+
+    const buf = fs.readFileSync(realPath);
+    const parsed = await parseMigrationFile({ buffer: buf, originalName: 'Active Members.xlsx', category: 'MEMBERS' });
+    const mapping = suggestColumnMappings({ category: 'MEMBERS', headers: parsed.headers, sampleRows: parsed.rows.slice(0, 3) });
+
+    const session = await MigrationSession.create({
+      tenantId: tenant._id,
+      branchId: branch._id,
+      name: 'Active Members E2E',
+      scenario: 'SOFTWARE_ONLY',
+      config: { destinationBranchId: branch._id, biometricMode: 'MEMBER_ONLY' },
+      columnMappings: { src1: mapping.mappings },
+    });
+
+    await stageAndReconcileSourceRows({
+      session,
+      sourceId: 'src1',
+      category: 'MEMBERS',
+      rows: parsed.rows,
+      mapping: mapping.mappings,
+    });
+
+    const previewRes = await generateMigrationPreview({ sessionId: session._id, tenantId: tenant._id });
+    assert.equal(previewRes.previewSummary.totalRecords, 222);
+    assert.equal(previewRes.previewSummary.validRecords, 222);
+    assert.equal(previewRes.previewSummary.newMembers, 222);
+    assert.equal(previewRes.previewSummary.membershipsToImport, 222);
+
+    await approveMigrationSession({ sessionId: session._id, tenantId: tenant._id });
+    const execRes = await executeMigrationSession({ sessionId: session._id, tenantId: tenant._id });
+    assert.equal(execRes.status, 'COMPLETED');
+    assert.equal(execRes.progress.succeeded, 222);
+
+    const [clientCount, memCount, planCount, payCount] = await Promise.all([
+      ClientProfile.countDocuments({ tenantId: tenant._id }),
+      Membership.countDocuments({ tenantId: tenant._id }),
+      MembershipPlan.countDocuments({ tenantId: tenant._id }),
+      Payment.countDocuments({ tenantId: tenant._id }),
+    ]);
+    assert.equal(clientCount, 222);
+    assert.equal(memCount, 222);
+    assert.equal(planCount, 5);
+    assert.equal(payCount, 0);
+
+    // Sample persisted fields check
+    const sampleClient = await ClientProfile.findOne({ tenantId: tenant._id }).lean();
+    assert.ok(sampleClient.legacyMemberId);
+    assert.ok(sampleClient.name);
+    assert.equal(sampleClient.biometricMappingStatus, 'PENDING_BIOMETRIC_MAPPING');
+
+    // Repeated import must NOT create duplicate members
+    const session2 = await MigrationSession.create({
+      tenantId: tenant._id,
+      branchId: branch._id,
+      name: 'Active Members Repeat',
+      scenario: 'SOFTWARE_ONLY',
+      config: { destinationBranchId: branch._id, biometricMode: 'MEMBER_ONLY' },
+    });
+    const staged2 = await stageAndReconcileSourceRows({
+      session: session2,
+      sourceId: 'src2',
+      category: 'MEMBERS',
+      rows: parsed.rows,
+      mapping: mapping.mappings,
+    });
+    assert.equal(staged2.duplicateCount, 222);
+
+    // Rollback cleans up all 222 created members & memberships
+    const rb = await executeMigrationRollback({ sessionId: session._id, tenantId: tenant._id });
+    assert.equal(rb.rolledBackCount, 222);
+    assert.equal(await ClientProfile.countDocuments({ tenantId: tenant._id }), 0);
+    assert.equal(await Membership.countDocuments({ tenantId: tenant._id }), 0);
+  } finally {
+    await mongoose.disconnect();
+    await mongod.stop();
+  }
 });

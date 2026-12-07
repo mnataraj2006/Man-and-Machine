@@ -133,6 +133,9 @@ const migrationSessionSchema = new mongoose.Schema(
       importHistoricalFinancials: { type: Boolean, default: true },
       importHistoricalAttendance: { type: Boolean, default: true },
       planMappings: { type: mongoose.Schema.Types.Mixed, default: {} },
+      trainerMappings: { type: mongoose.Schema.Types.Mixed, default: {} },
+      groupMappings: { type: mongoose.Schema.Types.Mixed, default: {} },
+      branchMappings: { type: mongoose.Schema.Types.Mixed, default: {} },
       deviceReplacementMode: { type: Boolean, default: false },
     },
     previewSummary: {
