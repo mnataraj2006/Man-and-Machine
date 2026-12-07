@@ -60,6 +60,13 @@ export default function MigrationCenter() {
   const [uploadCategory, setUploadCategory] = useState(searchParams.get('category') || 'MEMBERS');
   const [uploadFile, setUploadFile] = useState(null);
   const [lastMappingInfo, setLastMappingInfo] = useState(null);
+  const [uploadHeaderRow, setUploadHeaderRow] = useState('');
+  const [uploadSheetName, setUploadSheetName] = useState('');
+  const [extractedPlans, setExtractedPlans] = useState([]);
+  const [existingPlans, setExistingPlans] = useState([]);
+  const [planMappings, setPlanMappings] = useState({});
+  const [presetName, setPresetName] = useState('');
+  const [wizardStep, setWizardStep] = useState(1);
   const [rollbackPreview, setRollbackPreview] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -89,12 +96,16 @@ export default function MigrationCenter() {
   const refreshActiveSession = useCallback(async (id) => {
     const sid = id || activeSession?._id || searchParams.get('sessionId');
     if (!sid) return;
-    const [sessRes, stgRes] = await Promise.all([
+    const [sessRes, stgRes, planRes] = await Promise.all([
       migrationService.getSession(sid),
       migrationService.listStagingRecords(sid, { limit: 100 }),
+      migrationService.getSessionPlans(sid).catch(() => ({ extractedPlans: [], existingPlans: [], planMappings: {} })),
     ]);
     setActiveSession(sessRes.session);
     setStagingRecords(stgRes.records || []);
+    setExtractedPlans(planRes.extractedPlans || []);
+    setExistingPlans(planRes.existingPlans || []);
+    setPlanMappings(planRes.planMappings || sessRes.session?.config?.planMappings || {});
     if (searchParams.get('sessionId') !== String(sid)) {
       setSearchParams({ sessionId: String(sid) }, { replace: true });
     }
@@ -144,16 +155,79 @@ export default function MigrationCenter() {
       const res = await migrationService.uploadSourceFile(activeSession._id, {
         file: uploadFile,
         category: uploadCategory,
+        sheetName: uploadSheetName,
+        headerRow: uploadHeaderRow ? Number(uploadHeaderRow) : null,
       });
       setLastMappingInfo(res.mappingSuggestion);
+      setExtractedPlans(res.extractedPlans || []);
+      setExistingPlans(res.existingPlans || []);
       setActiveSession(res.session);
-      setNotice(`Uploaded ${res.rowCount} row(s) for ${uploadCategory}.`);
+      setWizardStep(2);
+      setNotice(
+        `Detected header row ${res.detectedHeaderRow} (${res.headerConfidence} confidence) in "${res.selectedSheet}" — ${res.rowCount} member record(s) staged.`
+      );
       setUploadFile(null);
       await refreshActiveSession(activeSession._id);
     } catch (err) {
       setError(err.message);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleSaveAndRestageMappings = async (nextMappings, nextDateFormat) => {
+    if (!activeSession) return;
+    setBusy(true);
+    setError('');
+    try {
+      await migrationService.updateConfig(activeSession._id, {
+        ...(nextMappings ? { columnMappings: nextMappings } : {}),
+        ...(nextDateFormat ? { config: { dateFormat: nextDateFormat } } : {}),
+        ...(presetName.trim() && nextMappings ? { savePresetName: presetName.trim(), presetCategory: uploadCategory } : {}),
+      });
+      await migrationService.restageSession(activeSession._id);
+      setNotice('Column mappings and normalization rules applied.');
+      await refreshActiveSession(activeSession._id);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSavePlanMappings = async () => {
+    if (!activeSession) return;
+    setBusy(true);
+    setError('');
+    try {
+      await migrationService.updateConfig(activeSession._id, {
+        config: { planMappings },
+      });
+      setNotice('Membership plan reconciliation saved.');
+      setWizardStep(5);
+      await refreshActiveSession(activeSession._id);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDownloadErrorsCsv = async () => {
+    if (!activeSession) return;
+    try {
+      const url = migrationService.downloadErrorReportUrl(activeSession._id);
+      const token = localStorage.getItem(TOKEN_KEY);
+      const res = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      if (!res.ok) throw new Error('Error report download failed');
+      const blob = await res.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `migration-errors-${activeSession._id}.csv`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch (err) {
+      setError(err.message);
     }
   };
 
@@ -419,190 +493,566 @@ export default function MigrationCenter() {
                 </button>
               </div>
 
-              {/* Upload & Device Discovery */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-5 space-y-3">
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase text-[#F5F5F7]">
-                    <FileSpreadsheet className="w-4 h-4 text-[#F03B2E]" />
-                    <span>Upload Excel (.xlsx) or CSV Export</span>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <select
-                      value={uploadCategory}
-                      onChange={(e) => setUploadCategory(e.target.value)}
-                      className="min-h-[40px] px-3 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+              {/* 8-Step Guided Migration Stepper */}
+              <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-3">
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+                  {[
+                    { id: 1, label: '1. Upload' },
+                    { id: 2, label: '2. Headers' },
+                    { id: 3, label: '3. Map Columns' },
+                    { id: 4, label: '4. Plans' },
+                    { id: 5, label: '5. Biometrics' },
+                    { id: 6, label: '6. Validate' },
+                    { id: 7, label: '7. Confirm' },
+                    { id: 8, label: '8. Results' },
+                  ].map((st) => (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => setWizardStep(st.id)}
+                      className={`px-2.5 py-2 rounded-lg text-[11px] font-bold uppercase tracking-wider text-center cursor-pointer border ${
+                        wizardStep === st.id
+                          ? 'bg-[#F03B2E] border-[#F03B2E] text-white'
+                          : 'bg-[#111114] border-[#2A2A32] text-[#9CA0A8] hover:text-[#F5F5F7]'
+                      }`}
                     >
-                      {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                    </select>
-                    <input
-                      type="file"
-                      accept=".csv,.xlsx"
-                      onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
-                      className="text-xs text-[#9CA0A8] file:mr-2 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-[#1E1E24] file:text-[#F5F5F7]"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    disabled={busy || !uploadFile}
-                    onClick={handleUploadFile}
-                    className="min-h-[40px] px-4 py-2 rounded-lg bg-[#F03B2E] text-white text-xs font-bold uppercase inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
-                  >
-                    <Upload className="w-4 h-4" />
-                    <span>Upload & Stage</span>
-                  </button>
-                  {lastMappingInfo && (
-                    <div className="pt-2 border-t border-[#2A2A32] text-[11px] text-[#9CA0A8]">
-                      Auto-mapped {Object.values(lastMappingInfo.mappings || {}).filter((v) => v !== '__IGNORE__').length} column(s).
-                      {lastMappingInfo.missingRequired?.length > 0 && (
-                        <span className="text-amber-300 block">
-                          Missing required: {lastMappingInfo.missingRequired.map((m) => m.label).join(', ')}
-                        </span>
-                      )}
-                    </div>
-                  )}
+                      {st.label}
+                    </button>
+                  ))}
                 </div>
+              </div>
 
-                {/* Read-Only Biometric Device Discovery */}
-                <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-5 space-y-3">
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase text-[#F5F5F7]">
-                    <Fingerprint className="w-4 h-4 text-[#F03B2E]" />
-                    <span>Read-Only Biometric Device Discovery</span>
-                  </div>
-                  <select
-                    value={selectedDeviceId}
-                    onChange={(e) => setSelectedDeviceId(e.target.value)}
-                    className="w-full min-h-[40px] px-3 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-[#F5F5F7]"
-                  >
-                    {devices.length === 0 && <option value="">No active biometric devices</option>}
-                    {devices.map((d) => (
-                      <option key={d.deviceId} value={d.deviceId}>
-                        {d.deviceName} ({d.serialNumber}) — {d.supportsUserEnumeration ? 'ADMS Query Supported' : 'Manual/USB Fallback'}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="flex flex-wrap gap-2">
+              {/* Step 1 & 2: Upload & Header/Worksheet Detection */}
+              {(wizardStep === 1 || wizardStep === 2) && (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                  <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-5 space-y-3">
+                    <div className="flex items-center gap-2 text-xs font-bold uppercase text-[#F5F5F7]">
+                      <FileSpreadsheet className="w-4 h-4 text-[#F03B2E]" />
+                      <span>Step 1: Upload Excel (.xlsx) or CSV Report</span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <select
+                        value={uploadCategory}
+                        onChange={(e) => setUploadCategory(e.target.value)}
+                        className="min-h-[40px] px-3 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+                      >
+                        {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                      </select>
+                      <input
+                        type="file"
+                        accept=".csv,.xlsx"
+                        onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
+                        className="text-xs text-[#9CA0A8] file:mr-2 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-[#1E1E24] file:text-[#F5F5F7]"
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <input
+                        type="text"
+                        placeholder="Worksheet name (auto if blank)"
+                        value={uploadSheetName}
+                        onChange={(e) => setUploadSheetName(e.target.value)}
+                        className="min-h-[38px] px-3 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+                      />
+                      <input
+                        type="number"
+                        min="1"
+                        placeholder="Header row # (auto-detect)"
+                        value={uploadHeaderRow}
+                        onChange={(e) => setUploadHeaderRow(e.target.value)}
+                        className="min-h-[38px] px-3 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+                      />
+                    </div>
                     <button
                       type="button"
-                      disabled={busy || !selectedDeviceId}
-                      onClick={handleDiscoverDevice}
-                      className="min-h-[40px] px-4 py-2 rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-[#F5F5F7] text-xs font-bold uppercase cursor-pointer disabled:opacity-50"
+                      disabled={busy || !uploadFile}
+                      onClick={handleUploadFile}
+                      className="min-h-[40px] px-4 py-2 rounded-lg bg-[#F03B2E] text-white text-xs font-bold uppercase inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
                     >
-                      Discover Users (Read-Only)
+                      <Upload className="w-4 h-4" />
+                      <span>Upload & Auto-Detect Headers</span>
                     </button>
-                    {discoveredUsers.length > 0 && (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={handleImportDeviceUsers}
-                        className="min-h-[40px] px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold uppercase cursor-pointer"
-                      >
-                        Import {discoveredUsers.length} Discovered User(s)
-                      </button>
+                  </div>
+
+                  {/* Step 2: Detected Worksheet, Headers & Summary */}
+                  <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-5 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold uppercase text-[#F5F5F7]">Step 2: Worksheet & Header Detection</span>
+                      {activeSession.sources?.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setWizardStep(3)}
+                          className="px-3 py-1.5 rounded-lg bg-[#F03B2E] text-white text-[11px] font-bold uppercase cursor-pointer"
+                        >
+                          Continue to Column Mapping →
+                        </button>
+                      )}
+                    </div>
+                    {(activeSession.sources || []).length === 0 ? (
+                      <p className="text-xs text-[#9CA0A8]">Upload an Excel or CSV report to detect worksheets, header rows, and member records.</p>
+                    ) : (
+                      (activeSession.sources || []).slice(-1).map((src) => (
+                        <div key={src.sourceId} className="space-y-2 text-xs">
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            <div className="p-2.5 rounded-lg bg-[#111114] border border-[#2A2A32]">Sheet: <strong>{src.sheetName || 'CSV'}</strong></div>
+                            <div className="p-2.5 rounded-lg bg-[#111114] border border-[#2A2A32]">Header Row: <strong>#{src.detectedHeaderRow || 1}</strong> ({src.headerConfidence || 'HIGH'})</div>
+                            <div className="p-2.5 rounded-lg bg-[#111114] border border-[#2A2A32]">Columns: <strong>{src.headers?.length || 0}</strong></div>
+                            <div className="p-2.5 rounded-lg bg-[#111114] border border-[#2A2A32]">Member Records: <strong>{src.rowCount}</strong></div>
+                          </div>
+                          {src.skippedSummaryRows?.length > 0 && (
+                            <div className="text-[11px] text-emerald-300">
+                              Skipped summary/footer row(s): {src.skippedSummaryRows.map((s) => `Row ${s.rowNumber} ("${s.text}")`).join(', ')}
+                            </div>
+                          )}
+                          <div className="text-[11px] text-[#9CA0A8] font-mono">
+                            Detected Headers: {(src.headers || []).join(' | ')}
+                          </div>
+                        </div>
+                      ))
                     )}
                   </div>
                 </div>
-              </div>
+              )}
 
-              {/* Staging & Reconciliation Table */}
-              <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-5 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-display text-sm font-bold uppercase text-[#F5F5F7]">
-                    Staged Records & Identity Reconciliation ({stagingRecords.length})
-                  </h3>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={handlePreview}
-                    className="min-h-[38px] px-4 py-1.5 rounded-lg bg-[#F03B2E] text-white text-xs font-bold uppercase cursor-pointer disabled:opacity-50"
-                  >
-                    Generate Dry-Run Preview
-                  </button>
-                </div>
-                {stagingRecords.length > 0 && (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead className="border-b border-[#2A2A32] text-[#9CA0A8] font-mono uppercase text-[11px]">
-                        <tr>
-                          <th className="py-2 pr-3">Category</th>
-                          <th className="py-2 pr-3">Source Identity</th>
-                          <th className="py-2 pr-3">PIN / Legacy</th>
-                          <th className="py-2 pr-3">Validation</th>
-                          <th className="py-2 pr-3">Match Status</th>
-                          <th className="py-2">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#2A2A32]">
-                        {stagingRecords.slice(0, 25).map((r) => (
-                          <tr key={r._id}>
-                            <td className="py-2 pr-3 font-mono">{r.category}</td>
-                            <td className="py-2 pr-3">{r.normalizedData?.fullName || r.normalizedData?.memberRef || '—'}</td>
-                            <td className="py-2 pr-3 font-mono">{r.normalizedData?.biometricPin || r.normalizedData?.legacyMemberId || '—'}</td>
-                            <td className="py-2 pr-3">{r.validationStatus}</td>
-                            <td className="py-2 pr-3">{r.matchStatus}</td>
-                            <td className="py-2 flex gap-1.5">
-                              {r.resolutionAction === 'PENDING' && (
-                                <>
-                                  <button type="button" onClick={() => handleResolveConflict(r._id, 'CREATE_NEW')} className="px-2 py-1 rounded bg-[#1E1E24] text-[11px] cursor-pointer">New</button>
-                                  <button type="button" onClick={() => handleResolveConflict(r._id, 'SKIP')} className="px-2 py-1 rounded bg-[#1E1E24] text-[11px] cursor-pointer">Skip</button>
-                                </>
-                              )}
-                              {r.resolutionAction !== 'PENDING' && <span className="font-mono text-[11px] text-[#9CA0A8]">{r.resolutionAction}</span>}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-
-              {/* Dry-Run Preview & Execution Progress */}
-              {preview && (
+              {/* Step 3: Universal Column Mapping */}
+              {wizardStep === 3 && (
                 <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-5 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h3 className="font-display text-sm font-bold uppercase text-[#F5F5F7]">Dry-Run Preview & Approval</h3>
-                    <div className="flex gap-2">
-                      {['READY', 'APPROVED', 'PAUSED', 'PARTIALLY_COMPLETED'].includes(activeSession.status) && (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={handleApproveAndExecute}
-                          className="min-h-[40px] px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold uppercase inline-flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <Play className="w-4 h-4" />
-                          <span>Approve & Execute Migration</span>
-                        </button>
-                      )}
-                      {activeSession.status === 'RUNNING' && (
-                        <button
-                          type="button"
-                          onClick={() => migrationService.pauseSession(activeSession._id).then(() => refreshActiveSession())}
-                          className="min-h-[40px] px-4 py-2 rounded-lg bg-amber-600 text-white text-xs font-bold uppercase inline-flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <Pause className="w-4 h-4" />
-                          <span>Pause</span>
-                        </button>
-                      )}
+                    <div>
+                      <h3 className="font-display text-sm font-bold uppercase text-[#F5F5F7]">Step 3: Column Mapping & Date Format</h3>
+                      <p className="text-[11px] text-[#9CA0A8]">Verify auto-mapped fields, set date format if ambiguous, or save a reusable mapping preset.</p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        value={activeSession.config?.dateFormat || 'AUTO'}
+                        onChange={(e) => handleSaveAndRestageMappings(null, e.target.value)}
+                        className="min-h-[36px] px-3 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+                      >
+                        <option value="AUTO">Date Format: Auto (DD-MMM-YYYY / ISO / DD-MM-YYYY)</option>
+                        <option value="DD/MM/YYYY">DD/MM/YYYY (Day First)</option>
+                        <option value="MM/DD/YYYY">MM/DD/YYYY (Month First)</option>
+                        <option value="YYYY-MM-DD">YYYY-MM-DD (ISO)</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => setWizardStep(4)}
+                        className="min-h-[36px] px-3.5 rounded-lg bg-[#F03B2E] text-white text-xs font-bold uppercase cursor-pointer"
+                      >
+                        Continue to Plans →
+                      </button>
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                    <div className="p-3 rounded-lg bg-[#111114] border border-[#2A2A32]">Total: <strong>{preview.totalRecords}</strong></div>
-                    <div className="p-3 rounded-lg bg-[#111114] border border-[#2A2A32]">New Members: <strong>{preview.newMembers}</strong></div>
-                    <div className="p-3 rounded-lg bg-[#111114] border border-[#2A2A32]">Memberships: <strong>{preview.membershipsToImport}</strong></div>
-                    <div className="p-3 rounded-lg bg-[#111114] border border-[#2A2A32]">Payment Total: <strong>₹{preview.financialTotals?.sourcePaymentTotal ?? 0}</strong></div>
-                  </div>
-                  {(activeSession.status === 'RUNNING' || prog.processed > 0) && (
-                    <div className="space-y-1.5">
-                      <div className="flex justify-between text-xs font-mono">
-                        <span>Stage: {prog.stage}</span>
-                        <span>{prog.processed || 0} / {prog.total || 0} ({pct}%)</span>
+                  {lastMappingInfo && (
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap gap-3 text-xs">
+                        <span className="px-2.5 py-1 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
+                          Auto-mapped: {lastMappingInfo.mappedCount ?? Object.values(lastMappingInfo.mappings || {}).filter((v) => v !== '__IGNORE__').length} / {lastMappingInfo.totalSourceColumns ?? 0} columns
+                        </span>
+                        {!lastMappingInfo.hasBiometricPinColumn && (
+                          <span className="px-2.5 py-1 rounded bg-sky-500/10 text-sky-300 border border-sky-500/30">
+                            No dedicated Biometric PIN column detected (optional for member-only migration)
+                          </span>
+                        )}
                       </div>
-                      <div className="w-full h-2.5 bg-[#111114] rounded-full overflow-hidden">
-                        <div className="h-full bg-[#F03B2E]" style={{ width: `${pct}%` }} />
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs">
+                          <thead className="border-b border-[#2A2A32] text-[#9CA0A8] font-mono uppercase text-[11px]">
+                            <tr>
+                              <th className="py-2 pr-3">Source Column</th>
+                              <th className="py-2 pr-3">Confidence</th>
+                              <th className="py-2 pr-3">Sample Values</th>
+                              <th className="py-2">Mapped GymOS Field</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#2A2A32]">
+                            {(lastMappingInfo.details || []).map((d) => {
+                              const latestSrc = (activeSession.sources || []).slice(-1)[0];
+                              const srcId = latestSrc?.sourceId;
+                              const currentVal = (srcId && activeSession.columnMappings?.[srcId]?.[d.sourceColumn]) || d.suggestedField;
+                              return (
+                                <tr key={d.sourceColumn}>
+                                  <td className="py-2 pr-3 font-mono font-semibold text-[#F5F5F7]">{d.sourceColumn}</td>
+                                  <td className="py-2 pr-3">
+                                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                      d.confidence === 'HIGH' ? 'bg-emerald-500/20 text-emerald-300' :
+                                      d.confidence === 'MEDIUM' ? 'bg-amber-500/20 text-amber-300' :
+                                      'bg-[#1E1E24] text-[#9CA0A8]'
+                                    }`}>{d.confidence}</span>
+                                  </td>
+                                  <td className="py-2 pr-3 text-[#9CA0A8] font-mono text-[11px]">{(d.samples || []).join(', ') || '—'}</td>
+                                  <td className="py-2">
+                                    <select
+                                      value={currentVal}
+                                      onChange={(e) => {
+                                        if (!srcId) return;
+                                        const nextMap = {
+                                          ...(activeSession.columnMappings || {}),
+                                          [srcId]: {
+                                            ...(activeSession.columnMappings?.[srcId] || {}),
+                                            [d.sourceColumn]: e.target.value,
+                                          },
+                                        };
+                                        handleSaveAndRestageMappings(nextMap, null);
+                                      }}
+                                      className="min-h-[34px] px-2.5 rounded bg-[#111114] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+                                    >
+                                      <option value="__IGNORE__">-- Ignore Column --</option>
+                                      {(lastMappingInfo.availableFields || []).map((f) => (
+                                        <option key={f.key} value={f.key}>{f.label}{f.required ? ' *' : ''}</option>
+                                      ))}
+                                    </select>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 pt-2">
+                        <input
+                          type="text"
+                          placeholder="Save mapping template name (optional)"
+                          value={presetName}
+                          onChange={(e) => setPresetName(e.target.value)}
+                          className="min-h-[36px] px-3 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+                        />
+                        <button
+                          type="button"
+                          disabled={busy || !presetName.trim()}
+                          onClick={() => handleSaveAndRestageMappings(activeSession.columnMappings, null)}
+                          className="min-h-[36px] px-3.5 rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-xs text-[#F5F5F7] cursor-pointer disabled:opacity-50"
+                        >
+                          Save Mapping Template
+                        </button>
                       </div>
                     </div>
                   )}
                 </div>
+              )}
+
+              {/* Step 4: Membership Plan Reconciliation */}
+              {wizardStep === 4 && (
+                <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="font-display text-sm font-bold uppercase text-[#F5F5F7]">Step 4: Membership Plan Reconciliation</h3>
+                      <p className="text-[11px] text-[#9CA0A8]">Map imported plans to existing GymOS plans or create missing plans. Original start & expiry dates are always preserved; prices are never fabricated.</p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={handleSavePlanMappings}
+                      className="min-h-[36px] px-4 rounded-lg bg-[#F03B2E] text-white text-xs font-bold uppercase cursor-pointer"
+                    >
+                      Save Plans & Continue →
+                    </button>
+                  </div>
+                  {extractedPlans.length === 0 ? (
+                    <p className="text-xs text-[#9CA0A8]">No membership plan names detected in staged records. You can proceed directly to Biometrics.</p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead className="border-b border-[#2A2A32] text-[#9CA0A8] font-mono uppercase text-[11px]">
+                          <tr>
+                            <th className="py-2 pr-3">Imported Plan</th>
+                            <th className="py-2 pr-3">Records</th>
+                            <th className="py-2 pr-3">Action</th>
+                            <th className="py-2 pr-3">Target GymOS Plan / Name</th>
+                            <th className="py-2">Duration (Days)</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#2A2A32]">
+                          {extractedPlans.map((p) => {
+                            const cfg = planMappings[p.importedKey] || {
+                              action: p.suggestedAction,
+                              targetPlanId: p.matchedPlanId || '',
+                              targetPlanName: p.planName,
+                              durationDays: p.inferredDurationDays || 30,
+                              price: 0,
+                            };
+                            const updatePlan = (patch) =>
+                              setPlanMappings((prev) => ({ ...prev, [p.importedKey]: { ...cfg, ...patch } }));
+                            return (
+                              <tr key={p.importedKey}>
+                                <td className="py-2 pr-3 font-semibold text-[#F5F5F7]">{p.planName}</td>
+                                <td className="py-2 pr-3 font-mono">{p.recordCount}</td>
+                                <td className="py-2 pr-3">
+                                  <select
+                                    value={cfg.action}
+                                    onChange={(e) => updatePlan({ action: e.target.value })}
+                                    className="min-h-[34px] px-2 rounded bg-[#111114] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+                                  >
+                                    <option value="MAP_EXISTING">Map to Existing Plan</option>
+                                    <option value="CREATE_NEW">Create New Plan</option>
+                                    <option value="RENAME">Rename & Create</option>
+                                    <option value="SKIP">Skip Membership Import</option>
+                                  </select>
+                                </td>
+                                <td className="py-2 pr-3">
+                                  {cfg.action === 'MAP_EXISTING' ? (
+                                    <select
+                                      value={cfg.targetPlanId || ''}
+                                      onChange={(e) => updatePlan({ targetPlanId: e.target.value })}
+                                      className="min-h-[34px] px-2 rounded bg-[#111114] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+                                    >
+                                      <option value="">-- Select GymOS Plan --</option>
+                                      {existingPlans.map((ep) => (
+                                        <option key={ep._id} value={ep._id}>{ep.name} ({ep.durationDays}d)</option>
+                                      ))}
+                                    </select>
+                                  ) : (
+                                    <input
+                                      type="text"
+                                      value={cfg.targetPlanName ?? p.planName}
+                                      onChange={(e) => updatePlan({ targetPlanName: e.target.value })}
+                                      className="min-h-[34px] px-2 rounded bg-[#111114] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+                                    />
+                                  )}
+                                </td>
+                                <td className="py-2">
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    value={cfg.durationDays ?? p.inferredDurationDays ?? 30}
+                                    onChange={(e) => updatePlan({ durationDays: Number(e.target.value) })}
+                                    className="w-20 min-h-[34px] px-2 rounded bg-[#111114] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+                                  />
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Step 5: Biometric Identity Reconciliation */}
+              {wizardStep === 5 && (
+                <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="font-display text-sm font-bold uppercase text-[#F5F5F7]">Step 5: Biometric Identity Migration Mode</h3>
+                      <p className="text-[11px] text-[#9CA0A8]">Existing device templates & enrollments are never overwritten or deleted.</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setWizardStep(6)}
+                      className="min-h-[36px] px-4 rounded-lg bg-[#F03B2E] text-white text-xs font-bold uppercase cursor-pointer"
+                    >
+                      Continue to Validation →
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                    {[
+                      {
+                        id: 'MEMBER_ONLY',
+                        title: 'C. Member-Only Migration (Recommended when PIN missing)',
+                        desc: 'Import members & memberships immediately and mark unmatched members as pending biometric mapping.',
+                      },
+                      {
+                        id: 'SAME_AS_MEMBER_ID',
+                        title: 'A. Member ID = Biometric PIN',
+                        desc: 'Confirm that source MEMBER ID is identical to the biometric device PIN and verify against device records.',
+                      },
+                      {
+                        id: 'SEPARATE_EXPORT',
+                        title: 'B. Member ID ≠ Biometric PIN',
+                        desc: 'Retrieve existing device users via GymOS Connect (read-only) or upload a separate biometric user export.',
+                      },
+                    ].map((mode) => {
+                      const active = (activeSession.config?.biometricMode || 'MEMBER_ONLY') === mode.id;
+                      return (
+                        <button
+                          key={mode.id}
+                          type="button"
+                          onClick={async () => {
+                            const res = await migrationService.updateConfig(activeSession._id, {
+                              config: { biometricMode: mode.id },
+                            });
+                            setActiveSession(res.session);
+                          }}
+                          className={`p-4 rounded-xl border text-left cursor-pointer space-y-1.5 ${
+                            active ? 'bg-[#F03B2E]/10 border-[#F03B2E] text-[#F5F5F7]' : 'bg-[#111114] border-[#2A2A32] text-[#9CA0A8]'
+                          }`}
+                        >
+                          <div className="font-bold text-[#F5F5F7]">{mode.title}</div>
+                          <div className="text-[11px]">{mode.desc}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Read-Only Biometric Device Discovery */}
+                  <div className="pt-3 border-t border-[#2A2A32] space-y-3">
+                    <div className="flex items-center gap-2 text-xs font-bold uppercase text-[#F5F5F7]">
+                      <Fingerprint className="w-4 h-4 text-[#F03B2E]" />
+                      <span>Read-Only Biometric Device Discovery (GymOS Connect)</span>
+                    </div>
+                    <select
+                      value={selectedDeviceId}
+                      onChange={(e) => setSelectedDeviceId(e.target.value)}
+                      className="w-full min-h-[40px] px-3 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+                    >
+                      {devices.length === 0 && <option value="">No active biometric devices</option>}
+                      {devices.map((d) => (
+                        <option key={d.deviceId} value={d.deviceId}>
+                          {d.deviceName} ({d.serialNumber}) — {d.supportsUserEnumeration ? 'ADMS Query Supported' : 'Manual/USB Fallback'}
+                        </option>
+                      ))}
+                    </select>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={busy || !selectedDeviceId}
+                        onClick={handleDiscoverDevice}
+                        className="min-h-[40px] px-4 py-2 rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-[#F5F5F7] text-xs font-bold uppercase cursor-pointer disabled:opacity-50"
+                      >
+                        Discover Users (Read-Only)
+                      </button>
+                      {discoveredUsers.length > 0 && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={handleImportDeviceUsers}
+                          className="min-h-[40px] px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold uppercase cursor-pointer"
+                        >
+                          Import {discoveredUsers.length} Discovered User(s)
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Step 6, 7 & 8: Staging, Validation Preview, Confirm & Results */}
+              {wizardStep >= 6 && (
+                <>
+                  <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-5 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="font-display text-sm font-bold uppercase text-[#F5F5F7]">
+                        Step 6: Validation & Conflict Reconciliation ({stagingRecords.length} shown)
+                      </h3>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={handleDownloadErrorsCsv}
+                          className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-xs text-[#F5F5F7] inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>Error Report CSV</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={async () => {
+                            await handlePreview();
+                            setWizardStep(7);
+                          }}
+                          className="min-h-[38px] px-4 py-1.5 rounded-lg bg-[#F03B2E] text-white text-xs font-bold uppercase cursor-pointer disabled:opacity-50"
+                        >
+                          Generate Dry-Run Preview
+                        </button>
+                      </div>
+                    </div>
+                    {stagingRecords.length > 0 && (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs">
+                          <thead className="border-b border-[#2A2A32] text-[#9CA0A8] font-mono uppercase text-[11px]">
+                            <tr>
+                              <th className="py-2 pr-3">Category</th>
+                              <th className="py-2 pr-3">Source Identity</th>
+                              <th className="py-2 pr-3">PIN / Legacy ID</th>
+                              <th className="py-2 pr-3">Validation</th>
+                              <th className="py-2 pr-3">Match Status</th>
+                              <th className="py-2">Actions</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#2A2A32]">
+                            {stagingRecords.slice(0, 25).map((r) => (
+                              <tr key={r._id}>
+                                <td className="py-2 pr-3 font-mono">{r.category}</td>
+                                <td className="py-2 pr-3">{r.normalizedData?.fullName || r.normalizedData?.memberRef || '—'}</td>
+                                <td className="py-2 pr-3 font-mono">{r.normalizedData?.biometricPin || r.normalizedData?.legacyMemberId || '—'}</td>
+                                <td className="py-2 pr-3">{r.validationStatus}</td>
+                                <td className="py-2 pr-3">{r.matchStatus}</td>
+                                <td className="py-2 flex gap-1.5">
+                                  {r.resolutionAction === 'PENDING' && (
+                                    <>
+                                      <button type="button" onClick={() => handleResolveConflict(r._id, 'CREATE_NEW')} className="px-2 py-1 rounded bg-[#1E1E24] text-[11px] cursor-pointer">New</button>
+                                      <button type="button" onClick={() => handleResolveConflict(r._id, 'SKIP')} className="px-2 py-1 rounded bg-[#1E1E24] text-[11px] cursor-pointer">Skip</button>
+                                    </>
+                                  )}
+                                  {r.resolutionAction !== 'PENDING' && <span className="font-mono text-[11px] text-[#9CA0A8]">{r.resolutionAction}</span>}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Step 7 & 8: Dry-Run Preview, Confirm & Results */}
+                  {preview && (
+                    <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-5 space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <h3 className="font-display text-sm font-bold uppercase text-[#F5F5F7]">
+                          {['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'ROLLED_BACK'].includes(activeSession.status)
+                            ? 'Step 8: Migration Results'
+                            : 'Step 7: Confirm & Execute Migration'}
+                        </h3>
+                        <div className="flex gap-2">
+                          {['READY', 'APPROVED', 'PAUSED', 'PARTIALLY_COMPLETED'].includes(activeSession.status) && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={async () => {
+                                await handleApproveAndExecute();
+                                setWizardStep(8);
+                              }}
+                              className="min-h-[40px] px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold uppercase inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <Play className="w-4 h-4" />
+                              <span>Approve & Execute Migration</span>
+                            </button>
+                          )}
+                          {activeSession.status === 'RUNNING' && (
+                            <button
+                              type="button"
+                              onClick={() => migrationService.pauseSession(activeSession._id).then(() => refreshActiveSession())}
+                              className="min-h-[40px] px-4 py-2 rounded-lg bg-amber-600 text-white text-xs font-bold uppercase inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <Pause className="w-4 h-4" />
+                              <span>Pause</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                        <div className="p-3 rounded-lg bg-[#111114] border border-[#2A2A32]">Total Records: <strong>{preview.totalRecords}</strong></div>
+                        <div className="p-3 rounded-lg bg-[#111114] border border-[#2A2A32]">Valid / Invalid: <strong>{preview.validRecords} / {preview.invalidRecords}</strong></div>
+                        <div className="p-3 rounded-lg bg-[#111114] border border-[#2A2A32]">Ready Members: <strong>{(preview.newMembers || 0) + (preview.existingMembers || 0)}</strong></div>
+                        <div className="p-3 rounded-lg bg-[#111114] border border-[#2A2A32]">Memberships: <strong>{preview.membershipsToImport}</strong></div>
+                        <div className="p-3 rounded-lg bg-[#111114] border border-[#2A2A32]">Duplicates: <strong>{preview.duplicateRecords}</strong></div>
+                        <div className="p-3 rounded-lg bg-[#111114] border border-[#2A2A32]">Conflicts Review: <strong>{preview.recordsRequiringReview}</strong></div>
+                        <div className="p-3 rounded-lg bg-[#111114] border border-[#2A2A32]">Unmatched Biometric: <strong>{preview.unmatchedBiometric}</strong></div>
+                        <div className="p-3 rounded-lg bg-[#111114] border border-[#2A2A32]">Payment Total: <strong>₹{preview.financialTotals?.sourcePaymentTotal ?? 0}</strong></div>
+                      </div>
+                      {(activeSession.status === 'RUNNING' || prog.processed > 0) && (
+                        <div className="space-y-1.5">
+                          <div className="flex justify-between text-xs font-mono">
+                            <span>Stage: {prog.stage} | Succeeded: {prog.succeeded || 0} | Failed: {prog.failed || 0} | Skipped: {prog.skipped || 0}</span>
+                            <span>{prog.processed || 0} / {prog.total || 0} ({pct}%)</span>
+                          </div>
+                          <div className="w-full h-2.5 bg-[#111114] rounded-full overflow-hidden">
+                            <div className="h-full bg-[#F03B2E]" style={{ width: `${pct}%` }} />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </>
               )}
 
               {/* Controlled Cutover Checklist */}

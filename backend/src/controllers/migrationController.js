@@ -6,11 +6,13 @@ const BiometricDevice = require('../models/BiometricDevice');
 const {
   parseMigrationFile,
   generateImportTemplate,
+  neutralizeFormulaForExport,
 } = require('../services/migrationParserService');
 const { suggestColumnMappings } = require('../services/migrationColumnMapperService');
 const {
   stageAndReconcileSourceRows,
   resolveStagingConflict,
+  extractUniquePlansFromStaging,
 } = require('../services/migrationReconciliationService');
 const {
   getDeviceDiscoveryCapabilityMatrix,
@@ -118,11 +120,14 @@ exports.uploadSourceFile = async (req, res) => {
 
     const category = String(req.body.category || 'MEMBERS').toUpperCase();
     const sheetName = String(req.body.sheetName || '');
+    const headerRow = req.body.headerRow ? Number(req.body.headerRow) : null;
 
     const parsed = await parseMigrationFile({
       buffer: req.file.buffer,
       originalName: req.file.originalname,
       sheetName,
+      headerRow,
+      category,
     });
 
     const sourceId = `src-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -140,6 +145,10 @@ exports.uploadSourceFile = async (req, res) => {
       sheetName: parsed.selectedSheet,
       checksumSha256: parsed.checksumSha256,
       rowCount: parsed.rows.length,
+      detectedHeaderRow: parsed.detectedHeaderRow || 1,
+      headerConfidence: parsed.headerConfidence || 'HIGH',
+      candidateHeaderRows: parsed.candidateHeaderRows || [],
+      skippedSummaryRows: parsed.skippedSummaryRows || [],
       headers: parsed.headers,
       sampleRows: parsed.rows.slice(0, 5),
     });
@@ -154,12 +163,18 @@ exports.uploadSourceFile = async (req, res) => {
       session.status = 'MAPPING';
       session.approval = { approvedBy: null, approvedAt: null, note: '', configHash: '', previewHash: '' };
     }
-    session.currentStep = Math.max(session.currentStep || 1, 3);
+    session.currentStep = Math.max(session.currentStep || 1, 2);
     session.auditLogs.push({
       action: 'SOURCE_UPLOADED',
       actorUserId: req.user._id,
       timestamp: new Date(),
-      details: { sourceId, category, fileName: parsed.fileName, rowCount: parsed.rows.length },
+      details: {
+        sourceId,
+        category,
+        fileName: parsed.fileName,
+        rowCount: parsed.rows.length,
+        detectedHeaderRow: parsed.detectedHeaderRow,
+      },
     });
     await session.save();
 
@@ -172,14 +187,22 @@ exports.uploadSourceFile = async (req, res) => {
       mapping: mappingSuggestion.mappings,
     });
 
+    const planRecon = await extractUniquePlansFromStaging({ sessionId: session._id, tenantId });
+
     res.json({
       success: true,
       sourceId,
       sheetNames: parsed.sheetNames,
       selectedSheet: parsed.selectedSheet,
+      detectedHeaderRow: parsed.detectedHeaderRow,
+      headerConfidence: parsed.headerConfidence,
+      candidateHeaderRows: parsed.candidateHeaderRows,
+      skippedSummaryRows: parsed.skippedSummaryRows,
       rowCount: parsed.rows.length,
       mappingSuggestion,
       staged,
+      extractedPlans: planRecon.extractedPlans,
+      existingPlans: planRecon.existingPlans,
       session,
     });
   } catch (err) {
@@ -504,6 +527,103 @@ exports.listPresets = async (req, res) => {
     const tenantId = getTenantId(req);
     const presets = await MigrationTemplatePreset.find({ tenantId }).sort({ createdAt: -1 }).lean();
     res.json({ success: true, presets });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.getSessionPlans = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const session = await MigrationSession.findOne({ _id: req.params.id, tenantId }).lean();
+    if (!session) return res.status(404).json({ success: false, message: 'Migration session not found.' });
+    const planRecon = await extractUniquePlansFromStaging({ sessionId: session._id, tenantId });
+    res.json({ success: true, ...planRecon, planMappings: session.config?.planMappings || {} });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.restageSession = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const session = await MigrationSession.findOne({ _id: req.params.id, tenantId });
+    if (!session) return res.status(404).json({ success: false, message: 'Migration session not found.' });
+    if (session.status === 'RUNNING') {
+      return res.status(409).json({ success: false, message: 'Cannot re-stage while migration is running.' });
+    }
+
+    const { sourceId } = req.body || {};
+    const targetSources = sourceId
+      ? session.sources.filter((s) => s.sourceId === sourceId)
+      : session.sources;
+
+    const results = [];
+    for (const src of targetSources) {
+      const existingRows = await MigrationStagingRecord.find({
+        sessionId: session._id,
+        tenantId,
+        sourceId: src.sourceId,
+      })
+        .sort({ rowIndex: 1 })
+        .select('rawRow')
+        .lean();
+      if (existingRows.length === 0) continue;
+      const mapping = (session.columnMappings && session.columnMappings[src.sourceId]) || {};
+      const staged = await stageAndReconcileSourceRows({
+        session,
+        sourceId: src.sourceId,
+        category: src.category,
+        rows: existingRows.map((r) => r.rawRow),
+        mapping,
+      });
+      results.push({ sourceId: src.sourceId, ...staged });
+    }
+
+    const planRecon = await extractUniquePlansFromStaging({ sessionId: session._id, tenantId });
+    res.json({ success: true, results, ...planRecon });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.downloadErrorReport = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const records = await MigrationStagingRecord.find({
+      sessionId: req.params.id,
+      tenantId,
+      $or: [
+        { validationStatus: { $in: ['INVALID', 'DUPLICATE'] } },
+        { executionStatus: 'FAILED' },
+        { matchStatus: { $in: ['EXISTING_CONFLICT', 'PIN_CONFLICT', 'DEVICE_CONFLICT', 'MANUAL_REVIEW'] }, resolutionAction: 'PENDING' },
+      ],
+    })
+      .sort({ rowIndex: 1 })
+      .lean();
+
+    const headers = ['Row', 'Category', 'ValidationStatus', 'MatchStatus', 'ExecutionStatus', 'Errors', 'MemberName', 'LegacyMemberId', 'Phone'];
+    const lines = [headers.join(',')];
+    for (const r of records) {
+      const d = r.normalizedData || {};
+      const errText = [...(r.validationErrors || []), r.executionError || '', ...(r.matchEvidence || [])].filter(Boolean).join('; ');
+      const cols = [
+        r.rowIndex + 1,
+        r.category,
+        r.validationStatus,
+        r.matchStatus,
+        r.executionStatus,
+        errText,
+        d.fullName || '',
+        d.legacyMemberId || '',
+        d.phone || '',
+      ].map((v) => `"${String(neutralizeFormulaForExport(v)).replace(/"/g, '""')}"`);
+      lines.push(cols.join(','));
+    }
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="migration-errors-${req.params.id}.csv"`);
+    res.send(lines.join('\n'));
   } catch (err) {
     res.status(err.statusCode || 500).json({ success: false, message: err.message });
   }

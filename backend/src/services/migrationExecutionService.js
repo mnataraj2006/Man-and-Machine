@@ -198,6 +198,10 @@ const generateMigrationPreview = async ({ sessionId, tenantId, actorUserId = nul
       if (r.matchStatus === 'NEW_MEMBER' || r.resolutionAction === 'CREATE_NEW') summary.newMembers += 1;
       else if (r.matchedClientProfileId) summary.existingMembers += 1;
       if (r.normalizedData?.biometricPin) summary.matchedBiometric += 1;
+      else summary.unmatchedBiometric += 1;
+      if (r.normalizedData?.planName && r.normalizedData?.startDate && r.normalizedData?.expiryDate) {
+        summary.membershipsToImport += 1;
+      }
     } else if (r.category === 'BIOMETRIC_MAPPINGS') {
       if (r.matchedClientProfileId) summary.matchedBiometric += 1;
       else summary.unmatchedBiometric += 1;
@@ -594,6 +598,14 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
 
           if (category === 'MEMBERS') {
             let targetProfile = null;
+            const biometricMode = session.config?.biometricMode || 'MEMBER_ONLY';
+            const rawPin = String(d.biometricPin || '').trim();
+            const effectivePin =
+              rawPin ||
+              (biometricMode === 'SAME_AS_MEMBER_ID' && d.legacyMemberId && memberIdService.isValidNumericMemberId(d.legacyMemberId)
+                ? String(d.legacyMemberId).trim()
+                : '');
+
             if (rec.matchedClientProfileId && ['LINK_EXISTING', 'CONFIRM_MATCH'].includes(rec.resolutionAction)) {
               targetProfile = await ClientProfile.findOne({ _id: rec.matchedClientProfileId, tenantId });
               if (!targetProfile) throw new Error('Matched ClientProfile not found.');
@@ -601,18 +613,17 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
               // Determine canonical Member ID (atomically reserve compatible biometric PIN if conflict-free)
               let desiredClientId = '';
               let memberIdSource = 'UNIFIED_SEQUENCE';
-              const candidatePin = String(d.biometricPin || '').trim();
-              if (candidatePin && memberIdService.isValidNumericMemberId(candidatePin) && !memberIdService.isReservedMemberId(candidatePin)) {
+              if (effectivePin && memberIdService.isValidNumericMemberId(effectivePin) && !memberIdService.isReservedMemberId(effectivePin)) {
                 const claim = await memberIdService.reserveSpecificMemberId({
                   tenantId,
-                  numericId: candidatePin,
+                  numericId: effectivePin,
                   subjectType: 'MIGRATION',
                   sessionId: session._id,
                 });
                 if (claim.reserved) {
-                  desiredClientId = candidatePin;
+                  desiredClientId = effectivePin;
                   memberIdSource = 'IMPORTED';
-                  const n = Number(candidatePin);
+                  const n = Number(effectivePin);
                   if (n > maxNumericImported) maxNumericImported = n;
                 }
               }
@@ -624,15 +635,18 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                   ...(desiredClientId ? { clientId: desiredClientId } : {}),
                   legacyMemberId: d.legacyMemberId || '',
                   memberIdSource,
-                  idReconciliationStatus: desiredClientId || !candidatePin ? 'UNIFIED' : 'LEGACY_MISMATCH',
+                  idReconciliationStatus: desiredClientId || !effectivePin ? 'UNIFIED' : 'LEGACY_MISMATCH',
                   name: d.fullName,
                   phone: d.phone || '',
                   email: d.email || '',
                   gender: d.gender || '',
                   dateOfBirth: d.dateOfBirth || null,
-                  joiningDate: d.joiningDate || new Date(),
+                  joiningDate: d.joiningDate || d.startDate || new Date(),
                   address: d.address || '',
                   emergencyContact: d.emergencyContact || '',
+                  notes: [d.group ? `Group: ${d.group}` : '', d.trainerName ? `Trainer: ${d.trainerName}` : '', d.remark || '']
+                    .filter(Boolean)
+                    .join(' | '),
                   status: d.status || 'ACTIVE',
                   registrationSource: 'ADMIN_REGISTERED',
                   accountAccessStatus: 'NOT_CREATED',
@@ -648,8 +662,82 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
               rec.createdTargetId = targetProfile._id;
             }
 
+            // Combined membership creation when report includes Membership Plan + Start Date + Expiry Date
+            if (d.planName && d.startDate && d.expiryDate) {
+              const normPlanKey = String(d.planName).trim().replace(/\s+/g, ' ').toUpperCase();
+              const planCfg = session.config?.planMappings?.[normPlanKey] || session.config?.planMappings?.[d.planName];
+              const skipPlan = planCfg && typeof planCfg === 'object' && planCfg.action === 'SKIP';
+              if (!skipPlan) {
+                let resolvedPlan = null;
+                if (typeof planCfg === 'string') {
+                  resolvedPlan = plans.find((p) => String(p._id) === planCfg) || null;
+                } else if (planCfg && typeof planCfg === 'object') {
+                  if (planCfg.targetPlanId) {
+                    resolvedPlan = plans.find((p) => String(p._id) === String(planCfg.targetPlanId)) || null;
+                  }
+                }
+                if (!resolvedPlan) {
+                  const targetName =
+                    (planCfg && typeof planCfg === 'object' && planCfg.targetPlanName) ||
+                    String(d.planName).trim().replace(/\s+/g, ' ');
+                  resolvedPlan = planByName.get(targetName.toLowerCase()) || null;
+                  if (!resolvedPlan) {
+                    const inferredDays = Math.max(
+                      1,
+                      Math.round((new Date(d.expiryDate).getTime() - new Date(d.startDate).getTime()) / 86400000) || 30
+                    );
+                    resolvedPlan = await MembershipPlan.create({
+                      tenantId,
+                      branchId: destBranchId,
+                      name: targetName,
+                      durationDays: Number(planCfg?.durationDays || inferredDays),
+                      price: Number(planCfg?.price || 0),
+                      isActive: true,
+                    });
+                    plans.push(resolvedPlan);
+                    planByName.set(targetName.toLowerCase(), resolvedPlan);
+                  }
+                }
+
+                const resolvedPlanName = resolvedPlan.name;
+                const existingMem = await Membership.findOne({
+                  tenantId,
+                  clientProfileId: targetProfile._id,
+                  planName: resolvedPlanName,
+                  startDate: d.startDate,
+                  expiryDate: d.expiryDate,
+                }).lean();
+
+                if (!existingMem) {
+                  const memStatus = new Date(d.expiryDate) < new Date() ? 'EXPIRED' : 'ACTIVE';
+                  const createdMem = await Membership.create({
+                    tenantId,
+                    branchId: targetProfile.branchId || destBranchId,
+                    clientProfileId: targetProfile._id,
+                    userId: targetProfile.userId || null,
+                    planId: resolvedPlan._id,
+                    planName: resolvedPlanName,
+                    startDate: d.startDate,
+                    expiryDate: d.expiryDate,
+                    status: memStatus,
+                    basePrice: Number(resolvedPlan.price || 0),
+                    finalAmount: Number(resolvedPlan.price || 0),
+                    amount: Number(resolvedPlan.price || 0),
+                    discountAmount: 0,
+                    paidAmount: 0,
+                    outstandingAmount: 0,
+                    paymentStatus: 'PAID',
+                  });
+                  rec.previousSnapshot = {
+                    ...(rec.previousSnapshot || {}),
+                    createdMembershipId: createdMem._id,
+                  };
+                }
+              }
+            }
+
             // Preserve existing biometric PIN mapping WITHOUT overwriting device or marking physically verified
-            const pinToMap = String(d.biometricPin || '').trim();
+            const pinToMap = effectivePin;
             const targetDevice = (d.deviceSerial && deviceBySerial.get(d.deviceSerial)) || defaultDevice;
             if (pinToMap && targetDevice) {
               const compat = await biometricCompatibilityService.validateMemberIdForDevice({
@@ -1157,6 +1245,9 @@ const executeMigrationRollback = async ({ sessionId, tenantId, actorUserId }) =>
       if (r.createdTargetModel === 'ClientProfile') {
         await BiometricUserMapping.deleteMany({ clientProfileId: r.createdTargetId, tenantId });
         await BiometricEnrollment.deleteMany({ clientProfileId: r.createdTargetId, tenantId });
+      }
+      if (r.previousSnapshot?.createdMembershipId) {
+        await Membership.deleteOne({ _id: r.previousSnapshot.createdMembershipId, tenantId });
       }
       r.executionStatus = 'ROLLED_BACK';
       await r.save();

@@ -7,8 +7,12 @@ const TrainerProfile = require('../models/TrainerProfile');
 const Employee = require('../models/Employee');
 const MigrationSession = require('../models/MigrationSession');
 const MigrationStagingRecord = require('../models/MigrationStagingRecord');
+const MembershipPlan = require('../models/MembershipPlan');
 const {
+  normalizePhone,
   normalizeIndianPhone,
+  normalizeGender,
+  normalizePlanName,
   normalizeCurrency,
   parseFlexibleDate,
 } = require('./migrationParserService');
@@ -88,17 +92,24 @@ const applyMappingToRow = ({ rawRow, mapping = {}, category, dateFormat = 'AUTO'
   }
 
   // Normalize per category
-  if (out.fullName !== undefined) out.fullName = String(out.fullName || '').trim();
-  if (out.phone !== undefined) out.phone = normalizeIndianPhone(out.phone);
+  if (out.fullName !== undefined) out.fullName = String(out.fullName || '').trim().replace(/\s+/g, ' ');
+  if (out.phone !== undefined) out.phone = normalizePhone(out.phone);
   if (out.email !== undefined) out.email = String(out.email || '').trim().toLowerCase();
   if (out.biometricPin !== undefined) out.biometricPin = String(out.biometricPin || '').trim();
-  if (out.legacyMemberId !== undefined) out.legacyMemberId = String(out.legacyMemberId || '').trim().toUpperCase();
+  if (out.legacyMemberId !== undefined) out.legacyMemberId = String(out.legacyMemberId || '').trim();
   if (out.memberRef !== undefined) out.memberRef = String(out.memberRef || '').trim();
   if (out.deviceSerial !== undefined) out.deviceSerial = String(out.deviceSerial || '').trim().toUpperCase();
+  if (out.gender !== undefined) out.gender = normalizeGender(out.gender);
+  if (out.planName !== undefined) out.planName = normalizePlanName(out.planName);
+  if (out.group !== undefined) out.group = String(out.group || '').trim();
+  if (out.trainerName !== undefined) out.trainerName = String(out.trainerName || '').trim();
+  if (out.remark !== undefined) out.remark = String(out.remark || '').trim();
 
   if (category === 'MEMBERS') {
     if (out.dateOfBirth) out.dateOfBirth = parseFlexibleDate(out.dateOfBirth, dateFormat);
     if (out.joiningDate) out.joiningDate = parseFlexibleDate(out.joiningDate, dateFormat);
+    if (out.startDate) out.startDate = parseFlexibleDate(out.startDate, dateFormat);
+    if (out.expiryDate) out.expiryDate = parseFlexibleDate(out.expiryDate, dateFormat);
     if (out.status) {
       const s = String(out.status).trim().toUpperCase();
       out.status = ['ACTIVE', 'SUSPENDED', 'INACTIVE'].includes(s) ? s : 'ACTIVE';
@@ -150,7 +161,10 @@ const applyMappingToRow = ({ rawRow, mapping = {}, category, dateFormat = 'AUTO'
 const validateNormalizedRow = ({ category, normalized }) => {
   const errors = [];
   if (category === 'MEMBERS') {
-    if (!normalized.fullName) errors.push('Full name is required.');
+    if (!normalized.fullName) errors.push('Member name is required.');
+    if (normalized.startDate && normalized.expiryDate && new Date(normalized.expiryDate) < new Date(normalized.startDate)) {
+      errors.push('Membership expiry date cannot be earlier than start date.');
+    }
     if (normalized.biometricPin && !isValidNumericMemberId(normalized.biometricPin)) {
       errors.push(`Biometric PIN "${normalized.biometricPin}" must be a positive 1-9 digit integer without leading zeros.`);
     }
@@ -507,9 +521,68 @@ const resolveStagingConflict = async ({ sessionId, recordId, tenantId, action, t
   return record;
 };
 
+const extractUniquePlansFromStaging = async ({ sessionId, tenantId }) => {
+  const [records, existingPlans] = await Promise.all([
+    MigrationStagingRecord.find({
+      sessionId,
+      tenantId,
+      category: { $in: ['MEMBERS', 'MEMBERSHIPS'] },
+      'normalizedData.planName': { $exists: true, $ne: '' },
+    })
+      .select('normalizedData.planName normalizedData.startDate normalizedData.expiryDate')
+      .lean(),
+    MembershipPlan.find({ tenantId })
+      .select('_id name price durationDays isActive')
+      .lean(),
+  ]);
+
+  const existingByNorm = new Map(
+    existingPlans.map((p) => [normalizePlanName(p.name).toUpperCase(), p])
+  );
+
+  const planMap = new Map();
+  for (const r of records) {
+    const cleanName = normalizePlanName(r.normalizedData?.planName);
+    if (!cleanName) continue;
+    const key = cleanName.toUpperCase();
+    if (!planMap.has(key)) {
+      const matched = existingByNorm.get(key) || null;
+      let inferredDurationDays = null;
+      if (r.normalizedData?.startDate && r.normalizedData?.expiryDate) {
+        const diff = Math.round(
+          (new Date(r.normalizedData.expiryDate).getTime() - new Date(r.normalizedData.startDate).getTime()) / 86400000
+        );
+        if (diff > 0 && diff <= 3660) inferredDurationDays = diff;
+      }
+      planMap.set(key, {
+        importedKey: key,
+        planName: cleanName,
+        recordCount: 0,
+        matchedPlanId: matched ? String(matched._id) : null,
+        matchedPlanName: matched ? matched.name : null,
+        inferredDurationDays,
+        suggestedAction: matched ? 'MAP_EXISTING' : 'CREATE_NEW',
+      });
+    }
+    planMap.get(key).recordCount += 1;
+  }
+
+  return {
+    extractedPlans: Array.from(planMap.values()).sort((a, b) => b.recordCount - a.recordCount),
+    existingPlans: existingPlans.map((p) => ({
+      _id: String(p._id),
+      name: p.name,
+      price: p.price,
+      durationDays: p.durationDays,
+      isActive: p.isActive,
+    })),
+  };
+};
+
 module.exports = {
   applyMappingToRow,
   validateNormalizedRow,
   stageAndReconcileSourceRows,
   resolveStagingConflict,
+  extractUniquePlansFromStaging,
 };

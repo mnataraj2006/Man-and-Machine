@@ -47,11 +47,12 @@ export const migrationService = {
     return handleRes(res);
   },
 
-  uploadSourceFile: async (sessionId, { file, category = 'MEMBERS', sheetName = '' }) => {
+  uploadSourceFile: async (sessionId, { file, category = 'MEMBERS', sheetName = '', headerRow = null }) => {
     const form = new FormData();
     form.append('file', file);
     form.append('category', category);
     if (sheetName) form.append('sheetName', sheetName);
+    if (headerRow) form.append('headerRow', String(headerRow));
     const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/upload`, {
       method: 'POST',
       headers: authOnlyHeaders(),
@@ -59,6 +60,30 @@ export const migrationService = {
     });
     return handleRes(res);
   },
+
+  restageSession: async (sessionId, payload = {}) => {
+    const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/restage`, {
+      method: 'POST',
+      headers: jsonHeaders(),
+      body: JSON.stringify(payload),
+    });
+    return handleRes(res);
+  },
+
+  getSessionPlans: async (sessionId) => {
+    const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/plans`, {
+      headers: jsonHeaders(),
+    });
+    return handleRes(res);
+  },
+
+  listPresets: async () => {
+    const res = await fetch(`${BASE_URL}/migration/presets`, { headers: jsonHeaders() });
+    return handleRes(res);
+  },
+
+  downloadErrorReportUrl: (sessionId) =>
+    `${BASE_URL}/migration/sessions/${encodeURIComponent(sessionId)}/errors.csv`,
 
   updateConfig: async (sessionId, payload) => {
     const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/config`, {

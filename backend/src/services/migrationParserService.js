@@ -1,6 +1,6 @@
 const crypto = require('node:crypto');
 const ExcelJS = require('exceljs');
-const { FIELD_DEFINITIONS } = require('./migrationColumnMapperService');
+const { FIELD_DEFINITIONS, scoreHeaderCells } = require('./migrationColumnMapperService');
 
 /**
  * Universal, Security-Hardened Excel (.xlsx) & CSV Migration Parser + Template Generator.
@@ -69,14 +69,33 @@ const neutralizeFormulaForExport = (val) => {
   return FORMULA_PREFIX_RE.test(s) ? `'${s}` : s;
 };
 
-const normalizeIndianPhone = (raw) => {
-  const digits = String(raw || '').replace(/\D/g, '');
+const normalizePhone = (raw) => {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (s.startsWith('+')) {
+    const intlDigits = s.replace(/\D/g, '');
+    if (intlDigits.length === 12 && intlDigits.startsWith('91')) return intlDigits.slice(2);
+    return intlDigits ? `+${intlDigits}` : '';
+  }
+  const digits = s.replace(/\D/g, '');
   if (!digits) return '';
   if (digits.length === 12 && digits.startsWith('91')) return digits.slice(2);
   if (digits.length === 11 && digits.startsWith('0')) return digits.slice(1);
-  if (digits.length >= 10 && digits.length <= 15) return digits;
   return digits;
 };
+
+const normalizeIndianPhone = normalizePhone;
+
+const normalizeGender = (raw) => {
+  const s = String(raw || '').trim().toUpperCase();
+  if (!s) return '';
+  if (s === 'M' || s === 'MALE' || s === 'BOY' || s === 'MR') return 'MALE';
+  if (s === 'F' || s === 'FEMALE' || s === 'GIRL' || s === 'MS' || s === 'MRS') return 'FEMALE';
+  if (s === 'O' || s === 'OTHER' || s === 'NON-BINARY' || s === 'NONBINARY') return 'OTHER';
+  return '';
+};
+
+const normalizePlanName = (raw) => String(raw || '').trim().replace(/\s+/g, ' ');
 
 const normalizeCurrency = (raw) => {
   if (raw === null || raw === undefined || raw === '') return 0;
@@ -86,11 +105,57 @@ const normalizeCurrency = (raw) => {
   return Number.isFinite(num) ? Math.round(num * 100) / 100 : NaN;
 };
 
+const MONTH_MAP = Object.freeze({
+  jan: 0, january: 0,
+  feb: 1, february: 1,
+  mar: 2, march: 2,
+  apr: 3, april: 3,
+  may: 4,
+  jun: 5, june: 5,
+  jul: 6, july: 6,
+  aug: 7, august: 7,
+  sep: 8, sept: 8, september: 8,
+  oct: 9, october: 9,
+  nov: 10, november: 10,
+  dec: 11, december: 11,
+});
+
 const parseFlexibleDate = (raw, preferredFormat = 'AUTO') => {
-  if (!raw) return null;
+  if (raw === null || raw === undefined || raw === '') return null;
   if (raw instanceof Date) return Number.isNaN(raw.getTime()) ? null : raw;
+
+  // Excel serial date (days since 1899-12-30)
+  if (typeof raw === 'number' && Number.isFinite(raw) && raw > 20000 && raw < 100000) {
+    const dt = new Date(Date.UTC(1899, 11, 30) + Math.round(raw * 86400000));
+    return Number.isNaN(dt.getTime()) ? null : dt;
+  }
+
   const s = String(raw).trim();
   if (!s) return null;
+
+  if (/^\d{5}(\.\d+)?$/.test(s)) {
+    const serial = Number(s);
+    if (serial > 20000 && serial < 100000) {
+      const dt = new Date(Date.UTC(1899, 11, 30) + Math.round(serial * 86400000));
+      if (!Number.isNaN(dt.getTime())) return dt;
+    }
+  }
+
+  // DD-MMM-YYYY or DD MMM YYYY (e.g. 04-Dec-2026, 4 Jan 2027)
+  const dMonYMatch = s.match(/^(\d{1,2})[-\s/]([A-Za-z]{3,9})[-\s/](\d{2,4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+  if (dMonYMatch) {
+    const [, dStr, monStr, yStr, hh = '0', mm = '0', ss = '0'] = dMonYMatch;
+    const month = MONTH_MAP[monStr.toLowerCase()];
+    if (month !== undefined) {
+      let year = Number(yStr);
+      if (yStr.length === 2) year += year >= 70 ? 1900 : 2000;
+      const day = Number(dStr);
+      if (day >= 1 && day <= 31) {
+        const dt = new Date(Date.UTC(year, month, day, Number(hh), Number(mm), Number(ss)) - 330 * 60000);
+        return Number.isNaN(dt.getTime()) ? null : dt;
+      }
+    }
+  }
 
   // ISO YYYY-MM-DD or YYYY-MM-DD HH:mm:ss
   const isoMatch = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T\s](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
@@ -141,7 +206,140 @@ const parseCsvLine = (line) => {
   return out;
 };
 
-const parseCsvBuffer = (buffer) => {
+const SUMMARY_PREFIX_RE = /^(?:total|grand\s+total|sub\s*total|count|number\s+of\s+records|records\s+count|summary|generated\s+on|printed\s+on|page\s+\d+)/i;
+
+const isSummaryOrBlankRow = (vals = [], headerCount = 0) => {
+  const nonEmpty = vals.map((v) => String(v || '').trim()).filter(Boolean);
+  if (nonEmpty.length === 0) return { skip: true, reason: 'BLANK' };
+  if (headerCount >= 3 && nonEmpty.length === 1 && SUMMARY_PREFIX_RE.test(nonEmpty[0])) {
+    return { skip: true, reason: 'SUMMARY', text: nonEmpty[0] };
+  }
+  if (headerCount >= 4 && nonEmpty.length <= 2 && SUMMARY_PREFIX_RE.test(nonEmpty.join(' '))) {
+    return { skip: true, reason: 'SUMMARY', text: nonEmpty.join(' ') };
+  }
+  return { skip: false };
+};
+
+const deduplicateHeaders = (rawHeaders = []) => {
+  const seen = new Map();
+  return rawHeaders.map((h) => {
+    const clean = String(h || '').trim().replace(/\s+/g, ' ');
+    if (!clean) return '';
+    const count = (seen.get(clean) || 0) + 1;
+    seen.set(clean, count);
+    return count === 1 ? clean : `${clean} (${count})`;
+  });
+};
+
+const detectHeaderAndBuildRows = ({ matrix = [], requestedHeaderRow = null, category = 'ALL' }) => {
+  if (matrix.length === 0) {
+    const err = new Error('Uploaded file contains no non-empty rows.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const scanLimit = Math.min(matrix.length, 25);
+  const candidates = [];
+
+  for (let i = 0; i < scanLimit; i += 1) {
+    const entry = matrix[i];
+    const scored = scoreHeaderCells(entry.cells, category);
+    let totalScore = scored.score;
+
+    // Bonus if the following row looks like multi-column data
+    const nextEntry = matrix[i + 1];
+    if (nextEntry) {
+      const nextNonEmpty = nextEntry.cells.filter((c) => String(c || '').trim() !== '').length;
+      if (nextNonEmpty >= Math.max(2, Math.floor(scored.nonEmptyCount * 0.6))) {
+        totalScore += 10;
+      }
+    }
+
+    candidates.push({
+      rowNumber: entry.rowNumber,
+      matrixIndex: i,
+      score: totalScore,
+      exactMatches: scored.exactMatches,
+      nonEmptyCount: scored.nonEmptyCount,
+      preview: entry.cells.filter(Boolean).slice(0, 8),
+    });
+  }
+
+  candidates.sort((a, b) => b.score - a.score || a.rowNumber - b.rowNumber);
+
+  let chosen = candidates[0];
+  if (requestedHeaderRow !== null && requestedHeaderRow !== undefined && Number(requestedHeaderRow) > 0) {
+    const reqNum = Number(requestedHeaderRow);
+    const foundIdx = matrix.findIndex((m) => m.rowNumber === reqNum);
+    if (foundIdx >= 0) {
+      chosen = {
+        rowNumber: reqNum,
+        matrixIndex: foundIdx,
+        score: 999,
+        exactMatches: 0,
+        nonEmptyCount: matrix[foundIdx].cells.filter(Boolean).length,
+      };
+    }
+  }
+
+  const headerConfidence =
+    chosen.exactMatches >= 3 || chosen.score >= 50
+      ? 'HIGH'
+      : chosen.exactMatches >= 1 || chosen.score >= 15
+        ? 'MEDIUM'
+        : 'LOW';
+
+  const rawHeaders = deduplicateHeaders(matrix[chosen.matrixIndex].cells);
+  const cleanHeaders = rawHeaders.filter(Boolean);
+  if (cleanHeaders.length === 0) {
+    const err = new Error('Detected header row is empty.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const rows = [];
+  const skippedSummaryRows = [];
+
+  for (let i = chosen.matrixIndex + 1; i < matrix.length; i += 1) {
+    const { rowNumber, cells } = matrix[i];
+    const check = isSummaryOrBlankRow(cells, cleanHeaders.length);
+    if (check.skip) {
+      if (check.reason === 'SUMMARY') {
+        skippedSummaryRows.push({ rowNumber, text: check.text });
+      }
+      continue;
+    }
+
+    const rowObj = {};
+    let hasAnyValue = false;
+    for (let c = 0; c < rawHeaders.length; c += 1) {
+      const key = rawHeaders[c];
+      if (!key) continue;
+      const val = cells[c] !== undefined ? cells[c] : '';
+      if (val !== '') hasAnyValue = true;
+      rowObj[key] = val;
+    }
+    if (hasAnyValue) {
+      rows.push(rowObj);
+    }
+  }
+
+  return {
+    headers: cleanHeaders,
+    rows,
+    detectedHeaderRow: chosen.rowNumber,
+    headerConfidence,
+    candidateHeaderRows: candidates.slice(0, 5).map((c) => ({
+      rowNumber: c.rowNumber,
+      score: c.score,
+      exactMatches: c.exactMatches,
+      preview: c.preview,
+    })),
+    skippedSummaryRows,
+  };
+};
+
+const parseCsvBuffer = (buffer, { headerRow = null, category = 'ALL' } = {}) => {
   if (buffer.includes(0x00)) {
     const err = new Error('Invalid CSV file: binary null bytes detected.');
     err.statusCode = 400;
@@ -151,54 +349,36 @@ const parseCsvBuffer = (buffer) => {
   if (text.charCodeAt(0) === 0xfeff) text = text.slice(1); // Strip UTF-8 BOM
 
   const lines = text.split(/\r?\n/);
-  const nonEmpty = [];
-  for (const line of lines) {
-    if (line.trim() !== '') nonEmpty.push(line);
-    if (nonEmpty.length > MAX_ROWS_PER_FILE + 1) {
+  const matrix = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    if (lines[i].trim() === '') continue;
+    const cells = parseCsvLine(lines[i]).map((c) => sanitizeCellString(c));
+    if (cells.some(Boolean)) {
+      matrix.push({ rowNumber: i + 1, cells });
+    }
+    if (matrix.length > MAX_ROWS_PER_FILE + 25) {
       const err = new Error(`File exceeds maximum allowed row limit (${MAX_ROWS_PER_FILE}).`);
       err.statusCode = 400;
       throw err;
     }
   }
-  if (nonEmpty.length === 0) {
+  if (matrix.length === 0) {
     const err = new Error('Uploaded CSV file is empty.');
     err.statusCode = 400;
     throw err;
   }
 
-  const rawHeaders = parseCsvLine(nonEmpty[0]).map((h) => sanitizeCellString(h));
-  const headers = rawHeaders.filter(Boolean);
-  if (headers.length === 0) {
-    const err = new Error('CSV header row is empty.');
-    err.statusCode = 400;
-    throw err;
-  }
-
-  const rows = [];
-  for (let i = 1; i < nonEmpty.length; i += 1) {
-    const cols = parseCsvLine(nonEmpty[i]);
-    const rowObj = {};
-    let hasAnyValue = false;
-    for (let c = 0; c < rawHeaders.length; c += 1) {
-      const key = rawHeaders[c];
-      if (!key) continue;
-      const val = sanitizeCellString(cols[c] ?? '');
-      if (val !== '') hasAnyValue = true;
-      rowObj[key] = val;
-    }
-    if (hasAnyValue) rows.push(rowObj);
-  }
+  const detected = detectHeaderAndBuildRows({ matrix, requestedHeaderRow: headerRow, category });
 
   return {
     sourceType: 'CSV',
     sheetNames: ['CSV'],
     selectedSheet: 'CSV',
-    headers,
-    rows,
+    ...detected,
   };
 };
 
-const parseXlsxBuffer = async (buffer, requestedSheet = '') => {
+const parseXlsxBuffer = async (buffer, requestedSheet = '', { headerRow = null, category = 'ALL' } = {}) => {
   // Magic bytes check for ZIP/XLSX: PK\x03\x04
   if (buffer.length < 4 || buffer[0] !== 0x50 || buffer[1] !== 0x4b) {
     const err = new Error('Invalid Excel (.xlsx) file signature.');
@@ -224,7 +404,7 @@ const parseXlsxBuffer = async (buffer, requestedSheet = '') => {
   const targetSheet =
     (requestedSheet && workbook.getWorksheet(requestedSheet)) || workbook.worksheets[0];
 
-  if (targetSheet.rowCount > MAX_ROWS_PER_FILE + 1) {
+  if (targetSheet.rowCount > MAX_ROWS_PER_FILE + 25) {
     const err = new Error(`Worksheet exceeds maximum allowed row limit (${MAX_ROWS_PER_FILE}).`);
     err.statusCode = 400;
     throw err;
@@ -235,8 +415,7 @@ const parseXlsxBuffer = async (buffer, requestedSheet = '') => {
     throw err;
   }
 
-  let headers = [];
-  const rows = [];
+  const matrix = [];
   let totalCells = 0;
 
   targetSheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
@@ -252,41 +431,22 @@ const parseXlsxBuffer = async (buffer, requestedSheet = '') => {
         vals[colNumber - 1] = sanitizeCellString(cell.value);
       }
     });
-
-    if (rowNumber === 1 || headers.length === 0) {
-      headers = vals.map((v) => String(v || '').trim());
-      return;
+    if (vals.some((v) => String(v || '').trim() !== '')) {
+      matrix.push({ rowNumber, cells: vals });
     }
-
-    const rowObj = {};
-    let hasAnyValue = false;
-    for (let c = 0; c < headers.length; c += 1) {
-      const key = headers[c];
-      if (!key) continue;
-      const val = vals[c] !== undefined ? vals[c] : '';
-      if (val !== '') hasAnyValue = true;
-      rowObj[key] = val;
-    }
-    if (hasAnyValue) rows.push(rowObj);
   });
 
-  const cleanHeaders = headers.filter(Boolean);
-  if (cleanHeaders.length === 0) {
-    const err = new Error('Excel worksheet header row is empty.');
-    err.statusCode = 400;
-    throw err;
-  }
+  const detected = detectHeaderAndBuildRows({ matrix, requestedHeaderRow: headerRow, category });
 
   return {
     sourceType: 'XLSX',
     sheetNames,
     selectedSheet: targetSheet.name,
-    headers: cleanHeaders,
-    rows,
+    ...detected,
   };
 };
 
-const parseMigrationFile = async ({ buffer, originalName, sheetName = '' }) => {
+const parseMigrationFile = async ({ buffer, originalName, sheetName = '', headerRow = null, category = 'ALL' }) => {
   if (!buffer || !Buffer.isBuffer(buffer)) {
     const err = new Error('File buffer is required.');
     err.statusCode = 400;
@@ -303,9 +463,9 @@ const parseMigrationFile = async ({ buffer, originalName, sheetName = '' }) => {
 
   let parsed;
   if (ext === 'csv') {
-    parsed = parseCsvBuffer(buffer);
+    parsed = parseCsvBuffer(buffer, { headerRow, category });
   } else if (ext === 'xlsx') {
-    parsed = await parseXlsxBuffer(buffer, sheetName);
+    parsed = await parseXlsxBuffer(buffer, sheetName, { headerRow, category });
   } else {
     const err = new Error('Unsupported file format. Only .xlsx and .csv files are supported.');
     err.statusCode = 400;
@@ -434,7 +594,11 @@ module.exports = {
   MAX_FILE_BYTES,
   MAX_ROWS_PER_FILE,
   parseMigrationFile,
+  detectHeaderAndBuildRows,
+  normalizePhone,
   normalizeIndianPhone,
+  normalizeGender,
+  normalizePlanName,
   normalizeCurrency,
   parseFlexibleDate,
   neutralizeFormulaForExport,
