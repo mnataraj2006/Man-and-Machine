@@ -33,6 +33,25 @@ export const migrationService = {
     return handleRes(res);
   },
 
+  getBranchesAndDevices: async () => {
+    const res = await fetch(`${BASE_URL}/migration/branches-and-devices`, { headers: jsonHeaders() });
+    return handleRes(res);
+  },
+
+  getBiometricSyncStatus: async (sessionId) => {
+    const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/biometric-sync`, { headers: jsonHeaders() });
+    return handleRes(res);
+  },
+
+  retryBiometricSync: async (sessionId) => {
+    const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/biometric-sync/retry`, {
+      method: 'POST',
+      headers: jsonHeaders(),
+      body: JSON.stringify({}),
+    });
+    return handleRes(res);
+  },
+
   createSession: async (payload) => {
     const res = await fetch(`${BASE_URL}/migration/sessions`, {
       method: 'POST',

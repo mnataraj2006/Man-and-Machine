@@ -38,6 +38,7 @@ router.use(authorize('GYM_OWNER', 'GYM_ADMIN', 'ADMIN'));
 router.use(requireMigrationEntitlement);
 
 router.get('/overview', migrationController.getOverview);
+router.get('/branches-and-devices', migrationController.getBranchesAndDevices);
 router.get('/templates/:category', migrationController.downloadTemplate);
 router.get('/presets', migrationController.listPresets);
 
@@ -58,6 +59,8 @@ router.post('/sessions/:id/staging/:recordId/resolve', migrationController.resol
 router.post('/sessions/:id/preview', migrationController.generatePreview);
 router.post('/sessions/:id/approve', migrationController.approveSession);
 router.post('/sessions/:id/execute', migrationController.executeSession);
+router.get('/sessions/:id/biometric-sync', migrationController.getBiometricSyncStatus);
+router.post('/sessions/:id/biometric-sync/retry', migrationController.retryBiometricSync);
 router.post('/sessions/:id/pause', migrationController.pauseSession);
 router.post('/sessions/:id/cancel', migrationController.cancelSession);
 router.get('/sessions/:id/rollback/preview', migrationController.previewRollback);

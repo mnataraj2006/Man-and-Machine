@@ -201,6 +201,10 @@ test('6. Isolated MongoDB end-to-end persistence, idempotency, and rollback for 
   const { MongoMemoryServer } = require('mongodb-memory-server');
   const Tenant = require('../models/Tenant');
   const Branch = require('../models/Branch');
+  const BiometricDevice = require('../models/BiometricDevice');
+  const BiometricDeviceCommand = require('../models/BiometricDeviceCommand');
+  const BiometricDeviceSyncJob = require('../models/BiometricDeviceSyncJob');
+  const ClientSequence = require('../models/ClientSequence');
   const ClientProfile = require('../models/ClientProfile');
   const Membership = require('../models/Membership');
   const MembershipPlan = require('../models/MembershipPlan');
@@ -214,11 +218,44 @@ test('6. Isolated MongoDB end-to-end persistence, idempotency, and rollback for 
     executeMigrationRollback,
   } = require('../services/migrationExecutionService');
 
+  const prevRemoteSync = process.env.BIOMETRIC_REMOTE_USER_SYNC;
+  process.env.BIOMETRIC_REMOTE_USER_SYNC = 'true';
   const mongod = await MongoMemoryServer.create();
   await mongoose.connect(mongod.getUri());
   try {
     const tenant = await Tenant.create({ name: 'Test Migration Gym', slug: `mig-test-${Date.now()}` });
     const branch = await Branch.create({ tenantId: tenant._id, name: 'Main Branch', city: 'Chennai' });
+    // Seed sequence at 105 (so 222 migrated members get 106..327, next regular registration gets 328)
+    await ClientSequence.ensureSequenceFloor({
+      seqId: `${tenant._id}:member_numeric`,
+      tenantId: tenant._id,
+      sequenceKey: 'member_numeric',
+      minSequence: 105,
+    });
+
+    // Register 2 branch biometric devices (one offline, one online)
+    const dev1 = await BiometricDevice.create({
+      tenantId: tenant._id,
+      branchId: branch._id,
+      deviceId: 1,
+      deviceName: 'Entrance X2008',
+      serialNumber: 'X2008-ENT-01',
+      devicePurpose: 'CHECK_IN',
+      supportsRemoteEnrollment: true,
+      status: 'OFFLINE',
+      isActive: true,
+    });
+    const dev2 = await BiometricDevice.create({
+      tenantId: tenant._id,
+      branchId: branch._id,
+      deviceId: 2,
+      deviceName: 'Exit X2008',
+      serialNumber: 'X2008-EXT-02',
+      devicePurpose: 'CHECK_OUT',
+      supportsRemoteEnrollment: true,
+      status: 'ONLINE',
+      isActive: true,
+    });
 
     const buf = fs.readFileSync(realPath);
     const parsed = await parseMigrationFile({ buffer: buf, originalName: 'Active Members.xlsx', category: 'MEMBERS' });
@@ -228,8 +265,13 @@ test('6. Isolated MongoDB end-to-end persistence, idempotency, and rollback for 
       tenantId: tenant._id,
       branchId: branch._id,
       name: 'Active Members E2E',
-      scenario: 'SOFTWARE_ONLY',
-      config: { destinationBranchId: branch._id, biometricMode: 'MEMBER_ONLY' },
+      scenario: 'SOFTWARE_AND_DEVICE',
+      config: {
+        destinationBranchId: branch._id,
+        selectedDeviceIds: [dev1._id, dev2._id],
+        syncBiometricsAfterMigration: true,
+        biometricMode: 'MEMBER_ONLY',
+      },
       columnMappings: { src1: mapping.mappings },
     });
 
@@ -251,17 +293,39 @@ test('6. Isolated MongoDB end-to-end persistence, idempotency, and rollback for 
     const execRes = await executeMigrationSession({ sessionId: session._id, tenantId: tenant._id });
     assert.equal(execRes.status, 'COMPLETED');
     assert.equal(execRes.progress.succeeded, 222);
+    assert.ok(execRes.biometricSyncSummary);
+    assert.equal(execRes.biometricSyncSummary.totalAssociations, 444); // 222 members x 2 devices
 
-    const [clientCount, memCount, planCount, payCount] = await Promise.all([
+    const [clientCount, memCount, planCount, payCount, cmdCount, jobCount] = await Promise.all([
       ClientProfile.countDocuments({ tenantId: tenant._id }),
       Membership.countDocuments({ tenantId: tenant._id }),
       MembershipPlan.countDocuments({ tenantId: tenant._id }),
       Payment.countDocuments({ tenantId: tenant._id }),
+      BiometricDeviceCommand.countDocuments({ tenantId: tenant._id, status: 'PENDING' }),
+      BiometricDeviceSyncJob.countDocuments({ deviceId: { $in: [dev1._id, dev2._id] } }),
     ]);
     assert.equal(clientCount, 222);
     assert.equal(memCount, 222);
     assert.equal(planCount, 5);
     assert.equal(payCount, 0);
+    assert.ok(cmdCount > 0);
+    assert.ok(jobCount > 0);
+
+    // Verify continuous sequential GymOS IDs 106..327 and next regular registration gets 328
+    const allClients = await ClientProfile.find({ tenantId: tenant._id }).select('clientId legacyMemberId name').lean();
+    const numericIds = allClients.map((c) => Number(c.clientId)).sort((a, b) => a - b);
+    assert.equal(numericIds[0], 106);
+    assert.equal(numericIds[numericIds.length - 1], 327);
+    assert.equal(new Set(numericIds).size, 222);
+
+    const regularMember = await ClientProfile.create({
+      tenantId: tenant._id,
+      branchId: branch._id,
+      name: 'Regular Walkin Member',
+      phone: '9999988888',
+    });
+    assert.equal(regularMember.clientId, '328');
+    await ClientProfile.deleteOne({ _id: regularMember._id });
 
     // Sample persisted fields check
     const sampleClient = await ClientProfile.findOne({ tenantId: tenant._id }).lean();
@@ -292,6 +356,8 @@ test('6. Isolated MongoDB end-to-end persistence, idempotency, and rollback for 
     assert.equal(await ClientProfile.countDocuments({ tenantId: tenant._id }), 0);
     assert.equal(await Membership.countDocuments({ tenantId: tenant._id }), 0);
   } finally {
+    if (prevRemoteSync === undefined) delete process.env.BIOMETRIC_REMOTE_USER_SYNC;
+    else process.env.BIOMETRIC_REMOTE_USER_SYNC = prevRemoteSync;
     await mongoose.disconnect();
     await mongod.stop();
   }

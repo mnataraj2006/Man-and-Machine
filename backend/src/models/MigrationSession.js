@@ -136,7 +136,13 @@ const migrationSessionSchema = new mongoose.Schema(
       trainerMappings: { type: mongoose.Schema.Types.Mixed, default: {} },
       groupMappings: { type: mongoose.Schema.Types.Mixed, default: {} },
       branchMappings: { type: mongoose.Schema.Types.Mixed, default: {} },
+      selectedDeviceIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'BiometricDevice' }],
+      syncBiometricsAfterMigration: { type: Boolean, default: true },
       deviceReplacementMode: { type: Boolean, default: false },
+    },
+    biometricSyncSummary: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
     },
     previewSummary: {
       type: mongoose.Schema.Types.Mixed,

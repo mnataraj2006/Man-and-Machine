@@ -27,6 +27,8 @@ const {
   executeMigrationSession,
   previewMigrationRollback,
   executeMigrationRollback,
+  computeSessionBiometricSyncSummary,
+  retrySessionBiometricSync,
 } = require('../services/migrationExecutionService');
 const { QUEUE_NAMES, submitJob } = require('../jobs/queueRegistry');
 
@@ -640,6 +642,87 @@ exports.downloadErrorReport = async (req, res) => {
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="migration-errors-${req.params.id}.csv"`);
     res.send(lines.join('\n'));
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.getBranchesAndDevices = async (req, res) => {
+  try {
+    const Branch = require('../models/Branch');
+    const BridgeRegistration = require('../models/BridgeRegistration');
+    const tenantId = getTenantId(req);
+
+    const [branches, devices, bridges] = await Promise.all([
+      Branch.find({ tenantId }).select('_id name city branchCode code').lean(),
+      BiometricDevice.find({ tenantId, isActive: { $ne: false } }).lean(),
+      BridgeRegistration.find({ tenantId, status: { $ne: 'REVOKED' } })
+        .select('branchId bridgeName status lastHeartbeatAt')
+        .lean(),
+    ]);
+
+    const bridgeByBranch = new Map();
+    for (const br of bridges) {
+      if (br.branchId) bridgeByBranch.set(String(br.branchId), br);
+    }
+
+    const enrichedDevices = devices.map((d) => {
+      const cap = getDeviceDiscoveryCapabilityMatrix(d);
+      const bridge = bridgeByBranch.get(String(d.branchId)) || null;
+      const lastHb = d.lastHeartbeatAt ? new Date(d.lastHeartbeatAt).getTime() : 0;
+      const isOnline = d.status === 'ONLINE' || (lastHb > 0 && Date.now() - lastHb < 5 * 60 * 1000);
+      return {
+        _id: String(d._id),
+        branchId: String(d.branchId),
+        deviceName: d.deviceName,
+        serialNumber: d.serialNumber,
+        manufacturer: d.manufacturer,
+        model: d.model,
+        devicePurpose: d.devicePurpose || 'CHECK_IN',
+        connectionStatus: isOnline ? 'ONLINE' : 'OFFLINE',
+        lastHeartbeatAt: d.lastHeartbeatAt || null,
+        gymosConnectAvailable: Boolean(bridge && bridge.status === 'ONLINE'),
+        bridgeName: bridge?.bridgeName || null,
+        capability: cap,
+        discoveredUsersCount: (d.discoveredUsers || []).length,
+      };
+    });
+
+    res.json({
+      success: true,
+      branches: branches.map((b) => ({
+        _id: String(b._id),
+        name: b.name,
+        city: b.city || '',
+        code: b.branchCode || b.code || '',
+        gymosConnectOnline: Boolean(bridgeByBranch.get(String(b._id))?.status === 'ONLINE'),
+      })),
+      devices: enrichedDevices,
+    });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.getBiometricSyncStatus = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const summary = await computeSessionBiometricSyncSummary({ sessionId: req.params.id, tenantId });
+    res.json({ success: true, biometricSyncSummary: summary });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.retryBiometricSync = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const result = await retrySessionBiometricSync({
+      sessionId: req.params.id,
+      tenantId,
+      actorUserId: req.user._id,
+    });
+    res.json({ success: true, ...result });
   } catch (err) {
     res.status(err.statusCode || 500).json({ success: false, message: err.message });
   }
