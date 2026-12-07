@@ -1,0 +1,47 @@
+{
+  "testResults": [
+    {
+      "name": "1-5. Excel/CSV parsing, multi-sheet, templates, and malicious formula rejection",
+      "status": "PASS",
+      "durationMs": 1010
+    },
+    {
+      "name": "6-8. Intelligent deterministic column mapping",
+      "status": "PASS",
+      "durationMs": 6
+    },
+    {
+      "name": "9-35. Scenario A: Staging, preview, approval, execution, PIN preservation & financial reconciliation",
+      "status": "PASS",
+      "durationMs": 1937
+    },
+    {
+      "name": "11-15. Read-only ADMS device user discovery & Scenario B (Device-only)",
+      "status": "PASS",
+      "durationMs": 435
+    },
+    {
+      "name": "42-43. Safe rollback and dependency protection",
+      "status": "PASS",
+      "durationMs": 607
+    },
+    {
+      "name": "44-45. Cross-tenant session isolation enforced",
+      "status": "PASS",
+      "durationMs": 5
+    },
+    {
+      "name": "56. Scale benchmark: 5,000 members staged and imported",
+      "status": "PASS",
+      "durationMs": 101981
+    }
+  ],
+  "perfMetrics": {
+    "members5000": {
+      "stageMs": 9961,
+      "execMs": 91118,
+      "totalMs": 101079,
+      "rowsPerSec": 55
+    }
+  }
+}

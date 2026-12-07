@@ -308,6 +308,23 @@ export default function Onboarding({ onNavigate }) {
         </div>
       </div>
 
+      <div className="bg-[#16161A] border border-[#2B2B2B] rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h3 className="text-sm font-semibold text-[#F5F5F7]">Are you switching from another gym management software?</h3>
+          <p className="text-xs text-[#A5A5A5] mt-0.5">
+            Import existing members, memberships, payments, attendance, and biometric device users without losing existing enrollments.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => onNavigate?.('/admin/migration')}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E1E24] border border-[#2A2A32] px-4 py-2 text-xs font-semibold text-[#F5F5F7] hover:border-[#F03B2E] cursor-pointer"
+        >
+          <span>Open Migration Center</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
       {hasBiometricEntitlement && (
         <div className="bg-[#16161A] border border-[#2B2B2B] rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-start gap-3">

@@ -1,0 +1,143 @@
+const mongoose = require('mongoose');
+const tenantPlugin = require('./plugins/tenantPlugin');
+
+const migrationStagingRecordSchema = new mongoose.Schema(
+  {
+    tenantId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Tenant',
+      required: true,
+      index: true,
+    },
+    sessionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'MigrationSession',
+      required: true,
+      index: true,
+    },
+    sourceId: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    category: {
+      type: String,
+      enum: ['MEMBERS', 'MEMBERSHIPS', 'PAYMENTS', 'ATTENDANCE', 'TRAINERS', 'EMPLOYEES', 'BIOMETRIC_MAPPINGS'],
+      required: true,
+      index: true,
+    },
+    rowIndex: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+    fingerprint: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    rawRow: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {},
+    },
+    normalizedData: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {},
+    },
+    validationStatus: {
+      type: String,
+      enum: ['VALID', 'INVALID', 'DUPLICATE', 'SKIPPED'],
+      default: 'VALID',
+      index: true,
+    },
+    validationErrors: {
+      type: [String],
+      default: [],
+    },
+    matchStatus: {
+      type: String,
+      enum: [
+        'NEW_MEMBER',
+        'VERIFIED_MATCH',
+        'SUGGESTED_MATCH',
+        'UNMATCHED_MEMBER',
+        'UNMATCHED_BIOMETRIC',
+        'EXISTING_CONFLICT',
+        'PIN_CONFLICT',
+        'DEVICE_CONFLICT',
+        'MANUAL_REVIEW',
+      ],
+      default: 'NEW_MEMBER',
+      index: true,
+    },
+    matchEvidence: {
+      type: [String],
+      default: [],
+    },
+    matchedClientProfileId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'ClientProfile',
+      default: null,
+    },
+    matchedBiometricPin: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    resolutionAction: {
+      type: String,
+      enum: ['PENDING', 'CREATE_NEW', 'LINK_EXISTING', 'CONFIRM_MATCH', 'REJECT_MATCH', 'PRESERVE_LEGACY', 'SKIP', 'DEFER'],
+      default: 'PENDING',
+    },
+    resolvedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    resolvedAt: {
+      type: Date,
+      default: null,
+    },
+    executionStatus: {
+      type: String,
+      enum: ['PENDING', 'PROCESSED', 'FAILED', 'SKIPPED', 'ROLLED_BACK'],
+      default: 'PENDING',
+      index: true,
+    },
+    executionError: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    createdTargetModel: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    createdTargetId: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+    },
+    previousSnapshot: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
+    batchNumber: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+  },
+  { timestamps: true }
+);
+
+migrationStagingRecordSchema.index({ sessionId: 1, category: 1, rowIndex: 1 });
+migrationStagingRecordSchema.index({ sessionId: 1, executionStatus: 1, batchNumber: 1 });
+migrationStagingRecordSchema.index({ sessionId: 1, matchStatus: 1 });
+migrationStagingRecordSchema.index({ tenantId: 1, sessionId: 1, fingerprint: 1 }, { unique: true });
+
+migrationStagingRecordSchema.plugin(tenantPlugin, { compoundDateIndex: true });
+
+const MigrationStagingRecord = mongoose.model('MigrationStagingRecord', migrationStagingRecordSchema);
+
+module.exports = MigrationStagingRecord;

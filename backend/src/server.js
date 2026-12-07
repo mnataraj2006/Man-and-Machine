@@ -31,6 +31,7 @@ const admsRoutes = require('./routes/admsRoutes');
 const saasBillingRoutes = require('./routes/saasBillingRoutes');
 const platformRoutes = require('./routes/platformRoutes');
 const supportRoutes = require('./routes/supportRoutes');
+const migrationRoutes = require('./routes/migrationRoutes');
 const dashboardCache = require('./utils/dashboardCache');
 
 const app = express();
@@ -411,6 +412,7 @@ app.use('/api/bridge', bridgeRoutes);
 app.use('/api/billing', saasBillingRoutes);
 app.use('/api/platform', platformRoutes);
 app.use('/api/support', supportRoutes);
+app.use('/api/migration', migrationRoutes);
 // eSSL / ZKTeco ADMS push protocol endpoints
 app.use('/iclock', admsRoutes);
 // Public only for Meta's signed webhook verification/callback; all management routes are ADMIN-only.

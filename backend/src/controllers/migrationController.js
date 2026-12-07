@@ -1,0 +1,481 @@
+const mongoose = require('mongoose');
+const MigrationSession = require('../models/MigrationSession');
+const MigrationStagingRecord = require('../models/MigrationStagingRecord');
+const MigrationTemplatePreset = require('../models/MigrationTemplatePreset');
+const BiometricDevice = require('../models/BiometricDevice');
+const {
+  parseMigrationFile,
+  generateImportTemplate,
+} = require('../services/migrationParserService');
+const { suggestColumnMappings } = require('../services/migrationColumnMapperService');
+const {
+  stageAndReconcileSourceRows,
+  resolveStagingConflict,
+} = require('../services/migrationReconciliationService');
+const {
+  getDeviceDiscoveryCapabilityMatrix,
+  requestReadOnlyDeviceUserDiscovery,
+  getDiscoveredUsersForDevice,
+  importDiscoveredDeviceUsersToSession,
+} = require('../services/migrationDeviceDiscoveryService');
+const {
+  generateMigrationPreview,
+  approveMigrationSession,
+  executeMigrationSession,
+  previewMigrationRollback,
+  executeMigrationRollback,
+} = require('../services/migrationExecutionService');
+const { QUEUE_NAMES, submitJob } = require('../jobs/queueRegistry');
+
+const getTenantId = (req) => req.user?.tenantId || null;
+
+exports.getOverview = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const sessions = await MigrationSession.find({ tenantId })
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .populate('createdBy', 'name email')
+      .lean();
+
+    const activeCount = sessions.filter((s) => !['COMPLETED', 'FAILED', 'CANCELLED', 'ROLLED_BACK'].includes(s.status)).length;
+    const completedCount = sessions.filter((s) => s.status === 'COMPLETED').length;
+    const failedCount = sessions.filter((s) => s.status === 'FAILED').length;
+    const totalImported = sessions.reduce((acc, s) => acc + (s.progress?.succeeded || 0), 0);
+    const pendingConflicts = await MigrationStagingRecord.countDocuments({
+      tenantId,
+      matchStatus: { $in: ['EXISTING_CONFLICT', 'PIN_CONFLICT', 'DEVICE_CONFLICT', 'SUGGESTED_MATCH', 'MANUAL_REVIEW'] },
+      resolutionAction: 'PENDING',
+    });
+
+    res.json({
+      success: true,
+      overview: {
+        activeMigrations: activeCount,
+        completedMigrations: completedCount,
+        failedMigrations: failedCount,
+        totalRecordsImported: totalImported,
+        pendingConflicts,
+      },
+      sessions,
+    });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.createSession = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const { name, scenario = 'SOFTWARE_ONLY', branchId = null } = req.body;
+    if (!name || !String(name).trim()) {
+      return res.status(400).json({ success: false, message: 'Migration session name is required.' });
+    }
+    const targetBranchId = branchId || req.user?.branchId || null;
+    const session = await MigrationSession.create({
+      tenantId,
+      branchId: targetBranchId,
+      createdBy: req.user._id,
+      name: String(name).trim(),
+      scenario,
+      status: 'DRAFT',
+      config: {
+        destinationBranchId: targetBranchId,
+        timezone: 'Asia/Kolkata',
+        dateFormat: 'AUTO',
+        conflictPolicy: 'FLAG_REVIEW',
+        preserveLegacyIds: true,
+        importHistoricalFinancials: true,
+        importHistoricalAttendance: true,
+      },
+      auditLogs: [{ action: 'SESSION_CREATED', actorUserId: req.user._id, timestamp: new Date(), details: { scenario } }],
+    });
+    res.status(201).json({ success: true, session });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.getSession = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const session = await MigrationSession.findOne({ _id: req.params.id, tenantId })
+      .populate('createdBy', 'name email')
+      .lean();
+    if (!session) return res.status(404).json({ success: false, message: 'Migration session not found.' });
+    res.json({ success: true, session });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.uploadSourceFile = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const session = await MigrationSession.findOne({ _id: req.params.id, tenantId });
+    if (!session) return res.status(404).json({ success: false, message: 'Migration session not found.' });
+    if (!req.file) return res.status(400).json({ success: false, message: 'No file uploaded.' });
+
+    const category = String(req.body.category || 'MEMBERS').toUpperCase();
+    const sheetName = String(req.body.sheetName || '');
+
+    const parsed = await parseMigrationFile({
+      buffer: req.file.buffer,
+      originalName: req.file.originalname,
+      sheetName,
+    });
+
+    const sourceId = `src-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const mappingSuggestion = suggestColumnMappings({
+      category,
+      headers: parsed.headers,
+      sampleRows: parsed.rows.slice(0, 5),
+    });
+
+    session.sources.push({
+      sourceId,
+      category,
+      sourceType: parsed.sourceType,
+      fileName: parsed.fileName,
+      sheetName: parsed.selectedSheet,
+      checksumSha256: parsed.checksumSha256,
+      rowCount: parsed.rows.length,
+      headers: parsed.headers,
+      sampleRows: parsed.rows.slice(0, 5),
+    });
+
+    const currentMappings = session.columnMappings || {};
+    currentMappings[sourceId] = mappingSuggestion.mappings;
+    session.columnMappings = currentMappings;
+    if (session.status === 'DRAFT' || session.status === 'UPLOADING') session.status = 'MAPPING';
+    session.currentStep = Math.max(session.currentStep || 1, 3);
+    session.auditLogs.push({
+      action: 'SOURCE_UPLOADED',
+      actorUserId: req.user._id,
+      timestamp: new Date(),
+      details: { sourceId, category, fileName: parsed.fileName, rowCount: parsed.rows.length },
+    });
+    await session.save();
+
+    // Stage initial rows immediately with suggested mapping (can be re-staged on mapping update)
+    const staged = await stageAndReconcileSourceRows({
+      session,
+      sourceId,
+      category,
+      rows: parsed.rows,
+      mapping: mappingSuggestion.mappings,
+    });
+
+    res.json({
+      success: true,
+      sourceId,
+      sheetNames: parsed.sheetNames,
+      selectedSheet: parsed.selectedSheet,
+      rowCount: parsed.rows.length,
+      mappingSuggestion,
+      staged,
+      session,
+    });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message, code: err.code });
+  }
+};
+
+exports.updateMappingsAndConfig = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const session = await MigrationSession.findOne({ _id: req.params.id, tenantId });
+    if (!session) return res.status(404).json({ success: false, message: 'Migration session not found.' });
+
+    const { columnMappings, config, currentStep, savePresetName, presetCategory } = req.body;
+
+    if (columnMappings && typeof columnMappings === 'object') {
+      session.columnMappings = { ...(session.columnMappings || {}), ...columnMappings };
+    }
+    if (config && typeof config === 'object') {
+      session.config = { ...(session.config || {}), ...config };
+    }
+    if (currentStep) session.currentStep = Number(currentStep);
+
+    if (savePresetName && presetCategory && columnMappings) {
+      await MigrationTemplatePreset.findOneAndUpdate(
+        { tenantId, category: presetCategory, name: String(savePresetName).trim() },
+        {
+          $set: {
+            mappings: columnMappings[Object.keys(columnMappings)[0]] || columnMappings,
+            createdBy: req.user._id,
+          },
+        },
+        { upsert: true, new: true }
+      );
+    }
+
+    await session.save();
+    res.json({ success: true, session });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.listStagingRecords = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const { category, matchStatus, validationStatus, page = 1, limit = 50 } = req.query;
+    const filter = { sessionId: req.params.id, tenantId };
+    if (category) filter.category = category;
+    if (matchStatus) filter.matchStatus = matchStatus;
+    if (validationStatus) filter.validationStatus = validationStatus;
+
+    const skip = (Math.max(1, Number(page)) - 1) * Math.min(200, Number(limit));
+    const [records, total] = await Promise.all([
+      MigrationStagingRecord.find(filter)
+        .sort({ rowIndex: 1 })
+        .skip(skip)
+        .limit(Math.min(200, Number(limit)))
+        .populate('matchedClientProfileId', 'clientId legacyMemberId name phone email')
+        .lean(),
+      MigrationStagingRecord.countDocuments(filter),
+    ]);
+
+    res.json({ success: true, records, total, page: Number(page), limit: Number(limit) });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.resolveConflict = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const { action, targetClientProfileId = null, correctedData = null } = req.body;
+    const record = await resolveStagingConflict({
+      sessionId: req.params.id,
+      recordId: req.params.recordId,
+      tenantId,
+      action,
+      targetClientProfileId,
+      correctedData,
+      actorUserId: req.user._id,
+    });
+    res.json({ success: true, record });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.generatePreview = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const result = await generateMigrationPreview({
+      sessionId: req.params.id,
+      tenantId,
+      actorUserId: req.user._id,
+    });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.approveSession = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const session = await approveMigrationSession({
+      sessionId: req.params.id,
+      tenantId,
+      actorUserId: req.user._id,
+      note: req.body?.note || '',
+    });
+    res.json({ success: true, session });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message, code: err.code });
+  }
+};
+
+exports.executeSession = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const session = await MigrationSession.findOne({ _id: req.params.id, tenantId });
+    if (!session) return res.status(404).json({ success: false, message: 'Migration session not found.' });
+
+    const jobPayload = {
+      schemaVersion: 1,
+      sessionId: String(session._id),
+      tenantId: String(tenantId),
+      actorUserId: String(req.user._id),
+      batchSize: Number(req.body?.batchSize) || 200,
+    };
+
+    const queued = await submitJob(QUEUE_NAMES.MIGRATION, `migrate:${session._id}`, jobPayload, {
+      jobId: `migration:${session._id}:${Date.now()}`,
+    });
+
+    if (!queued) {
+      // Redis disabled or unavailable: run asynchronously in-process without blocking HTTP response
+      setImmediate(() => {
+        executeMigrationSession({
+          sessionId: session._id,
+          tenantId,
+          actorUserId: req.user._id,
+          batchSize: jobPayload.batchSize,
+        }).catch((err) => console.error('Async migration execution error:', err.message));
+      });
+    }
+
+    res.status(202).json({
+      success: true,
+      queuedViaBullMQ: Boolean(queued),
+      sessionId: String(session._id),
+      message: 'Migration execution started in background.',
+    });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.pauseSession = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const session = await MigrationSession.findOneAndUpdate(
+      { _id: req.params.id, tenantId, status: 'RUNNING' },
+      { $set: { status: 'PAUSED' } },
+      { returnDocument: 'after' }
+    );
+    if (!session) return res.status(409).json({ success: false, message: 'Only RUNNING migrations can be paused.' });
+    res.json({ success: true, session });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.cancelSession = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const session = await MigrationSession.findOneAndUpdate(
+      { _id: req.params.id, tenantId, status: { $nin: ['COMPLETED', 'ROLLED_BACK'] } },
+      { $set: { status: 'CANCELLED' } },
+      { returnDocument: 'after' }
+    );
+    if (!session) return res.status(409).json({ success: false, message: 'Migration session cannot be cancelled.' });
+    res.json({ success: true, session });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.previewRollback = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const preview = await previewMigrationRollback({ sessionId: req.params.id, tenantId });
+    res.json({ success: true, preview });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.executeRollback = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const result = await executeMigrationRollback({
+      sessionId: req.params.id,
+      tenantId,
+      actorUserId: req.user._id,
+    });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.updateCutoverChecklist = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const session = await MigrationSession.findOneAndUpdate(
+      { _id: req.params.id, tenantId },
+      { $set: { cutoverChecklist: req.body?.checklist || {} } },
+      { returnDocument: 'after' }
+    );
+    if (!session) return res.status(404).json({ success: false, message: 'Migration session not found.' });
+    res.json({ success: true, session });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.downloadTemplate = async (req, res) => {
+  try {
+    const category = String(req.params.category || 'MEMBERS').toUpperCase();
+    const format = String(req.query.format || 'xlsx').toLowerCase();
+    const tpl = await generateImportTemplate({ category, format });
+    res.setHeader('Content-Type', tpl.contentType);
+    res.setHeader('Content-Disposition', `attachment; filename="${tpl.fileName}"`);
+    res.send(tpl.buffer);
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.listDeviceCapabilities = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const devices = await BiometricDevice.find({ tenantId, isActive: true }).lean();
+    res.json({
+      success: true,
+      devices: devices.map(getDeviceDiscoveryCapabilityMatrix),
+    });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.requestDeviceDiscovery = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const result = await requestReadOnlyDeviceUserDiscovery({
+      deviceId: req.params.deviceId,
+      tenantId,
+      adminUser: req.user,
+    });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.getDeviceDiscoveredUsers = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const result = await getDiscoveredUsersForDevice({
+      deviceId: req.params.deviceId,
+      tenantId,
+    });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.importDeviceUsersToSession = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const result = await importDiscoveredDeviceUsersToSession({
+      sessionId: req.params.id,
+      tenantId,
+      deviceId: req.body.deviceId,
+      users: req.body.users || null,
+      actorUserId: req.user._id,
+    });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.listPresets = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const presets = await MigrationTemplatePreset.find({ tenantId }).sort({ createdAt: -1 }).lean();
+    res.json({ success: true, presets });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};

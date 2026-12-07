@@ -69,6 +69,7 @@ const AdminReports = lazy(() => import('./pages/Admin/Reports.jsx'));
 const AdminBiometricDevices = lazy(() => import('./pages/Admin/BiometricDevices.jsx'));
 const AdminEmployees = lazy(() => import('./pages/Admin/Employees.jsx'));
 const AdminEmployeeProfile = lazy(() => import('./pages/Admin/EmployeeProfile.jsx'));
+const AdminMigrationCenter = lazy(() => import('./pages/Admin/MigrationCenter.jsx'));
 
 // Trainer Application Suite
 import TrainerLayout from './components/Trainer/TrainerLayout.jsx';
@@ -464,6 +465,7 @@ export default function App() {
         <Route path="memberships" element={<AdminMemberships onNavigate={navigate} />} />
         <Route path="attendance" element={<AdminAttendance onNavigate={navigate} />} />
         <Route path="biometric/*" element={<FeatureGate featureCode="BIOMETRIC_INTEGRATION" featureLabel="Biometric Devices & Access" onNavigate={navigate}><AdminBiometricDevices onNavigate={navigate} /></FeatureGate>} />
+        <Route path="migration" element={<AdminMigrationCenter />} />
         <Route path="payments" element={<AdminPayments onNavigate={navigate} />} />
         <Route path="finance" element={<FeatureGate featureCode="FINANCIAL_ANALYTICS" featureLabel="Finance & Invoices" onNavigate={navigate}><AdminFinanceSummary onNavigate={navigate} /></FeatureGate>} />
         <Route path="finance/summary" element={<FeatureGate featureCode="FINANCIAL_ANALYTICS" featureLabel="Finance & Invoices" onNavigate={navigate}><AdminFinanceSummary onNavigate={navigate} /></FeatureGate>} />

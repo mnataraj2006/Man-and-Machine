@@ -1,0 +1,412 @@
+const crypto = require('node:crypto');
+const ExcelJS = require('exceljs');
+const { FIELD_DEFINITIONS } = require('./migrationColumnMapperService');
+
+/**
+ * Universal, Security-Hardened Excel (.xlsx) & CSV Migration Parser + Template Generator.
+ *
+ * Security protections:
+ * - File extension & magic-byte verification (PK\x03\x04 for XLSX, UTF-8 text without null bytes for CSV)
+ * - Max file size (25 MB) and max row limit (120,000 rows) to prevent zip/decompression bombs
+ * - Formula injection & DDE payload detection (never evaluates formulas)
+ */
+
+const MAX_FILE_BYTES = 25 * 1024 * 1024;
+const MAX_ROWS_PER_FILE = 120000;
+const DANGEROUS_FORMULA_RE = /^[\s]*[=+\-@](?:cmd|powershell|mshta|wscript|cscript|rundll32|regsvr32|hyperlink|webservice|importxml|importhtml|importdata|dde)\b|\|['"]?\s*\/[ck]/i;
+const FORMULA_PREFIX_RE = /^[\t\r ]*[=+\-@]/;
+
+const sanitizeCellString = (val) => {
+  if (val === null || val === undefined) return '';
+  let str = '';
+  if (val instanceof Date) {
+    return val.toISOString();
+  }
+  if (typeof val === 'object') {
+    if (val.formula !== undefined || val.sharedFormula !== undefined) {
+      const fText = String(val.formula || '');
+      if (DANGEROUS_FORMULA_RE.test(`=${fText}`)) {
+        const err = new Error('Malicious spreadsheet formula payload detected and rejected.');
+        err.statusCode = 400;
+        err.code = 'MALICIOUS_SPREADSHEET_DETECTED';
+        throw err;
+      }
+      str = val.result !== undefined && val.result !== null ? String(val.result) : '';
+    } else if (Array.isArray(val.richText)) {
+      str = val.richText.map((r) => r.text || '').join('');
+    } else if (val.text !== undefined) {
+      str = String(val.text);
+    } else {
+      str = String(val);
+    }
+  } else {
+    str = String(val);
+  }
+
+  if (DANGEROUS_FORMULA_RE.test(str)) {
+    const err = new Error('Malicious spreadsheet formula payload detected and rejected.');
+    err.statusCode = 400;
+    err.code = 'MALICIOUS_SPREADSHEET_DETECTED';
+    throw err;
+  }
+
+  return str.replace(/\0/g, '').trim();
+};
+
+const neutralizeFormulaForExport = (val) => {
+  const s = String(val ?? '');
+  return FORMULA_PREFIX_RE.test(s) ? `'${s}` : s;
+};
+
+const normalizeIndianPhone = (raw) => {
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.length === 12 && digits.startsWith('91')) return digits.slice(2);
+  if (digits.length === 11 && digits.startsWith('0')) return digits.slice(1);
+  if (digits.length >= 10 && digits.length <= 15) return digits;
+  return digits;
+};
+
+const normalizeCurrency = (raw) => {
+  if (raw === null || raw === undefined || raw === '') return 0;
+  if (typeof raw === 'number') return Number.isFinite(raw) ? Math.round(raw * 100) / 100 : 0;
+  const cleaned = String(raw).replace(/[₹$,\s]/g, '').trim();
+  const num = Number(cleaned);
+  return Number.isFinite(num) ? Math.round(num * 100) / 100 : NaN;
+};
+
+const parseFlexibleDate = (raw, preferredFormat = 'AUTO') => {
+  if (!raw) return null;
+  if (raw instanceof Date) return Number.isNaN(raw.getTime()) ? null : raw;
+  const s = String(raw).trim();
+  if (!s) return null;
+
+  // ISO YYYY-MM-DD or YYYY-MM-DD HH:mm:ss
+  const isoMatch = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T\s](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if (isoMatch) {
+    const [, y, m, d, hh = '0', mm = '0', ss = '0'] = isoMatch;
+    const dt = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm), Number(ss)) - 330 * 60000);
+    return Number.isNaN(dt.getTime()) ? null : dt;
+  }
+
+  // DD/MM/YYYY or DD-MM-YYYY (Indian / regional default) or MM/DD/YYYY
+  const dmyMatch = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if (dmyMatch) {
+    const [, p1, p2, y, hh = '0', mm = '0', ss = '0'] = dmyMatch;
+    const useMdy = preferredFormat === 'MM/DD/YYYY' || (Number(p2) > 12 && Number(p1) <= 12);
+    const day = useMdy ? Number(p2) : Number(p1);
+    const month = useMdy ? Number(p1) : Number(p2);
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      const dt = new Date(Date.UTC(Number(y), month - 1, day, Number(hh), Number(mm), Number(ss)) - 330 * 60000);
+      return Number.isNaN(dt.getTime()) ? null : dt;
+    }
+  }
+
+  const parsed = new Date(s);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+};
+
+const parseCsvLine = (line) => {
+  const out = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        cur += '"';
+        i += 1;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === ',' && !inQuotes) {
+      out.push(cur);
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur);
+  return out;
+};
+
+const parseCsvBuffer = (buffer) => {
+  if (buffer.includes(0x00)) {
+    const err = new Error('Invalid CSV file: binary null bytes detected.');
+    err.statusCode = 400;
+    throw err;
+  }
+  let text = buffer.toString('utf8');
+  if (text.charCodeAt(0) === 0xfeff) text = text.slice(1); // Strip UTF-8 BOM
+
+  const lines = text.split(/\r?\n/);
+  const nonEmpty = [];
+  for (const line of lines) {
+    if (line.trim() !== '') nonEmpty.push(line);
+    if (nonEmpty.length > MAX_ROWS_PER_FILE + 1) {
+      const err = new Error(`File exceeds maximum allowed row limit (${MAX_ROWS_PER_FILE}).`);
+      err.statusCode = 400;
+      throw err;
+    }
+  }
+  if (nonEmpty.length === 0) {
+    const err = new Error('Uploaded CSV file is empty.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const rawHeaders = parseCsvLine(nonEmpty[0]).map((h) => sanitizeCellString(h));
+  const headers = rawHeaders.filter(Boolean);
+  if (headers.length === 0) {
+    const err = new Error('CSV header row is empty.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const rows = [];
+  for (let i = 1; i < nonEmpty.length; i += 1) {
+    const cols = parseCsvLine(nonEmpty[i]);
+    const rowObj = {};
+    let hasAnyValue = false;
+    for (let c = 0; c < rawHeaders.length; c += 1) {
+      const key = rawHeaders[c];
+      if (!key) continue;
+      const val = sanitizeCellString(cols[c] ?? '');
+      if (val !== '') hasAnyValue = true;
+      rowObj[key] = val;
+    }
+    if (hasAnyValue) rows.push(rowObj);
+  }
+
+  return {
+    sourceType: 'CSV',
+    sheetNames: ['CSV'],
+    selectedSheet: 'CSV',
+    headers,
+    rows,
+  };
+};
+
+const parseXlsxBuffer = async (buffer, requestedSheet = '') => {
+  // Magic bytes check for ZIP/XLSX: PK\x03\x04
+  if (buffer.length < 4 || buffer[0] !== 0x50 || buffer[1] !== 0x4b) {
+    const err = new Error('Invalid Excel (.xlsx) file signature.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer);
+
+  const sheetNames = workbook.worksheets.map((ws) => ws.name).filter(Boolean);
+  if (sheetNames.length === 0) {
+    const err = new Error('Excel workbook contains no worksheets.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const targetSheet =
+    (requestedSheet && workbook.getWorksheet(requestedSheet)) || workbook.worksheets[0];
+
+  if (targetSheet.rowCount > MAX_ROWS_PER_FILE + 1) {
+    const err = new Error(`Worksheet exceeds maximum allowed row limit (${MAX_ROWS_PER_FILE}).`);
+    err.statusCode = 400;
+    throw err;
+  }
+
+  let headers = [];
+  const rows = [];
+
+  targetSheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
+    const vals = [];
+    row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+      vals[colNumber - 1] = sanitizeCellString(cell.value);
+    });
+
+    if (rowNumber === 1 || headers.length === 0) {
+      headers = vals.map((v) => String(v || '').trim());
+      return;
+    }
+
+    const rowObj = {};
+    let hasAnyValue = false;
+    for (let c = 0; c < headers.length; c += 1) {
+      const key = headers[c];
+      if (!key) continue;
+      const val = vals[c] !== undefined ? vals[c] : '';
+      if (val !== '') hasAnyValue = true;
+      rowObj[key] = val;
+    }
+    if (hasAnyValue) rows.push(rowObj);
+  });
+
+  const cleanHeaders = headers.filter(Boolean);
+  if (cleanHeaders.length === 0) {
+    const err = new Error('Excel worksheet header row is empty.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  return {
+    sourceType: 'XLSX',
+    sheetNames,
+    selectedSheet: targetSheet.name,
+    headers: cleanHeaders,
+    rows,
+  };
+};
+
+const parseMigrationFile = async ({ buffer, originalName, sheetName = '' }) => {
+  if (!buffer || !Buffer.isBuffer(buffer)) {
+    const err = new Error('File buffer is required.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (buffer.length > MAX_FILE_BYTES) {
+    const err = new Error(`File size exceeds maximum limit of ${MAX_FILE_BYTES / (1024 * 1024)} MB.`);
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const ext = String(originalName || '').toLowerCase().split('.').pop();
+  const checksumSha256 = crypto.createHash('sha256').update(buffer).digest('hex');
+
+  let parsed;
+  if (ext === 'csv') {
+    parsed = parseCsvBuffer(buffer);
+  } else if (ext === 'xlsx') {
+    parsed = await parseXlsxBuffer(buffer, sheetName);
+  } else {
+    const err = new Error('Unsupported file format. Only .xlsx and .csv files are supported.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  return {
+    ...parsed,
+    fileName: originalName,
+    checksumSha256,
+  };
+};
+
+const TEMPLATE_EXAMPLES = {
+  MEMBERS: {
+    fullName: 'Arun Kumar',
+    phone: '9876543210',
+    email: 'arun.example@gymos.local',
+    biometricPin: '1025',
+    legacyMemberId: 'M-001',
+    gender: 'Male',
+    dateOfBirth: '1995-05-14',
+    joiningDate: '2025-01-10',
+    address: 'Kovilpatti',
+    emergencyContact: '9876500000',
+    status: 'ACTIVE',
+  },
+  MEMBERSHIPS: {
+    memberRef: '1025',
+    planName: 'Monthly Plan',
+    startDate: '2026-11-01',
+    expiryDate: '2026-12-01',
+    status: 'ACTIVE',
+    amount: '1500',
+    discountAmount: '0',
+    paidAmount: '1500',
+    outstandingAmount: '0',
+  },
+  PAYMENTS: {
+    memberRef: '1025',
+    amount: '1500',
+    paymentDate: '2026-11-01',
+    paymentMethod: 'UPI',
+    transactionRef: 'LEG-REC-1001',
+    status: 'PAID',
+    refundedAmount: '0',
+    outstandingAmount: '0',
+    description: 'Historical membership payment',
+  },
+  ATTENDANCE: {
+    memberRef: '1025',
+    eventTime: '2026-11-15 07:30:00',
+    eventDate: '2026-11-15',
+    eventType: 'CHECK_IN',
+    verificationMethod: 'FACE',
+    deviceSerial: 'ESSL-X2008-01',
+  },
+  TRAINERS: {
+    fullName: 'Vikram Coach',
+    phone: '9876511111',
+    email: 'vikram.coach@gymos.local',
+    biometricPin: '2001',
+    employmentStatus: 'FULL_TIME',
+  },
+  EMPLOYEES: {
+    fullName: 'Karthik Desk',
+    phone: '9876522222',
+    email: 'karthik.desk@gymos.local',
+    department: 'Front Desk',
+    designation: 'Receptionist',
+    biometricPin: '2002',
+    legacyEmployeeId: 'EMP-01',
+    joiningDate: '2025-02-01',
+  },
+  BIOMETRIC_MAPPINGS: {
+    biometricPin: '1025',
+    fullName: 'Arun Kumar',
+    memberRef: 'M-001',
+    deviceSerial: 'ESSL-X2008-01',
+    faceStatus: 'ENROLLED',
+    fingerprintStatus: 'UNKNOWN',
+  },
+};
+
+const generateImportTemplate = async ({ category = 'MEMBERS', format = 'xlsx' }) => {
+  const defs = FIELD_DEFINITIONS[category];
+  if (!defs) {
+    const err = new Error(`Unknown template category: ${category}`);
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const headers = defs.map((d) => d.key);
+  const example = TEMPLATE_EXAMPLES[category] || {};
+  const exampleRow = headers.map((h) => neutralizeFormulaForExport(example[h] ?? ''));
+
+  if (format === 'csv') {
+    const csv = [headers.join(','), exampleRow.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')].join('\n');
+    return {
+      contentType: 'text/csv; charset=utf-8',
+      fileName: `gymos-template-${category.toLowerCase()}.csv`,
+      buffer: Buffer.from(csv, 'utf8'),
+    };
+  }
+
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet(category);
+  ws.addRow(headers);
+  ws.addRow(exampleRow);
+
+  const guide = wb.addWorksheet('Field_Guide');
+  guide.addRow(['Column', 'Label', 'Required', 'Notes']);
+  for (const d of defs) {
+    guide.addRow([d.key, d.label, d.required ? 'YES' : 'NO', 'Dates: YYYY-MM-DD or DD/MM/YYYY']);
+  }
+
+  const buffer = await wb.xlsx.writeBuffer();
+  return {
+    contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    fileName: `gymos-template-${category.toLowerCase()}.xlsx`,
+    buffer: Buffer.from(buffer),
+  };
+};
+
+module.exports = {
+  MAX_FILE_BYTES,
+  MAX_ROWS_PER_FILE,
+  parseMigrationFile,
+  normalizeIndianPhone,
+  normalizeCurrency,
+  parseFlexibleDate,
+  neutralizeFormulaForExport,
+  generateImportTemplate,
+};

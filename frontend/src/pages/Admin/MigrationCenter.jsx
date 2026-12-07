@@ -1,0 +1,721 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import {
+  ArrowRight,
+  CheckCircle2,
+  Database,
+  Download,
+  FileSpreadsheet,
+  Fingerprint,
+  History,
+  Pause,
+  Play,
+  RefreshCw,
+  RotateCcw,
+  ShieldCheck,
+  Upload,
+  AlertTriangle,
+} from 'lucide-react';
+import { migrationService } from '../../services/migrationService';
+import { useAdmin } from '../../components/Admin/AdminLayout';
+
+const SCENARIOS = [
+  { id: 'SOFTWARE_AND_DEVICE', label: 'Existing Software + Biometric Devices', desc: 'Import Excel/CSV exports and preserve existing biometric PINs and physical enrollments.' },
+  { id: 'DEVICE_ONLY', label: 'Only Existing Biometric Devices', desc: 'Discover existing users on connected ADMS devices and create reviewable member profiles.' },
+  { id: 'SOFTWARE_ONLY', label: 'Only Existing Software Data (Excel / CSV)', desc: 'Import members, memberships, payments, attendance, and staff from spreadsheets.' },
+  { id: 'SOFTWARE_AND_NEW_DEVICE', label: 'Software Data + Replacement Devices', desc: 'Import member identities and schedule physical re-enrollment on new hardware.' },
+  { id: 'ADDITIONAL_MEMBERS', label: 'Import Additional Members to Active Gym', desc: 'Safely append new members without overwriting existing records.' },
+];
+
+const CATEGORIES = ['MEMBERS', 'MEMBERSHIPS', 'PAYMENTS', 'ATTENDANCE', 'TRAINERS', 'EMPLOYEES', 'BIOMETRIC_MAPPINGS'];
+
+const CUTOVER_ITEMS = [
+  { key: 'dataExported', label: 'Previous software data exported and verified' },
+  { key: 'deviceConfigRecorded', label: 'Existing biometric device server configuration recorded' },
+  { key: 'usersRetrieved', label: 'Existing device user records retrieved (read-only)' },
+  { key: 'identitiesReconciled', label: 'Member & biometric identities reconciled' },
+  { key: 'pinsPreserved', label: 'Existing biometric PINs preserved' },
+  { key: 'membershipsVerified', label: 'Membership statuses & expiry dates verified' },
+  { key: 'connectConfigured', label: 'GymOS Connect configured on branch PC' },
+  { key: 'checkinTested', label: 'Check-in & check-out attendance ingestion tested' },
+  { key: 'rollbackReady', label: 'Rollback instructions reviewed' },
+];
+
+const TOKEN_KEY = 'mm_auth_token';
+
+export default function MigrationCenter() {
+  const { branches, selectedBranch } = useAdmin();
+  const [searchParams] = useSearchParams();
+
+  const [view, setView] = useState('overview'); // overview | wizard | templates | history
+  const [overview, setOverview] = useState(null);
+  const [sessions, setSessions] = useState([]);
+  const [activeSession, setActiveSession] = useState(null);
+  const [stagingRecords, setStagingRecords] = useState([]);
+  const [devices, setDevices] = useState([]);
+  const [selectedDeviceId, setSelectedDeviceId] = useState('');
+  const [discoveredUsers, setDiscoveredUsers] = useState([]);
+  const [newName, setNewName] = useState('Gym Migration');
+  const [newScenario, setNewScenario] = useState(searchParams.get('scenario') || 'SOFTWARE_AND_DEVICE');
+  const [uploadCategory, setUploadCategory] = useState(searchParams.get('category') || 'MEMBERS');
+  const [uploadFile, setUploadFile] = useState(null);
+  const [lastMappingInfo, setLastMappingInfo] = useState(null);
+  const [rollbackPreview, setRollbackPreview] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const loadOverview = useCallback(async () => {
+    try {
+      const [ov, devRes] = await Promise.all([
+        migrationService.getOverview(),
+        migrationService.listDeviceCapabilities().catch(() => ({ devices: [] })),
+      ]);
+      setOverview(ov.overview);
+      setSessions(ov.sessions || []);
+      setDevices(devRes.devices || []);
+      if (devRes.devices?.[0]?.deviceId && !selectedDeviceId) {
+        setSelectedDeviceId(devRes.devices[0].deviceId);
+      }
+    } catch (err) {
+      setError(err.message);
+    }
+  }, [selectedDeviceId]);
+
+  useEffect(() => {
+    loadOverview();
+  }, [loadOverview]);
+
+  const refreshActiveSession = useCallback(async (id) => {
+    const sid = id || activeSession?._id;
+    if (!sid) return;
+    const [sessRes, stgRes] = await Promise.all([
+      migrationService.getSession(sid),
+      migrationService.listStagingRecords(sid, { limit: 100 }),
+    ]);
+    setActiveSession(sessRes.session);
+    setStagingRecords(stgRes.records || []);
+  }, [activeSession?._id]);
+
+  // Poll while RUNNING
+  useEffect(() => {
+    if (activeSession?.status !== 'RUNNING') return undefined;
+    const timer = setInterval(() => {
+      refreshActiveSession(activeSession._id).catch(() => {});
+    }, 2500);
+    return () => clearInterval(timer);
+  }, [activeSession?.status, activeSession?._id, refreshActiveSession]);
+
+  const handleCreateSession = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const branchId = selectedBranch && selectedBranch !== 'ALL' ? selectedBranch : branches?.[0]?._id || null;
+      const res = await migrationService.createSession({ name: newName, scenario: newScenario, branchId });
+      setActiveSession(res.session);
+      setStagingRecords([]);
+      setView('wizard');
+      await loadOverview();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleUploadFile = async () => {
+    if (!activeSession || !uploadFile) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await migrationService.uploadSourceFile(activeSession._id, {
+        file: uploadFile,
+        category: uploadCategory,
+      });
+      setLastMappingInfo(res.mappingSuggestion);
+      setActiveSession(res.session);
+      setNotice(`Uploaded ${res.rowCount} row(s) for ${uploadCategory}.`);
+      setUploadFile(null);
+      await refreshActiveSession(activeSession._id);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDiscoverDevice = async () => {
+    if (!selectedDeviceId) return;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await migrationService.requestDeviceDiscovery(selectedDeviceId);
+      setNotice(res.queued ? `Read-only discovery queued (Command ${res.commandId}). Refresh retrieved users shortly.` : res.message);
+      const fetched = await migrationService.getDiscoveredUsers(selectedDeviceId);
+      setDiscoveredUsers(fetched.users || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleImportDeviceUsers = async () => {
+    if (!activeSession || !selectedDeviceId) return;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await migrationService.importDeviceUsersToSession(activeSession._id, {
+        deviceId: selectedDeviceId,
+        users: discoveredUsers,
+      });
+      setNotice(`Imported ${res.importedCount} device user(s) into staging.`);
+      await refreshActiveSession(activeSession._id);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleResolveConflict = async (recordId, action) => {
+    if (!activeSession) return;
+    setBusy(true);
+    setError('');
+    try {
+      await migrationService.resolveConflict(activeSession._id, recordId, { action });
+      await refreshActiveSession(activeSession._id);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePreview = async () => {
+    if (!activeSession) return;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await migrationService.generatePreview(activeSession._id);
+      setActiveSession(res.session);
+      setNotice('Dry-run preview generated. No live records were modified.');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleApproveAndExecute = async () => {
+    if (!activeSession) return;
+    setBusy(true);
+    setError('');
+    try {
+      if (activeSession.status !== 'APPROVED') {
+        await migrationService.approveSession(activeSession._id, 'Approved via Migration Center');
+      }
+      await migrationService.executeSession(activeSession._id);
+      setNotice('Migration execution started in background.');
+      await refreshActiveSession(activeSession._id);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDownloadTemplate = async (category, format) => {
+    try {
+      const url = migrationService.downloadTemplateUrl(category, format);
+      const token = localStorage.getItem(TOKEN_KEY);
+      const res = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      if (!res.ok) throw new Error('Template download failed');
+      const blob = await res.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `gymos-template-${category.toLowerCase()}.${format}`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handlePreviewRollback = async (sessionId) => {
+    setBusy(true);
+    setError('');
+    try {
+      const res = await migrationService.previewRollback(sessionId);
+      setRollbackPreview(res.preview);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleExecuteRollback = async (sessionId) => {
+    setBusy(true);
+    setError('');
+    try {
+      const res = await migrationService.executeRollback(sessionId);
+      setRollbackPreview(null);
+      setNotice(`Rollback complete: ${res.rolledBackCount} migration-created record(s) removed.`);
+      await loadOverview();
+      if (activeSession?._id === sessionId) await refreshActiveSession(sessionId);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const stepIndex = activeSession?.currentStep || 1;
+  const preview = activeSession?.previewSummary;
+  const prog = activeSession?.progress || {};
+  const pct = prog.total > 0 ? Math.min(100, Math.round((prog.processed / prog.total) * 100)) : 0;
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <span className="text-[11px] font-mono uppercase tracking-wider text-[#9CA0A8] block">
+            Data & Biometric Identity Preservation
+          </span>
+          <h1 className="font-display text-2xl font-bold uppercase text-[#F5F5F7]">
+            Migration Center
+          </h1>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {['overview', 'wizard', 'templates', 'history'].map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setView(tab)}
+              className={`min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-bold uppercase tracking-wider cursor-pointer border ${
+                view === tab
+                  ? 'bg-[#F03B2E] border-[#F03B2E] text-white'
+                  : 'bg-[#16161A] border-[#2A2A32] text-[#F5F5F7] hover:bg-[#1E1E24]'
+              }`}
+            >
+              {tab}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {error && (
+        <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+      {notice && (
+        <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300 flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{notice}</span>
+        </div>
+      )}
+
+      {/* OVERVIEW */}
+      {view === 'overview' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            {[
+              { label: 'Active Migrations', value: overview?.activeMigrations ?? 0 },
+              { label: 'Completed', value: overview?.completedMigrations ?? 0 },
+              { label: 'Records Imported', value: overview?.totalRecordsImported ?? 0 },
+              { label: 'Pending Conflicts', value: overview?.pendingConflicts ?? 0 },
+              { label: 'Failed', value: overview?.failedMigrations ?? 0 },
+            ].map((stat) => (
+              <div key={stat.label} className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-4">
+                <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">{stat.label}</span>
+                <span className="font-mono text-2xl font-bold text-[#F5F5F7] mt-1 block">{stat.value}</span>
+              </div>
+            ))}
+          </div>
+
+          {/* Start New Migration */}
+          <form onSubmit={handleCreateSession} className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-5 space-y-4">
+            <h2 className="font-display text-base font-bold uppercase text-[#F5F5F7]">Start New Migration</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Migration Name</label>
+                <input
+                  type="text"
+                  required
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  className="w-full min-h-[42px] px-3 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Migration Scenario</label>
+                <select
+                  value={newScenario}
+                  onChange={(e) => setNewScenario(e.target.value)}
+                  className="w-full min-h-[42px] px-3 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+                >
+                  {SCENARIOS.map((s) => (
+                    <option key={s.id} value={s.id}>{s.label}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <p className="text-xs text-[#9CA0A8]">
+              {SCENARIOS.find((s) => s.id === newScenario)?.desc}
+            </p>
+            <button
+              type="submit"
+              disabled={busy}
+              className="min-h-[42px] px-5 py-2 rounded-lg bg-[#F03B2E] hover:bg-[#FF493B] text-white text-xs font-bold uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+            >
+              <span>Create Migration Session</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* WIZARD */}
+      {view === 'wizard' && (
+        <div className="space-y-5">
+          {!activeSession ? (
+            <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-6 text-xs text-[#9CA0A8]">
+              Select an existing session from History or create a new migration session in Overview.
+            </div>
+          ) : (
+            <>
+              <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">Session: {activeSession.name}</span>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <span className="font-mono text-xs font-bold text-[#F03B2E]">{activeSession.status}</span>
+                    <span className="text-xs text-[#9CA0A8]">• Scenario: {activeSession.scenario}</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => refreshActiveSession(activeSession._id)}
+                  className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-[#F5F5F7] inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Refresh</span>
+                </button>
+              </div>
+
+              {/* Upload & Device Discovery */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-5 space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase text-[#F5F5F7]">
+                    <FileSpreadsheet className="w-4 h-4 text-[#F03B2E]" />
+                    <span>Upload Excel (.xlsx) or CSV Export</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <select
+                      value={uploadCategory}
+                      onChange={(e) => setUploadCategory(e.target.value)}
+                      className="min-h-[40px] px-3 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+                    >
+                      {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                    <input
+                      type="file"
+                      accept=".csv,.xlsx"
+                      onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
+                      className="text-xs text-[#9CA0A8] file:mr-2 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-[#1E1E24] file:text-[#F5F5F7]"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busy || !uploadFile}
+                    onClick={handleUploadFile}
+                    className="min-h-[40px] px-4 py-2 rounded-lg bg-[#F03B2E] text-white text-xs font-bold uppercase inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    <Upload className="w-4 h-4" />
+                    <span>Upload & Stage</span>
+                  </button>
+                  {lastMappingInfo && (
+                    <div className="pt-2 border-t border-[#2A2A32] text-[11px] text-[#9CA0A8]">
+                      Auto-mapped {Object.values(lastMappingInfo.mappings || {}).filter((v) => v !== '__IGNORE__').length} column(s).
+                      {lastMappingInfo.missingRequired?.length > 0 && (
+                        <span className="text-amber-300 block">
+                          Missing required: {lastMappingInfo.missingRequired.map((m) => m.label).join(', ')}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Read-Only Biometric Device Discovery */}
+                <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-5 space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase text-[#F5F5F7]">
+                    <Fingerprint className="w-4 h-4 text-[#F03B2E]" />
+                    <span>Read-Only Biometric Device Discovery</span>
+                  </div>
+                  <select
+                    value={selectedDeviceId}
+                    onChange={(e) => setSelectedDeviceId(e.target.value)}
+                    className="w-full min-h-[40px] px-3 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+                  >
+                    {devices.length === 0 && <option value="">No active biometric devices</option>}
+                    {devices.map((d) => (
+                      <option key={d.deviceId} value={d.deviceId}>
+                        {d.deviceName} ({d.serialNumber}) — {d.supportsUserEnumeration ? 'ADMS Query Supported' : 'Manual/USB Fallback'}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={busy || !selectedDeviceId}
+                      onClick={handleDiscoverDevice}
+                      className="min-h-[40px] px-4 py-2 rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-[#F5F5F7] text-xs font-bold uppercase cursor-pointer disabled:opacity-50"
+                    >
+                      Discover Users (Read-Only)
+                    </button>
+                    {discoveredUsers.length > 0 && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={handleImportDeviceUsers}
+                        className="min-h-[40px] px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold uppercase cursor-pointer"
+                      >
+                        Import {discoveredUsers.length} Discovered User(s)
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Staging & Reconciliation Table */}
+              <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-display text-sm font-bold uppercase text-[#F5F5F7]">
+                    Staged Records & Identity Reconciliation ({stagingRecords.length})
+                  </h3>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={handlePreview}
+                    className="min-h-[38px] px-4 py-1.5 rounded-lg bg-[#F03B2E] text-white text-xs font-bold uppercase cursor-pointer disabled:opacity-50"
+                  >
+                    Generate Dry-Run Preview
+                  </button>
+                </div>
+                {stagingRecords.length > 0 && (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-[#2A2A32] text-[#9CA0A8] font-mono uppercase text-[11px]">
+                        <tr>
+                          <th className="py-2 pr-3">Category</th>
+                          <th className="py-2 pr-3">Source Identity</th>
+                          <th className="py-2 pr-3">PIN / Legacy</th>
+                          <th className="py-2 pr-3">Validation</th>
+                          <th className="py-2 pr-3">Match Status</th>
+                          <th className="py-2">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#2A2A32]">
+                        {stagingRecords.slice(0, 25).map((r) => (
+                          <tr key={r._id}>
+                            <td className="py-2 pr-3 font-mono">{r.category}</td>
+                            <td className="py-2 pr-3">{r.normalizedData?.fullName || r.normalizedData?.memberRef || '—'}</td>
+                            <td className="py-2 pr-3 font-mono">{r.normalizedData?.biometricPin || r.normalizedData?.legacyMemberId || '—'}</td>
+                            <td className="py-2 pr-3">{r.validationStatus}</td>
+                            <td className="py-2 pr-3">{r.matchStatus}</td>
+                            <td className="py-2 flex gap-1.5">
+                              {r.resolutionAction === 'PENDING' && (
+                                <>
+                                  <button type="button" onClick={() => handleResolveConflict(r._id, 'CREATE_NEW')} className="px-2 py-1 rounded bg-[#1E1E24] text-[11px] cursor-pointer">New</button>
+                                  <button type="button" onClick={() => handleResolveConflict(r._id, 'SKIP')} className="px-2 py-1 rounded bg-[#1E1E24] text-[11px] cursor-pointer">Skip</button>
+                                </>
+                              )}
+                              {r.resolutionAction !== 'PENDING' && <span className="font-mono text-[11px] text-[#9CA0A8]">{r.resolutionAction}</span>}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* Dry-Run Preview & Execution Progress */}
+              {preview && (
+                <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h3 className="font-display text-sm font-bold uppercase text-[#F5F5F7]">Dry-Run Preview & Approval</h3>
+                    <div className="flex gap-2">
+                      {['READY', 'APPROVED', 'PAUSED', 'PARTIALLY_COMPLETED'].includes(activeSession.status) && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={handleApproveAndExecute}
+                          className="min-h-[40px] px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold uppercase inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Play className="w-4 h-4" />
+                          <span>Approve & Execute Migration</span>
+                        </button>
+                      )}
+                      {activeSession.status === 'RUNNING' && (
+                        <button
+                          type="button"
+                          onClick={() => migrationService.pauseSession(activeSession._id).then(() => refreshActiveSession())}
+                          className="min-h-[40px] px-4 py-2 rounded-lg bg-amber-600 text-white text-xs font-bold uppercase inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Pause className="w-4 h-4" />
+                          <span>Pause</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                    <div className="p-3 rounded-lg bg-[#111114] border border-[#2A2A32]">Total: <strong>{preview.totalRecords}</strong></div>
+                    <div className="p-3 rounded-lg bg-[#111114] border border-[#2A2A32]">New Members: <strong>{preview.newMembers}</strong></div>
+                    <div className="p-3 rounded-lg bg-[#111114] border border-[#2A2A32]">Memberships: <strong>{preview.membershipsToImport}</strong></div>
+                    <div className="p-3 rounded-lg bg-[#111114] border border-[#2A2A32]">Payment Total: <strong>₹{preview.financialTotals?.sourcePaymentTotal ?? 0}</strong></div>
+                  </div>
+                  {(activeSession.status === 'RUNNING' || prog.processed > 0) && (
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between text-xs font-mono">
+                        <span>Stage: {prog.stage}</span>
+                        <span>{prog.processed || 0} / {prog.total || 0} ({pct}%)</span>
+                      </div>
+                      <div className="w-full h-2.5 bg-[#111114] rounded-full overflow-hidden">
+                        <div className="h-full bg-[#F03B2E]" style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Controlled Cutover Checklist */}
+              <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-5 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-bold uppercase text-[#F5F5F7]">
+                  <ShieldCheck className="w-4 h-4 text-[#F03B2E]" />
+                  <span>Controlled Biometric Cutover Checklist</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  {CUTOVER_ITEMS.map((item) => {
+                    const checked = Boolean(activeSession.cutoverChecklist?.[item.key]);
+                    return (
+                      <label key={item.key} className="flex items-center gap-2.5 p-2.5 rounded-lg bg-[#111114] border border-[#2A2A32] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            const next = { ...(activeSession.cutoverChecklist || {}), [item.key]: e.target.checked };
+                            migrationService.updateCutoverChecklist(activeSession._id, next).then((r) => setActiveSession(r.session));
+                          }}
+                        />
+                        <span className="text-[#F5F5F7]">{item.label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* TEMPLATES */}
+      {view === 'templates' && (
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-5 space-y-4">
+          <h2 className="font-display text-base font-bold uppercase text-[#F5F5F7]">Downloadable Import Templates</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {CATEGORIES.map((cat) => (
+              <div key={cat} className="p-4 rounded-xl bg-[#111114] border border-[#2A2A32] flex items-center justify-between gap-2">
+                <span className="font-mono text-xs font-bold text-[#F5F5F7]">{cat}</span>
+                <div className="flex gap-1.5">
+                  <button type="button" onClick={() => handleDownloadTemplate(cat, 'xlsx')} className="px-2.5 py-1.5 rounded bg-[#1E1E24] text-[11px] font-bold text-[#F5F5F7] inline-flex items-center gap-1 cursor-pointer">
+                    <Download className="w-3 h-3" /> XLSX
+                  </button>
+                  <button type="button" onClick={() => handleDownloadTemplate(cat, 'csv')} className="px-2.5 py-1.5 rounded bg-[#1E1E24] text-[11px] font-bold text-[#F5F5F7] inline-flex items-center gap-1 cursor-pointer">
+                    <Download className="w-3 h-3" /> CSV
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* HISTORY & ROLLBACK */}
+      {view === 'history' && (
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-5 space-y-4">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase text-[#F5F5F7]">
+            <History className="w-4 h-4 text-[#F03B2E]" />
+            <span>Migration History</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-[#2A2A32] text-[#9CA0A8] font-mono uppercase text-[11px]">
+                <tr>
+                  <th className="py-2 pr-3">Name</th>
+                  <th className="py-2 pr-3">Scenario</th>
+                  <th className="py-2 pr-3">Status</th>
+                  <th className="py-2 pr-3">Imported</th>
+                  <th className="py-2">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#2A2A32]">
+                {sessions.map((s) => (
+                  <tr key={s._id}>
+                    <td className="py-2.5 pr-3 font-semibold text-[#F5F5F7]">{s.name}</td>
+                    <td className="py-2.5 pr-3 font-mono text-[11px]">{s.scenario}</td>
+                    <td className="py-2.5 pr-3 font-mono text-[11px]">{s.status}</td>
+                    <td className="py-2.5 pr-3 font-mono">{s.progress?.succeeded ?? 0}</td>
+                    <td className="py-2.5 flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => { refreshActiveSession(s._id); setView('wizard'); }}
+                        className="px-2.5 py-1 rounded bg-[#1E1E24] text-[11px] cursor-pointer"
+                      >
+                        Open
+                      </button>
+                      {['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED'].includes(s.status) && (
+                        <button
+                          type="button"
+                          onClick={() => handlePreviewRollback(s._id)}
+                          className="px-2.5 py-1 rounded bg-rose-500/20 text-rose-300 text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <RotateCcw className="w-3 h-3" /> Rollback
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {rollbackPreview && (
+            <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 space-y-2 text-xs">
+              <p className="font-bold text-rose-300">Rollback Preview</p>
+              <p>Eligible records to remove: {rollbackPreview.eligibleForRollback} • Blocked (post-migration activity): {rollbackPreview.blockedClientsWithPostMigrationActivity}</p>
+              <p className="text-[#9CA0A8]">{rollbackPreview.note}</p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={busy || rollbackPreview.blockedClientsWithPostMigrationActivity > 0}
+                  onClick={() => handleExecuteRollback(rollbackPreview.sessionId)}
+                  className="px-3 py-1.5 rounded bg-rose-600 text-white font-bold uppercase text-[11px] cursor-pointer disabled:opacity-50"
+                >
+                  Confirm Rollback
+                </button>
+                <button type="button" onClick={() => setRollbackPreview(null)} className="px-3 py-1.5 rounded bg-[#1E1E24] text-[11px] cursor-pointer">
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

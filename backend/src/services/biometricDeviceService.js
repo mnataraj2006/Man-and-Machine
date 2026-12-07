@@ -1958,12 +1958,21 @@ const handleAdmsOperLog = async (
   const confirmedFacePins = new Set();
   const reportedUserConfigs = [];
   const operLines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const confirmedFpPins = new Set();
   for (const line of operLines) {
     if (/^FACE\b/i.test(line)) {
       const facePinMatch = line.match(/\bPIN=([^\t\s]+)/i);
       const facePin = facePinMatch ? facePinMatch[1].trim() : '';
       if (facePin && /^[A-Za-z0-9_-]{1,32}$/.test(facePin)) {
         confirmedFacePins.add(facePin);
+      }
+      continue;
+    }
+    if (/^(?:FP|BIODATA)\b/i.test(line)) {
+      const fpPinMatch = line.match(/\bPIN=([^\t\s]+)/i);
+      const fpPin = fpPinMatch ? fpPinMatch[1].trim() : '';
+      if (fpPin && /^[A-Za-z0-9_-]{1,32}$/.test(fpPin)) {
+        confirmedFpPins.add(fpPin);
       }
       continue;
     }
@@ -1997,7 +2006,15 @@ const handleAdmsOperLog = async (
     }
     parsedUsersCount += 1;
   }
-  if (parsedUsersCount > 0) {
+  if (parsedUsersCount > 0 || confirmedFacePins.size > 0 || confirmedFpPins.size > 0) {
+    for (const pin of confirmedFacePins) {
+      const existing = existingMap.get(pin);
+      if (existing) existing.faceEnrolled = true;
+    }
+    for (const pin of confirmedFpPins) {
+      const existing = existingMap.get(pin);
+      if (existing) existing.fingerprintEnrolled = true;
+    }
     device.discoveredUsers = Array.from(existingMap.values());
   }
 

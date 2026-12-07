@@ -123,6 +123,7 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
         { label: 'WhatsApp', path: '/admin/settings/whatsapp', icon: MessageCircle, featureKey: 'WHATSAPP_NOTIFICATIONS' },
         { label: 'Communication Settings', path: '/admin/settings/sms', icon: MessageSquare },
         { label: 'Setup & Onboarding', path: '/admin/onboarding', icon: SlidersHorizontal },
+        { label: 'Migration Center', path: '/admin/migration', icon: ClipboardList },
         { label: 'Gym Configuration', path: '/admin/settings/tenant', icon: SlidersHorizontal },
         { label: 'Value Configuration', path: '/admin/settings/value-configuration', icon: SlidersHorizontal },
         { label: 'Platform Support', path: '/admin/support', icon: MessageSquare },

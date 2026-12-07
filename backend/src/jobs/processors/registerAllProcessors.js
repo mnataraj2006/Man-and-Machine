@@ -114,6 +114,18 @@ function registerAllProcessors() {
     }
     return { ok: true, operation };
   });
+
+  // 8. Background Gym Migration Center Execution
+  registerProcessor(QUEUE_NAMES.MIGRATION, async (job) => {
+    const { sessionId, tenantId, actorUserId = null, batchSize = 200 } = job.data || {};
+    if (!sessionId || !tenantId) {
+      throw new UnrecoverableError('Migration job missing sessionId or tenantId.');
+    }
+    return runWithSystemTenantContext(tenantId, 'bullmq-migration-execution', async () => {
+      const { executeMigrationSession } = require('../../services/migrationExecutionService');
+      return executeMigrationSession({ sessionId, tenantId, actorUserId, batchSize });
+    });
+  });
 }
 
 module.exports = {

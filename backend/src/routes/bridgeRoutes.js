@@ -274,6 +274,66 @@ router.post('/migration/complete', async (req, res, next) => {
   }
 });
 
+// Read-only existing biometric user discovery for Migration Center (via GymOS Connect)
+router.post('/devices/:deviceId/discover-users', async (req, res, next) => {
+  try {
+    const migrationDeviceDiscoveryService = require('../services/migrationDeviceDiscoveryService');
+    const result = await migrationDeviceDiscoveryService.requestReadOnlyDeviceUserDiscovery({
+      deviceId: req.params.deviceId,
+      tenantId: req.bridgeTenantId,
+      adminUser: null,
+    });
+    res.status(200).json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/devices/:deviceId/discovered-users', async (req, res, next) => {
+  try {
+    const migrationDeviceDiscoveryService = require('../services/migrationDeviceDiscoveryService');
+    const result = await migrationDeviceDiscoveryService.getDiscoveredUsersForDevice({
+      deviceId: req.params.deviceId,
+      tenantId: req.bridgeTenantId,
+    });
+    res.status(200).json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/migration/sessions', async (req, res, next) => {
+  try {
+    const MigrationSession = require('../models/MigrationSession');
+    const sessions = await MigrationSession.find({
+      tenantId: req.bridgeTenantId,
+      status: { $in: ['DRAFT', 'UPLOADING', 'DISCOVERING', 'MAPPING', 'REVIEW_REQUIRED', 'READY'] },
+    })
+      .select('_id name scenario status createdAt')
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .lean();
+    res.status(200).json({ success: true, sessions });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/migration/sessions/:sessionId/device-users', async (req, res, next) => {
+  try {
+    const migrationDeviceDiscoveryService = require('../services/migrationDeviceDiscoveryService');
+    const result = await migrationDeviceDiscoveryService.importDiscoveredDeviceUsersToSession({
+      sessionId: req.params.sessionId,
+      tenantId: req.bridgeTenantId,
+      deviceId: req.body?.deviceId,
+      users: req.body?.users || null,
+    });
+    res.status(200).json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.post('/disconnect', async (req, res, next) => {
   try {
     await BridgeRegistration.updateOne(

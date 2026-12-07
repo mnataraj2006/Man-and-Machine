@@ -39,7 +39,7 @@ import MembershipRenewalModal from '../../components/Admin/MembershipRenewalModa
 import { mapBiometricUiState } from '../../utils/biometricStatus.js';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
 
-export default function Clients() {
+export default function Clients({ onNavigate = null }) {
   const { branches, selectedBranch, hasFeature } = useAdmin();
   const canCreateClientLogin = hasFeature ? hasFeature('CLIENT_LOGIN') : true;
   const [clients, setClients] = useState([]);
@@ -1266,6 +1266,15 @@ export default function Clients() {
         </div>
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+          {onNavigate && (
+            <button
+              type="button"
+              onClick={() => onNavigate('/admin/migration?scenario=SOFTWARE_ONLY&category=MEMBERS')}
+              className="min-h-[44px] flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#16161A] hover:bg-[#1E1E24] text-[#F5F5F7] border border-[#2A2A32] hover:border-[#F03B2E] transition-colors cursor-pointer w-full sm:w-auto"
+            >
+              <span>Import members</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={handleExportCSV}

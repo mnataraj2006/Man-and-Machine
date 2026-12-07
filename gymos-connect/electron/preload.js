@@ -13,6 +13,10 @@ contextBridge.exposeInMainWorld('gymosConnect', {
   disconnectBridge: () => ipcRenderer.invoke('disconnect-bridge'),
   completeReplacement: (revokeOldBridge) => ipcRenderer.invoke('complete-replacement', revokeOldBridge),
   checkUpdates: () => ipcRenderer.invoke('check-updates'),
+  discoverDeviceUsers: (deviceId) => ipcRenderer.invoke('discover-device-users', deviceId),
+  getDiscoveredUsers: (deviceId) => ipcRenderer.invoke('get-discovered-users', deviceId),
+  listMigrationSessions: () => ipcRenderer.invoke('list-migration-sessions'),
+  submitDiscoveredUsers: (payload) => ipcRenderer.invoke('submit-discovered-users', payload),
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
   onNavigateTab: (cb) => {
     const handler = (_event, tab) => cb(tab);

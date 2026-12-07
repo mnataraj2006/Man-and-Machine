@@ -859,6 +859,16 @@ export default function BiometricDevices({ onNavigate = null }) {
             <span>Setup Guide</span>
           </button>
 
+          {onNavigate && (
+            <button
+              type="button"
+              onClick={() => onNavigate('/admin/migration?scenario=DEVICE_ONLY')}
+              className="min-h-[40px] px-4 py-2 rounded-lg text-xs sm:text-sm font-medium bg-[#16161A] hover:bg-[#2A2A32] border border-[#2A2A32] text-[#F5F5F7] inline-flex items-center gap-2 cursor-pointer"
+            >
+              <span>Import existing biometric users</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={openAddModal}

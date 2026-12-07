@@ -385,7 +385,40 @@ function renderMainTabs() {
       <div class="card">
         <h2>Connected Devices (${state.devices.length})</h2>
         ${state.devices.length === 0 ? '<p>No devices registered yet.</p>' : `<table class="table"><thead><tr><th>Name</th><th>Serial</th><th>Model</th><th>Purpose</th><th>Status</th><th>Last Communication</th></tr></thead><tbody>${rows}</tbody></table>`}
-      </div>`;
+      </div>
+      ${state.devices.length > 0 ? `
+      <div class="card">
+        <h2>Read-Only Existing User Discovery (Migration)</h2>
+        <p style="font-size:12px;opacity:0.8;margin-bottom:10px;">Safely query existing users on a compatible ADMS device without creating, modifying, or deleting any device records.</p>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Select Device</label>
+            <select id="disc-dev-select" class="select">
+              ${state.devices.map((d) => `<option value="${escapeHtml(d._id)}" ${state.discoveryDeviceId === d._id ? 'selected' : ''}>${escapeHtml(d.deviceName)} (${escapeHtml(d.serialNumber)})</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Target Migration Session</label>
+            <select id="disc-session-select" class="select">
+              <option value="">Select active migration session</option>
+              ${(state.migrationSessions || []).map((s) => `<option value="${escapeHtml(s._id)}">${escapeHtml(s.name)} (${escapeHtml(s.status)})</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="row-actions" style="margin-top:8px;">
+          <button id="disc-trigger-btn" class="btn btn-primary">Discover Users (Read-Only)</button>
+          <button id="disc-refresh-btn" class="btn">Refresh Retrieved Users</button>
+          <button id="disc-submit-btn" class="btn" ${(state.discoveredUsers || []).length === 0 ? 'disabled' : ''}>Submit to Migration Session</button>
+        </div>
+        ${state.discoveryStatusMsg ? `<p style="font-size:12px;margin-top:8px;">${escapeHtml(state.discoveryStatusMsg)}</p>` : ''}
+        ${(state.discoveredUsers || []).length > 0 ? `
+        <table class="table" style="margin-top:12px;">
+          <thead><tr><th>Biometric ID</th><th>Device Name</th><th>Face Status</th><th>Fingerprint Status</th></tr></thead>
+          <tbody>
+            ${state.discoveredUsers.map((u) => `<tr><td class="mono">${escapeHtml(u.biometricPin)}</td><td>${escapeHtml(u.fullName || '—')}</td><td>${escapeHtml(u.faceStatus || 'UNKNOWN')}</td><td>${escapeHtml(u.fingerprintStatus || 'UNKNOWN')}</td></tr>`).join('')}
+          </tbody>
+        </table>` : ''}
+      </div>` : ''}`;
     el('tab-add-dev').onclick = async () => {
       showError('');
       const res = await api.registerDevice({
@@ -397,6 +430,53 @@ function renderMainTabs() {
       if (!res.success) return showError(res.message);
       await refreshState();
     };
+    if (el('disc-trigger-btn')) {
+      el('disc-trigger-btn').onclick = async () => {
+        showError('');
+        const devId = el('disc-dev-select').value;
+        state.discoveryDeviceId = devId;
+        const [discRes, sessRes] = await Promise.all([
+          api.discoverDeviceUsers(devId),
+          api.listMigrationSessions(),
+        ]);
+        state.migrationSessions = sessRes.sessions || [];
+        if (!discRes.success) return showError(discRes.message);
+        state.discoveryStatusMsg = discRes.queued
+          ? `Read-only discovery command queued (Command ID: ${discRes.commandId}). Click Refresh Retrieved Users after device poll.`
+          : (discRes.message || 'Device does not support remote ADMS user enumeration.');
+        const fetched = await api.getDiscoveredUsers(devId);
+        state.discoveredUsers = fetched.users || [];
+        render();
+      };
+      el('disc-refresh-btn').onclick = async () => {
+        showError('');
+        const devId = el('disc-dev-select').value;
+        state.discoveryDeviceId = devId;
+        const [fetched, sessRes] = await Promise.all([
+          api.getDiscoveredUsers(devId),
+          api.listMigrationSessions(),
+        ]);
+        state.migrationSessions = sessRes.sessions || [];
+        if (!fetched.success) return showError(fetched.message);
+        state.discoveredUsers = fetched.users || [];
+        state.discoveryStatusMsg = `Retrieved ${state.discoveredUsers.length} user(s) from device cache.`;
+        render();
+      };
+      el('disc-submit-btn').onclick = async () => {
+        showError('');
+        const devId = el('disc-dev-select').value;
+        const sessionId = el('disc-session-select').value;
+        if (!sessionId) return showError('Please select a target Migration Session first.');
+        const res = await api.submitDiscoveredUsers({
+          sessionId,
+          deviceId: devId,
+          users: state.discoveredUsers || [],
+        });
+        if (!res.success) return showError(res.message);
+        state.discoveryStatusMsg = `Submitted ${res.importedCount} discovered user(s) to migration session.`;
+        render();
+      };
+    }
     return;
   }
 

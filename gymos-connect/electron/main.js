@@ -363,6 +363,56 @@ function registerIpcHandlers() {
     };
   });
 
+  ipcMain.handle('discover-device-users', async (_event, deviceId) => {
+    const config = credentialStore.loadConfig();
+    const secret = credentialStore.loadCredential();
+    if (!config.paired || !secret) return { success: false, message: 'Bridge is not paired.' };
+    const cloudUrl = config.cloudUrl.replace(/\/+$/, '');
+    const res = await fetchJson(`${cloudUrl}/api/bridge/devices/${encodeURIComponent(deviceId)}/discover-users`, {
+      method: 'POST',
+      headers: { 'x-adms-secret': secret, 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    return { success: Boolean(res.ok), ...(res.json || {}), message: res.json?.message || res.error || '' };
+  });
+
+  ipcMain.handle('get-discovered-users', async (_event, deviceId) => {
+    const config = credentialStore.loadConfig();
+    const secret = credentialStore.loadCredential();
+    if (!config.paired || !secret) return { success: false, users: [], message: 'Bridge is not paired.' };
+    const cloudUrl = config.cloudUrl.replace(/\/+$/, '');
+    const res = await fetchJson(`${cloudUrl}/api/bridge/devices/${encodeURIComponent(deviceId)}/discovered-users`, {
+      method: 'GET',
+      headers: { 'x-adms-secret': secret },
+    });
+    return { success: Boolean(res.ok), ...(res.json || {}), message: res.json?.message || res.error || '' };
+  });
+
+  ipcMain.handle('list-migration-sessions', async () => {
+    const config = credentialStore.loadConfig();
+    const secret = credentialStore.loadCredential();
+    if (!config.paired || !secret) return { success: false, sessions: [] };
+    const cloudUrl = config.cloudUrl.replace(/\/+$/, '');
+    const res = await fetchJson(`${cloudUrl}/api/bridge/migration/sessions`, {
+      method: 'GET',
+      headers: { 'x-adms-secret': secret },
+    });
+    return { success: Boolean(res.ok), sessions: res.json?.sessions || [] };
+  });
+
+  ipcMain.handle('submit-discovered-users', async (_event, { sessionId, deviceId, users }) => {
+    const config = credentialStore.loadConfig();
+    const secret = credentialStore.loadCredential();
+    if (!config.paired || !secret) return { success: false, message: 'Bridge is not paired.' };
+    const cloudUrl = config.cloudUrl.replace(/\/+$/, '');
+    const res = await fetchJson(`${cloudUrl}/api/bridge/migration/sessions/${encodeURIComponent(sessionId)}/device-users`, {
+      method: 'POST',
+      headers: { 'x-adms-secret': secret, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ deviceId, users }),
+    });
+    return { success: Boolean(res.ok), ...(res.json || {}), message: res.json?.message || res.error || '' };
+  });
+
   ipcMain.handle('register-device', async (_event, payload = {}) => {
     const config = credentialStore.loadConfig();
     const secret = credentialStore.loadCredential();

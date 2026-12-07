@@ -8,6 +8,7 @@ const QUEUE_NAMES = {
   SAAS_RENEWAL: 'saas-renewal',
   OUTBOX_EVENTS: 'outbox-events',
   MAINTENANCE: 'maintenance',
+  MIGRATION: 'migration',
 };
 
 const QUEUE_POLICIES = {
@@ -74,6 +75,15 @@ const QUEUE_POLICIES = {
     backoff: { type: 'exponential', delay: 15000 },
     removeOnComplete: { count: 50, age: 604800 },
     removeOnFail: { count: 100, age: 1209600 },
+  },
+  [QUEUE_NAMES.MIGRATION]: {
+    group: 'maintenance',
+    concurrency: 1,
+    lockDuration: 300000,
+    attempts: 3,
+    backoff: { type: 'exponential', delay: 5000 },
+    removeOnComplete: { count: 100, age: 604800 },
+    removeOnFail: { count: 200, age: 1209600 },
   },
 };
 
