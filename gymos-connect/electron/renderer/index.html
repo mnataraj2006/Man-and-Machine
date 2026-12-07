@@ -9,56 +9,88 @@
 </head>
 <body>
   <div id="app" class="app-shell">
-    <aside class="sidebar">
+    <aside class="sidebar" aria-label="Primary Navigation">
       <div class="brand">
-        <div class="brand-mark">G</div>
-        <div>
+        <div class="brand-mark" aria-hidden="true">G</div>
+        <div class="brand-meta">
           <div class="brand-title">GymOS Connect</div>
-          <div class="brand-sub" id="sidebar-version">v2.0.0</div>
+          <div class="brand-sub" id="sidebar-version">v2.0.4</div>
         </div>
       </div>
 
-      <div id="sidebar-nav" class="nav-list">
-        <button class="nav-item active" data-tab="overview">Overview</button>
-        <button class="nav-item" data-tab="devices">Devices</button>
-        <button class="nav-item" data-tab="activity">Activity</button>
-        <button class="nav-item" data-tab="diagnostics">Diagnostics</button>
-        <button class="nav-item" data-tab="settings">Settings</button>
-      </div>
+      <nav id="sidebar-nav" class="nav-list" aria-label="Main Sections">
+        <button class="nav-item active" data-tab="overview" type="button">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+          <span>Overview</span>
+        </button>
+        <button class="nav-item" data-tab="devices" type="button">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/><path d="M8 6h8v5H8z"/></svg>
+          <span>Devices</span>
+        </button>
+        <button class="nav-item" data-tab="sync" type="button">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          <span>Synchronization</span>
+        </button>
+        <button class="nav-item" data-tab="activity" type="button">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          <span>Activity</span>
+        </button>
+        <button class="nav-item" data-tab="diagnostics" type="button">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+          <span>Diagnostics</span>
+        </button>
+        <button class="nav-item" data-tab="settings" type="button">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Settings</span>
+        </button>
+      </nav>
 
       <div id="wizard-progress" class="wizard-steps hidden">
-        <div class="wizard-step-label">Setup Wizard</div>
-        <div class="wizard-step" data-step="1">1. Welcome</div>
-        <div class="wizard-step" data-step="2">2. Pair Your Gym</div>
-        <div class="wizard-step" data-step="3">3. Confirm Branch</div>
-        <div class="wizard-step" data-step="4">4. Network Setup</div>
-        <div class="wizard-step" data-step="5">5. Add Devices</div>
-        <div class="wizard-step" data-step="6">6. Verify</div>
-        <div class="wizard-step" data-step="7">7. Complete</div>
+        <div class="wizard-step-label">Initial Setup</div>
+        <div class="wizard-step" data-step="1">1. Pair Gym</div>
+        <div class="wizard-step" data-step="2">2. System Readiness</div>
+        <div class="wizard-step" data-step="3">3. Connect Devices</div>
+        <div class="wizard-step" data-step="4">4. Complete</div>
       </div>
 
       <div class="sidebar-footer">
+        <div class="paired-summary" id="sidebar-paired-summary">Not paired</div>
         <div class="status-pill" id="sidebar-status-pill">Checking...</div>
-        <div class="footer-note">Closing this window keeps the background service running.</div>
+        <div class="footer-note">Closing this window keeps the background bridge running.</div>
       </div>
     </aside>
 
-    <main class="main-content">
-      <header class="topbar">
-        <div>
-          <h1 id="page-title">GymOS Connect</h1>
-          <p id="page-subtitle" class="subtitle">Biometric connectivity & offline synchronization</p>
-        </div>
-        <div class="topbar-actions">
-          <button id="btn-refresh" class="btn btn-secondary">Refresh</button>
-          <button id="btn-open-dashboard" class="btn btn-primary">Open GymOS</button>
-        </div>
-      </header>
+    <div class="workspace">
+      <main class="main-content">
+        <header class="topbar">
+          <div>
+            <h1 id="page-title">Overview</h1>
+            <p id="page-subtitle" class="subtitle">Biometric bridge &amp; synchronization status</p>
+          </div>
+          <div class="topbar-actions">
+            <button id="btn-refresh" class="btn btn-secondary" type="button">Refresh</button>
+            <button id="btn-open-dashboard" class="btn btn-primary" type="button">Open GymOS Web</button>
+          </div>
+        </header>
 
-      <div id="banner-warning" class="alert alert-warning hidden"></div>
-      <div id="banner-error" class="alert alert-error hidden"></div>
-      <div id="view-container"></div>
-    </main>
+        <div id="banner-warning" class="alert alert-warning hidden" role="status"></div>
+        <div id="banner-error" class="alert alert-error hidden" role="alert"></div>
+        <div id="banner-notice" class="alert alert-ok hidden" role="status"></div>
+        <div id="view-container"></div>
+      </main>
+
+      <footer class="status-bar" aria-label="Background Service Status Bar">
+        <div class="status-bar-left">
+          <span class="status-dot" id="bar-service-dot"></span>
+          <span id="bar-service-text">Background Service: Checking...</span>
+          <span class="sep">|</span>
+          <span id="bar-cloud-text">Cloud: Checking...</span>
+          <span class="sep">|</span>
+          <span id="bar-endpoint-text">Listener: —</span>
+        </div>
+        <div class="status-bar-right" id="bar-gym-text">GymOS Connect</div>
+      </footer>
+    </div>
   </div>
   <script src="app.js"></script>
 </body>

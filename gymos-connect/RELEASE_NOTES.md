@@ -1,3 +1,18 @@
+# GymOS Connect v2.0.4 Release Notes
+
+**Release Date:** 2026-12-07  
+**Platform:** Windows 10 / Windows 11 (64-bit x64)  
+**Installer:** `GymOS-Connect-Setup.exe`
+
+## Desktop UI/UX Redesign
+- **Enterprise Light Theme:** Redesigned desktop interface with deep navy (`#0F2942`) brand styling, neutral grey workspace (`#F3F4F6`), white content surfaces, `Segoe UI` typography, inline SVG outline icons, and semantic green/amber/red operational indicators.
+- **Structured Navigation & Status Bar:** Left sidebar with `Overview`, `Devices`, `Synchronization`, `Activity`, `Diagnostics`, and `Settings`, paired gym/branch footer, and a persistent bottom status bar (`Background Service`, `Cloud`, `Listener IP:Port`, paired computer name).
+- **4-Step Guided Onboarding:** Streamlined initial setup wizard (`Pair Gym`, `System Readiness`, `Connect Devices`, `Complete`) that automatically transitions to the main dashboard once paired.
+- **Enhanced Synchronization, Activity & Diagnostics:** Dedicated sync queue and error views, filterable activity log (category, level, date, search), collapsible redacted log viewer (`bridge.log`, `service.log`, `startup-error.log`), and one-click diagnostics export.
+- **System Tray & Notifications:** Live tray menu displaying version, bridge health, sync queue count, `Synchronization Status`, `Run Diagnostics`, `About GymOS Connect`, and `Exit Desktop Interface (Service Keeps Running)`, plus rate-limited attendance/alert notifications.
+
+---
+
 # GymOS Connect v2.0.3 Release Notes
 
 **Release Date:** 2026-12-07  

@@ -1,1 +1,1 @@
-87a71651d2d4dbeb25a9e1947e9b5c8657e198bba356f1ab499483ca4782956a  GymOS-Connect-Setup.exe
+f65370e2e5bb9d54acd5f6a4a1006e0e81b0019bbd812fc780ccd935bb51c0ef  GymOS-Connect-Setup.exe

@@ -14,7 +14,7 @@ const entitlementService = require('./saasUsageEntitlementService');
 const BRIDGE_ONLINE_THRESHOLD_MS = 180 * 1000;
 const PAIRING_CODE_TTL_MS = 10 * 60 * 1000;
 const PAIRING_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const CURRENT_CONNECT_VERSION = '2.0.3';
+const CURRENT_CONNECT_VERSION = '2.0.4';
 
 function hashBridgeCredential(token) {
   return crypto.createHash('sha256').update(String(token || '')).digest('hex');
@@ -717,14 +717,14 @@ function getReleaseMetadata() {
   const manualPdfPath = path.resolve(__dirname, '../../../GymOS-Connect-User-Manual.pdf');
   const quickStartPdfPath = path.resolve(__dirname, '../../../GymOS-Connect-Quick-Start.pdf');
   const defaultReleaseUrl =
-    'https://github.com/mnataraj2006/Man-and-Machine/releases/download/gymos-connect-v2.0.3/GymOS-Connect-Setup.exe';
+    'https://github.com/mnataraj2006/Man-and-Machine/releases/download/gymos-connect-v2.0.4/GymOS-Connect-Setup.exe';
   const externalDownloadUrl =
     String(process.env.GYMOS_CONNECT_DOWNLOAD_URL || '').trim() || (!existingPath ? defaultReleaseUrl : '');
 
-  let sizeBytes = Number(process.env.GYMOS_CONNECT_INSTALLER_SIZE_BYTES || 0) || (!existingPath ? 127408502 : 0);
+  let sizeBytes = Number(process.env.GYMOS_CONNECT_INSTALLER_SIZE_BYTES || 0) || (!existingPath ? 127413382 : 0);
   let sha256 =
     String(process.env.GYMOS_CONNECT_INSTALLER_SHA256 || '').trim() ||
-    (!existingPath ? '87a71651d2d4dbeb25a9e1947e9b5c8657e198bba356f1ab499483ca4782956a' : null);
+    (!existingPath ? 'f65370e2e5bb9d54acd5f6a4a1006e0e81b0019bbd812fc780ccd935bb51c0ef' : null);
   if (existingPath) {
     const stat = fs.statSync(existingPath);
     sizeBytes = stat.size;
@@ -755,9 +755,9 @@ function getReleaseMetadata() {
     signed,
     autoUpdateEnabled: signed,
     releaseNotes: [
-      'Fixed false NSIS installer startup failure alert caused by single-quote escaping in the post-install service status check.',
-      'Added bounded 15-second service readiness polling (START_PENDING -> RUNNING + HTTP 200 /health verification).',
-      'Retains WinSW relative path fixes, legacy ManAndMachineADMSBridge conflict handling, and in-place %ProgramData% upgrade preservation.',
+      'Redesigned GymOS Connect desktop UI as a clean enterprise Windows utility with light theme, left navigation, and persistent status bar.',
+      'Added 4-step guided onboarding, dedicated Synchronization/Activity/Diagnostics/Settings views, and credential-redacted log viewer.',
+      'Enhanced system tray menu with live bridge/queue status and rate-limited attendance/alert notifications.',
     ],
     prerequisites: [
       'Windows 10 or Windows 11 (64-bit)',

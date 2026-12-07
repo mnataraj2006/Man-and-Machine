@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, ipcMain, shell, dialog, nativeImage } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, shell, dialog, nativeImage, clipboard, Notification } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -126,12 +126,12 @@ function restartWindowsServiceSync() {
 
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 1120,
-    height: 760,
-    minWidth: 940,
+    width: 1180,
+    height: 780,
+    minWidth: 960,
     minHeight: 640,
     title: 'GymOS Connect',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F3F4F6',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -160,53 +160,87 @@ function createWindow() {
   });
 }
 
+function refreshTrayMenu(localReachable = null, sqliteSnap = null) {
+  if (!tray) return;
+  const cfg = credentialStore.loadConfig();
+  const svc = networkUtils.getWindowsServiceStatus('GymOSConnectBridge');
+  const snap = sqliteSnap || readLocalSqliteSnapshot();
+  const healthLabel = !cfg.paired
+    ? 'Setup Required'
+    : svc.running || localReachable
+      ? 'Background Bridge: Running'
+      : 'Background Bridge: Stopped';
+  const syncLabel = `Sync Queue: ${snap.queue?.pending || 0} pending • ${snap.todaySyncedCount || 0} today`;
+
+  const menu = Menu.buildFromTemplate([
+    { label: `GymOS Connect v${APP_VERSION}`, enabled: false },
+    { label: healthLabel, enabled: false },
+    { label: syncLabel, enabled: false },
+    { type: 'separator' },
+    {
+      label: 'Open GymOS Connect',
+      click: () => {
+        if (mainWindow) {
+          mainWindow.show();
+          mainWindow.focus();
+        }
+      },
+    },
+    {
+      label: 'Synchronization Status',
+      click: () => {
+        if (mainWindow) {
+          mainWindow.show();
+          mainWindow.focus();
+          mainWindow.webContents.send('navigate-tab', 'sync');
+        }
+      },
+    },
+    {
+      label: 'Run Diagnostics',
+      click: () => {
+        if (mainWindow) {
+          mainWindow.show();
+          mainWindow.focus();
+          mainWindow.webContents.send('navigate-tab', 'diagnostics');
+        }
+      },
+    },
+    {
+      label: 'Open GymOS Web Dashboard',
+      click: () => {
+        const current = credentialStore.loadConfig();
+        const base = current.dashboardUrl || 'https://manandmachine.in';
+        shell.openExternal(base);
+      },
+    },
+    { type: 'separator' },
+    {
+      label: 'About GymOS Connect',
+      click: () => {
+        dialog.showMessageBox({
+          type: 'info',
+          title: 'About GymOS Connect',
+          message: `GymOS Connect v${APP_VERSION}`,
+          detail: 'Local biometric bridge and offline synchronization service for GymOS.\n\nClosing the desktop window keeps the Windows background service running.',
+        });
+      },
+    },
+    {
+      label: 'Exit Desktop Interface (Service Keeps Running)',
+      click: () => {
+        isQuitting = true;
+        app.quit();
+      },
+    },
+  ]);
+  tray.setContextMenu(menu);
+}
+
 function setupTray() {
   tray = new Tray(createTrayIcon());
   tray.setToolTip('GymOS Connect — Biometric Bridge');
-  const buildMenu = () => {
-    const cfg = credentialStore.loadConfig();
-    const label = cfg.paired ? `Connected: ${cfg.branch?.name || cfg.bridgeName || 'Paired'}` : 'Setup Required';
-    return Menu.buildFromTemplate([
-      { label: `GymOS Connect (${label})`, enabled: false },
-      { type: 'separator' },
-      {
-        label: 'Open GymOS Connect',
-        click: () => {
-          if (mainWindow) {
-            mainWindow.show();
-            mainWindow.focus();
-          }
-        },
-      },
-      {
-        label: 'Run Diagnostics',
-        click: () => {
-          if (mainWindow) {
-            mainWindow.show();
-            mainWindow.focus();
-            mainWindow.webContents.send('navigate-tab', 'diagnostics');
-          }
-        },
-      },
-      {
-        label: 'Open GymOS Web Dashboard',
-        click: () => {
-          const current = credentialStore.loadConfig();
-          const base = current.dashboardUrl || 'https://manandmachine.in';
-          shell.openExternal(base);
-        },
-      },
-      { type: 'separator' },
-      {
-        label: 'Exit Desktop Interface (Service Keeps Running)',
-        click: () => {
-          isQuitting = true;
-          app.quit();
-        },
-      },
-    ]);
-  };
-  tray.setContextMenu(buildMenu());
+  refreshTrayMenu();
   tray.on('double-click', () => {
     if (mainWindow) {
       mainWindow.show();
@@ -350,8 +384,85 @@ function registerIpcHandlers() {
     if (typeof payload.notificationsEnabled === 'boolean') {
       next.notificationsEnabled = payload.notificationsEnabled;
     }
+    if (payload.notificationPrefs && typeof payload.notificationPrefs === 'object') {
+      next.notificationPrefs = {
+        checkIn: payload.notificationPrefs.checkIn !== false,
+        checkOut: payload.notificationPrefs.checkOut !== false,
+        deviceOffline: payload.notificationPrefs.deviceOffline !== false,
+        syncFailure: payload.notificationPrefs.syncFailure !== false,
+      };
+    }
+    if (typeof payload.launchAtStartup === 'boolean') {
+      next.launchAtStartup = payload.launchAtStartup;
+      if (process.platform === 'win32' && app.isPackaged) {
+        try {
+          app.setLoginItemSettings({ openAtLogin: payload.launchAtStartup });
+        } catch {
+          // ignore if restricted
+        }
+      }
+    }
     const saved = credentialStore.saveConfig(next);
+    refreshTrayMenu();
     return { success: true, config: saved };
+  });
+
+  ipcMain.handle('copy-text', async (_event, text) => {
+    clipboard.writeText(String(text || ''));
+    return { ok: true };
+  });
+
+  ipcMain.handle('get-sync-status', async () => {
+    const config = credentialStore.loadConfig();
+    const secret = credentialStore.loadCredential();
+    const sqlite = readLocalSqliteSnapshot();
+    const localHealth = await getLocalBridgeHealth(config.bridgePort || 8081);
+
+    let cloudDiag = null;
+    let migrationSessions = [];
+    if (config.paired && secret) {
+      const cloudUrl = (config.cloudUrl || credentialStore.DEFAULT_PRODUCTION_CLOUD_URL).replace(/\/+$/, '');
+      const [diagRes, migRes] = await Promise.all([
+        fetchJson(`${cloudUrl}/api/bridge/diagnostics`, { headers: { 'x-adms-secret': secret }, timeoutMs: 6000 }),
+        fetchJson(`${cloudUrl}/api/bridge/migration/sessions`, { headers: { 'x-adms-secret': secret }, timeoutMs: 6000 }),
+      ]);
+      if (diagRes.ok) cloudDiag = diagRes.json;
+      if (migRes.ok) migrationSessions = migRes.json?.sessions || [];
+    }
+
+    return {
+      localHealth,
+      sqlite,
+      devices: cloudDiag?.devices || [],
+      migrationSessions,
+    };
+  });
+
+  ipcMain.handle('get-logs', async () => {
+    const paths = credentialStore.getPaths();
+    const redactLine = (line) =>
+      String(line || '')
+        .replace(/mmb_[A-Za-z0-9_-]+/g, '[REDACTED_CREDENTIAL]')
+        .replace(/"x-adms-secret"\s*:\s*"[^"]*"/gi, '"x-adms-secret":"[REDACTED]"')
+        .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED]');
+
+    const readTail = (filePath, maxLines = 80) => {
+      if (!fs.existsSync(filePath)) return [];
+      try {
+        const lines = fs.readFileSync(filePath, 'utf8').trim().split(/\r?\n/).filter(Boolean);
+        return lines.slice(-maxLines).map(redactLine);
+      } catch {
+        return [];
+      }
+    };
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    return {
+      logsDir: paths.logsDir,
+      wrapperLog: readTail(path.join(paths.logsDir, 'GymOS-Connect-Service.wrapper.log'), 60),
+      startupErrors: readTail(path.join(paths.logsDir, 'startup-error.log'), 40),
+      bridgeLog: readTail(path.join(paths.logsDir, `bridge-${todayStr}.log`), 80),
+    };
   });
 
   ipcMain.handle('list-devices', async () => {
@@ -794,10 +905,67 @@ function registerIpcHandlers() {
   });
 }
 
+let lastNotifiedActivityId = 0;
+let lastNotificationSentAt = 0;
+
+function startNotificationWatcher() {
+  if (!Notification.isSupported()) return;
+  try {
+    const snap = readLocalSqliteSnapshot();
+    if (snap.activity?.length > 0) {
+      lastNotifiedActivityId = Number(snap.activity[0].id || 0);
+    }
+  } catch {
+    // ignore
+  }
+
+  const timer = setInterval(() => {
+    try {
+      const cfg = credentialStore.loadConfig();
+      if (!cfg.paired || cfg.notificationsEnabled === false) return;
+      const prefs = cfg.notificationPrefs || { checkIn: true, checkOut: true, deviceOffline: true, syncFailure: true };
+      const snap = readLocalSqliteSnapshot();
+      refreshTrayMenu(null, snap);
+      const newest = (snap.activity || []).filter((a) => Number(a.id || 0) > lastNotifiedActivityId);
+      if (newest.length === 0) return;
+
+      lastNotifiedActivityId = Math.max(...newest.map((a) => Number(a.id || 0)));
+      const now = Date.now();
+      if (now - lastNotificationSentAt < 6000) return; // Prevent excessive notification stacking
+
+      const item = newest[0];
+      const msg = String(item.message || '');
+      const cat = String(item.category || '').toUpperCase();
+      const isCheckIn = msg.toLowerCase().includes('check-in') || msg.toLowerCase().includes('checkin');
+      const isCheckOut = msg.toLowerCase().includes('check-out') || msg.toLowerCase().includes('checkout');
+      const isError = String(item.level || '').toUpperCase() === 'ERROR';
+
+      if ((isCheckIn && !prefs.checkIn) || (isCheckOut && !prefs.checkOut) || (isError && !prefs.syncFailure)) {
+        return;
+      }
+      if (!isCheckIn && !isCheckOut && cat !== 'ATTLOG' && !isError) return;
+
+      lastNotificationSentAt = now;
+      const title = isCheckIn
+        ? 'Member Check-In'
+        : isCheckOut
+          ? 'Member Check-Out'
+          : isError
+            ? 'GymOS Connect Alert'
+            : 'Attendance Event';
+      new Notification({ title, body: msg.slice(0, 180) }).show();
+    } catch {
+      // ignore transient SQLite read locks
+    }
+  }, 10000);
+  if (typeof timer.unref === 'function') timer.unref();
+}
+
 app.whenReady().then(() => {
   registerIpcHandlers();
   setupTray();
   createWindow();
+  startNotificationWatcher();
 });
 
 app.on('window-all-closed', () => {
