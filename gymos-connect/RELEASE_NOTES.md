@@ -1,14 +1,13 @@
-# GymOS Connect v2.0.2 Release Notes
+# GymOS Connect v2.0.3 Release Notes
 
 **Release Date:** 2026-12-07  
 **Platform:** Windows 10 / Windows 11 (64-bit x64)  
 **Installer:** `GymOS-Connect-Setup.exe`
 
 ## Bug Fixes & Service Reliability
-- **Fixed Windows Background Service Startup Failure (Error 1064):** Corrected WinSW service wrapper paths in `GymOS-Connect-Service.xml` (`%BASE%\..\..\GymOS Connect.exe` and `%BASE%\..\app.asar\bridge\src\server.js`) so `GymOSConnectBridge` starts reliably under `LocalSystem` with `ELECTRON_RUN_AS_NODE=1`.
-- **Installer Service Verification & Legacy Conflict Handling:** Installer now stops and disables any legacy `ManAndMachineADMSBridge` service on port 8081, configures `sc.exe failureflag`, and verifies `GymOSConnectBridge` reaches `RUNNING` state before reporting installation success.
-- **Persistent Startup Error Logging & Diagnostics:** Added `startup-error.log` persistence with actionable hints and surfaced Windows Service, Cloud Connectivity, and Heartbeat status distinctly in the GymOS Connect desktop UI.
-- **In-Place Upgrade Preservation:** Upgrades from v2.0.0/v2.0.1 preserve existing gym pairing, DPAPI credentials, biometric device configuration, and SQLite pending attendance queues in `%ProgramData%\GymOS Connect`.
+- **Fixed False Installer Startup Failure in NSIS (`installer.nsh`):** Fixed an NSIS single-quote escaping bug (`''Running''` inside a single-quoted string) that caused the post-install PowerShell check to fail with exit code `1` even when `GymOSConnectBridge` was running and listening on port `8081`.
+- **Bounded Readiness Polling:** Installer now polls `sc.exe query GymOSConnectBridge` (handling `START_PENDING` vs `RUNNING` vs `STOPPED` cleanly) and verifies the local `/health` endpoint returns `HTTP 200` over a bounded 15-second window before completing installation.
+- **Preserves v2.0.2 Fixes:** Retains WinSW relative path fixes (`%BASE%\..\..\GymOS Connect.exe` and `%BASE%\..\app.asar\bridge\src\server.js`), legacy `ManAndMachineADMSBridge` conflict handling, persistent `startup-error.log`, and in-place upgrade preservation of `%ProgramData%\GymOS Connect`.
 
 ## New Features
 - **Existing Biometric User Discovery:** Read-only ADMS user discovery (`DATA QUERY USERINFO`) directly from GymOS Connect's Devices tab.

@@ -37,18 +37,51 @@
   nsExec::ExecToLog 'sc.exe failure GymOSConnectBridge reset= 86400 actions= restart/5000/restart/10000/restart/30000'
   nsExec::ExecToLog 'sc.exe failureflag GymOSConnectBridge 1'
 
-  ; Start the background service and verify it reaches RUNNING state
+  ; Start the background service and poll until RUNNING + local /health responds (bounded 15s)
   nsExec::ExecToStack 'sc.exe start GymOSConnectBridge'
   Pop $0
   Pop $1
   DetailPrint "Service start exit code: $0 ($1)"
-  Sleep 2500
+  ${If} $0 != 0
+  ${AndIf} $0 != 1056
+    MessageBox MB_OK|MB_ICONSTOP "GymOS Connect Background Bridge service failed to start (start code $0).$\r$\n$\r$\nOutput: $1$\r$\nPlease inspect $APPDATA\GymOS Connect\logs\GymOS-Connect-Service.wrapper.log and startup-error.log."
+    Abort
+  ${EndIf}
 
-  nsExec::ExecToStack 'powershell.exe -NoProfile -NonInteractive -Command "if ((Get-Service -Name GymOSConnectBridge -ErrorAction SilentlyContinue).Status -eq ''Running'') { exit 0 } else { exit 1 }"'
-  Pop $2
-  Pop $3
-  ${If} $2 != 0
-    MessageBox MB_OK|MB_ICONSTOP "GymOS Connect Background Bridge service failed to start after installation (start code $0).$\r$\n$\r$\nPlease inspect $APPDATA\GymOS Connect\logs\GymOS-Connect-Service.wrapper.log and startup-error.log."
+  StrCpy $5 "NOT_READY"
+  StrCpy $6 "UNKNOWN"
+  ${For} $4 1 15
+    nsExec::ExecToStack 'cmd.exe /c sc.exe query GymOSConnectBridge | findstr /R /C:"STATE.*RUNNING"'
+    Pop $2
+    Pop $3
+    ${If} $2 == 0
+      StrCpy $6 "RUNNING"
+      nsExec::ExecToStack "powershell.exe -NoProfile -NonInteractive -Command $\"$$port = 8081; $$cfg = '$APPDATA\GymOS Connect\config\bridge-config.json'; if (Test-Path $$cfg) { try { $$j = Get-Content $$cfg -Raw | ConvertFrom-Json; if ($$j.bridgePort) { $$port = [int]$$j.bridgePort } } catch {} }; try { $$r = Invoke-WebRequest -Uri ('http://127.0.0.1:' + $$port + '/health') -UseBasicParsing -TimeoutSec 2; if ($$r.StatusCode -eq 200) { exit 0 } else { exit 1 } } catch { exit 1 }$\""
+      Pop $7
+      Pop $8
+      ${If} $7 == 0
+        StrCpy $5 "READY"
+        DetailPrint "GymOSConnectBridge is RUNNING and /health returned HTTP 200 (attempt $4)."
+        ${Break}
+      ${EndIf}
+    ${Else}
+      nsExec::ExecToStack 'cmd.exe /c sc.exe query GymOSConnectBridge | findstr /R /C:"STATE.*STOPPED"'
+      Pop $9
+      Pop $R0
+      ${If} $9 == 0
+        StrCpy $6 "STOPPED"
+        ${If} $4 >= 3
+          ${Break}
+        ${EndIf}
+      ${Else}
+        StrCpy $6 "START_PENDING"
+      ${EndIf}
+    ${EndIf}
+    Sleep 1000
+  ${Next}
+
+  ${If} $5 != "READY"
+    MessageBox MB_OK|MB_ICONSTOP "GymOS Connect Background Bridge service did not become ready after installation (start code $0, service state: $6).$\r$\n$\r$\nPlease inspect $APPDATA\GymOS Connect\logs\GymOS-Connect-Service.wrapper.log and startup-error.log."
     Abort
   ${EndIf}
 

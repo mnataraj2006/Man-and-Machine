@@ -14,7 +14,7 @@ const entitlementService = require('./saasUsageEntitlementService');
 const BRIDGE_ONLINE_THRESHOLD_MS = 180 * 1000;
 const PAIRING_CODE_TTL_MS = 10 * 60 * 1000;
 const PAIRING_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const CURRENT_CONNECT_VERSION = '2.0.2';
+const CURRENT_CONNECT_VERSION = '2.0.3';
 
 function hashBridgeCredential(token) {
   return crypto.createHash('sha256').update(String(token || '')).digest('hex');
@@ -717,14 +717,14 @@ function getReleaseMetadata() {
   const manualPdfPath = path.resolve(__dirname, '../../../GymOS-Connect-User-Manual.pdf');
   const quickStartPdfPath = path.resolve(__dirname, '../../../GymOS-Connect-Quick-Start.pdf');
   const defaultReleaseUrl =
-    'https://github.com/mnataraj2006/Man-and-Machine/releases/download/gymos-connect-v2.0.2/GymOS-Connect-Setup.exe';
+    'https://github.com/mnataraj2006/Man-and-Machine/releases/download/gymos-connect-v2.0.3/GymOS-Connect-Setup.exe';
   const externalDownloadUrl =
     String(process.env.GYMOS_CONNECT_DOWNLOAD_URL || '').trim() || (!existingPath ? defaultReleaseUrl : '');
 
-  let sizeBytes = Number(process.env.GYMOS_CONNECT_INSTALLER_SIZE_BYTES || 0) || (!existingPath ? 127407931 : 0);
+  let sizeBytes = Number(process.env.GYMOS_CONNECT_INSTALLER_SIZE_BYTES || 0) || (!existingPath ? 127408502 : 0);
   let sha256 =
     String(process.env.GYMOS_CONNECT_INSTALLER_SHA256 || '').trim() ||
-    (!existingPath ? 'dae7d49e422ac1e62a9b3f5b8c606c68429357afaf6119ea0210f09b94bd030a' : null);
+    (!existingPath ? '87a71651d2d4dbeb25a9e1947e9b5c8657e198bba356f1ab499483ca4782956a' : null);
   if (existingPath) {
     const stat = fs.statSync(existingPath);
     sizeBytes = stat.size;
@@ -755,10 +755,9 @@ function getReleaseMetadata() {
     signed,
     autoUpdateEnabled: signed,
     releaseNotes: [
-      'Fixed Windows background service (GymOSConnectBridge) Error 1064 startup failure caused by relative WinSW executable/asar path mismatch.',
-      'Installer now verifies GymOSConnectBridge reaches RUNNING state and disables legacy ManAndMachineADMSBridge port 8081 conflicts.',
-      'Added persistent startup error logging and distinct UI status for Pairing, Background Service, Cloud Connectivity, and Heartbeat.',
-      'Preserves existing pairing, DPAPI credentials, and SQLite offline attendance queues during upgrades.',
+      'Fixed false NSIS installer startup failure alert caused by single-quote escaping in the post-install service status check.',
+      'Added bounded 15-second service readiness polling (START_PENDING -> RUNNING + HTTP 200 /health verification).',
+      'Retains WinSW relative path fixes, legacy ManAndMachineADMSBridge conflict handling, and in-place %ProgramData% upgrade preservation.',
     ],
     prerequisites: [
       'Windows 10 or Windows 11 (64-bit)',
