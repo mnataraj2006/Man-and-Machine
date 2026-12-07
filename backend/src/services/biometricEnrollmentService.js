@@ -12,6 +12,8 @@ const Attendance = require('../models/Attendance');
 const Notification = require('../models/Notification');
 const { runWithOptionalTransaction } = require('../utils/membershipSync');
 const biometricDeviceService = require('./biometricDeviceService');
+const { validateMemberIdForDevice } = require('./biometricCompatibilityService');
+const { findTenantIdCollisions } = require('./memberIdService');
 
 const notifyClient = async (userId, title, message, category = 'SYSTEM') => {
   if (!userId) return;
@@ -204,13 +206,16 @@ const getSeedMinForDevice = async (deviceId) => {
 
 /**
  * Multi-instance safe PIN allocation backed by MongoDB atomic $inc (BiometricPinSequence).
- * Loops past any PIN that was manually assigned out-of-band.
+ * Loops past any PIN that was manually assigned out-of-band or collides with a Member ID / staff PIN in the tenant.
  */
 const allocateUniqueBiometricPin = async (deviceId) => {
-  const seedMin = await getSeedMinForDevice(deviceId);
-  for (let i = 0; i < 10; i += 1) {
+  const [seedMin, device] = await Promise.all([
+    getSeedMinForDevice(deviceId),
+    BiometricDevice.findById(deviceId).select('tenantId').lean(),
+  ]);
+  for (let i = 0; i < 25; i += 1) {
     const candidate = await BiometricPinSequence.allocateNextPin(deviceId, seedMin);
-    const [existingMap, existingEnr] = await Promise.all([
+    const [existingMap, existingEnr, tenantConflicts] = await Promise.all([
       BiometricUserMapping.findOne({ deviceId, biometricUserId: candidate }).select('_id').lean(),
       BiometricEnrollment.findOne({
         assignedDeviceId: deviceId,
@@ -219,14 +224,86 @@ const allocateUniqueBiometricPin = async (deviceId) => {
       })
         .select('_id')
         .lean(),
+      device?.tenantId
+        ? findTenantIdCollisions({ tenantId: device.tenantId, candidateId: candidate })
+        : Promise.resolve([]),
     ]);
-    if (!existingMap && !existingEnr) {
+    if (!existingMap && !existingEnr && tenantConflicts.length === 0) {
       return candidate;
     }
   }
   const err = new Error('Unable to allocate a unique Biometric User ID. Please retry.');
   err.statusCode = 409;
   throw err;
+};
+
+/**
+ * Resolves the biometric PIN for a client on a target device.
+ * Uses the canonical GymOS Member ID (clientProfile.clientId) whenever compatible with the device.
+ * Retains existing enrollment PINs for backward compatibility, and falls back to a controlled
+ * device-specific mapping only when a hardware compatibility exception or legacy mismatch requires it.
+ */
+const resolveUnifiedBiometricPinForClient = async ({
+  clientProfile,
+  device,
+  requestedBioId = '',
+  existingEnrollment = null,
+}) => {
+  const cleanRequested = String(requestedBioId || '').trim();
+  const canonicalId = String(clientProfile?.clientId || '').trim();
+
+  if (cleanRequested) {
+    return {
+      pin: cleanRequested,
+      mappingType: canonicalId && cleanRequested === canonicalId ? 'UNIFIED' : 'MANUAL_OVERRIDE',
+      isHardwareException: false,
+      hardwareExceptionReason: '',
+    };
+  }
+
+  if (existingEnrollment?.biometricUserId) {
+    const existingPin = String(existingEnrollment.biometricUserId).trim();
+    const isUnified = Boolean(canonicalId && existingPin === canonicalId);
+    return {
+      pin: existingPin,
+      mappingType: isUnified ? 'UNIFIED' : (existingEnrollment.mappingType || 'LEGACY_MISMATCH'),
+      isHardwareException: Boolean(existingEnrollment.isHardwareException),
+      hardwareExceptionReason: existingEnrollment.hardwareExceptionReason || '',
+    };
+  }
+
+  if (canonicalId) {
+    const compat = await validateMemberIdForDevice({
+      memberId: canonicalId,
+      device,
+      clientProfileId: clientProfile?._id || null,
+      excludeEnrollmentId: existingEnrollment?._id || null,
+    });
+    if (compat.compatible) {
+      return {
+        pin: compat.pin,
+        mappingType: 'UNIFIED',
+        isHardwareException: false,
+        hardwareExceptionReason: '',
+      };
+    }
+
+    const fallbackPin = device?._id ? await allocateUniqueBiometricPin(device._id) : '';
+    return {
+      pin: fallbackPin,
+      mappingType: compat.reasonCode === 'ALPHANUMERIC_UNSUPPORTED' ? 'LEGACY_MISMATCH' : 'HARDWARE_EXCEPTION',
+      isHardwareException: true,
+      hardwareExceptionReason: compat.reason || 'Hardware compatibility exception.',
+    };
+  }
+
+  const fallbackPin = device?._id ? await allocateUniqueBiometricPin(device._id) : '';
+  return {
+    pin: fallbackPin,
+    mappingType: 'LEGACY_MISMATCH',
+    isHardwareException: true,
+    hardwareExceptionReason: 'Member profile is missing a canonical Member ID.',
+  };
 };
 
 const generateNextBiometricUserId = async (deviceId) => {
@@ -361,7 +438,13 @@ const completeManualEnrollment = async (
     }
   }
 
-  const finalBioId = biometricUserId?.trim() || (await allocateUniqueBiometricPin(device._id));
+  const pinResolution = await resolveUnifiedBiometricPinForClient({
+    clientProfile: profile,
+    device,
+    requestedBioId: biometricUserId,
+    existingEnrollment: preloadedEnrollment,
+  });
+  const finalBioId = pinResolution.pin;
 
   await assertNoBiometricIdConflict({
     deviceId: device._id,
@@ -603,7 +686,11 @@ const initiateRemoteEnrollment = async ({ enrollmentId, clientProfileId, deviceI
     throw err;
   }
 
-  const bioId = await generateNextBiometricUserId(device._id);
+  const pinResolution = await resolveUnifiedBiometricPinForClient({
+    clientProfile: profile,
+    device,
+  });
+  const bioId = pinResolution.pin;
   let enrollment = enrollmentId ? await BiometricEnrollment.findById(enrollmentId) : null;
   if (!enrollment) {
     enrollment = new BiometricEnrollment({
@@ -685,8 +772,13 @@ const initiatePhysicalEnrollment = async (
 
   const requestedBioId = String(biometricUserId || '').trim();
   const prevStatus = enrollment?.status || 'NOT_STARTED';
-  const candidateBioId =
-    requestedBioId || enrollment?.biometricUserId || (await allocateUniqueBiometricPin(device._id));
+  const pinResolution = await resolveUnifiedBiometricPinForClient({
+    clientProfile: profile,
+    device,
+    requestedBioId,
+    existingEnrollment: enrollment,
+  });
+  const candidateBioId = pinResolution.pin;
 
   await assertNoBiometricIdConflict({
     deviceId: device._id,
@@ -708,6 +800,9 @@ const initiatePhysicalEnrollment = async (
   enrollment.assignedDeviceId = device._id;
   enrollment.branchId = device.branchId;
   enrollment.biometricUserId = candidateBioId;
+  enrollment.mappingType = pinResolution.mappingType;
+  enrollment.isHardwareException = pinResolution.isHardwareException;
+  enrollment.hardwareExceptionReason = pinResolution.hardwareExceptionReason;
   enrollment.status = 'AWAITING_PHYSICAL_ENROLLMENT';
   enrollment.adminApprovalStatus = 'APPROVED';
   enrollment.identityVerificationStatus = 'VERIFIED';
@@ -994,8 +1089,13 @@ const autoInitiateBiometricEnrollment = async ({
 
   const requestedPin = String(biometricUserId || '').trim();
   const prevStatus = enrollment?.status || 'NOT_STARTED';
-  const candidateBioId =
-    requestedPin || enrollment?.biometricUserId || (await allocateUniqueBiometricPin(device._id));
+  const pinResolution = await resolveUnifiedBiometricPinForClient({
+    clientProfile: profile,
+    device,
+    requestedBioId: requestedPin,
+    existingEnrollment: enrollment,
+  });
+  const candidateBioId = pinResolution.pin;
 
   await assertNoBiometricIdConflict({
     deviceId: device._id,
@@ -1018,6 +1118,9 @@ const autoInitiateBiometricEnrollment = async ({
   enrollment.assignedDeviceId = device._id;
   enrollment.branchId = targetBranchId;
   enrollment.biometricUserId = candidateBioId;
+  enrollment.mappingType = pinResolution.mappingType;
+  enrollment.isHardwareException = pinResolution.isHardwareException;
+  enrollment.hardwareExceptionReason = pinResolution.hardwareExceptionReason;
   if (consent) enrollment.consentId = consent._id;
   enrollment.consentStatus = 'GRANTED';
   enrollment.adminApprovalStatus = 'APPROVED';
@@ -1053,11 +1156,58 @@ const autoInitiateBiometricEnrollment = async ({
       deviceId: device._id,
       branchId: targetBranchId,
       status: 'ACTIVE',
+      mappingType: pinResolution.mappingType,
     },
     { upsert: true, new: true }
   );
 
+  // Also ensure paired active devices in the same branch (e.g. CHECK_OUT alongside CHECK_IN)
+  // receive the same unified Member ID mapping when compatible.
+  const siblingDevices = await BiometricDevice.find({
+    branchId: targetBranchId,
+    _id: { $ne: device._id },
+    isActive: true,
+    status: { $ne: 'DISABLED' },
+  }).lean();
+
   const biometricDeviceSyncService = require('./biometricDeviceSyncService');
+  for (const siblingDev of siblingDevices) {
+    const siblingCompat = await validateMemberIdForDevice({
+      memberId: candidateBioId,
+      device: siblingDev,
+      clientProfileId: profile._id,
+      excludeEnrollmentId: enrollment._id,
+    });
+    if (siblingCompat.compatible) {
+      await BiometricUserMapping.findOneAndUpdate(
+        { deviceId: siblingDev._id, biometricUserId: siblingCompat.pin },
+        {
+          biometricUserId: siblingCompat.pin,
+          subjectType: 'CLIENT',
+          clientProfileId: profile._id,
+          userId: profile.userId || userId || null,
+          deviceId: siblingDev._id,
+          branchId: targetBranchId,
+          status: 'ACTIVE',
+          mappingType: pinResolution.mappingType,
+        },
+        { upsert: true, new: true }
+      );
+      if (process.env.BIOMETRIC_REMOTE_USER_SYNC === 'true' && siblingDev.supportsRemoteEnrollment) {
+        try {
+          await biometricDeviceSyncService.syncEnrollmentDeviceUser({
+            enrollment,
+            device: siblingDev,
+            clientProfile: profile,
+            adminUser: actorUser || null,
+          });
+        } catch (syncErr) {
+          console.error(`Sibling device user sync error (${siblingDev.serialNumber}):`, syncErr.message);
+        }
+      }
+    }
+  }
+
   const syncRes = await biometricDeviceSyncService.syncEnrollmentDeviceUser({
     enrollment,
     device,
@@ -1123,10 +1273,14 @@ const approveEnrollment = async (enrollmentId, adminUser, { deviceId = null, bio
 
   const clientProfileId = enrollment.clientProfileId?._id || enrollment.clientProfileId;
   const requestedBioId = String(biometricUserId || '').trim();
-  const candidateBioId =
-    requestedBioId ||
-    enrollment.biometricUserId ||
-    (targetDeviceId ? await allocateUniqueBiometricPin(targetDeviceId) : '');
+  const targetDeviceObj = targetDeviceId ? await BiometricDevice.findById(targetDeviceId).lean() : null;
+  const pinResolution = await resolveUnifiedBiometricPinForClient({
+    clientProfile: enrollment.clientProfileId,
+    device: targetDeviceObj,
+    requestedBioId,
+    existingEnrollment: enrollment,
+  });
+  const candidateBioId = pinResolution.pin;
 
   if (targetDeviceId && candidateBioId) {
     await assertNoBiometricIdConflict({

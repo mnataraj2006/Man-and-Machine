@@ -1,6 +1,5 @@
 const mongoose = require('mongoose');
 const tenantPlugin = require('./plugins/tenantPlugin');
-const ClientSequence = require('./ClientSequence');
 
 const clientProfileSchema = new mongoose.Schema(
   {
@@ -9,6 +8,22 @@ const clientProfileSchema = new mongoose.Schema(
       trim: true,
       uppercase: true,
       immutable: true,
+    },
+    legacyMemberId: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: '',
+    },
+    memberIdSource: {
+      type: String,
+      enum: ['UNIFIED_SEQUENCE', 'LEGACY_RETAINED', 'RECONCILED_FROM_PIN', 'IMPORTED'],
+      default: 'UNIFIED_SEQUENCE',
+    },
+    idReconciliationStatus: {
+      type: String,
+      enum: ['UNIFIED', 'LEGACY_MISMATCH', 'HARDWARE_EXCEPTION', 'CONFLICT_FLAGGED', 'RECONCILED'],
+      default: 'UNIFIED',
     },
     userId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -102,21 +117,28 @@ clientProfileSchema.index(
   { tenantId: 1, clientId: 1 },
   { unique: true, partialFilterExpression: { clientId: { $type: 'string' } } }
 );
+clientProfileSchema.index(
+  { tenantId: 1, legacyMemberId: 1 },
+  { partialFilterExpression: { legacyMemberId: { $type: 'string', $gt: '' } } }
+);
 clientProfileSchema.index({ tenantId: 1, branchId: 1, createdAt: -1 });
 clientProfileSchema.index({ tenantId: 1, userId: 1, createdAt: -1 });
 clientProfileSchema.index({ branchId: 1, trainerId: 1, createdAt: -1 });
 clientProfileSchema.index({ trainerId: 1 });
 
-// Automatically assign permanent sequential clientId on creation
+// Automatically assign permanent sequential numeric Member ID on creation
 clientProfileSchema.pre('save', async function () {
   if (this.isNew && !this.clientId) {
     const session = typeof this.$session === 'function' ? this.$session() : null;
-    this.clientId = await ClientSequence.getNextClientId({ session, tenantId: this.tenantId || null });
+    const { allocateNextMemberId } = require('../services/memberIdService');
+    this.clientId = await allocateNextMemberId({ session, tenantId: this.tenantId || null });
   }
 });
 
-// Prevent clientId modification via findOneAndUpdate / updateOne
+// Prevent clientId modification via findOneAndUpdate / updateOne unless authorized reconciliation
 clientProfileSchema.pre(['findOneAndUpdate', 'updateOne'], function () {
+  const opts = typeof this.getOptions === 'function' ? this.getOptions() : {};
+  if (opts?.allowIdReconciliation === true) return;
   const update = this.getUpdate();
   if (!update) return;
   if (update.clientId !== undefined) delete update.clientId;

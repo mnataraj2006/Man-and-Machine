@@ -150,7 +150,10 @@ export default function ClientBiometricAccess({ onNavigate }) {
                   </div>
                   <div>
                     <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">
-                      Client ID: <strong className="text-[#F03B2E]">{data.clientId || '—'}</strong>
+                      Member ID: <strong className="text-[#F03B2E]">{data.clientId || '—'}</strong>
+                    </span>
+                    <span className="text-[11px] text-[#9CA0A8] block">
+                      This Member ID is also used on connected biometric devices.
                     </span>
                     <h3 className="font-display text-lg font-bold uppercase text-[#F5F5F7]">
                       Status: {status.replace(/_/g, ' ')}
@@ -233,7 +236,12 @@ export default function ClientBiometricAccess({ onNavigate }) {
                         : 'Your biometric enrollment request has been approved.'}
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 text-[11px]">
-                    <div>Your Biometric ID: <strong className="font-mono text-[#F5F5F7]">{enr.biometricUserId || 'Assigned at branch'}</strong></div>
+                    <div>
+                      {enr.biometricUserId && data.clientId && String(enr.biometricUserId) !== String(data.clientId)
+                        ? 'Legacy Biometric PIN: '
+                        : 'Member ID (Device PIN): '}
+                      <strong className="font-mono text-[#F5F5F7]">{enr.biometricUserId || data.clientId || 'Assigned at branch'}</strong>
+                    </div>
                     <div>Branch: <strong className="text-[#F5F5F7]">{data.branch?.city || data.branch?.name || '—'}</strong></div>
                     <div>Device: <strong className="text-[#F5F5F7]">{data.assignedDevice?.deviceName || 'Branch Terminal'}</strong></div>
                   </div>

@@ -27,6 +27,15 @@ const SUPPORTED_DEVICE_MODELS = [
       supportsCheckInOut: true,
       accessGroupModel: 'GROUP_1_GRANT_0_REVOKE',
     },
+    pinConstraints: {
+      pinFormat: 'NUMERIC_ONLY',
+      minPinLength: 1,
+      maxPinLength: 9,
+      maxPinValue: 999999999,
+      allowLeadingZeros: false,
+      allowAlphanumeric: false,
+      reservedPins: ['0'],
+    },
     discoveryHints: {
       ipLocation: 'Menu → Comm. → Ethernet → IP Address',
       serialLocation: 'Menu → System Info → Device Info → Serial Number (or back sticker)',
@@ -104,6 +113,15 @@ const SUPPORTED_DEVICE_MODELS = [
       supportsRemoteEnrollment: false,
       supportsCheckInOut: true,
       accessGroupModel: 'GROUP_1_GRANT_0_REVOKE',
+    },
+    pinConstraints: {
+      pinFormat: 'NUMERIC_ONLY',
+      minPinLength: 1,
+      maxPinLength: 9,
+      maxPinValue: 999999999,
+      allowLeadingZeros: false,
+      allowAlphanumeric: false,
+      reservedPins: ['0'],
     },
     discoveryHints: {
       ipLocation: 'Main Menu → Comm. → Ethernet → IP Address',

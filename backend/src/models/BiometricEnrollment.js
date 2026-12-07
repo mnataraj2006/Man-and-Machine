@@ -62,6 +62,20 @@ const biometricEnrollmentSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    mappingType: {
+      type: String,
+      enum: ['UNIFIED', 'LEGACY_MISMATCH', 'HARDWARE_EXCEPTION', 'MANUAL_OVERRIDE'],
+      default: 'UNIFIED',
+    },
+    isHardwareException: {
+      type: Boolean,
+      default: false,
+    },
+    hardwareExceptionReason: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     enrollmentMethod: {
       type: String,
       enum: ['MANUAL_PHYSICAL', 'REMOTE_ADMIN', 'CLIENT_MOBILE'],

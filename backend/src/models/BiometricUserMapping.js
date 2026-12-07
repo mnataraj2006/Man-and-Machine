@@ -56,6 +56,11 @@ const biometricUserMappingSchema = new mongoose.Schema(
       default: 'ACTIVE',
       index: true,
     },
+    mappingType: {
+      type: String,
+      enum: ['UNIFIED', 'LEGACY_MISMATCH', 'HARDWARE_EXCEPTION', 'MANUAL_OVERRIDE'],
+      default: 'UNIFIED',
+    },
   },
   {
     timestamps: true,

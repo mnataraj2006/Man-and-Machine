@@ -56,27 +56,92 @@ const resolveSequenceArgs = (sessionOrOpts = null, maybeTenantId = null) => {
 };
 
 /**
- * Atomically increments the tenant-scoped client sequence and returns the formatted permanent Client ID (e.g. MM000001).
- * Uses MongoDB findOneAndUpdate with $inc so concurrent registrations never collide.
+ * Atomically ensures the sequence counter is at least `minSequence` without overwriting higher values.
  */
-clientSequenceSchema.statics.getNextClientId = async function (sessionOrOpts = null, maybeTenantId = null) {
-  const { session, tenantId } = resolveSequenceArgs(sessionOrOpts, maybeTenantId);
-  const seqId = tenantId ? `${tenantId}:client` : 'client';
+clientSequenceSchema.statics.ensureSequenceFloor = async function ({
+  seqId,
+  tenantId = null,
+  sequenceKey = 'member_numeric',
+  minSequence = 1000,
+  session = null,
+}) {
+  const safeMin = Math.max(0, Number(minSequence) || 0);
   const options = { returnDocument: 'after', upsert: true };
   if (session) options.session = session;
 
-  const doc = await this.findByIdAndUpdate(
-    seqId,
-    {
-      $inc: { sequence: 1 },
-      $setOnInsert: {
-        tenantId: tenantId ? new mongoose.Types.ObjectId(tenantId) : null,
-        sequenceKey: 'client',
+  try {
+    await this.findOneAndUpdate(
+      { _id: seqId },
+      {
+        $setOnInsert: {
+          tenantId: tenantId ? new mongoose.Types.ObjectId(String(tenantId)) : null,
+          sequenceKey,
+          sequence: safeMin,
+        },
       },
-    },
-    options
+      options
+    );
+  } catch (err) {
+    if (err?.code !== 11000) throw err;
+  }
+
+  const updateOpts = session ? { session } : {};
+  await this.updateOne(
+    { _id: seqId, sequence: { $lt: safeMin } },
+    { $set: { sequence: safeMin } },
+    updateOpts
   );
-  return `MM${String(doc.sequence).padStart(6, '0')}`;
+
+  const readQ = this.findById(seqId);
+  if (session) readQ.session(session);
+  return readQ.lean();
+};
+
+/**
+ * Atomically increments the tenant-scoped unified numeric Member ID sequence (e.g. 1001, 1002, ...).
+ * Uses MongoDB findOneAndUpdate with $inc so concurrent registrations never collide.
+ */
+clientSequenceSchema.statics.getNextMemberNumericId = async function (
+  sessionOrOpts = null,
+  maybeTenantId = null,
+  seedMin = 1000
+) {
+  const { session, tenantId } = resolveSequenceArgs(sessionOrOpts, maybeTenantId);
+  const seqId = tenantId ? `${tenantId}:member_numeric` : 'member_numeric';
+  const safeSeed = Math.max(1000, Number(seedMin) || 1000);
+  const options = { returnDocument: 'after', upsert: true };
+  if (session) options.session = session;
+
+  try {
+    await this.findOneAndUpdate(
+      { _id: seqId },
+      {
+        $setOnInsert: {
+          tenantId: tenantId ? new mongoose.Types.ObjectId(tenantId) : null,
+          sequenceKey: 'member_numeric',
+          sequence: safeSeed,
+        },
+      },
+      options
+    );
+  } catch (err) {
+    if (err?.code !== 11000) throw err;
+  }
+
+  const doc = await this.findOneAndUpdate(
+    { _id: seqId },
+    { $inc: { sequence: 1 } },
+    { returnDocument: 'after', ...(session ? { session } : {}) }
+  );
+  return String(doc.sequence);
+};
+
+/**
+ * Atomically increments the tenant-scoped client sequence and returns the canonical numeric Member ID (e.g. 1001).
+ * Uses MongoDB findOneAndUpdate with $inc so concurrent registrations never collide.
+ */
+clientSequenceSchema.statics.getNextClientId = async function (sessionOrOpts = null, maybeTenantId = null) {
+  return this.getNextMemberNumericId(sessionOrOpts, maybeTenantId, 1000);
 };
 
 /**

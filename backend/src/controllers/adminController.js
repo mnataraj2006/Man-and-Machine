@@ -937,7 +937,7 @@ const getClients = async (req, res, next) => {
     if (searchRegex) {
       const matchedProfiles = await ClientProfile.find({
         ...tenantMatch,
-        clientId: searchRegex,
+        $or: [{ clientId: searchRegex }, { legacyMemberId: searchRegex }],
         userId: { $ne: null },
       })
         .select('userId')
@@ -951,6 +951,7 @@ const getClients = async (req, res, next) => {
       ];
       walkInMatch.$or = [
         { clientId: searchRegex },
+        { legacyMemberId: searchRegex },
         { name: searchRegex },
         { phone: searchRegex },
         { email: searchRegex },
@@ -1291,6 +1292,8 @@ const getClients = async (req, res, next) => {
         userId: isUser ? item._id : null,
         profileId: profile?._id || null,
         clientId: profile?.clientId || '',
+        legacyMemberId: profile?.legacyMemberId || '',
+        idReconciliationStatus: profile?.idReconciliationStatus || 'UNIFIED',
         name: item.name,
         email: item.email,
         phone: item.phone,

@@ -254,6 +254,14 @@ const biometricDeviceSchema = new mongoose.Schema(
       supportsRelayControl: { type: Boolean, default: false },
       supportsRemoteUserSync: { type: Boolean, default: true },
       supportsRemoteEnrollment: { type: Boolean, default: false },
+      pinConstraints: {
+        pinFormat: { type: String, enum: ['NUMERIC_ONLY', 'ALPHANUMERIC'], default: 'NUMERIC_ONLY' },
+        minPinLength: { type: Number, default: 1, min: 1 },
+        maxPinLength: { type: Number, default: 9, min: 1 },
+        maxPinValue: { type: Number, default: 999999999, min: 1 },
+        allowLeadingZeros: { type: Boolean, default: false },
+        allowAlphanumeric: { type: Boolean, default: false },
+      },
     },
     onboarding: {
       currentStep: { type: Number, default: 8, min: 1, max: 8 },

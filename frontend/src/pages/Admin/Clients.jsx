@@ -1317,8 +1317,8 @@ export default function Clients() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by Client ID (MM...), name, phone, or email..."
-              aria-label="Search clients by Client ID, name, phone, or email"
+              placeholder="Search by Member ID (1001, MM...), name, phone, or email..."
+              aria-label="Search members by Member ID, name, phone, or email"
               className="w-full min-h-[44px] pl-10 pr-10 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] placeholder-[#9CA0A8] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] transition-colors"
             />
             {search && (
@@ -2493,8 +2493,15 @@ export default function Clients() {
 
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                             <div>
-                              <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Biometric User ID / PIN</span>
-                              <p className="font-mono font-bold text-[#F5F5F7] mt-0.5">{bio.biometricUserId || 'Not Assigned'}</p>
+                              <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">
+                                {bio.biometricUserId && selectedClient?.clientId && String(bio.biometricUserId) !== String(selectedClient.clientId)
+                                  ? 'Biometric PIN (Legacy / Exception)'
+                                  : 'Member ID (Device PIN)'}
+                              </span>
+                              <p className="font-mono font-bold text-[#F5F5F7] mt-0.5">{bio.biometricUserId || selectedClient?.clientId || 'Not Assigned'}</p>
+                              {(!bio.biometricUserId || (selectedClient?.clientId && String(bio.biometricUserId) === String(selectedClient.clientId))) && (
+                                <span className="text-[10px] text-[#9CA0A8]">This Member ID is also used on connected biometric devices.</span>
+                              )}
                             </div>
                             <div>
                               <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Gym Access Status</span>
@@ -3142,11 +3149,16 @@ export default function Clients() {
                     </div>
                     {newlyCreatedClient.clientId && (
                       <span className="px-2.5 py-0.5 rounded bg-[#111114] border border-emerald-500/30 font-mono text-xs font-bold text-emerald-300">
-                        {newlyCreatedClient.clientId}
+                        Member ID: {newlyCreatedClient.clientId}
                       </span>
                     )}
                   </div>
                   <p className="text-sm font-bold text-[#F5F5F7]">{newlyCreatedClient.name}</p>
+                  {newlyCreatedClient.clientId && (
+                    <p className="text-[11px] text-emerald-300/80">
+                      This Member ID is also used on connected biometric devices.
+                    </p>
+                  )}
                   <p className="text-xs text-[#9CA0A8]">
                     Branch: {newlyCreatedClient.branch?.city || 'Selected Branch'} •{' '}
                     Access: {newlyCreatedClient.accountAccessStatus === 'NOT_CREATED' ? 'Walk-in (No Login)' : 'Invitation Pending'}

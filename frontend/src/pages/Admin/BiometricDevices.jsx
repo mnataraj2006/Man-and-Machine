@@ -1646,12 +1646,12 @@ export default function BiometricDevices({ onNavigate = null }) {
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Biometric User ID (Auto if blank)</label>
+                <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Biometric User ID (Uses Member ID if blank)</label>
                 <input
                   type="text"
                   value={manualForm.biometricUserId}
                   onChange={(e) => setManualForm({ ...manualForm, biometricUserId: e.target.value })}
-                  placeholder="e.g. 1001"
+                  placeholder="Uses Member ID automatically (e.g. 1001)"
                   className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 text-[#F5F5F7] font-mono"
                 />
               </div>

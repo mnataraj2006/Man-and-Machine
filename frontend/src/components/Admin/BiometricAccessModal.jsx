@@ -63,6 +63,8 @@ export default function BiometricAccessModal({
   const enr = enrollmentDetails?.enrollment || {};
   const syncJob = enr.deviceUserSyncJobId || null;
   const assignedPin = enr.biometricUserId || bio.biometricUserId || null;
+  const isUnifiedId = Boolean(client?.clientId && (!assignedPin || String(assignedPin) === String(client.clientId)));
+  const isHardwareException = Boolean(enr.isHardwareException || bio.isHardwareException);
   const deviceName = enr.assignedDeviceId?.deviceName || bio.deviceName || null;
   const serialNumber = enr.assignedDeviceId?.serialNumber || bio.serialNumber || null;
   const verifiedSyncAt = syncJob?.verifiedAt || bio.lastSyncAt || null;
@@ -132,8 +134,11 @@ export default function BiometricAccessModal({
                 <p className="text-[#F5F5F7] font-semibold mt-0.5 truncate">{client?.name || '—'}</p>
               </div>
               <div>
-                <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Client ID</span>
+                <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Member ID</span>
                 <p className="font-mono text-[#F03B2E] font-bold mt-0.5">{client?.clientId || '—'}</p>
+                {client?.legacyMemberId && (
+                  <span className="text-[10px] font-mono text-[#9CA0A8]">Legacy: {client.legacyMemberId}</span>
+                )}
               </div>
               <div>
                 <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Branch</span>
@@ -145,10 +150,17 @@ export default function BiometricAccessModal({
                   {deviceName ? `${deviceName}${serialNumber ? ` (${serialNumber})` : ''}` : 'Branch Terminal'}
                 </p>
               </div>
-              <div>
-                <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Biometric PIN</span>
-                <p className="font-mono font-bold text-[#F5F5F7] mt-0.5">{assignedPin || 'Auto-assigned on setup'}</p>
-              </div>
+              {!isUnifiedId && (
+                <div>
+                  <span className="text-[11px] font-mono uppercase text-[#9CA0A8] flex items-center gap-1.5">
+                    Biometric PIN
+                    <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${isHardwareException ? 'bg-amber-500/20 text-amber-300' : 'bg-zinc-700 text-zinc-300'}`}>
+                      {isHardwareException ? 'Hardware Exception' : 'Legacy Mapping'}
+                    </span>
+                  </span>
+                  <p className="font-mono font-bold text-[#F5F5F7] mt-0.5">{assignedPin}</p>
+                </div>
+              )}
               <div>
                 <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Verified Sync</span>
                 <p className="font-mono text-[#F5F5F7] mt-0.5">
@@ -156,6 +168,16 @@ export default function BiometricAccessModal({
                 </p>
               </div>
             </div>
+            {isUnifiedId && (
+              <p className="text-[11px] text-[#9CA0A8] pt-1 border-t border-[#1e1e1e]">
+                This Member ID is also used on connected biometric devices.
+              </p>
+            )}
+            {isHardwareException && enr.hardwareExceptionReason && (
+              <p className="text-[11px] text-amber-300 pt-1 border-t border-[#1e1e1e]">
+                Hardware compatibility exception: {enr.hardwareExceptionReason}
+              </p>
+            )}
             {ackAt && !verifiedSyncAt && (
               <p className="text-[11px] text-[#9CA0A8] pt-1 border-t border-[#1e1e1e]">
                 Device command acknowledged at {new Date(ackAt).toLocaleString()} (awaiting independent device confirmation).

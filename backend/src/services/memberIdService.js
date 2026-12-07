@@ -1,0 +1,304 @@
+const mongoose = require('mongoose');
+const ClientSequence = require('../models/ClientSequence');
+const { getActiveTenantContext } = require('../utils/tenantContext');
+
+/**
+ * Centralized, concurrency-safe Unified Member ID Service.
+ *
+ * Generates permanent, tenant-scoped numeric Member IDs (e.g. 1001, 1002, ...)
+ * that are directly compatible with eSSL / ZKTeco ADMS biometric hardware PINs.
+ *
+ * Guarantees:
+ * - Atomic MongoDB $inc allocation per tenant (safe across distributed instances)
+ * - No recycling of previously assigned IDs
+ * - Collision-free across members, trainers, employees, and biometric device mappings
+ * - Strict tenant isolation (1001 in Gym A is isolated from 1001 in Gym B)
+ */
+
+const DEFAULT_MEMBER_ID_SEED = 1000; // First allocated ID is 1001
+const MAX_HARDWARE_SAFE_PIN = 999999999; // 9-digit positive integer (eSSL X2008 / ZKTeco safe)
+const NUMERIC_MEMBER_ID_RE = /^[1-9]\d{0,8}$/;
+const CONTROL_CHAR_RE = /[\r\n\t\0]/;
+
+const getReservedMemberIds = () => {
+  const reserved = new Set(['0']);
+  const testPin = String(process.env.BIOMETRIC_TEST_PIN || '9999').trim();
+  if (testPin) reserved.add(testPin);
+  return reserved;
+};
+
+const normalizeTenantObjectId = (tenantId) => {
+  if (!tenantId) {
+    const ctx = getActiveTenantContext();
+    if (ctx?.tenantId) tenantId = ctx.tenantId;
+  }
+  if (!tenantId) return null;
+  if (tenantId instanceof mongoose.Types.ObjectId) return tenantId;
+  if (mongoose.Types.ObjectId.isValid(String(tenantId))) {
+    return new mongoose.Types.ObjectId(String(tenantId));
+  }
+  return null;
+};
+
+const isValidNumericMemberId = (value) => {
+  if (value === null || value === undefined) return false;
+  const raw = String(value);
+  if (CONTROL_CHAR_RE.test(raw)) return false;
+  const clean = raw.trim();
+  if (!NUMERIC_MEMBER_ID_RE.test(clean)) return false;
+  const num = Number(clean);
+  return Number.isSafeInteger(num) && num >= 1 && num <= MAX_HARDWARE_SAFE_PIN;
+};
+
+const isReservedMemberId = (value) => {
+  const clean = String(value ?? '').trim();
+  return getReservedMemberIds().has(clean);
+};
+
+/**
+ * Computes the highest existing numeric ID or biometric PIN in use within a tenant
+ * across ClientProfile, BiometricUserMapping, BiometricEnrollment, TrainerProfile, and Employee.
+ * Used to safely initialize or advance the tenant sequence without colliding with existing records.
+ */
+const getMaxExistingNumericIdInTenant = async (tenantId, session = null) => {
+  const tenantObjId = normalizeTenantObjectId(tenantId);
+  const scopeFilter = tenantObjId ? { tenantId: tenantObjId } : { tenantId: null };
+
+  const ClientProfile = mongoose.model('ClientProfile');
+  const BiometricUserMapping = mongoose.model('BiometricUserMapping');
+  const BiometricEnrollment = mongoose.model('BiometricEnrollment');
+  const TrainerProfile = mongoose.model('TrainerProfile');
+  const Employee = mongoose.model('Employee');
+
+  const attachSession = (q) => (session ? q.session(session) : q);
+
+  const [clients, mappings, enrollments, trainers, employees] = await Promise.all([
+    attachSession(
+      ClientProfile.find({ ...scopeFilter, clientId: { $regex: '^[1-9]\\d{0,8}$' } })
+        .select('clientId')
+        .lean()
+    ),
+    attachSession(
+      BiometricUserMapping.find({ ...scopeFilter, biometricUserId: { $regex: '^[1-9]\\d{0,8}$' } })
+        .select('biometricUserId')
+        .lean()
+    ),
+    attachSession(
+      BiometricEnrollment.find({
+        ...scopeFilter,
+        biometricUserId: { $regex: '^[1-9]\\d{0,8}$' },
+        status: { $nin: ['REJECTED', 'REVOKED', 'FAILED'] },
+      })
+        .select('biometricUserId')
+        .lean()
+    ),
+    attachSession(
+      TrainerProfile.find({ ...scopeFilter, biometricUserId: { $regex: '^[1-9]\\d{0,8}$' } })
+        .select('biometricUserId')
+        .lean()
+    ),
+    attachSession(
+      Employee.find({ ...scopeFilter, biometricUserId: { $regex: '^[1-9]\\d{0,8}$' } })
+        .select('biometricUserId')
+        .lean()
+    ),
+  ]);
+
+  let maxNum = DEFAULT_MEMBER_ID_SEED;
+  const reserved = getReservedMemberIds();
+
+  const consider = (val) => {
+    const clean = String(val || '').trim();
+    if (!NUMERIC_MEMBER_ID_RE.test(clean)) return;
+    // Do not let a high reserved test PIN (e.g. 9999) inflate the normal sequence
+    if (reserved.has(clean)) return;
+    const n = parseInt(clean, 10);
+    if (!Number.isNaN(n) && n > maxNum && n <= MAX_HARDWARE_SAFE_PIN) {
+      maxNum = n;
+    }
+  };
+
+  for (const c of clients) consider(c.clientId);
+  for (const m of mappings) consider(m.biometricUserId);
+  for (const e of enrollments) consider(e.biometricUserId);
+  for (const t of trainers) consider(t.biometricUserId);
+  for (const emp of employees) consider(emp.biometricUserId);
+
+  return maxNum;
+};
+
+/**
+ * Checks whether a candidate numeric Member ID is already used by any member,
+ * trainer, employee, or biometric mapping within the tenant.
+ */
+const findTenantIdCollisions = async ({ tenantId, candidateId, excludeClientProfileId = null, session = null }) => {
+  const cleanId = String(candidateId ?? '').trim();
+  const tenantObjId = normalizeTenantObjectId(tenantId);
+  const scopeFilter = tenantObjId ? { tenantId: tenantObjId } : { tenantId: null };
+
+  const ClientProfile = mongoose.model('ClientProfile');
+  const BiometricUserMapping = mongoose.model('BiometricUserMapping');
+  const BiometricEnrollment = mongoose.model('BiometricEnrollment');
+  const TrainerProfile = mongoose.model('TrainerProfile');
+  const Employee = mongoose.model('Employee');
+
+  const attachSession = (q) => (session ? q.session(session) : q);
+
+  const clientFilter = { ...scopeFilter, clientId: cleanId };
+  if (excludeClientProfileId) {
+    clientFilter._id = { $ne: excludeClientProfileId };
+  }
+
+  const enrollmentFilter = {
+    ...scopeFilter,
+    biometricUserId: cleanId,
+    status: { $nin: ['REJECTED', 'REVOKED', 'FAILED'] },
+  };
+  if (excludeClientProfileId) {
+    enrollmentFilter.clientProfileId = { $ne: excludeClientProfileId };
+  }
+
+  const mappingFilter = { ...scopeFilter, biometricUserId: cleanId };
+  if (excludeClientProfileId) {
+    mappingFilter.clientProfileId = { $ne: excludeClientProfileId };
+  }
+
+  const [clientHit, mappingHit, enrollmentHit, trainerHit, employeeHit] = await Promise.all([
+    attachSession(ClientProfile.findOne(clientFilter).select('_id clientId name').lean()),
+    attachSession(BiometricUserMapping.findOne(mappingFilter).select('_id subjectType deviceId biometricUserId').lean()),
+    attachSession(BiometricEnrollment.findOne(enrollmentFilter).select('_id subjectType assignedDeviceId biometricUserId').lean()),
+    attachSession(TrainerProfile.findOne({ ...scopeFilter, biometricUserId: cleanId }).select('_id userId biometricUserId').lean()),
+    attachSession(Employee.findOne({ ...scopeFilter, biometricUserId: cleanId }).select('_id employeeId name biometricUserId').lean()),
+  ]);
+
+  const conflicts = [];
+  if (clientHit) conflicts.push({ type: 'CLIENT', id: clientHit._id, label: clientHit.name || clientHit.clientId });
+  if (mappingHit) conflicts.push({ type: `BIOMETRIC_MAPPING_${mappingHit.subjectType}`, id: mappingHit._id, deviceId: mappingHit.deviceId });
+  if (enrollmentHit) conflicts.push({ type: `BIOMETRIC_ENROLLMENT_${enrollmentHit.subjectType}`, id: enrollmentHit._id, deviceId: enrollmentHit.assignedDeviceId });
+  if (trainerHit) conflicts.push({ type: 'TRAINER', id: trainerHit._id });
+  if (employeeHit) conflicts.push({ type: 'EMPLOYEE', id: employeeHit._id, label: employeeHit.name || employeeHit.employeeId });
+
+  return conflicts;
+};
+
+/**
+ * Atomically allocates the next unique, hardware-compatible numeric Member ID for a tenant.
+ * Safe for 100+ concurrent registrations and multi-instance distributed deployments.
+ */
+const allocateNextMemberId = async ({ tenantId = null, session = null } = {}) => {
+  const tenantObjId = normalizeTenantObjectId(tenantId);
+  const tenantStr = tenantObjId ? String(tenantObjId) : null;
+  const seqId = tenantStr ? `${tenantStr}:member_numeric` : 'member_numeric';
+
+  // Fast path: check if the sequence already exists to avoid scanning collections on every registration
+  const seqQuery = ClientSequence.findById(seqId).select('sequence');
+  if (session) seqQuery.session(session);
+  const existingSeq = await seqQuery.lean();
+
+  if (!existingSeq) {
+    const seedMin = await getMaxExistingNumericIdInTenant(tenantObjId, session);
+    await ClientSequence.ensureSequenceFloor({
+      seqId,
+      tenantId: tenantObjId,
+      sequenceKey: 'member_numeric',
+      minSequence: seedMin,
+      session,
+    });
+  }
+
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const candidate = await ClientSequence.getNextMemberNumericId({
+      session,
+      tenantId: tenantObjId,
+      seedMin: DEFAULT_MEMBER_ID_SEED,
+    });
+
+    if (isReservedMemberId(candidate)) {
+      continue;
+    }
+
+    const conflicts = await findTenantIdCollisions({
+      tenantId: tenantObjId,
+      candidateId: candidate,
+      session,
+    });
+
+    if (conflicts.length === 0) {
+      return candidate;
+    }
+  }
+
+  const err = new Error('Unable to allocate a unique Member ID after maximum retries. Please retry.');
+  err.statusCode = 409;
+  throw err;
+};
+
+/**
+ * Validates an externally imported numeric Member ID against tenant and hardware rules
+ * before allowing an authorized import operation.
+ */
+const validateImportedMemberId = async ({ tenantId, candidateId, session = null }) => {
+  const clean = String(candidateId ?? '').trim();
+  if (!isValidNumericMemberId(clean)) {
+    return {
+      valid: false,
+      reasonCode: 'INVALID_FORMAT',
+      reason: 'Imported Member ID must be a positive 1-9 digit integer without leading zeros.',
+      conflicts: [],
+    };
+  }
+  if (isReservedMemberId(clean)) {
+    return {
+      valid: false,
+      reasonCode: 'RESERVED_ID',
+      reason: `Member ID "${clean}" is reserved and cannot be assigned.`,
+      conflicts: [],
+    };
+  }
+  const conflicts = await findTenantIdCollisions({ tenantId, candidateId: clean, session });
+  if (conflicts.length > 0) {
+    return {
+      valid: false,
+      reasonCode: 'ID_COLLISION',
+      reason: `Member ID "${clean}" conflicts with an existing ${conflicts[0].type} record in this gym.`,
+      conflicts,
+    };
+  }
+  return { valid: true, normalizedId: clean, reasonCode: null, reason: null, conflicts: [] };
+};
+
+/**
+ * Advances the tenant's Member ID sequence after an authorized import or reconciliation
+ * so future registrations never collide with imported/reconciled IDs.
+ */
+const advanceMemberIdSequence = async ({ tenantId, minSequence, session = null }) => {
+  const tenantObjId = normalizeTenantObjectId(tenantId);
+  const tenantStr = tenantObjId ? String(tenantObjId) : null;
+  const seqId = tenantStr ? `${tenantStr}:member_numeric` : 'member_numeric';
+  const parsed = Number(minSequence);
+  if (!Number.isSafeInteger(parsed) || parsed < DEFAULT_MEMBER_ID_SEED) {
+    return null;
+  }
+  const safeMin = Math.min(parsed, MAX_HARDWARE_SAFE_PIN - 1);
+  return ClientSequence.ensureSequenceFloor({
+    seqId,
+    tenantId: tenantObjId,
+    sequenceKey: 'member_numeric',
+    minSequence: safeMin,
+    session,
+  });
+};
+
+module.exports = {
+  DEFAULT_MEMBER_ID_START: DEFAULT_MEMBER_ID_SEED + 1,
+  DEFAULT_MEMBER_ID_SEED,
+  MAX_HARDWARE_SAFE_PIN,
+  NUMERIC_MEMBER_ID_RE,
+  isValidNumericMemberId,
+  isReservedMemberId,
+  getMaxExistingNumericIdInTenant,
+  findTenantIdCollisions,
+  allocateNextMemberId,
+  validateImportedMemberId,
+  advanceMemberIdSequence,
+};
