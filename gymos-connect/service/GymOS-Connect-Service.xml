@@ -2,8 +2,8 @@
   <id>GymOSConnectBridge</id>
   <name>GymOS Connect Background Bridge</name>
   <description>Receives local biometric terminal ADMS events, stores them safely in SQLite, and syncs them to GymOS Cloud.</description>
-  <executable>%BASE%\..\GymOS Connect.exe</executable>
-  <arguments>"%BASE%\..\resources\app.asar\bridge\src\server.js"</arguments>
+  <executable>%BASE%\..\..\GymOS Connect.exe</executable>
+  <arguments>"%BASE%\..\app.asar\bridge\src\server.js"</arguments>
   <workingdirectory>%ProgramData%\GymOS Connect</workingdirectory>
   <startmode>Automatic</startmode>
   <delayedAutoStart>false</delayedAutoStart>

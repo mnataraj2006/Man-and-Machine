@@ -113,7 +113,14 @@ function restartWindowsServiceSync() {
     execFileSync('sc.exe', ['start', 'GymOSConnectBridge'], { windowsHide: true, timeout: 10000 });
     return { ok: true, message: 'Background service restarted.' };
   } catch (err) {
-    return { ok: false, message: err.message || 'Service restart requires Administrator privileges.' };
+    const rawMsg = String(err?.stderr || err?.message || '');
+    const isAccessDenied = rawMsg.toLowerCase().includes('access is denied') || rawMsg.includes('5');
+    return {
+      ok: false,
+      message: isAccessDenied
+        ? 'Starting or stopping the Windows Service requires Administrator privileges. Open Services (services.msc) as Administrator or re-run the installer.'
+        : rawMsg || 'Failed to restart GymOSConnectBridge service.',
+    };
   }
 }
 
@@ -211,14 +218,25 @@ function setupTray() {
 function registerIpcHandlers() {
   ipcMain.handle('get-state', async () => {
     const config = credentialStore.loadConfig();
+    const paths = credentialStore.getPaths();
     const adapters = networkUtils.detectNetworkAdapters();
     const recommendedAdapter = adapters.find((a) => a.recommended) || adapters[0] || null;
     const selectedAdapter =
       adapters.find((a) => config.lastKnownIp && a.address === config.lastKnownIp) || recommendedAdapter;
     const serviceStatus = networkUtils.getWindowsServiceStatus('GymOSConnectBridge');
+    const legacyServiceStatus = networkUtils.getWindowsServiceStatus('ManAndMachineADMSBridge');
     const firewallStatus = networkUtils.getFirewallRuleStatus('GymOS Connect ADMS');
     const localHealth = await getLocalBridgeHealth(config.bridgePort || 8081);
     const sqlite = readLocalSqliteSnapshot();
+    const serviceDiagnostics = networkUtils.readServiceStartupDiagnostics(paths.logsDir);
+
+    const cloudUrl = (config.cloudUrl || credentialStore.DEFAULT_PRODUCTION_CLOUD_URL).replace(/\/+$/, '');
+    const cloudPing = await fetchJson(`${cloudUrl}/api/health`, { timeoutMs: 4000 });
+    const cloudHealth = {
+      reachable: cloudPing.ok,
+      statusCode: cloudPing.status,
+      error: cloudPing.ok ? null : (cloudPing.error || `HTTP ${cloudPing.status || 0}`),
+    };
 
     const ipChanged = Boolean(
       config.lastKnownIp &&
@@ -235,8 +253,11 @@ function registerIpcHandlers() {
       recommendedIp: recommendedAdapter?.address || '127.0.0.1',
       ipChanged,
       serviceStatus,
+      legacyServiceStatus,
+      serviceDiagnostics,
       firewallStatus,
       localHealth,
+      cloudHealth,
       sqlite,
     };
   });
@@ -455,6 +476,8 @@ function registerIpcHandlers() {
 
     // 1. Windows service running
     const svc = networkUtils.getWindowsServiceStatus('GymOSConnectBridge');
+    const legacySvc = networkUtils.getWindowsServiceStatus('ManAndMachineADMSBridge');
+    const serviceDiag = networkUtils.readServiceStartupDiagnostics(credentialStore.getPaths().logsDir);
     results.push({
       key: 'service',
       label: '1. Windows Service Running',
@@ -465,12 +488,18 @@ function registerIpcHandlers() {
           : svc.installed
             ? 'FAILED'
             : 'REQUIRES_MANUAL_ACTION',
-      evidence: svc.statusText,
+      evidence: svc.running
+        ? svc.statusText
+        : serviceDiag.lastError
+          ? `${svc.statusText} — Last error (${serviceDiag.source}): ${serviceDiag.lastError}`
+          : svc.statusText,
       action: !svc.supported || svc.running
         ? ''
-        : svc.installed
-          ? 'Click "Restart Service" or start GymOSConnectBridge in Windows Services (services.msc).'
-          : 'Re-run the GymOS Connect installer as Administrator to register the Windows Service.',
+        : serviceDiag.hint
+          ? serviceDiag.hint
+          : svc.installed
+            ? 'Click "Restart Service" or start GymOSConnectBridge in Windows Services (services.msc).'
+            : 'Re-run the GymOS Connect installer as Administrator to register the Windows Service.',
     });
 
     // 2. Local database writable
@@ -541,12 +570,16 @@ function registerIpcHandlers() {
       evidence: localHealth.reachable
         ? `ADMS listener active on 0.0.0.0:${port} (local health HTTP ${localHealth.statusCode}).`
         : !portCheck.available
-          ? `The configured ADMS port ${port} is already in use by another application.`
+          ? legacySvc.running
+            ? `Port ${port} is occupied by legacy service ManAndMachineADMSBridge.`
+            : `The configured ADMS port ${port} is already in use by another application.`
           : `ADMS listener is not responding on port ${port} (${localHealth.error || 'offline'}).`,
       action: localHealth.reachable
         ? ''
         : !portCheck.available
-          ? `Free port ${port} or change ADMS Listening Port in Settings.`
+          ? legacySvc.running
+            ? 'Stop and disable the legacy ManAndMachineADMSBridge service (or re-run the GymOS Connect installer).'
+            : `Free port ${port} or change ADMS Listening Port in Settings.`
           : 'Start the GymOS Connect background service.',
     });
 

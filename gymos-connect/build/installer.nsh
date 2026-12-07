@@ -7,11 +7,13 @@
 !macroend
 
 !macro customInstall
-  ; Stop existing service cleanly during upgrade/repair
+  ; Stop existing GymOS Connect service and any legacy ADMS bridge service cleanly during upgrade/repair
   nsExec::ExecToLog 'sc.exe stop GymOSConnectBridge'
-  Sleep 1500
+  nsExec::ExecToLog 'sc.exe stop ManAndMachineADMSBridge'
+  nsExec::ExecToLog 'sc.exe config ManAndMachineADMSBridge start= disabled'
+  Sleep 2000
 
-  ; Create mutable ProgramData directories outside Program Files
+  ; Create mutable ProgramData directories outside Program Files (preserving existing config/data/SQLite)
   SetShellVarContext all
   CreateDirectory "$APPDATA\GymOS Connect"
   CreateDirectory "$APPDATA\GymOS Connect\data"
@@ -23,9 +25,32 @@
 
   ; Install or update Windows Service via WinSW
   nsExec::ExecToLog '"$INSTDIR\resources\service\GymOS-Connect-Service.exe" uninstall'
-  nsExec::ExecToLog '"$INSTDIR\resources\service\GymOS-Connect-Service.exe" install'
+  nsExec::ExecToStack '"$INSTDIR\resources\service\GymOS-Connect-Service.exe" install'
+  Pop $0
+  Pop $1
+  DetailPrint "Service install exit code: $0 ($1)"
+  ${If} $0 != 0
+    MessageBox MB_OK|MB_ICONSTOP "GymOS Connect failed to register the Windows background service (exit code $0).$\r$\n$\r$\nCheck logs in $APPDATA\GymOS Connect\logs for details."
+    Abort
+  ${EndIf}
+
   nsExec::ExecToLog 'sc.exe failure GymOSConnectBridge reset= 86400 actions= restart/5000/restart/10000/restart/30000'
-  nsExec::ExecToLog 'sc.exe start GymOSConnectBridge'
+  nsExec::ExecToLog 'sc.exe failureflag GymOSConnectBridge 1'
+
+  ; Start the background service and verify it reaches RUNNING state
+  nsExec::ExecToStack 'sc.exe start GymOSConnectBridge'
+  Pop $0
+  Pop $1
+  DetailPrint "Service start exit code: $0 ($1)"
+  Sleep 2500
+
+  nsExec::ExecToStack 'powershell.exe -NoProfile -NonInteractive -Command "if ((Get-Service -Name GymOSConnectBridge -ErrorAction SilentlyContinue).Status -eq ''Running'') { exit 0 } else { exit 1 }"'
+  Pop $2
+  Pop $3
+  ${If} $2 != 0
+    MessageBox MB_OK|MB_ICONSTOP "GymOS Connect Background Bridge service failed to start after installation (start code $0).$\r$\n$\r$\nPlease inspect $APPDATA\GymOS Connect\logs\GymOS-Connect-Service.wrapper.log and startup-error.log."
+    Abort
+  ${EndIf}
 
   ; Configure restricted Windows Firewall rule (Private and Domain LAN profiles only, never Public)
   nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="GymOS Connect ADMS"'

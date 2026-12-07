@@ -1,3 +1,5 @@
+const fs = require('node:fs');
+const path = require('node:path');
 const os = require('node:os');
 const net = require('node:net');
 const { execFileSync } = require('node:child_process');
@@ -127,10 +129,59 @@ function getFirewallRuleStatus(ruleName = 'GymOS Connect ADMS') {
   }
 }
 
+function readServiceStartupDiagnostics(logsDir) {
+  const result = {
+    lastError: '',
+    hint: '',
+    source: '',
+    ts: null,
+  };
+  if (!logsDir || !fs.existsSync(logsDir)) return result;
+
+  const startupLog = path.join(logsDir, 'startup-error.log');
+  if (fs.existsSync(startupLog)) {
+    try {
+      const lines = fs.readFileSync(startupLog, 'utf8').trim().split(/\r?\n/).filter(Boolean);
+      if (lines.length > 0) {
+        const last = JSON.parse(lines[lines.length - 1]);
+        result.lastError = last.message || '';
+        result.hint = last.hint || '';
+        result.source = 'startup-error.log';
+        result.ts = last.ts || null;
+        return result;
+      }
+    } catch {
+      // fall through to wrapper log
+    }
+  }
+
+  const wrapperLog = path.join(logsDir, 'GymOS-Connect-Service.wrapper.log');
+  if (fs.existsSync(wrapperLog)) {
+    try {
+      const lines = fs.readFileSync(wrapperLog, 'utf8').trim().split(/\r?\n/);
+      for (let i = lines.length - 1; i >= 0; i -= 1) {
+        if (lines[i].includes('ERROR -') || lines[i].includes('Win32Exception')) {
+          result.lastError = lines.slice(i, Math.min(i + 2, lines.length)).join(' | ').trim();
+          result.source = 'GymOS-Connect-Service.wrapper.log';
+          result.hint = lines[i].includes('cannot find the file')
+            ? 'Service executable path mismatch. Re-run the GymOS Connect v2.0.2+ installer as Administrator.'
+            : 'Inspect GymOS-Connect-Service.wrapper.log in ProgramData\\GymOS Connect\\logs.';
+          return result;
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  return result;
+}
+
 module.exports = {
   detectNetworkAdapters,
   checkPortAvailable,
   getWindowsServiceStatus,
   getFirewallRuleStatus,
   isVirtualOrVpnAdapter,
+  readServiceStartupDiagnostics,
 };

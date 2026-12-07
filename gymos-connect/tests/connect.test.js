@@ -79,3 +79,25 @@ test('4. Clear pairing removes stored credential cleanly', () => {
   assert.equal(cleared.paired, false);
   assert.equal(credentialStore.loadCredential(), '');
 });
+
+test('5. WinSW service XML points to valid relative Electron exe and app.asar paths', () => {
+  const xmlPath = path.join(__dirname, '..', 'service', 'GymOS-Connect-Service.xml');
+  const xml = fs.readFileSync(xmlPath, 'utf8');
+  assert.ok(xml.includes('<executable>%BASE%\\..\\..\\GymOS Connect.exe</executable>'));
+  assert.ok(xml.includes('<arguments>"%BASE%\\..\\app.asar\\bridge\\src\\server.js"</arguments>'));
+  assert.ok(xml.includes('<env name="ELECTRON_RUN_AS_NODE" value="1" />'));
+});
+
+test('6. Startup diagnostics reader parses persistent startup-error.log', () => {
+  const logsDir = path.join(tempRoot, 'logs-diag-test');
+  fs.mkdirSync(logsDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(logsDir, 'startup-error.log'),
+    `${JSON.stringify({ ts: '2026-12-07T14:00:00.000Z', message: 'Port 8081 is already in use', hint: 'Free port 8081' })}\n`,
+    'utf8'
+  );
+  const diag = networkUtils.readServiceStartupDiagnostics(logsDir);
+  assert.equal(diag.source, 'startup-error.log');
+  assert.equal(diag.lastError, 'Port 8081 is already in use');
+  assert.equal(diag.hint, 'Free port 8081');
+});

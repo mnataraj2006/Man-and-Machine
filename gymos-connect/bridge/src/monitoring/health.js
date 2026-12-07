@@ -1,4 +1,4 @@
-function createHealthMonitor({ settings, queue, renderClient, deviceRegistry = null }) {
+function createHealthMonitor({ settings, queue, renderClient, deviceRegistry = null, heartbeatState = null }) {
   const startedAt = new Date().toISOString();
   const startMs = Date.now();
 
@@ -7,6 +7,7 @@ function createHealthMonitor({ settings, queue, renderClient, deviceRegistry = n
     const devices = queue.getDeviceStates();
     const cloud = renderClient.getCloudState();
     const registry = deviceRegistry ? deviceRegistry.getRegistryStatus() : null;
+    const heartbeat = heartbeatState ? { ...heartbeatState } : null;
 
     let status = 'healthy';
     if (queueStats.failed > 0 || (queueStats.pending > 0 && cloud.reachable === false)) {
@@ -30,6 +31,7 @@ function createHealthMonitor({ settings, queue, renderClient, deviceRegistry = n
       registry,
       queue: queueStats,
       cloud,
+      heartbeat,
       devices,
     };
   }

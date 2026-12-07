@@ -105,15 +105,19 @@ function renderSidebarAndHeader() {
 
   const pill = el('sidebar-status-pill');
   pill.className = 'status-pill';
+  const cloudReachable = d.cloudHealth ? d.cloudHealth.reachable : d.localHealth?.data?.cloud?.reachable;
   if (!isPaired) {
     pill.textContent = 'Setup Required';
     pill.classList.add('warn');
-  } else if (d.localHealth?.reachable) {
-    pill.textContent = 'Connected';
-    pill.classList.add('ok');
-  } else {
+  } else if (!d.localHealth?.reachable) {
     pill.textContent = 'Service Offline';
     pill.classList.add('err');
+  } else if (cloudReachable === false) {
+    pill.textContent = 'Cloud Offline';
+    pill.classList.add('warn');
+  } else {
+    pill.textContent = 'Connected';
+    pill.classList.add('ok');
   }
 
   const warnBox = el('banner-warning');
@@ -333,15 +337,27 @@ function renderMainTabs() {
     const adapterName = d.selectedAdapter?.name || 'No physical LAN adapter';
     const admsPort = cfg.bridgePort || 8081;
     const cloudInfo = d.localHealth?.data?.cloud || {};
+    const heartbeatInfo = d.localHealth?.data?.heartbeat || {};
+    const cloudReachable = d.cloudHealth ? d.cloudHealth.reachable : cloudInfo.reachable;
+    const cloudStatusText = cloudReachable === true ? 'Reachable (HTTP 200)' : cloudReachable === false ? 'Unreachable' : 'Unknown';
+    const heartbeatStatusText = !d.localHealth?.reachable
+      ? 'Inactive (Service Offline)'
+      : heartbeatInfo.lastSuccessAt
+        ? `Active (${fmtTime(heartbeatInfo.lastSuccessAt)})`
+        : heartbeatInfo.lastError
+          ? `Failed (${heartbeatInfo.lastError})`
+          : 'Pending';
     const lastDeviceComm = state.devices
       .map((dev) => dev.localLastSeenAt || dev.lastHeartbeatAt)
       .filter(Boolean)
       .sort()
       .pop();
     const configError = !d.localHealth?.reachable
-      ? 'Local ADMS listener is not responding. Check Windows Service or port conflicts.'
-      : cloudInfo.reachable === false
-        ? `Cloud sync error: ${cloudInfo.lastError || 'GymOS Cloud unreachable'}`
+      ? (d.serviceDiagnostics?.lastError
+          ? `Background service is offline: ${d.serviceDiagnostics.lastError}${d.serviceDiagnostics.hint ? ` — ${d.serviceDiagnostics.hint}` : ''}`
+          : 'Background service is not running or ADMS port is not listening. Check Diagnostics or Windows Services.')
+      : cloudReachable === false
+        ? `Cloud connectivity error: ${d.cloudHealth?.error || cloudInfo.lastError || 'GymOS Cloud unreachable'}`
         : !d.firewallStatus?.configured && d.firewallStatus?.supported
           ? 'Windows Firewall rule "GymOS Connect ADMS" is missing or disabled.'
           : '';
@@ -349,13 +365,13 @@ function renderMainTabs() {
       ${configError ? `<div class="alert alert-warning">${escapeHtml(configError)}</div>` : ''}
       <div class="grid-3" style="margin-bottom:14px;">
         <div class="stat-box"><div class="stat-label">Workspace Pairing</div><div class="stat-value">${cfg.paired ? 'Paired' : 'Not Paired'}</div><div class="stat-sub">${escapeHtml(cfg.bridgeName || cfg.tenant?.name || '')}</div></div>
-        <div class="stat-box"><div class="stat-label">Local Service & Cloud</div><div class="stat-value">${d.localHealth?.reachable ? 'Listening' : 'Offline'} / ${cloudInfo.reachable === false ? 'Cloud Offline' : 'Cloud OK'}</div><div class="stat-sub">Service: ${escapeHtml(d.serviceStatus?.statusText || 'Unknown')}</div></div>
-        <div class="stat-box"><div class="stat-label">Device Server Config</div><div class="stat-value mono">${escapeHtml(localIp)}:${escapeHtml(admsPort)}</div><div class="stat-sub">Adapter: ${escapeHtml(adapterName)}</div></div>
+        <div class="stat-box"><div class="stat-label">Background Service</div><div class="stat-value">${d.localHealth?.reachable ? 'Running & Listening' : escapeHtml(d.serviceStatus?.statusText || 'Offline')}</div><div class="stat-sub">Windows Service: ${escapeHtml(d.serviceStatus?.statusText || 'Unknown')}</div></div>
+        <div class="stat-box"><div class="stat-label">Cloud & Heartbeat</div><div class="stat-value">${escapeHtml(cloudStatusText)}</div><div class="stat-sub">Heartbeat: ${escapeHtml(heartbeatStatusText)}</div></div>
       </div>
-      <div class="grid-3">
+      <div class="grid-3" style="margin-bottom:14px;">
+        <div class="stat-box"><div class="stat-label">Device Server Config</div><div class="stat-value mono">${escapeHtml(localIp)}:${escapeHtml(admsPort)}</div><div class="stat-sub">Adapter: ${escapeHtml(adapterName)}</div></div>
         <div class="stat-box"><div class="stat-label">Connected Devices</div><div class="stat-value">${state.devices.length}</div><div class="stat-sub">Last comm: ${fmtTime(lastDeviceComm)}</div></div>
-        <div class="stat-box"><div class="stat-label">Pending Offline Events</div><div class="stat-value">${q.pending}</div><div class="stat-sub">Failed: ${q.failed}</div></div>
-        <div class="stat-box"><div class="stat-label">Synced Today</div><div class="stat-value">${d.sqlite?.todaySyncedCount || 0}</div><div class="stat-sub">Last sync: ${fmtTime(q.lastDeliveredAt)}</div></div>
+        <div class="stat-box"><div class="stat-label">Offline Queue & Sync</div><div class="stat-value">${d.sqlite?.todaySyncedCount || 0} synced today</div><div class="stat-sub">Pending: ${q.pending} | Failed: ${q.failed}</div></div>
       </div>`;
     return;
   }

@@ -1,5 +1,7 @@
+const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
+const path = require('node:path');
 const { loadSettings } = require('./config/settings');
 const credentialStore = require('./config/credentialStore');
 const { createLogger } = require('./monitoring/logger');
@@ -22,9 +24,16 @@ function createBridgeServer(customSettings = null, customOptions = {}) {
   const db = openDatabase(settings.sqliteDbPath);
   const queue = createEventQueue(db);
   const renderClient = createRenderClient(settings, logger);
+  const heartbeatState = {
+    lastAttemptAt: null,
+    lastSuccessAt: null,
+    lastError: null,
+    lastStatusCode: null,
+    consecutiveFailures: 0,
+  };
   const deviceRegistry = createDeviceRegistry({ db, renderClient, settings, logger });
   const retryManager = createRetryManager({ queue, renderClient, settings, logger });
-  const healthMonitor = createHealthMonitor({ settings, queue, renderClient, deviceRegistry });
+  const healthMonitor = createHealthMonitor({ settings, queue, renderClient, deviceRegistry, heartbeatState });
   const requestHandler = createRequestHandler({
     settings,
     queue,
@@ -44,6 +53,7 @@ function createBridgeServer(customSettings = null, customOptions = {}) {
     if (settings.paired === false) return Promise.resolve();
     const stats = queue.getQueueStats();
     const todaySyncedCount = typeof queue.getTodaySyncedCount === 'function' ? queue.getTodaySyncedCount() : 0;
+    heartbeatState.lastAttemptAt = new Date().toISOString();
     return renderClient
       .sendBridgeHeartbeat({
         bridgeId: settings.bridgeId || 'default',
@@ -59,7 +69,23 @@ function createBridgeServer(customSettings = null, customOptions = {}) {
         todaySyncedCount,
         lastError: renderClient.getCloudState().lastError || '',
       })
-      .catch(() => {});
+      .then((res) => {
+        if (res && res.ok) {
+          heartbeatState.lastSuccessAt = new Date().toISOString();
+          heartbeatState.lastError = null;
+          heartbeatState.lastStatusCode = res.statusCode || 200;
+          heartbeatState.consecutiveFailures = 0;
+        } else {
+          heartbeatState.consecutiveFailures += 1;
+          heartbeatState.lastStatusCode = res?.statusCode || 0;
+          heartbeatState.lastError = res?.error || (res?.statusCode ? `HTTP ${res.statusCode}` : 'Heartbeat failed');
+        }
+      })
+      .catch((err) => {
+        heartbeatState.consecutiveFailures += 1;
+        heartbeatState.lastStatusCode = 0;
+        heartbeatState.lastError = err?.message || 'Heartbeat error';
+      });
   }
 
   function startActiveBridgeRuntime() {
@@ -181,16 +207,65 @@ function createBridgeServer(customSettings = null, customOptions = {}) {
   };
 }
 
+function getActionableStartupHint(err) {
+  const msg = String(err?.message || err || '');
+  if (err?.code === 'EADDRINUSE' || msg.includes('already in use')) {
+    return 'Free the configured ADMS port (default 8081) or stop any legacy ManAndMachineADMSBridge service.';
+  }
+  if (err?.code === 'EACCES' || err?.code === 'EPERM') {
+    return 'Verify %ProgramData%\\GymOS Connect folder permissions or re-run the GymOS Connect installer as Administrator.';
+  }
+  if (msg.toLowerCase().includes('sqlite')) {
+    return 'Check %ProgramData%\\GymOS Connect\\data\\bridge.sqlite permissions and disk space.';
+  }
+  return 'Inspect %ProgramData%\\GymOS Connect\\logs\\GymOS-Connect-Service.wrapper.log and startup-error.log.';
+}
+
+function writePersistentStartupError(stage, err) {
+  try {
+    const paths = credentialStore.getPaths();
+    fs.mkdirSync(paths.logsDir, { recursive: true });
+    const entry = {
+      ts: new Date().toISOString(),
+      stage,
+      code: err?.code || null,
+      message: err?.message || String(err),
+      hint: getActionableStartupHint(err),
+      stack: err?.stack || null,
+      pid: process.pid,
+      nodeVersion: process.version,
+    };
+    const logPath = path.join(paths.logsDir, 'startup-error.log');
+    fs.appendFileSync(logPath, `${JSON.stringify(entry)}\n`, 'utf8');
+  } catch {
+    // Best-effort persistent logging; never mask original error
+  }
+}
+
 if (require.main === module) {
+  process.on('uncaughtException', (err) => {
+    writePersistentStartupError('uncaughtException', err);
+    console.error(`[FATAL] Uncaught exception: ${err?.message || err}`);
+    process.exit(1);
+  });
+  process.on('unhandledRejection', (reason) => {
+    const err = reason instanceof Error ? reason : new Error(String(reason));
+    writePersistentStartupError('unhandledRejection', err);
+    console.error(`[FATAL] Unhandled rejection: ${err.message}`);
+    process.exit(1);
+  });
+
   let bridge;
   try {
     bridge = createBridgeServer(null, { allowUnpaired: true });
   } catch (err) {
+    writePersistentStartupError('createBridgeServer', err);
     console.error(`[FATAL] Failed to initialize ManAndMachine-ADMS-Bridge: ${err.message}`);
     process.exit(1);
   }
 
   bridge.start().catch((err) => {
+    writePersistentStartupError('bridge.start', err);
     console.error(`[FATAL] Failed to start server: ${err.message}`);
     process.exit(1);
   });
