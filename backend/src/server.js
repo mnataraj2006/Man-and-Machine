@@ -525,6 +525,11 @@ const startServer = async () => {
         startSaasRenewalScheduler();
         startOutboxWorker();
       }
+
+      if (qCfg.processRole !== 'api') {
+        const { startMigrationFallbackWorker } = require('./services/migrationJobRunnerService');
+        startMigrationFallbackWorker();
+      }
     });
 
     const shutdown = (signal) => {
@@ -534,6 +539,10 @@ const startServer = async () => {
       stopMembershipExpiryScheduler();
       stopSaasRenewalScheduler();
       stopOutboxWorker();
+      try {
+        const { stopMigrationFallbackWorker } = require('./services/migrationJobRunnerService');
+        stopMigrationFallbackWorker();
+      } catch {}
       httpServer.close(async () => {
         try {
           const mongoose = require('mongoose');

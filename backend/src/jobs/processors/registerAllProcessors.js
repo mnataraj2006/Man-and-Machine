@@ -115,13 +115,21 @@ function registerAllProcessors() {
     return { ok: true, operation };
   });
 
-  // 8. Background Gym Migration Center Execution
+  // 8. Background Gym Migration Center Execution (shared authoritative MigrationJob lock)
   registerProcessor(QUEUE_NAMES.MIGRATION, async (job) => {
-    const { sessionId, tenantId, actorUserId = null, batchSize = 200 } = job.data || {};
+    const { migrationJobId = null, sessionId, tenantId, actorUserId = null, batchSize = 200 } = job.data || {};
     if (!sessionId || !tenantId) {
       throw new UnrecoverableError('Migration job missing sessionId or tenantId.');
     }
     return runWithSystemTenantContext(tenantId, 'bullmq-migration-execution', async () => {
+      if (migrationJobId) {
+        const { claimAndExecuteMigrationJob } = require('../../services/migrationJobRunnerService');
+        return claimAndExecuteMigrationJob({
+          migrationJobId,
+          sessionId,
+          ownerId: `bullmq:${job.id}`,
+        });
+      }
       const { executeMigrationSession } = require('../../services/migrationExecutionService');
       return executeMigrationSession({ sessionId, tenantId, actorUserId, batchSize });
     });

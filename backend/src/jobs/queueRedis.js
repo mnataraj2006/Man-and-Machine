@@ -51,6 +51,9 @@ function buildConnectionOptions(cfg, { forWorker = false } = {}) {
 }
 
 function attachQueueListeners(client, role) {
+  client.on('ready', () => {
+    lastError = null;
+  });
   client.on('error', (err) => {
     lastError = `${role}: ${err?.message || 'Queue Redis error'}`;
   });

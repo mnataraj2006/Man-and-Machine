@@ -67,6 +67,7 @@ export default function MigrationCenter() {
   const [existingPlans, setExistingPlans] = useState([]);
   const [planMappings, setPlanMappings] = useState({});
   const [biometricSyncSummary, setBiometricSyncSummary] = useState(null);
+  const [executionAvailability, setExecutionAvailability] = useState({ available: true });
   const [rollbackPreview, setRollbackPreview] = useState(null);
 
   const [busy, setBusy] = useState(false);
@@ -80,6 +81,7 @@ export default function MigrationCenter() {
         migrationService.getBranchesAndDevices().catch(() => ({ branches: [], devices: [] })),
       ]);
       setSessions(ov.sessions || []);
+      if (ov.executionAvailability) setExecutionAvailability(ov.executionAvailability);
       const bList = bd.branches?.length ? bd.branches : (adminBranches || []).map((b) => ({ _id: b._id, name: b.name, city: b.city }));
       setBranches(bList);
       setDevices(bd.devices || []);
@@ -408,14 +410,14 @@ export default function MigrationCenter() {
       </div>
 
       {error && (
-        <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 shrink-0" />
+        <div className="p-4 rounded-xl bg-red-950/95 border-2 border-red-500 text-sm font-medium text-red-50 shadow-lg flex items-center gap-2.5" role="alert">
+          <AlertTriangle className="w-5 h-5 text-red-400 shrink-0" />
           <span>{error}</span>
         </div>
       )}
       {notice && (
-        <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300 flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
+        <div className="p-4 rounded-xl bg-emerald-950/95 border border-emerald-500 text-sm font-medium text-emerald-50 shadow-lg flex items-center gap-2.5">
+          <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
           <span>{notice}</span>
         </div>
       )}
@@ -977,8 +979,9 @@ export default function MigrationCenter() {
                 </button>
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={busy || executionAvailability?.available === false}
                   onClick={handleConfirmAndMigrate}
+                  title={executionAvailability?.available === false ? (executionAvailability?.userMessage || 'Migration service temporarily unavailable') : ''}
                   className="min-h-[44px] px-6 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold uppercase inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <Play className="w-4 h-4" />

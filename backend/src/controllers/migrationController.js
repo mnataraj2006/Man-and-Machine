@@ -30,7 +30,10 @@ const {
   computeSessionBiometricSyncSummary,
   retrySessionBiometricSync,
 } = require('../services/migrationExecutionService');
-const { QUEUE_NAMES, submitJob } = require('../jobs/queueRegistry');
+const {
+  getMigrationExecutionAvailability,
+  enqueueMigrationJob,
+} = require('../services/migrationJobRunnerService');
 
 const getTenantId = (req) => req.user?.tenantId?._id || req.user?.tenantId || null;
 
@@ -55,6 +58,7 @@ exports.getOverview = async (req, res) => {
 
     res.json({
       success: true,
+      executionAvailability: getMigrationExecutionAvailability(),
       overview: {
         activeMigrations: activeCount,
         completedMigrations: completedCount,
@@ -357,38 +361,44 @@ exports.executeSession = async (req, res) => {
       });
     }
 
-    const jobPayload = {
-      schemaVersion: 1,
-      sessionId: String(session._id),
-      tenantId: String(tenantId),
-      actorUserId: String(req.user._id),
-      batchSize: Number(req.body?.batchSize) || 200,
-    };
+    const availability = getMigrationExecutionAvailability();
+    if (!availability.available) {
+      return res.status(503).json({
+        success: false,
+        code: 'EXECUTION_SERVICE_UNAVAILABLE',
+        message: availability.userMessage,
+      });
+    }
 
-    const queued = await submitJob(QUEUE_NAMES.MIGRATION, `migrate:${session._id}`, jobPayload, {
-      jobId: `migration:${session._id}:${Date.now()}`,
+    const dispatch = await enqueueMigrationJob({
+      sessionId: session._id,
+      tenantId,
+      actorUserId: req.user._id,
+      batchSize: Number(req.body?.batchSize) || 200,
     });
 
-    if (!queued) {
-      // Redis disabled or unavailable: run asynchronously in-process without blocking HTTP response
-      setImmediate(() => {
-        executeMigrationSession({
-          sessionId: session._id,
-          tenantId,
-          actorUserId: req.user._id,
-          batchSize: jobPayload.batchSize,
-        }).catch((err) => console.error('Async migration execution error:', err.message));
+    if (dispatch.alreadyQueued) {
+      return res.status(200).json({
+        success: true,
+        alreadyRunning: true,
+        sessionId: String(session._id),
+        progress: session.progress,
+        message: 'Migration execution is already in progress.',
       });
     }
 
     res.status(202).json({
       success: true,
-      queuedViaBullMQ: Boolean(queued),
+      queuedViaBullMQ: dispatch.queuedVia === 'BULLMQ',
+      executionMode: dispatch.queuedVia,
       sessionId: String(session._id),
       message: 'Migration execution started in background.',
     });
   } catch (err) {
-    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+    const safeMsg = /redis|bullmq/i.test(String(err?.message || ''))
+      ? 'Background migration processor is temporarily busy. Please try again in a few moments.'
+      : err.message;
+    res.status(err.statusCode || 500).json({ success: false, message: safeMsg });
   }
 };
 
