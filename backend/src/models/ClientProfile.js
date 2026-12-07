@@ -128,10 +128,18 @@ clientProfileSchema.index({ trainerId: 1 });
 
 // Automatically assign permanent sequential numeric Member ID on creation
 clientProfileSchema.pre('save', async function () {
+  const session = typeof this.$session === 'function' ? this.$session() : null;
+  const { allocateNextMemberId, commitIdentityReservation, isValidNumericMemberId } = require('../services/memberIdService');
   if (this.isNew && !this.clientId) {
-    const session = typeof this.$session === 'function' ? this.$session() : null;
-    const { allocateNextMemberId } = require('../services/memberIdService');
     this.clientId = await allocateNextMemberId({ session, tenantId: this.tenantId || null });
+  }
+  if (this.isNew && this.clientId && isValidNumericMemberId(this.clientId)) {
+    await commitIdentityReservation({
+      tenantId: this.tenantId || null,
+      numericId: this.clientId,
+      targetId: this._id,
+      session,
+    }).catch(() => {});
   }
 });
 

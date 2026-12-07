@@ -151,6 +151,15 @@ const migrationSessionSchema = new mongoose.Schema(
       approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
       approvedAt: { type: Date, default: null },
       note: { type: String, trim: true, default: '' },
+      configHash: { type: String, trim: true, default: '' },
+      previewHash: { type: String, trim: true, default: '' },
+    },
+    executionLease: {
+      ownerId: { type: String, trim: true, default: null },
+      fencingToken: { type: Number, default: 0, min: 0 },
+      acquiredAt: { type: Date, default: null },
+      expiresAt: { type: Date, default: null },
+      heartbeatAt: { type: Date, default: null },
     },
     cutoverChecklist: {
       type: mongoose.Schema.Types.Mixed,

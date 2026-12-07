@@ -1502,15 +1502,18 @@ const processAttendanceEvent = async ({
       clientProfileId: profile._id,
       branchId: device.branchId,
     })
-      .select('consentStatus status')
+      .select('consentStatus status enrollmentOrigin existingEnrollmentVerificationStatus')
       .lean();
 
     const isExplicitlyRevoked =
       !enrollment || enrollment.consentStatus === 'WITHDRAWN' || enrollment.status === 'REVOKED';
+    const isMigrated = enrollment?.enrollmentOrigin === 'MIGRATED_EXISTING';
     const hasEnrollmentAuthorization =
       enrollment &&
-      (enrollment.consentStatus === 'GRANTED' ||
-        ['ENROLLED', 'DEVICE_USER_READY', 'FACE_ENROLLED', 'AWAITING_PHYSICAL_ENROLLMENT', 'APPROVED'].includes(enrollment.status));
+      (isMigrated
+        ? enrollment.consentStatus === 'GRANTED'
+        : enrollment.consentStatus === 'GRANTED' ||
+          ['ENROLLED', 'DEVICE_USER_READY', 'FACE_ENROLLED', 'AWAITING_PHYSICAL_ENROLLMENT', 'APPROVED'].includes(enrollment.status));
 
     if (isExplicitlyRevoked || !hasEnrollmentAuthorization) {
       await logDeviceEvent({
@@ -1528,6 +1531,36 @@ const processAttendanceEvent = async ({
         reason: 'CONSENT_REQUIRED',
         record: null,
       };
+    }
+
+    if (
+      enrollment?.enrollmentOrigin === 'MIGRATED_EXISTING' &&
+      enrollment.consentStatus === 'GRANTED' &&
+      enrollment.existingEnrollmentVerificationStatus !== 'VERIFIED' &&
+      ['FACE', 'FINGERPRINT'].includes(verificationMethod)
+    ) {
+      await BiometricEnrollment.updateOne(
+        { _id: enrollment._id },
+        {
+          $set: {
+            status: 'ENROLLED',
+            existingEnrollmentVerificationStatus: 'VERIFIED',
+            deviceEnrollmentStatus: 'DEVICE_VERIFIED',
+            lastVerifiedAt: new Date(),
+            ...(verificationMethod === 'FACE' ? { faceEnrollmentStatus: 'ENROLLED' } : {}),
+            ...(verificationMethod === 'FINGERPRINT' ? { fingerprintEnrollmentStatus: 'ENROLLED' } : {}),
+          },
+          $push: {
+            history: {
+              action: 'EXISTING_ENROLLMENT_VERIFIED_BY_SCAN',
+              fromStatus: enrollment.status,
+              toStatus: 'ENROLLED',
+              note: `Existing migrated biometric enrollment verified via ${verificationMethod} scan on ${device.deviceName}.`,
+              timestamp: new Date(),
+            },
+          },
+        }
+      );
     }
   } else {
     // Unknown / unmapped biometric user ? never silently discard; log for admin investigation
@@ -1547,7 +1580,7 @@ const processAttendanceEvent = async ({
     });
   }
 
-  const isCheckOut = authoritativeEventType === 'CHECK_OUT';
+    const isCheckOut = authoritativeEventType === 'CHECK_OUT';
   const faceAuthStatus = verificationMethod === 'FACE' ? 'SUCCESS' : 'N/A';
 
   let membershipStatus = 'N/A';

@@ -27,7 +27,8 @@ const getDeviceDiscoveryCapabilityMatrix = (device) => {
     manufacturer: device.manufacturer,
     model: device.model,
     status: device.status,
-    verifiedWithHardware: Boolean(catalog?.verifiedWithHardware),
+    verifiedWithHardware: false, // User enumeration on eSSL X2008 is currently verified in simulation only
+    capabilityClassification: supportsRemoteUserQuery ? 'SIMULATED_ONLY' : 'UNSUPPORTED',
     supportsUserEnumeration: supportsRemoteUserQuery,
     supportsPinRetrieval: supportsRemoteUserQuery,
     supportsNameRetrieval: supportsRemoteUserQuery,
@@ -106,9 +107,22 @@ const getDiscoveredUsersForDevice = async ({ deviceId, tenantId }) => {
     .sort({ createdAt: -1 })
     .lean();
 
+  const isTimedOut = Boolean(
+    pendingCmd && Date.now() - new Date(pendingCmd.createdAt).getTime() > 120000
+  );
+
   return {
     device: getDeviceDiscoveryCapabilityMatrix(device),
-    pendingDiscoveryCommand: pendingCmd ? { commandId: pendingCmd.commandId, status: pendingCmd.status } : null,
+    discoveryStatus: isTimedOut
+      ? 'TIMEOUT'
+      : pendingCmd
+        ? 'QUEUED'
+        : users.length > 0
+          ? 'COMPLETED'
+          : 'IDLE',
+    pendingDiscoveryCommand: pendingCmd
+      ? { commandId: pendingCmd.commandId, status: isTimedOut ? 'TIMEOUT' : pendingCmd.status }
+      : null,
     users,
   };
 };

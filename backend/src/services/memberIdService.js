@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const ClientSequence = require('../models/ClientSequence');
+const IdentityReservation = require('../models/IdentityReservation');
 const { getActiveTenantContext } = require('../utils/tenantContext');
 
 /**
@@ -163,12 +164,13 @@ const findTenantIdCollisions = async ({ tenantId, candidateId, excludeClientProf
     mappingFilter.clientProfileId = { $ne: excludeClientProfileId };
   }
 
-  const [clientHit, mappingHit, enrollmentHit, trainerHit, employeeHit] = await Promise.all([
+  const [clientHit, mappingHit, enrollmentHit, trainerHit, employeeHit, reservationHit] = await Promise.all([
     attachSession(ClientProfile.findOne(clientFilter).select('_id clientId name').lean()),
     attachSession(BiometricUserMapping.findOne(mappingFilter).select('_id subjectType deviceId biometricUserId').lean()),
     attachSession(BiometricEnrollment.findOne(enrollmentFilter).select('_id subjectType assignedDeviceId biometricUserId').lean()),
     attachSession(TrainerProfile.findOne({ ...scopeFilter, biometricUserId: cleanId }).select('_id userId biometricUserId').lean()),
     attachSession(Employee.findOne({ ...scopeFilter, biometricUserId: cleanId }).select('_id employeeId name biometricUserId').lean()),
+    attachSession(IdentityReservation.findOne({ ...scopeFilter, numericId: cleanId }).select('_id subjectType status').lean()),
   ]);
 
   const conflicts = [];
@@ -177,8 +179,78 @@ const findTenantIdCollisions = async ({ tenantId, candidateId, excludeClientProf
   if (enrollmentHit) conflicts.push({ type: `BIOMETRIC_ENROLLMENT_${enrollmentHit.subjectType}`, id: enrollmentHit._id, deviceId: enrollmentHit.assignedDeviceId });
   if (trainerHit) conflicts.push({ type: 'TRAINER', id: trainerHit._id });
   if (employeeHit) conflicts.push({ type: 'EMPLOYEE', id: employeeHit._id, label: employeeHit.name || employeeHit.employeeId });
+  if (reservationHit && !excludeClientProfileId) conflicts.push({ type: `RESERVATION_${reservationHit.subjectType}`, id: reservationHit._id });
 
   return conflicts;
+};
+
+/**
+ * Atomically claims a specific numeric ID in MongoDB IdentityReservation.
+ * Guarantees database-level uniqueness across concurrent registrations, migrations, and staff allocations.
+ */
+const reserveSpecificMemberId = async ({
+  tenantId = null,
+  numericId,
+  subjectType = 'CLIENT',
+  sessionId = null,
+  targetId = null,
+  session = null,
+}) => {
+  const tenantObjId = normalizeTenantObjectId(tenantId);
+  const cleanId = String(numericId ?? '').trim();
+  if (!isValidNumericMemberId(cleanId) || isReservedMemberId(cleanId)) {
+    return { reserved: false, reasonCode: 'INVALID_OR_RESERVED_ID' };
+  }
+
+  // First check legacy/unreserved records
+  const conflicts = await findTenantIdCollisions({ tenantId: tenantObjId, candidateId: cleanId, session });
+  if (conflicts.length > 0) {
+    return { reserved: false, reasonCode: 'ID_COLLISION', conflicts };
+  }
+
+  try {
+    const doc = {
+      tenantId: tenantObjId,
+      numericId: cleanId,
+      subjectType,
+      status: targetId ? 'COMMITTED' : 'RESERVED',
+      sessionId: sessionId || null,
+      targetId: targetId || null,
+    };
+    if (session) {
+      await IdentityReservation.create([doc], { session });
+    } else {
+      await IdentityReservation.create(doc);
+    }
+    return { reserved: true, numericId: cleanId };
+  } catch (err) {
+    if (err?.code === 11000) {
+      return { reserved: false, reasonCode: 'ID_RESERVATION_CONFLICT' };
+    }
+    throw err;
+  }
+};
+
+const commitIdentityReservation = async ({ tenantId = null, numericId, targetId = null, session = null }) => {
+  const tenantObjId = normalizeTenantObjectId(tenantId);
+  const cleanId = String(numericId ?? '').trim();
+  if (!cleanId) return null;
+  const opts = session ? { session } : {};
+  return IdentityReservation.updateOne(
+    { tenantId: tenantObjId, numericId: cleanId },
+    { $set: { status: 'COMMITTED', ...(targetId ? { targetId } : {}) } },
+    opts
+  );
+};
+
+const releaseIdentityReservation = async ({ tenantId = null, numericId, sessionId = null, session = null }) => {
+  const tenantObjId = normalizeTenantObjectId(tenantId);
+  const cleanId = String(numericId ?? '').trim();
+  if (!cleanId) return null;
+  const filter = { tenantId: tenantObjId, numericId: cleanId, status: 'RESERVED' };
+  if (sessionId) filter.sessionId = sessionId;
+  const opts = session ? { session } : {};
+  return IdentityReservation.deleteOne(filter, opts);
 };
 
 /**
@@ -224,7 +296,15 @@ const allocateNextMemberId = async ({ tenantId = null, session = null } = {}) =>
     });
 
     if (conflicts.length === 0) {
-      return candidate;
+      const claim = await reserveSpecificMemberId({
+        tenantId: tenantObjId,
+        numericId: candidate,
+        subjectType: 'CLIENT',
+        session,
+      });
+      if (claim.reserved) {
+        return candidate;
+      }
     }
   }
 
@@ -299,6 +379,9 @@ module.exports = {
   getMaxExistingNumericIdInTenant,
   findTenantIdCollisions,
   allocateNextMemberId,
+  reserveSpecificMemberId,
+  commitIdentityReservation,
+  releaseIdentityReservation,
   validateImportedMemberId,
   advanceMemberIdSequence,
 };

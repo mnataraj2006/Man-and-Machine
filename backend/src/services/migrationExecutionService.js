@@ -36,6 +36,67 @@ const VALID_TRANSITIONS = Object.freeze({
   ROLLED_BACK: [],
 });
 
+const LEASE_DURATION_MS = 90000;
+
+const computeApprovalConfigHash = (session) =>
+  crypto
+    .createHash('sha256')
+    .update(
+      JSON.stringify({
+        config: session.config || {},
+        columnMappings: session.columnMappings || {},
+        destinationFingerprint: session.destinationFingerprint || '',
+        previewGeneratedAt: session.previewSummary?.generatedAt || '',
+      })
+    )
+    .digest('hex')
+    .slice(0, 24);
+
+const acquireExecutionLease = async ({ sessionId, tenantId, ownerId }) => {
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + LEASE_DURATION_MS);
+  const leased = await MigrationSession.findOneAndUpdate(
+    {
+      _id: sessionId,
+      tenantId,
+      status: { $in: ['APPROVED', 'PAUSED', 'PARTIALLY_COMPLETED', 'RUNNING'] },
+      $or: [
+        { 'executionLease.ownerId': null },
+        { 'executionLease.ownerId': { $exists: false } },
+        { 'executionLease.expiresAt': { $lt: now } },
+      ],
+    },
+    {
+      $inc: { 'executionLease.fencingToken': 1 },
+      $set: {
+        'executionLease.ownerId': ownerId,
+        'executionLease.acquiredAt': now,
+        'executionLease.heartbeatAt': now,
+        'executionLease.expiresAt': expiresAt,
+      },
+    },
+    { returnDocument: 'after' }
+  );
+  return leased;
+};
+
+const releaseExecutionLease = async ({ sessionId, tenantId, ownerId, fencingToken }) => {
+  return MigrationSession.updateOne(
+    {
+      _id: sessionId,
+      tenantId,
+      'executionLease.ownerId': ownerId,
+      'executionLease.fencingToken': fencingToken,
+    },
+    {
+      $set: {
+        'executionLease.ownerId': null,
+        'executionLease.expiresAt': null,
+      },
+    }
+  );
+};
+
 const assertValidTransition = (fromStatus, toStatus) => {
   if (fromStatus === toStatus) return;
   const allowed = VALID_TRANSITIONS[fromStatus] || [];
@@ -222,6 +283,8 @@ const approveMigrationSession = async ({ sessionId, tenantId, actorUserId, note 
     approvedBy: actorUserId,
     approvedAt: new Date(),
     note: String(note || '').trim(),
+    configHash: computeApprovalConfigHash(session),
+    previewHash: String(session.destinationFingerprint || ''),
   };
   session.auditLogs.push({
     action: 'MIGRATION_APPROVED',
@@ -236,22 +299,41 @@ const approveMigrationSession = async ({ sessionId, tenantId, actorUserId, note 
 /**
  * Executes a validated & approved migration session in dependency-aware, checkpointed batches.
  */
-const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null, batchSize = 200 }) => {
-  const session = await MigrationSession.findOne({ _id: sessionId, tenantId });
-  if (!session) {
+const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null, batchSize = 200, workerOwnerId = null }) => {
+  const existingSession = await MigrationSession.findOne({ _id: sessionId, tenantId });
+  if (!existingSession) {
     const err = new Error('Migration session not found.');
     err.statusCode = 404;
     throw err;
   }
 
-  if (!['APPROVED', 'PAUSED', 'PARTIALLY_COMPLETED', 'RUNNING'].includes(session.status)) {
-    const err = new Error(`Migration cannot execute from status ${session.status}. Explicit approval is required.`);
+  if (!['APPROVED', 'PAUSED', 'PARTIALLY_COMPLETED', 'RUNNING'].includes(existingSession.status)) {
+    const err = new Error(`Migration cannot execute from status ${existingSession.status}. Explicit approval is required.`);
     err.statusCode = 409;
     throw err;
   }
 
+  // Verify approval binding has not been invalidated
+  if (existingSession.approval?.configHash && existingSession.approval.configHash !== computeApprovalConfigHash(existingSession)) {
+    const err = new Error('Migration configuration or mappings changed after approval. Revalidation and re-approval required.');
+    err.statusCode = 409;
+    err.code = 'APPROVAL_INVALIDATED';
+    throw err;
+  }
+
+  const ownerId = workerOwnerId || `exec-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
+  const session = await acquireExecutionLease({ sessionId, tenantId, ownerId });
+  if (!session) {
+    const err = new Error('Migration session is already locked by an active worker.');
+    err.statusCode = 409;
+    err.code = 'EXECUTION_LEASE_HELD';
+    throw err;
+  }
+  const fencingToken = session.executionLease.fencingToken;
+
   const destBranchId = session.config?.destinationBranchId || session.branchId;
   if (!destBranchId) {
+    await releaseExecutionLease({ sessionId, tenantId, ownerId, fencingToken });
     const err = new Error('Destination branch is required for migration execution.');
     err.statusCode = 400;
     throw err;
@@ -309,6 +391,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
       // Check for PAUSE / CANCEL between batches
       const freshSession = await MigrationSession.findById(session._id).select('status progress').lean();
       if (!freshSession || ['PAUSED', 'CANCELLED'].includes(freshSession.status)) {
+        await releaseExecutionLease({ sessionId, tenantId, ownerId, fencingToken });
         return freshSession;
       }
 
@@ -320,23 +403,189 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
         executionStatus: 'PENDING',
       })
         .sort({ rowIndex: 1 })
-        .limit(batchSize);
+        .limit(batchSize)
+        .lean();
 
       if (batch.length === 0) {
         hasMore = false;
         break;
       }
 
+      // Batch-preload referenced ClientProfiles for MEMBERSHIPS / PAYMENTS / ATTENDANCE to eliminate N+1 queries
+      if (['MEMBERSHIPS', 'PAYMENTS', 'ATTENDANCE'].includes(category)) {
+        const refsToLoad = [];
+        for (const r of batch) {
+          const ref = String(r.normalizedData?.memberRef || '').trim();
+          if (ref && !memberCache.has(ref)) refsToLoad.push(ref);
+        }
+        if (refsToLoad.length > 0) {
+          const uniqRefs = Array.from(new Set(refsToLoad));
+          const upperRefs = uniqRefs.map((x) => x.toUpperCase());
+          const foundProfiles = await ClientProfile.find({
+            tenantId,
+            $or: [{ clientId: { $in: uniqRefs } }, { legacyMemberId: { $in: upperRefs } }],
+          }).lean();
+          for (const p of foundProfiles) {
+            if (p.clientId) memberCache.set(String(p.clientId).trim(), p);
+            if (p.legacyMemberId) memberCache.set(String(p.legacyMemberId).trim().toUpperCase(), p);
+          }
+        }
+      }
+
       let batchSucceeded = 0;
       let batchFailed = 0;
       let batchSkipped = 0;
       const batchErrors = [];
+      const stagingUpdates = [];
 
+      const queueStagingUpdate = (recId, setFields) => {
+        stagingUpdates.push({
+          updateOne: {
+            filter: { _id: recId, tenantId },
+            update: { $set: setFields },
+          },
+        });
+      };
+
+      // Fast bulk path for PAYMENTS and ATTENDANCE
+      if (category === 'PAYMENTS' && session.config?.importHistoricalFinancials !== false) {
+        const candidateKeys = batch.map((r) => `mig:${r.sourceIdentityKey || r.fingerprint}`);
+        const existingPays = await Payment.find({ tenantId, idempotencyKey: { $in: candidateKeys } })
+          .select('idempotencyKey')
+          .lean();
+        const existingPaySet = new Set(existingPays.map((p) => p.idempotencyKey));
+        const docsToInsert = [];
+        const recByTxId = new Map();
+
+        for (const rec of batch) {
+          if (rec.resolutionAction === 'SKIP' || rec.resolutionAction === 'DEFER') {
+            queueStagingUpdate(rec._id, { executionStatus: 'SKIPPED' });
+            batchSkipped += 1;
+            continue;
+          }
+          const d = rec.normalizedData || {};
+          const profile = rec.matchedClientProfileId
+            ? await ClientProfile.findOne({ _id: rec.matchedClientProfileId, tenantId }).lean()
+            : await resolveMemberProfile(d.memberRef);
+          if (!profile) {
+            queueStagingUpdate(rec._id, { executionStatus: 'FAILED', executionError: `Member not found for payment reference "${d.memberRef}".` });
+            batchFailed += 1;
+            continue;
+          }
+          const canonicalKey = rec.sourceIdentityKey || rec.fingerprint;
+          const idempotencyKey = `mig:${canonicalKey}`;
+          if (existingPaySet.has(idempotencyKey)) {
+            queueStagingUpdate(rec._id, { executionStatus: 'SKIPPED' });
+            batchSkipped += 1;
+            continue;
+          }
+          existingPaySet.add(idempotencyKey);
+          const txId = d.transactionRef
+            ? `MIG-${String(d.transactionRef).trim().toUpperCase()}`
+            : `MIG-${canonicalKey.slice(0, 24)}`;
+          const docId = new mongoose.Types.ObjectId();
+          docsToInsert.push({
+            _id: docId,
+            tenantId,
+            branchId: profile.branchId || destBranchId,
+            clientProfileId: profile._id,
+            userId: profile.userId || null,
+            transactionId: txId,
+            idempotencyKey,
+            description: `[Migrated] ${d.description || 'Historical payment'}`,
+            amount: Number(d.amount || 0),
+            refundedAmount: Number(d.refundedAmount || 0),
+            paymentMethod: d.paymentMethod || 'CASH',
+            status: d.status || 'PAID',
+            date: d.paymentDate,
+            notes: `Imported via Migration Session ${session._id}`,
+          });
+          recByTxId.set(String(docId), rec._id);
+        }
+
+        if (docsToInsert.length > 0) {
+          await Payment.insertMany(docsToInsert, { ordered: false }).catch(() => {});
+          for (const [docId, recId] of recByTxId.entries()) {
+            queueStagingUpdate(recId, {
+              executionStatus: 'PROCESSED',
+              createdTargetModel: 'Payment',
+              createdTargetId: new mongoose.Types.ObjectId(docId),
+            });
+            batchSucceeded += 1;
+          }
+        }
+      } else if (category === 'ATTENDANCE' && session.config?.importHistoricalAttendance !== false) {
+        const candidateRefs = batch.map((r) => `mig:${r.sourceIdentityKey || r.fingerprint}`);
+        const existingAtts = await Attendance.find({ tenantId, rawEventReference: { $in: candidateRefs } })
+          .select('rawEventReference')
+          .lean();
+        const existingAttSet = new Set(existingAtts.map((a) => a.rawEventReference));
+        const docsToInsert = [];
+        const recByDocId = new Map();
+
+        for (const rec of batch) {
+          if (rec.resolutionAction === 'SKIP' || rec.resolutionAction === 'DEFER') {
+            queueStagingUpdate(rec._id, { executionStatus: 'SKIPPED' });
+            batchSkipped += 1;
+            continue;
+          }
+          const d = rec.normalizedData || {};
+          const profile = rec.matchedClientProfileId
+            ? await ClientProfile.findOne({ _id: rec.matchedClientProfileId, tenantId }).lean()
+            : await resolveMemberProfile(d.memberRef);
+          if (!profile) {
+            queueStagingUpdate(rec._id, { executionStatus: 'FAILED', executionError: `Member not found for attendance reference "${d.memberRef}".` });
+            batchFailed += 1;
+            continue;
+          }
+          const rawRef = `mig:${rec.sourceIdentityKey || rec.fingerprint}`;
+          if (existingAttSet.has(rawRef)) {
+            queueStagingUpdate(rec._id, { executionStatus: 'SKIPPED' });
+            batchSkipped += 1;
+            continue;
+          }
+          existingAttSet.add(rawRef);
+          const targetDevice = (d.deviceSerial && deviceBySerial.get(d.deviceSerial)) || defaultDevice;
+          const docId = new mongoose.Types.ObjectId();
+          docsToInsert.push({
+            _id: docId,
+            tenantId,
+            branchId: profile.branchId || destBranchId,
+            subjectType: 'CLIENT',
+            clientProfileId: profile._id,
+            userId: profile.userId || null,
+            biometricUserId: profile.clientId || '',
+            deviceId: targetDevice?._id || null,
+            deviceSerialNumber: d.deviceSerial || targetDevice?.serialNumber || '',
+            date: d.eventTime,
+            checkInTime: d.eventTime,
+            eventType: d.eventType || 'UNKNOWN',
+            verificationMethod: d.verificationMethod || 'UNKNOWN',
+            method: d.verificationMethod && d.verificationMethod !== 'MANUAL' ? 'BIOMETRIC' : 'MANUAL',
+            source: 'ADMIN_MANUAL',
+            attendanceStatus: 'SUCCESS',
+            accessDecision: 'N/A',
+            rawEventReference: rawRef,
+          });
+          recByDocId.set(String(docId), rec._id);
+        }
+
+        if (docsToInsert.length > 0) {
+          await Attendance.insertMany(docsToInsert, { ordered: false }).catch(() => {});
+          for (const [docId, recId] of recByDocId.entries()) {
+            queueStagingUpdate(recId, {
+              executionStatus: 'PROCESSED',
+              createdTargetModel: 'Attendance',
+              createdTargetId: new mongoose.Types.ObjectId(docId),
+            });
+            batchSucceeded += 1;
+          }
+        }
+      } else {
       for (const rec of batch) {
         try {
           if (rec.resolutionAction === 'SKIP' || rec.resolutionAction === 'DEFER') {
-            rec.executionStatus = 'SKIPPED';
-            await rec.save();
+            queueStagingUpdate(rec._id, { executionStatus: 'SKIPPED' });
             batchSkipped += 1;
             continue;
           }
@@ -349,13 +598,18 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
               targetProfile = await ClientProfile.findOne({ _id: rec.matchedClientProfileId, tenantId });
               if (!targetProfile) throw new Error('Matched ClientProfile not found.');
             } else {
-              // Determine canonical Member ID (preserve compatible biometric PIN if conflict-free)
+              // Determine canonical Member ID (atomically reserve compatible biometric PIN if conflict-free)
               let desiredClientId = '';
               let memberIdSource = 'UNIFIED_SEQUENCE';
               const candidatePin = String(d.biometricPin || '').trim();
               if (candidatePin && memberIdService.isValidNumericMemberId(candidatePin) && !memberIdService.isReservedMemberId(candidatePin)) {
-                const collisions = await memberIdService.findTenantIdCollisions({ tenantId, candidateId: candidatePin });
-                if (collisions.length === 0) {
+                const claim = await memberIdService.reserveSpecificMemberId({
+                  tenantId,
+                  numericId: candidatePin,
+                  subjectType: 'MIGRATION',
+                  sessionId: session._id,
+                });
+                if (claim.reserved) {
                   desiredClientId = candidatePin;
                   memberIdSource = 'IMPORTED';
                   const n = Number(candidatePin);
@@ -363,25 +617,32 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                 }
               }
 
-              targetProfile = await ClientProfile.create({
-                tenantId,
-                branchId: destBranchId,
-                ...(desiredClientId ? { clientId: desiredClientId } : {}),
-                legacyMemberId: d.legacyMemberId || '',
-                memberIdSource,
-                idReconciliationStatus: desiredClientId || !candidatePin ? 'UNIFIED' : 'LEGACY_MISMATCH',
-                name: d.fullName,
-                phone: d.phone || '',
-                email: d.email || '',
-                gender: d.gender || '',
-                dateOfBirth: d.dateOfBirth || null,
-                joiningDate: d.joiningDate || new Date(),
-                address: d.address || '',
-                emergencyContact: d.emergencyContact || '',
-                status: d.status || 'ACTIVE',
-                registrationSource: 'ADMIN_REGISTERED',
-                accountAccessStatus: 'NOT_CREATED',
-              });
+              try {
+                targetProfile = await ClientProfile.create({
+                  tenantId,
+                  branchId: destBranchId,
+                  ...(desiredClientId ? { clientId: desiredClientId } : {}),
+                  legacyMemberId: d.legacyMemberId || '',
+                  memberIdSource,
+                  idReconciliationStatus: desiredClientId || !candidatePin ? 'UNIFIED' : 'LEGACY_MISMATCH',
+                  name: d.fullName,
+                  phone: d.phone || '',
+                  email: d.email || '',
+                  gender: d.gender || '',
+                  dateOfBirth: d.dateOfBirth || null,
+                  joiningDate: d.joiningDate || new Date(),
+                  address: d.address || '',
+                  emergencyContact: d.emergencyContact || '',
+                  status: d.status || 'ACTIVE',
+                  registrationSource: 'ADMIN_REGISTERED',
+                  accountAccessStatus: 'NOT_CREATED',
+                });
+              } catch (createErr) {
+                if (desiredClientId) {
+                  await memberIdService.releaseIdentityReservation({ tenantId, numericId: desiredClientId, sessionId: session._id }).catch(() => {});
+                }
+                throw createErr;
+              }
 
               rec.createdTargetModel = 'ClientProfile';
               rec.createdTargetId = targetProfile._id;
@@ -424,7 +685,12 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                       branchId: targetDevice.branchId || destBranchId,
                       assignedDeviceId: targetDevice._id,
                       biometricUserId: pinToMap,
-                      status: 'AWAITING_PHYSICAL_ENROLLMENT',
+                      enrollmentOrigin: 'MIGRATED_EXISTING',
+                      existingEnrollmentVerificationStatus:
+                        d.faceStatus === 'ENROLLED' || d.fingerprintStatus === 'ENROLLED'
+                          ? 'AWAITING_VERIFICATION_SCAN'
+                          : 'UNKNOWN',
+                      status: 'EXISTING_ENROLLMENT_AWAITING_VERIFICATION',
                       deviceEnrollmentStatus: 'AWAITING_PHYSICAL',
                       consentStatus: 'PENDING', // Consent must still be granted before activating access
                       accessState: 'PENDING',
@@ -488,13 +754,26 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
               null;
 
             const status = d.status || (d.expiryDate && new Date(d.expiryDate) < new Date() ? 'EXPIRED' : 'ACTIVE');
+            const resolvedPlanName = plan?.name || d.planName;
+            const existingMembership = await Membership.findOne({
+              tenantId,
+              clientProfileId: profile._id,
+              planName: resolvedPlanName,
+              startDate: d.startDate,
+              expiryDate: d.expiryDate,
+            }).lean();
+            if (existingMembership) {
+              queueStagingUpdate(rec._id, { executionStatus: 'SKIPPED' });
+              batchSkipped += 1;
+              continue;
+            }
             const m = await Membership.create({
               tenantId,
               branchId: profile.branchId || destBranchId,
               clientProfileId: profile._id,
               userId: profile.userId || null,
               planId: plan?._id || null,
-              planName: plan?.name || d.planName,
+              planName: resolvedPlanName,
               startDate: d.startDate,
               expiryDate: d.expiryDate,
               status,
@@ -510,8 +789,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
             rec.createdTargetId = m._id;
           } else if (category === 'PAYMENTS') {
             if (session.config?.importHistoricalFinancials === false) {
-              rec.executionStatus = 'SKIPPED';
-              await rec.save();
+              queueStagingUpdate(rec._id, { executionStatus: 'SKIPPED' });
               batchSkipped += 1;
               continue;
             }
@@ -520,18 +798,18 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
               : await resolveMemberProfile(d.memberRef);
             if (!profile) throw new Error(`Member not found for payment reference "${d.memberRef}".`);
 
-            const idempotencyKey = `mig:${session._id}:${rec.fingerprint}`;
+            const canonicalKey = rec.sourceIdentityKey || rec.fingerprint;
+            const idempotencyKey = `mig:${canonicalKey}`;
             const txId = d.transactionRef
-              ? `MIG-${String(session._id).slice(-6)}-${d.transactionRef}`
-              : `MIG-${String(session._id).slice(-6)}-${rec.rowIndex}`;
+              ? `MIG-${String(d.transactionRef).trim().toUpperCase()}`
+              : `MIG-${canonicalKey.slice(0, 24)}`;
 
             const existingPay = await Payment.findOne({
               tenantId,
               $or: [{ idempotencyKey }, { transactionId: txId }],
             }).lean();
             if (existingPay) {
-              rec.executionStatus = 'SKIPPED';
-              await rec.save();
+              queueStagingUpdate(rec._id, { executionStatus: 'SKIPPED' });
               batchSkipped += 1;
               continue;
             }
@@ -555,8 +833,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
             rec.createdTargetId = p._id;
           } else if (category === 'ATTENDANCE') {
             if (session.config?.importHistoricalAttendance === false) {
-              rec.executionStatus = 'SKIPPED';
-              await rec.save();
+              queueStagingUpdate(rec._id, { executionStatus: 'SKIPPED' });
               batchSkipped += 1;
               continue;
             }
@@ -566,7 +843,16 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
             if (!profile) throw new Error(`Member not found for attendance reference "${d.memberRef}".`);
 
             const targetDevice = (d.deviceSerial && deviceBySerial.get(d.deviceSerial)) || defaultDevice;
-            const rawRef = `mig:${session._id}:${rec.fingerprint}`;
+            const rawRef = `mig:${rec.sourceIdentityKey || rec.fingerprint}`;
+            const existingAtt = await Attendance.findOne({
+              tenantId,
+              rawEventReference: rawRef,
+            }).lean();
+            if (existingAtt) {
+              queueStagingUpdate(rec._id, { executionStatus: 'SKIPPED' });
+              batchSkipped += 1;
+              continue;
+            }
             const att = await Attendance.create({
               tenantId,
               branchId: profile.branchId || destBranchId,
@@ -629,21 +915,35 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
             rec.createdTargetId = tp._id;
           }
 
-          rec.executionStatus = 'PROCESSED';
-          await rec.save();
+          queueStagingUpdate(rec._id, {
+            executionStatus: 'PROCESSED',
+            ...(rec.createdTargetModel ? { createdTargetModel: rec.createdTargetModel } : {}),
+            ...(rec.createdTargetId ? { createdTargetId: rec.createdTargetId } : {}),
+          });
           batchSucceeded += 1;
         } catch (rowErr) {
-          rec.executionStatus = 'FAILED';
-          rec.executionError = rowErr.message;
-          await rec.save();
+          queueStagingUpdate(rec._id, {
+            executionStatus: 'FAILED',
+            executionError: rowErr.message,
+          });
           batchFailed += 1;
           if (batchErrors.length < 10) batchErrors.push(`Row ${rec.rowIndex + 1} (${category}): ${rowErr.message}`);
         }
       }
+      }
 
-      // Persist durable checkpoint
+      if (stagingUpdates.length > 0) {
+        await MigrationStagingRecord.bulkWrite(stagingUpdates, { ordered: false });
+      }
+
+      // Persist durable checkpoint only if this worker still holds the fencing token
       const updated = await MigrationSession.findOneAndUpdate(
-        { _id: session._id, tenantId },
+        {
+          _id: session._id,
+          tenantId,
+          'executionLease.ownerId': ownerId,
+          'executionLease.fencingToken': fencingToken,
+        },
         {
           $inc: {
             'progress.processed': batchSucceeded + batchFailed + batchSkipped,
@@ -654,11 +954,19 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
           },
           $set: {
             'progress.stage': `IMPORTING_${category}`,
+            'executionLease.heartbeatAt': new Date(),
+            'executionLease.expiresAt': new Date(Date.now() + LEASE_DURATION_MS),
             ...(batchErrors.length > 0 ? { 'progress.recentErrors': batchErrors } : {}),
           },
         },
         { returnDocument: 'after' }
       ).lean();
+
+      if (!updated) {
+        const err = new Error('Execution lease lost or superseded by another worker.');
+        err.statusCode = 409;
+        throw err;
+      }
 
       emitMigrationProgress(tenantId, session._id, updated.progress);
     }
@@ -668,14 +976,41 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
     await memberIdService.advanceMemberIdSequence({ tenantId, minSequence: maxNumericImported });
   }
 
-  // Post-execution database reconciliation
-  const [processedCount, failedCount, skippedCount] = await Promise.all([
+  // Post-execution database & financial reconciliation
+  const [processedCount, failedCount, skippedCount, createdPaymentRecs] = await Promise.all([
     MigrationStagingRecord.countDocuments({ sessionId: session._id, tenantId, executionStatus: 'PROCESSED' }),
     MigrationStagingRecord.countDocuments({ sessionId: session._id, tenantId, executionStatus: 'FAILED' }),
     MigrationStagingRecord.countDocuments({ sessionId: session._id, tenantId, executionStatus: 'SKIPPED' }),
+    MigrationStagingRecord.find({
+      sessionId: session._id,
+      tenantId,
+      category: 'PAYMENTS',
+      executionStatus: 'PROCESSED',
+      createdTargetId: { $ne: null },
+    })
+      .select('createdTargetId normalizedData')
+      .lean(),
   ]);
 
-  const finalStatus = failedCount > 0 ? (processedCount > 0 ? 'PARTIALLY_COMPLETED' : 'FAILED') : 'COMPLETED';
+  let financialDiscrepancy = 0;
+  if (createdPaymentRecs.length > 0) {
+    const destPayments = await Payment.find({
+      tenantId,
+      _id: { $in: createdPaymentRecs.map((r) => r.createdTargetId) },
+    })
+      .select('amount refundedAmount')
+      .lean();
+    const expectedSum = createdPaymentRecs.reduce((s, r) => s + Number(r.normalizedData?.amount || 0), 0);
+    const actualSum = destPayments.reduce((s, p) => s + Number(p.amount || 0), 0);
+    financialDiscrepancy = Math.round((expectedSum - actualSum) * 100) / 100;
+  }
+
+  const finalStatus =
+    failedCount > 0 || Math.abs(financialDiscrepancy) > 0.01
+      ? processedCount > 0
+        ? 'PARTIALLY_COMPLETED'
+        : 'FAILED'
+      : 'COMPLETED';
 
   const finalized = await MigrationSession.findOneAndUpdate(
     { _id: session._id, tenantId },
@@ -684,11 +1019,14 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
         status: finalStatus,
         'progress.stage': finalStatus,
         'progress.completedAt': new Date(),
+        'executionLease.ownerId': null,
+        'executionLease.expiresAt': null,
         reconciliationReport: {
           verifiedAt: new Date().toISOString(),
           processedCount,
           failedCount,
           skippedCount,
+          financialDiscrepancy,
         },
       },
       $push: {
@@ -696,7 +1034,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
           action: 'MIGRATION_EXECUTION_FINISHED',
           actorUserId,
           timestamp: new Date(),
-          details: { finalStatus, processedCount, failedCount, skippedCount },
+          details: { finalStatus, processedCount, failedCount, skippedCount, financialDiscrepancy },
         },
       },
     },
@@ -732,9 +1070,17 @@ const previewMigrationRollback = async ({ sessionId, tenantId }) => {
 
   let blockedClientCount = 0;
   if (createdClientIds.length > 0) {
-    const [postAtt, postPay] = await Promise.all([
+    const [postAtt, postPay, postMem, postEnr] = await Promise.all([
       Attendance.find({ tenantId, clientProfileId: { $in: createdClientIds } }).select('clientProfileId').lean(),
       Payment.find({ tenantId, clientProfileId: { $in: createdClientIds } }).select('clientProfileId _id').lean(),
+      Membership.find({ tenantId, clientProfileId: { $in: createdClientIds } }).select('clientProfileId _id').lean(),
+      BiometricEnrollment.find({
+        tenantId,
+        clientProfileId: { $in: createdClientIds },
+        $or: [{ consentStatus: 'GRANTED' }, { status: 'ENROLLED' }, { existingEnrollmentVerificationStatus: 'VERIFIED' }],
+      })
+        .select('clientProfileId')
+        .lean(),
     ]);
     const blockedSet = new Set();
     for (const a of postAtt) {
@@ -742,6 +1088,12 @@ const previewMigrationRollback = async ({ sessionId, tenantId }) => {
     }
     for (const p of postPay) {
       if (!createdIdsSet.has(String(p._id))) blockedSet.add(String(p.clientProfileId));
+    }
+    for (const m of postMem) {
+      if (!createdIdsSet.has(String(m._id))) blockedSet.add(String(m.clientProfileId));
+    }
+    for (const e of postEnr) {
+      blockedSet.add(String(e.clientProfileId));
     }
     blockedClientCount = blockedSet.size;
   }

@@ -13,6 +13,10 @@ const { FIELD_DEFINITIONS } = require('./migrationColumnMapperService');
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const MAX_ROWS_PER_FILE = 120000;
+const MAX_WORKSHEETS = 20;
+const MAX_COLUMNS = 100;
+const MAX_CELLS_PER_SHEET = 500000;
+const MAX_CELL_CHARS = 10000;
 const DANGEROUS_FORMULA_RE = /^[\s]*[=+\-@](?:cmd|powershell|mshta|wscript|cscript|rundll32|regsvr32|hyperlink|webservice|importxml|importhtml|importdata|dde)\b|\|['"]?\s*\/[ck]/i;
 const FORMULA_PREFIX_RE = /^[\t\r ]*[=+\-@]/;
 
@@ -47,6 +51,13 @@ const sanitizeCellString = (val) => {
     const err = new Error('Malicious spreadsheet formula payload detected and rejected.');
     err.statusCode = 400;
     err.code = 'MALICIOUS_SPREADSHEET_DETECTED';
+    throw err;
+  }
+
+  if (str.length > MAX_CELL_CHARS) {
+    const err = new Error(`Cell content exceeds maximum allowed length (${MAX_CELL_CHARS} characters).`);
+    err.statusCode = 400;
+    err.code = 'OVERSIZED_CELL_DETECTED';
     throw err;
   }
 
@@ -204,6 +215,11 @@ const parseXlsxBuffer = async (buffer, requestedSheet = '') => {
     err.statusCode = 400;
     throw err;
   }
+  if (sheetNames.length > MAX_WORKSHEETS) {
+    const err = new Error(`Workbook exceeds maximum allowed worksheet count (${MAX_WORKSHEETS}).`);
+    err.statusCode = 400;
+    throw err;
+  }
 
   const targetSheet =
     (requestedSheet && workbook.getWorksheet(requestedSheet)) || workbook.worksheets[0];
@@ -213,14 +229,28 @@ const parseXlsxBuffer = async (buffer, requestedSheet = '') => {
     err.statusCode = 400;
     throw err;
   }
+  if (targetSheet.columnCount > MAX_COLUMNS) {
+    const err = new Error(`Worksheet exceeds maximum allowed column limit (${MAX_COLUMNS}).`);
+    err.statusCode = 400;
+    throw err;
+  }
 
   let headers = [];
   const rows = [];
+  let totalCells = 0;
 
   targetSheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
     const vals = [];
     row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
-      vals[colNumber - 1] = sanitizeCellString(cell.value);
+      totalCells += 1;
+      if (totalCells > MAX_CELLS_PER_SHEET) {
+        const err = new Error(`Worksheet exceeds maximum allowed cell count (${MAX_CELLS_PER_SHEET}).`);
+        err.statusCode = 400;
+        throw err;
+      }
+      if (colNumber <= MAX_COLUMNS) {
+        vals[colNumber - 1] = sanitizeCellString(cell.value);
+      }
     });
 
     if (rowNumber === 1 || headers.length === 0) {

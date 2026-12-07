@@ -36,6 +36,12 @@ const migrationStagingRecordSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    sourceIdentityKey: {
+      type: String,
+      trim: true,
+      default: '',
+      index: true,
+    },
     rawRow: {
       type: mongoose.Schema.Types.Mixed,
       default: {},
@@ -135,6 +141,7 @@ migrationStagingRecordSchema.index({ sessionId: 1, category: 1, rowIndex: 1 });
 migrationStagingRecordSchema.index({ sessionId: 1, executionStatus: 1, batchNumber: 1 });
 migrationStagingRecordSchema.index({ sessionId: 1, matchStatus: 1 });
 migrationStagingRecordSchema.index({ tenantId: 1, sessionId: 1, fingerprint: 1 }, { unique: true });
+migrationStagingRecordSchema.index({ tenantId: 1, sourceIdentityKey: 1, executionStatus: 1 });
 
 migrationStagingRecordSchema.plugin(tenantPlugin, { compoundDateIndex: true });
 

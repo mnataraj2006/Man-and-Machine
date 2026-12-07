@@ -14,7 +14,7 @@ const entitlementService = require('./saasUsageEntitlementService');
 const BRIDGE_ONLINE_THRESHOLD_MS = 180 * 1000;
 const PAIRING_CODE_TTL_MS = 10 * 60 * 1000;
 const PAIRING_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const CURRENT_CONNECT_VERSION = '2.0.0';
+const CURRENT_CONNECT_VERSION = '2.0.1';
 
 function hashBridgeCredential(token) {
   return crypto.createHash('sha256').update(String(token || '')).digest('hex');

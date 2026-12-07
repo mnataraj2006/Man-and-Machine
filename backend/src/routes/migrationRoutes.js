@@ -1,6 +1,7 @@
 const express = require('express');
 const multer = require('multer');
 const { protect, adminOnly } = require('../middleware/authMiddleware');
+const entitlementService = require('../services/saasUsageEntitlementService');
 const migrationController = require('../controllers/migrationController');
 const { MAX_FILE_BYTES } = require('../services/migrationParserService');
 
@@ -11,8 +12,29 @@ const upload = multer({
   limits: { fileSize: MAX_FILE_BYTES, files: 1 },
 });
 
+const requireMigrationEntitlement = async (req, res, next) => {
+  try {
+    if (!req.user?.tenantId) return next();
+    const ent = await entitlementService.getTenantEntitlements(req.user.tenantId);
+    if (!ent.isEntitled) {
+      return res.status(403).json({ success: false, code: 'SUBSCRIPTION_SUSPENDED', message: 'Subscription is not active.' });
+    }
+    const allowed =
+      ent.isLegacyUnassigned ||
+      ent.features.includes('MIGRATION_CENTER') ||
+      ent.features.includes('CLIENT_MANAGEMENT');
+    if (!allowed) {
+      return res.status(403).json({ success: false, code: 'FEATURE_NOT_ENTITLED', message: 'Migration Center is not enabled on your plan.' });
+    }
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+};
+
 router.use(protect);
 router.use(adminOnly);
+router.use(requireMigrationEntitlement);
 
 router.get('/overview', migrationController.getOverview);
 router.get('/templates/:category', migrationController.downloadTemplate);

@@ -45,9 +45,9 @@ const TOKEN_KEY = 'mm_auth_token';
 
 export default function MigrationCenter() {
   const { branches, selectedBranch } = useAdmin();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const [view, setView] = useState('overview'); // overview | wizard | templates | history
+  const [view, setView] = useState(searchParams.get('sessionId') ? 'wizard' : 'overview'); // overview | wizard | templates | history
   const [overview, setOverview] = useState(null);
   const [sessions, setSessions] = useState([]);
   const [activeSession, setActiveSession] = useState(null);
@@ -87,7 +87,7 @@ export default function MigrationCenter() {
   }, [loadOverview]);
 
   const refreshActiveSession = useCallback(async (id) => {
-    const sid = id || activeSession?._id;
+    const sid = id || activeSession?._id || searchParams.get('sessionId');
     if (!sid) return;
     const [sessRes, stgRes] = await Promise.all([
       migrationService.getSession(sid),
@@ -95,7 +95,17 @@ export default function MigrationCenter() {
     ]);
     setActiveSession(sessRes.session);
     setStagingRecords(stgRes.records || []);
-  }, [activeSession?._id]);
+    if (searchParams.get('sessionId') !== String(sid)) {
+      setSearchParams({ sessionId: String(sid) }, { replace: true });
+    }
+  }, [activeSession?._id, searchParams, setSearchParams]);
+
+  useEffect(() => {
+    const initialSid = searchParams.get('sessionId');
+    if (initialSid && !activeSession) {
+      refreshActiveSession(initialSid).catch(() => {});
+    }
+  }, [searchParams, activeSession, refreshActiveSession]);
 
   // Poll while RUNNING
   useEffect(() => {
@@ -108,6 +118,7 @@ export default function MigrationCenter() {
 
   const handleCreateSession = async (e) => {
     e.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError('');
     try {

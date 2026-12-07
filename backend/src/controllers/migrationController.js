@@ -147,7 +147,13 @@ exports.uploadSourceFile = async (req, res) => {
     const currentMappings = session.columnMappings || {};
     currentMappings[sourceId] = mappingSuggestion.mappings;
     session.columnMappings = currentMappings;
-    if (session.status === 'DRAFT' || session.status === 'UPLOADING') session.status = 'MAPPING';
+    if (session.status === 'RUNNING') {
+      return res.status(409).json({ success: false, message: 'Cannot upload source data while migration is running.' });
+    }
+    if (['DRAFT', 'UPLOADING', 'APPROVED', 'READY', 'REVIEW_REQUIRED'].includes(session.status)) {
+      session.status = 'MAPPING';
+      session.approval = { approvedBy: null, approvedAt: null, note: '', configHash: '', previewHash: '' };
+    }
     session.currentStep = Math.max(session.currentStep || 1, 3);
     session.auditLogs.push({
       action: 'SOURCE_UPLOADED',
@@ -188,12 +194,19 @@ exports.updateMappingsAndConfig = async (req, res) => {
     if (!session) return res.status(404).json({ success: false, message: 'Migration session not found.' });
 
     const { columnMappings, config, currentStep, savePresetName, presetCategory } = req.body;
+    if (session.status === 'RUNNING') {
+      return res.status(409).json({ success: false, message: 'Cannot modify configuration while migration is running.' });
+    }
 
     if (columnMappings && typeof columnMappings === 'object') {
       session.columnMappings = { ...(session.columnMappings || {}), ...columnMappings };
     }
     if (config && typeof config === 'object') {
       session.config = { ...(session.config || {}), ...config };
+    }
+    if (['APPROVED', 'READY'].includes(session.status)) {
+      session.status = 'MAPPING';
+      session.approval = { approvedBy: null, approvedAt: null, note: '', configHash: '', previewHash: '' };
     }
     if (currentStep) session.currentStep = Number(currentStep);
 
@@ -296,6 +309,22 @@ exports.executeSession = async (req, res) => {
     const tenantId = getTenantId(req);
     const session = await MigrationSession.findOne({ _id: req.params.id, tenantId });
     if (!session) return res.status(404).json({ success: false, message: 'Migration session not found.' });
+
+    const leaseActive = Boolean(
+      session.status === 'RUNNING' &&
+      session.executionLease?.ownerId &&
+      session.executionLease?.expiresAt &&
+      new Date(session.executionLease.expiresAt).getTime() > Date.now()
+    );
+    if (leaseActive) {
+      return res.status(200).json({
+        success: true,
+        alreadyRunning: true,
+        sessionId: String(session._id),
+        progress: session.progress,
+        message: 'Migration execution is already in progress.',
+      });
+    }
 
     const jobPayload = {
       schemaVersion: 1,

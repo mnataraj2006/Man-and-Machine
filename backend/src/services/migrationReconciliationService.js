@@ -28,20 +28,54 @@ const { isValidNumericMemberId, isReservedMemberId } = require('./memberIdServic
  * Never auto-merges individuals based solely on names.
  */
 
-const computeFingerprint = ({ category, rowIndex, normalized }) => {
-  const keyParts = [
-    category,
-    normalized.biometricPin || '',
-    normalized.legacyMemberId || '',
-    normalized.memberRef || '',
-    normalized.transactionRef || '',
-    normalized.eventTime ? new Date(normalized.eventTime).toISOString() : '',
-    normalized.phone || '',
-    normalized.email || '',
-    normalized.fullName || '',
-    String(rowIndex),
-  ];
-  return crypto.createHash('sha256').update(keyParts.join('|')).digest('hex');
+const computeCanonicalSourceIdentity = ({ category, normalized, occurrenceMap }) => {
+  const memberKey = String(
+    normalized.legacyMemberId || normalized.biometricPin || normalized.memberRef || normalized.phone || normalized.email || normalized.fullName || ''
+  )
+    .trim()
+    .toUpperCase();
+
+  let baseKey = '';
+  let useOccurrence = false;
+
+  if (category === 'PAYMENTS') {
+    if (normalized.transactionRef) {
+      baseKey = `PAY:REF:${String(normalized.transactionRef).trim().toUpperCase()}`;
+    } else {
+      const dt = normalized.paymentDate ? new Date(normalized.paymentDate).toISOString().slice(0, 10) : '';
+      baseKey = `PAY:CANON:${memberKey}:${dt}:${Number(normalized.amount || 0).toFixed(2)}:${normalized.paymentMethod || 'CASH'}`;
+      useOccurrence = true;
+    }
+  } else if (category === 'ATTENDANCE') {
+    const dt = normalized.eventTime ? new Date(normalized.eventTime).toISOString() : '';
+    baseKey = `ATT:CANON:${memberKey}:${dt}:${normalized.eventType || 'UNKNOWN'}:${normalized.deviceSerial || ''}`;
+    useOccurrence = true;
+  } else if (category === 'MEMBERSHIPS') {
+    const sDt = normalized.startDate ? new Date(normalized.startDate).toISOString().slice(0, 10) : '';
+    const eDt = normalized.expiryDate ? new Date(normalized.expiryDate).toISOString().slice(0, 10) : '';
+    baseKey = `MS:CANON:${memberKey}:${String(normalized.planName || '').trim().toUpperCase()}:${sDt}:${eDt}`;
+  } else if (category === 'MEMBERS') {
+    baseKey = `MEM:CANON:${memberKey}`;
+  } else if (category === 'BIOMETRIC_MAPPINGS') {
+    baseKey = `BIO:CANON:${normalized.biometricPin || ''}:${normalized.deviceSerial || ''}`;
+  } else if (category === 'TRAINERS') {
+    baseKey = `TRN:CANON:${normalized.email || normalized.phone || normalized.fullName || ''}`;
+  } else if (category === 'EMPLOYEES') {
+    baseKey = `EMP:CANON:${normalized.legacyEmployeeId || normalized.phone || normalized.email || normalized.fullName || ''}`;
+  } else {
+    baseKey = `${category}:${memberKey}`;
+    useOccurrence = true;
+  }
+
+  let canonical = baseKey;
+  if (useOccurrence && occurrenceMap) {
+    const idx = occurrenceMap.get(baseKey) || 0;
+    occurrenceMap.set(baseKey, idx + 1);
+    canonical = `${baseKey}#${idx}`;
+  }
+
+  const hash = crypto.createHash('sha256').update(canonical).digest('hex');
+  return { sourceIdentityKey: hash, fingerprint: hash };
 };
 
 const applyMappingToRow = ({ rawRow, mapping = {}, category, dateFormat = 'AUTO' }) => {
@@ -218,24 +252,49 @@ const stageAndReconcileSourceRows = async ({
     ...existingEmployees.map((e) => String(e.biometricUserId || '').trim()).filter(Boolean),
   ]);
 
-  // Track source-internal duplicates
+  // Track source-internal duplicates & occurrence counts
   const seenSourcePins = new Map();
   const seenSourceLegacyIds = new Map();
   const seenFingerprints = new Set();
+  const occurrenceMap = new Map();
+
+  const preNormalized = rows.map((rawRow) => {
+    const normalized = applyMappingToRow({ rawRow, mapping, category, dateFormat });
+    const validationErrors = validateNormalizedRow({ category, normalized });
+    const { sourceIdentityKey, fingerprint } = computeCanonicalSourceIdentity({
+      category,
+      normalized,
+      occurrenceMap,
+    });
+    return { rawRow, normalized, validationErrors, sourceIdentityKey, fingerprint };
+  });
+
+  // Cross-session duplicate detection: single bulk indexed lookup for prior processed records
+  const allKeys = preNormalized.map((x) => x.sourceIdentityKey);
+  const priorProcessedDocs = allKeys.length > 0
+    ? await MigrationStagingRecord.find({
+        tenantId,
+        sourceIdentityKey: { $in: allKeys },
+        executionStatus: 'PROCESSED',
+      })
+        .select('sourceIdentityKey')
+        .lean()
+    : [];
+  const priorProcessedSet = new Set(priorProcessedDocs.map((d) => d.sourceIdentityKey));
 
   const stagingDocs = [];
   const BATCH_SIZE = 200;
 
-  for (let i = 0; i < rows.length; i += 1) {
-    const rawRow = rows[i];
-    const normalized = applyMappingToRow({ rawRow, mapping, category, dateFormat });
-    const validationErrors = validateNormalizedRow({ category, normalized });
-    const fingerprint = computeFingerprint({ category, rowIndex: i, normalized });
+  for (let i = 0; i < preNormalized.length; i += 1) {
+    const { rawRow, normalized, validationErrors, sourceIdentityKey, fingerprint } = preNormalized[i];
 
     let validationStatus = validationErrors.length > 0 ? 'INVALID' : 'VALID';
     if (seenFingerprints.has(fingerprint)) {
       validationStatus = 'DUPLICATE';
       validationErrors.push('Duplicate record within uploaded source.');
+    } else if (priorProcessedSet.has(sourceIdentityKey)) {
+      validationStatus = 'DUPLICATE';
+      validationErrors.push('Record was already imported in a previous migration session.');
     }
     seenFingerprints.add(fingerprint);
 
@@ -343,6 +402,7 @@ const stageAndReconcileSourceRows = async ({
       category,
       rowIndex: i,
       fingerprint,
+      sourceIdentityKey,
       rawRow,
       normalizedData: normalized,
       validationStatus,
