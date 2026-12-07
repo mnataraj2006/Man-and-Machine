@@ -2503,12 +2503,12 @@ export default function Clients({ onNavigate = null }) {
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                             <div>
                               <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">
-                                {bio.biometricUserId && selectedClient?.clientId && String(bio.biometricUserId) !== String(selectedClient.clientId)
+                                {bio.biometricUserId && (clientDetailData?.client?.clientId || clientDetailData?.profile?.clientId) && String(bio.biometricUserId) !== String(clientDetailData?.client?.clientId || clientDetailData?.profile?.clientId)
                                   ? 'Biometric PIN (Legacy / Exception)'
                                   : 'Member ID (Device PIN)'}
                               </span>
-                              <p className="font-mono font-bold text-[#F5F5F7] mt-0.5">{bio.biometricUserId || selectedClient?.clientId || 'Not Assigned'}</p>
-                              {(!bio.biometricUserId || (selectedClient?.clientId && String(bio.biometricUserId) === String(selectedClient.clientId))) && (
+                              <p className="font-mono font-bold text-[#F5F5F7] mt-0.5">{bio.biometricUserId || clientDetailData?.client?.clientId || clientDetailData?.profile?.clientId || 'Not Assigned'}</p>
+                              {(!bio.biometricUserId || ((clientDetailData?.client?.clientId || clientDetailData?.profile?.clientId) && String(bio.biometricUserId) === String(clientDetailData?.client?.clientId || clientDetailData?.profile?.clientId))) && (
                                 <span className="text-[10px] text-[#9CA0A8]">This Member ID is also used on connected biometric devices.</span>
                               )}
                             </div>
