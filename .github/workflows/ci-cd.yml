@@ -31,6 +31,13 @@ jobs:
           node --test ManAndMachine-ADMS-Bridge/tests/bridge.test.js
           npm --prefix gymos-connect test
 
+      - name: Backend Startup Smoke Test (fail-fast)
+        working-directory: backend
+        env:
+          NODE_ENV: test
+          JWT_SECRET: ci-test-jwt-secret-must-be-at-least-32-chars
+        run: node src/testing/startupSmoke.test.js
+
       - name: Run Backend src/testing Suites (auto-discovered)
         working-directory: backend
         env:

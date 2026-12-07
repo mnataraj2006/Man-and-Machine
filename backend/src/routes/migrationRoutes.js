@@ -1,6 +1,6 @@
 const express = require('express');
 const multer = require('multer');
-const { protect, adminOnly } = require('../middleware/authMiddleware');
+const { protect, authorize } = require('../middleware/authMiddleware');
 const entitlementService = require('../services/saasUsageEntitlementService');
 const migrationController = require('../controllers/migrationController');
 const { MAX_FILE_BYTES } = require('../services/migrationParserService');
@@ -14,8 +14,9 @@ const upload = multer({
 
 const requireMigrationEntitlement = async (req, res, next) => {
   try {
-    if (!req.user?.tenantId) return next();
-    const ent = await entitlementService.getTenantEntitlements(req.user.tenantId);
+    const tenantId = req.user?.tenantId?._id || req.user?.tenantId || null;
+    if (!tenantId) return next();
+    const ent = await entitlementService.getTenantEntitlements(tenantId);
     if (!ent.isEntitled) {
       return res.status(403).json({ success: false, code: 'SUBSCRIPTION_SUSPENDED', message: 'Subscription is not active.' });
     }
@@ -33,7 +34,7 @@ const requireMigrationEntitlement = async (req, res, next) => {
 };
 
 router.use(protect);
-router.use(adminOnly);
+router.use(authorize('GYM_OWNER', 'GYM_ADMIN', 'ADMIN'));
 router.use(requireMigrationEntitlement);
 
 router.get('/overview', migrationController.getOverview);

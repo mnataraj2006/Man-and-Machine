@@ -27,7 +27,7 @@ const {
 } = require('../services/migrationExecutionService');
 const { QUEUE_NAMES, submitJob } = require('../jobs/queueRegistry');
 
-const getTenantId = (req) => req.user?.tenantId || null;
+const getTenantId = (req) => req.user?.tenantId?._id || req.user?.tenantId || null;
 
 exports.getOverview = async (req, res) => {
   try {

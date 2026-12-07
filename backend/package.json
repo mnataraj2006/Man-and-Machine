@@ -15,6 +15,7 @@
     "migrate:walk-in-clients": "node src/scripts/migrateClientProfilesForWalkIns.js",
     "migrate:client-ids": "node src/scripts/migrateClientIds.js",
     "test:safety": "node src/testing/safetyGuard.test.js",
+    "test:smoke": "node src/testing/startupSmoke.test.js",
     "test:phase1": "node src/testing/phase1Isolation.test.js",
     "test:migration-rehearsal": "node src/testing/migrationRehearsal.test.js",
     "test:renewal": "node src/testing/membershipRenewal.test.js",
@@ -25,7 +26,7 @@
     "db:reset:verify": "node src/scripts/resetGymOSDatabase.js --verify"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": "22.x"
   },
   "dependencies": {
     "@socket.io/redis-adapter": "^8.3.0",
