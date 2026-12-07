@@ -341,7 +341,7 @@ export default function GymOsConnectHub({
               </span>
               {updateAvailable && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30">
-                  <Sparkles className="w-3 h-3" /> Update available (v{latestVersion})
+                  <Sparkles className="w-3 h-3" /> GymOS Connect v{latestVersion} is available. Update to access the latest migration and biometric discovery improvements.
                 </span>
               )}
             </div>
@@ -650,7 +650,7 @@ export default function GymOsConnectHub({
                   ? 'GymOS Connect Installation Guide'
                   : releaseModalTab === 'requirements'
                     ? 'System Requirements'
-                    : `GymOS Connect v${releaseInfo?.version || '2.0.0'} Release Notes`}
+                    : `GymOS Connect v${releaseInfo?.version || '2.0.1'} Release Notes`}
               </h3>
               <button
                 type="button"

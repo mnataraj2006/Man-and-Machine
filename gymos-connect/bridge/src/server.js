@@ -48,7 +48,7 @@ function createBridgeServer(customSettings = null, customOptions = {}) {
       .sendBridgeHeartbeat({
         bridgeId: settings.bridgeId || 'default',
         installationId: settings.installationId || '',
-        softwareVersion: settings.softwareVersion || '2.0.0',
+        softwareVersion: settings.softwareVersion || require('../../package.json').version,
         osInfo: `${os.type()} ${os.release()} (${os.arch()})`,
         hostName: os.hostname(),
         backendUrl: settings.renderBackendUrl,

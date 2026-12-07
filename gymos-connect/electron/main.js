@@ -14,7 +14,7 @@ let mainWindow = null;
 let tray = null;
 let isQuitting = false;
 
-const APP_VERSION = '2.0.0';
+const APP_VERSION = require('../package.json').version;
 
 function createTrayIcon() {
   // 16x16 minimal PNG (GymOS crimson-slate badge)

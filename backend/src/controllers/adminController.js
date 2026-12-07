@@ -5254,7 +5254,7 @@ const getSettings = async (req, res, next) => {
       branchesCount: branches.length,
       system: {
         platformName: 'Man & Machine Fitness Gym Platform',
-        version: '2.0.0',
+        version: '2.0.1',
         environment: process.env.NODE_ENV || 'development',
       },
     });

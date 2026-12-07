@@ -111,7 +111,7 @@ function loadSettings(options = {}) {
     paired: isPaired,
     bridgeId: (process.env.BRIDGE_ID || storedConfig.bridgeId || 'default').trim(),
     installationId: storedConfig.installationId || '',
-    softwareVersion: '2.0.0',
+    softwareVersion: require('../../../package.json').version,
     bridgeHost,
     bridgePort,
     renderBackendUrl: renderBackendUrlRaw,

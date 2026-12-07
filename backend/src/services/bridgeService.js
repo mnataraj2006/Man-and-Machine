@@ -717,14 +717,14 @@ function getReleaseMetadata() {
   const manualPdfPath = path.resolve(__dirname, '../../../GymOS-Connect-User-Manual.pdf');
   const quickStartPdfPath = path.resolve(__dirname, '../../../GymOS-Connect-Quick-Start.pdf');
   const defaultReleaseUrl =
-    'https://github.com/mnataraj2006/Man-and-Machine/releases/download/gymos-connect-v2.0.0/GymOS-Connect-Setup.exe';
+    'https://github.com/mnataraj2006/Man-and-Machine/releases/download/gymos-connect-v2.0.1/GymOS-Connect-Setup.exe';
   const externalDownloadUrl =
     String(process.env.GYMOS_CONNECT_DOWNLOAD_URL || '').trim() || (!existingPath ? defaultReleaseUrl : '');
 
-  let sizeBytes = Number(process.env.GYMOS_CONNECT_INSTALLER_SIZE_BYTES || 0) || (!existingPath ? 127404999 : 0);
+  let sizeBytes = Number(process.env.GYMOS_CONNECT_INSTALLER_SIZE_BYTES || 0) || (!existingPath ? 127406155 : 0);
   let sha256 =
     String(process.env.GYMOS_CONNECT_INSTALLER_SHA256 || '').trim() ||
-    (!existingPath ? 'a662dbbc449908e530c6e565cd04ebe595da467b02693ffa56678591d3b3c0b5' : null);
+    (!existingPath ? 'b8e6ef65b17ecb2da3ede8336407f5ba60143725f1083f8bba55d9eef222c861' : null);
   if (existingPath) {
     const stat = fs.statSync(existingPath);
     sizeBytes = stat.size;
@@ -739,7 +739,7 @@ function getReleaseMetadata() {
     version: process.env.GYMOS_CONNECT_LATEST_VERSION || CURRENT_CONNECT_VERSION,
     bridgeEngineVersion: CURRENT_CONNECT_VERSION,
     installerVersion: process.env.GYMOS_CONNECT_LATEST_VERSION || CURRENT_CONNECT_VERSION,
-    releaseDate: process.env.GYMOS_CONNECT_RELEASE_DATE || '2026-12-05',
+    releaseDate: process.env.GYMOS_CONNECT_RELEASE_DATE || '2026-12-07',
     releaseChannel: signed ? 'PRODUCTION_SIGNED' : 'INTERNAL_TESTING_UNSIGNED',
     supportedOs: 'Windows 10 / Windows 11 (64-bit x64)',
     installerFileName: 'GymOS-Connect-Setup.exe',
@@ -755,10 +755,11 @@ function getReleaseMetadata() {
     signed,
     autoUpdateEnabled: signed,
     releaseNotes: [
-      'Standalone Windows installer with bundled Node.js bridge runtime and Electron desktop utility.',
-      'Secure 8-character single-use pairing code workflow with per-bridge revocable credentials.',
-      '7-step guided setup wizard with network adapter detection, port conflict checks, and live diagnostics.',
-      'Persistent SQLite offline queue with exponential backoff, disk-space safeguards, and system tray controls.',
+      'Read-only existing biometric user discovery and direct Migration Center session submission.',
+      'Unified Member ID compatibility and existing biometric PIN preservation.',
+      'Existing biometric enrollment verification workflow without unnecessary re-enrollment.',
+      'Improved device capability reporting and Migration Center reliability hardening.',
+      'Retains offline SQLite attendance queue, check-in/out sync, and secure cloud pairing.',
     ],
     prerequisites: [
       'Windows 10 or Windows 11 (64-bit)',
