@@ -1461,14 +1461,14 @@ export default function Clients({ onNavigate = null }) {
         onExportCsv={handleExportCSV}
         onOpenAddMember={handleOpenAddModal}
         onViewProfile={handleOpenClientDetails}
-        onEditMember={handleOpenEditModal}
-        onRenewMembership={(c) => openRenewalModal(c)}
-        onAssignMembership={(c) => handleOpenAssignModal(c)}
+        onEditMember={handleOpenEdit}
+        onRenewMembership={(c) => handleOpenRenewalModal(c)}
+        onAssignMembership={(c) => handleOpenAssignMembershipModal(c)}
         onRecordPayment={(c) => handleOpenClientDetails(c.id || c._id, "payments")}
-        onManageBiometric={(c) => handleOpenBioEnrollModal(c)}
+        onManageBiometric={(c) => handleOpenClientDetails(c.id || c._id)}
         onAssignTrainer={(c) => handleOpenTrainerModal(c)}
         onToggleAccountStatus={(c) => requestToggleStatus(c)}
-        onCreateOnlineAccount={(c) => handleCreateLoginAccess(c)}
+        onCreateOnlineAccount={(c) => handleOpenClientDetails(c.id || c._id)}
         onArchiveSingleMember={handleArchiveSingleMember}
         onBulkExport={handleBulkExport}
         onBulkAssignTrainer={handleBulkAssignTrainer}
