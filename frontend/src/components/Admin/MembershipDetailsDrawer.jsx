@@ -100,10 +100,75 @@ function getBiometricSyncBadge(syncStatus) {
   }
 }
 
+export function extractMemberInfo(m) {
+  if (!m || typeof m !== 'object') {
+    return { id: null, name: '', clientId: '', phone: '', email: '', photoUrl: null, hasValidClient: false };
+  }
+  const summary = m.clientSummary && typeof m.clientSummary === 'object' ? m.clientSummary : {};
+  const profile = m.clientProfileId && typeof m.clientProfileId === 'object' ? m.clientProfileId : {};
+  const user = m.userId && typeof m.userId === 'object' ? m.userId : {};
+  const memberObj = m.member && typeof m.member === 'object' ? m.member : {};
+
+  const name =
+    summary.name ||
+    profile.name ||
+    user.name ||
+    memberObj.name ||
+    m.memberName ||
+    '';
+  const clientId =
+    summary.clientId ||
+    profile.clientId ||
+    memberObj.clientId ||
+    m.unifiedMemberId ||
+    (typeof m.clientId === 'string' ? m.clientId : '') ||
+    '';
+  const phone = summary.phone || profile.phone || user.phone || memberObj.phone || '';
+  const email = summary.email || profile.email || user.email || memberObj.email || '';
+  const id =
+    summary._id ||
+    profile._id ||
+    user._id ||
+    memberObj._id ||
+    (typeof m.clientProfileId === 'string' ? m.clientProfileId : null) ||
+    (typeof m.userId === 'string' ? m.userId : null);
+  const hasValidClient = Boolean(summary.hasValidClient || profile._id || user._id || memberObj._id || name);
+
+  return { id, name, clientId, phone, email, photoUrl: null, hasValidClient };
+}
+
+export function extractBranchName(m, branches = []) {
+  if (!m || typeof m !== 'object') return 'Branch unavailable';
+  const branchObj =
+    (m.branchId && typeof m.branchId === 'object' ? m.branchId : null) ||
+    (m.branch && typeof m.branch === 'object' ? m.branch : null) ||
+    (m.clientProfileId &&
+    typeof m.clientProfileId === 'object' &&
+    m.clientProfileId.branchId &&
+    typeof m.clientProfileId.branchId === 'object'
+      ? m.clientProfileId.branchId
+      : null) ||
+    branches.find((b) => String(b._id) === String(m.branchId || m.clientProfileId?.branchId || ''));
+
+  if (branchObj) {
+    const name = String(branchObj.name || '').trim();
+    const city = String(branchObj.city || '').trim();
+    if (city && (!name || name.toLowerCase() === 'main branch')) {
+      return city;
+    }
+    return name || city || 'Branch unavailable';
+  }
+  if (m.branchName && String(m.branchName).trim().toLowerCase() !== 'main branch') {
+    return String(m.branchName).trim();
+  }
+  return 'Branch unavailable';
+}
+
 export default function MembershipDetailsDrawer({
   isOpen,
   membershipId,
   initialMembership = null,
+  branches = [],
   initialTab = 'overview',
   onClose,
   onViewMemberProfile,
@@ -117,36 +182,54 @@ export default function MembershipDetailsDrawer({
 }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [details, setDetails] = useState(initialMembership);
+  const [details, setDetails] = useState(null);
+  const [loadedId, setLoadedId] = useState(null);
   const [activeTab, setActiveTab] = useState(initialTab);
+  const seqRef = React.useRef(0);
 
   useEffect(() => {
     setActiveTab(initialTab || 'overview');
   }, [initialTab, membershipId]);
 
-  useEffect(() => {
+  const fetchDetails = React.useCallback(async () => {
     if (!isOpen || !membershipId) return;
-    let active = true;
-    setDetails(initialMembership);
+    const seq = ++seqRef.current;
+    setDetails(null);
+    setLoadedId(null);
     setLoading(true);
     setError('');
-    adminService
-      .getMembershipById(membershipId)
-      .then((res) => {
-        if (!active) return;
-        setDetails(res.membership || res);
-      })
-      .catch((err) => {
-        if (!active) return;
-        setError(err.message || 'Failed to load membership details.');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+    try {
+      const res = await adminService.getMembershipById(membershipId);
+      if (seq !== seqRef.current) return;
+      const membershipObj = res.membership || res;
+      if (!membershipObj || !membershipObj._id) {
+        throw new Error('Membership details response was empty.');
+      }
+      setDetails({
+        ...membershipObj,
+        payments: res.payments ?? membershipObj.payments ?? [],
+        invoices: res.invoices ?? membershipObj.invoices ?? [],
+        extensionHistory: res.extensionHistory ?? membershipObj.extensionHistory ?? [],
+        freezeHistory: res.freezeHistory ?? membershipObj.freezeHistory ?? [],
       });
-    return () => {
-      active = false;
-    };
-  }, [isOpen, membershipId, initialMembership]);
+      setLoadedId(membershipId);
+    } catch (err) {
+      if (seq !== seqRef.current) return;
+      setError(err.message || 'Failed to load membership details.');
+    } finally {
+      if (seq === seqRef.current) setLoading(false);
+    }
+  }, [isOpen, membershipId]);
+
+  useEffect(() => {
+    if (!isOpen || !membershipId) {
+      setDetails(null);
+      setLoadedId(null);
+      setError('');
+      return;
+    }
+    fetchDetails();
+  }, [isOpen, membershipId, fetchDetails]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -159,20 +242,22 @@ export default function MembershipDetailsDrawer({
 
   if (!isOpen) return null;
 
-  const m = details || initialMembership || {};
-  const member = m.member || m.userId || {};
-  const memberName = member.name || m.memberName || 'Member';
-  const unifiedId = member.clientId || m.clientId || m.unifiedMemberId || '—';
-  const photoUrl = member.profilePhoto?.url || member.photoUrl || null;
-  const branchName = m.branch?.name || m.branchId?.name || m.branchName || '—';
-  const planName = m.plan?.name || m.planId?.name || m.planName || 'Membership Plan';
+  const isVerified = Boolean(details && loadedId === membershipId && !error);
+  const headerSource = isVerified ? details : initialMembership || {};
+  const memberInfo = extractMemberInfo(headerSource);
+  const memberName = memberInfo.name || (loading ? 'Loading member...' : 'Member unavailable');
+  const unifiedId = memberInfo.clientId || 'Member ID unavailable';
+  const photoUrl = memberInfo.photoUrl;
+  const branchName = extractBranchName(headerSource, branches);
+  const planName = headerSource.plan?.name || headerSource.planId?.name || headerSource.planName || 'Membership Plan';
 
-  const effectiveStatus = m.effectiveStatus || m.status;
+  const m = isVerified ? details : {};
+  const effectiveStatus = headerSource.effectiveStatus || headerSource.status;
   const stBadge = getStatusBadge(effectiveStatus);
-  const fin = m.financials || {};
-  const feeStatus = fin.feeStatus || m.feeStatus || (m.isFree ? 'FREE' : m.feeNotRecorded ? 'NOT_RECORDED' : 'RECORDED');
-  const paymentStatus = fin.paymentStatus || m.paymentStatus || 'UNPAID';
-  const bio = m.biometricSummary || m.biometricAccess || {};
+  const fin = isVerified && m.financials ? m.financials : null;
+  const feeStatus = fin?.feeStatus || null;
+  const paymentStatus = fin?.paymentStatus || null;
+  const bio = isVerified ? m.biometricSummary || m.biometricAccess || {} : {};
   const bioEligBadge = getBiometricEligibilityBadge(bio.eligibility);
   const bioSyncBadge = getBiometricSyncBadge(bio.syncStatus);
 
@@ -217,8 +302,8 @@ export default function MembershipDetailsDrawer({
                 </span>
               </div>
               <div className="text-[13px] text-slate-500 flex items-center gap-2 mt-0.5 flex-wrap">
-                <span>ID: {unifiedId}</span>
-                {member.phone && <span>• {member.phone}</span>}
+                <span>{memberInfo.clientId ? `ID: ${unifiedId}` : unifiedId}</span>
+                {memberInfo.phone && <span>• {memberInfo.phone}</span>}
                 <span>• {branchName}</span>
               </div>
             </div>
@@ -258,16 +343,45 @@ export default function MembershipDetailsDrawer({
 
         {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-5 bg-slate-50/40">
-          {loading && !details && (
-            <div className="py-12 text-center text-[14px] text-slate-500">Loading membership details...</div>
-          )}
-          {error && (
-            <div className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-[13px] text-red-700">
-              {error}
+          {loading && !isVerified && (
+            <div className="space-y-4" aria-busy="true">
+              <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3 animate-pulse">
+                <div className="h-4 w-36 bg-slate-200 rounded" />
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="h-10 bg-slate-100 rounded" />
+                  <div className="h-10 bg-slate-100 rounded" />
+                  <div className="h-10 bg-slate-100 rounded" />
+                  <div className="h-10 bg-slate-100 rounded" />
+                </div>
+              </div>
+              <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3 animate-pulse">
+                <div className="h-4 w-44 bg-slate-200 rounded" />
+                <div className="h-24 bg-slate-100 rounded" />
+              </div>
             </div>
           )}
 
-          {activeTab === 'overview' && (
+          {error && (
+            <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-[13px] text-red-800 space-y-3">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                <div>
+                  <div className="font-semibold">Unable to load verified membership details</div>
+                  <p className="mt-0.5 text-red-700">{error}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={fetchDetails}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-red-300 text-red-700 font-medium hover:bg-red-50 cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Retry
+              </button>
+            </div>
+          )}
+
+          {isVerified && activeTab === 'overview' && (
             <>
               {/* Plan & Validity Card */}
               <section className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
@@ -315,7 +429,9 @@ export default function MembershipDetailsDrawer({
                     Financial Breakdown
                   </h3>
                   <span className="text-[12px] font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200">
-                    {feeStatus === 'NOT_RECORDED'
+                    {!fin
+                      ? 'Payment status unavailable'
+                      : feeStatus === 'NOT_RECORDED'
                       ? 'Fee Not Recorded'
                       : feeStatus === 'FREE'
                       ? 'Free Plan'
@@ -325,11 +441,13 @@ export default function MembershipDetailsDrawer({
                       ? 'Paid in Full'
                       : paymentStatus === 'PARTIAL'
                       ? 'Partially Paid'
-                      : 'Unpaid'}
+                      : paymentStatus === 'UNPAID'
+                      ? 'Unpaid'
+                      : 'Payment status unavailable'}
                   </span>
                 </div>
 
-                {feeStatus === 'NOT_RECORDED' ? (
+                {!fin || feeStatus === 'NOT_RECORDED' ? (
                   <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 flex items-start gap-2.5 text-[13px] text-amber-800">
                     <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                     <div>
@@ -347,7 +465,11 @@ export default function MembershipDetailsDrawer({
                   <div className="space-y-2 text-[14px]">
                     <div className="flex justify-between">
                       <span className="text-slate-600">Original Fee</span>
-                      <span className="font-medium text-slate-900">{formatINR(fin.originalFee ?? m.price ?? m.amount)}</span>
+                      <span className="font-medium text-slate-900">
+                        {fin.originalFee !== null && fin.originalFee !== undefined
+                          ? formatINR(fin.originalFee)
+                          : 'Fee not recorded'}
+                      </span>
                     </div>
                     {(fin.discountAmount || 0) > 0 && (
                       <div className="flex justify-between">
@@ -357,16 +479,26 @@ export default function MembershipDetailsDrawer({
                     )}
                     <div className="flex justify-between pt-2 border-t border-slate-100 font-semibold">
                       <span className="text-slate-900">Final Agreed Fee</span>
-                      <span className="text-slate-900">{formatINR(fin.finalAgreedFee ?? m.finalAmount ?? m.amount)}</span>
+                      <span className="text-slate-900">
+                        {fin.finalAgreedFee !== null && fin.finalAgreedFee !== undefined
+                          ? formatINR(fin.finalAgreedFee)
+                          : 'Fee not recorded'}
+                      </span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-600">Amount Paid</span>
-                      <span className="font-medium text-emerald-700">{formatINR(fin.amountPaid ?? 0)}</span>
+                      <span className="font-medium text-emerald-700">
+                        {fin.amountPaid !== null && fin.amountPaid !== undefined
+                          ? formatINR(fin.amountPaid)
+                          : 'Unavailable'}
+                      </span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-600">Outstanding Balance</span>
                       <span className={`font-semibold ${(fin.outstandingAmount || 0) > 0 ? 'text-red-700' : 'text-slate-900'}`}>
-                        {formatINR(fin.outstandingAmount ?? 0)}
+                        {fin.outstandingAmount !== null && fin.outstandingAmount !== undefined
+                          ? formatINR(fin.outstandingAmount)
+                          : 'Unavailable'}
                       </span>
                     </div>
                   </div>
@@ -400,7 +532,7 @@ export default function MembershipDetailsDrawer({
             </>
           )}
 
-          {activeTab === 'biometric' && (
+          {isVerified && activeTab === 'biometric' && (
             <section className="bg-white border border-slate-200 rounded-xl p-4 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-[14px] font-semibold text-slate-900 flex items-center gap-2">
@@ -453,7 +585,7 @@ export default function MembershipDetailsDrawer({
             </section>
           )}
 
-          {activeTab === 'history' && (
+          {isVerified && activeTab === 'history' && (
             <div className="space-y-4">
               <section className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
                 <h3 className="text-[14px] font-semibold text-slate-900 flex items-center gap-2">
@@ -507,15 +639,16 @@ export default function MembershipDetailsDrawer({
         <div className="px-6 py-3.5 border-t border-slate-200 bg-white flex flex-wrap items-center justify-between gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => onViewMemberProfile?.(m)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[13px] font-medium text-slate-700 cursor-pointer"
+            disabled={!memberInfo.hasValidClient}
+            onClick={() => onViewMemberProfile?.(headerSource)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[13px] font-medium text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
           >
             <ExternalLink className="w-3.5 h-3.5" />
             View Member Profile
           </button>
 
           <div className="flex flex-wrap items-center gap-2">
-            {!isCancelled && (
+            {isVerified && !isCancelled && (
               <>
                 <button
                   type="button"

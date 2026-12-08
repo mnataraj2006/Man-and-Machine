@@ -35,7 +35,10 @@ import {
 import adminService from '../../services/adminService.js';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
 import MembershipRenewalModal from '../../components/Admin/MembershipRenewalModal.jsx';
-import MembershipDetailsDrawer from '../../components/Admin/MembershipDetailsDrawer.jsx';
+import MembershipDetailsDrawer, {
+  extractMemberInfo,
+  extractBranchName,
+} from '../../components/Admin/MembershipDetailsDrawer.jsx';
 
 const STORAGE_PREFIX = 'gymos_memberships';
 
@@ -121,29 +124,46 @@ function resolveFeeDisplay(m) {
   }
 
   const rawFee = fin.finalAgreedFee ?? m.finalAmount ?? m.price ?? m.amount;
-  if (feeStatus === 'NOT_RECORDED' || m.feeNotRecorded === true || rawFee === null || rawFee === undefined) {
-    return { kind: 'NOT_RECORDED', main: 'Fee not recorded', sub: 'Legacy / unrecorded', cls: 'text-amber-700' };
-  }
+  const hasExplicitDiscountZero =
+    feeStatus === 'DISCOUNTED_ZERO' || (Number(fin.discountAmount ?? m.discountAmount ?? 0) > 0 && Number(rawFee) === 0);
 
-  if (feeStatus === 'DISCOUNTED_ZERO' || Number(rawFee) === 0) {
+  if (hasExplicitDiscountZero) {
     return { kind: 'DISCOUNTED_ZERO', main: '₹0', sub: '100% discounted', cls: 'text-slate-900' };
   }
 
+  if (
+    feeStatus === 'NOT_RECORDED' ||
+    m.feeNotRecorded === true ||
+    rawFee === null ||
+    rawFee === undefined ||
+    (!m.financials && Number(rawFee) === 0)
+  ) {
+    return { kind: 'NOT_RECORDED', main: 'Fee not recorded', sub: 'Legacy / unrecorded', cls: 'text-amber-700' };
+  }
+
   const agreed = Number(rawFee);
-  const paid = Number(fin.amountPaid ?? m.amountPaid ?? 0);
-  const outstanding = Number(fin.outstandingAmount ?? m.outstandingAmount ?? Math.max(0, agreed - paid));
+  const paid = fin.amountPaid ?? m.paidAmount ?? m.amountPaid;
+  const outstanding = fin.outstandingAmount ?? m.outstandingAmount ?? (paid !== undefined && paid !== null ? Math.max(0, agreed - Number(paid)) : null);
   const payStatus =
     fin.paymentStatus ||
-    m.paymentStatus ||
-    (outstanding <= 0 ? 'PAID' : paid > 0 ? 'PARTIAL' : 'UNPAID');
+    (outstanding !== null
+      ? outstanding <= 0 && Number(paid || 0) >= agreed
+        ? 'PAID'
+        : Number(paid || 0) > 0
+          ? 'PARTIAL'
+          : 'UNPAID'
+      : null);
 
-  let sub = 'Paid in full';
-  let subCls = 'text-emerald-700';
-  if (payStatus === 'PARTIAL') {
+  let sub = 'Payment status unavailable';
+  let subCls = 'text-slate-500';
+  if (payStatus === 'PAID') {
+    sub = 'Paid in full';
+    subCls = 'text-emerald-700';
+  } else if (payStatus === 'PARTIAL') {
     sub = `Paid ${formatINR(paid)} • Due ${formatINR(outstanding)}`;
     subCls = 'text-amber-700';
-  } else if (payStatus === 'UNPAID' || outstanding > 0) {
-    sub = `Unpaid • Due ${formatINR(outstanding)}`;
+  } else if (payStatus === 'UNPAID' || (outstanding !== null && outstanding > 0)) {
+    sub = `Unpaid • Due ${formatINR(outstanding ?? agreed)}`;
     subCls = 'text-red-700';
   }
 
@@ -456,10 +476,27 @@ export default function Memberships({ onNavigate }) {
           frozenMemberships: res.summary.frozenMemberships ?? 0,
           upcomingMemberships: res.summary.upcomingMemberships ?? 0,
         });
+      } else {
+        setSummary({
+          totalMemberships: res.total ?? list.length,
+          activeMemberships: null,
+          expiringSoonMemberships: null,
+          expiredMemberships: null,
+          frozenMemberships: null,
+          upcomingMemberships: null,
+        });
       }
     } catch (err) {
       if (controller.signal.aborted || seq !== fetchSeqRef.current) return;
       setError(err.message || 'Failed to load memberships.');
+      setSummary({
+        totalMemberships: null,
+        activeMemberships: null,
+        expiringSoonMemberships: null,
+        expiredMemberships: null,
+        frozenMemberships: null,
+        upcomingMemberships: null,
+      });
     } finally {
       if (!controller.signal.aborted && seq === fetchSeqRef.current) {
         setLoading(false);
@@ -582,14 +619,14 @@ export default function Memberships({ onNavigate }) {
     const headers = ['Member Name', 'Member ID', 'Phone', 'Plan', 'Branch', 'Start Date', 'Expiry Date', 'Fee', 'Status'];
     const csvRows = [headers.join(',')];
     selectedRows.forEach((m) => {
-      const member = m.member || m.userId || {};
+      const member = extractMemberInfo(m);
       const fee = resolveFeeDisplay(m);
       const row = [
-        `"${(member.name || m.memberName || '').replace(/"/g, '""')}"`,
-        `"${member.clientId || m.clientId || ''}"`,
+        `"${(member.name || 'Member unavailable').replace(/"/g, '""')}"`,
+        `"${member.clientId || ''}"`,
         `"${member.phone || ''}"`,
         `"${(m.plan?.name || m.planId?.name || m.planName || '').replace(/"/g, '""')}"`,
-        `"${(m.branch?.name || m.branchId?.name || m.branchName || '').replace(/"/g, '""')}"`,
+        `"${extractBranchName(m, branches).replace(/"/g, '""')}"`,
         `"${formatReadableDate(m.startDate)}"`,
         `"${formatReadableDate(m.expiryDate)}"`,
         `"${fee.main}"`,
@@ -644,9 +681,9 @@ export default function Memberships({ onNavigate }) {
 
   const openAssignModal = (mode = 'ASSIGN', membership = null) => {
     assignIdempotencyRef.current = `assign-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-    const member = membership?.member || membership?.userId || {};
+    const memberInfo = membership ? extractMemberInfo(membership) : null;
     const defaultClient = clientsList[0] || {};
-    const userId = member._id || member.id || defaultClient.id || defaultClient._id || '';
+    const userId = memberInfo?.id || defaultClient.id || defaultClient._id || '';
     const branchId =
       membership?.branchId?._id ||
       membership?.branchId ||
@@ -876,10 +913,11 @@ export default function Memberships({ onNavigate }) {
   };
 
   const handleOpenMemberProfile = (m) => {
-    const member = m.member || m.userId || {};
-    const memberId = member._id || member.id || m.clientProfileId || m.userId;
-    if (memberId) {
-      goTo(`/admin/clients?memberId=${encodeURIComponent(memberId)}`);
+    const member = extractMemberInfo(m);
+    if (member.id) {
+      goTo(`/admin/clients?memberId=${encodeURIComponent(member.id)}`);
+    } else if (member.clientId) {
+      goTo(`/admin/clients?search=${encodeURIComponent(member.clientId)}`);
     } else {
       goTo('/admin/clients');
     }
@@ -1073,12 +1111,11 @@ export default function Memberships({ onNavigate }) {
   };
 
   const renderCell = (colKey, m) => {
-    const member = m.member || m.userId || {};
-    const memberName = member.name || m.memberName || 'Member';
-    const unifiedId = member.clientId || m.clientId || m.unifiedMemberId || '—';
-    // NEVER use biometric enrollment images — only profile photo or initials
-    const photoUrl = member.profilePhoto?.url || member.photoUrl || null;
-    const branchName = m.branch?.name || m.branchId?.name || m.branchName || '—';
+    const member = extractMemberInfo(m);
+    const memberName = member.name || 'Member unavailable';
+    const unifiedId = member.clientId;
+    const photoUrl = member.photoUrl;
+    const branchName = extractBranchName(m, branches);
     const planName = m.plan?.name || m.planId?.name || m.planName || '—';
     const statusBadge = getStatusBadge(getEffectiveStatus(m));
     const fee = resolveFeeDisplay(m);
@@ -1097,7 +1134,7 @@ export default function Memberships({ onNavigate }) {
               />
             ) : (
               <div className="w-9 h-9 rounded-full bg-red-50 border border-red-200 flex items-center justify-center text-[#D62E1F] font-semibold text-sm shrink-0">
-                {memberName.trim()[0]?.toUpperCase() || 'M'}
+                {member.name ? member.name.trim()[0]?.toUpperCase() : '?'}
               </div>
             )}
             <div className="min-w-0">
@@ -1107,12 +1144,14 @@ export default function Memberships({ onNavigate }) {
                   e.stopPropagation();
                   handleOpenMemberProfile(m);
                 }}
-                className="text-[15px] font-semibold text-slate-900 hover:text-[#D62E1F] leading-snug truncate block text-left cursor-pointer"
+                className={`text-[15px] font-semibold leading-snug truncate block text-left cursor-pointer ${
+                  member.hasValidClient ? 'text-slate-900 hover:text-[#D62E1F]' : 'text-slate-500'
+                }`}
               >
                 {memberName}
               </button>
               <div className="text-[13px] text-slate-500 leading-tight truncate">
-                ID: {unifiedId}
+                {unifiedId ? `ID: ${unifiedId}` : 'Member ID unavailable'}
                 {member.phone ? ` • ${member.phone}` : ''}
               </div>
             </div>
@@ -1201,7 +1240,7 @@ export default function Memberships({ onNavigate }) {
                 Memberships
               </h1>
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[13px] font-medium bg-slate-100 text-slate-700">
-                {summary.totalMemberships} total
+                {summary.totalMemberships === null ? '—' : `${summary.totalMemberships} total`}
               </span>
             </div>
             <p className="mt-1 text-[14px] text-slate-600 leading-relaxed">
@@ -1247,7 +1286,11 @@ export default function Memberships({ onNavigate }) {
               >
                 <div className="text-[13px] font-medium text-slate-500">{item.label}</div>
                 <div className={`mt-0.5 text-[26px] font-semibold leading-tight ${item.cls}`}>
-                  {item.value}
+                  {loading && item.value === 0
+                    ? '—'
+                    : item.value === null || item.value === undefined
+                    ? '—'
+                    : item.value}
                 </div>
               </button>
             );
@@ -1674,7 +1717,7 @@ export default function Memberships({ onNavigate }) {
                 {memberships.map((m) => {
                   const fee = resolveFeeDisplay(m);
                   const st = getStatusBadge(getEffectiveStatus(m));
-                  const member = m.member || m.userId || {};
+                  const branchDisplay = extractBranchName(m, branches);
                   return (
                     <div
                       key={m._id}
@@ -1691,7 +1734,7 @@ export default function Memberships({ onNavigate }) {
                             {m.plan?.name || m.planId?.name || m.planName || '—'}
                           </div>
                           <div className="text-[12px] text-slate-500">
-                            {m.branch?.name || m.branchId?.name || m.branchName || '—'}
+                            {branchDisplay}
                           </div>
                         </div>
                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-medium border ${st.cls}`}>
@@ -1812,6 +1855,7 @@ export default function Memberships({ onNavigate }) {
         isOpen={drawerState.open}
         membershipId={drawerState.membership?._id}
         initialMembership={drawerState.membership}
+        branches={branches}
         initialTab={drawerState.tab}
         onClose={() => setDrawerState({ open: false, membership: null, tab: 'overview' })}
         onViewMemberProfile={handleOpenMemberProfile}

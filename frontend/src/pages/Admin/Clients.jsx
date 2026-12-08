@@ -56,7 +56,13 @@ export default function Clients({ onNavigate = null }) {
   const [summary, setSummary] = useState(null);
   const [sortBy, setSortBy] = useState('createdAt');
   const [sortOrder, setSortOrder] = useState('desc');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('search') || '';
+    } catch {
+      return '';
+    }
+  });
   const [appliedSearch, setAppliedSearch] = useState('');
   const [branchFilter, setBranchFilter] = useState(selectedBranch);
   const [membershipStatus, setMembershipStatus] = useState('ALL');
@@ -226,6 +232,12 @@ export default function Clients({ onNavigate = null }) {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    const memberIdParam = params.get('memberId');
+    if (memberIdParam) {
+      handleOpenClientDetails(memberIdParam);
+      window.history.replaceState({}, '', '/admin/clients');
+      return;
+    }
     if (params.get('add') === '1' && branches.length > 0 && !isAddModalOpen) {
       handleOpenAddModal();
       window.history.replaceState({}, '', '/admin/clients');

@@ -4053,12 +4053,12 @@ const deleteMembershipPlan = async (req, res, next) => {
   }
 };
 
-const resolveMembershipClientSummary = (m) => {
+const resolveMembershipClientSummary = (m, fallbackProfile = null) => {
   const userObj = m.userId && typeof m.userId === 'object' && m.userId._id ? m.userId : null;
   const profileObj =
-    m.clientProfileId && typeof m.clientProfileId === 'object' && m.clientProfileId._id
+    (m.clientProfileId && typeof m.clientProfileId === 'object' && m.clientProfileId._id
       ? m.clientProfileId
-      : null;
+      : null) || fallbackProfile;
 
   const userName = typeof userObj?.name === 'string' ? userObj.name.trim() : '';
   const profileName = typeof profileObj?.name === 'string' ? profileObj.name.trim() : '';
@@ -4072,9 +4072,12 @@ const resolveMembershipClientSummary = (m) => {
   const resolvedName =
     userName ||
     profileName ||
-    (clientId ? `Client ${clientId}` : hasValidClient ? 'Unnamed Client' : 'Missing Client');
+    (clientId ? `Client ${clientId}` : hasValidClient ? 'Unnamed Client' : 'Member unavailable');
 
   return {
+    _id: profileObj?._id || userObj?._id || null,
+    userId: userObj?._id || null,
+    clientProfileId: profileObj?._id || null,
     name: resolvedName,
     phone: userPhone || profilePhone || '',
     email: userEmail || profileEmail || '',
@@ -4083,8 +4086,36 @@ const resolveMembershipClientSummary = (m) => {
   };
 };
 
+const resolveMembershipBranchDisplay = (m, fallbackProfile = null) => {
+  const b =
+    (m.branchId && typeof m.branchId === 'object' && m.branchId._id ? m.branchId : null) ||
+    (m.clientProfileId?.branchId && typeof m.clientProfileId.branchId === 'object'
+      ? m.clientProfileId.branchId
+      : null) ||
+    (fallbackProfile?.branchId && typeof fallbackProfile.branchId === 'object'
+      ? fallbackProfile.branchId
+      : null);
+  if (!b) return null;
+  const name = typeof b.name === 'string' ? b.name.trim() : '';
+  const city = typeof b.city === 'string' ? b.city.trim() : '';
+  const displayName =
+    city && (!name || name.toLowerCase() === 'main branch') ? city : name || city || '';
+  return {
+    _id: b._id,
+    name: name || city,
+    city,
+    displayName,
+    timezone: b.timezone || 'Asia/Kolkata',
+  };
+};
+
 const buildMembershipStatusFilter = (status, { startOfToday, endOfToday, endOfExpiringSoonWindow }) => {
   const s = String(status || '').toUpperCase().trim();
+  const startedOrNull = [
+    { startDate: { $lte: endOfToday } },
+    { startDate: null },
+    { startDate: { $exists: false } },
+  ];
   if (!s || s === 'ALL') return null;
   if (s === 'CANCELLED') {
     return { $or: [{ status: 'CANCELLED' }, { 'reversal.isReversed': true }] };
@@ -4096,7 +4127,7 @@ const buildMembershipStatusFilter = (status, { startOfToday, endOfToday, endOfEx
     return {
       status: { $in: ['PENDING_PAYMENT', 'PENDING'] },
       'reversal.isReversed': { $ne: true },
-      startDate: { $lte: endOfToday },
+      $or: startedOrNull,
     };
   }
   if (s === 'UPCOMING') {
@@ -4118,7 +4149,7 @@ const buildMembershipStatusFilter = (status, { startOfToday, endOfToday, endOfEx
     return {
       'reversal.isReversed': { $ne: true },
       status: { $in: ['ACTIVE', 'EXPIRED'] },
-      startDate: { $lte: endOfToday },
+      $or: startedOrNull,
       expiryDate: { $gte: startOfToday, $lte: endOfExpiringSoonWindow },
     };
   }
@@ -4126,7 +4157,7 @@ const buildMembershipStatusFilter = (status, { startOfToday, endOfToday, endOfEx
     return {
       'reversal.isReversed': { $ne: true },
       status: { $in: ['ACTIVE', 'EXPIRED'] },
-      startDate: { $lte: endOfToday },
+      $or: startedOrNull,
       expiryDate: { $gte: startOfToday },
     };
   }
@@ -4285,7 +4316,11 @@ const getClientMemberships = async (req, res, next) => {
         .skip(skip)
         .limit(limit)
         .populate('userId', 'name email phone status')
-        .populate('clientProfileId', 'clientId name email phone accountAccessStatus')
+        .populate({
+          path: 'clientProfileId',
+          select: 'clientId name email phone accountAccessStatus branchId',
+          populate: { path: 'branchId', select: 'name city timezone' },
+        })
         .populate('branchId', 'name city timezone')
         .populate('planId', 'name isFree planType')
         .lean(),
@@ -4332,16 +4367,49 @@ const getClientMemberships = async (req, res, next) => {
       })
     );
 
+    // Batch-lookup ClientProfile for legacy memberships that only have userId populated
+    const missingProfileUserIds = Array.from(
+      new Set(
+        rawMemberships
+          .filter((m) => !m.clientProfileId && m.userId?._id)
+          .map((m) => String(m.userId._id))
+      )
+    );
+    const fallbackProfilesByUserId = new Map();
+    if (missingProfileUserIds.length > 0) {
+      const profiles = await ClientProfile.find({
+        tenantId,
+        userId: { $in: missingProfileUserIds },
+      })
+        .populate('branchId', 'name city timezone')
+        .select('userId clientId name email phone branchId accountAccessStatus')
+        .lean();
+      for (const p of profiles) {
+        if (p.userId) fallbackProfilesByUserId.set(String(p.userId), p);
+      }
+    }
+
     const memberships = rawMemberships.map((m) => {
-      const tz = resolveTimezone(m.branchId || branchTz);
+      const fallbackProfile = !m.clientProfileId && m.userId?._id
+        ? fallbackProfilesByUserId.get(String(m.userId._id)) || null
+        : null;
+      const resolvedBranch = resolveMembershipBranchDisplay(m, fallbackProfile);
+      const tz = resolveTimezone(resolvedBranch || m.branchId || branchTz);
       const validity = evaluateMembershipValidity(m, { timezone: tz, now });
       const financials = resolveMembershipFinancials(m, paymentsByMembership.get(String(m._id)) || []);
-      const cId = m.clientProfileId?._id || m.clientProfileId || m.userId?._id || m.userId;
-      const bId = m.branchId?._id || m.branchId;
+      const cId =
+        m.clientProfileId?._id ||
+        fallbackProfile?._id ||
+        m.clientProfileId ||
+        m.userId?._id ||
+        m.userId;
+      const bId = resolvedBranch?._id || m.branchId?._id || m.branchId;
       const bioKey = cId ? `${String(cId)}:${String(bId || '')}` : null;
       return {
         ...m,
-        clientSummary: resolveMembershipClientSummary(m),
+        branchId: resolvedBranch || m.branchId,
+        branchName: resolvedBranch?.displayName || null,
+        clientSummary: resolveMembershipClientSummary(m, fallbackProfile),
         validity,
         effectiveStatus: validity.effectiveStatus,
         isValidToday: validity.isValidToday,
@@ -4383,7 +4451,11 @@ const getClientMembershipById = async (req, res, next) => {
 
     const membership = await Membership.findOne({ _id: id, tenantId })
       .populate('userId', 'name email phone status')
-      .populate('clientProfileId', 'clientId name email phone accountAccessStatus')
+      .populate({
+        path: 'clientProfileId',
+        select: 'clientId name email phone accountAccessStatus branchId',
+        populate: { path: 'branchId', select: 'name city timezone' },
+      })
       .populate('branchId', 'name city timezone')
       .populate('planId', 'name isFree planType durationDays durationMonths')
       .populate('assignedBy', 'name role')
@@ -4395,20 +4467,39 @@ const getClientMembershipById = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Membership record not found.' });
     }
 
-    const targetBranchId = membership.branchId?._id || membership.branchId;
+    let fallbackProfile = null;
+    if (!membership.clientProfileId && membership.userId?._id) {
+      fallbackProfile = await ClientProfile.findOne({
+        tenantId,
+        userId: membership.userId._id,
+      })
+        .populate('branchId', 'name city timezone')
+        .select('userId clientId name email phone branchId accountAccessStatus')
+        .lean();
+    }
+
+    const resolvedBranch = resolveMembershipBranchDisplay(membership, fallbackProfile);
+    const targetBranchId = resolvedBranch?._id || membership.branchId?._id || membership.branchId;
     enforceAdminBranchAccess(req.user, targetBranchId);
+
+    const clientLookupId =
+      membership.clientProfileId?._id ||
+      fallbackProfile?._id ||
+      membership.clientProfileId ||
+      membership.userId?._id ||
+      membership.userId;
 
     const [payments, invoices, biometricSummary] = await Promise.all([
       Payment.find({ tenantId, membershipId: membership._id }).sort({ date: -1, createdAt: -1 }).lean(),
       Invoice.find({ tenantId, membershipId: membership._id }).sort({ invoiceDate: -1 }).lean(),
       getMemberBiometricAccessSummary({
         tenantId,
-        clientId: membership.clientProfileId?._id || membership.clientProfileId || membership.userId?._id || membership.userId,
+        clientId: clientLookupId,
         branchId: targetBranchId,
       }).catch(() => null),
     ]);
 
-    const tz = resolveTimezone(membership.branchId);
+    const tz = resolveTimezone(resolvedBranch || membership.branchId);
     const validity = evaluateMembershipValidity(membership, { timezone: tz });
     const financials = resolveMembershipFinancials(membership, payments);
 
@@ -4416,7 +4507,9 @@ const getClientMembershipById = async (req, res, next) => {
       success: true,
       membership: {
         ...membership,
-        clientSummary: resolveMembershipClientSummary(membership),
+        branchId: resolvedBranch || membership.branchId,
+        branchName: resolvedBranch?.displayName || null,
+        clientSummary: resolveMembershipClientSummary(membership, fallbackProfile),
         validity,
         effectiveStatus: validity.effectiveStatus,
         isValidToday: validity.isValidToday,
