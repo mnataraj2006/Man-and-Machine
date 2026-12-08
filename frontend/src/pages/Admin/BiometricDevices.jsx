@@ -23,6 +23,11 @@ import {
   BookOpen,
   MoreVertical,
   Eye,
+  ChevronDown,
+  ChevronUp,
+  ArrowRightLeft,
+  ShieldAlert,
+  Server,
 } from 'lucide-react';
 import biometricService from '../../services/biometricService.js';
 import adminService from '../../services/adminService.js';
@@ -47,39 +52,53 @@ const formatLastSeen = (lastSeenAt, lastSeenSecondsAgo = null) => {
   return new Date(lastSeenAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
 };
 
-const getStatusPill = (effectiveStatus) => {
-  switch (effectiveStatus) {
+const getStatusPill = (effectiveStatus, diagnosticState = null) => {
+  const key = diagnosticState || effectiveStatus;
+  switch (key) {
     case 'ONLINE':
       return {
-        dot: 'bg-emerald-400',
+        dot: 'bg-emerald-500',
         cls: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
-        label: 'ONLINE (Healthy)',
+        label: 'Online',
       };
     case 'SYNCING':
-    case 'CONNECTING':
       return {
         dot: 'bg-amber-400 animate-pulse',
         cls: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
-        label: effectiveStatus,
+        label: 'Sync in progress',
       };
+    case 'CONNECTING':
+      return {
+        dot: 'bg-sky-400 animate-pulse',
+        cls: 'bg-sky-500/10 text-sky-400 border-sky-500/30',
+        label: 'Connecting',
+      };
+    case 'CONFIGURATION_REQUIRED':
+      return {
+        dot: 'bg-amber-400',
+        cls: 'bg-amber-500/10 text-amber-300 border-amber-500/30',
+        label: 'Configuration required',
+      };
+    case 'DISCONNECTED_BY_ADMIN':
     case 'DISABLED':
       return {
         dot: 'bg-[#9CA0A8]',
         cls: 'bg-[#1E1E24] text-[#9CA0A8] border-[#2A2A32]',
-        label: 'DISABLED',
+        label: 'Disconnected by admin',
       };
+    case 'CONNECTION_ERROR':
     case 'ERROR':
       return {
         dot: 'bg-[#F03B2E]',
         cls: 'bg-[#F03B2E]/15 text-[#FF493B] border-[#F03B2E]/35',
-        label: 'ERROR',
+        label: 'Connection error',
       };
     case 'OFFLINE':
     default:
       return {
         dot: 'bg-[#F03B2E]',
         cls: 'bg-[#F03B2E]/15 text-[#FF493B] border-[#F03B2E]/35',
-        label: 'OFFLINE / NOT CONNECTED',
+        label: 'Offline',
       };
   }
 };
@@ -167,10 +186,44 @@ export default function BiometricDevices({ onNavigate = null }) {
   // Device Detail Drawer
   const [selectedDeviceId, setSelectedDeviceId] = useState(null);
   const [deviceDetail, setDeviceDetail] = useState(null);
+  const [deviceHealth, setDeviceHealth] = useState(null);
   const [accessSyncStatus, setAccessSyncStatus] = useState(null);
   const [reconcilingAccess, setReconcilingAccess] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
-  const [detailTab, setDetailTab] = useState('overview'); // 'overview' | 'mappings' | 'logs'
+  const [detailTab, setDetailTab] = useState('overview'); // 'overview' | 'mappings' | 'commands' | 'logs'
+  const [showDoorAccessAdvanced, setShowDoorAccessAdvanced] = useState(false);
+
+  // User Mappings Tab (Paginated + Search + Filters)
+  const [mappingsData, setMappingsData] = useState({ items: [], pagination: { page: 1, limit: 15, total: 0, totalPages: 1 } });
+  const [mappingsLoading, setMappingsLoading] = useState(false);
+  const [mapSearch, setMapSearch] = useState('');
+  const [mapStatusFilter, setMapStatusFilter] = useState('ALL');
+  const [mapSyncFilter, setMapSyncFilter] = useState('ALL');
+  const [mapPage, setMapPage] = useState(1);
+  const [reconcilingMappings, setReconcilingMappings] = useState(false);
+
+  // Connection Logs Tab (Paginated + Category Filter)
+  const [logsData, setLogsData] = useState({ items: [], pagination: { page: 1, limit: 20, total: 0, totalPages: 1 } });
+  const [logsLoading, setLogsLoading] = useState(false);
+  const [logsCategory, setLogsCategory] = useState('ALL');
+  const [logsPage, setLogsPage] = useState(1);
+
+  // Add/Edit Device Modal & Replace Device Workflow
+  const [showAdvancedForm, setShowAdvancedForm] = useState(false);
+  const [replaceModalDevice, setReplaceModalDevice] = useState(null);
+  const [replacePreview, setReplacePreview] = useState(null);
+  const [replacePreviewLoading, setReplacePreviewLoading] = useState(false);
+  const [replaceForm, setReplaceForm] = useState({
+    newSerialNumber: '',
+    localIp: '',
+    deviceName: '',
+    manufacturer: '',
+    model: '',
+    replacementReason: '',
+  });
+  const [replaceConfirmed, setReplaceConfirmed] = useState(false);
+  const [replacingDevice, setReplacingDevice] = useState(false);
+  const [replaceError, setReplaceError] = useState(null);
 
   // Add/Edit Device Modal & Guided Onboarding Wizard
   const [isDeviceModalOpen, setIsDeviceModalOpen] = useState(false);
@@ -399,24 +452,113 @@ export default function BiometricDevices({ onNavigate = null }) {
     return () => clearInterval(timer);
   }, [autoRefresh, activeTab, fetchDevices, fetchAttendance]);
 
+  const fetchDeviceMappings = useCallback(async (id, opts = {}) => {
+    if (!id) return;
+    setMappingsLoading(true);
+    try {
+      const res = await biometricService.getDeviceMappings(id, {
+        search: opts.search !== undefined ? opts.search : mapSearch,
+        mappingStatus: opts.mappingStatus !== undefined ? opts.mappingStatus : mapStatusFilter,
+        syncStatus: opts.syncStatus !== undefined ? opts.syncStatus : mapSyncFilter,
+        page: opts.page !== undefined ? opts.page : mapPage,
+        limit: 15,
+      });
+      setMappingsData({
+        items: res.items || [],
+        pagination: res.pagination || { page: 1, limit: 15, total: 0, totalPages: 1 },
+      });
+    } catch (err) {
+      showToast('error', err.message || 'Failed to load user mappings');
+    } finally {
+      setMappingsLoading(false);
+    }
+  }, [mapSearch, mapStatusFilter, mapSyncFilter, mapPage]);
+
+  const fetchDeviceLogs = useCallback(async (id, opts = {}) => {
+    if (!id) return;
+    setLogsLoading(true);
+    try {
+      const res = await biometricService.getDeviceLogs(id, {
+        category: opts.category !== undefined ? opts.category : logsCategory,
+        page: opts.page !== undefined ? opts.page : logsPage,
+        limit: 20,
+      });
+      setLogsData({
+        items: res.items || [],
+        pagination: res.pagination || { page: 1, limit: 20, total: 0, totalPages: 1 },
+      });
+    } catch (err) {
+      showToast('error', err.message || 'Failed to load connection logs');
+    } finally {
+      setLogsLoading(false);
+    }
+  }, [logsCategory, logsPage]);
+
   const openDeviceDetail = async (id) => {
     setSelectedDeviceId(id);
     setDetailLoading(true);
     setDetailTab('overview');
+    setShowDoorAccessAdvanced(false);
+    setMapSearch('');
+    setMapStatusFilter('ALL');
+    setMapSyncFilter('ALL');
+    setMapPage(1);
+    setLogsCategory('ALL');
+    setLogsPage(1);
     try {
-      const [detailRes, clientsRes, syncRes] = await Promise.all([
+      const [detailRes, clientsRes, syncRes, healthRes] = await Promise.all([
         biometricService.getDeviceDetails(id),
         adminService.getClients({ limit: 100 }).catch(() => ({ clients: [] })),
         biometricService.getDeviceAccessSyncStatus(id).catch(() => null),
+        biometricService.getDeviceHealth(id).catch(() => null),
       ]);
       setDeviceDetail(detailRes);
       setClientsList(clientsRes.clients || []);
       setAccessSyncStatus(syncRes);
+      setDeviceHealth(healthRes);
     } catch (err) {
       setSelectedDeviceId(null);
       showToast('error', err.message || 'Failed to load device details');
     } finally {
       setDetailLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (selectedDeviceId && detailTab === 'mappings') {
+      fetchDeviceMappings(selectedDeviceId);
+    }
+  }, [selectedDeviceId, detailTab, mapSearch, mapStatusFilter, mapSyncFilter, mapPage, fetchDeviceMappings]);
+
+  useEffect(() => {
+    if (selectedDeviceId && detailTab === 'logs') {
+      fetchDeviceLogs(selectedDeviceId);
+    }
+  }, [selectedDeviceId, detailTab, logsCategory, logsPage, fetchDeviceLogs]);
+
+  const handleReconcileMappings = async () => {
+    if (!selectedDeviceId || reconcilingMappings) return;
+    setReconcilingMappings(true);
+    try {
+      const res = await biometricService.reconcileDeviceMappings(selectedDeviceId);
+      showToast('success', res.message || 'Mappings reconciled.');
+      await fetchDeviceMappings(selectedDeviceId, { page: 1 });
+      openDeviceDetail(selectedDeviceId);
+    } catch (err) {
+      showToast('error', err.message || 'Failed to reconcile mappings.');
+    } finally {
+      setReconcilingMappings(false);
+    }
+  };
+
+  const handleRetryMappingSync = async (enrollmentId) => {
+    if (!enrollmentId) return;
+    try {
+      await biometricService.retryEnrollmentSync(enrollmentId);
+      showToast('success', 'Synchronization retry queued.');
+      if (selectedDeviceId) fetchDeviceMappings(selectedDeviceId);
+    } catch (err) {
+      showToast('error', err.message || 'Failed to retry synchronization.');
     }
   };
 
@@ -427,6 +569,7 @@ export default function BiometricDevices({ onNavigate = null }) {
   const openEditModal = (d) => {
     setEditingDevice(d);
     setDeviceModalError(null);
+    setShowAdvancedForm(false);
     setDeviceForm({
       branchId: d.branchId?._id || d.branchId || '',
       deviceName: d.deviceName || '',
@@ -436,7 +579,7 @@ export default function BiometricDevices({ onNavigate = null }) {
       serialNumber: d.serialNumber || '',
       deviceId: d.deviceId || '',
       macAddress: d.macAddress || '',
-      localIp: d.localIp || '',
+      localIp: d.configuredIp !== undefined ? d.configuredIp : (d.localIp || ''),
       tcpPort: d.tcpPort || 4370,
       communicationProtocol: d.communicationProtocol || 'ADMS',
       admsServerAddress: d.admsServerAddress || '',
@@ -449,24 +592,113 @@ export default function BiometricDevices({ onNavigate = null }) {
     setIsDeviceModalOpen(true);
   };
 
+  const openReplaceDialog = async (d) => {
+    if (!d?._id || replacingDevice) return;
+    setOpenActionMenuId(null);
+    setReplaceModalDevice(d);
+    setReplaceConfirmed(false);
+    setReplaceError(null);
+    setReplaceForm({
+      newSerialNumber: '',
+      localIp: d.configuredIp || d.localIp || '',
+      deviceName: d.deviceName || '',
+      manufacturer: d.manufacturer || 'eSSL',
+      model: d.model || 'X2008',
+      replacementReason: '',
+    });
+    setReplacePreview({
+      deviceId: d._id,
+      deviceName: d.deviceName,
+      serialNumber: d.serialNumber,
+      manufacturer: d.manufacturer,
+      model: d.model,
+      branchName: d.branchId?.name || d.branchId?.city || 'Branch',
+      configuredIp: d.configuredIp || d.localIp || '',
+      detectedIp: d.detectedIp || d.lastKnownNetworkAddress || '',
+      associatedMembersCount: d.mappedMembersCount || d.userCount || 0,
+      pendingSyncCount: (d.pendingCommandCount || 0) + (d.pendingSyncJobsCount || 0),
+    });
+    setReplacePreviewLoading(true);
+    try {
+      const res = await biometricService.getDeviceReplacePreview(d._id);
+      if (res?.preview) setReplacePreview(res.preview);
+    } catch {
+      // Fallback to card snapshot
+    } finally {
+      setReplacePreviewLoading(false);
+    }
+  };
+
+  const handleConfirmReplaceDevice = async (e) => {
+    e.preventDefault();
+    if (!replaceModalDevice?._id || !replaceConfirmed || replacingDevice) return;
+    setReplaceError(null);
+    const cleanSn = String(replaceForm.newSerialNumber || '').trim().toUpperCase();
+    if (!/^[A-Za-z0-9_-]{3,40}$/.test(cleanSn)) {
+      setReplaceError('Enter a valid replacement serial number (3–40 alphanumeric, dash, or underscore characters).');
+      return;
+    }
+    setReplacingDevice(true);
+    try {
+      const res = await biometricService.replaceDevice(replaceModalDevice._id, {
+        newSerialNumber: cleanSn,
+        localIp: replaceForm.localIp.trim(),
+        deviceName: replaceForm.deviceName.trim(),
+        manufacturer: replaceForm.manufacturer.trim(),
+        model: replaceForm.model.trim(),
+        replacementReason: replaceForm.replacementReason.trim(),
+      });
+      setReplaceModalDevice(null);
+      setReplacePreview(null);
+      setReplaceConfirmed(false);
+      showToast(
+        'success',
+        res?.message || `Device replaced with ${cleanSn}. Physical biometric enrollment on the new unit may be required.`
+      );
+      await fetchDevices();
+      if (selectedDeviceId === replaceModalDevice._id && res?.device?._id) {
+        openDeviceDetail(res.device._id);
+      }
+    } catch (err) {
+      setReplaceError(err.message || 'Failed to replace biometric device.');
+    } finally {
+      setReplacingDevice(false);
+    }
+  };
+
+  const validateDeviceFormInputs = () => {
+    const ip = String(deviceForm.localIp || '').trim();
+    if (ip && !/^(\d{1,3}\.){3}\d{1,3}$/.test(ip) && !ip.includes(':')) {
+      return 'Please enter a valid IPv4 or IPv6 local device IP address.';
+    }
+    const tcp = Number(deviceForm.tcpPort);
+    if (!Number.isInteger(tcp) || tcp < 1 || tcp > 65535) {
+      return 'TCP communication port must be between 1 and 65535.';
+    }
+    const adms = Number(deviceForm.admsServerPort);
+    if (!Number.isInteger(adms) || adms < 1 || adms > 65535) {
+      return 'ADMS port must be between 1 and 65535.';
+    }
+    const mac = String(deviceForm.macAddress || '').trim();
+    if (mac && !/^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$/.test(mac)) {
+      return 'MAC address must follow XX:XX:XX:XX:XX:XX format.';
+    }
+    return null;
+  };
+
   const executeSaveDevice = async () => {
     setDeviceModalError(null);
+    const validationErr = validateDeviceFormInputs();
+    if (validationErr) {
+      setDeviceModalError(validationErr);
+      return;
+    }
     setSavingDevice(true);
     try {
       if (editingDevice) {
-        const res = await biometricService.updateDevice(editingDevice._id, deviceForm);
-        if (res?.replaced) {
-          const migrated = res?.migrationSummary?.migratedCount || 0;
-          showToast(
-            'success',
-            `Device replaced (${migrated} PIN mappings migrated). Physical face enrollment on the new device may be required.`
-          );
-          if (selectedDeviceId && editingDevice?._id === selectedDeviceId && res?.device?._id) {
-            setSelectedDeviceId(res.device._id);
-          }
-        } else {
-          showToast('success', 'Device configuration updated.');
-        }
+        const { serialNumber: _ignoreSn, ...updatePayload } = deviceForm;
+        await biometricService.updateDevice(editingDevice._id, updatePayload);
+        showToast('success', 'Device configuration updated.');
       } else {
         await biometricService.registerDevice(deviceForm);
         showToast('success', 'Biometric device registered.');
@@ -486,20 +718,6 @@ export default function BiometricDevices({ onNavigate = null }) {
   const handleSaveDevice = async (e) => {
     e.preventDefault();
     if (editingDevice) {
-      const oldSn = String(editingDevice.serialNumber || '').trim().toUpperCase();
-      const newSn = String(deviceForm.serialNumber || '').trim().toUpperCase();
-      if (oldSn && newSn && oldSn !== newSn) {
-        setConfirmDialog({
-          title: 'Confirm Physical Device Replacement',
-          description: `Changing the serial number from ${oldSn} to ${newSn} will mark ${oldSn} as REPLACED, register ${newSn} as a new active device, and migrate compatible PIN mappings while preserving attendance history. Physical face enrollment on the new hardware may still be required.`,
-          confirmLabel: 'Replace Device',
-          onConfirm: () => {
-            setConfirmDialog(null);
-            executeSaveDevice();
-          },
-        });
-        return;
-      }
       const oldPurpose = editingDevice.devicePurpose || 'CHECK_IN';
       const newPurpose = deviceForm.devicePurpose || 'CHECK_IN';
       if (oldPurpose !== newPurpose) {
@@ -1158,39 +1376,39 @@ export default function BiometricDevices({ onNavigate = null }) {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {devices.map((d) => {
-              const pill = getStatusPill(d.effectiveStatus);
+              const pill = getStatusPill(d.effectiveStatus, d.operationalStatus);
               return (
                 <div
                   key={d._id}
                   onClick={() => openDeviceDetail(d._id)}
-                  className="bg-[#16161A] hover:bg-[#1E1E24] border border-[#2A2A32] hover:border-[#F03B2E] rounded-2xl p-5 space-y-4 transition-all cursor-pointer flex flex-col justify-between"
+                  className="bg-[#16161A] hover:bg-[#1E1E24] border border-[#2A2A32] hover:border-[#F03B2E] rounded-xl p-5 space-y-4 transition-all cursor-pointer flex flex-col justify-between"
                 >
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                          <span className="text-[11px] font-mono uppercase text-[#F03B2E] font-bold">
-                            {d.branchId?.city || 'Branch'} • ID #{d.deviceId}
+                          <span className="text-[11px] font-medium text-[#F03B2E]">
+                            {d.branchId?.city || d.branchId?.name || 'Branch'} · ID #{d.deviceId}
                           </span>
                           <span
-                            className={`text-[11px] font-mono uppercase font-bold px-2 py-0.5 rounded-full border ${
+                            className={`text-[11px] font-medium px-2 py-0.5 rounded-md border ${
                               d.devicePurpose === 'CHECK_OUT'
                                 ? 'bg-amber-500/15 text-amber-300 border-amber-500/35'
                                 : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
                             }`}
                           >
-                            {d.devicePurpose === 'CHECK_OUT' ? 'CHECK-OUT' : 'CHECK-IN'}
+                            {d.devicePurpose === 'CHECK_OUT' ? 'Check-out' : 'Check-in'}
                           </span>
                         </div>
-                        <h3 className="font-display text-lg font-bold uppercase text-[#F5F5F7]">
+                        <h3 className="font-display text-lg font-bold text-[#F5F5F7]">
                           {d.deviceName}
                         </h3>
                         <p className="text-xs text-[#9CA0A8]">
-                          {d.manufacturer} {d.model} • SN: <span className="font-mono">{d.serialNumber}</span>
+                          {d.manufacturer} {d.model} · SN: <span className="font-mono">{d.serialNumber}</span>
                         </p>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-bold border whitespace-nowrap ${pill.cls}`}>
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border whitespace-nowrap ${pill.cls}`}>
                           <span className={`w-2 h-2 rounded-full ${pill.dot}`} />
                           {pill.label}
                         </span>
@@ -1265,6 +1483,15 @@ export default function BiometricDevices({ onNavigate = null }) {
                               <button
                                 type="button"
                                 role="menuitem"
+                                onClick={() => openReplaceDialog(d)}
+                                className="w-full min-h-[40px] px-3.5 py-2 flex items-center gap-2.5 text-left text-xs font-medium text-[#F5F5F7] hover:bg-[#1E1E24] cursor-pointer"
+                              >
+                                <ArrowRightLeft className="w-3.5 h-3.5 text-[#9CA0A8]" />
+                                Replace Device
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
                                 onClick={() => {
                                   setOpenActionMenuId(null);
                                   requestToggleDevice(d);
@@ -1290,23 +1517,19 @@ export default function BiometricDevices({ onNavigate = null }) {
                       </div>
                     </div>
 
-                    <div className="p-3 rounded-xl bg-[#111114] border border-[#1E1E24] text-xs space-y-1">
+                    <div className="p-3 rounded-lg bg-[#111114] border border-[#1E1E24] text-xs space-y-1.5">
                       <div className="flex justify-between">
                         <span className="text-[#9CA0A8]">Last Seen</span>
                         <span className="font-mono text-[#F5F5F7]">{formatLastSeen(d.lastSeenAt, d.lastSeenSecondsAgo)}</span>
                       </div>
-                      {d.lastDeviceHeartbeatAt && d.lastDeviceHeartbeatAt !== d.lastSeenAt && (
-                        <div className="flex justify-between">
-                          <span className="text-[#9CA0A8]">Device Heartbeat</span>
-                          <span className="font-mono text-[#F5F5F7]">{formatLastSeen(d.lastDeviceHeartbeatAt)}</span>
-                        </div>
-                      )}
-                      {d.lastAdmsRequest && (
-                        <div className="flex justify-between gap-2">
-                          <span className="text-[#9CA0A8] shrink-0">Last ADMS Req</span>
-                          <span className="font-mono text-[#9CA0A8] truncate text-right">{d.lastAdmsRequest}</span>
-                        </div>
-                      )}
+                      <div className="flex justify-between">
+                        <span className="text-[#9CA0A8]">Configured IP</span>
+                        <span className="font-mono text-[#F5F5F7]">{d.configuredIp || d.localIp || 'Not set'}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-[#9CA0A8]">Detected IP</span>
+                        <span className="font-mono text-[#9CA0A8]">{d.detectedIp || d.lastKnownNetworkAddress || 'Not detected'}</span>
+                      </div>
                       <div className="flex justify-between">
                         <span className="text-[#9CA0A8]">Today Check-ins</span>
                         <span className="font-mono font-bold text-[#F03B2E]">{d.todayAttendanceCount || 0}</span>
@@ -1318,6 +1541,12 @@ export default function BiometricDevices({ onNavigate = null }) {
                         </span>
                       </div>
                     </div>
+
+                    {d.ipMismatch && (
+                      <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-300">
+                        <strong>IP Mismatch:</strong> {d.ipMismatchWarning}
+                      </div>
+                    )}
 
                     {(d.effectiveStatus === 'OFFLINE' || d.effectiveStatus === 'ERROR') && (
                       <div className="p-2.5 rounded-lg bg-[#F03B2E]/10 border border-[#F03B2E]/30 text-[11px] text-[#FF6A5E] space-y-1">
@@ -2356,48 +2585,70 @@ export default function BiometricDevices({ onNavigate = null }) {
       {/* ── DEVICE DETAIL DRAWER ── */}
       {selectedDeviceId && (
         <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center sm:justify-end"
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-end sm:items-center sm:justify-end"
           onClick={() => {
             setSelectedDeviceId(null);
             setDeviceDetail(null);
+            setDeviceHealth(null);
           }}
         >
           <div
-            className="w-full sm:max-w-2xl bg-[#111114] border-t sm:border-l border-[#2A2A32] rounded-t-2xl sm:rounded-none h-[92dvh] sm:h-full flex flex-col overflow-hidden"
+            className="w-full sm:max-w-2xl bg-[#111114] border-t sm:border-l border-[#2A2A32] rounded-t-xl sm:rounded-none h-[92dvh] sm:h-full flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-4 border-b border-[#2A2A32] flex items-center justify-between shrink-0">
-              <div className="min-w-0">
-                <span className="text-[11px] font-mono uppercase text-[#F03B2E] font-bold block">
-                  {deviceDetail?.device?.branchId?.city || 'BRANCH'} — BIOMETRIC DEVICE
-                </span>
-                <h3 className="font-display text-lg sm:text-xl font-bold uppercase text-[#F5F5F7] truncate">
+            {/* Device Header */}
+            <div className="px-5 py-4 border-b border-[#2A2A32] flex items-start justify-between gap-3 shrink-0 bg-[#16161A]">
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[#9CA0A8]">
+                  <span className="font-medium text-[#F03B2E]">
+                    {deviceDetail?.device?.branchId?.name || deviceDetail?.device?.branchId?.city || 'Branch'}
+                  </span>
+                  <span>·</span>
+                  <span>
+                    {deviceDetail?.device?.devicePurpose === 'CHECK_OUT' ? 'Check-out' : 'Check-in'}
+                  </span>
+                  {deviceDetail?.device && (
+                    <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium border ${getStatusPill(deviceDetail.device.effectiveStatus, deviceHealth?.diagnosticState).cls}`}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${getStatusPill(deviceDetail.device.effectiveStatus, deviceHealth?.diagnosticState).dot}`} />
+                      {getStatusPill(deviceDetail.device.effectiveStatus, deviceHealth?.diagnosticState).label}
+                    </span>
+                  )}
+                </div>
+                <h3 className="font-display text-lg sm:text-xl font-bold text-[#F5F5F7] truncate">
                   {deviceDetail?.device?.deviceName || 'Loading...'}
                 </h3>
+                {deviceDetail?.device && (
+                  <p className="text-xs text-[#9CA0A8]">
+                    {deviceDetail.device.manufacturer} {deviceDetail.device.model} · Serial:{' '}
+                    <span className="font-mono text-[#D4D4D4]">{deviceDetail.device.serialNumber}</span>
+                  </p>
+                )}
               </div>
               <button
                 type="button"
+                aria-label="Close device details"
                 onClick={() => {
                   setSelectedDeviceId(null);
                   setDeviceDetail(null);
+                  setDeviceHealth(null);
                 }}
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-[#F5F5F7] cursor-pointer"
+                className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[#F5F5F7] cursor-pointer shrink-0"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
             {detailLoading || !deviceDetail ? (
-              <div className="p-8 text-center text-xs text-[#9CA0A8]">Loading device telemetry...</div>
+              <div className="p-8 text-center text-xs text-[#9CA0A8]">Loading device details...</div>
             ) : (
               <div className="flex-1 overflow-y-auto p-5 space-y-5">
                 {/* Drawer Tabs */}
-                <div className="flex flex-wrap gap-2 border-b border-[#1E1E24] pb-3">
+                <div className="flex flex-wrap gap-1.5 border-b border-[#2A2A32] pb-3">
                   {[
-                    { key: 'overview', label: 'Overview & Health' },
-                    { key: 'mappings', label: `User Mappings (${deviceDetail.mappings.length})` },
+                    { key: 'overview', label: 'Overview' },
+                    { key: 'mappings', label: `User Mappings (${deviceDetail.device.mappedMembersCount ?? deviceDetail.mappings.length})` },
                     { key: 'commands', label: 'Commands' },
-                    { key: 'logs', label: `Connection Logs (${deviceDetail.logs.length})` },
+                    { key: 'logs', label: 'Connection Logs' },
                   ].map((t) => (
                     <button
                       key={t.key}
@@ -2406,8 +2657,10 @@ export default function BiometricDevices({ onNavigate = null }) {
                         setDetailTab(t.key);
                         if (t.key === 'commands') fetchDeviceCommands(deviceDetail.device._id);
                       }}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold uppercase cursor-pointer ${
-                        detailTab === t.key ? 'bg-[#F03B2E] text-white' : 'bg-[#16161A] text-[#9CA0A8]'
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
+                        detailTab === t.key
+                          ? 'bg-[#F03B2E] text-white'
+                          : 'bg-[#16161A] hover:bg-[#1E1E24] text-[#9CA0A8] border border-[#2A2A32]'
                       }`}
                     >
                       {t.label}
@@ -2417,121 +2670,188 @@ export default function BiometricDevices({ onNavigate = null }) {
 
                 {detailTab === 'overview' && (
                   <div className="space-y-4">
+                    {/* Connection Overview */}
                     <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-4 space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-mono uppercase text-[#F03B2E] font-bold">Device Health</span>
-                        <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold border ${getStatusPill(deviceDetail.device.effectiveStatus).cls}`}>
-                          {getStatusPill(deviceDetail.device.effectiveStatus).label}
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-3 text-xs">
+                      <h4 className="text-xs font-semibold text-[#F5F5F7]">Connection Overview</h4>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                         <div>
-                          <span className="text-[11px] text-[#9CA0A8] block">Manufacturer / Model</span>
-                          <span className="font-bold text-[#F5F5F7]">{deviceDetail.device.manufacturer} {deviceDetail.device.model}</span>
+                          <span className="text-[11px] text-[#9CA0A8] block">GymOS Connect Status</span>
+                          <span className={`font-medium ${deviceDetail.device.bridgeStatus?.available ? 'text-emerald-400' : 'text-[#FF493B]'}`}>
+                            {deviceDetail.device.bridgeStatus?.available ? 'Running & Connected' : 'Not Connected'}
+                          </span>
                         </div>
                         <div>
-                          <span className="text-[11px] text-[#9CA0A8] block">Serial Number</span>
-                          <span className="font-mono font-bold text-[#F5F5F7]">{deviceDetail.device.serialNumber}</span>
+                          <span className="text-[11px] text-[#9CA0A8] block">Biometric Machine Status</span>
+                          <span className="font-medium text-[#F5F5F7]">
+                            {getStatusPill(deviceDetail.device.effectiveStatus, deviceHealth?.diagnosticState).label}
+                          </span>
                         </div>
                         <div>
-                          <span className="text-[11px] text-[#9CA0A8] block">Device ID / MAC</span>
-                          <span className="font-mono text-[#F5F5F7]">#{deviceDetail.device.deviceId} • {deviceDetail.device.macAddress || '—'}</span>
-                        </div>
-                        <div>
-                          <span className="text-[11px] text-[#9CA0A8] block">Firmware</span>
-                          <span className="font-mono text-[#F5F5F7]">{deviceDetail.device.firmwareVersion || '—'}</span>
-                        </div>
-                        <div>
-                          <span className="text-[11px] text-[#9CA0A8] block">Protocol / ADMS Port</span>
-                          <span className="font-mono text-[#F5F5F7]">{deviceDetail.device.communicationProtocol} : {deviceDetail.device.admsServerPort}</span>
-                        </div>
-                        <div>
-                          <span className="text-[11px] text-[#9CA0A8] block">Local IP / TCP Port</span>
-                          <span className="font-mono text-[#F5F5F7]">{deviceDetail.device.lastKnownNetworkAddress || deviceDetail.device.localIp || '—'} : {deviceDetail.device.tcpPort}</span>
-                        </div>
-                        <div>
-                          <span className="text-[11px] text-[#9CA0A8] block">Last Seen</span>
-                          <span className="font-mono text-[#F5F5F7]">{formatLastSeen(deviceDetail.device.lastSeenAt, deviceDetail.device.lastSeenSecondsAgo)}</span>
-                        </div>
-                        <div>
-                          <span className="text-[11px] text-[#9CA0A8] block">Last Sync</span>
+                          <span className="text-[11px] text-[#9CA0A8] block">Configured Device IP</span>
                           <span className="font-mono text-[#F5F5F7]">
-                            {deviceDetail.device.lastSyncAt ? new Date(deviceDetail.device.lastSyncAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'Never'}
+                            {deviceDetail.device.configuredIp || deviceDetail.device.localIp || 'Not configured'}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[11px] text-[#9CA0A8] block">Last Detected Device IP</span>
+                          <span className="font-mono text-[#F5F5F7]">
+                            {deviceDetail.device.detectedIp || deviceDetail.device.lastKnownNetworkAddress || 'Not detected yet'}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[11px] text-[#9CA0A8] block">ADMS Port / Protocol</span>
+                          <span className="font-mono text-[#F5F5F7]">
+                            {deviceDetail.device.communicationProtocol} · Port {deviceDetail.device.admsServerPort}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[11px] text-[#9CA0A8] block">TCP Port / Device ID</span>
+                          <span className="font-mono text-[#F5F5F7]">
+                            Port {deviceDetail.device.tcpPort} · ID #{deviceDetail.device.deviceId}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[11px] text-[#9CA0A8] block">Last Connected</span>
+                          <span className="text-[#F5F5F7]">
+                            {formatLastSeen(deviceDetail.device.lastSeenAt, deviceDetail.device.lastSeenSecondsAgo)}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[11px] text-[#9CA0A8] block">Last Successful Sync</span>
+                          <span className="text-[#F5F5F7]">
+                            {deviceDetail.device.lastSyncSuccessAt || deviceDetail.device.lastSyncAt
+                              ? new Date(deviceDetail.device.lastSyncSuccessAt || deviceDetail.device.lastSyncAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
+                              : 'Never'}
+                          </span>
+                        </div>
+                      </div>
+
+                      {deviceDetail.device.ipMismatch && (
+                        <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300 flex items-start gap-2">
+                          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                          <span>{deviceDetail.device.ipMismatchWarning}</span>
+                        </div>
+                      )}
+
+                      {(deviceDetail.device.lastAdmsError || deviceDetail.device.errorMessage) && (
+                        <div className="p-3 rounded-lg bg-[#F03B2E]/10 border border-[#F03B2E]/30 text-xs text-[#FF6A5E]">
+                          <strong className="block mb-0.5">Connection Failure Reason</strong>
+                          {deviceDetail.device.lastAdmsError || deviceDetail.device.errorMessage}
+                        </div>
+                      )}
+
+                      {Array.isArray(deviceHealth?.troubleshooting) && deviceHealth.troubleshooting.length > 0 && (
+                        <div className="space-y-1.5 pt-1">
+                          {deviceHealth.troubleshooting.map((item, idx) => (
+                            <div
+                              key={`${item.code}-${idx}`}
+                              className={`p-2.5 rounded-lg border text-xs ${
+                                item.severity === 'ERROR'
+                                  ? 'bg-[#F03B2E]/10 border-[#F03B2E]/30 text-[#FF6A5E]'
+                                  : item.severity === 'WARNING'
+                                    ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                                    : 'bg-[#111114] border-[#2A2A32] text-[#D4D4D4]'
+                              }`}
+                            >
+                              {item.message}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Device Statistics */}
+                    <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-4 space-y-3">
+                      <h4 className="text-xs font-semibold text-[#F5F5F7]">Device Statistics</h4>
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+                        <div className="p-2.5 rounded-lg bg-[#111114] border border-[#1E1E24]">
+                          <span className="text-[11px] text-[#9CA0A8] block">Mapped Members</span>
+                          <span className="font-mono font-bold text-[#F5F5F7] text-sm">
+                            {deviceDetail.device.mappedMembersCount ?? 0}
+                          </span>
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-[#111114] border border-[#1E1E24]">
+                          <span className="text-[11px] text-[#9CA0A8] block">Events Today</span>
+                          <span className="font-mono font-bold text-[#F03B2E] text-sm">
+                            {deviceDetail.device.attendanceToday ?? 0}
+                          </span>
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-[#111114] border border-[#1E1E24]">
+                          <span className="text-[11px] text-[#9CA0A8] block">This Month</span>
+                          <span className="font-mono font-bold text-[#F5F5F7] text-sm">
+                            {deviceDetail.device.attendanceThisMonth ?? 0}
+                          </span>
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-[#111114] border border-[#1E1E24]">
+                          <span className="text-[11px] text-[#9CA0A8] block">Pending Sync</span>
+                          <span className="font-mono font-bold text-amber-400 text-sm">
+                            {deviceDetail.device.pendingSyncCount ?? 0}
+                          </span>
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-[#111114] border border-[#1E1E24]">
+                          <span className="text-[11px] text-[#9CA0A8] block">Failed Sync</span>
+                          <span className="font-mono font-bold text-[#FF493B] text-sm">
+                            {deviceDetail.device.failedSyncCount ?? 0}
                           </span>
                         </div>
                       </div>
                     </div>
 
-                    <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-4 grid grid-cols-2 gap-3 text-xs">
-                      <div>
-                        <span className="text-[11px] text-[#9CA0A8] block">Today</span>
-                        <span className="font-mono font-bold text-[#F03B2E]">{deviceDetail.device.attendanceToday}</span>
-                      </div>
-                      <div>
-                        <span className="text-[11px] text-[#9CA0A8] block">This Month</span>
-                        <span className="font-mono font-bold text-[#F5F5F7]">{deviceDetail.device.attendanceThisMonth}</span>
-                      </div>
-                    </div>
-
+                    {/* Membership-Based Door Access */}
                     {accessSyncStatus && (
                       <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-4 space-y-3 text-xs">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-[11px] font-mono uppercase text-[#9CA0A8] font-bold">
-                            Physical Access Permission Sync
-                          </span>
+                          <h4 className="text-xs font-semibold text-[#F5F5F7]">Membership-Based Door Access</h4>
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[11px] font-mono font-bold border ${
+                            className={`px-2 py-0.5 rounded-md text-[11px] font-medium border ${
                               accessSyncStatus.hardwareRelayVerified
                                 ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
                                 : 'bg-amber-500/10 text-amber-300 border-amber-500/30'
                             }`}
                           >
                             {accessSyncStatus.hardwareRelayVerified
-                              ? 'Physical Relay Verified'
-                              : 'Physical Relay Verification Unavailable'}
+                              ? 'Door Relay Verified'
+                              : 'Door Relay Not Verified'}
                           </span>
                         </div>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
+
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
                           <div>
-                            <span className="text-[11px] text-[#9CA0A8] block">Auto Sync</span>
-                            <span className="font-mono text-[#F5F5F7]">
-                              {accessSyncStatus.accessControlSyncEnabled ? 'ENABLED' : 'DISABLED'}
+                            <span className="text-[11px] text-[#9CA0A8] block">Automatic Sync</span>
+                            <span className="font-medium text-[#F5F5F7]">
+                              {accessSyncStatus.accessControlSyncEnabled ? 'Enabled' : 'Disabled'}
                             </span>
+                          </div>
+                          <div>
+                            <span className="text-[11px] text-[#9CA0A8] block">Confirmed Access</span>
+                            <span className="font-mono font-bold text-emerald-400">
+                              {(accessSyncStatus.memberStatuses || []).filter((m) => m.accessSyncStatus === 'CONFIRMED' && m.desiredAccessState === 'ALLOWED').length}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-[11px] text-[#9CA0A8] block">Confirmed Restricted</span>
+                            <span className="font-mono font-bold text-amber-400">
+                              {(accessSyncStatus.memberStatuses || []).filter((m) => m.accessSyncStatus === 'CONFIRMED' && m.desiredAccessState !== 'ALLOWED').length}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-[11px] text-[#9CA0A8] block">Pending Updates</span>
+                            <span className="font-mono text-[#F5F5F7]">
+                              {(accessSyncStatus.statusCounts?.QUEUED || 0) +
+                                (accessSyncStatus.statusCounts?.DISPATCHED || 0) +
+                                (accessSyncStatus.statusCounts?.ACKNOWLEDGED || 0)}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-[11px] text-[#9CA0A8] block">Failed Updates</span>
+                            <span className="font-mono text-[#FF493B]">{accessSyncStatus.failedCount || 0}</span>
                           </div>
                           <div>
                             <span className="text-[11px] text-[#9CA0A8] block">Last Successful Sync</span>
-                            <span className="font-mono text-[#F5F5F7]">
+                            <span className="text-[#F5F5F7]">
                               {accessSyncStatus.lastSuccessfulSyncAt
-                                ? new Date(accessSyncStatus.lastSuccessfulSyncAt).toLocaleString('en-IN', {
-                                    timeZone: 'Asia/Kolkata',
-                                  })
+                                ? new Date(accessSyncStatus.lastSuccessfulSyncAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
                                 : 'Never'}
-                            </span>
-                          </div>
-                          <div>
-                            <span className="text-[11px] text-[#9CA0A8] block">1. Command Sent / Queued</span>
-                            <span className="font-mono text-[#F5F5F7]">
-                              {(accessSyncStatus.statusCounts?.QUEUED || 0) +
-                                (accessSyncStatus.statusCounts?.DISPATCHED || 0)}
-                            </span>
-                          </div>
-                          <div>
-                            <span className="text-[11px] text-[#9CA0A8] block">2. Device Acknowledged</span>
-                            <span className="font-mono text-sky-400">
-                              {accessSyncStatus.statusCounts?.ACKNOWLEDGED || 0}
-                            </span>
-                          </div>
-                          <div>
-                            <span className="text-[11px] text-[#9CA0A8] block">3. Config Confirmed</span>
-                            <span className="font-mono text-emerald-400">
-                              {accessSyncStatus.statusCounts?.CONFIRMED || 0}
-                            </span>
-                          </div>
-                          <div>
-                            <span className="text-[11px] text-[#9CA0A8] block">Out of Sync / Failed</span>
-                            <span className="font-mono text-amber-400">
-                              {accessSyncStatus.outOfSyncCount || 0} /{' '}
-                              <span className="text-[#FF493B]">{accessSyncStatus.failedCount || 0}</span>
                             </span>
                           </div>
                         </div>
@@ -2539,94 +2859,160 @@ export default function BiometricDevices({ onNavigate = null }) {
                         <div className="flex flex-wrap gap-2">
                           <button
                             type="button"
-                            disabled={reconcilingAccess}
-                            onClick={() => handleReconcileAccessSync(deviceDetail.device._id)}
-                            className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[11px] font-bold uppercase text-[#F5F5F7] cursor-pointer disabled:opacity-50"
+                            onClick={() => handleToggleAccessControlSync(deviceDetail.device)}
+                            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-medium text-[#F5F5F7] cursor-pointer"
                           >
-                            {reconcilingAccess ? 'Reconciling...' : 'Reconcile / Retry Access Sync'}
+                            {accessSyncStatus.accessControlSyncEnabled ? 'Disable Automatic Sync' : 'Enable Automatic Sync'}
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleToggleAccessControlSync(deviceDetail.device)}
-                            className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[11px] font-bold uppercase text-[#D4D4D4] cursor-pointer"
+                            disabled={reconcilingAccess || !deviceDetail.device.isActive}
+                            onClick={() => handleReconcileAccessSync(deviceDetail.device._id)}
+                            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-medium text-[#F5F5F7] cursor-pointer disabled:opacity-50"
                           >
-                            {accessSyncStatus.accessControlSyncEnabled ? 'Disable Auto Sync' : 'Enable Auto Sync'}
+                            {reconcilingAccess
+                              ? 'Syncing...'
+                              : (accessSyncStatus.failedCount || 0) > 0
+                                ? 'Retry Failed Updates'
+                                : 'Sync Access Permissions'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShowDoorAccessAdvanced((prev) => !prev)}
+                            className="min-h-[36px] px-3 py-1.5 rounded-lg text-xs text-[#9CA0A8] hover:text-[#F5F5F7] inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            {showDoorAccessAdvanced ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                            Advanced Diagnostics
                           </button>
                         </div>
 
-                        {Array.isArray(accessSyncStatus.memberStatuses) &&
-                          accessSyncStatus.memberStatuses.length > 0 && (
-                            <div className="pt-2 border-t border-[#1E1E24] space-y-1.5 max-h-48 overflow-y-auto">
-                              {accessSyncStatus.memberStatuses.map((m) => (
-                                <div
-                                  key={m.enrollmentId}
-                                  className="p-2 rounded-lg bg-[#111114] border border-[#1E1E24] flex items-center justify-between gap-2 text-[11px]"
-                                >
-                                  <div className="min-w-0">
-                                    <div className="font-bold text-[#F5F5F7] truncate">
-                                      {m.clientName}{' '}
-                                      <span className="font-mono text-[#9CA0A8]">(PIN {m.biometricUserId})</span>
-                                    </div>
-                                    <div className="text-[11px] text-[#9CA0A8] truncate">
-                                      Desired: {m.desiredAccessState} (Grp={m.desiredAccessGroup}) • Reported:{' '}
-                                      {m.appliedAccessGroup !== null && m.appliedAccessGroup !== undefined
-                                        ? `Grp=${m.appliedAccessGroup} TZ=${m.appliedTimezone || '—'}`
-                                        : 'Unreported'}
-                                      {m.accessStateReason ? ` • ${m.accessStateReason}` : ''}
-                                      {m.accessSyncError ? ` • Err: ${m.accessSyncError}` : ''}
-                                    </div>
-                                  </div>
-                                  <span className="px-2 py-0.5 rounded bg-[#1E1E24] font-mono text-[11px] text-[#D4D4D4] shrink-0">
-                                    {m.accessSyncStatus}
-                                  </span>
-                                </div>
-                              ))}
+                        {showDoorAccessAdvanced && (
+                          <div className="pt-3 border-t border-[#2A2A32] space-y-3">
+                            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[11px]">
+                              <div className="p-2 rounded-lg bg-[#111114] border border-[#1E1E24]">
+                                <span className="text-[#9CA0A8] block">1. Queued</span>
+                                <span className="font-mono text-[#F5F5F7]">{accessSyncStatus.statusCounts?.QUEUED || 0}</span>
+                              </div>
+                              <div className="p-2 rounded-lg bg-[#111114] border border-[#1E1E24]">
+                                <span className="text-[#9CA0A8] block">2. Sent</span>
+                                <span className="font-mono text-[#F5F5F7]">{accessSyncStatus.statusCounts?.DISPATCHED || 0}</span>
+                              </div>
+                              <div className="p-2 rounded-lg bg-[#111114] border border-[#1E1E24]">
+                                <span className="text-[#9CA0A8] block">3. Acknowledged</span>
+                                <span className="font-mono text-sky-400">{accessSyncStatus.statusCounts?.ACKNOWLEDGED || 0}</span>
+                              </div>
+                              <div className="p-2 rounded-lg bg-[#111114] border border-[#1E1E24]">
+                                <span className="text-[#9CA0A8] block">4. Confirmed</span>
+                                <span className="font-mono text-emerald-400">{accessSyncStatus.statusCounts?.CONFIRMED || 0}</span>
+                              </div>
+                              <div className="p-2 rounded-lg bg-[#111114] border border-[#1E1E24]">
+                                <span className="text-[#9CA0A8] block">5. Relay Verified</span>
+                                <span className="font-mono text-[#F5F5F7]">{accessSyncStatus.hardwareRelayVerified ? 'Yes' : 'No'}</span>
+                              </div>
                             </div>
-                          )}
+
+                            {Array.isArray(accessSyncStatus.memberStatuses) && accessSyncStatus.memberStatuses.length > 0 && (
+                              <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                                {accessSyncStatus.memberStatuses.map((m) => (
+                                  <div
+                                    key={m.enrollmentId}
+                                    className="p-2 rounded-lg bg-[#111114] border border-[#1E1E24] flex items-center justify-between gap-2 text-[11px]"
+                                  >
+                                    <div className="min-w-0">
+                                      <div className="font-medium text-[#F5F5F7] truncate">
+                                        {m.clientName} <span className="font-mono text-[#9CA0A8]">(ID {m.biometricUserId})</span>
+                                      </div>
+                                      <div className="text-[#9CA0A8] truncate">
+                                        Desired: {m.desiredAccessState} · Reported: {m.appliedAccessGroup ?? 'Unreported'}
+                                        {m.accessSyncError ? ` · ${m.accessSyncError}` : ''}
+                                      </div>
+                                    </div>
+                                    <span className="px-2 py-0.5 rounded bg-[#1E1E24] font-mono text-[11px] text-[#D4D4D4] shrink-0">
+                                      {m.accessSyncStatus}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
                     )}
 
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleTestConnection(deviceDetail.device._id)}
-                        className="min-h-[42px] px-4 py-2 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase text-[#F5F5F7] cursor-pointer"
-                      >
-                        Test Connection
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleSyncDevice(deviceDetail.device._id)}
-                        className="min-h-[42px] px-4 py-2 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase text-[#F5F5F7] cursor-pointer"
-                      >
-                        Sync Device
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(deviceDetail.device)}
-                        className="min-h-[42px] px-4 py-2 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase text-[#F5F5F7] cursor-pointer"
-                      >
-                        Edit Device
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => requestToggleDevice(deviceDetail.device)}
-                        className={`min-h-[42px] px-4 py-2 rounded-xl border text-xs font-bold uppercase cursor-pointer ${
-                          deviceDetail.device.isActive
-                            ? 'bg-[#F03B2E]/10 text-[#FF493B] border-[#F03B2E]/35'
-                            : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                        }`}
-                      >
-                        {deviceDetail.device.isActive ? 'Disconnect Device' : 'Reconnect Device'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openDeleteDialog(deviceDetail.device)}
-                        className="min-h-[42px] px-4 py-2 rounded-xl bg-[#F03B2E]/15 hover:bg-[#F03B2E]/25 border border-[#F03B2E]/40 text-xs font-bold uppercase text-[#FF493B] inline-flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        Delete Device
-                      </button>
+                    {/* Reorganized Device Actions */}
+                    <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-4 space-y-4">
+                      <div>
+                        <span className="text-[11px] font-medium text-[#9CA0A8] block mb-2">Primary Actions</span>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            disabled={!deviceDetail.device.isActive}
+                            onClick={() => handleSyncDevice(deviceDetail.device._id)}
+                            className="min-h-[38px] px-3.5 py-2 rounded-lg bg-[#F03B2E] hover:bg-[#D62E1F] disabled:opacity-45 text-xs font-medium text-white cursor-pointer"
+                          >
+                            Sync Device
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!deviceDetail.device.isActive}
+                            onClick={() => handleTestConnection(deviceDetail.device._id)}
+                            className="min-h-[38px] px-3.5 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] disabled:opacity-45 border border-[#2A2A32] text-xs font-medium text-[#F5F5F7] cursor-pointer"
+                          >
+                            Test Connection
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(deviceDetail.device)}
+                            className="min-h-[38px] px-3.5 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-medium text-[#F5F5F7] cursor-pointer"
+                          >
+                            Edit Device
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="pt-3 border-t border-[#2A2A32]">
+                        <span className="text-[11px] font-medium text-[#9CA0A8] block mb-2">Device Management</span>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openReplaceDialog(deviceDetail.device)}
+                            className="min-h-[38px] px-3.5 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-medium text-[#F5F5F7] inline-flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <ArrowRightLeft className="w-3.5 h-3.5 text-[#9CA0A8]" />
+                            Replace Device
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => requestToggleDevice(deviceDetail.device)}
+                            className={`min-h-[38px] px-3.5 py-2 rounded-lg border text-xs font-medium cursor-pointer ${
+                              deviceDetail.device.isActive
+                                ? 'bg-[#1E1E24] hover:bg-[#2A2A32] text-[#D4D4D4] border-[#2A2A32]'
+                                : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                            }`}
+                          >
+                            {deviceDetail.device.isActive ? 'Disconnect Device' : 'Reconnect Device'}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="pt-3 border-t border-[#F03B2E]/25 bg-[#F03B2E]/5 -mx-4 -mb-4 p-4 rounded-b-xl space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <span className="text-xs font-semibold text-[#FF493B] block">Danger Zone</span>
+                            <p className="text-[11px] text-[#9CA0A8]">
+                              Removes this device registration and revokes its credentials from GymOS. Stored data on the physical machine and historical attendance remain intact.
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => openDeleteDialog(deviceDetail.device)}
+                            className="min-h-[38px] px-3.5 py-2 rounded-lg bg-[#F03B2E]/15 hover:bg-[#F03B2E]/25 border border-[#F03B2E]/40 text-xs font-semibold text-[#FF493B] inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            Delete Device
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -2634,7 +3020,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                 {detailTab === 'mappings' && (
                   <div className="space-y-4">
                     <form onSubmit={handleMapUser} className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-4 space-y-3">
-                      <span className="text-xs font-mono uppercase text-[#F03B2E] font-bold block">Map Biometric User ID</span>
+                      <span className="text-xs font-semibold text-[#F5F5F7] block">Map Biometric User ID</span>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                         <input
                           type="text"
@@ -2642,13 +3028,13 @@ export default function BiometricDevices({ onNavigate = null }) {
                           value={mapBioId}
                           onChange={(e) => setMapBioId(e.target.value)}
                           placeholder="Device User ID (e.g. 101)"
-                          className="min-h-[44px] px-3 py-2 bg-[#111114] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] font-mono"
+                          className="min-h-[40px] px-3 py-2 bg-[#111114] border border-[#2A2A32] rounded-lg text-xs text-[#F5F5F7] font-mono"
                         />
                         <select
                           required
                           value={mapClientProfileId}
                           onChange={(e) => setMapClientProfileId(e.target.value)}
-                          className="min-h-[44px] px-3 py-2 bg-[#111114] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7]"
+                          className="min-h-[40px] px-3 py-2 bg-[#111114] border border-[#2A2A32] rounded-lg text-xs text-[#F5F5F7]"
                         >
                           <option value="">Select Member</option>
                           {clientsList.map((c) => (
@@ -2660,37 +3046,151 @@ export default function BiometricDevices({ onNavigate = null }) {
                         <button
                           type="submit"
                           disabled={mappingBusy}
-                          className="min-h-[44px] px-4 py-2 rounded-xl bg-[#F03B2E] text-white text-xs font-bold uppercase cursor-pointer"
+                          className="min-h-[40px] px-4 py-2 rounded-lg bg-[#F03B2E] text-white text-xs font-medium cursor-pointer"
                         >
                           {mappingBusy ? 'Mapping...' : 'Map User'}
                         </button>
                       </div>
                     </form>
 
-                    <div className="space-y-2">
-                      {deviceDetail.mappings.length === 0 ? (
-                        <p className="text-xs text-[#9CA0A8] italic">No biometric user mappings yet.</p>
-                      ) : (
-                        deviceDetail.mappings.map((m) => (
-                          <div key={m._id} className="p-3 rounded-xl bg-[#16161A] border border-[#2A2A32] flex items-center justify-between gap-2 text-xs">
-                            <div>
-                              <span className="font-mono font-bold text-[#F03B2E]">Bio ID: {m.biometricUserId}</span>
-                              <span className="mx-2 text-[#9CA0A8]">→</span>
-                              <span className="font-bold text-[#F5F5F7]">
-                                {m.clientProfileId?.clientId || ''} {m.clientProfileId?.name}
-                              </span>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => requestUnmapUser(m)}
-                              className="px-2.5 py-1 rounded-lg bg-[#1E1E24] hover:bg-[#F03B2E]/20 text-[#FF493B] text-[11px] font-bold uppercase cursor-pointer"
-                            >
-                              Unmap
-                            </button>
-                          </div>
-                        ))
-                      )}
+                    {/* Search, Filters & Reconcile */}
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <div className="relative flex-1">
+                        <Search className="w-3.5 h-3.5 text-[#9CA0A8] absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          value={mapSearch}
+                          onChange={(e) => {
+                            setMapSearch(e.target.value);
+                            setMapPage(1);
+                          }}
+                          placeholder="Search name, member ID, or device user ID..."
+                          className="w-full min-h-[38px] pl-8 pr-3 bg-[#16161A] border border-[#2A2A32] rounded-lg text-xs text-[#F5F5F7]"
+                        />
+                      </div>
+                      <select
+                        value={mapStatusFilter}
+                        onChange={(e) => {
+                          setMapStatusFilter(e.target.value);
+                          setMapPage(1);
+                        }}
+                        className="min-h-[38px] px-2.5 bg-[#16161A] border border-[#2A2A32] rounded-lg text-xs text-[#F5F5F7]"
+                      >
+                        <option value="ALL">All Statuses</option>
+                        <option value="ACTIVE">Active</option>
+                        <option value="INACTIVE">Inactive</option>
+                      </select>
+                      <select
+                        value={mapSyncFilter}
+                        onChange={(e) => {
+                          setMapSyncFilter(e.target.value);
+                          setMapPage(1);
+                        }}
+                        className="min-h-[38px] px-2.5 bg-[#16161A] border border-[#2A2A32] rounded-lg text-xs text-[#F5F5F7]"
+                      >
+                        <option value="ALL">All Sync</option>
+                        <option value="VERIFIED">Verified</option>
+                        <option value="PENDING">Pending</option>
+                        <option value="FAILED">Failed</option>
+                        <option value="UNSYNCED">Unsynced</option>
+                      </select>
+                      <button
+                        type="button"
+                        disabled={reconcilingMappings}
+                        onClick={handleReconcileMappings}
+                        className="min-h-[38px] px-3 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-medium text-[#F5F5F7] cursor-pointer disabled:opacity-50 shrink-0"
+                      >
+                        {reconcilingMappings ? 'Reconciling...' : 'Reconcile'}
+                      </button>
                     </div>
+
+                    {mappingsLoading ? (
+                      <div className="p-6 text-center text-xs text-[#9CA0A8]">Loading user mappings...</div>
+                    ) : mappingsData.items.length === 0 ? (
+                      <div className="p-6 text-center text-xs text-[#9CA0A8] bg-[#16161A] border border-[#2A2A32] rounded-xl">
+                        No biometric user mappings match your filters.
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {mappingsData.items.map((m) => (
+                          <div key={m._id} className="p-3 rounded-xl bg-[#16161A] border border-[#2A2A32] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                            <div className="min-w-0 space-y-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-mono font-semibold text-[#F03B2E]">ID: {m.biometricUserId}</span>
+                                <span className="font-semibold text-[#F5F5F7] truncate">
+                                  {m.clientProfileId?.name || 'Unlinked'}
+                                </span>
+                                {m.clientProfileId?.clientId && (
+                                  <span className="font-mono text-[11px] text-[#9CA0A8]">#{m.clientProfileId.clientId}</span>
+                                )}
+                              </div>
+                              <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#9CA0A8]">
+                                <span>Mapping: <strong className="text-[#D4D4D4]">{m.status}</strong></span>
+                                <span>·</span>
+                                <span>Enrollment: <strong className="text-[#D4D4D4]">{m.enrollmentStatus}</strong></span>
+                                <span>·</span>
+                                <span>Sync: <strong className={m.syncStatus === 'FAILED' ? 'text-[#FF493B]' : m.syncStatus === 'VERIFIED' ? 'text-emerald-400' : 'text-[#D4D4D4]'}>{m.syncStatus}</strong></span>
+                                <span>·</span>
+                                <span>Membership: <strong className="text-[#D4D4D4]">{m.membershipStatus}</strong></span>
+                                {m.lastSyncedAt && (
+                                  <>
+                                    <span>·</span>
+                                    <span>Synced: {new Date(m.lastSyncedAt).toLocaleDateString('en-IN')}</span>
+                                  </>
+                                )}
+                              </div>
+                              {m.failureReason && (
+                                <p className="text-[11px] text-[#FF6A5E]">{m.failureReason}</p>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {m.enrollmentId && ['FAILED', 'UNSYNCED'].includes(m.syncStatus) && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRetryMappingSync(m.enrollmentId)}
+                                  className="px-2.5 py-1.5 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[#F5F5F7] text-[11px] font-medium cursor-pointer"
+                                >
+                                  Retry Sync
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => requestUnmapUser(m)}
+                                className="px-2.5 py-1.5 rounded-lg bg-[#1E1E24] hover:bg-[#F03B2E]/20 text-[#FF493B] text-[11px] font-medium cursor-pointer"
+                              >
+                                Unmap
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+
+                        {mappingsData.pagination.totalPages > 1 && (
+                          <div className="flex items-center justify-between pt-2 text-xs text-[#9CA0A8]">
+                            <span>
+                              Page {mappingsData.pagination.page} of {mappingsData.pagination.totalPages} ({mappingsData.pagination.total} total)
+                            </span>
+                            <div className="flex gap-1.5">
+                              <button
+                                type="button"
+                                disabled={mappingsData.pagination.page <= 1}
+                                onClick={() => setMapPage((p) => Math.max(1, p - 1))}
+                                className="px-2.5 py-1 rounded-lg bg-[#16161A] border border-[#2A2A32] disabled:opacity-40 cursor-pointer"
+                              >
+                                Previous
+                              </button>
+                              <button
+                                type="button"
+                                disabled={mappingsData.pagination.page >= mappingsData.pagination.totalPages}
+                                onClick={() => setMapPage((p) => p + 1)}
+                                className="px-2.5 py-1 rounded-lg bg-[#16161A] border border-[#2A2A32] disabled:opacity-40 cursor-pointer"
+                              >
+                                Next
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -2774,21 +3274,81 @@ export default function BiometricDevices({ onNavigate = null }) {
                 )}
 
                 {detailTab === 'logs' && (
-                  <div className="space-y-2">
-                    {deviceDetail.logs.length === 0 ? (
-                      <p className="text-xs text-[#9CA0A8] italic">No connection or audit logs recorded yet.</p>
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <select
+                        value={logsCategory}
+                        onChange={(e) => {
+                          setLogsCategory(e.target.value);
+                          setLogsPage(1);
+                        }}
+                        className="min-h-[36px] px-2.5 bg-[#16161A] border border-[#2A2A32] rounded-lg text-xs text-[#F5F5F7]"
+                      >
+                        <option value="ALL">All Categories</option>
+                        <option value="HEARTBEAT">Heartbeat</option>
+                        <option value="ATTENDANCE_SYNC">Attendance Sync</option>
+                        <option value="USER_SYNC">User Sync</option>
+                        <option value="CONNECTION_TEST">Connection Test</option>
+                        <option value="ERROR">Error</option>
+                        <option value="ADMIN_ACTION">Admin Action</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => fetchDeviceLogs(deviceDetail.device._id)}
+                        className="min-h-[36px] px-3 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs text-[#F5F5F7] cursor-pointer"
+                      >
+                        Refresh Logs
+                      </button>
+                    </div>
+
+                    {logsLoading ? (
+                      <div className="p-6 text-center text-xs text-[#9CA0A8]">Loading connection logs...</div>
+                    ) : logsData.items.length === 0 ? (
+                      <div className="p-6 text-center text-xs text-[#9CA0A8] bg-[#16161A] border border-[#2A2A32] rounded-xl">
+                        No connection or audit logs recorded for this filter.
+                      </div>
                     ) : (
-                      deviceDetail.logs.map((l) => (
-                        <div key={l._id} className="p-3 rounded-xl bg-[#16161A] border border-[#2A2A32] text-xs space-y-1">
-                          <div className="flex items-center justify-between">
-                            <span className="font-mono font-bold text-[#F03B2E]">{l.category} {l.action ? `• ${l.action}` : ''}</span>
-                            <span className="font-mono text-[11px] text-[#9CA0A8]">
-                              {new Date(l.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
-                            </span>
+                      <div className="space-y-2">
+                        {logsData.items.map((l) => (
+                          <div key={l._id} className="p-3 rounded-xl bg-[#16161A] border border-[#2A2A32] text-xs space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-medium text-[#F03B2E]">
+                                {l.category} {l.action ? `· ${l.action}` : ''}
+                              </span>
+                              <span className="font-mono text-[11px] text-[#9CA0A8]">
+                                {new Date(l.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
+                              </span>
+                            </div>
+                            <p className="text-[#F5F5F7]">{l.message}</p>
                           </div>
-                          <p className="text-[#F5F5F7]">{l.message}</p>
-                        </div>
-                      ))
+                        ))}
+
+                        {logsData.pagination.totalPages > 1 && (
+                          <div className="flex items-center justify-between pt-2 text-xs text-[#9CA0A8]">
+                            <span>
+                              Page {logsData.pagination.page} of {logsData.pagination.totalPages} ({logsData.pagination.total} logs)
+                            </span>
+                            <div className="flex gap-1.5">
+                              <button
+                                type="button"
+                                disabled={logsData.pagination.page <= 1}
+                                onClick={() => setLogsPage((p) => Math.max(1, p - 1))}
+                                className="px-2.5 py-1 rounded-lg bg-[#16161A] border border-[#2A2A32] disabled:opacity-40 cursor-pointer"
+                              >
+                                Previous
+                              </button>
+                              <button
+                                type="button"
+                                disabled={logsData.pagination.page >= logsData.pagination.totalPages}
+                                onClick={() => setLogsPage((p) => p + 1)}
+                                className="px-2.5 py-1 rounded-lg bg-[#16161A] border border-[#2A2A32] disabled:opacity-40 cursor-pointer"
+                              >
+                                Next
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
                 )}
@@ -2801,135 +3361,414 @@ export default function BiometricDevices({ onNavigate = null }) {
       {/* ── ADD / EDIT DEVICE MODAL ── */}
       {isDeviceModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
-          onClick={() => setIsDeviceModalOpen(false)}
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
+          onClick={() => !savingDevice && setIsDeviceModalOpen(false)}
         >
           <div
-            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-2xl w-full sm:max-w-lg max-h-[92dvh] flex flex-col overflow-hidden"
+            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-xl sm:rounded-xl w-full sm:max-w-lg max-h-[92dvh] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-4 border-b border-[#1E1E24] flex items-center justify-between">
-              <h3 className="mm-page-title text-lg">{editingDevice ? 'EDIT BIOMETRIC DEVICE' : 'ADD BIOMETRIC DEVICE'}</h3>
-              <button type="button" onClick={() => setIsDeviceModalOpen(false)} className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg bg-[#1E1E24] text-[#F5F5F7]">
+            <div className="px-5 py-4 border-b border-[#2A2A32] flex items-center justify-between shrink-0">
+              <div>
+                <h3 className="mm-page-title text-lg">
+                  {editingDevice ? 'Edit Biometric Device' : 'Register Biometric Device'}
+                </h3>
+                <p className="text-xs text-[#9CA0A8]">
+                  Configure basic terminal details and network settings
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={savingDevice}
+                onClick={() => setIsDeviceModalOpen(false)}
+                className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] text-[#F5F5F7] cursor-pointer"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveDevice} className="flex-1 overflow-y-auto p-5 space-y-3 text-xs">
-              {deviceModalError && (
-                <div className="p-3 rounded-lg bg-[#F03B2E]/10 border border-[#F03B2E] text-[#F5F5F7]">{deviceModalError}</div>
-              )}
+            <form onSubmit={handleSaveDevice} className="flex-1 flex flex-col min-h-0 text-xs">
+              <div className="flex-1 overflow-y-auto p-5 space-y-4">
+                {deviceModalError && (
+                  <div className="p-3 rounded-lg bg-[#F03B2E]/10 border border-[#F03B2E] text-[#F5F5F7]">
+                    {deviceModalError}
+                  </div>
+                )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Branch *</label>
-                  <select
-                    required
-                    value={deviceForm.branchId}
-                    onChange={(e) => setDeviceForm({ ...deviceForm, branchId: e.target.value })}
-                    className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 text-[#F5F5F7]"
+                {/* Basic Configuration */}
+                <div className="space-y-3">
+                  <h4 className="text-xs font-semibold text-[#F5F5F7]">Basic Configuration</h4>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">Branch *</label>
+                      <select
+                        required
+                        value={deviceForm.branchId}
+                        onChange={(e) => setDeviceForm({ ...deviceForm, branchId: e.target.value })}
+                        className="w-full min-h-[42px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7]"
+                      >
+                        {branches.map((b) => (
+                          <option key={b._id} value={b._id}>{b.name || b.city}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">Device Purpose *</label>
+                      <select
+                        required
+                        value={deviceForm.devicePurpose}
+                        onChange={(e) => setDeviceForm({ ...deviceForm, devicePurpose: e.target.value })}
+                        className="w-full min-h-[42px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7]"
+                      >
+                        <option value="CHECK_IN">Check-in</option>
+                        <option value="CHECK_OUT">Check-out</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">Device Name *</label>
+                    <input
+                      type="text"
+                      required
+                      value={deviceForm.deviceName}
+                      onChange={(e) => setDeviceForm({ ...deviceForm, deviceName: e.target.value })}
+                      placeholder="e.g. Main Entrance Terminal"
+                      className="w-full min-h-[42px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7]"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">Manufacturer</label>
+                      <input
+                        type="text"
+                        value={deviceForm.manufacturer}
+                        onChange={(e) => setDeviceForm({ ...deviceForm, manufacturer: e.target.value })}
+                        placeholder="e.g. eSSL"
+                        className="w-full min-h-[42px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">Model</label>
+                      <input
+                        type="text"
+                        value={deviceForm.model}
+                        onChange={(e) => setDeviceForm({ ...deviceForm, model: e.target.value })}
+                        placeholder="e.g. X2008"
+                        className="w-full min-h-[42px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">Serial Number *</label>
+                      <input
+                        type="text"
+                        required
+                        readOnly={Boolean(editingDevice)}
+                        disabled={Boolean(editingDevice)}
+                        value={deviceForm.serialNumber}
+                        onChange={(e) => setDeviceForm({ ...deviceForm, serialNumber: e.target.value })}
+                        placeholder="Enter hardware serial number"
+                        className="w-full min-h-[42px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7] font-mono disabled:opacity-60"
+                      />
+                      {editingDevice && (
+                        <p className="text-[11px] text-[#9CA0A8] mt-1">
+                          Read-only. To swap physical hardware, use <button type="button" onClick={() => { setIsDeviceModalOpen(false); openReplaceDialog(editingDevice); }} className="text-[#F03B2E] underline cursor-pointer">Replace Device</button>.
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">Configured Device IP</label>
+                      <input
+                        type="text"
+                        value={deviceForm.localIp}
+                        onChange={(e) => setDeviceForm({ ...deviceForm, localIp: e.target.value })}
+                        placeholder="e.g. 192.168.1.50"
+                        className="w-full min-h-[42px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7] font-mono"
+                      />
+                      <p className="text-[11px] text-[#9CA0A8] mt-1">
+                        Static LAN IP assigned to this machine. Never overwritten by ADMS heartbeats.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Collapsible Advanced Configuration */}
+                <div className="border border-[#2A2A32] rounded-xl overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setShowAdvancedForm((prev) => !prev)}
+                    className="w-full px-4 py-3 bg-[#111114] flex items-center justify-between text-xs font-medium text-[#F5F5F7] cursor-pointer"
                   >
-                    {branches.map((b) => (
-                      <option key={b._id} value={b._id}>{b.city}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Device Purpose *</label>
-                  <select
-                    required
-                    value={deviceForm.devicePurpose}
-                    onChange={(e) => setDeviceForm({ ...deviceForm, devicePurpose: e.target.value })}
-                    className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 text-[#F5F5F7]"
-                  >
-                    <option value="CHECK_IN">Check-in</option>
-                    <option value="CHECK_OUT">Check-out</option>
-                  </select>
-                </div>
-              </div>
+                    <span>Advanced Configuration</span>
+                    {showAdvancedForm ? <ChevronUp className="w-4 h-4 text-[#9CA0A8]" /> : <ChevronDown className="w-4 h-4 text-[#9CA0A8]" />}
+                  </button>
+                  {showAdvancedForm && (
+                    <div className="p-4 space-y-3 border-t border-[#2A2A32] bg-[#16161A]">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">Internal Device ID</label>
+                          <input
+                            type="number"
+                            min="1"
+                            required
+                            value={deviceForm.deviceId}
+                            onChange={(e) => setDeviceForm({ ...deviceForm, deviceId: e.target.value })}
+                            className="w-full min-h-[40px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7] font-mono"
+                          />
+                          <p className="text-[11px] text-[#9CA0A8] mt-1">Unique numeric ID within this branch.</p>
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">MAC Address</label>
+                          <input
+                            type="text"
+                            value={deviceForm.macAddress}
+                            onChange={(e) => setDeviceForm({ ...deviceForm, macAddress: e.target.value })}
+                            placeholder="aa:bb:cc:dd:ee:ff"
+                            className="w-full min-h-[40px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7] font-mono"
+                          />
+                          <p className="text-[11px] text-[#9CA0A8] mt-1">Optional hardware Ethernet MAC address.</p>
+                        </div>
+                      </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Device Name *</label>
-                  <input
-                    type="text"
-                    required
-                    value={deviceForm.deviceName}
-                    onChange={(e) => setDeviceForm({ ...deviceForm, deviceName: e.target.value })}
-                    placeholder="e.g. Main Entrance Terminal"
-                    className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 text-[#F5F5F7]"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Manufacturer</label>
-                  <input type="text" value={deviceForm.manufacturer} onChange={(e) => setDeviceForm({ ...deviceForm, manufacturer: e.target.value })} className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 text-[#F5F5F7]" />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Model</label>
-                  <input type="text" value={deviceForm.model} onChange={(e) => setDeviceForm({ ...deviceForm, model: e.target.value })} className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 text-[#F5F5F7]" />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Device ID *</label>
-                  <input type="number" min="1" required value={deviceForm.deviceId} onChange={(e) => setDeviceForm({ ...deviceForm, deviceId: e.target.value })} className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 text-[#F5F5F7] font-mono" />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Serial Number *</label>
-                  <input
-                    type="text"
-                    required
-                    disabled={editingDevice?.status === 'REPLACED'}
-                    value={deviceForm.serialNumber}
-                    onChange={(e) => setDeviceForm({ ...deviceForm, serialNumber: e.target.value })}
-                    placeholder="Enter hardware serial number"
-                    className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 text-[#F5F5F7] font-mono disabled:opacity-50"
-                  />
-                  {editingDevice && editingDevice.status !== 'REPLACED' && (
-                    <p className="text-[11px] text-[#9CA0A8] mt-1">
-                      Changing serial number replaces the physical device while preserving history.
-                    </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                          <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">Protocol</label>
+                          <select
+                            value={deviceForm.communicationProtocol}
+                            onChange={(e) => setDeviceForm({ ...deviceForm, communicationProtocol: e.target.value })}
+                            className="w-full min-h-[40px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7]"
+                          >
+                            <option value="ADMS">ADMS</option>
+                            <option value="TCP">TCP</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">ADMS Port</label>
+                          <input
+                            type="number"
+                            min="1"
+                            max="65535"
+                            value={deviceForm.admsServerPort}
+                            onChange={(e) => setDeviceForm({ ...deviceForm, admsServerPort: e.target.value })}
+                            className="w-full min-h-[40px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7] font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">TCP Port</label>
+                          <input
+                            type="number"
+                            min="1"
+                            max="65535"
+                            value={deviceForm.tcpPort}
+                            onChange={(e) => setDeviceForm({ ...deviceForm, tcpPort: e.target.value })}
+                            className="w-full min-h-[40px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7] font-mono"
+                          />
+                        </div>
+                      </div>
+                      <p className="text-[11px] text-[#9CA0A8]">
+                        ADMS port (typically 8081) is the GymOS Connect listener port; TCP port (typically 4370) is used for local LAN diagnostics.
+                      </p>
+                    </div>
                   )}
                 </div>
-                <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">MAC Address</label>
-                  <input type="text" value={deviceForm.macAddress} onChange={(e) => setDeviceForm({ ...deviceForm, macAddress: e.target.value })} placeholder="Optional MAC address" className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 text-[#F5F5F7] font-mono" />
-                </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Protocol</label>
-                  <select value={deviceForm.communicationProtocol} onChange={(e) => setDeviceForm({ ...deviceForm, communicationProtocol: e.target.value })} className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 text-[#F5F5F7]">
-                    <option value="ADMS">ADMS</option>
-                    <option value="TCP">TCP</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">ADMS Port</label>
-                  <input type="number" value={deviceForm.admsServerPort} onChange={(e) => setDeviceForm({ ...deviceForm, admsServerPort: e.target.value })} className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 text-[#F5F5F7] font-mono" />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Local IP (Optional)</label>
-                  <input type="text" value={deviceForm.localIp} onChange={(e) => setDeviceForm({ ...deviceForm, localIp: e.target.value })} placeholder="Optional device IP" className="w-full min-h-[44px] bg-[#111114] border border-[#2A2A32] rounded-xl px-3 text-[#F5F5F7] font-mono" />
-                </div>
-              </div>
-
-              <div className="p-3 rounded-xl bg-[#111114] border border-[#2A2A32] text-[11px] text-[#9CA0A8]">
-                <strong className="text-[#F5F5F7] block mb-0.5">Membership-based door access</strong>
-                Door access synchronization is managed separately under device details after physical hardware relay verification.
-              </div>
-
-              <div className="pt-3 border-t border-[#1E1E24] flex justify-end gap-2">
-                <button type="button" onClick={() => setIsDeviceModalOpen(false)} className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1E1E24] text-[#9CA0A8] font-bold uppercase cursor-pointer">
+              {/* Fixed Footer */}
+              <div className="px-5 py-3.5 border-t border-[#2A2A32] bg-[#111114] flex justify-end gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={savingDevice}
+                  onClick={() => setIsDeviceModalOpen(false)}
+                  className="min-h-[40px] px-4 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[#9CA0A8] font-medium cursor-pointer"
+                >
                   Cancel
                 </button>
-                <button type="submit" disabled={savingDevice} className="min-h-[44px] px-5 py-2 rounded-xl bg-[#F03B2E] text-white font-bold uppercase cursor-pointer">
-                  {savingDevice ? 'Saving...' : editingDevice ? 'Save Device' : 'Register Device'}
+                <button
+                  type="submit"
+                  disabled={savingDevice}
+                  className="min-h-[40px] px-5 py-2 rounded-lg bg-[#F03B2E] hover:bg-[#D62E1F] text-white font-medium cursor-pointer disabled:opacity-50"
+                >
+                  {savingDevice ? 'Saving...' : editingDevice ? 'Save Changes' : 'Register Device'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── DEDICATED REPLACE DEVICE MODAL ── */}
+      {replaceModalDevice && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+          onClick={() => {
+            if (!replacingDevice) {
+              setReplaceModalDevice(null);
+              setReplacePreview(null);
+              setReplaceConfirmed(false);
+            }
+          }}
+        >
+          <div
+            className="bg-[#16161A] border border-[#2A2A32] rounded-xl max-w-lg w-full max-h-[92dvh] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-[#2A2A32] flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-[#1E1E24] border border-[#2A2A32] flex items-center justify-center">
+                  <ArrowRightLeft className="w-4 h-4 text-[#F03B2E]" />
+                </div>
+                <div>
+                  <h4 className="mm-page-title text-lg text-[#F5F5F7]">Replace Biometric Device</h4>
+                  <p className="text-xs text-[#9CA0A8]">Migrate member mappings to replacement hardware</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={replacingDevice}
+                onClick={() => {
+                  setReplaceModalDevice(null);
+                  setReplacePreview(null);
+                  setReplaceConfirmed(false);
+                }}
+                className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-[#9CA0A8] hover:text-[#F5F5F7] hover:bg-[#1E1E24] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmReplaceDevice} className="flex-1 flex flex-col min-h-0 text-xs">
+              <div className="flex-1 overflow-y-auto p-5 space-y-4">
+                {replaceError && (
+                  <div className="p-3 rounded-lg bg-[#F03B2E]/10 border border-[#F03B2E] text-[#FF6A5E]">
+                    {replaceError}
+                  </div>
+                )}
+
+                <div className="bg-[#111114] border border-[#2A2A32] rounded-lg p-3.5 space-y-2">
+                  <span className="text-[11px] font-semibold text-[#9CA0A8] block">Existing Device</span>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <span className="text-[11px] text-[#9CA0A8] block">Name</span>
+                      <span className="font-medium text-[#F5F5F7]">{replacePreview?.deviceName || replaceModalDevice.deviceName}</span>
+                    </div>
+                    <div>
+                      <span className="text-[11px] text-[#9CA0A8] block">Serial Number</span>
+                      <span className="font-mono text-[#F5F5F7]">{replacePreview?.serialNumber || replaceModalDevice.serialNumber}</span>
+                    </div>
+                    <div>
+                      <span className="text-[11px] text-[#9CA0A8] block">Associated Members</span>
+                      <span className="font-mono text-[#F5F5F7]">
+                        {replacePreviewLoading ? 'Loading...' : replacePreview?.associatedMembersCount ?? 0}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[11px] text-[#9CA0A8] block">Pending Sync Tasks</span>
+                      <span className="font-mono text-[#F5F5F7]">
+                        {replacePreviewLoading ? 'Checking...' : replacePreview?.pendingSyncCount ?? 0}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  <span className="text-[11px] font-semibold text-[#F5F5F7] block">Replacement Hardware Details</span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">New Serial Number *</label>
+                      <input
+                        type="text"
+                        required
+                        value={replaceForm.newSerialNumber}
+                        onChange={(e) => setReplaceForm({ ...replaceForm, newSerialNumber: e.target.value })}
+                        placeholder="Enter new serial number"
+                        className="w-full min-h-[40px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7] font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">New Local IP Address</label>
+                      <input
+                        type="text"
+                        value={replaceForm.localIp}
+                        onChange={(e) => setReplaceForm({ ...replaceForm, localIp: e.target.value })}
+                        placeholder="e.g. 192.168.1.55"
+                        className="w-full min-h-[40px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7] font-mono"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">Manufacturer</label>
+                      <input
+                        type="text"
+                        value={replaceForm.manufacturer}
+                        onChange={(e) => setReplaceForm({ ...replaceForm, manufacturer: e.target.value })}
+                        className="w-full min-h-[40px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">Model</label>
+                      <input
+                        type="text"
+                        value={replaceForm.model}
+                        onChange={(e) => setReplaceForm({ ...replaceForm, model: e.target.value })}
+                        className="w-full min-h-[40px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7]"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#9CA0A8] mb-1">Replacement Reason (Optional)</label>
+                    <input
+                      type="text"
+                      value={replaceForm.replacementReason}
+                      onChange={(e) => setReplaceForm({ ...replaceForm, replacementReason: e.target.value })}
+                      placeholder="e.g. Hardware upgrade or sensor failure"
+                      className="w-full min-h-[40px] bg-[#111114] border border-[#2A2A32] rounded-lg px-3 text-[#F5F5F7]"
+                    />
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-200 leading-relaxed">
+                  Historical attendance records, member profiles, and unified member IDs will be preserved, and old device credentials will be revoked without erasing the old physical unit. Physical biometric enrollment on the new machine may still be required.
+                </div>
+
+                <label className="flex items-start gap-2.5 text-xs text-[#D4D4D4] cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={replaceConfirmed}
+                    disabled={replacingDevice}
+                    onChange={(e) => setReplaceConfirmed(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 rounded border-[#2A2A32] accent-[#F03B2E] cursor-pointer"
+                  />
+                  <span>
+                    I confirm replacing this biometric device and migrating its active member mappings to the new serial number.
+                  </span>
+                </label>
+              </div>
+
+              <div className="px-5 py-3.5 border-t border-[#2A2A32] bg-[#111114] flex justify-end gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={replacingDevice}
+                  onClick={() => {
+                    setReplaceModalDevice(null);
+                    setReplacePreview(null);
+                    setReplaceConfirmed(false);
+                  }}
+                  className="min-h-[40px] px-4 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[#9CA0A8] font-medium cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={!replaceConfirmed || replacingDevice}
+                  className="min-h-[40px] px-5 py-2 rounded-lg bg-[#F03B2E] hover:bg-[#D62E1F] disabled:opacity-45 text-white font-medium cursor-pointer"
+                >
+                  {replacingDevice ? 'Replacing...' : 'Replace Device'}
                 </button>
               </div>
             </form>

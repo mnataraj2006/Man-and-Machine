@@ -102,6 +102,59 @@ const deleteDevice = async (req, res, next) => {
   }
 };
 
+const getDeviceReplacePreview = async (req, res, next) => {
+  try {
+    const preview = await biometricDeviceService.getDeviceReplacePreview(req.params.id, req.user);
+    res.status(200).json({ success: true, preview });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const replaceDevice = async (req, res, next) => {
+  try {
+    const result = await biometricDeviceService.replaceDevice(req.params.id, req.body || {}, req.user, req);
+    res.status(200).json({
+      success: true,
+      message: `Device replaced with ${result.device.serialNumber} (${result.migrationSummary.migratedCount} mappings migrated).`,
+      ...result,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getDeviceMappings = async (req, res, next) => {
+  try {
+    const data = await biometricDeviceService.getDeviceMappingsPaginated(req.params.id, req.query, req.user);
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const reconcileDeviceMappings = async (req, res, next) => {
+  try {
+    const result = await biometricDeviceService.reconcileDeviceMappings(req.params.id, req.user);
+    res.status(200).json({
+      success: true,
+      message: `Reconciled ${result.reconciledCount} mapping(s)${result.conflictCount ? ` with ${result.conflictCount} conflict(s)` : ''}.`,
+      ...result,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getDeviceLogs = async (req, res, next) => {
+  try {
+    const data = await biometricDeviceService.getDeviceLogsPaginated(req.params.id, req.query, req.user);
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
 const testConnection = async (req, res, next) => {
   try {
     const result = await biometricDeviceService.testDeviceConnection(req.params.id, req.user);
@@ -641,6 +694,11 @@ module.exports = {
   updateDevice,
   getDeviceDeletePreview,
   deleteDevice,
+  getDeviceReplacePreview,
+  replaceDevice,
+  getDeviceMappings,
+  reconcileDeviceMappings,
+  getDeviceLogs,
   toggleDevice,
   testConnection,
   syncDevice,

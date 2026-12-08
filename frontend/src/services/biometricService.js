@@ -66,6 +66,40 @@ class BiometricService {
     return this.request(`/devices/${id}`);
   }
 
+  getDeviceHealth(id) {
+    return this.request(`/devices/${id}/health`);
+  }
+
+  getDeviceReplacePreview(id) {
+    return this.request(`/devices/${id}/replace-preview`);
+  }
+
+  replaceDevice(id, payload) {
+    return this.request(`/devices/${id}/replace`, { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  getDeviceMappings(id, params = {}) {
+    const clean = {};
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') clean[k] = v;
+    });
+    const qs = new URLSearchParams(clean).toString();
+    return this.request(`/devices/${id}/mappings${qs ? `?${qs}` : ''}`);
+  }
+
+  reconcileDeviceMappings(id) {
+    return this.request(`/devices/${id}/mappings/reconcile`, { method: 'POST' });
+  }
+
+  getDeviceLogs(id, params = {}) {
+    const clean = {};
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') clean[k] = v;
+    });
+    const qs = new URLSearchParams(clean).toString();
+    return this.request(`/devices/${id}/logs${qs ? `?${qs}` : ''}`);
+  }
+
   updateDevice(id, payload) {
     return this.request(`/devices/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
   }

@@ -1,3 +1,4 @@
+const net = require('node:net');
 const { URL } = require('node:url');
 const { validateDeviceRequest, normalizeIp } = require('../security/deviceValidation');
 const {
@@ -82,7 +83,9 @@ function createRequestHandler({
             pathname === '/dashboard' ||
             pathname === '/api/diagnostics')) ||
         (method === 'POST' &&
-          (pathname === '/api/control/flush' || pathname === '/api/control/refresh-registry'));
+          (pathname === '/api/control/flush' ||
+            pathname === '/api/control/refresh-registry' ||
+            pathname === '/api/control/probe-device'));
 
       if (isLocalAdminRoute) {
         if (settings.healthBindLocalOnly && !isLoopbackIp(remoteIp)) {
@@ -116,6 +119,36 @@ function createRequestHandler({
         if (pathname === '/api/control/refresh-registry') {
           const ok = deviceRegistry ? await deviceRegistry.refreshNow() : false;
           return sendJson(res, 200, { success: ok });
+        }
+        if (pathname === '/api/control/probe-device') {
+          const rawBody = await readRequestBody(req);
+          let payload = {};
+          try {
+            payload = JSON.parse(rawBody || '{}');
+          } catch {
+            return sendJson(res, 400, { success: false, error: 'Invalid JSON payload' });
+          }
+          const targetIp = normalizeIp(payload.ip || '');
+          const targetPort = Number(payload.port) || 4370;
+          if (!targetIp || net.isIP(targetIp) === 0 || targetPort < 1 || targetPort > 65535) {
+            return sendJson(res, 400, { success: false, error: 'Valid IP address and port (1-65535) are required' });
+          }
+          const probeResult = await new Promise((resolve) => {
+            const socket = new net.Socket();
+            let settled = false;
+            const done = (reachable, reason) => {
+              if (settled) return;
+              settled = true;
+              socket.destroy();
+              resolve({ reachable, ip: targetIp, port: targetPort, reason });
+            };
+            socket.setTimeout(2500);
+            socket.on('connect', () => done(true, 'TCP port reachable on local LAN'));
+            socket.on('timeout', () => done(false, 'Connection timed out after 2500ms'));
+            socket.on('error', (err) => done(false, err.message || 'TCP connection refused'));
+            socket.connect(targetPort, targetIp);
+          });
+          return sendJson(res, 200, { success: true, ...probeResult });
         }
       }
 

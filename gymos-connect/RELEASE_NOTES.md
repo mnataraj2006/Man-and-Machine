@@ -1,3 +1,15 @@
+# GymOS Connect v2.0.6 Release Notes
+
+**Release Date:** 2026-12-08  
+**Platform:** Windows 10 / Windows 11 (64-bit x64)  
+**Installer:** `GymOS-Connect-Setup.exe`
+
+## Local LAN Diagnostics & IP Telemetry
+- **Local LAN Device Probe:** Added localhost-restricted `/api/control/probe-device` diagnostic endpoint so GymOS Connect can verify local LAN TCP reachability directly without the cloud backend attempting to reach private LAN addresses.
+- **Configured vs. Detected IP Separation:** Preserves admin-configured device IP separately from ADMS-detected IP (`x-device-ip`) to prevent silent IP overwrites and stale configuration drift.
+
+---
+
 # GymOS Connect v2.0.5 Release Notes
 
 **Release Date:** 2026-12-08  
