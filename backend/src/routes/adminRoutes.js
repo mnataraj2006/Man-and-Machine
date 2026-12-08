@@ -99,6 +99,8 @@ router.get('/membership-plans/:id', adminController.getMembershipPlanById);
 router.put('/membership-plans/:id', adminController.updateMembershipPlan);
 router.patch('/membership-plans/:id/status', adminController.toggleMembershipPlanStatus);
 router.post('/membership-plans/:id/duplicate', adminController.duplicateMembershipPlan);
+router.post('/membership-plans/:id/archive', adminController.archiveMembershipPlan);
+router.get('/membership-plans/:id/delete-preview', adminController.getMembershipPlanDeletePreview);
 router.delete('/membership-plans/:id', adminController.deleteMembershipPlan);
 router.get('/memberships', adminController.getClientMemberships);
 router.post('/memberships', adminController.createClientMembership);

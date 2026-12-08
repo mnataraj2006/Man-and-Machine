@@ -3340,77 +3340,209 @@ const calculateBranchFinalPrice = (basePrice, joiningFee = 0, discountType = 'NO
 
 const getMembershipPlans = async (req, res, next) => {
   try {
-    const { search, branchId, planType, status, durationDays, page = 1, limit = 50 } = req.query;
-    const andConditions = [];
-    const tenantId = getTenantId(req);
-    if (tenantId) {
-      andConditions.push({ tenantId: new mongoose.Types.ObjectId(tenantId) });
-    }
+    const {
+      search,
+      branchId,
+      planType,
+      status,
+      durationDays,
+      billingFrequency,
+      category,
+      accessType,
+      benefit,
+      minPrice,
+      maxPrice,
+      sortBy = 'displayOrder',
+      sortOrder = 'asc',
+      page = 1,
+      limit = 50,
+    } = req.query;
 
-    if (search && search.trim()) {
-      const term = search.trim();
-      andConditions.push({
-        $or: [
-          { name: { $regex: term, $options: 'i' } },
-          { code: { $regex: term, $options: 'i' } },
-          { description: { $regex: term, $options: 'i' } },
-        ],
-      });
-    }
+    const {
+      classifyPlanType,
+      formatPlanDurationLabel,
+      resolvePlanPricingState,
+    } = require('../utils/planClassification');
 
-    if (planType && planType !== 'ALL') {
-      andConditions.push({ planType });
+    const tenantFilter = getTenantFilter(req);
+    const baseScopeConditions = [];
+    if (tenantFilter.tenantId) {
+      baseScopeConditions.push({ tenantId: new mongoose.Types.ObjectId(String(tenantFilter.tenantId)) });
     }
-
-    if (status && status !== 'ALL') {
-      andConditions.push({ isActive: status === 'ACTIVE' });
-    }
-
-    if (durationDays && durationDays !== 'ALL') {
-      const parsedDays = parseInt(durationDays, 10);
-      if (parsedDays > 0) {
-        andConditions.push({ durationDays: parsedDays });
-      }
-    }
-
     if (branchId && branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(branchId)) {
-      andConditions.push({
+      const bOid = new mongoose.Types.ObjectId(String(branchId));
+      baseScopeConditions.push({
         $or: [
-          { branchPricing: { $elemMatch: { branchId, isAvailable: true } } },
-          { branchId: branchId },
+          { branchPricing: { $elemMatch: { branchId: bOid, isAvailable: true } } },
+          { branchId: bOid },
           { branchId: null },
         ],
       });
     }
 
-    const query = andConditions.length > 0 ? { $and: andConditions } : {};
+    const scopeQuery = baseScopeConditions.length > 0 ? { $and: baseScopeConditions } : {};
+    const allScopedPlans = await MembershipPlan.find(scopeQuery)
+      .populate('branchPricing.branchId', 'name city code')
+      .lean();
 
-    const allPlans = await MembershipPlan.find();
-    const totalPlans = allPlans.length;
-    const activePlans = allPlans.filter((p) => p.isActive).length;
-    const inactivePlans = totalPlans - activePlans;
+    const enrichPlan = (p) => {
+      const effectivePlanType = classifyPlanType(p.durationDays, p.planType);
+      const pricingSummary = resolvePlanPricingState(p, branchId);
+      const durationLabel = formatPlanDurationLabel(p.durationDays, effectivePlanType, p.sessionCount);
+      const effectiveStatus = p.isArchived
+        ? 'ARCHIVED'
+        : pricingSummary.pricingStatus === 'NEEDS_CONFIGURATION'
+          ? 'NEEDS_CONFIGURATION'
+          : p.isActive
+            ? 'ACTIVE'
+            : 'INACTIVE';
+
+      return {
+        ...p,
+        effectivePlanType,
+        durationLabel,
+        pricingSummary,
+        effectiveStatus,
+      };
+    };
+
+    const enrichedScoped = allScopedPlans.map(enrichPlan);
+    const nonArchivedScoped = enrichedScoped.filter((p) => !p.isArchived);
+
+    const totalPlans = nonArchivedScoped.length;
+    const activePlans = nonArchivedScoped.filter((p) => p.isActive && p.effectiveStatus !== 'NEEDS_CONFIGURATION').length;
+    const inactivePlans = nonArchivedScoped.filter((p) => !p.isActive).length;
+    const needsConfigurationPlans = nonArchivedScoped.filter((p) => p.effectiveStatus === 'NEEDS_CONFIGURATION').length;
 
     const activeBranchIds = new Set();
-    allPlans
+    nonArchivedScoped
       .filter((p) => p.isActive)
       .forEach((p) => {
-        if (p.branchPricing && p.branchPricing.length > 0) {
-          p.branchPricing.forEach((bp) => {
-            if (bp.isAvailable && bp.branchId) {
-              activeBranchIds.add(bp.branchId.toString());
-            }
-          });
-        }
+        (p.branchPricing || []).forEach((bp) => {
+          if (bp.isAvailable && bp.branchId) {
+            activeBranchIds.add(String(bp.branchId._id || bp.branchId));
+          }
+        });
       });
-    const branchesCovered = activeBranchIds.size || 3;
+    const branchesCovered = activeBranchIds.size;
 
-    const skip = (parseInt(page, 10) - 1) * parseInt(limit, 10);
-    const total = await MembershipPlan.countDocuments(query);
-    const plans = await MembershipPlan.find(query)
-      .sort({ displayOrder: 1, createdAt: -1 })
-      .skip(skip)
-      .limit(parseInt(limit, 10))
-      .populate('branchPricing.branchId', 'name city code');
+    // Filter in memory over enrichedScoped (plans catalog per gym is bounded, and allows accurate effectivePlanType/pricing filtering)
+    let filtered = enrichedScoped.filter((p) => {
+      if (status === 'ARCHIVED') {
+        if (!p.isArchived) return false;
+      } else {
+        if (p.isArchived) return false;
+        if (status === 'ACTIVE' && (!p.isActive || p.effectiveStatus === 'NEEDS_CONFIGURATION')) return false;
+        if (status === 'INACTIVE' && p.isActive) return false;
+        if (status === 'NEEDS_CONFIGURATION' && p.effectiveStatus !== 'NEEDS_CONFIGURATION') return false;
+      }
+
+      if (search && search.trim()) {
+        const term = search.trim().toLowerCase();
+        const hay = `${p.name || ''} ${p.code || ''} ${p.description || ''}`.toLowerCase();
+        if (!hay.includes(term)) return false;
+      }
+
+      if (planType && planType !== 'ALL' && p.effectivePlanType !== planType) return false;
+      if (durationDays && durationDays !== 'ALL' && Number(p.durationDays) !== Number(durationDays)) return false;
+      if (billingFrequency && billingFrequency !== 'ALL' && (p.billingFrequency || 'ONE_TIME') !== billingFrequency) return false;
+      if (category && category !== 'ALL' && String(p.category || 'General').toLowerCase() !== String(category).toLowerCase()) return false;
+      if (accessType && accessType !== 'ALL' && (p.accessType || 'SELECTED_BRANCHES') !== accessType) return false;
+      if (benefit && benefit !== 'ALL') {
+        const benList = (p.benefits || p.features || []).map((b) => String(b).toLowerCase());
+        if (!benList.some((b) => b.includes(String(benefit).toLowerCase()))) return false;
+      }
+      if (minPrice !== undefined && minPrice !== '' && Number.isFinite(Number(minPrice))) {
+        const cmp = p.pricingSummary.branchPrice ?? p.pricingSummary.minPrice ?? 0;
+        if (cmp < Number(minPrice)) return false;
+      }
+      if (maxPrice !== undefined && maxPrice !== '' && Number.isFinite(Number(maxPrice))) {
+        const cmp = p.pricingSummary.branchPrice ?? p.pricingSummary.maxPrice ?? 0;
+        if (cmp > Number(maxPrice)) return false;
+      }
+      return true;
+    });
+
+    const dir = sortOrder === 'desc' ? -1 : 1;
+    filtered.sort((a, b) => {
+      if (sortBy === 'name') return a.name.localeCompare(b.name) * dir;
+      if (sortBy === 'durationDays') return (Number(a.durationDays) - Number(b.durationDays)) * dir;
+      if (sortBy === 'price') {
+        const pa = a.pricingSummary.branchPrice ?? a.pricingSummary.minPrice ?? -1;
+        const pb = b.pricingSummary.branchPrice ?? b.pricingSummary.minPrice ?? -1;
+        return (pa - pb) * dir;
+      }
+      if (sortBy === 'status') return a.effectiveStatus.localeCompare(b.effectiveStatus) * dir;
+      if (sortBy === 'createdAt') return (new Date(a.createdAt) - new Date(b.createdAt)) * dir;
+      return (Number(a.displayOrder || 1) - Number(b.displayOrder || 1)) * dir || (new Date(b.createdAt) - new Date(a.createdAt));
+    });
+
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 25));
+    const total = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(total / limitNum));
+    const safePage = Math.min(pageNum, totalPages);
+    const pagedPlans = filtered.slice((safePage - 1) * limitNum, safePage * limitNum);
+
+    // Batch aggregate active & total memberships per plan (zero N+1!)
+    const now = new Date();
+    const pagedPlanIds = pagedPlans.map((p) => p._id);
+    const pagedPlanNames = pagedPlans.map((p) => p.name);
+    const memAgg =
+      pagedPlanIds.length > 0
+        ? await Membership.aggregate([
+            {
+              $match: {
+                ...(tenantFilter.tenantId ? { tenantId: new mongoose.Types.ObjectId(String(tenantFilter.tenantId)) } : {}),
+                ...(branchId && branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(branchId)
+                  ? { branchId: new mongoose.Types.ObjectId(String(branchId)) }
+                  : {}),
+                $or: [{ planId: { $in: pagedPlanIds } }, { planName: { $in: pagedPlanNames } }],
+              },
+            },
+            {
+              $group: {
+                _id: { planId: '$planId', planName: '$planName' },
+                totalCount: { $sum: 1 },
+                activeCount: {
+                  $sum: {
+                    $cond: [
+                      { $and: [{ $eq: ['$status', 'ACTIVE'] }, { $gte: ['$expiryDate', now] }] },
+                      1,
+                      0,
+                    ],
+                  },
+                },
+              },
+            },
+          ])
+        : [];
+
+    const activeByPlanId = new Map();
+    const totalByPlanId = new Map();
+    const activeByPlanName = new Map();
+    const totalByPlanName = new Map();
+    for (const row of memAgg) {
+      const pid = row._id?.planId ? String(row._id.planId) : '';
+      const pname = row._id?.planName ? String(row._id.planName).toLowerCase() : '';
+      if (pid) {
+        activeByPlanId.set(pid, (activeByPlanId.get(pid) || 0) + (row.activeCount || 0));
+        totalByPlanId.set(pid, (totalByPlanId.get(pid) || 0) + (row.totalCount || 0));
+      } else if (pname) {
+        activeByPlanName.set(pname, (activeByPlanName.get(pname) || 0) + (row.activeCount || 0));
+        totalByPlanName.set(pname, (totalByPlanName.get(pname) || 0) + (row.totalCount || 0));
+      }
+    }
+
+    const plansWithCounts = pagedPlans.map((p) => {
+      const pid = String(p._id);
+      const pname = String(p.name || '').toLowerCase();
+      return {
+        ...p,
+        activeMembersCount: (activeByPlanId.get(pid) || 0) + (activeByPlanName.get(pname) || 0),
+        totalMembershipsCount: (totalByPlanId.get(pid) || 0) + (totalByPlanName.get(pname) || 0),
+      };
+    });
 
     res.status(200).json({
       success: true,
@@ -3418,12 +3550,13 @@ const getMembershipPlans = async (req, res, next) => {
         totalPlans,
         activePlans,
         inactivePlans,
+        needsConfigurationPlans,
         branchesCovered,
       },
       total,
-      page: parseInt(page, 10),
-      totalPages: Math.ceil(total / parseInt(limit, 10)) || 1,
-      plans,
+      page: safePage,
+      totalPages,
+      plans: plansWithCounts,
     });
   } catch (err) {
     next(err);
@@ -3433,27 +3566,46 @@ const getMembershipPlans = async (req, res, next) => {
 const getMembershipPlanById = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const plan = await MembershipPlan.findById(id).populate('branchPricing.branchId', 'name city code address phone');
+    const plan = await MembershipPlan.findById(id).populate('branchPricing.branchId', 'name city code address phone').lean();
     if (!plan) {
       return res.status(404).json({ success: false, message: 'Membership plan not found.' });
     }
     assertSameTenant(req, plan.tenantId, 'Membership plan');
 
+    const { classifyPlanType, formatPlanDurationLabel, resolvePlanPricingState } = require('../utils/planClassification');
     const now = new Date();
-    const activeMembershipsCount = await Membership.countDocuments({
-      $or: [{ planId: id }, { planName: plan.name }],
-      status: 'ACTIVE',
-      expiryDate: { $gte: now },
-    });
-    const totalMembershipsCount = await Membership.countDocuments({
-      $or: [{ planId: id }, { planName: plan.name }],
-    });
+    const in7Days = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const memMatch = {
+      ...getTenantFilter(req),
+      $or: [{ planId: plan._id }, { planName: plan.name }],
+    };
+
+    const [activeMembershipsCount, totalMembershipsCount, upcomingExpirationsCount, revenueAgg] = await Promise.all([
+      Membership.countDocuments({ ...memMatch, status: 'ACTIVE', expiryDate: { $gte: now } }),
+      Membership.countDocuments(memMatch),
+      Membership.countDocuments({ ...memMatch, status: 'ACTIVE', expiryDate: { $gte: now, $lte: in7Days } }),
+      Membership.aggregate([
+        { $match: memMatch },
+        { $group: { _id: null, totalRevenue: { $sum: { $ifNull: ['$pricePaid', '$finalAmount'] } } } },
+      ]),
+    ]);
+
+    const effectivePlanType = classifyPlanType(plan.durationDays, plan.planType);
+    const pricingSummary = resolvePlanPricingState(plan);
+    const durationLabel = formatPlanDurationLabel(plan.durationDays, effectivePlanType, plan.sessionCount);
 
     res.status(200).json({
       success: true,
-      plan,
+      plan: {
+        ...plan,
+        effectivePlanType,
+        durationLabel,
+        pricingSummary,
+      },
       activeMembershipsCount,
       totalMembershipsCount,
+      upcomingExpirationsCount,
+      revenueTotal: revenueAgg[0]?.totalRevenue || 0,
     });
   } catch (err) {
     next(err);
@@ -3466,11 +3618,20 @@ const createMembershipPlan = async (req, res, next) => {
       name,
       code,
       description,
-      planType = 'MONTHLY',
+      planType,
+      billingFrequency = 'ONE_TIME',
+      category = 'General',
       durationDays,
+      sessionCount = null,
       benefits,
       features,
       branchPricing,
+      isFree = false,
+      taxRatePercent = 0,
+      accessType = 'SELECTED_BRANCHES',
+      biometricAccessEligible = true,
+      renewalEligible = true,
+      visibleToMembers = true,
       isActive = true,
     } = req.body;
 
@@ -3493,6 +3654,17 @@ const createMembershipPlan = async (req, res, next) => {
     }
 
     const processedPricing = branchPricing.map((bp) => {
+      if (isFree) {
+        return {
+          branchId: bp.branchId,
+          isAvailable: Boolean(bp.isAvailable),
+          basePrice: 0,
+          joiningFee: 0,
+          discountType: 'NONE',
+          discountValue: 0,
+          finalPrice: 0,
+        };
+      }
       const calc = calculateBranchFinalPrice(bp.basePrice, bp.joiningFee, bp.discountType, bp.discountValue);
       return {
         branchId: bp.branchId,
@@ -3505,20 +3677,40 @@ const createMembershipPlan = async (req, res, next) => {
       };
     });
 
-    const planCode = code ? code.trim().toUpperCase() : `MM-${days}D`;
+    const { classifyPlanType, resolvePlanPricingState } = require('../utils/planClassification');
+    const resolvedType = classifyPlanType(days, planType);
+    const planCode = code ? code.trim().toUpperCase() : '';
     const benefitsList = Array.isArray(benefits) && benefits.length > 0 ? benefits : (Array.isArray(features) ? features : []);
+
+    const draftPlanObj = {
+      isFree: Boolean(isFree),
+      branchPricing: processedPricing,
+      price: processedPricing.find((bp) => bp.isAvailable)?.finalPrice || 0,
+    };
+    const pricingState = resolvePlanPricingState(draftPlanObj);
 
     const plan = await MembershipPlan.create({
       tenantId: getTenantId(req) || null,
       name: name.trim(),
       code: planCode,
       description: description ? description.trim() : '',
-      planType: ['MONTHLY', 'QUARTERLY', 'HALF_YEARLY', 'YEARLY', 'CUSTOM'].includes(planType) ? planType : 'CUSTOM',
+      planType: resolvedType,
+      billingFrequency,
+      category: String(category || 'General').trim(),
+      sessionCount: sessionCount ? Number(sessionCount) : null,
       durationDays: days,
       durationMonths: Math.max(1, Math.round(days / 30)),
       benefits: benefitsList,
       features: benefitsList,
       branchPricing: processedPricing,
+      price: draftPlanObj.price,
+      isFree: Boolean(isFree),
+      pricingStatus: pricingState.pricingStatus,
+      taxRatePercent: Number(taxRatePercent) || 0,
+      accessType,
+      biometricAccessEligible: Boolean(biometricAccessEligible),
+      renewalEligible: Boolean(renewalEligible),
+      visibleToMembers: Boolean(visibleToMembers),
       isActive: Boolean(isActive),
       createdBy: req.user ? req.user._id : null,
       updatedBy: req.user ? req.user._id : null,
@@ -3544,10 +3736,19 @@ const updateMembershipPlan = async (req, res, next) => {
       code,
       description,
       planType,
+      billingFrequency,
+      category,
+      sessionCount,
       durationDays,
       benefits,
       features,
       branchPricing,
+      isFree,
+      taxRatePercent,
+      accessType,
+      biometricAccessEligible,
+      renewalEligible,
+      visibleToMembers,
       isActive,
       displayOrder,
     } = req.body;
@@ -3556,16 +3757,28 @@ const updateMembershipPlan = async (req, res, next) => {
     if (!plan) return res.status(404).json({ success: false, message: 'Membership plan not found.' });
     assertSameTenant(req, plan.tenantId, 'Membership plan');
 
-    if (name) plan.name = name.trim();
-    if (code) plan.code = code.trim().toUpperCase();
-    if (description !== undefined) plan.description = description.trim();
-    if (planType) plan.planType = planType;
+    const { classifyPlanType, resolvePlanPricingState } = require('../utils/planClassification');
+
+    if (name && name.trim()) plan.name = name.trim();
+    if (code !== undefined) plan.code = String(code || '').trim().toUpperCase();
+    if (description !== undefined) plan.description = String(description || '').trim();
+    if (billingFrequency) plan.billingFrequency = billingFrequency;
+    if (category !== undefined) plan.category = String(category || 'General').trim();
+    if (sessionCount !== undefined) plan.sessionCount = sessionCount ? Number(sessionCount) : null;
     if (durationDays) {
       const days = parseInt(durationDays, 10);
       if (days < 1) return res.status(400).json({ success: false, message: 'Duration must be positive.' });
       plan.durationDays = days;
       plan.durationMonths = Math.max(1, Math.round(days / 30));
     }
+    plan.planType = classifyPlanType(plan.durationDays, planType || plan.planType);
+
+    if (isFree !== undefined) plan.isFree = Boolean(isFree);
+    if (taxRatePercent !== undefined) plan.taxRatePercent = Math.max(0, Math.min(100, Number(taxRatePercent) || 0));
+    if (accessType) plan.accessType = accessType;
+    if (biometricAccessEligible !== undefined) plan.biometricAccessEligible = Boolean(biometricAccessEligible);
+    if (renewalEligible !== undefined) plan.renewalEligible = Boolean(renewalEligible);
+    if (visibleToMembers !== undefined) plan.visibleToMembers = Boolean(visibleToMembers);
 
     const benefitsList = Array.isArray(benefits) ? benefits : (Array.isArray(features) ? features : null);
     if (benefitsList) {
@@ -3579,6 +3792,17 @@ const updateMembershipPlan = async (req, res, next) => {
         return res.status(400).json({ success: false, message: 'At least one branch must remain available.' });
       }
       plan.branchPricing = branchPricing.map((bp) => {
+        if (plan.isFree) {
+          return {
+            branchId: bp.branchId,
+            isAvailable: Boolean(bp.isAvailable),
+            basePrice: 0,
+            joiningFee: 0,
+            discountType: 'NONE',
+            discountValue: 0,
+            finalPrice: 0,
+          };
+        }
         const calc = calculateBranchFinalPrice(bp.basePrice, bp.joiningFee, bp.discountType, bp.discountValue);
         return {
           branchId: bp.branchId,
@@ -3590,7 +3814,11 @@ const updateMembershipPlan = async (req, res, next) => {
           finalPrice: calc.finalPrice,
         };
       });
+      plan.price = plan.branchPricing.find((bp) => bp.isAvailable)?.finalPrice || 0;
     }
+
+    const pricingState = resolvePlanPricingState(plan);
+    plan.pricingStatus = pricingState.pricingStatus;
 
     if (isActive !== undefined) plan.isActive = Boolean(isActive);
     if (displayOrder !== undefined) plan.displayOrder = Number(displayOrder);
@@ -3602,7 +3830,7 @@ const updateMembershipPlan = async (req, res, next) => {
 
     res.status(200).json({
       success: true,
-      message: 'Membership plan updated successfully',
+      message: 'Membership plan updated successfully. Existing active member agreements remain unchanged.',
       plan: populatedPlan,
     });
   } catch (err) {
@@ -3646,10 +3874,14 @@ const duplicateMembershipPlan = async (req, res, next) => {
     const copyCode = original.code ? `${original.code}-COPY` : 'MM-COPY';
 
     const clonedPlan = await MembershipPlan.create({
+      tenantId: original.tenantId || getTenantId(req) || null,
       name: copyName,
       code: copyCode,
       description: original.description,
       planType: original.planType,
+      billingFrequency: original.billingFrequency || 'ONE_TIME',
+      category: original.category || 'General',
+      sessionCount: original.sessionCount || null,
       durationDays: original.durationDays,
       durationMonths: original.durationMonths,
       benefits: [...(original.benefits || [])],
@@ -3663,6 +3895,14 @@ const duplicateMembershipPlan = async (req, res, next) => {
         discountValue: bp.discountValue,
         finalPrice: bp.finalPrice,
       })),
+      price: original.price || 0,
+      isFree: Boolean(original.isFree),
+      pricingStatus: original.pricingStatus || 'CONFIGURED',
+      taxRatePercent: original.taxRatePercent || 0,
+      accessType: original.accessType || 'SELECTED_BRANCHES',
+      biometricAccessEligible: original.biometricAccessEligible !== false,
+      renewalEligible: original.renewalEligible !== false,
+      visibleToMembers: original.visibleToMembers !== false,
       isActive: true,
       createdBy: req.user ? req.user._id : null,
       updatedBy: req.user ? req.user._id : null,
@@ -3680,6 +3920,72 @@ const duplicateMembershipPlan = async (req, res, next) => {
   }
 };
 
+const getMembershipPlanDeletePreview = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const plan = await MembershipPlan.findById(id).lean();
+    if (!plan) return res.status(404).json({ success: false, message: 'Plan not found.' });
+    assertSameTenant(req, plan.tenantId, 'Membership plan');
+
+    const tenantFilter = getTenantFilter(req);
+    const now = new Date();
+    const [activeMembershipsCount, totalMembershipsCount, paymentsCount] = await Promise.all([
+      Membership.countDocuments({
+        ...tenantFilter,
+        $or: [{ planId: id }, { planName: plan.name }],
+        status: 'ACTIVE',
+        expiryDate: { $gte: now },
+      }),
+      Membership.countDocuments({
+        ...tenantFilter,
+        $or: [{ planId: id }, { planName: plan.name }],
+      }),
+      Payment.countDocuments({
+        ...tenantFilter,
+        description: new RegExp(escapeRegex(plan.name), 'i'),
+      }),
+    ]);
+
+    res.status(200).json({
+      success: true,
+      preview: {
+        planId: String(plan._id),
+        planName: plan.name,
+        activeMembershipsCount,
+        totalMembershipsCount,
+        paymentsCount,
+        canHardDelete: totalMembershipsCount === 0 && paymentsCount === 0,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const archiveMembershipPlan = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const plan = await MembershipPlan.findById(id);
+    if (!plan) return res.status(404).json({ success: false, message: 'Plan not found.' });
+    assertSameTenant(req, plan.tenantId, 'Membership plan');
+
+    plan.isArchived = true;
+    plan.isActive = false;
+    plan.archivedAt = new Date();
+    plan.archivedBy = req.user ? req.user._id : null;
+    plan.updatedBy = req.user ? req.user._id : null;
+    await plan.save();
+
+    res.status(200).json({
+      success: true,
+      message: 'Membership plan archived. Existing memberships and historical records remain intact.',
+      plan,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 const deleteMembershipPlan = async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -3687,26 +3993,34 @@ const deleteMembershipPlan = async (req, res, next) => {
     if (!plan) return res.status(404).json({ success: false, message: 'Plan not found.' });
     assertSameTenant(req, plan.tenantId, 'Membership plan');
 
-    // Safety check: is plan referenced by any Membership?
-    const hasMemberships = await Membership.exists({
-      ...getTenantFilter(req),
+    const tenantFilter = getTenantFilter(req);
+    const totalMembershipsCount = await Membership.countDocuments({
+      ...tenantFilter,
       $or: [{ planId: id }, { planName: plan.name }],
     });
-
-    if (hasMemberships) {
-      return res.status(400).json({
-        success: false,
-        message: 'Cannot delete plan because it is currently linked to member records. Deactivate the plan instead to prevent new assignments.',
-      });
-    }
-
-    const hasPayments = await Payment.exists({
-      description: new RegExp(plan.name, 'i'),
+    const paymentsCount = await Payment.countDocuments({
+      ...tenantFilter,
+      description: new RegExp(escapeRegex(plan.name), 'i'),
     });
-    if (hasPayments) {
+
+    if (totalMembershipsCount > 0 || paymentsCount > 0) {
+      if (req.query.archiveIfReferenced === 'true') {
+        plan.isArchived = true;
+        plan.isActive = false;
+        plan.archivedAt = new Date();
+        plan.archivedBy = req.user ? req.user._id : null;
+        await plan.save();
+        return res.status(200).json({
+          success: true,
+          archived: true,
+          message: `Plan archived instead of deleted because it is linked to ${totalMembershipsCount} membership(s) and ${paymentsCount} payment record(s).`,
+        });
+      }
       return res.status(400).json({
         success: false,
-        message: 'Cannot delete plan because payment transactions exist for this plan. Deactivate the plan instead.',
+        totalMembershipsCount,
+        paymentsCount,
+        message: `Cannot permanently delete plan because it is linked to ${totalMembershipsCount} membership(s) and ${paymentsCount} payment record(s). Archive or deactivate the plan instead.`,
       });
     }
 
@@ -3714,7 +4028,8 @@ const deleteMembershipPlan = async (req, res, next) => {
 
     res.status(200).json({
       success: true,
-      message: 'Membership plan deleted successfully',
+      archived: false,
+      message: 'Membership plan deleted permanently.',
     });
   } catch (err) {
     next(err);
@@ -3928,6 +4243,21 @@ const createClientMembership = async (req, res, next) => {
     };
 
     if (plan) {
+      if (plan.isArchived || !plan.isActive) {
+        return res.status(400).json({
+          success: false,
+          message: 'This membership plan is inactive or archived and cannot be assigned for new purchases.',
+        });
+      }
+      const { resolvePlanPricingState } = require('../utils/planClassification');
+      const pricingState = resolvePlanPricingState(plan, targetBranchId);
+      const hasExplicitAmount = amount !== undefined && amount !== null && amount !== '' && Number(amount) > 0;
+      if (pricingState.pricingStatus === 'NEEDS_CONFIGURATION' && !hasExplicitAmount) {
+        return res.status(400).json({
+          success: false,
+          message: 'This membership plan requires pricing configuration before it can be sold.',
+        });
+      }
       const pricing = resolveMembershipPlanPricing({
         plan,
         branchId: targetBranchId,
@@ -6032,6 +6362,8 @@ module.exports = {
   updateMembershipPlan,
   toggleMembershipPlanStatus,
   duplicateMembershipPlan,
+  archiveMembershipPlan,
+  getMembershipPlanDeletePreview,
   deleteMembershipPlan,
   getClientMemberships,
   createClientMembership,

@@ -334,9 +334,9 @@ class AdminService {
   }
 
   // 5. Membership Plans Management
-  async getMembershipPlans(params = {}) {
+  async getMembershipPlans(params = {}, options = {}) {
     const query = buildQueryString(params);
-    return this.request(`/membership-plans${query ? `?${query}` : ''}`);
+    return this.request(`/membership-plans${query ? `?${query}` : ''}`, options);
   }
 
   async getMembershipPlanById(id) {
@@ -370,8 +370,19 @@ class AdminService {
     });
   }
 
-  async deleteMembershipPlan(id) {
-    return this.request(`/membership-plans/${id}`, {
+  async archiveMembershipPlan(id) {
+    return this.request(`/membership-plans/${id}/archive`, {
+      method: 'POST',
+    });
+  }
+
+  async getMembershipPlanDeletePreview(id) {
+    return this.request(`/membership-plans/${id}/delete-preview`);
+  }
+
+  async deleteMembershipPlan(id, { archiveIfReferenced = false } = {}) {
+    const qs = archiveIfReferenced ? '?archiveIfReferenced=true' : '';
+    return this.request(`/membership-plans/${id}${qs}`, {
       method: 'DELETE',
     });
   }

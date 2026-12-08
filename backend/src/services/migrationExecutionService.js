@@ -709,16 +709,32 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                     String(d.planName).trim().replace(/\s+/g, ' ');
                   resolvedPlan = planByName.get(targetName.toLowerCase()) || null;
                   if (!resolvedPlan) {
+                    const { classifyPlanType } = require('../utils/planClassification');
                     const inferredDays = Math.max(
                       1,
                       Math.round((new Date(d.expiryDate).getTime() - new Date(d.startDate).getTime()) / 86400000) || 30
                     );
+                    const finalDurationDays = Number(planCfg?.durationDays || inferredDays);
+                    const rawCfgPrice = planCfg?.price;
+                    const hasExplicitPrice =
+                      rawCfgPrice !== undefined && rawCfgPrice !== null && rawCfgPrice !== '' && Number(rawCfgPrice) >= 0;
+                    const numericPrice = hasExplicitPrice ? Number(rawCfgPrice) : 0;
+                    const explicitFree = Boolean(planCfg?.isFree) && numericPrice === 0;
+                    const pricingStatus = explicitFree
+                      ? 'FREE'
+                      : numericPrice > 0
+                        ? 'CONFIGURED'
+                        : 'NEEDS_CONFIGURATION';
+
                     resolvedPlan = await MembershipPlan.create({
                       tenantId,
                       branchId: destBranchId,
                       name: targetName,
-                      durationDays: Number(planCfg?.durationDays || inferredDays),
-                      price: Number(planCfg?.price || 0),
+                      planType: classifyPlanType(finalDurationDays, planCfg?.planType),
+                      durationDays: finalDurationDays,
+                      price: numericPrice,
+                      isFree: explicitFree,
+                      pricingStatus,
                       isActive: true,
                     });
                     plans.push(resolvedPlan);

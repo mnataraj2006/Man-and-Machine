@@ -62,9 +62,24 @@ const membershipPlanSchema = new mongoose.Schema(
     },
     planType: {
       type: String,
-      enum: ['MONTHLY', 'QUARTERLY', 'HALF_YEARLY', 'YEARLY', 'CUSTOM'],
+      enum: ['DAILY', 'WEEKLY', 'MONTHLY', 'QUARTERLY', 'HALF_YEARLY', 'YEARLY', 'CUSTOM', 'SESSION'],
       default: 'MONTHLY',
       index: true,
+    },
+    billingFrequency: {
+      type: String,
+      enum: ['ONE_TIME', 'DAILY', 'WEEKLY', 'MONTHLY', 'QUARTERLY', 'HALF_YEARLY', 'YEARLY', 'SESSION'],
+      default: 'ONE_TIME',
+    },
+    category: {
+      type: String,
+      trim: true,
+      default: 'General',
+    },
+    sessionCount: {
+      type: Number,
+      default: null,
+      min: 1,
     },
     durationDays: {
       type: Number,
@@ -106,10 +121,57 @@ const membershipPlanSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    isFree: {
+      type: Boolean,
+      default: false,
+    },
+    pricingStatus: {
+      type: String,
+      enum: ['CONFIGURED', 'FREE', 'NEEDS_CONFIGURATION'],
+      default: 'CONFIGURED',
+      index: true,
+    },
+    taxRatePercent: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 100,
+    },
+    accessType: {
+      type: String,
+      enum: ['ALL_BRANCHES', 'SELECTED_BRANCHES', 'SINGLE_BRANCH'],
+      default: 'SELECTED_BRANCHES',
+    },
+    biometricAccessEligible: {
+      type: Boolean,
+      default: true,
+    },
+    renewalEligible: {
+      type: Boolean,
+      default: true,
+    },
+    visibleToMembers: {
+      type: Boolean,
+      default: true,
+    },
     isActive: {
       type: Boolean,
       default: true,
       index: true,
+    },
+    isArchived: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    archivedAt: {
+      type: Date,
+      default: null,
+    },
+    archivedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
     },
     isFeatured: {
       type: Boolean,

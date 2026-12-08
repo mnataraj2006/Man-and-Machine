@@ -64,7 +64,14 @@ export default function Clients({ onNavigate = null }) {
   const [trainerFilter, setTrainerFilter] = useState('ALL');
   const [biometricStatusFilter, setBiometricStatusFilter] = useState('ALL');
   const [registrationSourceFilter, setRegistrationSourceFilter] = useState('ALL');
-  const [planFilter, setPlanFilter] = useState('ALL');
+  const [planFilter, setPlanFilter] = useState(() => {
+    try {
+      const p = new URLSearchParams(window.location.search).get('planName');
+      return p || 'ALL';
+    } catch {
+      return 'ALL';
+    }
+  });
   const [joiningDateFrom, setJoiningDateFrom] = useState('');
   const [joiningDateTo, setJoiningDateTo] = useState('');
   const [expiryDateFrom, setExpiryDateFrom] = useState('');
