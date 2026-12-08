@@ -144,9 +144,37 @@ class AdminService {
   }
 
   // 3. Client Management
-  async getClients(params = {}) {
+  async getClients(params = {}, options = {}) {
     const query = buildQueryString(params);
-    return this.request(`/clients?${query}`);
+    return this.request(`/clients?${query}`, options);
+  }
+
+  async bulkAssignTrainer(payload) {
+    return this.request('/clients/bulk-assign-trainer', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async bulkArchiveMembers(payload) {
+    return this.request('/clients/bulk-archive', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async bulkSyncBiometricMembers(payload) {
+    return this.request('/clients/bulk-biometric-sync', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async bulkSendReminders(payload) {
+    return this.request('/clients/bulk-reminders', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   }
 
   async getClientDetails(id) {

@@ -63,6 +63,10 @@ router.delete('/branches/:id', requireTenantPermission('branches.manage'), admin
 // 3. Client Management
 router.get('/clients', adminController.getClients);
 router.post('/clients', adminController.createClient);
+router.post('/clients/bulk-assign-trainer', adminController.bulkAssignTrainer);
+router.post('/clients/bulk-archive', adminController.bulkArchiveMembers);
+router.post('/clients/bulk-biometric-sync', adminController.bulkSyncBiometricMembers);
+router.post('/clients/bulk-reminders', adminController.bulkSendReminders);
 router.get('/clients/:id', adminController.getClientDetails);
 router.put('/clients/:id', adminController.updateClient);
 router.post('/clients/:id/login-access', adminController.createClientLoginAccess);

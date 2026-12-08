@@ -88,7 +88,7 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
       group: 'Operations',
       items: [
         { label: 'Dashboard', path: '/admin/dashboard', icon: LayoutDashboard },
-        { label: 'Clients', path: '/admin/clients', icon: Users },
+        { label: 'Members', path: '/admin/clients', icon: Users },
         { label: 'Membership Plans', path: '/admin/membership-plans', icon: ClipboardList },
         { label: 'Memberships', path: '/admin/memberships', icon: CreditCard },
         { label: 'Attendance', path: '/admin/attendance', icon: CalendarCheck },

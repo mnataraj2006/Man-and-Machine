@@ -36,6 +36,7 @@ import biometricService from '../../services/biometricService.js';
 import TrainerAvatar from '../../components/UI/TrainerAvatar.jsx';
 import BiometricAccessModal from '../../components/Admin/BiometricAccessModal.jsx';
 import MembershipRenewalModal from '../../components/Admin/MembershipRenewalModal.jsx';
+import MemberDirectoryView from '../../components/Admin/MemberDirectoryView.jsx';
 import { mapBiometricUiState } from '../../utils/biometricStatus.js';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
 
@@ -49,15 +50,26 @@ export default function Clients({ onNavigate = null }) {
 
   // Pagination & Filtering
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(15);
+  const [pageSize, setPageSize] = useState(25);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
+  const [summary, setSummary] = useState(null);
+  const [sortBy, setSortBy] = useState('createdAt');
+  const [sortOrder, setSortOrder] = useState('desc');
   const [search, setSearch] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
   const [branchFilter, setBranchFilter] = useState(selectedBranch);
   const [membershipStatus, setMembershipStatus] = useState('ALL');
   const [accountStatus, setAccountStatus] = useState('ALL');
   const [trainerFilter, setTrainerFilter] = useState('ALL');
+  const [biometricStatusFilter, setBiometricStatusFilter] = useState('ALL');
+  const [registrationSourceFilter, setRegistrationSourceFilter] = useState('ALL');
+  const [planFilter, setPlanFilter] = useState('ALL');
+  const [joiningDateFrom, setJoiningDateFrom] = useState('');
+  const [joiningDateTo, setJoiningDateTo] = useState('');
+  const [expiryDateFrom, setExpiryDateFrom] = useState('');
+  const [expiryDateTo, setExpiryDateTo] = useState('');
+  const [biometricDevices, setBiometricDevices] = useState([]);
 
   // Modals & Bottom Sheets
   const [selectedClientId, setSelectedClientId] = useState(null);
@@ -311,6 +323,7 @@ export default function Clients({ onNavigate = null }) {
   };
 
   const fetchSeqRef = useRef(0);
+  const abortControllerRef = useRef(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -325,40 +338,78 @@ export default function Clients({ onNavigate = null }) {
 
   const fetchClients = useCallback(async () => {
     const seq = ++fetchSeqRef.current;
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     setLoading(true);
     setError(null);
     try {
-      const res = await adminService.getClients({
-        page,
-        limit: pageSize,
-        search: appliedSearch,
-        branchId: branchFilter,
-        membershipStatus,
-        accountStatus,
-        trainerId: trainerFilter,
-      });
+      const res = await adminService.getClients(
+        {
+          page,
+          limit: pageSize,
+          sortBy,
+          sortOrder,
+          search: appliedSearch,
+          branchId: branchFilter,
+          membershipStatus,
+          accountStatus,
+          trainerId: trainerFilter,
+          biometricStatus: biometricStatusFilter,
+          registrationSource: registrationSourceFilter,
+          planName: planFilter,
+          joiningDateFrom,
+          joiningDateTo,
+          expiryDateFrom,
+          expiryDateTo,
+        },
+        { signal: controller.signal }
+      );
       if (seq !== fetchSeqRef.current) return;
       setClients(res.clients || []);
       setTotalPages(Math.max(1, res.totalPages || 1));
       setTotalCount(res.total || 0);
+      if (res.summary) setSummary(res.summary);
     } catch (err) {
-      if (seq !== fetchSeqRef.current) return;
-      setError(err.message || 'Failed to fetch clients');
+      if (err?.name === 'AbortError' || seq !== fetchSeqRef.current) return;
+      setError(err.message || 'Failed to fetch members');
     } finally {
       if (seq === fetchSeqRef.current) setLoading(false);
     }
-  }, [page, pageSize, appliedSearch, branchFilter, membershipStatus, accountStatus, trainerFilter]);
+  }, [
+    page,
+    pageSize,
+    sortBy,
+    sortOrder,
+    appliedSearch,
+    branchFilter,
+    membershipStatus,
+    accountStatus,
+    trainerFilter,
+    biometricStatusFilter,
+    registrationSourceFilter,
+    planFilter,
+    joiningDateFrom,
+    joiningDateTo,
+    expiryDateFrom,
+    expiryDateTo,
+  ]);
 
   const fetchTrainersAndPlans = useCallback(async () => {
     try {
-      const [trRes, plansRes] = await Promise.all([
+      const [trRes, plansRes, devRes] = await Promise.all([
         adminService.getTrainers(),
         adminService.getMembershipPlans().catch(() => ({ plans: [] })),
+        biometricService.getDevices().catch(() => ({ devices: [] })),
       ]);
       if (trRes.trainers) setTrainersList(trRes.trainers);
       if (plansRes.plans) setPlans(plansRes.plans);
+      if (devRes.devices) setBiometricDevices(devRes.devices);
     } catch (err) {
-      console.error('Failed to load trainers or plans:', err);
+      console.error('Failed to load trainers, plans, or biometric devices:', err);
     }
   }, []);
 
@@ -406,7 +457,106 @@ export default function Clients({ onNavigate = null }) {
     setMembershipStatus('ALL');
     setAccountStatus('ALL');
     setTrainerFilter('ALL');
+    setBiometricStatusFilter('ALL');
+    setRegistrationSourceFilter('ALL');
+    setPlanFilter('ALL');
+    setJoiningDateFrom('');
+    setJoiningDateTo('');
+    setExpiryDateFrom('');
+    setExpiryDateTo('');
     setPage(1);
+  };
+
+  const handleSortChange = (field) => {
+    if (sortBy === field) {
+      setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortBy(field);
+      setSortOrder('asc');
+    }
+    setPage(1);
+  };
+
+  const handleBulkExport = (selectedMembersList) => {
+    if (!selectedMembersList || selectedMembersList.length === 0) return;
+    const headers = ['Member ID', 'Name', 'Phone', 'Email', 'Branch', 'Plan', 'Membership Status', 'Expiry Date', 'Biometric Status'];
+    const rows = selectedMembersList.map((c) => [
+      c.clientId || '',
+      c.name || '',
+      c.phone || '',
+      c.email || '',
+      c.branch?.name || c.branch?.city || '',
+      c.membership?.planName || '',
+      c.membership?.status || 'NO_MEMBERSHIP',
+      c.membership?.expiryDate ? new Date(c.membership.expiryDate).toLocaleDateString('en-GB') : '',
+      c.biometricStatus || 'NOT_CONFIGURED',
+    ]);
+    const csv = [headers, ...rows]
+      .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `gymos-selected-members-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showFeedback('success', `Exported ${selectedMembersList.length} selected member(s) to CSV.`);
+  };
+
+  const handleBulkAssignTrainer = async (memberIds, trainerId) => {
+    try {
+      const res = await adminService.bulkAssignTrainer({ memberIds, trainerId });
+      showFeedback('success', res.message || 'Trainer assigned.');
+      await fetchClients();
+    } catch (err) {
+      showFeedback('error', err.message || 'Failed to assign trainer.');
+    }
+  };
+
+  const handleBulkSyncBiometric = async (memberIds, deviceIds) => {
+    try {
+      const res = await adminService.bulkSyncBiometricMembers({ memberIds, deviceIds });
+      showFeedback('success', res.message || 'Biometric synchronization completed.');
+      await fetchClients();
+      return res;
+    } catch (err) {
+      showFeedback('error', err.message || 'Failed to synchronize members.');
+      return null;
+    }
+  };
+
+  const handleBulkSendReminders = async (memberIds) => {
+    try {
+      const res = await adminService.bulkSendReminders({ memberIds });
+      showFeedback('success', res.message || 'Reminders sent.');
+    } catch (err) {
+      showFeedback('error', err.message || 'Failed to send reminders.');
+    }
+  };
+
+  const handleBulkArchive = async (memberIds) => {
+    try {
+      const res = await adminService.bulkArchiveMembers({ memberIds });
+      showFeedback('success', res.message || 'Selected members archived.');
+      await fetchClients();
+    } catch (err) {
+      showFeedback('error', err.message || 'Failed to archive members.');
+    }
+  };
+
+  const handleArchiveSingleMember = (c) => {
+    const memberId = c.id || c._id;
+    setConfirmDialog({
+      title: 'Archive Member',
+      description: `Archive ${c.name}? They will be marked inactive, while historical attendance, memberships, and payment records remain intact.`,
+      confirmLabel: 'Archive Member',
+      isDanger: true,
+      onConfirm: async () => {
+        setConfirmDialog(null);
+        await handleBulkArchive([memberId]);
+      },
+    });
   };
 
   const hasActiveFilters = Boolean(
@@ -414,7 +564,14 @@ export default function Clients({ onNavigate = null }) {
       branchFilter !== 'ALL' ||
       membershipStatus !== 'ALL' ||
       accountStatus !== 'ALL' ||
-      trainerFilter !== 'ALL'
+      trainerFilter !== 'ALL' ||
+      biometricStatusFilter !== 'ALL' ||
+      registrationSourceFilter !== 'ALL' ||
+      planFilter !== 'ALL' ||
+      joiningDateFrom ||
+      joiningDateTo ||
+      expiryDateFrom ||
+      expiryDateTo
   );
 
   const getBiometricStatusBadge = (status) => {
@@ -756,8 +913,8 @@ export default function Clients({ onNavigate = null }) {
       confirmLabel: isSuspending ? 'Suspend Account' : 'Reactivate Account',
       tone: isSuspending ? 'red' : 'emerald',
       description: isSuspending
-        ? `Suspend ${client.name}? They will not be able to log in or access athlete features until reactivated.`
-        : `Restore active Athlete Portal access for ${client.name}?`,
+        ? `Suspend ${client.name}? They will not be able to log in or access member features until reactivated.`
+        : `Restore active Member Portal access for ${client.name}?`,
       onConfirm: async () => {
         try {
           setBusyClientId(targetId);
@@ -1254,578 +1411,72 @@ export default function Clients({ onNavigate = null }) {
 
   return (
     <div className="space-y-5 sm:space-y-6 min-w-0">
-      {/* ── HEADER & PRIMARY CTA ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="min-w-0">
-          <h2 className="mm-page-title text-2xl sm:text-3xl">
-            CLIENT MANAGEMENT DIRECTORY
-          </h2>
-          <p className="text-xs sm:text-sm text-[#9CA0A8] mt-1">
-            Total {totalCount} registered members across active gym branches.
-          </p>
-        </div>
-
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
-          {onNavigate && (
-            <button
-              type="button"
-              onClick={() => onNavigate('/admin/migration?scenario=SOFTWARE_ONLY&category=MEMBERS')}
-              className="min-h-[44px] flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#16161A] hover:bg-[#1E1E24] text-[#F5F5F7] border border-[#2A2A32] hover:border-[#F03B2E] transition-colors cursor-pointer w-full sm:w-auto"
-            >
-              <span>Import members</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={handleExportCSV}
-            className="min-h-[44px] flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#1E1E24] hover:bg-[#1E1E24] text-[#F5F5F7] border border-[#2A2A32] hover:border-[#F03B2E] transition-colors cursor-pointer w-full sm:w-auto"
-          >
-            <Download className="w-4 h-4 text-[#F03B2E] shrink-0" />
-            <span>Export CSV</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleOpenAddModal}
-            className="min-h-[44px] flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#F03B2E] hover:bg-[#FF493B] text-white transition-all cursor-pointer shadow-lg shadow-[#F03B2E]/15 w-full sm:w-auto"
-          >
-            <Plus className="w-4 h-4 shrink-0" />
-            <span>Add Client</span>
-          </button>
-        </div>
-      </div>
-
-      {/* ── ACTION FEEDBACK BANNER ── */}
-      {actionFeedback && (
-        <div
-          role="status"
-          className={`rounded-xl p-3.5 flex items-center justify-between gap-3 text-xs border ${
-            actionFeedback.type === 'success'
-              ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-200'
-              : 'bg-[#F03B2E]/10 border-[#F03B2E]/40 text-[#FF6A5E]'
-          }`}
-        >
-          <span className="min-w-0 break-words">{actionFeedback.message}</span>
-          <button
-            type="button"
-            onClick={() => setActionFeedback(null)}
-            aria-label="Dismiss notification"
-            className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg hover:bg-black/20 shrink-0 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-
-      {/* ── SEARCH & FILTERS BAR ── */}
-      <div className="bg-[#111114] border border-[#2A2A32] rounded-2xl p-3.5 sm:p-4 space-y-3">
-        <form onSubmit={handleSearchSubmit} className="flex items-center gap-2 min-w-0">
-          <div className="relative flex-1 min-w-0">
-            <Search className="w-4 h-4 text-[#9CA0A8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by Member ID (1001, MM...), name, phone, or email..."
-              aria-label="Search members by Member ID, name, phone, or email"
-              className="w-full min-h-[44px] pl-10 pr-10 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] placeholder-[#9CA0A8] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] transition-colors"
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={handleClearSearch}
-                aria-label="Clear search"
-                className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-[#9CA0A8] hover:text-[#F5F5F7] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-          <button
-            type="submit"
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#F5F5F7] cursor-pointer shrink-0"
-          >
-            Search
-          </button>
-        </form>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-          {/* Branch filter */}
-          <select
-            aria-label="Filter clients by branch"
-            value={branchFilter}
-            onChange={(e) => {
-              setBranchFilter(e.target.value);
-              setPage(1);
-            }}
-            className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
-          >
-            <option value="ALL">All Branches</option>
-            {branches.map((b) => (
-              <option key={b._id} value={b._id}>
-                {b.city} Branch
-              </option>
-            ))}
-          </select>
-
-          {/* Membership Status filter */}
-          <select
-            aria-label="Filter clients by membership status"
-            value={membershipStatus}
-            onChange={(e) => {
-              setMembershipStatus(e.target.value);
-              setPage(1);
-            }}
-            className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
-          >
-            <option value="ALL">All Memberships</option>
-            <option value="ACTIVE">Active Membership</option>
-            <option value="PENDING">Pending Payment</option>
-            <option value="EXPIRED">Expired Membership</option>
-            <option value="CANCELLED">Cancelled Membership</option>
-            <option value="NO_MEMBERSHIP">No Membership</option>
-          </select>
-
-          {/* Account Status filter */}
-          <select
-            aria-label="Filter clients by account status"
-            value={accountStatus}
-            onChange={(e) => {
-              setAccountStatus(e.target.value);
-              setPage(1);
-            }}
-            className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
-          >
-            <option value="ALL">All Account Status</option>
-            <option value="ACTIVE">Active Accounts</option>
-            <option value="SUSPENDED">Suspended Accounts</option>
-            <option value="INACTIVE">Inactive Accounts</option>
-          </select>
-
-          {/* Assigned Trainer filter */}
-          <select
-            aria-label="Filter clients by assigned trainer"
-            value={trainerFilter}
-            onChange={(e) => {
-              setTrainerFilter(e.target.value);
-              setPage(1);
-            }}
-            className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
-          >
-            <option value="ALL">All Trainers</option>
-            <option value="UNASSIGNED">No Trainer Assigned</option>
-            {activeTrainers.map((t) => (
-              <option key={t.id} value={t.id}>
-                Coach: {t.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {hasActiveFilters && (
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={handleResetFilters}
-              className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#16161A] hover:bg-[#1E1E24] border border-[#2A2A32] text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] hover:text-[#F5F5F7] inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5 text-[#F03B2E]" />
-              <span>Clear Filters</span>
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* ── ERROR NOTICE & RETRY ── */}
-      {error && (
-        <div className="bg-[#F03B2E]/10 border border-[#F03B2E]/40 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[#FF493B]">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <AlertTriangle className="w-5 h-5 shrink-0" />
-            <div className="min-w-0">
-              <p className="text-xs font-bold uppercase tracking-wider">Client Database Sync Error</p>
-              <p className="text-xs text-[#9CA0A8] break-words">{error}</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={fetchClients}
-            className="min-h-[44px] px-4 py-2 rounded-lg bg-[#F03B2E]/20 hover:bg-[#F03B2E]/30 text-xs font-bold uppercase text-[#F5F5F7] transition-colors cursor-pointer w-full sm:w-auto"
-          >
-            Retry
-          </button>
-        </div>
-      )}
-
-      {/* ── CLIENTS LIST: DESKTOP TABLE (>= 1024px) & MOBILE/TABLET CARDS (< 1024px) ── */}
-      {loading ? (
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl py-12 text-center text-xs text-[#9CA0A8]">
-          Loading athletes database...
-        </div>
-      ) : clients.length === 0 ? (
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl py-12 px-4 text-center space-y-3">
-          <p className="text-sm font-bold text-[#F5F5F7]">No clients found</p>
-          <p className="text-xs text-[#9CA0A8]">
-            No clients match the specified search or filter criteria.
-          </p>
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={handleResetFilters}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1E1E24] border border-[#2A2A32] text-xs font-bold uppercase text-[#F5F5F7] cursor-pointer"
-            >
-              Reset Filters
-            </button>
-          )}
-        </div>
-      ) : (
-        <>
-          {/* ── DESKTOP TABLE (>= 1024px, Preserved Design) ── */}
-          <div className="hidden lg:block bg-[#16161A] border border-[#2A2A32] rounded-2xl overflow-hidden shadow-xl">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-[#2A2A32] bg-[#111114] text-[11px] font-mono uppercase tracking-wider text-[#9CA0A8]">
-                    <th className="py-3.5 px-4 font-semibold">Athlete</th>
-                    <th className="py-3.5 px-4 font-semibold">Contact</th>
-                    <th className="py-3.5 px-4 font-semibold">Branch</th>
-                    <th className="py-3.5 px-4 font-semibold">Membership</th>
-                    <th className="py-3.5 px-4 font-semibold">Trainer</th>
-                    <th className="py-3.5 px-4 font-semibold">Status</th>
-                    <th className="py-3.5 px-4 font-semibold text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#1E1E24] text-xs">
-                  {clients.map((c) => {
-                    const mDisplay = getMembershipDisplay(c.membership);
-                    return (
-                      <tr key={c.id || c._id} className="hover:bg-[#1E1E24] transition-colors">
-                        {/* Athlete info */}
-                        <td className="py-3 px-4">
-                          <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-full bg-[#F03B2E]/10 border border-[#F03B2E]/30 flex items-center justify-center text-[#F03B2E] font-bold text-xs shrink-0">
-                              {c.name ? c.name[0].toUpperCase() : 'U'}
-                            </div>
-                            <div className="flex flex-col">
-                              <div className="flex items-center gap-1.5">
-                                <span className="font-bold text-[#F5F5F7]">{c.name}</span>
-                                {(c.accountAccessStatus === 'NOT_CREATED' || c.status === 'NOT_CREATED') && (
-                                  <span className="px-1.5 py-0.5 rounded text-[11px] font-mono font-bold bg-[#2A2A32] text-[#9CA0A8] border border-[#404040]">
-                                    WALK-IN
-                                  </span>
-                                )}
-                              </div>
-                              <span className="text-[11px] text-[#9CA0A8] font-mono">
-                                <strong className="text-[#F03B2E]">{c.clientId || '—'}</strong> • Joined{' '}
-                                {c.createdAt ? new Date(c.createdAt).toLocaleDateString() : '—'}
-                              </span>
-                            </div>
-                          </div>
-                        </td>
-
-                        {/* Contact */}
-                        <td className="py-3 px-4">
-                          <div className="flex flex-col">
-                            <span className="text-[#F5F5F7] font-mono">{c.phone || '—'}</span>
-                            <span className="text-[11px] text-[#9CA0A8]">{c.email || 'No email'}</span>
-                          </div>
-                        </td>
-
-                        {/* Branch */}
-                        <td className="py-3 px-4">
-                          <span className="px-2 py-0.5 rounded-md bg-[#1E1E24] text-[#F03B2E] font-bold text-[11px] font-mono">
-                            {c.branch?.city || 'HQ'}
-                          </span>
-                        </td>
-
-                        {/* Membership */}
-                        <td className="py-3 px-4">
-                          {c.membership ? (
-                            <div className="flex flex-col">
-                              <span className="font-semibold text-[#F5F5F7] truncate max-w-[140px]">
-                                {c.membership.planName}
-                              </span>
-                              <span
-                                className={`text-[11px] font-mono ${
-                                  mDisplay.state === 'ACTIVE'
-                                    ? 'text-emerald-400 font-semibold'
-                                    : mDisplay.state === 'PENDING'
-                                    ? 'text-amber-400 font-semibold'
-                                    : 'text-[#FF493B] font-bold'
-                                }`}
-                              >
-                                {mDisplay.label}
-                                {c.membership.expiryDate
-                                  ? ` • ${new Date(c.membership.expiryDate).toLocaleDateString()}`
-                                  : ''}
-                              </span>
-                            </div>
-                          ) : (
-                            <span className="text-[11px] font-mono font-bold uppercase text-[#9CA0A8]">
-                              NO ACTIVE MEMBERSHIP
-                            </span>
-                          )}
-                        </td>
-
-                        {/* Assigned Trainer */}
-                        <td className="py-3 px-4">
-                          {c.trainer ? (
-                            <span className="text-xs font-medium text-[#F5F5F7]">{c.trainer.name}</span>
-                          ) : (
-                            <span className="text-[11px] text-[#9CA0A8]">No Trainer Assigned</span>
-                          )}
-                        </td>
-
-                        {/* Status */}
-                        <td className="py-3 px-4">{renderAccountBadge(c.status)}</td>
-
-                        {/* Actions */}
-                        <td className="py-3 px-4 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => handleOpenClientDetails(c.id || c._id)}
-                              className="px-2.5 py-1 rounded-lg bg-[#1E1E24] hover:bg-[#F03B2E] hover:text-white text-[#F5F5F7] font-semibold text-[11px] transition-colors cursor-pointer"
-                            >
-                              Dossier
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busyClientId === (c.id || c._id)}
-                              onClick={() => requestToggleStatus(c)}
-                              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                                c.status === 'ACTIVE'
-                                  ? 'text-[#9CA0A8] hover:text-[#FF493B]'
-                                  : 'text-emerald-400 hover:text-emerald-300'
-                              }`}
-                              title={c.status === 'ACTIVE' ? 'Suspend Account' : 'Reactivate Account'}
-                              aria-label={c.status === 'ACTIVE' ? `Suspend ${c.name}` : `Reactivate ${c.name}`}
-                            >
-                              <UserCheck className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* ── MOBILE & TABLET CLIENT CARDS (< 1024px) ── */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4 lg:hidden">
-            {clients.map((c) => {
-              const clientId = c.id || c._id;
-              const mDisplay = getMembershipDisplay(c.membership);
-              const busy = busyClientId === clientId;
-
-              return (
-                <article
-                  key={clientId}
-                  className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-4 flex flex-col justify-between gap-3.5 min-w-0"
-                >
-                  {/* Card Header: Avatar + Name + Account Status + 3-dot Menu */}
-                  <div className="flex items-start justify-between gap-2 min-w-0">
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <div className="w-10 h-10 rounded-full bg-[#F03B2E]/15 border border-[#F03B2E]/35 flex items-center justify-center text-[#F03B2E] font-bold text-sm shrink-0">
-                        {c.name ? c.name[0].toUpperCase() : 'U'}
-                      </div>
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <h3 className="font-display text-base sm:text-lg font-bold uppercase text-[#F5F5F7] leading-tight truncate">
-                          {c.name}
-                        </h3>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="px-1.5 py-0.5 rounded text-[11px] font-mono font-bold bg-[#F03B2E]/15 text-[#F03B2E] border border-[#F03B2E]/30">
-                            {c.clientId || '—'}
-                          </span>
-                          {renderAccountBadge(c.status)}
-                          {(c.accountAccessStatus === 'NOT_CREATED' || c.status === 'NOT_CREATED') && (
-                            <span className="px-1.5 py-0.5 rounded text-[11px] font-mono font-bold bg-[#2A2A32] text-[#9CA0A8] border border-[#404040]">
-                              WALK-IN
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => setActionSheetClient(c)}
-                      aria-label={`Open actions for ${c.name}`}
-                      aria-haspopup="dialog"
-                      className="min-w-[44px] min-h-[44px] -mr-1.5 -mt-1 flex items-center justify-center rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] text-[#F5F5F7] border border-[#2A2A32] hover:border-[#F03B2E] cursor-pointer shrink-0 transition-colors"
-                    >
-                      <MoreVertical className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  {/* Client Contact & Registration Details */}
-                  <div className="space-y-1.5 text-xs text-[#9CA0A8] border-t border-[#1E1E24] pt-3 min-w-0">
-                    <div className="flex items-start gap-2 min-w-0">
-                      <Mail className="w-3.5 h-3.5 text-[#F03B2E] shrink-0 mt-0.5" />
-                      <span className="break-all min-w-0 text-[#F5F5F7]">{c.email || <span className="text-[#9CA0A8] italic">No email</span>}</span>
-                    </div>
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Phone className="w-3.5 h-3.5 text-[#F03B2E] shrink-0" />
-                      <span className="font-mono text-[#F5F5F7]">{c.phone || <span className="text-[#9CA0A8] italic">No phone</span>}</span>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-[#9CA0A8]">
-                      <span className="inline-flex items-center gap-1 font-semibold text-[#F5F5F7]">
-                        <Building className="w-3 h-3 text-[#F03B2E]" />
-                        {c.branch?.city || 'HQ'} Branch
-                      </span>
-                      <span className="inline-flex items-center gap-1 font-mono">
-                        <Calendar className="w-3 h-3" />
-                        Joined {c.createdAt ? new Date(c.createdAt).toLocaleDateString() : '—'}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Real Membership Box */}
-                  <div className="rounded-lg bg-[#111114] border border-[#1E1E24] p-3 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-mono uppercase tracking-wider text-[#9CA0A8] inline-flex items-center gap-1">
-                        <CreditCard className="w-3 h-3 text-[#F03B2E]" />
-                        Membership
-                      </span>
-                      <span
-                        className={`px-2 py-0.5 rounded text-[11px] font-mono font-bold uppercase border whitespace-nowrap ${mDisplay.badgeClass}`}
-                      >
-                        {mDisplay.label}
-                      </span>
-                    </div>
-
-                    {mDisplay.hasRecord ? (
-                      <div className="space-y-1 text-xs">
-                        <div className="font-bold text-[#F5F5F7] truncate">{c.membership.planName}</div>
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#9CA0A8]">
-                          <span>
-                            Start:{' '}
-                            {c.membership.startDate
-                              ? new Date(c.membership.startDate).toLocaleDateString()
-                              : '—'}
-                          </span>
-                          <span className={mDisplay.state === 'ACTIVE' ? 'text-emerald-400' : 'text-[#FF493B]'}>
-                            Exp:{' '}
-                            {c.membership.expiryDate
-                              ? new Date(c.membership.expiryDate).toLocaleDateString()
-                              : '—'}
-                          </span>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-mono font-semibold text-[#9CA0A8]">
-                          NO ACTIVE MEMBERSHIP
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenAssignMembershipModal(c)}
-                          className="text-[11px] font-bold uppercase text-[#F03B2E] hover:text-[#FF493B] underline cursor-pointer shrink-0"
-                        >
-                          Assign
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Assigned Trainer Row */}
-                  <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#111114] border border-[#1E1E24] text-xs">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Dumbbell className="w-3.5 h-3.5 text-[#F03B2E] shrink-0" />
-                      <span className="truncate text-[#F5F5F7] font-medium">
-                        {c.trainer ? c.trainer.name : 'No Trainer Assigned'}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleOpenTrainerModal(c)}
-                      className="text-[11px] font-bold uppercase text-[#F03B2E] hover:text-[#FF493B] cursor-pointer shrink-0"
-                    >
-                      {c.trainer ? 'Change' : 'Assign'}
-                    </button>
-                  </div>
-
-                  {/* Card Footer */}
-                  <div className="flex items-center gap-2 pt-1 border-t border-[#1E1E24]">
-                    <button
-                      type="button"
-                      onClick={() => handleOpenClientDetails(clientId)}
-                      className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#F5F5F7] inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <Eye className="w-3.5 h-3.5 text-[#9CA0A8]" />
-                      <span>View Client</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => setActionSheetClient(c)}
-                      className="flex-1 min-h-[44px] px-3.5 py-2 rounded-lg bg-[#F03B2E]/15 hover:bg-[#F03B2E]/25 border border-[#F03B2E]/40 text-xs font-bold uppercase tracking-wider text-[#F5F5F7] inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                    >
-                      <SlidersHorizontal className="w-3.5 h-3.5 text-[#F03B2E]" />
-                      <span>{busy ? 'Working...' : 'Manage Client'}</span>
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-
-          {/* ── PAGINATION BAR ── */}
-          <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#9CA0A8]">
-            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3">
-              <span>
-                Showing <strong className="text-[#F5F5F7]">{startIndex}–{endIndex}</strong> of{' '}
-                <strong className="text-[#F5F5F7]">{totalCount}</strong> athletes
-              </span>
-              <label className="inline-flex items-center gap-2">
-                <span className="text-[11px] uppercase tracking-wider text-[#9CA0A8]">Per page</span>
-                <select
-                  aria-label="Clients per page"
-                  value={pageSize}
-                  onChange={(e) => {
-                    setPageSize(Number(e.target.value));
-                    setPage(1);
-                  }}
-                  className="bg-[#111114] border border-[#2A2A32] rounded-lg px-2.5 py-1.5 min-h-[36px] text-xs text-[#F5F5F7] cursor-pointer"
-                >
-                  <option value={10}>10</option>
-                  <option value={15}>15</option>
-                  <option value={25}>25</option>
-                </select>
-              </label>
-            </div>
-
-            <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
-              <button
-                type="button"
-                disabled={page <= 1 || loading}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#F5F5F7] inline-flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4" />
-                <span>Previous</span>
-              </button>
-
-              <span className="font-mono text-xs text-[#F5F5F7] px-2 whitespace-nowrap">
-                Page {page} / {totalPages}
-              </span>
-
-              <button
-                type="button"
-                disabled={page >= totalPages || loading}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#F5F5F7] inline-flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-              >
-                <span>Next</span>
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        </>
-      )}
+      <MemberDirectoryView
+        clients={clients}
+        summary={summary}
+        totalCount={totalCount}
+        page={page}
+        totalPages={totalPages}
+        pageSize={pageSize}
+        setPage={setPage}
+        setPageSize={setPageSize}
+        sortBy={sortBy}
+        sortOrder={sortOrder}
+        onSortChange={handleSortChange}
+        loading={loading}
+        error={error}
+        onRetry={fetchClients}
+        search={search}
+        setSearch={setSearch}
+        branchFilter={branchFilter}
+        setBranchFilter={setBranchFilter}
+        membershipStatus={membershipStatus}
+        setMembershipStatus={setMembershipStatus}
+        accountStatus={accountStatus}
+        setAccountStatus={setAccountStatus}
+        trainerFilter={trainerFilter}
+        setTrainerFilter={setTrainerFilter}
+        biometricStatusFilter={biometricStatusFilter}
+        setBiometricStatusFilter={setBiometricStatusFilter}
+        registrationSourceFilter={registrationSourceFilter}
+        setRegistrationSourceFilter={setRegistrationSourceFilter}
+        planFilter={planFilter}
+        setPlanFilter={setPlanFilter}
+        joiningDateFrom={joiningDateFrom}
+        setJoiningDateFrom={setJoiningDateFrom}
+        joiningDateTo={joiningDateTo}
+        setJoiningDateTo={setJoiningDateTo}
+        expiryDateFrom={expiryDateFrom}
+        setExpiryDateFrom={setExpiryDateFrom}
+        expiryDateTo={expiryDateTo}
+        setExpiryDateTo={setExpiryDateTo}
+        hasActiveFilters={hasActiveFilters}
+        onResetFilters={handleResetFilters}
+        branches={branches}
+        plans={plans}
+        activeTrainers={activeTrainers}
+        actionFeedback={actionFeedback}
+        setActionFeedback={setActionFeedback}
+        onNavigate={onNavigate}
+        onExportCsv={handleExportCSV}
+        onOpenAddMember={handleOpenAddModal}
+        onViewProfile={handleOpenClientDetails}
+        onEditMember={handleOpenEditModal}
+        onRenewMembership={(c) => openRenewalModal(c)}
+        onAssignMembership={(c) => handleOpenAssignModal(c)}
+        onRecordPayment={(c) => handleOpenClientDetails(c.id || c._id, "payments")}
+        onManageBiometric={(c) => handleOpenBioEnrollModal(c)}
+        onAssignTrainer={(c) => handleOpenTrainerModal(c)}
+        onToggleAccountStatus={(c) => requestToggleStatus(c)}
+        onCreateOnlineAccount={(c) => handleCreateLoginAccess(c)}
+        onArchiveSingleMember={handleArchiveSingleMember}
+        onBulkExport={handleBulkExport}
+        onBulkAssignTrainer={handleBulkAssignTrainer}
+        onBulkSyncBiometric={handleBulkSyncBiometric}
+        onBulkSendReminders={handleBulkSendReminders}
+        onBulkArchive={handleBulkArchive}
+        biometricDevices={biometricDevices}
+      />
 
       {/* ── MOBILE CLIENT ACTION BOTTOM SHEET ── */}
       {actionSheetClient && (() => {
@@ -2045,7 +1696,7 @@ export default function Clients({ onNavigate = null }) {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Client Dossier"
+          aria-label="Member Profile"
           className="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-end bg-black/80 backdrop-blur-sm"
           onClick={() => {
             setSelectedClientId(null);
@@ -2074,7 +1725,7 @@ export default function Clients({ onNavigate = null }) {
                   </div>
                 </div>
               ) : (
-                <div className="text-sm font-bold uppercase text-[#F5F5F7]">Loading Client Dossier...</div>
+                <div className="text-sm font-bold uppercase text-[#F5F5F7]">Loading Member Profile...</div>
               )}
 
               <button
@@ -2083,7 +1734,7 @@ export default function Clients({ onNavigate = null }) {
                   setSelectedClientId(null);
                   setClientDetailData(null);
                 }}
-                aria-label="Close client dossier"
+                aria-label="Close member profile"
                 className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-[#1E1E24] text-[#9CA0A8] hover:text-white border border-[#2A2A32] cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
@@ -2093,7 +1744,7 @@ export default function Clients({ onNavigate = null }) {
             {/* Independently Scrollable 6 Sections */}
             <div className="flex-1 overflow-y-auto overscroll-contain p-5 space-y-5">
               {detailLoading || !clientDetailData ? (
-                <div className="py-12 text-center text-xs text-[#9CA0A8]">Loading athlete profile...</div>
+                <div className="py-12 text-center text-xs text-[#9CA0A8]">Loading member profile...</div>
               ) : (
                 <>
                   {/* 1. Personal Information */}
@@ -2208,7 +1859,7 @@ export default function Clients({ onNavigate = null }) {
                         <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">Portal Access</span>
                         <p className="font-bold mt-0.5">
                           {clientDetailData.client.accountAccessStatus === 'NOT_CREATED'
-                            ? <span className="text-[#9CA0A8]">NOT_CREATED</span>
+                            ? <span className="text-[#9CA0A8]">Account Not Created</span>
                             : clientDetailData.client.accountAccessStatus === 'INVITATION_PENDING'
                             ? <span className="text-amber-400">INVITATION_PENDING</span>
                             : <span className="text-emerald-400">ACTIVE</span>
@@ -2821,7 +2472,7 @@ export default function Clients({ onNavigate = null }) {
                 }}
                 className="min-h-[44px] px-4 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase text-[#F5F5F7] cursor-pointer w-full sm:w-auto"
               >
-                Close Dossier
+                Close Profile
               </button>
             </div>
           </div>
@@ -2931,7 +2582,7 @@ export default function Clients({ onNavigate = null }) {
           >
             <div className="px-5 py-4 border-b border-[#1E1E24] flex items-center justify-between shrink-0">
               <div>
-                <span className="font-label text-[#F03B2E] block">UPDATE ATHLETE</span>
+                <span className="font-label text-[#F03B2E] block">Update Member</span>
                 <h3 className="mm-page-title text-lg sm:text-xl">EDIT CLIENT DETAILS</h3>
               </div>
               <button

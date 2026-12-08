@@ -898,6 +898,13 @@ const getClients = async (req, res, next) => {
       membershipStatus,
       accountStatus,
       trainerId,
+      biometricStatus,
+      registrationSource,
+      planName,
+      joiningDateFrom,
+      joiningDateTo,
+      expiryDateFrom,
+      expiryDateTo,
     } = req.query;
 
     const { page, limit, skip, sortBy, sortOrder, search, searchRegex } = parsePagination(req.query, {
@@ -913,17 +920,26 @@ const getClients = async (req, res, next) => {
       ? { tenantId: new mongoose.Types.ObjectId(String(tenantFilter.tenantId)) }
       : tenantFilter;
 
-    const userMatch = { role: 'CLIENT', ...tenantMatch };
-    const walkInMatch = { userId: null, ...tenantMatch };
+    const baseUserScope = { role: 'CLIENT', ...tenantMatch };
+    const baseWalkInScope = { userId: null, ...tenantMatch };
 
     if (branchId && branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(branchId)) {
       const branchOid = new mongoose.Types.ObjectId(String(branchId));
-      userMatch.branchId = branchOid;
-      walkInMatch.branchId = branchOid;
+      baseUserScope.branchId = branchOid;
+      baseWalkInScope.branchId = branchOid;
     }
+
+    const userMatch = { ...baseUserScope };
+    const walkInMatch = { ...baseWalkInScope };
 
     let includeUsers = true;
     let includeWalkIns = true;
+
+    if (registrationSource === 'USER') {
+      includeWalkIns = false;
+    } else if (registrationSource === 'WALKIN') {
+      includeUsers = false;
+    }
 
     if (accountStatus && accountStatus !== 'ALL') {
       if (accountStatus === 'NOT_CREATED') {
@@ -931,6 +947,25 @@ const getClients = async (req, res, next) => {
       } else {
         userMatch.status = accountStatus;
         includeWalkIns = false;
+      }
+    }
+
+    if (joiningDateFrom || joiningDateTo) {
+      const dateRange = {};
+      if (joiningDateFrom) {
+        const d = new Date(joiningDateFrom);
+        if (!Number.isNaN(d.getTime())) dateRange.$gte = d;
+      }
+      if (joiningDateTo) {
+        const d = new Date(joiningDateTo);
+        if (!Number.isNaN(d.getTime())) {
+          d.setHours(23, 59, 59, 999);
+          dateRange.$lte = d;
+        }
+      }
+      if (Object.keys(dateRange).length > 0) {
+        userMatch.createdAt = dateRange;
+        walkInMatch.createdAt = dateRange;
       }
     }
 
@@ -992,6 +1027,39 @@ const getClients = async (req, res, next) => {
 
     const now = new Date();
     const endOfToday = getKolkataEndOfToday();
+    const sevenDaysFromNow = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+
+    const intersectUserIds = (ids) => {
+      if (!ids || ids.length === 0) {
+        includeUsers = false;
+        return;
+      }
+      const existing = userMatch._id?.$in;
+      if (existing) {
+        const set = new Set(ids.map(String));
+        const filtered = existing.filter((id) => set.has(String(id)));
+        if (filtered.length === 0) includeUsers = false;
+        else userMatch._id = { ...(userMatch._id || {}), $in: filtered };
+      } else {
+        userMatch._id = { ...(userMatch._id || {}), $in: ids };
+      }
+    };
+
+    const intersectWalkInIds = (ids) => {
+      if (!ids || ids.length === 0) {
+        includeWalkIns = false;
+        return;
+      }
+      const existing = walkInMatch._id?.$in;
+      if (existing) {
+        const set = new Set(ids.map(String));
+        const filtered = existing.filter((id) => set.has(String(id)));
+        if (filtered.length === 0) includeWalkIns = false;
+        else walkInMatch._id = { ...(walkInMatch._id || {}), $in: filtered };
+      } else {
+        walkInMatch._id = { ...(walkInMatch._id || {}), $in: ids };
+      }
+    };
 
     // Push membershipStatus filter into DB before pagination
     if (membershipStatus && membershipStatus !== 'ALL') {
@@ -1004,12 +1072,19 @@ const getClients = async (req, res, next) => {
         })
           .select('userId clientProfileId')
           .lean();
-        const aUserIds = activeMems.map((m) => m.userId).filter(Boolean);
-        const aProfileIds = activeMems.map((m) => m.clientProfileId).filter(Boolean);
-        if (aUserIds.length === 0) includeUsers = false;
-        else userMatch._id = { ...(userMatch._id || {}), $in: aUserIds };
-        if (aProfileIds.length === 0) includeWalkIns = false;
-        else walkInMatch._id = { ...(walkInMatch._id || {}), $in: aProfileIds };
+        intersectUserIds(activeMems.map((m) => m.userId).filter(Boolean));
+        intersectWalkInIds(activeMems.map((m) => m.clientProfileId).filter(Boolean));
+      } else if (membershipStatus === 'EXPIRING_SOON') {
+        const expiringMems = await Membership.find({
+          ...tenantMatch,
+          status: 'ACTIVE',
+          startDate: { $lte: endOfToday },
+          expiryDate: { $gte: now, $lte: sevenDaysFromNow },
+        })
+          .select('userId clientProfileId')
+          .lean();
+        intersectUserIds(expiringMems.map((m) => m.userId).filter(Boolean));
+        intersectWalkInIds(expiringMems.map((m) => m.clientProfileId).filter(Boolean));
       } else if (membershipStatus === 'NO_MEMBERSHIP') {
         const [memUserIds, memProfileIds] = await Promise.all([
           Membership.distinct('userId', { ...tenantMatch, userId: { $ne: null } }),
@@ -1033,12 +1108,83 @@ const getClients = async (req, res, next) => {
         const matchedMems = await Membership.find(memQuery)
           .select('userId clientProfileId')
           .lean();
-        const mUserIds = matchedMems.map((m) => m.userId).filter(Boolean);
-        const mProfileIds = matchedMems.map((m) => m.clientProfileId).filter(Boolean);
-        if (mUserIds.length === 0) includeUsers = false;
-        else userMatch._id = { ...(userMatch._id || {}), $in: mUserIds };
-        if (mProfileIds.length === 0) includeWalkIns = false;
-        else walkInMatch._id = { ...(walkInMatch._id || {}), $in: mProfileIds };
+        intersectUserIds(matchedMems.map((m) => m.userId).filter(Boolean));
+        intersectWalkInIds(matchedMems.map((m) => m.clientProfileId).filter(Boolean));
+      }
+    }
+
+    // Optional planName or expiryDate range filter
+    if (planName && planName !== 'ALL' || expiryDateFrom || expiryDateTo) {
+      const memExtraQuery = { ...tenantMatch };
+      if (planName && planName !== 'ALL') {
+        memExtraQuery.planName = new RegExp(`^${escapeRegex(String(planName).trim())}$`, 'i');
+      }
+      if (expiryDateFrom || expiryDateTo) {
+        memExtraQuery.expiryDate = {};
+        if (expiryDateFrom) {
+          const d = new Date(expiryDateFrom);
+          if (!Number.isNaN(d.getTime())) memExtraQuery.expiryDate.$gte = d;
+        }
+        if (expiryDateTo) {
+          const d = new Date(expiryDateTo);
+          if (!Number.isNaN(d.getTime())) {
+            d.setHours(23, 59, 59, 999);
+            memExtraQuery.expiryDate.$lte = d;
+          }
+        }
+      }
+      const extraMems = await Membership.find(memExtraQuery).select('userId clientProfileId').lean();
+      intersectUserIds(extraMems.map((m) => m.userId).filter(Boolean));
+      intersectWalkInIds(extraMems.map((m) => m.clientProfileId).filter(Boolean));
+    }
+
+    // Optional biometricStatus filter
+    if (biometricStatus && biometricStatus !== 'ALL') {
+      const BiometricEnrollment = require('../models/BiometricEnrollment');
+      const BiometricUserMapping = require('../models/BiometricUserMapping');
+      if (biometricStatus === 'NOT_CONFIGURED') {
+        const [enrPids, mapPids] = await Promise.all([
+          BiometricEnrollment.distinct('clientProfileId', { ...tenantMatch, clientProfileId: { $ne: null } }),
+          BiometricUserMapping.distinct('clientProfileId', { ...tenantMatch, status: 'ACTIVE', clientProfileId: { $ne: null } }),
+        ]);
+        const configuredSet = [...new Set([...enrPids, ...mapPids].map(String))].map(
+          (id) => new mongoose.Types.ObjectId(id)
+        );
+        if (configuredSet.length > 0) {
+          const configuredProfiles = await ClientProfile.find({ _id: { $in: configuredSet } })
+            .select('userId')
+            .lean();
+          const confUserIds = configuredProfiles.map((p) => p.userId).filter(Boolean);
+          if (confUserIds.length > 0) {
+            userMatch._id = { ...(userMatch._id || {}), $nin: confUserIds };
+          }
+          walkInMatch._id = { ...(walkInMatch._id || {}), $nin: configuredSet };
+        }
+      } else {
+        let bioQuery = { ...tenantMatch, clientProfileId: { $ne: null } };
+        if (biometricStatus === 'ENROLLED') {
+          bioQuery.status = 'ENROLLED';
+        } else if (biometricStatus === 'SYNC_FAILED') {
+          bioQuery.$or = [{ deviceUserSyncStatus: 'FAILED' }, { status: 'FAILED' }];
+        } else if (biometricStatus === 'SYNC_PENDING') {
+          bioQuery.$or = [
+            { deviceUserSyncStatus: { $in: ['PENDING', 'SENT'] } },
+            { status: 'PENDING_SYNC' },
+          ];
+        } else if (biometricStatus === 'ENROLLMENT_REQUIRED') {
+          bioQuery.status = {
+            $in: ['DEVICE_USER_READY', 'FACE_ENROLLMENT_PENDING', 'AWAITING_PHYSICAL_ENROLLMENT', 'APPROVED'],
+          };
+        }
+        const bioEnrs = await BiometricEnrollment.find(bioQuery).select('clientProfileId userId').lean();
+        const bPids = bioEnrs.map((e) => e.clientProfileId).filter(Boolean);
+        let bUids = bioEnrs.map((e) => e.userId).filter(Boolean);
+        if (bPids.length > 0 && bUids.length === 0) {
+          const bProfs = await ClientProfile.find({ _id: { $in: bPids } }).select('userId').lean();
+          bUids = bProfs.map((p) => p.userId).filter(Boolean);
+        }
+        intersectUserIds(bUids);
+        intersectWalkInIds(bPids);
       }
     }
 
@@ -1235,6 +1381,134 @@ const getClients = async (req, res, next) => {
       }
     }
 
+    const BiometricEnrollment = require('../models/BiometricEnrollment');
+    const BiometricUserMapping = require('../models/BiometricUserMapping');
+
+    const [
+      pageEnrollments,
+      pageMappings,
+      pageLastAttendance,
+      pageOutstandingInvoices,
+      totalUsersInScope,
+      totalWalkInsInScope,
+      activeMemDocs,
+      allMemKeysDocs,
+    ] = await Promise.all([
+      allPageProfileIds.length > 0
+        ? BiometricEnrollment.find({ clientProfileId: { $in: allPageProfileIds } })
+            .select('clientProfileId assignedDeviceId status deviceUserSyncStatus')
+            .lean()
+        : Promise.resolve([]),
+      allPageProfileIds.length > 0
+        ? BiometricUserMapping.find({ clientProfileId: { $in: allPageProfileIds }, status: 'ACTIVE' })
+            .select('clientProfileId deviceId')
+            .lean()
+        : Promise.resolve([]),
+      allPageProfileIds.length > 0
+        ? Attendance.aggregate([
+            { $match: { clientProfileId: { $in: allPageProfileIds } } },
+            { $sort: { checkInTime: -1 } },
+            { $group: { _id: '$clientProfileId', lastAttendanceAt: { $first: '$checkInTime' } } },
+          ])
+        : Promise.resolve([]),
+      allPageProfileIds.length > 0
+        ? Invoice.aggregate([
+            {
+              $match: {
+                ...tenantMatch,
+                clientProfileId: { $in: allPageProfileIds },
+                balanceDue: { $gt: 0 },
+                status: { $nin: ['CANCELLED', 'VOID'] },
+              },
+            },
+            { $group: { _id: '$clientProfileId', outstandingAmount: { $sum: '$balanceDue' } } },
+          ])
+        : Promise.resolve([]),
+      User.countDocuments(baseUserScope),
+      ClientProfile.countDocuments(baseWalkInScope),
+      Membership.find({
+        ...tenantMatch,
+        ...(baseUserScope.branchId ? { branchId: baseUserScope.branchId } : {}),
+        status: 'ACTIVE',
+        startDate: { $lte: endOfToday },
+        expiryDate: { $gte: now },
+      })
+        .select('userId clientProfileId expiryDate')
+        .lean(),
+      Membership.find({
+        ...tenantMatch,
+        ...(baseUserScope.branchId ? { branchId: baseUserScope.branchId } : {}),
+      })
+        .select('userId clientProfileId')
+        .lean(),
+    ]);
+
+    const bioEnrByProfile = new Map();
+    for (const e of pageEnrollments) {
+      const pid = String(e.clientProfileId);
+      if (!bioEnrByProfile.has(pid)) bioEnrByProfile.set(pid, []);
+      bioEnrByProfile.get(pid).push(e);
+    }
+
+    const bioMapDevicesByProfile = new Map();
+    for (const m of pageMappings) {
+      const pid = String(m.clientProfileId);
+      if (!bioMapDevicesByProfile.has(pid)) bioMapDevicesByProfile.set(pid, new Set());
+      if (m.deviceId) bioMapDevicesByProfile.get(pid).add(String(m.deviceId));
+    }
+
+    const lastAttByProfile = new Map(pageLastAttendance.map((r) => [String(r._id), r.lastAttendanceAt]));
+    const outstandingByProfile = new Map(pageOutstandingInvoices.map((r) => [String(r._id), r.outstandingAmount]));
+
+    const computeMemberBioStatus = (pid) => {
+      if (!pid) return { biometricStatus: 'NOT_CONFIGURED', biometricDeviceCount: 0 };
+      const enrs = bioEnrByProfile.get(String(pid)) || [];
+      const mappedDevices = bioMapDevicesByProfile.get(String(pid)) || new Set();
+      const deviceCount = Math.max(
+        mappedDevices.size,
+        new Set(enrs.map((e) => String(e.assignedDeviceId || '')).filter(Boolean)).size
+      );
+      if (enrs.some((e) => e.status === 'ENROLLED')) {
+        return { biometricStatus: 'ENROLLED', biometricDeviceCount: deviceCount };
+      }
+      if (enrs.some((e) => e.deviceUserSyncStatus === 'FAILED' || e.status === 'FAILED')) {
+        return { biometricStatus: 'SYNC_FAILED', biometricDeviceCount: deviceCount };
+      }
+      if (enrs.some((e) => ['PENDING', 'SENT'].includes(e.deviceUserSyncStatus) || e.status === 'PENDING_SYNC')) {
+        return { biometricStatus: 'SYNC_PENDING', biometricDeviceCount: deviceCount };
+      }
+      if (
+        mappedDevices.size > 0 ||
+        enrs.some((e) =>
+          ['DEVICE_USER_READY', 'FACE_ENROLLMENT_PENDING', 'AWAITING_PHYSICAL_ENROLLMENT', 'APPROVED'].includes(e.status)
+        )
+      ) {
+        return { biometricStatus: 'ENROLLMENT_REQUIRED', biometricDeviceCount: deviceCount };
+      }
+      return { biometricStatus: 'NOT_CONFIGURED', biometricDeviceCount: 0 };
+    };
+
+    const activeMemberKeys = new Set();
+    const expiringSoonKeys = new Set();
+    for (const m of activeMemDocs) {
+      const key = m.userId ? `U:${m.userId}` : m.clientProfileId ? `P:${m.clientProfileId}` : null;
+      if (!key) continue;
+      activeMemberKeys.add(key);
+      if (new Date(m.expiryDate) <= sevenDaysFromNow) {
+        expiringSoonKeys.add(key);
+      }
+    }
+    const anyMemKeys = new Set();
+    for (const m of allMemKeysDocs) {
+      const key = m.userId ? `U:${m.userId}` : m.clientProfileId ? `P:${m.clientProfileId}` : null;
+      if (key) anyMemKeys.add(key);
+    }
+    const totalMembersInScope = totalUsersInScope + totalWalkInsInScope;
+    const activeMembersCount = activeMemberKeys.size;
+    const expiringSoonCount = expiringSoonKeys.size;
+    const noMembershipCount = Math.max(0, totalMembersInScope - anyMemKeys.size);
+    const expiredMembersCount = Math.max(0, anyMemKeys.size - activeMembersCount);
+
     const pagedClients = pageItems.map((item) => {
       const isUser = item.source === 'USER';
       const profile = isUser
@@ -1248,20 +1522,26 @@ const getClients = async (req, res, next) => {
 
       let membershipPayload = null;
       if (activeMembership) {
+        const expMs = new Date(activeMembership.expiryDate).getTime();
+        const isExpiringSoon = expMs >= now.getTime() && expMs <= sevenDaysFromNow.getTime();
         membershipPayload = {
           id: activeMembership._id,
           planName: activeMembership.planName,
-          status: 'ACTIVE',
+          status: isExpiringSoon ? 'EXPIRING_SOON' : 'ACTIVE',
+          rawStatus: 'ACTIVE',
           startDate: activeMembership.startDate,
           expiryDate: activeMembership.expiryDate,
           isExpired: false,
+          isExpiringSoon,
         };
       } else if (latestMembership) {
         const isCancelled = latestMembership.status === 'CANCELLED';
         const isPending = latestMembership.status === 'PENDING' || latestMembership.status === 'PENDING_PAYMENT';
+        const isFrozen = latestMembership.status === 'FROZEN';
         const isExpired =
           !isCancelled &&
           !isPending &&
+          !isFrozen &&
           (latestMembership.status === 'EXPIRED' || new Date(latestMembership.expiryDate) < now);
         membershipPayload = {
           id: latestMembership._id,
@@ -1270,6 +1550,7 @@ const getClients = async (req, res, next) => {
           startDate: latestMembership.startDate,
           expiryDate: latestMembership.expiryDate,
           isExpired,
+          isExpiringSoon: false,
         };
       }
 
@@ -1287,6 +1568,8 @@ const getClients = async (req, res, next) => {
         if (photoData) assignedTrainer = { ...assignedTrainer, ...photoData };
       }
 
+      const bioInfo = computeMemberBioStatus(profile?._id);
+
       return {
         id: item._id,
         userId: isUser ? item._id : null,
@@ -1294,6 +1577,7 @@ const getClients = async (req, res, next) => {
         clientId: profile?.clientId || '',
         legacyMemberId: profile?.legacyMemberId || '',
         idReconciliationStatus: profile?.idReconciliationStatus || 'UNIFIED',
+        registrationSource: isUser ? 'ONLINE_ACCOUNT' : 'WALK_IN',
         name: item.name,
         email: item.email,
         phone: item.phone,
@@ -1307,11 +1591,16 @@ const getClients = async (req, res, next) => {
         branch,
         branchId: branch?._id || item.branchId || null,
         createdAt: item.sortDate || item.createdAt,
+        joiningDate: profile?.joiningDate || item.createdAt,
         fitnessGoal: profile?.fitnessGoal || 'General Fitness',
         experienceLevel: profile?.experienceLevel || 'Beginner',
         trainer: assignedTrainer,
         hasActiveMembership: Boolean(activeMembership),
         membership: membershipPayload,
+        biometricStatus: bioInfo.biometricStatus,
+        biometricDeviceCount: bioInfo.biometricDeviceCount,
+        lastAttendanceAt: profile?._id ? lastAttByProfile.get(String(profile._id)) || null : null,
+        outstandingAmount: profile?._id ? outstandingByProfile.get(String(profile._id)) || 0 : 0,
       };
     });
 
@@ -1320,6 +1609,13 @@ const getClients = async (req, res, next) => {
     res.status(200).json({
       success: true,
       ...paginationMeta,
+      summary: {
+        totalMembers: totalMembersInScope,
+        activeMembers: activeMembersCount,
+        expiringSoon: expiringSoonCount,
+        expiredMembers: expiredMembersCount,
+        noMembership: noMembershipCount,
+      },
       clients: pagedClients,
     });
   } catch (err) {
@@ -5443,6 +5739,263 @@ const getClientInvoices = async (req, res, next) => {
   }
 };
 
+const bulkAssignTrainer = async (req, res, next) => {
+  try {
+    const { memberIds = [], trainerId = null } = req.body || {};
+    if (!Array.isArray(memberIds) || memberIds.length === 0) {
+      return res.status(400).json({ success: false, message: 'Select at least one member.' });
+    }
+    const tenantFilter = getTenantFilter(req);
+    const validIds = memberIds.filter((id) => mongoose.Types.ObjectId.isValid(id)).map((id) => new mongoose.Types.ObjectId(id));
+    if (validIds.length === 0) {
+      return res.status(400).json({ success: false, message: 'No valid member identifiers provided.' });
+    }
+
+    let resolvedTrainerId = null;
+    if (trainerId && trainerId !== 'UNASSIGNED') {
+      if (!mongoose.Types.ObjectId.isValid(trainerId)) {
+        return res.status(400).json({ success: false, message: 'Invalid trainer identifier.' });
+      }
+      const trainer = await User.findOne({ _id: trainerId, role: 'TRAINER', ...tenantFilter }).select('_id name').lean();
+      if (!trainer) {
+        return res.status(404).json({ success: false, message: 'Trainer not found in this gym.' });
+      }
+      resolvedTrainerId = trainer._id;
+    }
+
+    const result = await ClientProfile.updateMany(
+      {
+        ...tenantFilter,
+        $or: [{ _id: { $in: validIds } }, { userId: { $in: validIds } }],
+      },
+      { $set: { trainerId: resolvedTrainerId } }
+    );
+
+    res.status(200).json({
+      success: true,
+      updatedCount: result?.modifiedCount || 0,
+      message: resolvedTrainerId
+        ? `Assigned trainer to ${result?.modifiedCount || 0} member(s).`
+        : `Unassigned trainer from ${result?.modifiedCount || 0} member(s).`,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const bulkArchiveMembers = async (req, res, next) => {
+  try {
+    const { memberIds = [] } = req.body || {};
+    if (!Array.isArray(memberIds) || memberIds.length === 0) {
+      return res.status(400).json({ success: false, message: 'Select at least one member.' });
+    }
+    const tenantFilter = getTenantFilter(req);
+    const validIds = memberIds.filter((id) => mongoose.Types.ObjectId.isValid(id)).map((id) => new mongoose.Types.ObjectId(id));
+    if (validIds.length === 0) {
+      return res.status(400).json({ success: false, message: 'No valid member identifiers provided.' });
+    }
+
+    const profiles = await ClientProfile.find({
+      ...tenantFilter,
+      $or: [{ _id: { $in: validIds } }, { userId: { $in: validIds } }],
+    })
+      .select('_id userId')
+      .lean();
+
+    const userIdsToArchive = [
+      ...new Set([
+        ...validIds.map(String),
+        ...profiles.map((p) => p.userId).filter(Boolean).map(String),
+      ]),
+    ].map((id) => new mongoose.Types.ObjectId(id));
+
+    const [userRes, profileRes] = await Promise.all([
+      User.updateMany(
+        { _id: { $in: userIdsToArchive }, role: 'CLIENT', ...tenantFilter },
+        { $set: { status: 'INACTIVE' } }
+      ),
+      ClientProfile.updateMany(
+        { _id: { $in: profiles.map((p) => p._id) }, ...tenantFilter },
+        { $set: { status: 'INACTIVE' } }
+      ),
+    ]);
+
+    await logSecurityEvent({
+      actorUserId: req.user?._id,
+      tenantId: getTenantId(req),
+      action: 'BULK_ARCHIVE_MEMBERS',
+      details: { requestedCount: validIds.length, archivedUsers: userRes?.modifiedCount || 0 },
+    }).catch(() => {});
+
+    res.status(200).json({
+      success: true,
+      archivedCount: Math.max(userRes?.modifiedCount || 0, profileRes?.modifiedCount || 0),
+      message: `Archived ${Math.max(userRes?.modifiedCount || 0, profileRes?.modifiedCount || 0)} member(s). Historical attendance and payment records remain intact.`,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const bulkSyncBiometricMembers = async (req, res, next) => {
+  try {
+    const { memberIds = [], deviceIds = [] } = req.body || {};
+    if (!Array.isArray(memberIds) || memberIds.length === 0) {
+      return res.status(400).json({ success: false, message: 'Select at least one member.' });
+    }
+    if (!Array.isArray(deviceIds) || deviceIds.length === 0) {
+      return res.status(400).json({ success: false, message: 'Select at least one biometric device.' });
+    }
+
+    const tenantFilter = getTenantFilter(req);
+    const BiometricDevice = require('../models/BiometricDevice');
+    const BiometricEnrollment = require('../models/BiometricEnrollment');
+    const BiometricUserMapping = require('../models/BiometricUserMapping');
+    const biometricDeviceSyncService = require('../services/biometricDeviceSyncService');
+
+    const validMemberIds = memberIds.filter((id) => mongoose.Types.ObjectId.isValid(id)).map((id) => new mongoose.Types.ObjectId(id));
+    const validDeviceIds = deviceIds.filter((id) => mongoose.Types.ObjectId.isValid(id)).map((id) => new mongoose.Types.ObjectId(id));
+
+    const [profiles, devices] = await Promise.all([
+      ClientProfile.find({
+        ...tenantFilter,
+        $or: [{ _id: { $in: validMemberIds } }, { userId: { $in: validMemberIds } }],
+      }).lean(),
+      BiometricDevice.find({
+        ...tenantFilter,
+        _id: { $in: validDeviceIds },
+        isActive: true,
+        isDeleted: { $ne: true },
+        status: { $nin: ['DISABLED', 'REPLACED', 'DELETED'] },
+      }),
+    ]);
+
+    if (devices.length === 0) {
+      return res.status(400).json({ success: false, message: 'No eligible active biometric devices selected.' });
+    }
+
+    let queued = 0;
+    let completed = 0;
+    let failed = 0;
+    let skipped = 0;
+    const results = [];
+
+    for (const profile of profiles) {
+      const bioId = String(profile.clientId || '').trim();
+      if (!bioId) {
+        skipped += 1;
+        results.push({ profileId: String(profile._id), name: profile.name, status: 'SKIPPED', reason: 'Missing unified member ID' });
+        continue;
+      }
+
+      for (const device of devices) {
+        if (String(device.branchId) !== String(profile.branchId)) {
+          skipped += 1;
+          results.push({ profileId: String(profile._id), deviceId: String(device._id), name: profile.name, status: 'SKIPPED', reason: 'Branch mismatch' });
+          continue;
+        }
+
+        const existingMap = await BiometricUserMapping.findOne({ deviceId: device._id, biometricUserId: bioId }).lean();
+        if (existingMap && String(existingMap.clientProfileId || '') !== String(profile._id)) {
+          failed += 1;
+          results.push({ profileId: String(profile._id), deviceId: String(device._id), name: profile.name, status: 'FAILED', reason: `PIN ${bioId} mapped to another member` });
+          continue;
+        }
+
+        let enrollment = await BiometricEnrollment.findOne({
+          clientProfileId: profile._id,
+          assignedDeviceId: device._id,
+        });
+        if (!enrollment) {
+          enrollment = await BiometricEnrollment.create({
+            tenantId: profile.tenantId || null,
+            subjectType: 'CLIENT',
+            clientProfileId: profile._id,
+            userId: profile.userId || null,
+            branchId: profile.branchId,
+            assignedDeviceId: device._id,
+            biometricUserId: bioId,
+            status: 'DEVICE_USER_READY',
+            mappingType: 'UNIFIED',
+          });
+        }
+
+        try {
+          const syncRes = await biometricDeviceSyncService.syncEnrollmentDeviceUser({
+            enrollment,
+            device,
+            clientProfile: profile,
+            adminUser: req.user,
+          });
+          if (syncRes?.queued) queued += 1;
+          else completed += 1;
+          results.push({ profileId: String(profile._id), deviceId: String(device._id), name: profile.name, status: syncRes?.queued ? 'QUEUED' : 'COMPLETED' });
+        } catch (syncErr) {
+          failed += 1;
+          results.push({ profileId: String(profile._id), deviceId: String(device._id), name: profile.name, status: 'FAILED', reason: syncErr.message });
+        }
+      }
+    }
+
+    res.status(200).json({
+      success: true,
+      queued,
+      completed,
+      failed,
+      skipped,
+      results,
+      message: `Biometric sync finished: ${queued} queued, ${completed} completed, ${failed} failed, ${skipped} skipped.`,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const bulkSendReminders = async (req, res, next) => {
+  try {
+    const { memberIds = [] } = req.body || {};
+    if (!Array.isArray(memberIds) || memberIds.length === 0) {
+      return res.status(400).json({ success: false, message: 'Select at least one member.' });
+    }
+    const tenantFilter = getTenantFilter(req);
+    const validIds = memberIds.filter((id) => mongoose.Types.ObjectId.isValid(id)).map((id) => new mongoose.Types.ObjectId(id));
+
+    const profiles = await ClientProfile.find({
+      ...tenantFilter,
+      $or: [{ _id: { $in: validIds } }, { userId: { $in: validIds } }],
+    })
+      .select('_id userId name branchId tenantId')
+      .lean();
+
+    let sent = 0;
+    let skipped = 0;
+    for (const p of profiles) {
+      if (!p.userId) {
+        skipped += 1;
+        continue;
+      }
+      await Notification.create({
+        tenantId: p.tenantId || null,
+        userId: p.userId,
+        branchId: p.branchId,
+        title: 'Membership Renewal Reminder',
+        message: `Hi ${p.name}, please renew or review your gym membership at the front desk or in the GymOS app.`,
+        type: 'MEMBERSHIP_REMINDER',
+      }).catch(() => {});
+      sent += 1;
+    }
+
+    res.status(200).json({
+      success: true,
+      sent,
+      skipped,
+      message: `Sent ${sent} membership reminder(s)${skipped ? ` (${skipped} walk-in profile(s) without online account skipped)` : ''}.`,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   getDashboardOverview,
   getBranches,
@@ -5510,4 +6063,8 @@ module.exports = {
   changeAdminPassword,
   recordInvoicePayment,
   getClientInvoices,
+  bulkAssignTrainer,
+  bulkArchiveMembers,
+  bulkSyncBiometricMembers,
+  bulkSendReminders,
 };
