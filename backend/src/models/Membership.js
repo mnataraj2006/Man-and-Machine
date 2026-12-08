@@ -1,6 +1,32 @@
 const tenantPlugin = require('./plugins/tenantPlugin');
 const mongoose = require('mongoose');
 
+const extensionHistorySchema = new mongoose.Schema(
+  {
+    previousExpiryDate: { type: Date, default: null },
+    newExpiryDate: { type: Date, default: null },
+    daysAdded: { type: Number, default: 0 },
+    reason: { type: String, trim: true, default: '' },
+    isComplimentary: { type: Boolean, default: true },
+    extendedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    extendedAt: { type: Date, default: Date.now },
+  },
+  { _id: true, strict: false }
+);
+
+const freezeHistorySchema = new mongoose.Schema(
+  {
+    action: { type: String, trim: true, default: 'FREEZE' },
+    frozenAt: { type: Date, default: null },
+    resumedAt: { type: Date, default: null },
+    reason: { type: String, trim: true, default: '' },
+    daysFrozen: { type: Number, default: 0 },
+    extendedExpiryDate: { type: Date, default: null },
+    performedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+  },
+  { _id: true, strict: false }
+);
+
 const membershipSchema = new mongoose.Schema(
   {
     userId: {
@@ -158,8 +184,27 @@ const membershipSchema = new mongoose.Schema(
     },
     paymentStatus: {
       type: String,
-      enum: ['PAID', 'PARTIALLY_PAID', 'UNPAID', 'PENDING_APPROVAL'],
+      enum: ['PAID', 'PARTIALLY_PAID', 'PARTIAL', 'UNPAID', 'FREE', 'NOT_RECORDED', 'PENDING_APPROVAL'],
       default: 'PAID',
+    },
+    feeStatus: {
+      type: String,
+      enum: ['RECORDED', 'FREE', 'DISCOUNTED_ZERO', 'NOT_RECORDED'],
+      default: undefined,
+      index: true,
+    },
+    isFree: {
+      type: Boolean,
+      default: false,
+    },
+    feeNotRecorded: {
+      type: Boolean,
+      default: false,
+    },
+    idempotencyKey: {
+      type: String,
+      trim: true,
+      default: undefined,
     },
     paidAmount: {
       type: Number,
@@ -185,6 +230,18 @@ const membershipSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    extensionHistory: {
+      type: [extensionHistorySchema],
+      default: [],
+    },
+    freezeHistory: {
+      type: [freezeHistorySchema],
+      default: [],
+    },
+    lastReminderSentAt: {
+      type: Date,
+      default: null,
+    },
     pricingSnapshot: {
       type: mongoose.Schema.Types.Mixed,
       default: null,
@@ -203,14 +260,20 @@ const membershipSchema = new mongoose.Schema(
 
 // Pre-save hook to ensure amount and finalAmount stay synchronized
 membershipSchema.pre('save', function () {
-  if (this.finalAmount !== undefined && this.amount === 0) {
+  if (this.feeStatus === 'NOT_RECORDED' || this.feeNotRecorded === true) {
+    return;
+  }
+  if (this.finalAmount !== undefined && this.finalAmount !== null && this.amount === 0) {
     this.amount = this.finalAmount;
-  } else if (this.amount !== undefined && this.finalAmount === 0) {
+  } else if (this.amount !== undefined && this.amount !== null && this.finalAmount === 0) {
     this.finalAmount = this.amount;
   }
 });
 
 membershipSchema.index({ branchId: 1, status: 1, expiryDate: -1 });
+membershipSchema.index({ tenantId: 1, branchId: 1, status: 1, expiryDate: -1 });
+membershipSchema.index({ tenantId: 1, clientProfileId: 1, expiryDate: -1 });
+membershipSchema.index({ tenantId: 1, planId: 1, status: 1 });
 membershipSchema.index({ tenantId: 1, status: 1, expiryDate: 1 });
 membershipSchema.index({ tenantId: 1, expiryDate: 1 });
 membershipSchema.index({ userId: 1, status: 1, expiryDate: -1 });
@@ -218,6 +281,10 @@ membershipSchema.index({ userId: 1, createdAt: -1 });
 membershipSchema.index({ clientProfileId: 1, status: 1, expiryDate: -1 });
 membershipSchema.index({ clientProfileId: 1, createdAt: -1 });
 membershipSchema.index({ startDate: -1, createdAt: -1 });
+membershipSchema.index(
+  { tenantId: 1, idempotencyKey: 1 },
+  { unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string', $gt: '' } } }
+);
 
 membershipSchema.plugin(tenantPlugin, { compoundDateIndex: true });
 

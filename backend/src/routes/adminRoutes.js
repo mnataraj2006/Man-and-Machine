@@ -122,6 +122,12 @@ router.post(
   requireTenantPermission('memberships.renew'),
   adminController.renewClientMembership
 );
+router.get('/memberships/:id', adminController.getClientMembershipById);
+router.post('/memberships/:id/extend', adminController.extendClientMembership);
+router.post('/memberships/:id/freeze', adminController.freezeClientMembership);
+router.post('/memberships/:id/resume', adminController.resumeClientMembership);
+router.post('/memberships/:id/payments', adminController.recordMembershipPayment);
+router.post('/memberships/:id/reminder', adminController.sendMembershipReminder);
 router.put('/memberships/:id/status', adminController.updateClientMembershipStatus);
 
 // 6. Attendance Management

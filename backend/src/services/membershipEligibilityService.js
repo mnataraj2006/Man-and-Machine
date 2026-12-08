@@ -7,7 +7,9 @@ const ClientProfile = require('../models/ClientProfile');
 const BiometricEnrollment = require('../models/BiometricEnrollment');
 const BiometricUserMapping = require('../models/BiometricUserMapping');
 const SchedulerLock = require('../models/SchedulerLock');
-const { getKolkataEndOfToday, syncClientProfileMembership } = require('../utils/membershipSync');
+const Branch = require('../models/Branch');
+const { syncClientProfileMembership } = require('../utils/membershipSync');
+const { evaluateMembershipValidity, resolveTimezone } = require('./membershipValidityService');
 const { runWithSystemTenantContext } = require('../utils/tenantContext');
 
 const INSTANCE_ID = `${os.hostname()}-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
@@ -89,13 +91,17 @@ const evaluateClientMembershipEligibility = async (profile, { branchId = null, n
     };
   }
 
-  const endOfToday = getKolkataEndOfToday(now);
+  let tz = 'Asia/Kolkata';
+  const targetBranchId = branchId || profile.branchId;
+  if (targetBranchId) {
+    const branchDoc = await Branch.findById(targetBranchId).select('timezone').lean();
+    tz = resolveTimezone(branchDoc);
+  }
 
   // Find an active, within-period membership whose linked payment (if any) is not failed/refunded
   for (const m of memberships) {
-    if (m.status !== 'ACTIVE') continue;
-    if (new Date(m.startDate) > endOfToday) continue;
-    if (new Date(m.expiryDate) < now) continue;
+    const validity = evaluateMembershipValidity(m, { timezone: tz, now });
+    if (!validity.isValidToday) continue;
 
     if (m.paymentId) {
       const payment = await Payment.findById(m.paymentId).select('status').lean();
@@ -109,6 +115,8 @@ const evaluateClientMembershipEligibility = async (profile, { branchId = null, n
       accessDecision: 'ALLOWED',
       reason: 'ACTIVE',
       membershipStatus: 'ACTIVE',
+      effectiveStatus: validity.effectiveStatus,
+      validity,
       attendanceStatus: 'SUCCESS',
       activeMembership: m,
       latestMembership: memberships[0],
@@ -116,6 +124,7 @@ const evaluateClientMembershipEligibility = async (profile, { branchId = null, n
   }
 
   const latest = memberships[0];
+  const latestValidity = evaluateMembershipValidity(latest, { timezone: tz, now });
 
   if (latest.status === 'PENDING_PAYMENT' || latest.status === 'PENDING') {
     return {
@@ -129,7 +138,7 @@ const evaluateClientMembershipEligibility = async (profile, { branchId = null, n
     };
   }
 
-  if (latest.status === 'EXPIRED' || (latest.status === 'ACTIVE' && new Date(latest.expiryDate) < now)) {
+  if (latestValidity.effectiveStatus === 'EXPIRED') {
     return {
       eligible: false,
       accessDecision: 'DENIED',
@@ -141,7 +150,7 @@ const evaluateClientMembershipEligibility = async (profile, { branchId = null, n
     };
   }
 
-  if (latest.status === 'FROZEN' || latest.status === 'PAUSED') {
+  if (latestValidity.effectiveStatus === 'FROZEN') {
     return {
       eligible: false,
       accessDecision: 'DENIED',
@@ -153,7 +162,7 @@ const evaluateClientMembershipEligibility = async (profile, { branchId = null, n
     };
   }
 
-  if (latest.status === 'CANCELLED') {
+  if (latestValidity.effectiveStatus === 'CANCELLED') {
     return {
       eligible: false,
       accessDecision: 'DENIED',
@@ -291,15 +300,26 @@ const runMembershipExpirySweep = async ({ now = new Date() } = {}) => {
     lockAcquired = true;
     fencingToken = lock.fencingToken;
 
-    const expiredDocs = await Membership.find({
+    const candidateDocs = await Membership.find({
       status: 'ACTIVE',
       expiryDate: { $lt: now },
     }).lean();
 
+    const branchIds = [...new Set(candidateDocs.map((d) => String(d.branchId || '')).filter(Boolean))];
+    const branches = branchIds.length
+      ? await Branch.find({ _id: { $in: branchIds } }).select('timezone').lean()
+      : [];
+    const branchTzMap = new Map(branches.map((b) => [String(b._id), resolveTimezone(b)]));
+
+    const expiredDocs = candidateDocs.filter((m) => {
+      const tz = branchTzMap.get(String(m.branchId || '')) || 'Asia/Kolkata';
+      return evaluateMembershipValidity(m, { timezone: tz, now }).effectiveStatus === 'EXPIRED';
+    });
+
     if (expiredDocs.length > 0) {
       const ids = expiredDocs.map((d) => d._id);
       const upd = await Membership.updateMany(
-        { _id: { $in: ids }, status: 'ACTIVE', expiryDate: { $lt: now } },
+        { _id: { $in: ids }, status: 'ACTIVE' },
         { $set: { status: 'EXPIRED' } }
       );
       summary.expiredCount = upd.modifiedCount || 0;

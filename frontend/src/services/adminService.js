@@ -387,15 +387,24 @@ class AdminService {
     });
   }
 
-  async getClientMemberships(params = {}) {
+  async getMemberships(params = {}, options = {}) {
     const query = buildQueryString(params);
-    return this.request(`/memberships?${query}`);
+    return this.request(`/memberships${query ? `?${query}` : ''}`, options);
   }
 
-  async createClientMembership(data) {
+  async getClientMemberships(params = {}, options = {}) {
+    return this.getMemberships(params, options);
+  }
+
+  async getMembershipById(id) {
+    return this.request(`/memberships/${id}`);
+  }
+
+  async createClientMembership(data, idempotencyKey) {
     return this.request('/memberships', {
       method: 'POST',
-      body: JSON.stringify(data),
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
+      body: JSON.stringify(idempotencyKey ? { ...data, idempotencyKey } : data),
     });
   }
 
@@ -403,6 +412,42 @@ class AdminService {
     return this.request(`/memberships/${id}/status`, {
       method: 'PUT',
       body: JSON.stringify(actionData),
+    });
+  }
+
+  async extendMembership(id, data) {
+    return this.request(`/memberships/${id}/extend`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async freezeMembership(id, data) {
+    return this.request(`/memberships/${id}/freeze`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async resumeMembership(id, data = {}) {
+    return this.request(`/memberships/${id}/resume`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async recordMembershipPayment(id, data, idempotencyKey) {
+    return this.request(`/memberships/${id}/payments`, {
+      method: 'POST',
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
+      body: JSON.stringify(idempotencyKey ? { ...data, idempotencyKey } : data),
+    });
+  }
+
+  async sendMembershipReminder(id, data = {}) {
+    return this.request(`/memberships/${id}/reminder`, {
+      method: 'POST',
+      body: JSON.stringify(data),
     });
   }
 

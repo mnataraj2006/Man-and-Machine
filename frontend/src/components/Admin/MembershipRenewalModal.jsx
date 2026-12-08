@@ -342,15 +342,16 @@ export default function MembershipRenewalModal({
     >
       <div
         ref={modalRef}
-        className="bg-white text-[#141418] border border-[#E2E4E9] rounded-lg shadow-xl w-full max-w-5xl max-h-[94vh] flex flex-col overflow-hidden"
+        style={{ fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}
+        className="bg-white text-slate-900 border border-slate-200 rounded-xl shadow-xl w-full max-w-5xl max-h-[94vh] flex flex-col overflow-hidden"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-[#E2E4E9] bg-[#FAFAFB] shrink-0">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-slate-200 bg-white shrink-0">
           <div>
-            <h2 id="renewal-modal-title" className="text-base sm:text-lg font-semibold text-[#141418]">
-              Renew membership
+            <h2 id="renewal-modal-title" className="text-[18px] font-semibold text-slate-900">
+              Renew Membership
             </h2>
-            <p className="text-xs text-[#52525E] mt-0.5">
+            <p className="text-[13px] text-slate-600 mt-0.5">
               Review plan validity, billing summary, payment recording, and biometric access synchronization.
             </p>
           </div>
@@ -359,7 +360,7 @@ export default function MembershipRenewalModal({
             onClick={onClose}
             disabled={submitting}
             aria-label="Close modal"
-            className="p-1.5 rounded-md text-[#52525E] hover:text-[#141418] hover:bg-[#EAECEF] transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -952,33 +953,36 @@ export default function MembershipRenewalModal({
                 </section>
 
                 {submitError && (
-                  <div className="p-3 rounded-md bg-red-50 border border-red-200 text-xs text-red-700" role="alert">
+                  <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-[13px] text-red-700" role="alert">
                     {submitError}
                   </div>
                 )}
-
-                {/* 7. Confirmation Actions */}
-                <div className="flex items-center justify-end gap-2.5 pt-1">
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    disabled={submitting}
-                    className="h-10 px-4 rounded-md border border-[#D1D5DB] bg-white hover:bg-[#F3F4F6] text-xs font-medium text-[#141418] cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={submitting || previewLoading || Boolean(previewError) || !selectedPlanId}
-                    className="h-10 px-5 rounded-md bg-[#D62E1F] hover:bg-[#B82518] text-white text-xs font-medium disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                  >
-                    {submitting ? 'Processing renewal...' : 'Confirm renewal'}
-                  </button>
-                </div>
               </div>
             </form>
           ) : null}
         </div>
+
+        {/* Fixed Save / Cancel Footer */}
+        {context && !loadingContext && !contextError && !successResult && (
+          <div className="shrink-0 flex items-center justify-end gap-2.5 px-4 sm:px-6 py-3.5 border-t border-slate-200 bg-white">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={submitting}
+              className="min-h-[40px] px-4 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[14px] font-medium text-slate-700 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="membership-renewal-form"
+              disabled={submitting || previewLoading || Boolean(previewError) || !selectedPlanId}
+              className="min-h-[40px] px-5 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-[14px] font-semibold disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            >
+              {submitting ? 'Processing renewal...' : 'Confirm Renewal'}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

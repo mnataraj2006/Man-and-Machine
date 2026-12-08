@@ -46,6 +46,23 @@ const {
   syncClientProfileMembership,
   resolveMembershipPlanPricing,
 } = require('../utils/membershipSync');
+const {
+  evaluateMembershipValidity,
+  getTodayBoundariesInTz,
+  resolveTimezone,
+  getDatePartsInTz,
+  startOfDayInTz,
+  endOfDayInTz,
+  addDaysToDateStr,
+  daysBetweenDateStrs,
+  calculateExpiryDateStr,
+} = require('../services/membershipValidityService');
+const { resolveMembershipFinancials } = require('../services/membershipFinancialService');
+const {
+  syncMemberBiometricAccessOnMembershipChange,
+  getMemberBiometricAccessSummary,
+} = require('../services/biometricAccessControlService');
+const PlatformAuditLog = require('../models/PlatformAuditLog');
 
 // Helper to construct branch query filter
 const getBranchFilter = (branchId) => {
@@ -4066,37 +4083,158 @@ const resolveMembershipClientSummary = (m) => {
   };
 };
 
+const buildMembershipStatusFilter = (status, { startOfToday, endOfToday, endOfExpiringSoonWindow }) => {
+  const s = String(status || '').toUpperCase().trim();
+  if (!s || s === 'ALL') return null;
+  if (s === 'CANCELLED') {
+    return { $or: [{ status: 'CANCELLED' }, { 'reversal.isReversed': true }] };
+  }
+  if (s === 'FROZEN' || s === 'PAUSED') {
+    return { status: { $in: ['FROZEN', 'PAUSED'] }, 'reversal.isReversed': { $ne: true } };
+  }
+  if (s === 'PENDING_PAYMENT' || s === 'PENDING') {
+    return {
+      status: { $in: ['PENDING_PAYMENT', 'PENDING'] },
+      'reversal.isReversed': { $ne: true },
+      startDate: { $lte: endOfToday },
+    };
+  }
+  if (s === 'UPCOMING') {
+    return {
+      status: { $in: ['ACTIVE', 'PENDING', 'PENDING_PAYMENT'] },
+      'reversal.isReversed': { $ne: true },
+      startDate: { $gt: endOfToday },
+      expiryDate: { $gte: startOfToday },
+    };
+  }
+  if (s === 'EXPIRED') {
+    return {
+      'reversal.isReversed': { $ne: true },
+      status: { $nin: ['CANCELLED', 'FROZEN', 'PAUSED', 'PENDING', 'PENDING_PAYMENT'] },
+      expiryDate: { $lt: startOfToday },
+    };
+  }
+  if (s === 'EXPIRING_SOON') {
+    return {
+      'reversal.isReversed': { $ne: true },
+      status: { $in: ['ACTIVE', 'EXPIRED'] },
+      startDate: { $lte: endOfToday },
+      expiryDate: { $gte: startOfToday, $lte: endOfExpiringSoonWindow },
+    };
+  }
+  if (s === 'ACTIVE') {
+    return {
+      'reversal.isReversed': { $ne: true },
+      status: { $in: ['ACTIVE', 'EXPIRED'] },
+      startDate: { $lte: endOfToday },
+      expiryDate: { $gte: startOfToday },
+    };
+  }
+  return { status: s };
+};
+
 const getClientMemberships = async (req, res, next) => {
   try {
-    const { branchId, status, expiringSoon } = req.query;
-    const { page, limit, skip, sortBy, sortOrder, searchRegex } = parsePagination(req.query, {
+    const {
+      branchId,
+      planId,
+      status,
+      expiringSoon,
+      startDateFrom,
+      startDateTo,
+      expiryFrom,
+      expiryTo,
+      paymentStatus,
+    } = req.query;
+    const { page, limit, skip, sortBy, sortOrder, searchRegex, search } = parsePagination(req.query, {
       defaultLimit: 25,
       maxLimit: 100,
-      allowedSortFields: ['expiryDate', 'createdAt', 'startDate', 'status'],
+      allowedSortFields: ['expiryDate', 'createdAt', 'startDate', 'status', 'finalAmount', 'planName'],
       defaultSortBy: 'expiryDate',
       defaultSortOrder: 'asc',
     });
 
-    const tenantFilter = getTenantFilter(req);
-    const query = { ...tenantFilter };
+    const tenantId = requireTenantId(req);
+    const tenantFilter = { tenantId };
+    const baseScopeQuery = { ...tenantFilter };
 
-    if (branchId && branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(branchId)) {
-      query.branchId = branchId;
+    const adminBranchId = req.user?.branchId?._id || req.user?.branchId || null;
+    const tenantWideRoles = ['GYM_OWNER', 'ADMIN', 'GYM_ADMIN', 'PLATFORM_OWNER'];
+    const isTenantWide = tenantWideRoles.includes(req.user?.role);
+
+    if (!isTenantWide && adminBranchId) {
+      if (branchId && branchId !== 'ALL' && branchId !== 'all' && String(branchId) !== String(adminBranchId)) {
+        return res.status(403).json({
+          success: false,
+          message: 'Forbidden: cannot access memberships for another branch.',
+        });
+      }
+      baseScopeQuery.branchId = adminBranchId;
+    } else if (branchId && branchId !== 'ALL' && branchId !== 'all' && mongoose.Types.ObjectId.isValid(branchId)) {
+      baseScopeQuery.branchId = branchId;
     }
 
-    if (status && status !== 'ALL') {
-      query.status = status;
+    let branchTz = 'Asia/Kolkata';
+    if (baseScopeQuery.branchId) {
+      const b = await Branch.findById(baseScopeQuery.branchId).select('timezone').lean();
+      branchTz = resolveTimezone(b);
     }
-
     const now = new Date();
+    const boundaries = getTodayBoundariesInTz(branchTz, now);
+
+    const andConditions = [baseScopeQuery];
+
+    if (planId && planId !== 'ALL' && mongoose.Types.ObjectId.isValid(planId)) {
+      andConditions.push({ planId });
+    }
+
     if (expiringSoon === '7') {
-      const in7Days = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-      query.expiryDate = { $gte: now, $lte: in7Days };
-      query.status = 'ACTIVE';
+      andConditions.push(buildMembershipStatusFilter('EXPIRING_SOON', boundaries));
     } else if (expiringSoon === '30') {
-      const in30Days = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
-      query.expiryDate = { $gte: now, $lte: in30Days };
-      query.status = 'ACTIVE';
+      const in30Days = endOfDayInTz(addDaysToDateStr(boundaries.todayDateStr, 30), branchTz);
+      andConditions.push({
+        'reversal.isReversed': { $ne: true },
+        status: { $in: ['ACTIVE', 'EXPIRED'] },
+        startDate: { $lte: boundaries.endOfToday },
+        expiryDate: { $gte: boundaries.startOfToday, $lte: in30Days },
+      });
+    } else if (status && status !== 'ALL') {
+      const statusCond = buildMembershipStatusFilter(status, boundaries);
+      if (statusCond) andConditions.push(statusCond);
+    }
+
+    if (startDateFrom || startDateTo) {
+      const startRange = {};
+      if (startDateFrom) startRange.$gte = startOfDayInTz(String(startDateFrom).slice(0, 10), branchTz);
+      if (startDateTo) startRange.$lte = endOfDayInTz(String(startDateTo).slice(0, 10), branchTz);
+      andConditions.push({ startDate: startRange });
+    }
+
+    if (expiryFrom || expiryTo) {
+      const expRange = {};
+      if (expiryFrom) expRange.$gte = startOfDayInTz(String(expiryFrom).slice(0, 10), branchTz);
+      if (expiryTo) expRange.$lte = endOfDayInTz(String(expiryTo).slice(0, 10), branchTz);
+      andConditions.push({ expiryDate: expRange });
+    }
+
+    if (paymentStatus && paymentStatus !== 'ALL') {
+      const ps = String(paymentStatus).toUpperCase().trim();
+      if (ps === 'FREE') {
+        andConditions.push({ $or: [{ isFree: true }, { feeStatus: 'FREE' }, { paymentStatus: 'FREE' }] });
+      } else if (ps === 'NOT_RECORDED') {
+        andConditions.push({ $or: [{ feeStatus: 'NOT_RECORDED' }, { feeNotRecorded: true }, { paymentStatus: 'NOT_RECORDED' }] });
+      } else if (ps === 'PARTIAL' || ps === 'PARTIALLY_PAID') {
+        andConditions.push({ paymentStatus: { $in: ['PARTIAL', 'PARTIALLY_PAID'] } });
+      } else if (ps === 'PAID') {
+        andConditions.push({
+          paymentStatus: 'PAID',
+          feeStatus: { $nin: ['FREE', 'NOT_RECORDED'] },
+          isFree: { $ne: true },
+          feeNotRecorded: { $ne: true },
+        });
+      } else if (ps === 'UNPAID') {
+        andConditions.push({ paymentStatus: { $in: ['UNPAID', 'PENDING_APPROVAL'] } });
+      }
     }
 
     if (searchRegex) {
@@ -4117,30 +4255,102 @@ const getClientMemberships = async (req, res, next) => {
       ]);
       const uIds = matchedUsers.map((u) => u._id);
       const pIds = matchedProfiles.map((p) => p._id);
-      query.$or = [
+      const searchOr = [
         { planName: searchRegex },
+        { invoiceNumber: searchRegex },
         ...(uIds.length > 0 ? [{ userId: { $in: uIds } }] : []),
         ...(pIds.length > 0 ? [{ clientProfileId: { $in: pIds } }] : []),
       ];
+      if (search && mongoose.Types.ObjectId.isValid(search.trim())) {
+        searchOr.push({ _id: new mongoose.Types.ObjectId(search.trim()) });
+      }
+      andConditions.push({ $or: searchOr });
     }
 
-    const [total, rawMemberships] = await Promise.all([
+    const query = andConditions.length === 1 ? andConditions[0] : { $and: andConditions };
+
+    const [
+      total,
+      rawMemberships,
+      totalMembershipsCount,
+      activeMembershipsCount,
+      expiringSoonMembershipsCount,
+      expiredMembershipsCount,
+      frozenMembershipsCount,
+      upcomingMembershipsCount,
+    ] = await Promise.all([
       Membership.countDocuments(query),
       Membership.find(query)
         .sort({ [sortBy]: sortOrder, _id: sortOrder })
         .skip(skip)
         .limit(limit)
-        .select('userId clientProfileId branchId planId planName status startDate expiryDate durationDays durationMonths amount finalAmount paidAmount outstandingAmount paymentStatus renewalRequested createdAt')
         .populate('userId', 'name email phone status')
         .populate('clientProfileId', 'clientId name email phone accountAccessStatus')
-        .populate('branchId', 'name city')
+        .populate('branchId', 'name city timezone')
+        .populate('planId', 'name isFree planType')
         .lean(),
+      Membership.countDocuments(baseScopeQuery),
+      Membership.countDocuments({ ...baseScopeQuery, ...buildMembershipStatusFilter('ACTIVE', boundaries) }),
+      Membership.countDocuments({ ...baseScopeQuery, ...buildMembershipStatusFilter('EXPIRING_SOON', boundaries) }),
+      Membership.countDocuments({ ...baseScopeQuery, ...buildMembershipStatusFilter('EXPIRED', boundaries) }),
+      Membership.countDocuments({ ...baseScopeQuery, ...buildMembershipStatusFilter('FROZEN', boundaries) }),
+      Membership.countDocuments({ ...baseScopeQuery, ...buildMembershipStatusFilter('UPCOMING', boundaries) }),
     ]);
 
-    const memberships = rawMemberships.map((m) => ({
-      ...m,
-      clientSummary: resolveMembershipClientSummary(m),
-    }));
+    const membershipIds = rawMemberships.map((m) => m._id);
+    const pagePayments = membershipIds.length
+      ? await Payment.find({ tenantId, membershipId: { $in: membershipIds } }).lean()
+      : [];
+    const paymentsByMembership = new Map();
+    for (const p of pagePayments) {
+      const key = String(p.membershipId);
+      if (!paymentsByMembership.has(key)) paymentsByMembership.set(key, []);
+      paymentsByMembership.get(key).push(p);
+    }
+
+    // Batch-load biometric access summary once per unique (client, branch) pair to avoid N+1
+    const bioKeys = new Map();
+    for (const m of rawMemberships) {
+      const cId = m.clientProfileId?._id || m.clientProfileId || m.userId?._id || m.userId;
+      const bId = m.branchId?._id || m.branchId;
+      if (!cId) continue;
+      const key = `${String(cId)}:${String(bId || '')}`;
+      if (!bioKeys.has(key)) {
+        bioKeys.set(key, { clientId: cId, branchId: bId || null });
+      }
+    }
+
+    const bioSummaryMap = new Map();
+    await Promise.all(
+      Array.from(bioKeys.entries()).map(async ([key, { clientId, branchId: bId }]) => {
+        try {
+          const summary = await getMemberBiometricAccessSummary({ tenantId, clientId, branchId: bId });
+          bioSummaryMap.set(key, summary);
+        } catch (_err) {
+          bioSummaryMap.set(key, null);
+        }
+      })
+    );
+
+    const memberships = rawMemberships.map((m) => {
+      const tz = resolveTimezone(m.branchId || branchTz);
+      const validity = evaluateMembershipValidity(m, { timezone: tz, now });
+      const financials = resolveMembershipFinancials(m, paymentsByMembership.get(String(m._id)) || []);
+      const cId = m.clientProfileId?._id || m.clientProfileId || m.userId?._id || m.userId;
+      const bId = m.branchId?._id || m.branchId;
+      const bioKey = cId ? `${String(cId)}:${String(bId || '')}` : null;
+      return {
+        ...m,
+        clientSummary: resolveMembershipClientSummary(m),
+        validity,
+        effectiveStatus: validity.effectiveStatus,
+        isValidToday: validity.isValidToday,
+        daysRemaining: validity.daysRemaining,
+        expiryLabel: validity.expiryLabel,
+        financials,
+        biometricSummary: bioKey ? bioSummaryMap.get(bioKey) || null : null,
+      };
+    });
 
     const paginationMeta = buildPaginationMeta({ page, limit, total });
 
@@ -4148,7 +4358,77 @@ const getClientMemberships = async (req, res, next) => {
       success: true,
       count: memberships.length,
       ...paginationMeta,
+      summary: {
+        totalMemberships: totalMembershipsCount,
+        activeMemberships: activeMembershipsCount,
+        expiringSoonMemberships: expiringSoonMembershipsCount,
+        expiredMemberships: expiredMembershipsCount,
+        frozenMemberships: frozenMembershipsCount,
+        upcomingMemberships: upcomingMembershipsCount,
+      },
       memberships,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getClientMembershipById = async (req, res, next) => {
+  try {
+    const tenantId = requireTenantId(req);
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid membership ID.' });
+    }
+
+    const membership = await Membership.findOne({ _id: id, tenantId })
+      .populate('userId', 'name email phone status')
+      .populate('clientProfileId', 'clientId name email phone accountAccessStatus')
+      .populate('branchId', 'name city timezone')
+      .populate('planId', 'name isFree planType durationDays durationMonths')
+      .populate('assignedBy', 'name role')
+      .populate('renewedBy', 'name role')
+      .populate('trainerId', 'name')
+      .lean();
+
+    if (!membership) {
+      return res.status(404).json({ success: false, message: 'Membership record not found.' });
+    }
+
+    const targetBranchId = membership.branchId?._id || membership.branchId;
+    enforceAdminBranchAccess(req.user, targetBranchId);
+
+    const [payments, invoices, biometricSummary] = await Promise.all([
+      Payment.find({ tenantId, membershipId: membership._id }).sort({ date: -1, createdAt: -1 }).lean(),
+      Invoice.find({ tenantId, membershipId: membership._id }).sort({ invoiceDate: -1 }).lean(),
+      getMemberBiometricAccessSummary({
+        tenantId,
+        clientId: membership.clientProfileId?._id || membership.clientProfileId || membership.userId?._id || membership.userId,
+        branchId: targetBranchId,
+      }).catch(() => null),
+    ]);
+
+    const tz = resolveTimezone(membership.branchId);
+    const validity = evaluateMembershipValidity(membership, { timezone: tz });
+    const financials = resolveMembershipFinancials(membership, payments);
+
+    res.status(200).json({
+      success: true,
+      membership: {
+        ...membership,
+        clientSummary: resolveMembershipClientSummary(membership),
+        validity,
+        effectiveStatus: validity.effectiveStatus,
+        isValidToday: validity.isValidToday,
+        daysRemaining: validity.daysRemaining,
+        expiryLabel: validity.expiryLabel,
+        financials,
+        biometricSummary,
+      },
+      payments,
+      invoices,
+      extensionHistory: membership.extensionHistory || [],
+      freezeHistory: membership.freezeHistory || [],
     });
   } catch (err) {
     next(err);
@@ -4180,6 +4460,19 @@ const createClientMembership = async (req, res, next) => {
 
     try {
       const tenantId = requireTenantId(req);
+      const idempotencyKey = String(req.headers['idempotency-key'] || req.body.idempotencyKey || '').trim();
+      if (idempotencyKey) {
+        const existingByKey = await Membership.findOne({ tenantId, idempotencyKey }).lean();
+        if (existingByKey) {
+          return res.status(200).json({
+            success: true,
+            deduplicated: true,
+            message: 'Membership already created for this request.',
+            membership: existingByKey,
+          });
+        }
+      }
+
       const tenantFilter = { tenantId };
       const profile = clientProfileId
         ? await ClientProfile.findOne({ _id: clientProfileId, ...tenantFilter })
@@ -4219,8 +4512,9 @@ const createClientMembership = async (req, res, next) => {
     if (!targetBranchId) {
       return res.status(400).json({ success: false, message: 'Client must be associated with a valid gym branch.' });
     }
-    await assertBranchBelongsToTenant(targetBranchId, req, { requireActive: true });
+    const branchDoc = await assertBranchBelongsToTenant(targetBranchId, req, { requireActive: true });
     enforceAdminBranchAccess(req.user, targetBranchId);
+    const branchTz = resolveTimezone(branchDoc);
 
     let plan = null;
     if (planId) {
@@ -4281,9 +4575,17 @@ const createClientMembership = async (req, res, next) => {
       if (durationMonths) snapshot.durationMonths = Number(durationMonths);
     }
 
-    // Calculate expiry date using durationDays
-    const sDate = startDate ? new Date(startDate) : new Date();
-    const expDate = new Date(sDate.getTime() + snapshot.durationDays * 24 * 60 * 60 * 1000);
+    // Calculate timezone-aware start & expiry dates (valid through end of expiry day in gym timezone)
+    const startDateStr = startDate
+      ? getDatePartsInTz(new Date(startDate), branchTz).dateStr
+      : getDatePartsInTz(new Date(), branchTz).dateStr;
+    const sDate = startOfDayInTz(startDateStr, branchTz);
+    const hasCustomDays = durationDays && Number(durationDays) > 0 && (!plan || Number(durationDays) !== Number(plan.durationDays));
+    const expiryDateStr =
+      plan && !hasCustomDays
+        ? calculateExpiryDateStr({ startDateStr, plan })
+        : addDaysToDateStr(startDateStr, Math.max(1, Number(snapshot.durationDays || 30)) - 1);
+    const expDate = endOfDayInTz(expiryDateStr, branchTz);
 
     const normalizedMethod = String(req.body.paymentMethod || 'CASH').toUpperCase().trim();
     const isCashPayment = normalizedMethod === 'CASH' && snapshot.finalAmount > 0;
@@ -4309,12 +4611,35 @@ const createClientMembership = async (req, res, next) => {
       : isDeferredPayment
       ? 0
       : snapshot.finalAmount;
+    const clampedInitialPaid = Math.min(snapshot.finalAmount, Math.max(0, Number(initialPaid) || 0));
     const allowAccessWithBalance = !isCashPayment && req.body.allowAccessWithBalance === true;
     const memStatus = isCashPayment
       ? 'PENDING_PAYMENT'
-      : snapshot.finalAmount === 0 || initialPaid >= snapshot.finalAmount || allowAccessWithBalance
+      : snapshot.finalAmount === 0 || clampedInitialPaid >= snapshot.finalAmount || allowAccessWithBalance
       ? 'ACTIVE'
       : 'PENDING_PAYMENT';
+
+    let discountAmt = 0;
+    if (snapshot.discountType === 'FIXED') discountAmt = snapshot.discountValue || 0;
+    else if (snapshot.discountType === 'PERCENTAGE') {
+      discountAmt = ((snapshot.basePrice + snapshot.joiningFee) * (snapshot.discountValue || 0)) / 100;
+    }
+    const isFreePlan = Boolean(plan?.isFree) || (snapshot.basePrice === 0 && snapshot.joiningFee === 0 && discountAmt === 0 && snapshot.finalAmount === 0);
+    const computedFeeStatus = isFreePlan
+      ? 'FREE'
+      : snapshot.finalAmount === 0 && discountAmt > 0
+      ? 'DISCOUNTED_ZERO'
+      : 'RECORDED';
+    const computedOutstanding = Math.max(0, snapshot.finalAmount - clampedInitialPaid);
+    const computedPaymentStatus = isFreePlan
+      ? 'FREE'
+      : isCashPayment
+      ? 'PENDING_APPROVAL'
+      : clampedInitialPaid >= snapshot.finalAmount
+      ? 'PAID'
+      : clampedInitialPaid > 0
+      ? 'PARTIAL'
+      : 'UNPAID';
 
     const membership = await Membership.create({
       userId: user?._id || null,
@@ -4331,8 +4656,16 @@ const createClientMembership = async (req, res, next) => {
       joiningFee: snapshot.joiningFee,
       discountType: snapshot.discountType,
       discountValue: snapshot.discountValue,
+      discountAmount: discountAmt,
       finalAmount: snapshot.finalAmount,
       amount: snapshot.finalAmount,
+      paidAmount: clampedInitialPaid,
+      outstandingAmount: computedOutstanding,
+      paymentStatus: computedPaymentStatus,
+      feeStatus: computedFeeStatus,
+      isFree: isFreePlan,
+      feeNotRecorded: false,
+      ...(idempotencyKey ? { idempotencyKey } : {}),
       paymentMethod: normalizedMethod,
       assignedBy: req.user ? req.user._id : null,
     });
@@ -4371,16 +4704,28 @@ const createClientMembership = async (req, res, next) => {
       });
       generatedInvoice = finRes.invoice;
       generatedPayment = finRes.payment || null;
+      if (finRes.invoice) {
+        membership.invoiceId = finRes.invoice._id;
+        membership.invoiceNumber = finRes.invoice.invoiceNumber || '';
+      }
       if (finRes.payment) {
         membership.paymentId = finRes.payment._id;
+      }
+      if (finRes.invoice || finRes.payment) {
         await membership.save();
       }
     }
 
     const syncedMembership = await syncClientProfileMembership({ userId: user?._id || null, clientProfileId: profile?._id || null });
-    if (syncedMembership?.profile) {
-      const { syncBiometricAccessForClient } = require('../services/membershipEligibilityService');
-      await syncBiometricAccessForClient(syncedMembership.profile, { actorUserId: req.user?._id || null }).catch(() => {});
+    const bioTargetId = syncedMembership?.profile?._id || profile?._id || user?._id;
+    if (bioTargetId) {
+      await syncMemberBiometricAccessOnMembershipChange({
+        tenantId,
+        clientId: bioTargetId,
+        branchId: targetBranchId,
+        reason: 'MEMBERSHIP_ASSIGNED',
+        triggeredBy: req.user?._id || null,
+      }).catch(() => {});
     }
 
     let biometricEnrollment = null;
@@ -4524,6 +4869,439 @@ const renewClientMembership = async (req, res, next) => {
   }
 };
 
+const extendClientMembership = async (req, res, next) => {
+  try {
+    const tenantId = requireTenantId(req);
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid membership ID.' });
+    }
+
+    const days = Number(req.body.additionalDays);
+    if (!Number.isInteger(days) || days < 1 || days > 3650) {
+      return res.status(400).json({ success: false, message: 'additionalDays must be an integer between 1 and 3650.' });
+    }
+
+    const membership = await Membership.findOne({ _id: id, tenantId });
+    if (!membership) {
+      return res.status(404).json({ success: false, message: 'Membership record not found.' });
+    }
+    enforceAdminBranchAccess(req.user, membership.branchId);
+
+    if (membership.status === 'CANCELLED' || membership.reversal?.isReversed) {
+      return res.status(400).json({ success: false, message: 'Cannot extend a cancelled membership.' });
+    }
+
+    const branch = await Branch.findById(membership.branchId).select('timezone').lean();
+    const branchTz = resolveTimezone(branch);
+    const now = new Date();
+    const validity = evaluateMembershipValidity(membership, { timezone: branchTz, now });
+
+    const previousExpiryDate = membership.expiryDate;
+    const newExpDateStr = validity.isValidToday && validity.expiryDateStr
+      ? addDaysToDateStr(validity.expiryDateStr, days)
+      : addDaysToDateStr(validity.todayDateStr, days - 1);
+    const newExpiryDate = endOfDayInTz(newExpDateStr, branchTz);
+
+    membership.expiryDate = newExpiryDate;
+    membership.durationDays = Number(membership.durationDays || 0) + days;
+    if (membership.status === 'EXPIRED') {
+      membership.status = 'ACTIVE';
+    }
+
+    const charge = Math.max(0, Number(req.body.additionalCharge) || 0);
+    const isComplimentary = req.body.isComplimentary !== undefined ? Boolean(req.body.isComplimentary) : charge === 0;
+    const reason = String(req.body.reason || '').trim();
+
+    let generatedInvoice = null;
+    let generatedPayment = null;
+    // Never create fake payments or invoices for complimentary extensions
+    if (!isComplimentary && charge > 0) {
+      const normalizedMethod = String(req.body.paymentMethod || membership.paymentMethod || 'UPI').toUpperCase().trim();
+      const paidNow =
+        req.body.paidAmount !== undefined ? Math.min(charge, Math.max(0, Number(req.body.paidAmount) || 0)) : charge;
+
+      const finRes = await financeService.createInvoiceAndOptionalPayment({
+        clientId: membership.userId || null,
+        clientProfileId: membership.clientProfileId || null,
+        branchId: membership.branchId,
+        membershipId: membership._id,
+        category: 'MEMBERSHIP_RENEWAL',
+        description: `Membership Extension (+${days} days): ${membership.planName}${reason ? ` (${reason})` : ''}`,
+        subtotal: charge,
+        totalAmount: charge,
+        paidAmount: paidNow,
+        paymentMethod: normalizedMethod,
+        invoiceDate: now,
+        createdBy: req.user ? req.user._id : null,
+      });
+      generatedInvoice = finRes.invoice || null;
+      generatedPayment = finRes.payment || null;
+
+      if (!membership.feeNotRecorded && membership.feeStatus !== 'NOT_RECORDED') {
+        const nextFinal = (Number(membership.finalAmount ?? membership.amount) || 0) + charge;
+        const nextPaid = (Number(membership.paidAmount) || 0) + paidNow;
+        membership.finalAmount = nextFinal;
+        membership.amount = nextFinal;
+        membership.paidAmount = nextPaid;
+        membership.outstandingAmount = Math.max(0, nextFinal - nextPaid);
+        membership.isFree = false;
+        membership.feeStatus = 'RECORDED';
+        membership.paymentStatus =
+          membership.outstandingAmount <= 0 ? 'PAID' : nextPaid > 0 ? 'PARTIAL' : 'UNPAID';
+      }
+    }
+
+    membership.extensionHistory.push({
+      previousExpiryDate,
+      newExpiryDate,
+      daysAdded: days,
+      reason,
+      isComplimentary,
+      additionalCharge: isComplimentary ? 0 : charge,
+      extendedBy: req.user ? req.user._id : null,
+      extendedAt: now,
+    });
+
+    await membership.save();
+
+    const synced = await syncClientProfileMembership({
+      userId: membership.userId,
+      clientProfileId: membership.clientProfileId,
+    });
+    const bioClientId = synced?.profile?._id || membership.clientProfileId || membership.userId;
+    if (bioClientId) {
+      await syncMemberBiometricAccessOnMembershipChange({
+        tenantId,
+        clientId: bioClientId,
+        branchId: membership.branchId,
+        reason: 'MEMBERSHIP_EXTENDED',
+        triggeredBy: req.user?._id || null,
+      }).catch(() => {});
+    }
+
+    PlatformAuditLog.create({
+      tenantId,
+      actorUserId: req.user?._id || null,
+      action: 'MEMBERSHIP_EXTENDED',
+      targetType: 'Membership',
+      targetId: membership._id,
+      metadata: { daysAdded: days, previousExpiryDate, newExpiryDate, isComplimentary, additionalCharge: charge, reason },
+    }).catch(() => {});
+
+    res.status(200).json({
+      success: true,
+      message: `Membership extended by ${days} day(s).`,
+      membership,
+      ...(generatedInvoice ? { invoice: generatedInvoice } : {}),
+      ...(generatedPayment ? { payment: generatedPayment } : {}),
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const freezeClientMembership = async (req, res, next) => {
+  try {
+    const tenantId = requireTenantId(req);
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid membership ID.' });
+    }
+
+    const membership = await Membership.findOne({ _id: id, tenantId });
+    if (!membership) {
+      return res.status(404).json({ success: false, message: 'Membership record not found.' });
+    }
+    enforceAdminBranchAccess(req.user, membership.branchId);
+
+    if (membership.status === 'CANCELLED' || membership.reversal?.isReversed) {
+      return res.status(400).json({ success: false, message: 'Cannot freeze a cancelled membership.' });
+    }
+    if (membership.status === 'FROZEN' || membership.status === 'PAUSED') {
+      return res.status(400).json({ success: false, message: 'Membership is already frozen.' });
+    }
+
+    const now = new Date();
+    const reason = String(req.body.reason || '').trim();
+
+    membership.status = 'FROZEN';
+    membership.freezeHistory.push({
+      action: 'FREEZE',
+      frozenAt: now,
+      resumedAt: null,
+      reason,
+      daysFrozen: 0,
+      performedBy: req.user ? req.user._id : null,
+    });
+
+    await membership.save();
+
+    const synced = await syncClientProfileMembership({
+      userId: membership.userId,
+      clientProfileId: membership.clientProfileId,
+    });
+    const bioClientId = synced?.profile?._id || membership.clientProfileId || membership.userId;
+    if (bioClientId) {
+      await syncMemberBiometricAccessOnMembershipChange({
+        tenantId,
+        clientId: bioClientId,
+        branchId: membership.branchId,
+        reason: 'MEMBERSHIP_FROZEN',
+        triggeredBy: req.user?._id || null,
+      }).catch(() => {});
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Membership frozen successfully.',
+      membership,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const resumeClientMembership = async (req, res, next) => {
+  try {
+    const tenantId = requireTenantId(req);
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid membership ID.' });
+    }
+
+    const membership = await Membership.findOne({ _id: id, tenantId });
+    if (!membership) {
+      return res.status(404).json({ success: false, message: 'Membership record not found.' });
+    }
+    enforceAdminBranchAccess(req.user, membership.branchId);
+
+    if (membership.status !== 'FROZEN' && membership.status !== 'PAUSED') {
+      return res.status(400).json({ success: false, message: 'Only a frozen or paused membership can be resumed.' });
+    }
+
+    const branch = await Branch.findById(membership.branchId).select('timezone').lean();
+    const branchTz = resolveTimezone(branch);
+    const now = new Date();
+    const reason = String(req.body.reason || '').trim();
+    const extendByFrozenDays = req.body.extendByFrozenDays !== false;
+
+    const lastFreeze = [...(membership.freezeHistory || [])]
+      .reverse()
+      .find((entry) => entry.action === 'FREEZE' && !entry.resumedAt);
+
+    let daysFrozen = 0;
+    if (lastFreeze?.frozenAt) {
+      const frozenStr = getDatePartsInTz(lastFreeze.frozenAt, branchTz).dateStr;
+      const todayStr = getDatePartsInTz(now, branchTz).dateStr;
+      daysFrozen = Math.max(0, daysBetweenDateStrs(frozenStr, todayStr));
+      lastFreeze.resumedAt = now;
+      lastFreeze.daysFrozen = daysFrozen;
+    }
+
+    if (extendByFrozenDays && daysFrozen > 0 && membership.expiryDate) {
+      const expStr = getDatePartsInTz(membership.expiryDate, branchTz).dateStr;
+      const extendedStr = addDaysToDateStr(expStr, daysFrozen);
+      membership.expiryDate = endOfDayInTz(extendedStr, branchTz);
+      membership.durationDays = Number(membership.durationDays || 0) + daysFrozen;
+    }
+
+    membership.status = 'ACTIVE';
+    membership.freezeHistory.push({
+      action: 'RESUME',
+      frozenAt: lastFreeze?.frozenAt || null,
+      resumedAt: now,
+      reason,
+      daysFrozen,
+      extendedExpiryDate: membership.expiryDate,
+      performedBy: req.user ? req.user._id : null,
+    });
+
+    await membership.save();
+
+    const synced = await syncClientProfileMembership({
+      userId: membership.userId,
+      clientProfileId: membership.clientProfileId,
+    });
+    const bioClientId = synced?.profile?._id || membership.clientProfileId || membership.userId;
+    if (bioClientId) {
+      await syncMemberBiometricAccessOnMembershipChange({
+        tenantId,
+        clientId: bioClientId,
+        branchId: membership.branchId,
+        reason: 'MEMBERSHIP_RESUMED',
+        triggeredBy: req.user?._id || null,
+      }).catch(() => {});
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Membership resumed successfully.',
+      daysFrozen,
+      membership,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const recordMembershipPayment = async (req, res, next) => {
+  try {
+    const tenantId = requireTenantId(req);
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid membership ID.' });
+    }
+
+    const payAmount = Number(req.body.amount);
+    if (!Number.isFinite(payAmount) || payAmount <= 0) {
+      return res.status(400).json({ success: false, message: 'Payment amount must be greater than zero.' });
+    }
+
+    const membership = await Membership.findOne({ _id: id, tenantId });
+    if (!membership) {
+      return res.status(404).json({ success: false, message: 'Membership record not found.' });
+    }
+    enforceAdminBranchAccess(req.user, membership.branchId);
+
+    const paymentMethod = String(req.body.paymentMethod || membership.paymentMethod || 'UPI').toUpperCase().trim();
+    const paymentDate = req.body.paymentDate ? new Date(req.body.paymentDate) : new Date();
+    const referenceNumber = String(req.body.referenceNumber || '').trim();
+    const notes = String(req.body.notes || '').trim();
+
+    let payment = null;
+    let invoice = null;
+
+    if (membership.invoiceId) {
+      const recRes = await financeService.recordPaymentOnInvoice(membership.invoiceId, {
+        amount: payAmount,
+        paymentMethod,
+        paymentDate,
+        referenceNumber,
+        notes,
+        createdBy: req.user ? req.user._id : null,
+      });
+      payment = recRes.payment || null;
+      invoice = recRes.invoice || null;
+    } else {
+      const agreed = Number(membership.finalAmount ?? membership.amount) || payAmount;
+      const finRes = await financeService.createInvoiceAndOptionalPayment({
+        clientId: membership.userId || null,
+        clientProfileId: membership.clientProfileId || null,
+        branchId: membership.branchId,
+        membershipId: membership._id,
+        category: 'MEMBERSHIP_PURCHASE',
+        description: `Membership Payment: ${membership.planName}`,
+        subtotal: agreed,
+        totalAmount: agreed,
+        paidAmount: Math.min(agreed, payAmount),
+        paymentMethod,
+        invoiceDate: paymentDate,
+        createdBy: req.user ? req.user._id : null,
+      });
+      invoice = finRes.invoice || null;
+      payment = finRes.payment || null;
+      if (invoice) {
+        membership.invoiceId = invoice._id;
+        membership.invoiceNumber = invoice.invoiceNumber || '';
+      }
+      if (payment) {
+        membership.paymentId = payment._id;
+      }
+    }
+
+    const allPayments = await Payment.find({ tenantId, membershipId: membership._id }).lean();
+    const financials = resolveMembershipFinancials(membership.toObject(), allPayments);
+
+    membership.paidAmount = financials.amountPaid;
+    if (financials.outstandingAmount !== null) {
+      membership.outstandingAmount = financials.outstandingAmount;
+    }
+    if (financials.paymentStatus !== 'NOT_RECORDED') {
+      membership.paymentStatus = financials.paymentStatus;
+    }
+    if (membership.status === 'PENDING_PAYMENT' && (financials.outstandingAmount === 0 || financials.paymentStatus === 'PAID')) {
+      membership.status = 'ACTIVE';
+    }
+
+    await membership.save();
+
+    const synced = await syncClientProfileMembership({
+      userId: membership.userId,
+      clientProfileId: membership.clientProfileId,
+    });
+    const bioClientId = synced?.profile?._id || membership.clientProfileId || membership.userId;
+    if (bioClientId) {
+      await syncMemberBiometricAccessOnMembershipChange({
+        tenantId,
+        clientId: bioClientId,
+        branchId: membership.branchId,
+        reason: 'MEMBERSHIP_PAYMENT_RECORDED',
+        triggeredBy: req.user?._id || null,
+      }).catch(() => {});
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Membership payment recorded successfully.',
+      membership,
+      financials,
+      payment,
+      invoice,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const sendMembershipReminder = async (req, res, next) => {
+  try {
+    const tenantId = requireTenantId(req);
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid membership ID.' });
+    }
+
+    const membership = await Membership.findOne({ _id: id, tenantId });
+    if (!membership) {
+      return res.status(404).json({ success: false, message: 'Membership record not found.' });
+    }
+    enforceAdminBranchAccess(req.user, membership.branchId);
+
+    const [client, branch] = await Promise.all([
+      membership.clientProfileId
+        ? ClientProfile.findById(membership.clientProfileId).lean()
+        : ClientProfile.findOne({ userId: membership.userId }).lean(),
+      Branch.findById(membership.branchId).lean(),
+    ]);
+
+    const now = new Date();
+    membership.lastReminderSentAt = now;
+    await membership.save();
+
+    if (client) {
+      setImmediate(() => {
+        const communicationService = require('../services/communicationService');
+        communicationService.triggerMembershipStatusChange({
+          client,
+          membership,
+          branch,
+          status: 'EXPIRING_SOON',
+          actionRef: `manual-reminder:${membership._id}:${now.getTime()}`,
+        });
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Renewal reminder queued successfully.',
+      lastReminderSentAt: now,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 const updateClientMembershipStatus = async (req, res, next) => {
   try {
     const tenantId = requireTenantId(req);
@@ -4571,6 +5349,7 @@ const updateClientMembershipStatus = async (req, res, next) => {
         });
       }
     } else if (action === 'EXTEND') {
+      const prevExpiry = membership.expiryDate;
       if (newExpiryDate) {
         membership.expiryDate = new Date(newExpiryDate);
       } else if (extensionMonths) {
@@ -4579,10 +5358,33 @@ const updateClientMembershipStatus = async (req, res, next) => {
         membership.expiryDate = d;
       }
       membership.status = 'ACTIVE';
-    } else if (action === 'PAUSE') {
-      membership.status = 'PAUSED';
+      membership.extensionHistory.push({
+        previousExpiryDate: prevExpiry,
+        newExpiryDate: membership.expiryDate,
+        daysAdded: prevExpiry && membership.expiryDate
+          ? Math.max(0, Math.round((new Date(membership.expiryDate) - new Date(prevExpiry)) / (24 * 60 * 60 * 1000)))
+          : 0,
+        reason: String(req.body.reason || '').trim(),
+        isComplimentary: true,
+        extendedBy: req.user ? req.user._id : null,
+        extendedAt: new Date(),
+      });
+    } else if (action === 'PAUSE' || action === 'FREEZE') {
+      membership.status = action === 'FREEZE' ? 'FROZEN' : 'PAUSED';
+      membership.freezeHistory.push({
+        action: 'FREEZE',
+        frozenAt: new Date(),
+        reason: String(req.body.reason || '').trim(),
+        performedBy: req.user ? req.user._id : null,
+      });
     } else if (action === 'RESUME') {
       membership.status = 'ACTIVE';
+      membership.freezeHistory.push({
+        action: 'RESUME',
+        resumedAt: new Date(),
+        reason: String(req.body.reason || '').trim(),
+        performedBy: req.user ? req.user._id : null,
+      });
     } else if (action === 'CANCEL') {
       membership.status = 'CANCELLED';
     }
@@ -4592,9 +5394,15 @@ const updateClientMembershipStatus = async (req, res, next) => {
       userId: membership.userId,
       clientProfileId: membership.clientProfileId,
     });
-    if (synced?.profile) {
-      const { syncBiometricAccessForClient } = require('../services/membershipEligibilityService');
-      await syncBiometricAccessForClient(synced.profile, { actorUserId: req.user?._id || null });
+    const bioClientId = synced?.profile?._id || membership.clientProfileId || membership.userId;
+    if (bioClientId) {
+      await syncMemberBiometricAccessOnMembershipChange({
+        tenantId,
+        clientId: bioClientId,
+        branchId: membership.branchId,
+        reason: `MEMBERSHIP_${String(action || 'UPDATED').toUpperCase()}`,
+        triggeredBy: req.user?._id || null,
+      }).catch(() => {});
     }
     setImmediate(async () => {
       const communicationService = require('../services/communicationService');
@@ -6366,7 +7174,13 @@ module.exports = {
   getMembershipPlanDeletePreview,
   deleteMembershipPlan,
   getClientMemberships,
+  getClientMembershipById,
   createClientMembership,
+  extendClientMembership,
+  freezeClientMembership,
+  resumeClientMembership,
+  recordMembershipPayment,
+  sendMembershipReminder,
   getMembershipRenewalContext,
   previewMembershipRenewal,
   renewClientMembership,

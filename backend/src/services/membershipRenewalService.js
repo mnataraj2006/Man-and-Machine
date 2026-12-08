@@ -41,90 +41,23 @@ function enforceAdminBranchAccess(actorUser, targetBranchId) {
   }
 }
 
-const DEFAULT_TZ = 'Asia/Kolkata';
+const {
+  DEFAULT_TIMEZONE: DEFAULT_TZ,
+  resolveTimezone,
+  getDatePartsInTz,
+  startOfDayInTz,
+  endOfDayInTz,
+  addDaysToDateStr,
+  daysBetweenDateStrs,
+  addCalendarMonthsToDateStr,
+  calculateExpiryDateStr,
+  evaluateMembershipValidity,
+} = require('./membershipValidityService');
 
 const roundMoney = (val) => Math.round((Number(val) || 0) * 100) / 100;
 
 function getBranchTimezone(branch, financeConfig) {
-  return branch?.timezone || financeConfig?.defaults?.timezone || DEFAULT_TZ;
-}
-
-function getDatePartsInTz(input = new Date(), tz = DEFAULT_TZ) {
-  const date = input instanceof Date ? input : new Date(input);
-  const safe = Number.isNaN(date.getTime()) ? new Date() : date;
-  const dateStr = new Intl.DateTimeFormat('en-CA', {
-    timeZone: tz,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(safe);
-  const [year, month, day] = dateStr.split('-').map(Number);
-  return { year, month, day, dateStr };
-}
-
-function getTzOffsetMinutes(date, tz = DEFAULT_TZ) {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: tz,
-    timeZoneName: 'shortOffset',
-  }).formatToParts(date);
-  const tzPart = parts.find((p) => p.type === 'timeZoneName')?.value || 'GMT+05:30';
-  const match = tzPart.match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/);
-  if (!match) return 330; // +05:30 fallback
-  const sign = match[1] === '-' ? -1 : 1;
-  const hrs = Number(match[2] || 0);
-  const mins = Number(match[3] || 0);
-  return sign * (hrs * 60 + mins);
-}
-
-function startOfDayInTz(dateStr, tz = DEFAULT_TZ) {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const utcGuess = new Date(Date.UTC(y, m - 1, d, 0, 0, 0, 0));
-  const offsetMins = getTzOffsetMinutes(utcGuess, tz);
-  return new Date(utcGuess.getTime() - offsetMins * 60 * 1000);
-}
-
-function endOfDayInTz(dateStr, tz = DEFAULT_TZ) {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const utcGuess = new Date(Date.UTC(y, m - 1, d, 23, 59, 59, 999));
-  const offsetMins = getTzOffsetMinutes(utcGuess, tz);
-  return new Date(utcGuess.getTime() - offsetMins * 60 * 1000);
-}
-
-function addDaysToDateStr(dateStr, deltaDays) {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d + deltaDays, 12, 0, 0));
-  return dt.toISOString().slice(0, 10);
-}
-
-function daysBetweenDateStrs(fromStr, toStr) {
-  const [y1, m1, d1] = fromStr.split('-').map(Number);
-  const [y2, m2, d2] = toStr.split('-').map(Number);
-  const t1 = Date.UTC(y1, m1 - 1, d1);
-  const t2 = Date.UTC(y2, m2 - 1, d2);
-  return Math.round((t2 - t1) / (24 * 60 * 60 * 1000));
-}
-
-function addCalendarMonthsToDateStr(dateStr, monthsToAdd) {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const totalMonths = (y * 12) + (m - 1) + Number(monthsToAdd || 1);
-  const targetYear = Math.floor(totalMonths / 12);
-  const targetMonthIndex = ((totalMonths % 12) + 12) % 12;
-  const lastDayOfTargetMonth = new Date(Date.UTC(targetYear, targetMonthIndex + 1, 0)).getUTCDate();
-  const clampedDay = Math.min(d, lastDayOfTargetMonth);
-  const dt = new Date(Date.UTC(targetYear, targetMonthIndex, clampedDay, 12, 0, 0));
-  return dt.toISOString().slice(0, 10);
-}
-
-function calculateExpiryDateStr({ startDateStr, plan }) {
-  const calendarTypes = ['MONTHLY', 'QUARTERLY', 'HALF_YEARLY', 'YEARLY'];
-  const months = Number(plan?.durationMonths || 0);
-  const days = Math.max(1, Number(plan?.durationDays || 30));
-
-  if (calendarTypes.includes(plan?.planType) && months > 0) {
-    const exclusiveEnd = addCalendarMonthsToDateStr(startDateStr, months);
-    return addDaysToDateStr(exclusiveEnd, -1);
-  }
-  return addDaysToDateStr(startDateStr, days - 1);
+  return resolveTimezone(branch, financeConfig);
 }
 
 function isPlanEligibleForBranch(plan, branchId) {
@@ -201,22 +134,19 @@ function classifyMemberStatus({ profile, user, eligibility, allMemberships, tz, 
     return { status: 'SUSPENDED', label: 'Suspended', currentMembership: eligibility.activeMembership || eligibility.latestMembership, remainingDays: 0 };
   }
 
-  const activeNow = allMemberships.find(
-    (m) =>
-      m.status === 'ACTIVE' &&
-      !m.reversal?.isReversed &&
-      new Date(m.startDate) <= endOfToday &&
-      new Date(m.expiryDate) >= now
-  );
+  const activeNow = allMemberships.find((m) => {
+    const validity = evaluateMembershipValidity(m, { timezone: tz, now });
+    return validity.isValidToday;
+  });
 
   const upcoming = allMemberships
     .filter((m) => ['ACTIVE', 'PENDING_PAYMENT'].includes(m.status) && !m.reversal?.isReversed && new Date(m.startDate) > endOfToday)
     .sort((a, b) => new Date(a.startDate) - new Date(b.startDate));
 
   if (activeNow) {
-    const expStr = getDatePartsInTz(activeNow.expiryDate, tz).dateStr;
-    const remainingDays = Math.max(0, daysBetweenDateStrs(todayStr, expStr) + 1);
-    const status = remainingDays <= 7 ? 'EXPIRING_SOON' : 'ACTIVE';
+    const validity = evaluateMembershipValidity(activeNow, { timezone: tz, now });
+    const remainingDays = validity.daysRemaining + 1;
+    const status = validity.effectiveStatus === 'EXPIRING_SOON' ? 'EXPIRING_SOON' : 'ACTIVE';
     return {
       status,
       label: status === 'EXPIRING_SOON' ? 'Expiring soon' : 'Active',
@@ -240,13 +170,14 @@ function classifyMemberStatus({ profile, user, eligibility, allMemberships, tz, 
   if (!latest) {
     return { status: 'NO_ACTIVE_MEMBERSHIP', label: 'No active membership', currentMembership: null, upcomingMemberships: [], remainingDays: 0 };
   }
-  if (latest.status === 'FROZEN' || latest.status === 'PAUSED') {
+  const latestValidity = evaluateMembershipValidity(latest, { timezone: tz, now });
+  if (latestValidity.effectiveStatus === 'FROZEN') {
     return { status: 'FROZEN', label: latest.status === 'PAUSED' ? 'Paused' : 'Frozen', currentMembership: latest, upcomingMemberships: [], remainingDays: 0 };
   }
-  if (latest.status === 'CANCELLED') {
+  if (latestValidity.effectiveStatus === 'CANCELLED') {
     return { status: 'CANCELLED', label: 'Cancelled', currentMembership: latest, upcomingMemberships: [], remainingDays: 0 };
   }
-  if (latest.status === 'EXPIRED' || new Date(latest.expiryDate) < now) {
+  if (latestValidity.effectiveStatus === 'EXPIRED') {
     return { status: 'EXPIRED', label: 'Expired', currentMembership: latest, upcomingMemberships: [], remainingDays: 0 };
   }
 
@@ -332,7 +263,11 @@ async function getRenewalContext({
 
   // Determine default renewal start date
   const activeOrUpcoming = allMemberships
-    .filter((m) => m.status === 'ACTIVE' && !m.reversal?.isReversed && new Date(m.expiryDate) >= now)
+    .filter((m) => {
+      if (m.reversal?.isReversed) return false;
+      const validity = evaluateMembershipValidity(m, { timezone: tz, now });
+      return validity.isValidToday || validity.effectiveStatus === 'UPCOMING';
+    })
     .sort((a, b) => new Date(b.expiryDate) - new Date(a.expiryDate));
 
   let defaultStartDateStr = todayStr;

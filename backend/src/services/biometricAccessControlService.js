@@ -5,6 +5,7 @@ const BiometricUserMapping = require('../models/BiometricUserMapping');
 const BiometricDeviceCommand = require('../models/BiometricDeviceCommand');
 const BiometricDeviceLog = require('../models/BiometricDeviceLog');
 const ClientProfile = require('../models/ClientProfile');
+const { getActiveTenantContext, runWithSystemTenantContext } = require('../utils/tenantContext');
 const {
   computeEffectiveStatus,
   buildDataUpdateUserInfoPayload,
@@ -47,6 +48,53 @@ const logAccessEvent = async ({
   }
 };
 
+const resolveTenantExecution = async (tenantId, reason, fn) => {
+  const ctx = getActiveTenantContext();
+  if (ctx && ctx.isPlatform !== true) {
+    if (tenantId && String(ctx.tenantId) !== String(tenantId)) {
+      const err = new Error('Forbidden: Cross-tenant biometric access operation rejected.');
+      err.statusCode = 403;
+      throw err;
+    }
+    return fn(ctx.tenantId ? new mongoose.Types.ObjectId(String(ctx.tenantId)) : null);
+  }
+  if (tenantId) {
+    if (!mongoose.Types.ObjectId.isValid(tenantId)) {
+      const err = new Error('Invalid tenantId for biometric access operation.');
+      err.statusCode = 400;
+      throw err;
+    }
+    const scopedId = new mongoose.Types.ObjectId(String(tenantId));
+    return runWithSystemTenantContext(scopedId, reason, () => fn(scopedId));
+  }
+  return fn(null);
+};
+
+const resolveClientProfileForBiometric = async ({ tenantId = null, clientId }) => {
+  if (!clientId) return null;
+  if (typeof clientId === 'object' && clientId._id) {
+    if (tenantId && clientId.tenantId && String(clientId.tenantId) !== String(tenantId)) {
+      const err = new Error('Forbidden: Cross-tenant client profile access rejected.');
+      err.statusCode = 403;
+      throw err;
+    }
+    return clientId;
+  }
+
+  const tenantFilter = tenantId ? { tenantId } : {};
+  const raw = String(clientId).trim();
+  if (!raw) return null;
+
+  if (mongoose.Types.ObjectId.isValid(raw)) {
+    const byId = await ClientProfile.findOne({ ...tenantFilter, _id: raw });
+    if (byId) return byId;
+    const byUserId = await ClientProfile.findOne({ ...tenantFilter, userId: raw });
+    if (byUserId) return byUserId;
+  }
+
+  return ClientProfile.findOne({ ...tenantFilter, clientId: raw.toUpperCase() });
+};
+
 /**
  * Core centralized access-control sync for a single client profile.
  * Evaluates authoritative membership eligibility, updates desired state on BiometricEnrollment,
@@ -59,6 +107,9 @@ const syncDeviceUserAccess = async (
     now = new Date(),
     forceQueue = false,
     eligibilityResult = null,
+    branchId = null,
+    tenantId = null,
+    membershipChangeReason = '',
   } = {}
 ) => {
   const profile =
@@ -70,11 +121,14 @@ const syncDeviceUserAccess = async (
     return { ok: false, skipped: true, reason: 'CLIENT_NOT_FOUND', queuedCommands: [] };
   }
 
+  const effectiveTenantId = tenantId || profile.tenantId || null;
+  const effectiveBranchId = branchId || profile.branchId || null;
+
   let evalResult = eligibilityResult;
   if (!evalResult) {
     const { evaluateClientMembershipEligibility } = require('./membershipEligibilityService');
     evalResult = await evaluateClientMembershipEligibility(profile, {
-      branchId: profile.branchId,
+      branchId: effectiveBranchId,
       now,
     });
   }
@@ -83,7 +137,25 @@ const syncDeviceUserAccess = async (
   const desiredConfig = ACCESS_CONFIG[desiredState];
   const nextReason = evalResult.eligible ? '' : evalResult.reason || 'MEMBERSHIP_INACTIVE';
 
-  const enrollments = await BiometricEnrollment.find({ clientProfileId: profile._id });
+  if (evalResult.eligible) {
+    await BiometricUserMapping.updateMany(
+      {
+        clientProfileId: profile._id,
+        subjectType: 'CLIENT',
+        status: 'INACTIVE',
+        ...(branchId ? { branchId } : {}),
+        ...(effectiveTenantId ? { tenantId: effectiveTenantId } : {}),
+      },
+      { $set: { status: 'ACTIVE' } }
+    );
+  }
+
+  const enrollmentFilter = {
+    clientProfileId: profile._id,
+    ...(branchId ? { branchId } : {}),
+    ...(effectiveTenantId ? { tenantId: effectiveTenantId } : {}),
+  };
+  const enrollments = await BiometricEnrollment.find(enrollmentFilter);
   if (!enrollments || enrollments.length === 0) {
     return {
       ok: true,
@@ -106,6 +178,7 @@ const syncDeviceUserAccess = async (
       enrollment.accessDenialReason !== nextReason;
 
     if (stateChanged) {
+      const reasonTag = membershipChangeReason ? ` [${membershipChangeReason}]` : '';
       enrollment.permissionVersion = (enrollment.permissionVersion || 0) + 1;
       enrollment.accessState = desiredState;
       enrollment.accessDenialReason = nextReason;
@@ -122,8 +195,8 @@ const syncDeviceUserAccess = async (
         toStatus: enrollment.status,
         actorUserId,
         note: evalResult.eligible
-          ? 'Membership active — biometric facility access restored (existing PIN & face enrollment preserved).'
-          : `Membership ineligible (${nextReason}) — biometric facility access denied (face template & PIN preserved).`,
+          ? `Membership active${reasonTag} — biometric facility access restored (existing PIN & face enrollment preserved).`
+          : `Membership ineligible (${nextReason})${reasonTag} — biometric facility access denied (face template & PIN preserved).`,
         timestamp: now,
       });
     }
@@ -256,6 +329,9 @@ const syncDeviceUserAccess = async (
           ? 'DISPATCHED'
           : 'QUEUED'
         : 'OUT_OF_SYNC';
+      enrollment.accessSyncError = deviceOnline
+        ? ''
+        : enrollment.accessSyncError || 'Device is offline; command queued for next reconnect.';
       enrollment.lastAccessCommandId = matchingActive.commandId;
       await enrollment.save();
       results.push({
@@ -410,34 +486,43 @@ const reconcileDeviceAccess = async (
     return { skipped: true, reason: 'DEVICE_ACCESS_CONTROL_SYNC_DISABLED', processed: 0, queued: 0 };
   }
 
-  const query = forceQueue
-    ? { assignedDeviceId: device._id, status: { $in: ['ENROLLED', 'DEVICE_USER_READY'] }, consentStatus: 'GRANTED' }
-    : {
-        assignedDeviceId: device._id,
-        status: { $in: ['ENROLLED', 'DEVICE_USER_READY'] },
-        consentStatus: 'GRANTED',
-        accessSyncStatus: { $in: ['NOT_SYNCED', 'OUT_OF_SYNC', 'FAILED', 'UNVERIFIED'] },
-      };
+  const runReconcile = async () => {
+    const query = forceQueue
+      ? { assignedDeviceId: device._id, status: { $in: ['ENROLLED', 'DEVICE_USER_READY'] }, consentStatus: 'GRANTED' }
+      : {
+          assignedDeviceId: device._id,
+          status: { $in: ['ENROLLED', 'DEVICE_USER_READY'] },
+          consentStatus: 'GRANTED',
+          accessSyncStatus: { $in: ['NOT_SYNCED', 'OUT_OF_SYNC', 'FAILED', 'UNVERIFIED'] },
+        };
 
-  const enrollments = await BiometricEnrollment.find(query)
-    .sort({ updatedAt: 1 })
-    .limit(Math.min(Number(batchLimit) || 50, 200))
-    .populate('clientProfileId');
+    const enrollments = await BiometricEnrollment.find(query)
+      .sort({ updatedAt: 1 })
+      .limit(Math.min(Number(batchLimit) || 50, 200))
+      .populate('clientProfileId');
 
-  let processed = 0;
-  let queued = 0;
-  for (const enr of enrollments) {
-    if (!enr.clientProfileId) continue;
-    const res = await syncDeviceUserAccess(enr.clientProfileId, {
-      actorUserId,
-      now,
-      forceQueue,
-    });
-    processed += 1;
-    queued += res.queuedCommands?.length || 0;
+    let processed = 0;
+    let queued = 0;
+    for (const enr of enrollments) {
+      if (!enr.clientProfileId) continue;
+      const res = await syncDeviceUserAccess(enr.clientProfileId, {
+        actorUserId,
+        now,
+        forceQueue,
+        branchId: device.branchId,
+        tenantId: device.tenantId || null,
+      });
+      processed += 1;
+      queued += res.queuedCommands?.length || 0;
+    }
+
+    return { skipped: false, deviceId: String(device._id), processed, queued };
+  };
+
+  if (!getActiveTenantContext() && device.tenantId) {
+    return runWithSystemTenantContext(device.tenantId, 'reconcile-device-access', runReconcile);
   }
-
-  return { skipped: false, deviceId: String(device._id), processed, queued };
+  return runReconcile();
 };
 
 /**
@@ -842,9 +927,265 @@ const syncStaffDeviceAccess = async ({
   return { ok: true, queued: true, commandId: cmd.commandId };
 };
 
+/**
+ * Recalculates membership-based biometric access eligibility for a member when a membership
+ * is assigned, renewed, extended, expires, freezes, resumes, or is cancelled.
+ * Preserves unified member IDs, device mappings, and physical biometric templates.
+ */
+const syncMemberBiometricAccessOnMembershipChange = async ({
+  tenantId = null,
+  clientId,
+  branchId = null,
+  reason = '',
+  triggeredBy = null,
+  now = new Date(),
+} = {}) =>
+  resolveTenantExecution(tenantId, 'biometric-membership-sync', async (scopedTenantId) => {
+    const profile = await resolveClientProfileForBiometric({
+      tenantId: scopedTenantId,
+      clientId,
+    });
+
+    if (!profile?._id) {
+      return { ok: false, skipped: true, reason: 'CLIENT_NOT_FOUND', queuedCommands: [] };
+    }
+
+    const effectiveBranchId = branchId || profile.branchId || null;
+    const { evaluateClientMembershipEligibility } = require('./membershipEligibilityService');
+    const evalResult = await evaluateClientMembershipEligibility(profile, {
+      branchId: effectiveBranchId,
+      now,
+    });
+
+    const syncRes = await syncDeviceUserAccess(profile, {
+      actorUserId: triggeredBy || null,
+      now,
+      eligibilityResult: evalResult,
+      branchId: branchId || null,
+      tenantId: scopedTenantId || profile.tenantId || null,
+      membershipChangeReason: reason,
+    });
+
+    return {
+      ...syncRes,
+      eligibility: evalResult,
+    };
+  });
+
+/**
+ * Returns a structured summary of a member's biometric access eligibility and device sync state,
+ * clearly distinguishing membership eligibility from synchronization pending / command sent / device acknowledged.
+ */
+const getMemberBiometricAccessSummary = async ({
+  tenantId = null,
+  clientId,
+  branchId = null,
+  now = new Date(),
+} = {}) =>
+  resolveTenantExecution(tenantId, 'biometric-access-summary', async (scopedTenantId) => {
+    const profile = await resolveClientProfileForBiometric({
+      tenantId: scopedTenantId,
+      clientId,
+    });
+
+    if (!profile?._id) {
+      return {
+        eligibility: 'NOT_ENROLLED',
+        syncStatus: 'NOT_MAPPED',
+        pendingCommandsCount: 0,
+        failedCommandsCount: 0,
+        mappedDevicesCount: 0,
+        lastSyncedAt: null,
+        label: 'Member not found',
+      };
+    }
+
+    const targetBranchId = branchId || profile.branchId || null;
+    const baseFilter = {
+      clientProfileId: profile._id,
+      ...(targetBranchId ? { branchId: targetBranchId } : {}),
+      ...(scopedTenantId ? { tenantId: scopedTenantId } : {}),
+    };
+
+    const [enrollments, mappings] = await Promise.all([
+      BiometricEnrollment.find(baseFilter).lean(),
+      BiometricUserMapping.find({
+        ...baseFilter,
+        subjectType: 'CLIENT',
+        status: 'ACTIVE',
+      }).lean(),
+    ]);
+
+    const usableEnrollments = enrollments.filter(
+      (e) =>
+        ['ENROLLED', 'DEVICE_USER_READY'].includes(e.status) &&
+        e.consentStatus !== 'WITHDRAWN'
+    );
+
+    const isEnrolled = usableEnrollments.length > 0 || mappings.length > 0;
+    if (!isEnrolled) {
+      return {
+        eligibility: 'NOT_ENROLLED',
+        syncStatus: 'NOT_MAPPED',
+        pendingCommandsCount: 0,
+        failedCommandsCount: 0,
+        mappedDevicesCount: 0,
+        lastSyncedAt: null,
+        label: 'Not enrolled on biometric device',
+      };
+    }
+
+    const { evaluateClientMembershipEligibility } = require('./membershipEligibilityService');
+    const evalResult = await evaluateClientMembershipEligibility(profile, {
+      branchId: targetBranchId,
+      now,
+    });
+
+    let eligibility = 'RESTRICTED';
+    if (evalResult.eligible) {
+      eligibility = 'ELIGIBLE';
+    } else if (
+      evalResult.membershipStatus === 'FROZEN' ||
+      evalResult.latestMembership?.status === 'FROZEN' ||
+      evalResult.latestMembership?.status === 'PAUSED'
+    ) {
+      eligibility = 'FROZEN';
+    }
+
+    const mappedDeviceIds = new Set();
+    const pairKeySet = new Set();
+    const pinDevicePairs = [];
+    const addPair = (deviceId, pin) => {
+      if (!deviceId) return;
+      const dStr = String(deviceId);
+      mappedDeviceIds.add(dStr);
+      const cleanPin = String(pin || '').trim();
+      if (!cleanPin) return;
+      const key = `${dStr}:${cleanPin}`;
+      if (!pairKeySet.has(key)) {
+        pairKeySet.add(key);
+        pinDevicePairs.push({ deviceId, targetPin: cleanPin });
+      }
+    };
+
+    for (const enr of usableEnrollments) {
+      addPair(enr.assignedDeviceId, enr.biometricUserId);
+    }
+    for (const map of mappings) {
+      addPair(map.deviceId, map.biometricUserId);
+    }
+
+    const mappedDevicesCount = mappedDeviceIds.size;
+
+    let lastSyncedAt = null;
+    for (const enr of usableEnrollments) {
+      const candidates = [
+        enr.lastDeviceConfigReportedAt,
+        enr.lastAccessAcknowledgedAt,
+      ].filter(Boolean);
+      for (const ts of candidates) {
+        const d = new Date(ts);
+        if (!Number.isNaN(d.getTime()) && (!lastSyncedAt || d > lastSyncedAt)) {
+          lastSyncedAt = d;
+        }
+      }
+    }
+
+    let pendingCommandsCount = 0;
+    let sentCommandsCount = 0;
+    let failedCommandsCount = 0;
+
+    if (pinDevicePairs.length > 0) {
+      const cmdFilter = {
+        ...(scopedTenantId ? { tenantId: scopedTenantId } : {}),
+        ...(targetBranchId ? { branchId: targetBranchId } : {}),
+        commandType: 'DATA_UPDATE_USERINFO',
+        $or: pinDevicePairs,
+      };
+      const cmds = await BiometricDeviceCommand.find(cmdFilter)
+        .select('status createdAt')
+        .sort({ createdAt: -1 })
+        .limit(100)
+        .lean();
+
+      for (const cmd of cmds) {
+        if (cmd.status === 'PENDING') {
+          pendingCommandsCount += 1;
+        } else if (cmd.status === 'SENT') {
+          pendingCommandsCount += 1;
+          sentCommandsCount += 1;
+        } else if (
+          (cmd.status === 'FAILED' || cmd.status === 'EXPIRED') &&
+          (!lastSyncedAt || new Date(cmd.createdAt) > lastSyncedAt)
+        ) {
+          failedCommandsCount += 1;
+        }
+      }
+    }
+
+    const hasFailedEnrollment = usableEnrollments.some((e) => e.accessSyncStatus === 'FAILED');
+    const hasDispatchedEnrollment = usableEnrollments.some((e) => e.accessSyncStatus === 'DISPATCHED');
+    const hasOutOfSyncEnrollment = usableEnrollments.some((e) => e.accessSyncStatus === 'OUT_OF_SYNC');
+    const hasPendingEnrollment = usableEnrollments.some((e) =>
+      ['QUEUED', 'DISPATCHED', 'OUT_OF_SYNC', 'NOT_SYNCED', 'UNVERIFIED'].includes(e.accessSyncStatus)
+    );
+    const hasConfirmedEnrollment = usableEnrollments.some((e) => e.accessSyncStatus === 'CONFIRMED');
+    const hasAcknowledgedEnrollment = usableEnrollments.some((e) => e.accessSyncStatus === 'ACKNOWLEDGED');
+
+    let syncStatus = 'NOT_MAPPED';
+    if (mappedDevicesCount === 0) {
+      syncStatus = 'NOT_MAPPED';
+    } else if (failedCommandsCount > 0 || hasFailedEnrollment) {
+      syncStatus = 'FAILED';
+    } else if (pendingCommandsCount > 0 || hasPendingEnrollment) {
+      syncStatus = 'PENDING';
+    } else if (hasConfirmedEnrollment || hasAcknowledgedEnrollment) {
+      syncStatus = 'SYNCED';
+    } else {
+      syncStatus = 'PENDING';
+    }
+
+    const prefix =
+      eligibility === 'ELIGIBLE'
+        ? 'Eligible'
+        : eligibility === 'FROZEN'
+          ? 'Frozen'
+          : 'Restricted';
+
+    let syncDetail = 'No device mapped';
+    if (syncStatus === 'FAILED') {
+      syncDetail = 'Device sync failed';
+    } else if (syncStatus === 'PENDING') {
+      if (sentCommandsCount > 0 || hasDispatchedEnrollment) {
+        syncDetail = 'Command sent to device (awaiting acknowledgement)';
+      } else if (hasOutOfSyncEnrollment) {
+        syncDetail = 'Device offline — synchronization pending';
+      } else {
+        syncDetail = 'Synchronization pending (command queued)';
+      }
+    } else if (syncStatus === 'SYNCED') {
+      syncDetail =
+        hasConfirmedEnrollment && !hasAcknowledgedEnrollment
+          ? 'Device confirmed'
+          : 'Device acknowledged';
+    }
+
+    return {
+      eligibility,
+      syncStatus,
+      pendingCommandsCount,
+      failedCommandsCount,
+      mappedDevicesCount,
+      lastSyncedAt,
+      label: `${prefix} — ${syncDetail}`,
+    };
+  });
+
 module.exports = {
   ACCESS_CONFIG,
   syncDeviceUserAccess,
+  syncMemberBiometricAccessOnMembershipChange,
+  getMemberBiometricAccessSummary,
   syncStaffDeviceAccess,
   revokeDeviceUserAccess,
   restoreDeviceUserAccess,

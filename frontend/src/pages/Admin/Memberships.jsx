@@ -1,757 +1,2283 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
-  CreditCard,
+  Search,
   Plus,
+  ClipboardList,
+  SlidersHorizontal,
+  Columns3,
+  LayoutList,
+  LayoutGrid,
+  MoreVertical,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  ChevronDown,
+  RotateCcw,
+  X,
+  Eye,
+  User,
+  RefreshCw,
   Clock,
-  AlertTriangle,
-  CheckCircle2,
-  XCircle,
+  ArrowRightLeft,
   Pause,
   Play,
-  RotateCw,
-  Calendar,
-  Search,
-  Filter,
-  Building,
-  Edit,
-  DollarSign,
-  ArrowRight,
-  ClipboardList,
+  IndianRupee,
+  Bell,
+  Ban,
+  Fingerprint,
+  ArrowUpDown,
+  CheckCircle2,
+  XCircle,
+  AlertTriangle,
+  Download,
 } from 'lucide-react';
 import adminService from '../../services/adminService.js';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
 import MembershipRenewalModal from '../../components/Admin/MembershipRenewalModal.jsx';
+import MembershipDetailsDrawer from '../../components/Admin/MembershipDetailsDrawer.jsx';
+
+const STORAGE_PREFIX = 'gymos_memberships';
+
+const DEFAULT_COLUMNS = [
+  { key: 'member', label: 'Member', visible: true, locked: true },
+  { key: 'plan', label: 'Membership Plan', visible: true },
+  { key: 'branch', label: 'Branch', visible: true },
+  { key: 'startDate', label: 'Start Date', visible: true },
+  { key: 'expiryDate', label: 'Expiry Date', visible: true },
+  { key: 'fee', label: 'Membership Fee', visible: true },
+  { key: 'status', label: 'Status', visible: true },
+  { key: 'biometric', label: 'Biometric Access', visible: false },
+];
+
+function formatReadableDate(val) {
+  if (!val) return '—';
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Kolkata',
+  });
+}
+
+function formatINR(amount) {
+  const num = Number(amount);
+  if (!Number.isFinite(num)) return '—';
+  return `₹${num.toLocaleString('en-IN')}`;
+}
+
+function getEffectiveStatus(m) {
+  return String(m.effectiveStatus || m.status || 'ACTIVE').toUpperCase();
+}
+
+function getStatusBadge(status) {
+  const st = String(status || '').toUpperCase();
+  switch (st) {
+    case 'ACTIVE':
+      return { label: 'Active', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+    case 'EXPIRING_SOON':
+      return { label: 'Expiring Soon', cls: 'bg-amber-50 text-amber-800 border-amber-200' };
+    case 'UPCOMING':
+      return { label: 'Upcoming', cls: 'bg-blue-50 text-blue-700 border-blue-200' };
+    case 'FROZEN':
+    case 'PAUSED':
+      return { label: 'Frozen', cls: 'bg-sky-50 text-sky-700 border-sky-200' };
+    case 'EXPIRED':
+      return { label: 'Expired', cls: 'bg-red-50 text-red-700 border-red-200' };
+    case 'CANCELLED':
+      return { label: 'Cancelled', cls: 'bg-slate-100 text-slate-600 border-slate-200' };
+    default:
+      return { label: st || 'Unknown', cls: 'bg-slate-100 text-slate-700 border-slate-200' };
+  }
+}
+
+function computeFallbackExpiryLabel(m) {
+  if (m.expiryLabel) return m.expiryLabel;
+  const st = getEffectiveStatus(m);
+  if (st === 'CANCELLED') return 'Cancelled';
+  if (st === 'FROZEN' || st === 'PAUSED') return 'Membership frozen';
+  if (!m.expiryDate) return '';
+  const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const expStr = new Date(m.expiryDate).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const diffDays = Math.round((new Date(expStr) - new Date(todayStr)) / (1000 * 60 * 60 * 24));
+  if (diffDays === 0) return 'Expires today';
+  if (diffDays === 1) return '1 day remaining';
+  if (diffDays > 1) return `${diffDays} days remaining`;
+  const ago = Math.abs(diffDays);
+  return ago === 1 ? 'Expired 1 day ago' : `Expired ${ago} days ago`;
+}
+
+function resolveFeeDisplay(m) {
+  const fin = m.financials || {};
+  const feeStatus =
+    fin.feeStatus ||
+    m.feeStatus ||
+    (m.isFree ? 'FREE' : m.feeNotRecorded ? 'NOT_RECORDED' : null);
+
+  if (feeStatus === 'FREE' || m.isFree === true || m.planId?.isFree === true) {
+    return { kind: 'FREE', main: 'Free', sub: 'No charge', cls: 'text-emerald-700' };
+  }
+
+  const rawFee = fin.finalAgreedFee ?? m.finalAmount ?? m.price ?? m.amount;
+  if (feeStatus === 'NOT_RECORDED' || m.feeNotRecorded === true || rawFee === null || rawFee === undefined) {
+    return { kind: 'NOT_RECORDED', main: 'Fee not recorded', sub: 'Legacy / unrecorded', cls: 'text-amber-700' };
+  }
+
+  if (feeStatus === 'DISCOUNTED_ZERO' || Number(rawFee) === 0) {
+    return { kind: 'DISCOUNTED_ZERO', main: '₹0', sub: '100% discounted', cls: 'text-slate-900' };
+  }
+
+  const agreed = Number(rawFee);
+  const paid = Number(fin.amountPaid ?? m.amountPaid ?? 0);
+  const outstanding = Number(fin.outstandingAmount ?? m.outstandingAmount ?? Math.max(0, agreed - paid));
+  const payStatus =
+    fin.paymentStatus ||
+    m.paymentStatus ||
+    (outstanding <= 0 ? 'PAID' : paid > 0 ? 'PARTIAL' : 'UNPAID');
+
+  let sub = 'Paid in full';
+  let subCls = 'text-emerald-700';
+  if (payStatus === 'PARTIAL') {
+    sub = `Paid ${formatINR(paid)} • Due ${formatINR(outstanding)}`;
+    subCls = 'text-amber-700';
+  } else if (payStatus === 'UNPAID' || outstanding > 0) {
+    sub = `Unpaid • Due ${formatINR(outstanding)}`;
+    subCls = 'text-red-700';
+  }
+
+  return { kind: 'RECORDED', main: formatINR(agreed), sub, cls: 'text-slate-900', subCls, outstanding };
+}
+
+function ModalShell({ title, subtitle, onClose, maxWidth = 'max-w-lg', footer, children }) {
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      onClick={onClose}
+      style={{ fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}
+    >
+      <div
+        className={`bg-white text-slate-900 border border-slate-200 rounded-xl shadow-2xl w-full ${maxWidth} max-h-[92vh] flex flex-col overflow-hidden`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="px-5 py-4 border-b border-slate-200 flex items-start justify-between gap-3 shrink-0 bg-white">
+          <div>
+            <h2 className="text-[18px] font-semibold text-slate-900 leading-snug">{title}</h2>
+            {subtitle && <p className="text-[13px] text-slate-600 mt-0.5">{subtitle}</p>}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-5 bg-slate-50/40">{children}</div>
+
+        {footer && (
+          <div className="px-5 py-3.5 border-t border-slate-200 bg-white flex items-center justify-end gap-2.5 shrink-0">
+            {footer}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function Memberships({ onNavigate }) {
-  const { branches, selectedBranch } = useAdmin();
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const navigate = useNavigate();
+  const { branches = [], selectedBranch = 'ALL' } = useAdmin();
 
-  // Client Memberships State
+  const goTo = useCallback(
+    (path) => {
+      if (typeof onNavigate === 'function') {
+        onNavigate(path);
+      } else {
+        navigate(path);
+      }
+    },
+    [onNavigate, navigate]
+  );
+
+  // Data & fetch state
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [memberships, setMemberships] = useState([]);
-  const [branchFilter, setBranchFilter] = useState(selectedBranch);
-  const [statusFilter, setStatusFilter] = useState('ALL');
-  const [expiryFilter, setExpiryFilter] = useState('ALL'); // 'ALL' | '7' | '30'
-  const [search, setSearch] = useState('');
+  const [summary, setSummary] = useState({
+    totalMemberships: 0,
+    activeMemberships: 0,
+    expiringSoonMemberships: 0,
+    expiredMemberships: 0,
+    frozenMemberships: 0,
+    upcomingMemberships: 0,
+  });
+  const [plans, setPlans] = useState([]);
+  const [clientsList, setClientsList] = useState([]);
+
+  // Filters, search, sort, pagination
+  const [searchInput, setSearchInput] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
+  const [branchFilter, setBranchFilter] = useState(selectedBranch || 'ALL');
+  const [planFilter, setPlanFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState('ALL');
+  const [startDateFrom, setStartDateFrom] = useState('');
+  const [startDateTo, setStartDateTo] = useState('');
+  const [expiryDateFrom, setExpiryDateFrom] = useState('');
+  const [expiryDateTo, setExpiryDateTo] = useState('');
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+
+  const [sortBy, setSortBy] = useState('expiryDate');
+  const [sortOrder, setSortOrder] = useState('asc');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [totalCount, setTotalCount] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
-  const fetchSeqRef = React.useRef(0);
 
-  // Plans Catalog (used for Assign Membership pricing lookup)
-  const [plans, setPlans] = useState([]);
+  // View preferences
+  const [viewMode, setViewMode] = useState(() => {
+    try {
+      return localStorage.getItem(`${STORAGE_PREFIX}_view`) || 'list';
+    } catch {
+      return 'list';
+    }
+  });
+  const [density, setDensity] = useState(() => {
+    try {
+      return localStorage.getItem(`${STORAGE_PREFIX}_density`) || 'comfortable';
+    } catch {
+      return 'comfortable';
+    }
+  });
+  const [columns, setColumns] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(`${STORAGE_PREFIX}_cols`) || 'null');
+      if (Array.isArray(saved) && saved.length > 0) {
+        const byKey = new Map(saved.map((c) => [c.key, c]));
+        const merged = saved
+          .filter((c) => DEFAULT_COLUMNS.some((d) => d.key === c.key))
+          .map((c) => ({ ...DEFAULT_COLUMNS.find((d) => d.key === c.key), visible: Boolean(c.visible) }));
+        for (const d of DEFAULT_COLUMNS) {
+          if (!byKey.has(d.key)) merged.push(d);
+        }
+        return merged;
+      }
+    } catch {
+      // ignore
+    }
+    return DEFAULT_COLUMNS;
+  });
 
-  // Modals
-  const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
+  // UI controls
+  const [showColumnSettings, setShowColumnSettings] = useState(false);
+  const [openMenuId, setOpenMenuId] = useState(null);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [toast, setToast] = useState(null);
+  const colMenuRef = useRef(null);
+  const fetchSeqRef = useRef(0);
+  const abortControllerRef = useRef(null);
+
+  // Modals & Drawers
+  const [drawerState, setDrawerState] = useState({ open: false, membership: null, tab: 'overview' });
   const [renewalTarget, setRenewalTarget] = useState(null);
-  const [actionModal, setActionModal] = useState(null); // { membership, action: 'EXTEND' | 'PAUSE' | 'RESUME' | 'CANCEL' }
-  const [actionExtensionMonths, setActionExtensionMonths] = useState(1);
 
-  // Forms
-  const [allClientsList, setAllClientsList] = useState([]);
+  // Assign / Change Plan modal
+  const [assignModal, setAssignModal] = useState({ open: false, mode: 'ASSIGN', membership: null });
   const [assignForm, setAssignForm] = useState({
     userId: '',
     branchId: '',
     planId: '',
-    planName: '',
-    durationDays: 30,
-    durationMonths: 1,
-    basePrice: 0,
-    joiningFee: 0,
-    discountType: 'NONE',
-    discountValue: 0,
-    discountAmount: 0,
-    calculatedPrice: 0,
-    amount: 0,
     startDate: new Date().toISOString().slice(0, 10),
-    isAvailable: true,
+    discountType: 'NONE',
+    discountValue: '',
+    paymentOption: 'PAID_IN_FULL',
+    amountPaid: '',
+    paymentMethod: 'CASH',
+    notes: '',
   });
+  const [assignBusy, setAssignBusy] = useState(false);
+  const [assignError, setAssignError] = useState('');
+  const assignIdempotencyRef = useRef(null);
+
+  // Extend modal
+  const [extendTarget, setExtendTarget] = useState(null);
+  const [extendForm, setExtendForm] = useState({
+    additionalDays: 7,
+    reason: '',
+    isComplimentary: true,
+    additionalCharge: '',
+    paymentMethod: 'CASH',
+  });
+  const [extendBusy, setExtendBusy] = useState(false);
+  const [extendError, setExtendError] = useState('');
+
+  // Freeze / Resume modal
+  const [freezeTarget, setFreezeTarget] = useState(null); // { membership, action: 'FREEZE' | 'RESUME' }
+  const [freezeReason, setFreezeReason] = useState('');
+  const [freezeBusy, setFreezeBusy] = useState(false);
+  const [freezeError, setFreezeError] = useState('');
+
+  // Record Payment modal
+  const [paymentTarget, setPaymentTarget] = useState(null);
+  const [paymentForm, setPaymentForm] = useState({
+    amount: '',
+    paymentMethod: 'CASH',
+    paymentDate: new Date().toISOString().slice(0, 10),
+    transactionReference: '',
+    notes: '',
+  });
+  const [paymentBusy, setPaymentBusy] = useState(false);
+  const [paymentError, setPaymentError] = useState('');
+  const paymentIdempotencyRef = useRef(null);
+
+  // Cancel confirmation modal
+  const [cancelTarget, setCancelTarget] = useState(null);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelBusy, setCancelBusy] = useState(false);
+  const [cancelError, setCancelError] = useState('');
+
+  const showToast = useCallback((type, message) => {
+    setToast({ type, message });
+  }, []);
 
   useEffect(() => {
-    setBranchFilter(selectedBranch);
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 4000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  useEffect(() => {
+    setBranchFilter(selectedBranch || 'ALL');
     setPage(1);
   }, [selectedBranch]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
       setPage(1);
-      setAppliedSearch(search.trim());
+      setAppliedSearch(searchInput.trim());
     }, 300);
     return () => clearTimeout(timer);
-  }, [search]);
+  }, [searchInput]);
 
-  const fetchData = async () => {
-    const seq = ++fetchSeqRef.current;
-    setLoading(true);
-    setError(null);
+  useEffect(() => {
     try {
-      const [plansRes, res, clientsRes] = await Promise.all([
-        adminService.getMembershipPlans(),
-        adminService.getClientMemberships({
+      localStorage.setItem(`${STORAGE_PREFIX}_view`, viewMode);
+    } catch {}
+  }, [viewMode]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(`${STORAGE_PREFIX}_density`, density);
+    } catch {}
+  }, [density]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(`${STORAGE_PREFIX}_cols`, JSON.stringify(columns));
+    } catch {}
+  }, [columns]);
+
+  useEffect(() => {
+    const closeMenus = () => {
+      setOpenMenuId(null);
+      setShowColumnSettings(false);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') closeMenus();
+    };
+    document.addEventListener('click', closeMenus);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('click', closeMenus);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, []);
+
+  useEffect(() => {
+    setSelectedIds([]);
+  }, [page, pageSize, branchFilter, statusFilter, planFilter]);
+
+  const fetchMemberships = useCallback(async () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    const seq = ++fetchSeqRef.current;
+
+    setLoading(true);
+    setError('');
+    try {
+      const res = await adminService.getMemberships(
+        {
           page,
           limit: pageSize,
           search: appliedSearch || undefined,
-          branchId: branchFilter,
-          status: statusFilter,
-          expiringSoon: expiryFilter !== 'ALL' ? expiryFilter : undefined,
-        }),
-        adminService.getClients({ limit: 50 }),
-      ]);
-      if (seq !== fetchSeqRef.current) return;
-      setPlans(plansRes.plans || []);
-      setMemberships(res.memberships || []);
-      setTotalCount(res.total ?? (res.memberships ? res.memberships.length : 0));
-      setTotalPages(Math.max(1, res.totalPages || 1));
-      if (clientsRes.clients) setAllClientsList(clientsRes.clients);
+          branchId: branchFilter !== 'ALL' ? branchFilter : undefined,
+          planId: planFilter !== 'ALL' ? planFilter : undefined,
+          status: statusFilter !== 'ALL' ? statusFilter : undefined,
+          paymentStatus: paymentStatusFilter !== 'ALL' ? paymentStatusFilter : undefined,
+          startDateFrom: startDateFrom || undefined,
+          startDateTo: startDateTo || undefined,
+          expiryFrom: expiryDateFrom || undefined,
+          expiryTo: expiryDateTo || undefined,
+          sortBy,
+          sortOrder,
+        },
+        { signal: controller.signal, skipCache: true }
+      );
+
+      if (controller.signal.aborted || seq !== fetchSeqRef.current) return;
+
+      const list = res.memberships || [];
+      setMemberships(list);
+      setTotalCount(res.total ?? list.length);
+      setTotalPages(Math.max(1, res.totalPages || Math.ceil((res.total ?? list.length) / pageSize) || 1));
+      if (res.summary) {
+        setSummary({
+          totalMemberships: res.summary.totalMemberships ?? res.total ?? list.length,
+          activeMemberships: res.summary.activeMemberships ?? 0,
+          expiringSoonMemberships: res.summary.expiringSoonMemberships ?? 0,
+          expiredMemberships: res.summary.expiredMemberships ?? 0,
+          frozenMemberships: res.summary.frozenMemberships ?? 0,
+          upcomingMemberships: res.summary.upcomingMemberships ?? 0,
+        });
+      }
     } catch (err) {
-      if (seq !== fetchSeqRef.current) return;
-      setError(err.message || 'Failed to load membership records');
+      if (controller.signal.aborted || seq !== fetchSeqRef.current) return;
+      setError(err.message || 'Failed to load memberships.');
     } finally {
-      if (seq === fetchSeqRef.current) setLoading(false);
+      if (!controller.signal.aborted && seq === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
-  };
+  }, [
+    page,
+    pageSize,
+    appliedSearch,
+    branchFilter,
+    planFilter,
+    statusFilter,
+    paymentStatusFilter,
+    startDateFrom,
+    startDateTo,
+    expiryDateFrom,
+    expiryDateTo,
+    sortBy,
+    sortOrder,
+  ]);
 
   useEffect(() => {
-    fetchData();
-  }, [branchFilter, statusFilter, expiryFilter, page, pageSize, appliedSearch]);
+    fetchMemberships();
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+    };
+  }, [fetchMemberships]);
 
-  // Helper to re-calculate pricing for assignment
-  const recalculateAssignPricing = (userId, branchId, planId, currentPlans = plans) => {
-    const selectedClient = allClientsList.find((c) => (c.id || c._id) === userId);
-    const activeBranchId = branchId || (selectedClient?.branch?._id || selectedClient?.branchId || branches[0]?._id);
-    const selectedPlan = currentPlans.find((p) => p._id === planId) || currentPlans[0];
+  // Load plans & clients for filters and assignment
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      adminService.getMembershipPlans({ limit: 100 }).catch(() => ({ plans: [] })),
+      adminService.getClients({ limit: 100 }).catch(() => ({ clients: [] })),
+    ]).then(([plansRes, clientsRes]) => {
+      if (!active) return;
+      setPlans(plansRes.plans || []);
+      setClientsList(clientsRes.clients || []);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
-    if (!selectedPlan) {
-      return {
-        userId,
-        branchId: activeBranchId,
-        planId: '',
-        planName: '',
-        durationDays: 30,
-        durationMonths: 1,
-        basePrice: 0,
-        joiningFee: 0,
-        discountType: 'NONE',
-        discountValue: 0,
-        discountAmount: 0,
-        calculatedPrice: 0,
-        amount: 0,
-        isAvailable: true,
-      };
+  const hasActiveFilters = Boolean(
+    appliedSearch ||
+      branchFilter !== 'ALL' ||
+      planFilter !== 'ALL' ||
+      statusFilter !== 'ALL' ||
+      paymentStatusFilter !== 'ALL' ||
+      startDateFrom ||
+      startDateTo ||
+      expiryDateFrom ||
+      expiryDateTo
+  );
+
+  const handleClearFilters = () => {
+    setSearchInput('');
+    setAppliedSearch('');
+    setBranchFilter('ALL');
+    setPlanFilter('ALL');
+    setStatusFilter('ALL');
+    setPaymentStatusFilter('ALL');
+    setStartDateFrom('');
+    setStartDateTo('');
+    setExpiryDateFrom('');
+    setExpiryDateTo('');
+    setPage(1);
+  };
+
+  const handleSort = (colKey) => {
+    if (sortBy === colKey) {
+      setSortOrder((o) => (o === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortBy(colKey);
+      setSortOrder('asc');
     }
+    setPage(1);
+  };
 
-    const branchPricing = selectedPlan.branchPricing?.find(
-      (bp) => (bp.branchId?._id || bp.branchId || '').toString() === (activeBranchId || '').toString()
+  // Column customization
+  const visibleColumns = useMemo(() => columns.filter((c) => c.visible || c.locked), [columns]);
+
+  const toggleColumn = (key) => {
+    setColumns((prev) => prev.map((c) => (c.key === key && !c.locked ? { ...c, visible: !c.visible } : c)));
+  };
+
+  const moveColumn = (idx, dir) => {
+    const nextIdx = idx + dir;
+    if (nextIdx < 0 || nextIdx >= columns.length) return;
+    setColumns((prev) => {
+      const copy = [...prev];
+      const [item] = copy.splice(idx, 1);
+      copy.splice(nextIdx, 0, item);
+      return copy;
+    });
+  };
+
+  // Selection
+  const pageIds = useMemo(() => memberships.map((m) => m._id).filter(Boolean), [memberships]);
+  const allOnPageSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
+
+  const toggleSelectAll = () => {
+    if (allOnPageSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !pageIds.includes(id)));
+    } else {
+      setSelectedIds((prev) => [...new Set([...prev, ...pageIds])]);
+    }
+  };
+
+  const toggleSelectOne = (id) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const handleExportSelectedCsv = () => {
+    const selectedRows = memberships.filter((m) => selectedIds.includes(m._id));
+    if (selectedRows.length === 0) return;
+    const headers = ['Member Name', 'Member ID', 'Phone', 'Plan', 'Branch', 'Start Date', 'Expiry Date', 'Fee', 'Status'];
+    const csvRows = [headers.join(',')];
+    selectedRows.forEach((m) => {
+      const member = m.member || m.userId || {};
+      const fee = resolveFeeDisplay(m);
+      const row = [
+        `"${(member.name || m.memberName || '').replace(/"/g, '""')}"`,
+        `"${member.clientId || m.clientId || ''}"`,
+        `"${member.phone || ''}"`,
+        `"${(m.plan?.name || m.planId?.name || m.planName || '').replace(/"/g, '""')}"`,
+        `"${(m.branch?.name || m.branchId?.name || m.branchName || '').replace(/"/g, '""')}"`,
+        `"${formatReadableDate(m.startDate)}"`,
+        `"${formatReadableDate(m.expiryDate)}"`,
+        `"${fee.main}"`,
+        `"${getStatusBadge(getEffectiveStatus(m)).label}"`,
+      ];
+      csvRows.push(row.join(','));
+    });
+    const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `memberships-export-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  // Assign / Change Plan Pricing Calculation
+  const selectedAssignPlan = useMemo(
+    () => plans.find((p) => String(p._id) === String(assignForm.planId)) || null,
+    [plans, assignForm.planId]
+  );
+
+  const assignPricing = useMemo(() => {
+    if (!selectedAssignPlan) {
+      return { basePrice: 0, joiningFee: 0, discountAmount: 0, finalFee: 0, isFree: false };
+    }
+    const isFree = Boolean(selectedAssignPlan.isFree || selectedAssignPlan.pricingSummary?.pricingStatus === 'FREE');
+    if (isFree) {
+      return { basePrice: 0, joiningFee: 0, discountAmount: 0, finalFee: 0, isFree: true };
+    }
+    const bp = selectedAssignPlan.branchPricing?.find(
+      (b) => String(b.branchId?._id || b.branchId) === String(assignForm.branchId)
     );
-
-    const isAvailable = branchPricing ? branchPricing.isAvailable : true;
-    const basePrice = branchPricing ? branchPricing.basePrice : (selectedPlan.price || 0);
-    const joiningFee = branchPricing ? (branchPricing.joiningFee || 0) : 0;
-    const discountType = branchPricing ? branchPricing.discountType : 'NONE';
-    const discountValue = branchPricing ? (branchPricing.discountValue || 0) : 0;
-
+    const basePrice = Number(bp?.finalPrice ?? bp?.basePrice ?? selectedAssignPlan.price ?? 0);
+    const joiningFee = Number(bp?.joiningFee ?? 0);
+    const gross = basePrice + joiningFee;
     let discountAmount = 0;
-    if (discountType === 'PERCENTAGE') {
-      discountAmount = Math.round((basePrice * Math.min(100, discountValue)) / 100);
-    } else if (discountType === 'FIXED') {
-      discountAmount = Math.min(discountValue, basePrice + joiningFee);
+    const dVal = Number(assignForm.discountValue || 0);
+    if (assignForm.discountType === 'PERCENTAGE' && dVal > 0) {
+      discountAmount = Math.round((gross * Math.min(100, dVal)) / 100);
+    } else if (assignForm.discountType === 'FIXED' && dVal > 0) {
+      discountAmount = Math.min(gross, dVal);
     }
-
-    const calculatedPrice = branchPricing?.finalPrice !== undefined
-      ? branchPricing.finalPrice
-      : Math.max(0, basePrice + joiningFee - discountAmount);
-
     return {
-      userId,
-      branchId: activeBranchId,
-      planId: selectedPlan._id,
-      planName: selectedPlan.name,
-      durationDays: selectedPlan.durationDays || (selectedPlan.durationMonths * 30) || 30,
-      durationMonths: selectedPlan.durationMonths || 1,
       basePrice,
       joiningFee,
-      discountType,
-      discountValue,
       discountAmount,
-      calculatedPrice,
-      amount: calculatedPrice,
-      isAvailable,
+      finalFee: Math.max(0, gross - discountAmount),
+      isFree: false,
     };
-  };
+  }, [selectedAssignPlan, assignForm.branchId, assignForm.discountType, assignForm.discountValue]);
 
-  const openAssignModal = () => {
-    const firstClient = allClientsList[0];
-    const initialUserId = firstClient ? (firstClient.id || firstClient._id) : '';
-    const initialBranchId = firstClient?.branch?._id || firstClient?.branchId || branches[0]?._id || '';
-    const initialPlanId = plans[0]?._id || '';
-
-    const calculated = recalculateAssignPricing(initialUserId, initialBranchId, initialPlanId, plans);
+  const openAssignModal = (mode = 'ASSIGN', membership = null) => {
+    assignIdempotencyRef.current = `assign-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+    const member = membership?.member || membership?.userId || {};
+    const defaultClient = clientsList[0] || {};
+    const userId = member._id || member.id || defaultClient.id || defaultClient._id || '';
+    const branchId =
+      membership?.branchId?._id ||
+      membership?.branchId ||
+      defaultClient.branch?._id ||
+      defaultClient.branchId ||
+      (branchFilter !== 'ALL' ? branchFilter : branches[0]?._id) ||
+      '';
+    const planId = membership?.planId?._id || membership?.planId || plans[0]?._id || '';
     setAssignForm({
-      ...calculated,
+      userId,
+      branchId,
+      planId,
       startDate: new Date().toISOString().slice(0, 10),
+      discountType: 'NONE',
+      discountValue: '',
+      paymentOption: 'PAID_IN_FULL',
+      amountPaid: '',
+      paymentMethod: 'CASH',
+      notes: '',
     });
-    setIsAssignModalOpen(true);
+    setAssignError('');
+    setAssignModal({ open: true, mode, membership });
   };
 
-  const handleAssignMembership = async (e) => {
+  const handleAssignSubmit = async (e) => {
     e.preventDefault();
-    if (!assignForm.isAvailable) {
-      alert('This plan is not available at the selected branch.');
+    if (assignBusy) return;
+    if (!assignForm.userId || !assignForm.planId || !assignForm.branchId) {
+      setAssignError('Please select a member, branch, and membership plan.');
       return;
     }
+    setAssignBusy(true);
+    setAssignError('');
     try {
-      await adminService.createClientMembership({
-        userId: assignForm.userId,
-        branchId: assignForm.branchId,
-        planId: assignForm.planId,
-        planName: assignForm.planName,
-        durationDays: assignForm.durationDays,
-        durationMonths: assignForm.durationMonths,
-        amount: Number(assignForm.amount),
-        startDate: assignForm.startDate,
-      });
-      setIsAssignModalOpen(false);
-      fetchData();
-      alert('Membership pass successfully assigned to athlete!');
+      const paid = assignPricing.isFree
+        ? 0
+        : assignForm.paymentOption === 'PAID_IN_FULL'
+        ? assignPricing.finalFee
+        : assignForm.paymentOption === 'UNPAID'
+        ? 0
+        : Number(assignForm.amountPaid || 0);
+
+      await adminService.createClientMembership(
+        {
+          userId: assignForm.userId,
+          branchId: assignForm.branchId,
+          planId: assignForm.planId,
+          planName: selectedAssignPlan?.name,
+          durationDays: selectedAssignPlan?.durationDays || 30,
+          amount: assignPricing.finalFee,
+          isFree: assignPricing.isFree,
+          discountType: assignForm.discountType,
+          discountValue: Number(assignForm.discountValue || 0),
+          amountPaid: paid,
+          paymentMethod: assignForm.paymentMethod,
+          startDate: assignForm.startDate,
+          notes: assignForm.notes.trim(),
+          replaceMembershipId: assignModal.mode === 'CHANGE_PLAN' ? assignModal.membership?._id : undefined,
+        },
+        assignIdempotencyRef.current
+      );
+      setAssignModal({ open: false, mode: 'ASSIGN', membership: null });
+      showToast(
+        'success',
+        assignModal.mode === 'CHANGE_PLAN'
+          ? 'Membership plan updated successfully.'
+          : 'Membership assigned successfully.'
+      );
+      fetchMemberships();
     } catch (err) {
-      alert(err.message || 'Failed to assign membership');
+      setAssignError(err.message || 'Failed to save membership.');
+    } finally {
+      setAssignBusy(false);
     }
   };
 
-  const handleMembershipAction = async (e) => {
-    e.preventDefault();
-    if (!actionModal) return;
+  // Extend Membership
+  const openExtendModal = (m) => {
+    setExtendTarget(m);
+    setExtendForm({
+      additionalDays: 7,
+      reason: '',
+      isComplimentary: true,
+      additionalCharge: '',
+      paymentMethod: 'CASH',
+    });
+    setExtendError('');
+  };
 
+  const handleExtendSubmit = async (e) => {
+    e.preventDefault();
+    if (!extendTarget || extendBusy) return;
+    const days = Number(extendForm.additionalDays);
+    if (!Number.isFinite(days) || days < 1) {
+      setExtendError('Enter at least 1 additional day.');
+      return;
+    }
+    setExtendBusy(true);
+    setExtendError('');
     try {
-      await adminService.updateClientMembershipStatus(actionModal.membership._id, {
-        action: actionModal.action,
-        extensionMonths: actionExtensionMonths,
+      await adminService.extendMembership(extendTarget._id, {
+        additionalDays: days,
+        reason: extendForm.reason.trim() || 'Membership extension',
+        additionalCharge: extendForm.isComplimentary ? 0 : Number(extendForm.additionalCharge || 0),
+        paymentMethod: extendForm.paymentMethod,
       });
-      setActionModal(null);
-      fetchData();
-      alert(`Membership status updated: ${actionModal.action}`);
+      setExtendTarget(null);
+      showToast('success', `Membership extended by ${days} day(s).`);
+      fetchMemberships();
     } catch (err) {
-      alert(err.message || 'Action failed');
+      setExtendError(err.message || 'Failed to extend membership.');
+    } finally {
+      setExtendBusy(false);
+    }
+  };
+
+  // Freeze / Resume
+  const openFreezeModal = (m, action) => {
+    setFreezeTarget({ membership: m, action });
+    setFreezeReason('');
+    setFreezeError('');
+  };
+
+  const handleFreezeSubmit = async (e) => {
+    e.preventDefault();
+    if (!freezeTarget || freezeBusy) return;
+    setFreezeBusy(true);
+    setFreezeError('');
+    try {
+      if (freezeTarget.action === 'FREEZE') {
+        await adminService.freezeMembership(freezeTarget.membership._id, {
+          reason: freezeReason.trim() || 'Member requested freeze',
+        });
+        showToast('success', 'Membership frozen. Biometric access updated.');
+      } else {
+        await adminService.resumeMembership(freezeTarget.membership._id, {
+          reason: freezeReason.trim() || 'Membership resumed',
+        });
+        showToast('success', 'Membership resumed. Biometric access restored.');
+      }
+      setFreezeTarget(null);
+      fetchMemberships();
+    } catch (err) {
+      setFreezeError(err.message || 'Failed to update freeze status.');
+    } finally {
+      setFreezeBusy(false);
+    }
+  };
+
+  // Record Payment
+  const openRecordPaymentModal = (m) => {
+    paymentIdempotencyRef.current = `pay-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+    const fee = resolveFeeDisplay(m);
+    setPaymentTarget(m);
+    setPaymentForm({
+      amount: fee.outstanding > 0 ? String(fee.outstanding) : '',
+      paymentMethod: 'CASH',
+      paymentDate: new Date().toISOString().slice(0, 10),
+      transactionReference: '',
+      notes: '',
+    });
+    setPaymentError('');
+  };
+
+  const handleRecordPaymentSubmit = async (e) => {
+    e.preventDefault();
+    if (!paymentTarget || paymentBusy) return;
+    const amt = Number(paymentForm.amount);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      setPaymentError('Enter a valid payment amount greater than ₹0.');
+      return;
+    }
+    setPaymentBusy(true);
+    setPaymentError('');
+    try {
+      await adminService.recordMembershipPayment(
+        paymentTarget._id,
+        {
+          amount: amt,
+          paymentMethod: paymentForm.paymentMethod,
+          paymentDate: paymentForm.paymentDate,
+          transactionReference: paymentForm.transactionReference.trim(),
+          notes: paymentForm.notes.trim(),
+        },
+        paymentIdempotencyRef.current
+      );
+      setPaymentTarget(null);
+      showToast('success', `Payment of ${formatINR(amt)} recorded.`);
+      fetchMemberships();
+    } catch (err) {
+      setPaymentError(err.message || 'Failed to record payment.');
+    } finally {
+      setPaymentBusy(false);
+    }
+  };
+
+  // Send Renewal Reminder
+  const handleSendReminder = async (m) => {
+    try {
+      await adminService.sendMembershipReminder(m._id, {});
+      showToast('success', 'Renewal reminder sent to member.');
+    } catch (err) {
+      showToast('error', err.message || 'Failed to send renewal reminder.');
+    }
+  };
+
+  // Cancel Membership
+  const handleCancelSubmit = async (e) => {
+    e.preventDefault();
+    if (!cancelTarget || cancelBusy) return;
+    setCancelBusy(true);
+    setCancelError('');
+    try {
+      await adminService.updateClientMembershipStatus(cancelTarget._id, {
+        action: 'CANCEL',
+        status: 'CANCELLED',
+        reason: cancelReason.trim() || 'Cancelled by admin',
+      });
+      setCancelTarget(null);
+      showToast('success', 'Membership cancelled.');
+      fetchMemberships();
+    } catch (err) {
+      setCancelError(err.message || 'Failed to cancel membership.');
+    } finally {
+      setCancelBusy(false);
+    }
+  };
+
+  const handleOpenMemberProfile = (m) => {
+    const member = m.member || m.userId || {};
+    const memberId = member._id || member.id || m.clientProfileId || m.userId;
+    if (memberId) {
+      goTo(`/admin/clients?memberId=${encodeURIComponent(memberId)}`);
+    } else {
+      goTo('/admin/clients');
+    }
+  };
+
+  const summaryItems = [
+    { key: 'ALL', label: 'Total Memberships', value: summary.totalMemberships, cls: 'text-slate-900' },
+    { key: 'ACTIVE', label: 'Active Memberships', value: summary.activeMemberships, cls: 'text-emerald-700' },
+    { key: 'EXPIRING_SOON', label: 'Expiring Soon', value: summary.expiringSoonMemberships, cls: 'text-amber-700' },
+    { key: 'EXPIRED', label: 'Expired Memberships', value: summary.expiredMemberships, cls: 'text-red-700' },
+    { key: 'FROZEN', label: 'Frozen Memberships', value: summary.frozenMemberships, cls: 'text-sky-700' },
+  ];
+
+  const quickPills = [
+    { key: 'ALL', label: 'All' },
+    { key: 'ACTIVE', label: 'Active' },
+    { key: 'EXPIRING_SOON', label: 'Expiring Soon' },
+    { key: 'EXPIRED', label: 'Expired' },
+    { key: 'FROZEN', label: 'Frozen' },
+    { key: 'UPCOMING', label: 'Upcoming' },
+  ];
+
+  const cellPad = density === 'compact' ? 'py-2.5 px-4' : 'py-3.5 px-4';
+  const startRow = totalCount === 0 ? 0 : (page - 1) * pageSize + 1;
+  const endRow = Math.min(page * pageSize, totalCount);
+
+  const renderActionMenu = (m) => {
+    const isOpen = openMenuId === m._id;
+    const st = getEffectiveStatus(m);
+    const isFrozen = st === 'FROZEN' || st === 'PAUSED';
+    const isCancelled = st === 'CANCELLED';
+    const isExpiringOrExpired = st === 'EXPIRED' || st === 'EXPIRING_SOON';
+
+    return (
+      <div className="inline-flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+        {isExpiringOrExpired && !isCancelled && (
+          <button
+            type="button"
+            onClick={() => setRenewalTarget(m)}
+            className="px-2.5 py-1.5 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-[12px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+          >
+            Renew
+          </button>
+        )}
+
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setOpenMenuId(isOpen ? null : m._id)}
+            aria-label="Membership actions"
+            className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
+          >
+            <MoreVertical className="w-4 h-4" />
+          </button>
+
+          {isOpen && (
+            <div
+              role="menu"
+              className="absolute right-0 top-full mt-1 z-40 w-56 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 text-left"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setOpenMenuId(null);
+                  setDrawerState({ open: true, membership: m, tab: 'overview' });
+                }}
+                className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                <Eye className="w-4 h-4 text-slate-400" />
+                View Membership
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpenMenuId(null);
+                  handleOpenMemberProfile(m);
+                }}
+                className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                <User className="w-4 h-4 text-slate-400" />
+                View Member Profile
+              </button>
+              {!isCancelled && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenuId(null);
+                      setRenewalTarget(m);
+                    }}
+                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    <RefreshCw className="w-4 h-4 text-slate-400" />
+                    Renew Membership
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenuId(null);
+                      openExtendModal(m);
+                    }}
+                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    <Clock className="w-4 h-4 text-slate-400" />
+                    Extend Membership
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenuId(null);
+                      openAssignModal('CHANGE_PLAN', m);
+                    }}
+                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    <ArrowRightLeft className="w-4 h-4 text-slate-400" />
+                    Change Membership Plan
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenuId(null);
+                      openFreezeModal(m, isFrozen ? 'RESUME' : 'FREEZE');
+                    }}
+                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    {isFrozen ? (
+                      <Play className="w-4 h-4 text-emerald-500" />
+                    ) : (
+                      <Pause className="w-4 h-4 text-slate-400" />
+                    )}
+                    {isFrozen ? 'Resume Membership' : 'Freeze Membership'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenuId(null);
+                      openRecordPaymentModal(m);
+                    }}
+                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    <IndianRupee className="w-4 h-4 text-slate-400" />
+                    Record Payment
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenuId(null);
+                      handleSendReminder(m);
+                    }}
+                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    <Bell className="w-4 h-4 text-slate-400" />
+                    Send Renewal Reminder
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setOpenMenuId(null);
+                  setDrawerState({ open: true, membership: m, tab: 'biometric' });
+                }}
+                className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                <Fingerprint className="w-4 h-4 text-slate-400" />
+                View Biometric Access Status
+              </button>
+              {!isCancelled && (
+                <>
+                  <div className="my-1 border-t border-slate-100" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenuId(null);
+                      setCancelTarget(m);
+                      setCancelReason('');
+                      setCancelError('');
+                    }}
+                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-red-600 hover:bg-red-50 cursor-pointer"
+                  >
+                    <Ban className="w-4 h-4 text-red-500" />
+                    Cancel Membership
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const renderCell = (colKey, m) => {
+    const member = m.member || m.userId || {};
+    const memberName = member.name || m.memberName || 'Member';
+    const unifiedId = member.clientId || m.clientId || m.unifiedMemberId || '—';
+    // NEVER use biometric enrollment images — only profile photo or initials
+    const photoUrl = member.profilePhoto?.url || member.photoUrl || null;
+    const branchName = m.branch?.name || m.branchId?.name || m.branchName || '—';
+    const planName = m.plan?.name || m.planId?.name || m.planName || '—';
+    const statusBadge = getStatusBadge(getEffectiveStatus(m));
+    const fee = resolveFeeDisplay(m);
+    const expiryLabel = computeFallbackExpiryLabel(m);
+    const bio = m.biometricSummary || m.biometricAccess || {};
+
+    switch (colKey) {
+      case 'member':
+        return (
+          <div className="flex items-center gap-3 min-w-[210px]">
+            {photoUrl ? (
+              <img
+                src={photoUrl}
+                alt={memberName}
+                className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
+              />
+            ) : (
+              <div className="w-9 h-9 rounded-full bg-red-50 border border-red-200 flex items-center justify-center text-[#D62E1F] font-semibold text-sm shrink-0">
+                {memberName.trim()[0]?.toUpperCase() || 'M'}
+              </div>
+            )}
+            <div className="min-w-0">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleOpenMemberProfile(m);
+                }}
+                className="text-[15px] font-semibold text-slate-900 hover:text-[#D62E1F] leading-snug truncate block text-left cursor-pointer"
+              >
+                {memberName}
+              </button>
+              <div className="text-[13px] text-slate-500 leading-tight truncate">
+                ID: {unifiedId}
+                {member.phone ? ` • ${member.phone}` : ''}
+              </div>
+            </div>
+          </div>
+        );
+      case 'plan':
+        return (
+          <span className="text-[14px] font-medium text-slate-800 block max-w-[200px] truncate" title={planName}>
+            {planName}
+          </span>
+        );
+      case 'branch':
+        return <span className="text-[14px] text-slate-700 whitespace-nowrap">{branchName}</span>;
+      case 'startDate':
+        return <span className="text-[14px] text-slate-700 whitespace-nowrap">{formatReadableDate(m.startDate)}</span>;
+      case 'expiryDate':
+        return (
+          <div className="whitespace-nowrap">
+            <div className="text-[14px] font-medium text-slate-800">{formatReadableDate(m.expiryDate)}</div>
+            {expiryLabel && <div className="text-[12px] text-slate-500 mt-0.5">{expiryLabel}</div>}
+          </div>
+        );
+      case 'fee':
+        return (
+          <div className="whitespace-nowrap">
+            <div className={`text-[16px] font-semibold leading-tight ${fee.cls}`}>{fee.main}</div>
+            <div className={`text-[12px] mt-0.5 ${fee.subCls || 'text-slate-500'}`}>{fee.sub}</div>
+          </div>
+        );
+      case 'status':
+        return (
+          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-medium border whitespace-nowrap ${statusBadge.cls}`}>
+            {statusBadge.label}
+          </span>
+        );
+      case 'biometric':
+        return (
+          <span className="text-[13px] text-slate-700 whitespace-nowrap">
+            {bio.eligibility === 'ELIGIBLE'
+              ? 'Eligible'
+              : bio.eligibility === 'FROZEN'
+              ? 'Frozen'
+              : bio.eligibility === 'RESTRICTED'
+              ? 'Restricted'
+              : 'Not Enrolled'}
+          </span>
+        );
+      default:
+        return null;
     }
   };
 
   return (
-    <div className="space-y-6">
-      {/* ── HEADER & ACTIONS ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2
-            className="text-xl sm:text-2xl font-bold uppercase tracking-tight text-[#F5F5F7]"
-            style={{ fontFamily: "'Barlow', sans-serif" }}
-          >
-            CLIENT MEMBERSHIPS &amp; SUBSCRIPTIONS
-          </h2>
-          <p className="text-xs text-[#9CA0A8]">
-            Manage active member subscriptions, validity periods, expirations, and renewals.
-          </p>
+    <div
+      className="bg-white text-slate-900 rounded-xl border border-slate-200 shadow-sm overflow-hidden min-w-0"
+      style={{ fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}
+    >
+      {/* Toast */}
+      {toast && (
+        <div
+          role="status"
+          className={`fixed bottom-5 right-5 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-[14px] font-medium ${
+            toast.type === 'error'
+              ? 'bg-red-50 text-red-800 border-red-200'
+              : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+          }`}
+        >
+          {toast.type === 'error' ? (
+            <XCircle className="w-4 h-4 text-red-600 shrink-0" />
+          ) : (
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          )}
+          <span>{toast.message}</span>
+          <button type="button" onClick={() => setToast(null)} className="ml-1 text-slate-400 hover:text-slate-700 cursor-pointer">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* 1. Page Header */}
+      <div className="px-5 sm:px-6 pt-5 pb-4 border-b border-slate-200">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-[26px] sm:text-[28px] font-bold tracking-tight text-slate-900 leading-tight">
+                Memberships
+              </h1>
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[13px] font-medium bg-slate-100 text-slate-700">
+                {summary.totalMemberships} total
+              </span>
+            </div>
+            <p className="mt-1 text-[14px] text-slate-600 leading-relaxed">
+              Manage member memberships, renewals, expirations, and gym access.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => goTo('/admin/membership-plans')}
+              className="min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-[14px] font-medium transition-colors cursor-pointer"
+            >
+              <ClipboardList className="w-4 h-4 text-slate-500" />
+              Membership Plans
+            </button>
+            <button
+              type="button"
+              onClick={() => openAssignModal('ASSIGN')}
+              className="min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-[14px] font-semibold shadow-sm transition-colors cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              Assign Membership
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() =>
-              onNavigate ? onNavigate('/admin/membership-plans') : (window.location.href = '/admin/membership-plans')
-            }
-            className="min-h-[44px] flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#1E1E24] hover:bg-[#2A2A32] text-[#F5F5F7] border border-[#2A2A32] transition-colors cursor-pointer"
-          >
-            <ClipboardList className="w-4 h-4 text-[#F24B3D]" />
-            <span>Plans Catalog</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={openAssignModal}
-            className="min-h-[44px] flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#D62E1F] hover:bg-[#FF493B] text-white transition-all cursor-pointer shadow-lg shadow-[#F24B3D]/10"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Assign Membership</span>
-          </button>
+        {/* 2. Compact Clickable Summary Strip */}
+        <div className="mt-5 grid grid-cols-2 sm:grid-cols-5 border border-slate-200 rounded-lg divide-y sm:divide-y-0 sm:divide-x divide-slate-200 bg-slate-50/60 overflow-hidden">
+          {summaryItems.map((item) => {
+            const active = statusFilter === item.key;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => {
+                  setStatusFilter(item.key);
+                  setPage(1);
+                }}
+                className={`px-4 py-3 text-left transition-colors cursor-pointer ${
+                  active ? 'bg-white ring-1 ring-inset ring-[#D62E1F]' : 'hover:bg-white'
+                }`}
+              >
+                <div className="text-[13px] font-medium text-slate-500">{item.label}</div>
+                <div className={`mt-0.5 text-[26px] font-semibold leading-tight ${item.cls}`}>
+                  {item.value}
+                </div>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* ── CLIENT MEMBERSHIPS LIST ── */}
-      <div className="space-y-4">
-          {/* Filters Bar */}
-          <div className="bg-[#111114] border border-[#2A2A32] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-[#9CA0A8] absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search member or plan..."
-                  className="pl-8 pr-3 py-2 bg-[#111114] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] placeholder-[#6B7280] focus:outline-none focus:border-[#F24B3D] w-48 sm:w-56"
-                />
-              </div>
-
-              <select
-                value={branchFilter}
-                onChange={(e) => { setBranchFilter(e.target.value); setPage(1); }}
-                className="px-3 py-2 bg-[#111114] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
-              >
-                <option value="ALL">All Branches</option>
-                {branches.map((b) => (
-                  <option key={b._id} value={b._id}>
-                    {b.city} Branch
-                  </option>
-                ))}
-              </select>
-
-              <select
-                value={statusFilter}
-                onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
-                className="px-3 py-2 bg-[#111114] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
-              >
-                <option value="ALL">All Statuses</option>
-                <option value="ACTIVE">ACTIVE</option>
-                <option value="EXPIRED">EXPIRED</option>
-                <option value="PAUSED">PAUSED</option>
-                <option value="CANCELLED">CANCELLED</option>
-              </select>
-
-              <select
-                value={expiryFilter}
-                onChange={(e) => { setExpiryFilter(e.target.value); setPage(1); }}
-                className="px-3 py-2 bg-[#111114] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
-              >
-                <option value="ALL">All Expiry Dates</option>
-                <option value="7">⚠️ Expiring within 7 Days</option>
-                <option value="30">⏳ Expiring within 30 Days</option>
-              </select>
+      {/* 3. Toolbar */}
+      <div className="px-5 sm:px-6 py-3.5 bg-slate-50/60 border-b border-slate-200 space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 flex-1 min-w-0">
+            <div className="relative flex-1 max-w-md">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Search member, ID, phone, ref, or plan..."
+                aria-label="Search memberships"
+                className="w-full min-h-[38px] pl-9 pr-8 py-1.5 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#D62E1F]/20 focus:border-[#D62E1F]"
+              />
+              {searchInput && (
+                <button
+                  type="button"
+                  onClick={() => setSearchInput('')}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
 
-            <span className="text-xs font-mono text-[#9CA0A8]">
-              Found {totalCount} records
-            </span>
+            <select
+              aria-label="Filter by branch"
+              value={branchFilter}
+              onChange={(e) => {
+                setBranchFilter(e.target.value);
+                setPage(1);
+              }}
+              className="min-h-[38px] px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-700 focus:outline-none focus:border-[#D62E1F] cursor-pointer"
+            >
+              <option value="ALL">All Branches</option>
+              {branches.map((b) => (
+                <option key={b._id} value={b._id}>
+                  {b.name || b.city}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Filter by membership plan"
+              value={planFilter}
+              onChange={(e) => {
+                setPlanFilter(e.target.value);
+                setPage(1);
+              }}
+              className="min-h-[38px] px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-700 focus:outline-none focus:border-[#D62E1F] cursor-pointer"
+            >
+              <option value="ALL">All Membership Plans</option>
+              {plans.map((p) => (
+                <option key={p._id} value={p._id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
           </div>
 
-          {/* Memberships Table */}
-          <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl overflow-hidden shadow-xl">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-[#2A2A32] bg-[#111114] text-[11px] font-mono uppercase tracking-wider text-[#9CA0A8]">
-                    <th className="py-3 px-4 font-semibold">Athlete</th>
-                    <th className="py-3 px-4 font-semibold">Branch</th>
-                    <th className="py-3 px-4 font-semibold">Plan Name</th>
-                    <th className="py-3 px-4 font-semibold">Validity Dates</th>
-                    <th className="py-3 px-4 font-semibold">Fee</th>
-                    <th className="py-3 px-4 font-semibold">Status</th>
-                    <th className="py-3 px-4 font-semibold text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#1E1E24] text-xs">
-                  {loading ? (
-                    <tr>
-                      <td colSpan={7} className="py-12 text-center text-[#9CA0A8]">
-                        Loading memberships...
-                      </td>
-                    </tr>
-                  ) : memberships.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="py-12 text-center text-[#9CA0A8]">
-                        No client memberships match the specified filter.
-                      </td>
-                    </tr>
-                  ) : (
-                    memberships.map((m) => {
-                      const now = new Date();
-                      const expiry = new Date(m.expiryDate);
-                      const isExpired = expiry < now;
-                      const daysLeft = Math.ceil((expiry - now) / (1000 * 60 * 60 * 24));
-                      const clientName =
-                        m.clientSummary?.name ||
-                        m.userId?.name?.trim() ||
-                        m.clientProfileId?.name?.trim() ||
-                        (m.clientProfileId?.clientId ? `Client ${m.clientProfileId.clientId}` : 'Missing Client');
-                      const clientPhone =
-                        m.clientSummary?.phone ||
-                        m.userId?.phone?.trim() ||
-                        m.clientProfileId?.phone?.trim() ||
-                        '';
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowAdvancedFilters((v) => !v)}
+              className={`min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium border cursor-pointer ${
+                showAdvancedFilters
+                  ? 'bg-slate-100 border-slate-400 text-slate-900'
+                  : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              Filters
+            </button>
 
-                      return (
-                        <tr key={m._id} className="hover:bg-[#1E1E24] transition-colors">
-                          <td className="py-3 px-4 font-bold text-[#F5F5F7]">
-                            {clientName}
-                            {clientPhone && (
-                              <span className="block text-[11px] text-[#9CA0A8] font-mono font-normal">
-                                {clientPhone}
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-3 px-4 font-mono text-[#F24B3D]">
-                            {m.branchId?.city || 'HQ'}
-                          </td>
-                          <td className="py-3 px-4 font-medium text-[#F5F5F7]">{m.planName}</td>
-                          <td className="py-3 px-4 font-mono">
-                            <div>
-                              <span>{new Date(m.startDate).toLocaleDateString()}</span> &rarr;{' '}
-                              <span className={isExpired ? 'text-red-400 font-bold' : 'text-green-400 font-bold'}>
-                                {expiry.toLocaleDateString()}
-                              </span>
-                            </div>
-                            <span className="text-[11px] text-[#9CA0A8]">
-                              {isExpired ? 'Expired' : `${daysLeft} days remaining`}
-                            </span>
-                          </td>
-                          <td className="py-3 px-4 font-bold text-[#F24B3D]">₹{m.amount}</td>
-                          <td className="py-3 px-4">
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[11px] font-mono font-bold ${
-                                m.status === 'ACTIVE' && !isExpired
-                                  ? 'bg-green-500/10 text-green-400 border border-green-500/30'
-                                  : m.status === 'PAUSED'
-                                  ? 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
-                                  : 'bg-red-500/10 text-red-400 border border-red-500/30'
-                              }`}
-                            >
-                              {isExpired && m.status === 'ACTIVE' ? 'EXPIRED' : m.status}
-                            </span>
-                          </td>
-                          <td className="py-3 px-4 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setRenewalTarget({
-                                    clientProfileId: m.clientProfileId?._id || m.clientProfileId || m.clientSummary?.id || null,
-                                    userId: m.userId?._id || m.userId || null,
-                                    membershipId: m._id,
-                                  })
-                                }
-                                className="px-2 py-1 rounded bg-[#1E1E24] hover:bg-[#D62E1F] hover:text-white text-[#F5F5F7] font-semibold text-[11px] transition-colors cursor-pointer"
-                              >
-                                Renew
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setActionModal({ membership: m, action: 'EXTEND' })}
-                                className="px-2 py-1 rounded bg-[#1E1E24] hover:bg-[#2F2F2F] text-[#9CA0A8] hover:text-white text-[11px] transition-colors cursor-pointer"
-                              >
-                                Extend
-                              </button>
-                              {m.status === 'ACTIVE' ? (
-                                <button
-                                  type="button"
-                                  onClick={() => setActionModal({ membership: m, action: 'PAUSE' })}
-                                  className="p-1 rounded bg-[#1E1E24] hover:bg-amber-500/20 text-[#9CA0A8] hover:text-amber-400 cursor-pointer"
-                                  title="Pause Membership"
-                                >
-                                  <Pause className="w-3 h-3" />
-                                </button>
-                              ) : m.status === 'PAUSED' ? (
-                                <button
-                                  type="button"
-                                  onClick={() => setActionModal({ membership: m, action: 'RESUME' })}
-                                  className="p-1 rounded bg-green-500/20 text-green-400 cursor-pointer"
-                                  title="Resume Membership"
-                                >
-                                  <Play className="w-3 h-3" />
-                                </button>
-                              ) : null}
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
+            <div className="relative" ref={colMenuRef} onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                onClick={() => setShowColumnSettings((v) => !v)}
+                className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                <Columns3 className="w-3.5 h-3.5" />
+                Columns
+              </button>
+              {showColumnSettings && (
+                <div className="absolute right-0 top-full mt-1.5 z-40 w-64 bg-white border border-slate-200 rounded-xl shadow-lg p-3 space-y-2">
+                  <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                    <span className="text-[13px] font-semibold text-slate-900">Customize Columns</span>
+                    <button
+                      type="button"
+                      onClick={() => setColumns(DEFAULT_COLUMNS)}
+                      className="text-[12px] font-medium text-[#D62E1F] hover:underline cursor-pointer"
+                    >
+                      Reset
+                    </button>
+                  </div>
+                  <div className="max-h-60 overflow-y-auto space-y-1">
+                    {columns.map((col, idx) => (
+                      <div key={col.key} className="flex items-center justify-between gap-2 py-1 px-1 rounded hover:bg-slate-50">
+                        <label className="flex items-center gap-2 text-[13px] text-slate-700 cursor-pointer flex-1">
+                          <input
+                            type="checkbox"
+                            checked={col.visible || col.locked}
+                            disabled={col.locked}
+                            onChange={() => toggleColumn(col.key)}
+                            className="w-4 h-4 accent-[#D62E1F] rounded"
+                          />
+                          <span>{col.label}</span>
+                        </label>
+                        <div className="flex items-center gap-0.5">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => moveColumn(idx, -1)}
+                            className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer"
+                            aria-label={`Move ${col.label} up`}
+                          >
+                            <ChevronUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === columns.length - 1}
+                            onClick={() => moveColumn(idx, 1)}
+                            className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer"
+                            aria-label={`Move ${col.label} down`}
+                          >
+                            <ChevronDown className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
-            {/* Pagination Footer */}
-            <div className="px-4 py-3 border-t border-[#2A2A32] bg-[#111114] flex flex-wrap items-center justify-between gap-3 text-xs text-[#9CA0A8]">
-              <div className="flex items-center gap-2">
-                <span>Rows:</span>
-                <select
-                  value={pageSize}
-                  onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}
-                  className="bg-[#16161A] border border-[#2A2A32] rounded-lg px-2 py-1 text-xs text-[#F5F5F7]"
-                >
-                  {[15, 25, 50, 100].map((sz) => (
-                    <option key={sz} value={sz}>{sz}</option>
-                  ))}
-                </select>
-                <span className="font-mono">
-                  Page {page} of {totalPages} ({totalCount} total)
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={page <= 1 || loading}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="px-3 py-1.5 rounded-lg bg-[#16161A] border border-[#2A2A32] text-[#F5F5F7] disabled:opacity-40 cursor-pointer"
-                >
-                  Previous
-                </button>
-                <button
-                  type="button"
-                  disabled={page >= totalPages || loading}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="px-3 py-1.5 rounded-lg bg-[#16161A] border border-[#2A2A32] text-[#F5F5F7] disabled:opacity-40 cursor-pointer"
-                >
-                  Next
-                </button>
-              </div>
+
+            {viewMode === 'list' && (
+              <button
+                type="button"
+                onClick={() => setDensity((d) => (d === 'comfortable' ? 'compact' : 'comfortable'))}
+                className="min-h-[38px] hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                {density === 'comfortable' ? 'Comfortable' : 'Compact'}
+              </button>
+            )}
+
+            <div className="inline-flex rounded-lg border border-slate-300 bg-white overflow-hidden">
+              <button
+                type="button"
+                aria-label="List view"
+                onClick={() => setViewMode('list')}
+                className={`min-h-[36px] px-2.5 flex items-center justify-center cursor-pointer ${
+                  viewMode === 'list' ? 'bg-slate-100 text-[#D62E1F]' : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <LayoutList className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="Grid view"
+                onClick={() => setViewMode('grid')}
+                className={`min-h-[36px] px-2.5 flex items-center justify-center border-l border-slate-300 cursor-pointer ${
+                  viewMode === 'grid' ? 'bg-slate-100 text-[#D62E1F]' : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <LayoutGrid className="w-4 h-4" />
+              </button>
             </div>
           </div>
         </div>
 
-      {/* ── ASSIGN MEMBERSHIP MODAL ── */}
-      {isAssignModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl w-full max-w-lg p-4 sm:p-6 relative max-h-[90dvh] overflow-y-auto">
-            <h3
-              className="text-lg font-bold uppercase tracking-tight text-[#F5F5F7] mb-1"
-              style={{ fontFamily: "'Barlow', sans-serif" }}
-            >
-              Assign Client Membership
-            </h3>
-            <p className="text-xs text-[#9CA0A8] mb-4">
-              Select client, target branch, and a valid membership plan. Multi-branch pricing and fee breakdown calculate live.
-            </p>
-
-            <form onSubmit={handleAssignMembership} className="space-y-4">
-              <div>
-                <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Select Athlete *</label>
-                <select
-                  required
-                  value={assignForm.userId}
-                  onChange={(e) => {
-                    const newUserId = e.target.value;
-                    const calculated = recalculateAssignPricing(newUserId, assignForm.branchId, assignForm.planId, plans);
-                    setAssignForm((prev) => ({ ...prev, ...calculated }));
+        {/* Quick Status Pills + Clear Filters */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {quickPills.map((p) => {
+              const active = statusFilter === p.key;
+              return (
+                <button
+                  key={p.key}
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter(p.key);
+                    setPage(1);
                   }}
-                  className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:outline-none focus:border-[#F24B3D]"
+                  className={`px-3 py-1 rounded-md text-[13px] font-medium border transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#D62E1F] text-white border-[#D62E1F]'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
                 >
-                  <option value="">-- Choose Athlete --</option>
-                  {allClientsList.map((c) => (
-                    <option key={c.id || c._id} value={c.id || c._id}>
-                      {c.name} ({c.phone || c.email}) • {c.branch?.city || 'No branch'}
+                  {p.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={handleClearFilters}
+              className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#D62E1F] hover:underline cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Clear Filters
+            </button>
+          )}
+        </div>
+
+        {/* Advanced Filters */}
+        {showAdvancedFilters && (
+          <div className="p-4 rounded-lg border border-slate-200 bg-white grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-[13px]">
+            <div>
+              <label className="block text-[12px] font-medium text-slate-600 mb-1">Payment Status</label>
+              <select
+                value={paymentStatusFilter}
+                onChange={(e) => {
+                  setPaymentStatusFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="w-full min-h-[36px] px-2.5 bg-white border border-slate-300 rounded-md text-slate-800"
+              >
+                <option value="ALL">All Payment Statuses</option>
+                <option value="PAID">Paid</option>
+                <option value="PARTIAL">Partially Paid</option>
+                <option value="UNPAID">Unpaid</option>
+                <option value="FREE">Free</option>
+                <option value="NOT_RECORDED">Fee Not Recorded</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-[12px] font-medium text-slate-600 mb-1">Start Date From</label>
+              <input
+                type="date"
+                value={startDateFrom}
+                onChange={(e) => {
+                  setStartDateFrom(e.target.value);
+                  setPage(1);
+                }}
+                className="w-full min-h-[36px] px-2.5 bg-white border border-slate-300 rounded-md text-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block text-[12px] font-medium text-slate-600 mb-1">Start Date To</label>
+              <input
+                type="date"
+                value={startDateTo}
+                onChange={(e) => {
+                  setStartDateTo(e.target.value);
+                  setPage(1);
+                }}
+                className="w-full min-h-[36px] px-2.5 bg-white border border-slate-300 rounded-md text-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block text-[12px] font-medium text-slate-600 mb-1">Expiry From</label>
+              <input
+                type="date"
+                value={expiryDateFrom}
+                onChange={(e) => {
+                  setExpiryDateFrom(e.target.value);
+                  setPage(1);
+                }}
+                className="w-full min-h-[36px] px-2.5 bg-white border border-slate-300 rounded-md text-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block text-[12px] font-medium text-slate-600 mb-1">Expiry To</label>
+              <input
+                type="date"
+                value={expiryDateTo}
+                onChange={(e) => {
+                  setExpiryDateTo(e.target.value);
+                  setPage(1);
+                }}
+                className="w-full min-h-[36px] px-2.5 bg-white border border-slate-300 rounded-md text-slate-800"
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Contextual Bulk Action Bar */}
+      {selectedIds.length > 0 && (
+        <div className="mx-5 sm:mx-6 mt-4 flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-lg bg-slate-900 text-white text-[13px]">
+          <div className="flex items-center gap-3">
+            <span className="font-semibold">{selectedIds.length} membership(s) selected</span>
+            <button type="button" onClick={() => setSelectedIds([])} className="text-slate-300 hover:text-white underline cursor-pointer">
+              Clear selection
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={handleExportSelectedCsv}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 font-medium cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Export Selected
+          </button>
+        </div>
+      )}
+
+      {/* Main Content Area */}
+      <div className="p-5 sm:p-6">
+        {error ? (
+          <div className="p-5 rounded-xl bg-red-50 border border-red-200 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3 text-[14px] text-red-800">
+              <AlertTriangle className="w-5 h-5 text-red-600 shrink-0" />
+              <span>{error}</span>
+            </div>
+            <button
+              type="button"
+              onClick={fetchMemberships}
+              className="px-3.5 py-2 rounded-lg bg-white border border-red-200 text-red-700 text-[13px] font-medium hover:bg-red-100 cursor-pointer"
+            >
+              Retry
+            </button>
+          </div>
+        ) : loading ? (
+          <div className="py-16 text-center text-[14px] text-slate-500">Loading memberships...</div>
+        ) : memberships.length === 0 ? (
+          <div className="py-16 text-center space-y-3">
+            <div className="text-[16px] font-semibold text-slate-900">No memberships found</div>
+            <p className="text-[14px] text-slate-500 max-w-md mx-auto">
+              {hasActiveFilters
+                ? 'Try adjusting your search or clearing active filters to see all memberships.'
+                : 'Assign a membership plan to a member to get started.'}
+            </p>
+            {hasActiveFilters ? (
+              <button
+                type="button"
+                onClick={handleClearFilters}
+                className="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[14px] font-medium text-slate-700 cursor-pointer"
+              >
+                Clear Filters
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => openAssignModal('ASSIGN')}
+                className="px-4 py-2 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-[14px] font-semibold cursor-pointer"
+              >
+                Assign Membership
+              </button>
+            )}
+          </div>
+        ) : (
+          <>
+            {/* Desktop List / Grid */}
+            {viewMode === 'list' ? (
+              <div className="hidden md:block border border-slate-200 rounded-xl overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200">
+                    <tr>
+                      <th className="py-3 px-4 w-10">
+                        <input
+                          type="checkbox"
+                          checked={allOnPageSelected}
+                          onChange={toggleSelectAll}
+                          aria-label="Select all memberships on page"
+                          className="w-4 h-4 accent-[#D62E1F] rounded cursor-pointer"
+                        />
+                      </th>
+                      {visibleColumns.map((col) => {
+                        const sortable = ['member', 'plan', 'startDate', 'expiryDate', 'fee', 'status'].includes(col.key);
+                        return (
+                          <th
+                            key={col.key}
+                            className="py-3 px-4 text-[13px] font-semibold text-slate-600 whitespace-nowrap"
+                          >
+                            {sortable ? (
+                              <button
+                                type="button"
+                                onClick={() => handleSort(col.key)}
+                                className="inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer"
+                              >
+                                {col.label}
+                                <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
+                              </button>
+                            ) : (
+                              col.label
+                            )}
+                          </th>
+                        );
+                      })}
+                      <th className="py-3 px-4 text-[13px] font-semibold text-slate-600 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 bg-white">
+                    {memberships.map((m) => (
+                      <tr
+                        key={m._id}
+                        onClick={() => setDrawerState({ open: true, membership: m, tab: 'overview' })}
+                        className="hover:bg-slate-50/80 transition-colors cursor-pointer"
+                      >
+                        <td className={cellPad} onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.includes(m._id)}
+                            onChange={() => toggleSelectOne(m._id)}
+                            aria-label="Select membership"
+                            className="w-4 h-4 accent-[#D62E1F] rounded cursor-pointer"
+                          />
+                        </td>
+                        {visibleColumns.map((col) => (
+                          <td key={col.key} className={cellPad}>
+                            {renderCell(col.key, m)}
+                          </td>
+                        ))}
+                        <td className={`${cellPad} text-right`}>{renderActionMenu(m)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="hidden md:grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+                {memberships.map((m) => {
+                  const fee = resolveFeeDisplay(m);
+                  const st = getStatusBadge(getEffectiveStatus(m));
+                  const member = m.member || m.userId || {};
+                  return (
+                    <div
+                      key={m._id}
+                      onClick={() => setDrawerState({ open: true, membership: m, tab: 'overview' })}
+                      className="border border-slate-200 rounded-xl p-4 bg-white hover:border-slate-300 transition-colors space-y-3 cursor-pointer"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        {renderCell('member', m)}
+                        {renderActionMenu(m)}
+                      </div>
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                        <div>
+                          <div className="text-[14px] font-semibold text-slate-900">
+                            {m.plan?.name || m.planId?.name || m.planName || '—'}
+                          </div>
+                          <div className="text-[12px] text-slate-500">
+                            {m.branch?.name || m.branchId?.name || m.branchName || '—'}
+                          </div>
+                        </div>
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-medium border ${st.cls}`}>
+                          {st.label}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 text-[13px]">
+                        <div>
+                          <div className="text-[12px] text-slate-500">Start</div>
+                          <div className="font-medium text-slate-800">{formatReadableDate(m.startDate)}</div>
+                        </div>
+                        <div>
+                          <div className="text-[12px] text-slate-500">Expiry</div>
+                          <div className="font-medium text-slate-800">{formatReadableDate(m.expiryDate)}</div>
+                          <div className="text-[11px] text-slate-500">{computeFallbackExpiryLabel(m)}</div>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-[12px] text-slate-500">Fee</div>
+                          <div className={`text-[15px] font-semibold ${fee.cls}`}>{fee.main}</div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Mobile Responsive Cards */}
+            <div className="md:hidden space-y-3">
+              {memberships.map((m) => {
+                const fee = resolveFeeDisplay(m);
+                const st = getStatusBadge(getEffectiveStatus(m));
+                return (
+                  <div
+                    key={m._id}
+                    onClick={() => setDrawerState({ open: true, membership: m, tab: 'overview' })}
+                    className="border border-slate-200 rounded-xl p-4 bg-white space-y-3 cursor-pointer"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      {renderCell('member', m)}
+                      {renderActionMenu(m)}
+                    </div>
+                    <div className="flex items-center justify-between text-[13px]">
+                      <span className="font-semibold text-slate-800">
+                        {m.plan?.name || m.planId?.name || m.planName || '—'}
+                      </span>
+                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-medium border ${st.cls}`}>
+                        {st.label}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-[13px] text-slate-600 pt-2 border-t border-slate-100">
+                      <div>
+                        <div>Exp: {formatReadableDate(m.expiryDate)}</div>
+                        <div className="text-[12px] text-slate-500">{computeFallbackExpiryLabel(m)}</div>
+                      </div>
+                      <div className="text-right">
+                        <div className={`text-[15px] font-semibold ${fee.cls}`}>{fee.main}</div>
+                        <div className={`text-[11px] ${fee.subCls || 'text-slate-500'}`}>{fee.sub}</div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Pagination */}
+            <div className="mt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-slate-200 text-[13px] text-slate-600">
+              <div className="flex items-center gap-3">
+                <span>
+                  Showing <strong className="text-slate-900">{startRow}</strong>–<strong className="text-slate-900">{endRow}</strong> of{' '}
+                  <strong className="text-slate-900">{totalCount}</strong>
+                </span>
+                <select
+                  aria-label="Rows per page"
+                  value={pageSize}
+                  onChange={(e) => {
+                    setPageSize(Number(e.target.value));
+                    setPage(1);
+                  }}
+                  className="px-2.5 py-1 bg-white border border-slate-300 rounded-md text-slate-700 cursor-pointer"
+                >
+                  <option value={25}>25 / page</option>
+                  <option value={50}>50 / page</option>
+                  <option value={100}>100 / page</option>
+                </select>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  Prev
+                </button>
+                <span className="px-3 font-medium text-slate-800">
+                  Page {page} of {totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                >
+                  Next
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Details Drawer */}
+      <MembershipDetailsDrawer
+        isOpen={drawerState.open}
+        membershipId={drawerState.membership?._id}
+        initialMembership={drawerState.membership}
+        initialTab={drawerState.tab}
+        onClose={() => setDrawerState({ open: false, membership: null, tab: 'overview' })}
+        onViewMemberProfile={handleOpenMemberProfile}
+        onRenew={(m) => {
+          setDrawerState({ open: false, membership: null, tab: 'overview' });
+          setRenewalTarget(m);
+        }}
+        onExtend={(m) => {
+          setDrawerState({ open: false, membership: null, tab: 'overview' });
+          openExtendModal(m);
+        }}
+        onFreeze={(m) => {
+          setDrawerState({ open: false, membership: null, tab: 'overview' });
+          openFreezeModal(m, 'FREEZE');
+        }}
+        onResume={(m) => {
+          setDrawerState({ open: false, membership: null, tab: 'overview' });
+          openFreezeModal(m, 'RESUME');
+        }}
+        onRecordPayment={(m) => {
+          setDrawerState({ open: false, membership: null, tab: 'overview' });
+          openRecordPaymentModal(m);
+        }}
+        onSendReminder={handleSendReminder}
+        onCancel={(m) => {
+          setDrawerState({ open: false, membership: null, tab: 'overview' });
+          setCancelTarget(m);
+        }}
+      />
+
+      {/* Renewal Modal */}
+      {renewalTarget && (
+        <MembershipRenewalModal
+          isOpen={Boolean(renewalTarget)}
+          onClose={() => setRenewalTarget(null)}
+          membershipId={renewalTarget._id}
+          clientProfileId={renewalTarget.clientProfileId}
+          userId={renewalTarget.userId?._id || renewalTarget.userId}
+          onNavigate={goTo}
+          onSuccess={() => {
+            showToast('success', 'Membership renewed successfully.');
+            fetchMemberships();
+          }}
+        />
+      )}
+
+      {/* Assign / Change Plan Modal */}
+      {assignModal.open && (
+        <ModalShell
+          title={assignModal.mode === 'CHANGE_PLAN' ? 'Change Membership Plan' : 'Assign Membership'}
+          subtitle="Select member, branch, plan, start date, and payment details."
+          onClose={() => setAssignModal({ open: false, mode: 'ASSIGN', membership: null })}
+          maxWidth="max-w-xl"
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setAssignModal({ open: false, mode: 'ASSIGN', membership: null })}
+                className="min-h-[40px] px-4 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[14px] font-medium text-slate-700 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                form="assign-membership-form"
+                disabled={assignBusy}
+                className="min-h-[40px] px-5 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-[14px] font-semibold disabled:opacity-50 cursor-pointer"
+              >
+                {assignBusy ? 'Saving...' : assignModal.mode === 'CHANGE_PLAN' ? 'Save Plan Change' : 'Assign Membership'}
+              </button>
+            </>
+          }
+        >
+          <form id="assign-membership-form" onSubmit={handleAssignSubmit} className="space-y-4">
+            {assignError && (
+              <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-[13px] text-red-700">{assignError}</div>
+            )}
+
+            <div>
+              <label className="block text-[13px] font-medium text-slate-700 mb-1">Member</label>
+              <select
+                value={assignForm.userId}
+                disabled={assignModal.mode === 'CHANGE_PLAN'}
+                onChange={(e) => setAssignForm((f) => ({ ...f, userId: e.target.value }))}
+                className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+              >
+                <option value="">Select a member...</option>
+                {clientsList.map((c) => (
+                  <option key={c.id || c._id} value={c.id || c._id}>
+                    {c.name} {c.clientId ? `(${c.clientId})` : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[13px] font-medium text-slate-700 mb-1">Branch</label>
+                <select
+                  value={assignForm.branchId}
+                  onChange={(e) => setAssignForm((f) => ({ ...f, branchId: e.target.value }))}
+                  className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                >
+                  <option value="">Select branch...</option>
+                  {branches.map((b) => (
+                    <option key={b._id} value={b._id}>
+                      {b.name || b.city}
                     </option>
                   ))}
                 </select>
               </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Target Branch *</label>
-                  <select
-                    value={assignForm.branchId}
-                    onChange={(e) => {
-                      const newBranchId = e.target.value;
-                      const calculated = recalculateAssignPricing(assignForm.userId, newBranchId, assignForm.planId, plans);
-                      setAssignForm((prev) => ({ ...prev, ...calculated }));
-                    }}
-                    className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:outline-none focus:border-[#F24B3D]"
-                  >
-                    {branches.map((b) => (
-                      <option key={b._id} value={b._id}>
-                        {b.city}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Membership Plan *</label>
-                  <select
-                    value={assignForm.planId}
-                    onChange={(e) => {
-                      const newPlanId = e.target.value;
-                      const calculated = recalculateAssignPricing(assignForm.userId, assignForm.branchId, newPlanId, plans);
-                      setAssignForm((prev) => ({ ...prev, ...calculated }));
-                    }}
-                    className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:outline-none focus:border-[#F24B3D]"
-                  >
-                    {plans.map((p) => (
-                      <option key={p._id} value={p._id}>
-                        {p.name} ({p.durationDays ? `${p.durationDays}d` : `${p.durationMonths}m`}) {!p.isActive ? '[INACTIVE]' : ''}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              <div>
+                <label className="block text-[13px] font-medium text-slate-700 mb-1">Start Date</label>
+                <input
+                  type="date"
+                  value={assignForm.startDate}
+                  onChange={(e) => setAssignForm((f) => ({ ...f, startDate: e.target.value }))}
+                  className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                />
               </div>
+            </div>
 
-              {/* Branch Pricing Breakdown Card */}
-              <div className="p-3.5 rounded-xl bg-[#111114] border border-[#2A2A32] space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-[11px] font-mono text-[#9CA0A8] uppercase">Branch Price Breakdown</span>
-                  {!assignForm.isAvailable ? (
-                    <span className="px-2 py-0.5 rounded text-[11px] font-bold uppercase bg-red-500/10 border border-red-500/30 text-red-400">
-                      NOT AVAILABLE AT THIS BRANCH
-                    </span>
-                  ) : (
-                    <span className="px-2 py-0.5 rounded text-[11px] font-bold uppercase bg-emerald-500/10 border border-emerald-500/30 text-emerald-400">
-                      AVAILABLE
-                    </span>
+            <div>
+              <label className="block text-[13px] font-medium text-slate-700 mb-1">Membership Plan</label>
+              <select
+                value={assignForm.planId}
+                onChange={(e) => setAssignForm((f) => ({ ...f, planId: e.target.value }))}
+                className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+              >
+                <option value="">Select membership plan...</option>
+                {plans.map((p) => (
+                  <option key={p._id} value={p._id}>
+                    {p.name} ({p.durationDays || 30} days)
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {!assignPricing.isFree && (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[13px] font-medium text-slate-700 mb-1">Discount Type</label>
+                    <select
+                      value={assignForm.discountType}
+                      onChange={(e) => setAssignForm((f) => ({ ...f, discountType: e.target.value }))}
+                      className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                    >
+                      <option value="NONE">No Discount</option>
+                      <option value="FIXED">Fixed (₹)</option>
+                      <option value="PERCENTAGE">Percentage (%)</option>
+                    </select>
+                  </div>
+                  {assignForm.discountType !== 'NONE' && (
+                    <div>
+                      <label className="block text-[13px] font-medium text-slate-700 mb-1">Discount Value</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={assignForm.discountValue}
+                        onChange={(e) => setAssignForm((f) => ({ ...f, discountValue: e.target.value }))}
+                        className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                      />
+                    </div>
                   )}
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
-                  <div className="p-2 rounded-lg bg-[#16161A] border border-[#2A2A32]">
-                    <span className="text-[11px] font-mono text-[#9CA0A8] block uppercase">Base Price</span>
-                    <span className="text-xs font-bold text-[#F5F5F7]">₹{assignForm.basePrice.toLocaleString()}</span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[13px] font-medium text-slate-700 mb-1">Payment Status</label>
+                    <select
+                      value={assignForm.paymentOption}
+                      onChange={(e) => setAssignForm((f) => ({ ...f, paymentOption: e.target.value }))}
+                      className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                    >
+                      <option value="PAID_IN_FULL">Paid in Full</option>
+                      <option value="PARTIAL">Partial Payment</option>
+                      <option value="UNPAID">Unpaid (Due Later)</option>
+                    </select>
                   </div>
-                  <div className="p-2 rounded-lg bg-[#16161A] border border-[#2A2A32]">
-                    <span className="text-[11px] font-mono text-[#9CA0A8] block uppercase">Joining Fee</span>
-                    <span className="text-xs font-bold text-[#F5F5F7]">₹{assignForm.joiningFee.toLocaleString()}</span>
-                  </div>
-                  <div className="p-2 rounded-lg bg-[#16161A] border border-[#2A2A32]">
-                    <span className="text-[11px] font-mono text-[#9CA0A8] block uppercase">Discount</span>
-                    <span className="text-xs font-bold text-amber-400">
-                      -₹{assignForm.discountAmount.toLocaleString()}
-                    </span>
-                  </div>
-                  <div className="p-2 rounded-lg bg-[#1E1E24] border border-[#F24B3D]/30">
-                    <span className="text-[11px] font-mono text-[#F24B3D] block uppercase">Branch Total</span>
-                    <span className="text-xs font-bold text-[#F24B3D]">₹{assignForm.calculatedPrice.toLocaleString()}</span>
-                  </div>
+                  {assignForm.paymentOption === 'PARTIAL' && (
+                    <div>
+                      <label className="block text-[13px] font-medium text-slate-700 mb-1">Amount Paid (₹)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={assignForm.amountPaid}
+                        onChange={(e) => setAssignForm((f) => ({ ...f, amountPaid: e.target.value }))}
+                        className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                      />
+                    </div>
+                  )}
                 </div>
-              </div>
+              </>
+            )}
 
-              {!assignForm.isAvailable && (
-                <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs flex items-center gap-2">
-                  <AlertTriangle className="w-4 h-4 shrink-0" />
-                  <span>
-                    The plan <strong>{assignForm.planName}</strong> is disabled for this branch in the plan catalog. Choose another plan or branch.
-                  </span>
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Pass Start Date *</label>
-                  <input
-                    type="date"
-                    required
-                    value={assignForm.startDate}
-                    onChange={(e) => setAssignForm({ ...assignForm, startDate: e.target.value })}
-                    className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Confirmed Fee (₹) *</label>
-                  <input
-                    type="number"
-                    required
-                    value={assignForm.amount}
-                    onChange={(e) => setAssignForm({ ...assignForm, amount: e.target.value })}
-                    className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:outline-none focus:border-[#F24B3D]"
-                  />
-                </div>
-              </div>
-
-              <p className="text-[11px] text-[#9CA0A8] italic pt-1">
-                Notice: Assigning creates an active membership snapshot in the client's file. To log the paid receipt, record an offline transaction under Payments.
-              </p>
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsAssignModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#1E1E24] text-[#9CA0A8] hover:text-[#F5F5F7]"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={!assignForm.isAvailable}
-                  className="px-5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#D62E1F] hover:bg-[#FF493B] text-white disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  Confirm &amp; Assign Pass
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-      {/* ── ACTION MODAL (EXTEND / PAUSE / RESUME / CANCEL) ── */}
-      {actionModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl w-full max-w-sm p-6 relative">
-            <h3
-              className="text-base font-bold uppercase tracking-tight text-[#F5F5F7] mb-2"
-              style={{ fontFamily: "'Barlow', sans-serif" }}
-            >
-              {actionModal.action === 'EXTEND'
-                ? 'Extend Expiry Date'
-                : actionModal.action === 'PAUSE'
-                ? 'Pause Subscription'
-                : actionModal.action === 'RESUME'
-                ? 'Resume Subscription'
-                : 'Membership Action'}
-            </h3>
-            <p className="text-xs text-[#9CA0A8] mb-4">
-              Member:{' '}
-              <strong className="text-[#F5F5F7]">
-                {actionModal.membership.clientSummary?.name ||
-                  actionModal.membership.userId?.name?.trim() ||
-                  actionModal.membership.clientProfileId?.name?.trim() ||
-                  'Missing Client'}
-              </strong>{' '}
-              • Current
-              plan: {actionModal.membership.planName}
-            </p>
-
-            <form onSubmit={handleMembershipAction} className="space-y-4">
-              {actionModal.action === 'EXTEND' && (
-                <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">
-                    Months to Add:
-                  </label>
-                  <select
-                    value={actionExtensionMonths}
-                    onChange={(e) => setActionExtensionMonths(Number(e.target.value))}
-                    className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]"
-                  >
-                    <option value={1}>1 Month Extension</option>
-                    <option value={3}>3 Months Extension</option>
-                    <option value={6}>6 Months Extension</option>
-                    <option value={12}>12 Months Extension</option>
-                  </select>
-                </div>
-              )}
-
-              <div className="flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setActionModal(null)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider bg-[#1E1E24] text-[#9CA0A8]"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider bg-[#D62E1F] text-white"
-                >
-                  Confirm {actionModal.action}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div className="p-3.5 rounded-lg bg-white border border-slate-200 flex items-center justify-between text-[14px]">
+              <span className="font-medium text-slate-600">Final Agreed Fee</span>
+              <span className="text-[16px] font-semibold text-slate-900">
+                {assignPricing.isFree ? 'Free (₹0)' : formatINR(assignPricing.finalFee)}
+              </span>
+            </div>
+          </form>
+        </ModalShell>
       )}
 
-      {/* ── REDESIGNED MEMBERSHIP RENEWAL WORKFLOW ── */}
-      <MembershipRenewalModal
-        isOpen={Boolean(renewalTarget)}
-        onClose={() => setRenewalTarget(null)}
-        clientProfileId={renewalTarget?.clientProfileId}
-        userId={renewalTarget?.userId}
-        membershipId={renewalTarget?.membershipId}
-        onSuccess={() => fetchData()}
-        onNavigate={onNavigate}
-      />
+      {/* Extend Membership Modal */}
+      {extendTarget && (
+        <ModalShell
+          title="Extend Membership"
+          subtitle="Add extra days to the current expiry date."
+          onClose={() => setExtendTarget(null)}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setExtendTarget(null)}
+                className="min-h-[40px] px-4 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[14px] font-medium text-slate-700 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                form="extend-membership-form"
+                disabled={extendBusy}
+                className="min-h-[40px] px-5 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-[14px] font-semibold disabled:opacity-50 cursor-pointer"
+              >
+                {extendBusy ? 'Extending...' : 'Save Extension'}
+              </button>
+            </>
+          }
+        >
+          <form id="extend-membership-form" onSubmit={handleExtendSubmit} className="space-y-4">
+            {extendError && (
+              <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-[13px] text-red-700">{extendError}</div>
+            )}
+            <div>
+              <label className="block text-[13px] font-medium text-slate-700 mb-1">Additional Days</label>
+              <input
+                type="number"
+                min="1"
+                value={extendForm.additionalDays}
+                onChange={(e) => setExtendForm((f) => ({ ...f, additionalDays: e.target.value }))}
+                className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+              />
+            </div>
+            <div>
+              <label className="block text-[13px] font-medium text-slate-700 mb-1">Reason</label>
+              <input
+                type="text"
+                value={extendForm.reason}
+                onChange={(e) => setExtendForm((f) => ({ ...f, reason: e.target.value }))}
+                placeholder="e.g., Travel compensation, gym maintenance"
+                className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+              />
+            </div>
+            <label className="flex items-center gap-2 text-[14px] text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={extendForm.isComplimentary}
+                onChange={(e) => setExtendForm((f) => ({ ...f, isComplimentary: e.target.checked }))}
+                className="w-4 h-4 accent-[#D62E1F] rounded"
+              />
+              Complimentary extension (no additional charge)
+            </label>
+            {!extendForm.isComplimentary && (
+              <div>
+                <label className="block text-[13px] font-medium text-slate-700 mb-1">Additional Charge (₹)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={extendForm.additionalCharge}
+                  onChange={(e) => setExtendForm((f) => ({ ...f, additionalCharge: e.target.value }))}
+                  className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                />
+              </div>
+            )}
+          </form>
+        </ModalShell>
+      )}
+
+      {/* Freeze / Resume Dialog */}
+      {freezeTarget && (
+        <ModalShell
+          title={freezeTarget.action === 'FREEZE' ? 'Freeze Membership' : 'Resume Membership'}
+          subtitle={
+            freezeTarget.action === 'FREEZE'
+              ? 'Temporarily pause membership validity and restrict biometric door access.'
+              : 'Reactivate this membership and restore biometric door access.'
+          }
+          onClose={() => setFreezeTarget(null)}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setFreezeTarget(null)}
+                className="min-h-[40px] px-4 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[14px] font-medium text-slate-700 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                form="freeze-membership-form"
+                disabled={freezeBusy}
+                className="min-h-[40px] px-5 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-[14px] font-semibold disabled:opacity-50 cursor-pointer"
+              >
+                {freezeBusy
+                  ? 'Updating...'
+                  : freezeTarget.action === 'FREEZE'
+                  ? 'Confirm Freeze'
+                  : 'Confirm Resume'}
+              </button>
+            </>
+          }
+        >
+          <form id="freeze-membership-form" onSubmit={handleFreezeSubmit} className="space-y-4">
+            {freezeError && (
+              <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-[13px] text-red-700">{freezeError}</div>
+            )}
+            <div>
+              <label className="block text-[13px] font-medium text-slate-700 mb-1">Reason / Notes</label>
+              <textarea
+                rows={3}
+                value={freezeReason}
+                onChange={(e) => setFreezeReason(e.target.value)}
+                placeholder="Optional note..."
+                className="w-full p-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+              />
+            </div>
+          </form>
+        </ModalShell>
+      )}
+
+      {/* Record Payment Modal */}
+      {paymentTarget && (
+        <ModalShell
+          title="Record Membership Payment"
+          subtitle="Record a full or partial payment against this membership."
+          onClose={() => setPaymentTarget(null)}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setPaymentTarget(null)}
+                className="min-h-[40px] px-4 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[14px] font-medium text-slate-700 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                form="record-payment-form"
+                disabled={paymentBusy}
+                className="min-h-[40px] px-5 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-[14px] font-semibold disabled:opacity-50 cursor-pointer"
+              >
+                {paymentBusy ? 'Recording...' : 'Save Payment'}
+              </button>
+            </>
+          }
+        >
+          <form id="record-payment-form" onSubmit={handleRecordPaymentSubmit} className="space-y-4">
+            {paymentError && (
+              <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-[13px] text-red-700">{paymentError}</div>
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[13px] font-medium text-slate-700 mb-1">Amount (₹)</label>
+                <input
+                  type="number"
+                  min="1"
+                  required
+                  value={paymentForm.amount}
+                  onChange={(e) => setPaymentForm((f) => ({ ...f, amount: e.target.value }))}
+                  className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                />
+              </div>
+              <div>
+                <label className="block text-[13px] font-medium text-slate-700 mb-1">Payment Method</label>
+                <select
+                  value={paymentForm.paymentMethod}
+                  onChange={(e) => setPaymentForm((f) => ({ ...f, paymentMethod: e.target.value }))}
+                  className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                >
+                  <option value="CASH">Cash</option>
+                  <option value="UPI">UPI</option>
+                  <option value="CARD">Card</option>
+                  <option value="BANK_TRANSFER">Bank Transfer</option>
+                </select>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[13px] font-medium text-slate-700 mb-1">Payment Date</label>
+                <input
+                  type="date"
+                  value={paymentForm.paymentDate}
+                  onChange={(e) => setPaymentForm((f) => ({ ...f, paymentDate: e.target.value }))}
+                  className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                />
+              </div>
+              <div>
+                <label className="block text-[13px] font-medium text-slate-700 mb-1">Reference (Optional)</label>
+                <input
+                  type="text"
+                  value={paymentForm.transactionReference}
+                  onChange={(e) => setPaymentForm((f) => ({ ...f, transactionReference: e.target.value }))}
+                  placeholder="UPI / Card ref"
+                  className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-[13px] font-medium text-slate-700 mb-1">Notes</label>
+              <input
+                type="text"
+                value={paymentForm.notes}
+                onChange={(e) => setPaymentForm((f) => ({ ...f, notes: e.target.value }))}
+                className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+              />
+            </div>
+          </form>
+        </ModalShell>
+      )}
+
+      {/* Cancel Membership Confirmation */}
+      {cancelTarget && (
+        <ModalShell
+          title="Cancel Membership"
+          subtitle="This will mark the membership as cancelled. Biometric access is only restricted if no other valid membership remains active."
+          onClose={() => setCancelTarget(null)}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setCancelTarget(null)}
+                className="min-h-[40px] px-4 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[14px] font-medium text-slate-700 cursor-pointer"
+              >
+                Keep Membership
+              </button>
+              <button
+                type="submit"
+                form="cancel-membership-form"
+                disabled={cancelBusy}
+                className="min-h-[40px] px-5 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-[14px] font-semibold disabled:opacity-50 cursor-pointer"
+              >
+                {cancelBusy ? 'Cancelling...' : 'Confirm Cancellation'}
+              </button>
+            </>
+          }
+        >
+          <form id="cancel-membership-form" onSubmit={handleCancelSubmit} className="space-y-4">
+            {cancelError && (
+              <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-[13px] text-red-700">{cancelError}</div>
+            )}
+            <div>
+              <label className="block text-[13px] font-medium text-slate-700 mb-1">Cancellation Reason</label>
+              <textarea
+                rows={3}
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="Reason for cancellation..."
+                className="w-full p-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
+              />
+            </div>
+          </form>
+        </ModalShell>
+      )}
     </div>
   );
 }

@@ -123,6 +123,74 @@ const computeDestinationFingerprint = async (tenantId) => {
     .slice(0, 16);
 };
 
+const toNonNegNumberOrNull = (val) => {
+  if (val === undefined || val === null || val === '') return null;
+  const num = Number(val);
+  return Number.isFinite(num) && num >= 0 ? num : null;
+};
+
+const buildMigratedMembershipFinancials = (d = {}, plan = null, { defaultPaidToAmount = false } = {}) => {
+  const rawAmount = toNonNegNumberOrNull(d.finalAmount ?? d.amount);
+  const rawDisc = toNonNegNumberOrNull(d.discountAmount) ?? 0;
+  const rawPaid = toNonNegNumberOrNull(d.paidAmount);
+  const rawOut = toNonNegNumberOrNull(d.outstandingAmount);
+  const explicitFree = d.isFree === true || plan?.isFree === true;
+
+  if (explicitFree && (rawAmount === null || rawAmount === 0)) {
+    return {
+      isFree: true,
+      feeNotRecorded: false,
+      feeStatus: 'FREE',
+      basePrice: 0,
+      discountAmount: 0,
+      finalAmount: 0,
+      amount: 0,
+      paidAmount: 0,
+      outstandingAmount: 0,
+      paymentStatus: 'FREE',
+    };
+  }
+
+  if (rawAmount !== null && rawAmount > 0) {
+    const finalAmt = Math.max(0, rawAmount - rawDisc);
+    const feeStatus = finalAmt === 0 ? 'DISCOUNTED_ZERO' : 'RECORDED';
+    const paidAmt = rawPaid !== null ? rawPaid : defaultPaidToAmount && rawOut === null ? finalAmt : 0;
+    const outAmt = rawOut !== null ? rawOut : Math.max(0, finalAmt - paidAmt);
+    const paymentStatus =
+      feeStatus === 'DISCOUNTED_ZERO' || outAmt <= 0
+        ? 'PAID'
+        : paidAmt > 0
+          ? 'PARTIALLY_PAID'
+          : 'UNPAID';
+
+    return {
+      isFree: false,
+      feeNotRecorded: false,
+      feeStatus,
+      basePrice: rawAmount,
+      discountAmount: rawDisc,
+      finalAmount: finalAmt,
+      amount: finalAmt,
+      paidAmount: paidAmt,
+      outstandingAmount: outAmt,
+      paymentStatus,
+    };
+  }
+
+  return {
+    isFree: false,
+    feeNotRecorded: true,
+    feeStatus: 'NOT_RECORDED',
+    basePrice: null,
+    discountAmount: 0,
+    finalAmount: null,
+    amount: null,
+    paidAmount: rawPaid ?? 0,
+    outstandingAmount: null,
+    paymentStatus: 'NOT_RECORDED',
+  };
+};
+
 const emitMigrationProgress = (tenantId, sessionId, payload) => {
   try {
     const io = socketService.getIO();
@@ -743,12 +811,19 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                 }
 
                 const resolvedPlanName = resolvedPlan.name;
+                const memCanonicalKey = rec.sourceIdentityKey || rec.fingerprint;
+                const memIdempotencyKey = memCanonicalKey ? `mig-mem:${memCanonicalKey}` : undefined;
                 const existingMem = await Membership.findOne({
                   tenantId,
-                  clientProfileId: targetProfile._id,
-                  planName: resolvedPlanName,
-                  startDate: d.startDate,
-                  expiryDate: d.expiryDate,
+                  $or: [
+                    ...(memIdempotencyKey ? [{ idempotencyKey: memIdempotencyKey }] : []),
+                    {
+                      clientProfileId: targetProfile._id,
+                      planName: resolvedPlanName,
+                      startDate: d.startDate,
+                      expiryDate: d.expiryDate,
+                    },
+                  ],
                 }).lean();
 
                 if (!existingMem) {
@@ -757,11 +832,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                   const memDuration =
                     d.membershipDuration ||
                     Math.max(1, Math.round((new Date(d.expiryDate).getTime() - new Date(d.startDate).getTime()) / 86400000) || resolvedPlan.durationDays || 30);
-                  const baseAmt = Number.isFinite(d.amount) ? Number(d.amount) : Number(resolvedPlan.price || 0);
-                  const discAmt = Number.isFinite(d.discountAmount) ? Number(d.discountAmount) : 0;
-                  const finalAmt = Math.max(0, baseAmt - discAmt);
-                  const paidAmt = Number.isFinite(d.paidAmount) ? Number(d.paidAmount) : 0;
-                  const outAmt = Number.isFinite(d.outstandingAmount) ? Number(d.outstandingAmount) : 0;
+                  const fin = buildMigratedMembershipFinancials(d, resolvedPlan, { defaultPaidToAmount: false });
                   const createdMem = await Membership.create({
                     tenantId,
                     branchId: targetProfile.branchId || destBranchId,
@@ -775,14 +846,9 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                     status: memStatus,
                     trainerId: recordTrainerUserId || null,
                     trainingPreference: recordTrainerUserId ? 'PERSONAL_TRAINER' : 'SELF_TRAINED',
-                    basePrice: baseAmt,
-                    discountAmount: discAmt,
-                    finalAmount: finalAmt,
-                    amount: finalAmt,
-                    paidAmount: paidAmt,
-                    outstandingAmount: outAmt,
                     paymentMethod: d.paymentMethod || 'CASH',
-                    paymentStatus: outAmt > 0 ? 'PARTIALLY_PAID' : 'PAID',
+                    ...(memIdempotencyKey ? { idempotencyKey: memIdempotencyKey } : {}),
+                    ...fin,
                   });
                   rec.previousSnapshot = {
                     ...(rec.previousSnapshot || {}),
@@ -924,18 +990,26 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
 
             const status = d.status || (d.expiryDate && new Date(d.expiryDate) < new Date() ? 'EXPIRED' : 'ACTIVE');
             const resolvedPlanName = plan?.name || d.planName;
+            const memCanonicalKey = rec.sourceIdentityKey || rec.fingerprint;
+            const memIdempotencyKey = memCanonicalKey ? `mig-mem:${memCanonicalKey}` : undefined;
             const existingMembership = await Membership.findOne({
               tenantId,
-              clientProfileId: profile._id,
-              planName: resolvedPlanName,
-              startDate: d.startDate,
-              expiryDate: d.expiryDate,
+              $or: [
+                ...(memIdempotencyKey ? [{ idempotencyKey: memIdempotencyKey }] : []),
+                {
+                  clientProfileId: profile._id,
+                  planName: resolvedPlanName,
+                  startDate: d.startDate,
+                  expiryDate: d.expiryDate,
+                },
+              ],
             }).lean();
             if (existingMembership) {
               queueStagingUpdate(rec._id, { executionStatus: 'SKIPPED' });
               batchSkipped += 1;
               continue;
             }
+            const fin = buildMigratedMembershipFinancials(d, plan, { defaultPaidToAmount: true });
             const m = await Membership.create({
               tenantId,
               branchId: profile.branchId || destBranchId,
@@ -946,13 +1020,8 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
               startDate: d.startDate,
               expiryDate: d.expiryDate,
               status,
-              basePrice: Number(d.amount || 0),
-              finalAmount: Number(d.amount || 0),
-              amount: Number(d.amount || 0),
-              discountAmount: Number(d.discountAmount || 0),
-              paidAmount: Number(d.paidAmount ?? d.amount ?? 0),
-              outstandingAmount: Number(d.outstandingAmount || 0),
-              paymentStatus: Number(d.outstandingAmount || 0) > 0 ? 'PARTIALLY_PAID' : 'PAID',
+              ...(memIdempotencyKey ? { idempotencyKey: memIdempotencyKey } : {}),
+              ...fin,
             });
             rec.createdTargetModel = 'Membership';
             rec.createdTargetId = m._id;

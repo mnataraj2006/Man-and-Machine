@@ -1,6 +1,12 @@
 const mongoose = require('mongoose');
 const ClientProfile = require('../models/ClientProfile');
 const Membership = require('../models/Membership');
+const Branch = require('../models/Branch');
+const {
+  evaluateMembershipValidity,
+  getTodayBoundariesInTz,
+  resolveTimezone,
+} = require('../services/membershipValidityService');
 
 // Per-user in-flight lock to prevent concurrent duplicate membership purchases
 const activeLocks = new Set();
@@ -111,19 +117,25 @@ async function syncClientProfileMembership({ userId = null, clientProfileId = nu
   orConds.push({ clientProfileId: profile._id });
 
   const now = new Date();
-  const active = await Membership.findOne(
-    {
-      $or: orConds,
-      status: 'ACTIVE',
-      expiryDate: { $gte: now },
-    },
-    null,
-    opts
-  ).sort({ expiryDate: -1, createdAt: -1 });
+  let tz = 'Asia/Kolkata';
+  if (profile.branchId) {
+    const branch = await Branch.findById(profile.branchId, 'timezone', opts).lean();
+    tz = resolveTimezone(branch);
+  }
+
+  const candidates = await Membership.find({ $or: orConds }, null, opts).sort({
+    expiryDate: -1,
+    createdAt: -1,
+  });
+
+  const active =
+    candidates.find((m) => evaluateMembershipValidity(m, { timezone: tz, now }).isValidToday) ||
+    null;
 
   const authoritative =
     active ||
-    (await Membership.findOne({ $or: orConds }, null, opts).sort({ createdAt: -1 }));
+    [...candidates].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))[0] ||
+    null;
 
   const nextMembershipId = authoritative ? authoritative._id.toString() : '';
   if (profile.membershipId !== nextMembershipId) {
@@ -219,13 +231,7 @@ function resolveMembershipPlanPricing({ plan, branchId, customAmount = undefined
 }
 
 function getKolkataEndOfToday(referenceDate = new Date()) {
-  const dateStr = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(referenceDate);
-  return new Date(`${dateStr}T23:59:59.999+05:30`);
+  return getTodayBoundariesInTz('Asia/Kolkata', referenceDate).endOfToday;
 }
 
 module.exports = {
