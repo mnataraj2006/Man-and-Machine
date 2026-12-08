@@ -1,6 +1,6 @@
 {
   "name": "gymos-connect",
-  "version": "2.0.4",
+  "version": "2.0.5",
   "description": "GymOS Connect — Production Windows Biometric Connectivity & ADMS Bridge Application",
   "main": "electron/main.js",
   "scripts": {

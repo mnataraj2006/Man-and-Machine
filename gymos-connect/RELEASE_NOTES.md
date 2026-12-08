@@ -1,3 +1,15 @@
+# GymOS Connect v2.0.5 Release Notes
+
+**Release Date:** 2026-12-08  
+**Platform:** Windows 10 / Windows 11 (64-bit x64)  
+**Installer:** `GymOS-Connect-Setup.exe`
+
+## Device Deletion Synchronization & Offline Recovery
+- **Automatic Device Removal Sync:** When a biometric machine is deleted from the GymOS web platform, GymOS Connect automatically prunes the device from its local SQLite `registry_cache` and `device_state` monitoring table without disconnecting the bridge or interrupting other registered devices.
+- **Offline Queue Reconciliation:** Previously accepted offline attendance events queued prior to deletion are safely reconciled upon reconnection, while new or post-deletion events from deleted registrations are permanently rejected without infinite retries.
+
+---
+
 # GymOS Connect v2.0.4 Release Notes
 
 **Release Date:** 2026-12-07  

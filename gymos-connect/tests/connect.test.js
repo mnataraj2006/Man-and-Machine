@@ -101,3 +101,65 @@ test('6. Startup diagnostics reader parses persistent startup-error.log', () => 
   assert.equal(diag.lastError, 'Port 8081 is already in use');
   assert.equal(diag.hint, 'Free port 8081');
 });
+
+test('7. Device registry prunes deleted devices from local monitoring and retryManager treats 404 as permanent', async () => {
+  const { createDeviceRegistry } = require('../bridge/src/security/deviceRegistry');
+  const { createRetryManager } = require('../bridge/src/cloud/retryManager');
+  const dbPath = path.join(tempRoot, 'registry-prune.db');
+  const db = openDatabase(dbPath);
+  const queue = createEventQueue(db);
+
+  queue.recordDeviceActivity({ deviceSerial: 'SN-DEL-1', ip: '192.168.1.10', heartbeat: true });
+  queue.recordDeviceActivity({ deviceSerial: 'SN-KEEP-2', ip: '192.168.1.11', heartbeat: true });
+  assert.equal(db.prepare('SELECT device_serial FROM device_state').all().length, 2);
+
+  let allowedList = ['SN-KEEP-2'];
+  const fakeLogger = { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} };
+  const fakeRenderClient = {
+    fetchAllowedDevices: async () => ({
+      ok: true,
+      statusCode: 200,
+      body: JSON.stringify({ serials: allowedList }),
+    }),
+    forwardCdataPost: async () => ({
+      ok: false,
+      statusCode: 404,
+      body: 'ERROR: Device not registered',
+      error: null,
+    }),
+  };
+
+  const registry = createDeviceRegistry({
+    db,
+    renderClient: fakeRenderClient,
+    settings: { allowedDeviceSerials: [] },
+    logger: fakeLogger,
+  });
+
+  const ok = await registry.refreshNow();
+  assert.equal(ok, true);
+  assert.equal(registry.isSerialAuthorized('SN-DEL-1'), false);
+  assert.equal(registry.isSerialAuthorized('SN-KEEP-2'), true);
+
+  const remaining = db.prepare('SELECT device_serial FROM device_state').all();
+  assert.equal(remaining.length, 1);
+  assert.equal(remaining[0].device_serial, 'SN-KEEP-2');
+
+  const queued = queue.enqueueEvent({
+    deviceSerial: 'SN-DEL-1',
+    tableName: 'ATTLOG',
+    queryString: 'SN=SN-DEL-1&table=ATTLOG',
+    rawPayload: '1001\t2026-12-08 10:00:00\t0\t15',
+    lineCount: 1,
+  });
+  const retryManager = createRetryManager({
+    queue,
+    renderClient: fakeRenderClient,
+    settings: { batchFlushLimit: 10, retryBaseDelayMs: 1000, retryMaxDelayMs: 5000, maxRetryAttempts: 5 },
+    logger: fakeLogger,
+  });
+  await retryManager.triggerFlush();
+  const row = db.prepare('SELECT status FROM outbox_events WHERE id = ?').get(queued.id);
+  assert.equal(row.status, 'FAILED');
+  db.close();
+});

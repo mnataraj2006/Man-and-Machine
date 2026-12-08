@@ -1,4 +1,5 @@
 const net = require('net');
+const crypto = require('crypto');
 const mongoose = require('mongoose');
 const BiometricDevice = require('../models/BiometricDevice');
 const AdmsBridgeState = require('../models/AdmsBridgeState');
@@ -6,6 +7,9 @@ const BiometricEnrollment = require('../models/BiometricEnrollment');
 const BiometricUserMapping = require('../models/BiometricUserMapping');
 const BiometricDeviceLog = require('../models/BiometricDeviceLog');
 const BiometricDeviceCommand = require('../models/BiometricDeviceCommand');
+const BiometricDeviceSyncJob = require('../models/BiometricDeviceSyncJob');
+const PlatformAuditLog = require('../models/PlatformAuditLog');
+const PendingBiometricDevice = require('../models/PendingBiometricDevice');
 const Attendance = require('../models/Attendance');
 const ClientProfile = require('../models/ClientProfile');
 const Membership = require('../models/Membership');
@@ -30,6 +34,7 @@ const {
  */
 const computeEffectiveStatus = (device, nowMs = Date.now()) => {
   if (!device) return 'OFFLINE';
+  if (device.isDeleted || device.status === 'DELETED') return 'DELETED';
   if (device.status === 'REPLACED') return 'REPLACED';
   if (!device.isActive || device.status === 'DISABLED') return 'DISABLED';
   if (device.status === 'SYNCING') return 'SYNCING';
@@ -140,7 +145,8 @@ const assertUniqueActiveBranchPurpose = async ({
     branchId,
     devicePurpose,
     isActive: true,
-    status: { $ne: 'REPLACED' },
+    isDeleted: { $ne: true },
+    status: { $nin: ['REPLACED', 'DELETED'] },
   };
   if (excludeDeviceId) {
     filter._id = { $ne: excludeDeviceId };
@@ -205,7 +211,80 @@ const tcpPing = (host, port, timeoutMs = 2500) =>
 // 1. DEVICE MANAGEMENT (ADMIN)
 // ==========================================
 
+let indexesSynced = false;
+const ensureBiometricDevicePartialIndexes = async () => {
+  if (indexesSynced || mongoose.connection.readyState !== 1) return;
+  try {
+    const existingIndexes = await BiometricDevice.collection.indexes();
+    const legacyNames = ['serialNumber_1', 'tenantId_1_serialNumber_1', 'branchId_1_deviceId_1'];
+    for (const idx of existingIndexes) {
+      if (legacyNames.includes(idx.name) && idx.unique && !idx.partialFilterExpression) {
+        await BiometricDevice.collection.dropIndex(idx.name).catch(() => {});
+      }
+    }
+    await BiometricDevice.syncIndexes().catch(() => {});
+    indexesSynced = true;
+  } catch {
+    // Non-fatal in case collection doesn't exist yet
+  }
+};
+
+const reconcileReRegisteredDeviceMappings = async ({ newDevice, tenantId, branchId, serialNumber }) => {
+  const deletedDevices = await BiometricDevice.find({
+    tenantId,
+    branchId,
+    serialNumber,
+    isDeleted: true,
+    _id: { $ne: newDevice._id },
+  })
+    .select('_id')
+    .lean();
+
+  if (!deletedDevices.length) return { reconciledEnrollments: 0, reconciledMappings: 0 };
+  const deletedIds = deletedDevices.map((d) => d._id);
+
+  const enrollmentRes = await BiometricEnrollment.updateMany(
+    { assignedDeviceId: { $in: deletedIds }, branchId },
+    { $set: { assignedDeviceId: newDevice._id } }
+  );
+
+  const oldMappings = await BiometricUserMapping.find({
+    deviceId: { $in: deletedIds },
+    branchId,
+  }).lean();
+
+  let reconciledMappings = 0;
+  for (const m of oldMappings) {
+    const upserted = await BiometricUserMapping.findOneAndUpdate(
+      { deviceId: newDevice._id, biometricUserId: m.biometricUserId },
+      {
+        $setOnInsert: {
+          tenantId: m.tenantId || tenantId,
+          biometricUserId: m.biometricUserId,
+          subjectType: m.subjectType || 'CLIENT',
+          clientProfileId: m.clientProfileId || null,
+          employeeId: m.employeeId || null,
+          trainerProfileId: m.trainerProfileId || null,
+          userId: m.userId || null,
+          deviceId: newDevice._id,
+          branchId: m.branchId || branchId,
+          status: 'ACTIVE',
+          mappingType: m.mappingType || 'UNIFIED',
+        },
+      },
+      { upsert: true, returnDocument: 'after' }
+    ).catch(() => null);
+    if (upserted) reconciledMappings += 1;
+  }
+
+  return {
+    reconciledEnrollments: enrollmentRes?.modifiedCount || 0,
+    reconciledMappings,
+  };
+};
+
 const registerDevice = async (data, adminUser) => {
+  await ensureBiometricDevicePartialIndexes();
   const {
     branchId,
     deviceName,
@@ -252,6 +331,8 @@ const registerDevice = async (data, adminUser) => {
   const existingSameTenant = await BiometricDevice.findOne({
     tenantId: resolvedTenantId,
     serialNumber: cleanSN,
+    isDeleted: { $ne: true },
+    status: { $ne: 'DELETED' },
   });
   if (existingSameTenant) {
     const err = new Error(`A biometric device with serial number ${cleanSN} is already registered.`);
@@ -265,7 +346,8 @@ const registerDevice = async (data, adminUser) => {
       serialNumber: cleanSN,
       tenantId: { $ne: new mongoose.Types.ObjectId(String(resolvedTenantId)) },
       isActive: true,
-      status: { $nin: ['DISABLED', 'REPLACED'] },
+      isDeleted: { $ne: true },
+      status: { $nin: ['DISABLED', 'REPLACED', 'DELETED'] },
     },
     { projection: { _id: 1 } }
   );
@@ -278,7 +360,7 @@ const registerDevice = async (data, adminUser) => {
   }
 
   const deviceId = rawDeviceId ? Number(rawDeviceId) : await resolveReplacementDeviceId(branchId, null);
-  const existingBranchDeviceId = await BiometricDevice.findOne({ branchId, deviceId });
+  const existingBranchDeviceId = await BiometricDevice.findOne({ branchId, deviceId, isDeleted: { $ne: true } });
   if (existingBranchDeviceId) {
     const err = new Error(`Device ID ${deviceId} already exists in this branch.`);
     err.statusCode = 409;
@@ -359,6 +441,7 @@ const registerDevice = async (data, adminUser) => {
     },
     isActive: activeFlag,
     status: activeFlag ? 'OFFLINE' : 'DISABLED',
+    admsSecretKey: crypto.randomBytes(24).toString('hex'),
     });
   } catch (createErr) {
     if (resolvedTenantId) {
@@ -375,14 +458,24 @@ const registerDevice = async (data, adminUser) => {
     ).catch(() => {});
   }
 
+  const reconciliation = await reconcileReRegisteredDeviceMappings({
+    newDevice: device,
+    tenantId: resolvedTenantId,
+    branchId,
+    serialNumber: cleanSN,
+  }).catch(() => ({ reconciledEnrollments: 0, reconciledMappings: 0 }));
+
   await logDeviceEvent({
     deviceId: device._id,
     branchId: device.branchId,
     category: 'ADMIN_ACTION',
     status: 'SUCCESS',
-    action: 'ADD_DEVICE',
+    action: reconciliation.reconciledMappings > 0 || reconciliation.reconciledEnrollments > 0
+      ? 'RE_REGISTER_DEVICE'
+      : 'ADD_DEVICE',
     message: `Admin registered ${device.manufacturer} ${device.model} (SN: ${device.serialNumber})`,
     actorUserId: adminUser?._id || null,
+    metadata: reconciliation,
   });
 
   return device;
@@ -392,12 +485,12 @@ const resolveReplacementDeviceId = async (branchId, preferredDeviceId, session =
   const opts = session ? { session } : {};
   const candidate = Number(preferredDeviceId);
   if (Number.isInteger(candidate) && candidate >= 1) {
-    const collision = await BiometricDevice.findOne({ branchId, deviceId: candidate }, null, opts)
+    const collision = await BiometricDevice.findOne({ branchId, deviceId: candidate, isDeleted: { $ne: true } }, null, opts)
       .select('_id')
       .lean();
     if (!collision) return candidate;
   }
-  const latest = await BiometricDevice.findOne({ branchId }, null, opts)
+  const latest = await BiometricDevice.findOne({ branchId, isDeleted: { $ne: true } }, null, opts)
     .sort({ deviceId: -1 })
     .select('deviceId')
     .lean();
@@ -406,7 +499,7 @@ const resolveReplacementDeviceId = async (branchId, preferredDeviceId, session =
 
 const updateDevice = async (id, data, adminUser) => {
   const device = await BiometricDevice.findById(id);
-  if (!device) {
+  if (!device || device.isDeleted || device.status === 'DELETED') {
     const err = new Error('Biometric device not found.');
     err.statusCode = 404;
     throw err;
@@ -697,7 +790,7 @@ const updateDevice = async (id, data, adminUser) => {
 
 const toggleDeviceStatus = async (id, enable, adminUser) => {
   const device = await BiometricDevice.findById(id);
-  if (!device) {
+  if (!device || device.isDeleted || device.status === 'DELETED') {
     const err = new Error('Biometric device not found.');
     err.statusCode = 404;
     throw err;
@@ -731,9 +824,225 @@ const toggleDeviceStatus = async (id, enable, adminUser) => {
   return device;
 };
 
-const testDeviceConnection = async (id, adminUser) => {
+const getDeviceDeletePreview = async (id, adminUser) => {
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    const err = new Error('Invalid biometric device identifier.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const device = await BiometricDevice.findById(id).populate('branchId', 'name city code').lean();
+  if (!device || device.isDeleted || device.status === 'DELETED') {
+    const err = new Error('Biometric device not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  assertAdminBranchAccess(adminUser, device.branchId?._id || device.branchId);
+  assertSameTenant(adminUser, device.tenantId, 'Biometric device');
+
+  const [activeMappingsCount, enrollmentsCount, pendingCommandsCount, pendingSyncJobsCount, historicalAttendanceCount] =
+    await Promise.all([
+      BiometricUserMapping.countDocuments({ deviceId: device._id, status: 'ACTIVE' }),
+      BiometricEnrollment.countDocuments({
+        assignedDeviceId: device._id,
+        status: { $in: ['DEVICE_USER_READY', 'FACE_ENROLLMENT_PENDING', 'ENROLLED'] },
+      }),
+      BiometricDeviceCommand.countDocuments({
+        deviceId: device._id,
+        status: { $in: ['PENDING', 'SENT', 'ACKNOWLEDGED'] },
+      }),
+      BiometricDeviceSyncJob.countDocuments({
+        deviceId: device._id,
+        status: { $in: ['PENDING', 'SENT', 'ACKNOWLEDGED'] },
+      }),
+      Attendance.countDocuments({ deviceId: device._id }),
+    ]);
+
+  return {
+    deviceId: String(device._id),
+    deviceName: device.deviceName,
+    serialNumber: device.serialNumber,
+    branchId: device.branchId?._id ? String(device.branchId._id) : String(device.branchId || ''),
+    branchName: device.branchId?.name || 'Branch',
+    ipAddress: device.localIp || device.lastKnownNetworkAddress || '',
+    connectionStatus: computeEffectiveStatus(device),
+    associatedMembersCount: Math.max(activeMappingsCount, enrollmentsCount),
+    pendingCommandsCount,
+    pendingSyncJobsCount,
+    pendingSyncCount: pendingCommandsCount + pendingSyncJobsCount,
+    historicalAttendanceCount,
+  };
+};
+
+const deleteDevice = async (id, adminUser, { reason = '', req = null } = {}) => {
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    const err = new Error('Invalid biometric device identifier.');
+    err.statusCode = 400;
+    throw err;
+  }
+  await ensureBiometricDevicePartialIndexes();
+
   const device = await BiometricDevice.findById(id);
   if (!device) {
+    const err = new Error('Biometric device not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  assertAdminBranchAccess(adminUser, device.branchId);
+  assertSameTenant(adminUser, device.tenantId, 'Biometric device');
+
+  if (device.isDeleted || device.status === 'DELETED') {
+    return {
+      deleted: true,
+      alreadyDeleted: true,
+      deviceId: String(device._id),
+      serialNumber: device.serialNumber,
+      deviceName: device.deviceName,
+      cancelledCommandsCount: 0,
+      cancelledSyncJobsCount: 0,
+      deactivatedMappingsCount: 0,
+      message: 'Biometric device was already deleted.',
+    };
+  }
+
+  const now = new Date();
+  const previousState = {
+    deviceName: device.deviceName,
+    serialNumber: device.serialNumber,
+    branchId: device.branchId ? String(device.branchId) : null,
+    status: device.status,
+    isActive: device.isActive,
+    bridgeId: device.bridgeId ? String(device.bridgeId) : null,
+  };
+
+  const claimed = await BiometricDevice.findOneAndUpdate(
+    { _id: device._id, isDeleted: { $ne: true }, status: { $ne: 'DELETED' } },
+    {
+      $set: {
+        isDeleted: true,
+        deletedAt: now,
+        deletedBy: adminUser?._id || null,
+        deletionReason: String(reason || '').trim().slice(0, 300),
+        isActive: false,
+        status: 'DELETED',
+        admsSecretKey: '',
+        bridgeId: null,
+      },
+    },
+    { returnDocument: 'after' }
+  );
+
+  if (!claimed) {
+    return {
+      deleted: true,
+      alreadyDeleted: true,
+      deviceId: String(device._id),
+      serialNumber: device.serialNumber,
+      deviceName: device.deviceName,
+      cancelledCommandsCount: 0,
+      cancelledSyncJobsCount: 0,
+      deactivatedMappingsCount: 0,
+      message: 'Biometric device was already deleted.',
+    };
+  }
+
+  const BridgeRegistration = require('../models/BridgeRegistration');
+  const BridgePairingCode = require('../models/BridgePairingCode');
+
+  const [cmdRes, syncJobRes, mappingRes] = await Promise.all([
+    BiometricDeviceCommand.updateMany(
+      { deviceId: device._id, status: { $in: ['PENDING', 'SENT', 'ACKNOWLEDGED'] } },
+      { $set: { status: 'CANCELLED', error: 'Cancelled because biometric device was deleted.' } }
+    ),
+    BiometricDeviceSyncJob.updateMany(
+      { deviceId: device._id, status: { $in: ['PENDING', 'SENT', 'ACKNOWLEDGED'] } },
+      { $set: { status: 'CANCELLED', failureReason: 'Cancelled because biometric device was deleted.' } }
+    ),
+    BiometricUserMapping.updateMany(
+      { deviceId: device._id, status: 'ACTIVE' },
+      { $set: { status: 'INACTIVE' } }
+    ),
+    BridgeRegistration.updateMany(
+      { assignedDeviceIds: device._id },
+      { $pull: { assignedDeviceIds: device._id } }
+    ).catch(() => null),
+    BridgePairingCode.updateMany(
+      { assignedDeviceIds: device._id },
+      { $pull: { assignedDeviceIds: device._id } }
+    ).catch(() => null),
+    PendingBiometricDevice.updateMany(
+      {
+        ...(device.tenantId ? { tenantId: device.tenantId } : {}),
+        serialNumber: device.serialNumber,
+        status: 'PENDING_APPROVAL',
+      },
+      { $set: { status: 'DISMISSED' } }
+    ).catch(() => null),
+  ]);
+
+  if (device.tenantId) {
+    const { reconcileTenantUsage } = require('./saasUsageEntitlementService');
+    await reconcileTenantUsage(device.tenantId).catch(() => {});
+  }
+
+  const cancelledCommandsCount = cmdRes?.modifiedCount || 0;
+  const cancelledSyncJobsCount = syncJobRes?.modifiedCount || 0;
+  const deactivatedMappingsCount = mappingRes?.modifiedCount || 0;
+
+  await Promise.all([
+    logDeviceEvent({
+      deviceId: device._id,
+      branchId: device.branchId,
+      category: 'ADMIN_ACTION',
+      status: 'WARNING',
+      action: 'DELETE_DEVICE',
+      message: `Admin deleted ${device.deviceName} (SN: ${device.serialNumber}) from GymOS. Cancelled ${cancelledCommandsCount} pending command(s) and ${cancelledSyncJobsCount} sync job(s). Physical device data and historical attendance preserved.`,
+      actorUserId: adminUser?._id || null,
+      metadata: {
+        cancelledCommandsCount,
+        cancelledSyncJobsCount,
+        deactivatedMappingsCount,
+        reason: String(reason || '').trim(),
+      },
+    }),
+    PlatformAuditLog.create({
+      actorUserId: adminUser?._id || null,
+      actorRole: adminUser?.role || 'GYM_ADMIN',
+      action: 'BIOMETRIC_DEVICE_DELETED',
+      targetEntity: 'BiometricDevice',
+      targetId: String(device._id),
+      tenantId: device.tenantId || null,
+      previousState,
+      newState: {
+        isDeleted: true,
+        status: 'DELETED',
+        isActive: false,
+        deletedAt: now.toISOString(),
+        cancelledCommandsCount,
+        cancelledSyncJobsCount,
+        deactivatedMappingsCount,
+      },
+      reason: String(reason || '').trim(),
+      ipAddress: req?.ip || req?.headers?.['x-forwarded-for']?.split(',')[0]?.trim() || '',
+      userAgent: req?.headers?.['user-agent'] || '',
+    }).catch(() => {}),
+  ]);
+
+  return {
+    deleted: true,
+    alreadyDeleted: false,
+    deviceId: String(device._id),
+    serialNumber: device.serialNumber,
+    deviceName: device.deviceName,
+    cancelledCommandsCount,
+    cancelledSyncJobsCount,
+    deactivatedMappingsCount,
+    message: 'Biometric device deleted successfully.',
+  };
+};
+
+const testDeviceConnection = async (id, adminUser) => {
+  const device = await BiometricDevice.findById(id);
+  if (!device || device.isDeleted || device.status === 'DELETED') {
     const err = new Error('Biometric device not found.');
     err.statusCode = 404;
     throw err;
@@ -839,7 +1148,7 @@ const testDeviceConnection = async (id, adminUser) => {
 
 const syncDevice = async (id, adminUser) => {
   const device = await BiometricDevice.findById(id);
-  if (!device) {
+  if (!device || device.isDeleted || device.status === 'DELETED') {
     const err = new Error('Biometric device not found.');
     err.statusCode = 404;
     throw err;
@@ -1161,8 +1470,9 @@ const processAttendanceEvent = async ({
   verificationMethod = 'UNKNOWN',
   eventType = 'CHECK_IN',
   rawEventReference = null,
+  allowDeletedQueuedReplay = false,
 }) => {
-  if (!device || !device.isActive || device.status === 'DISABLED') {
+  if (!device || (!allowDeletedQueuedReplay && (!device.isActive || device.status === 'DISABLED' || device.isDeleted || device.status === 'DELETED'))) {
     const err = new Error('Device is not registered or is disabled.');
     err.statusCode = 403;
     throw err;
@@ -1217,7 +1527,7 @@ const processAttendanceEvent = async ({
   let mapping = await BiometricUserMapping.findOne({
     deviceId: device._id,
     biometricUserId: cleanBioId,
-    status: 'ACTIVE',
+    status: allowDeletedQueuedReplay ? { $in: ['ACTIVE', 'INACTIVE'] } : 'ACTIVE',
   })
     .populate('clientProfileId')
     .populate('employeeId')
@@ -1679,13 +1989,95 @@ const processAttendanceEvent = async ({
 
 const findActiveDeviceBySN = async (sn) => {
   if (!sn) return null;
-  return BiometricDevice.findOne({ serialNumber: String(sn).trim().toUpperCase() });
+  return BiometricDevice.findOne({
+    serialNumber: String(sn).trim().toUpperCase(),
+    isDeleted: { $ne: true },
+    status: { $ne: 'DELETED' },
+  });
+};
+
+const findMostRecentDeletedDeviceBySN = async (sn, tenantId = null) => {
+  if (!sn) return null;
+  const filter = {
+    serialNumber: String(sn).trim().toUpperCase(),
+    isDeleted: true,
+  };
+  if (tenantId && mongoose.Types.ObjectId.isValid(tenantId)) {
+    filter.tenantId = new mongoose.Types.ObjectId(tenantId);
+  }
+  return BiometricDevice.findOne(filter).sort({ deletedAt: -1 });
+};
+
+const reconcileOfflineAttlogForDeletedDevice = async (
+  deletedDevice,
+  rawBody,
+  { networkAddress = '', requestPath = '' } = {}
+) => {
+  if (!deletedDevice || !deletedDevice.deletedAt) {
+    return { found: false, processed: 0, duplicates: 0, rejected: 0 };
+  }
+  const lines = String(rawBody || '')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (lines.length === 0) {
+    return { found: true, processed: 0, duplicates: 0, rejected: 0 };
+  }
+
+  const deletedAtMs = new Date(deletedDevice.deletedAt).getTime();
+  let processed = 0;
+  let duplicates = 0;
+  let rejected = 0;
+
+  for (const line of lines) {
+    const parts = line.split('\t');
+    if (parts.length < 2) {
+      rejected += 1;
+      continue;
+    }
+    const pin = parts[0].trim();
+    const tsRaw = parts[1].trim();
+    const verifyCode = parts[3] !== undefined ? parts[3].trim() : parts[2]?.trim() || '1';
+    const parsedTime = new Date(tsRaw.includes('T') ? tsRaw : `${tsRaw.replace(' ', 'T')}+05:30`);
+    if (Number.isNaN(parsedTime.getTime()) || parsedTime.getTime() > deletedAtMs) {
+      rejected += 1;
+      continue;
+    }
+
+    const res = await processAttendanceEvent({
+      device: deletedDevice,
+      biometricUserId: pin,
+      punchTime: parsedTime,
+      verifyMode: parseAdmsVerifyCode(verifyCode),
+      rawPayload: line,
+      source: 'BIOMETRIC_ADMS',
+      isQueuedReplay: true,
+      allowDeletedQueuedReplay: true,
+    });
+    if (res?.duplicate) duplicates += 1;
+    else if (res?.record) processed += 1;
+    else rejected += 1;
+  }
+
+  if (processed > 0 || duplicates > 0) {
+    await logDeviceEvent({
+      deviceId: deletedDevice._id,
+      branchId: deletedDevice.branchId,
+      category: 'ATTENDANCE_SYNC',
+      status: 'INFO',
+      action: 'OFFLINE_ATTLOG_RECONCILED_POST_DELETE',
+      message: `Reconciled ${processed} offline queued punch(es) (${duplicates} duplicate(s), ${rejected} post-delete rejected) from ${networkAddress || 'bridge'} via ${requestPath}`,
+    });
+  }
+
+  return { found: true, processed, duplicates, rejected };
 };
 
 const getAuthorizedAdmsDevices = async (tenantId = null) => {
   const filter = {
     isActive: true,
-    status: { $nin: ['DISABLED', 'REPLACED'] },
+    isDeleted: { $ne: true },
+    status: { $nin: ['DISABLED', 'REPLACED', 'DELETED'] },
   };
   if (tenantId && mongoose.Types.ObjectId.isValid(tenantId)) {
     filter.tenantId = new mongoose.Types.ObjectId(tenantId);
@@ -2174,7 +2566,10 @@ const handleAdmsOperLog = async (
 // ==========================================
 
 const getDevicesOverview = async (query = {}) => {
-  const filter = {};
+  const filter = {
+    isDeleted: { $ne: true },
+    status: { $ne: 'DELETED' },
+  };
   if (query.tenantId && mongoose.Types.ObjectId.isValid(query.tenantId)) {
     filter.tenantId = query.tenantId;
   }
@@ -2377,7 +2772,7 @@ const getDevicesOverview = async (query = {}) => {
 
 const getDeviceDetails = async (id) => {
   const device = await BiometricDevice.findById(id).populate('branchId', 'name city code').lean();
-  if (!device) {
+  if (!device || device.isDeleted || device.status === 'DELETED') {
     const err = new Error('Biometric device not found.');
     err.statusCode = 404;
     throw err;
@@ -3425,4 +3820,9 @@ module.exports = {
   dispatchPendingCommandsForDevice,
   handleAdmsDeviceCmdResponse,
   findActiveDeviceBySN,
+  findMostRecentDeletedDeviceBySN,
+  reconcileOfflineAttlogForDeletedDevice,
+  getDeviceDeletePreview,
+  deleteDevice,
+  ensureBiometricDevicePartialIndexes,
 };

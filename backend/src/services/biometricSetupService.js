@@ -104,7 +104,8 @@ async function recordPendingDeviceObservation({ bridge, payload }) {
   const sameTenant = await BiometricDevice.findOne({
     tenantId: bridge.tenantId,
     serialNumber,
-    status: { $ne: 'REPLACED' },
+    isDeleted: { $ne: true },
+    status: { $nin: ['REPLACED', 'DELETED'] },
   }).lean();
   if (sameTenant) {
     return { ignored: true, reason: 'ALREADY_REGISTERED', deviceId: String(sameTenant._id) };

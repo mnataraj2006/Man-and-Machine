@@ -84,6 +84,29 @@ function createDeviceRegistry({ db, renderClient, settings, logger }) {
         }
 
         replaceSqliteCache(normalizedDevices);
+        const removedSerials = [];
+        for (const prevSn of cachedSerials) {
+          if (!nextSet.has(prevSn)) removedSerials.push(prevSn);
+        }
+        // Remove deleted/deauthorized devices from active local monitoring (device_state)
+        try {
+          const stateRows = db.prepare('SELECT device_serial FROM device_state').all();
+          const deleteStateStmt = db.prepare('DELETE FROM device_state WHERE device_serial = ?');
+          for (const row of stateRows) {
+            const stateSn = String(row?.device_serial || '').trim().toUpperCase();
+            if (stateSn && !nextSet.has(stateSn)) {
+              deleteStateStmt.run(row.device_serial);
+              if (!removedSerials.includes(stateSn)) removedSerials.push(stateSn);
+            }
+          }
+        } catch {
+          // ignore if device_state not initialized
+        }
+        if (removedSerials.length > 0) {
+          logger.info('Removed deauthorized/deleted biometric device(s) from local GymOS Connect monitoring', {
+            removedSerials,
+          });
+        }
         cachedSerials = nextSet;
         cloudSyncedOnce = true;
         lastSyncAt = new Date().toISOString();

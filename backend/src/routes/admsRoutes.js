@@ -143,6 +143,8 @@ router.get('/devices/allowed', async (req, res) => {
         _id: { $in: req.admsBridge.assignedDeviceIds },
         tenantId: req.admsBridge.tenantId,
         isActive: true,
+        isDeleted: { $ne: true },
+        status: { $ne: 'DELETED' },
       })
         .select('serialNumber')
         .lean();
@@ -299,6 +301,17 @@ router.post(['/cdata', '/cdata.aspx'], async (req, res) => {
         isQueuedReplay,
       });
       if (!result.found) {
+        if (isQueuedReplay) {
+          const deletedDev = await biometricDeviceService.findMostRecentDeletedDeviceBySN(sn, req.admsTenantId || null);
+          if (deletedDev && (!req.admsTenantId || String(deletedDev.tenantId || '') === String(req.admsTenantId))) {
+            const reconciled = await biometricDeviceService.reconcileOfflineAttlogForDeletedDevice(
+              deletedDev,
+              bodyText,
+              { networkAddress, requestPath }
+            );
+            return res.status(200).type('text/plain').send(`OK: ${reconciled.processed + reconciled.duplicates}`);
+          }
+        }
         await biometricDeviceService.recordUnregisteredAdmsAttempt({ tenantId: req.admsTenantId || null, serialNumber: sn, networkAddress, requestPath }).catch(() => {});
         return res.status(404).type('text/plain').send('ERROR: Device not registered');
       }

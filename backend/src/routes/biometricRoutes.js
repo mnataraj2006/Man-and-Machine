@@ -54,6 +54,8 @@ router.get('/devices/:id/health', biometricController.getDeviceHealth);
 router.patch('/devices/:id/onboarding', biometricController.saveOnboardingStep);
 router.post('/devices/:id/activate', biometricController.activateDevice);
 router.put('/devices/:id', biometricController.updateDevice);
+router.get('/devices/:id/delete-preview', biometricController.getDeviceDeletePreview);
+router.delete('/devices/:id', biometricController.deleteDevice);
 router.patch('/devices/:id/toggle', biometricController.toggleDevice);
 router.post('/devices/:id/test-connection', biometricController.testConnection);
 router.post('/devices/:id/sync', biometricController.syncDevice);

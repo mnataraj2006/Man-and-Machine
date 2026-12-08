@@ -112,7 +112,7 @@ const biometricDeviceSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['ONLINE', 'OFFLINE', 'CONNECTING', 'SYNCING', 'ERROR', 'DISABLED', 'REPLACED'],
+      enum: ['ONLINE', 'OFFLINE', 'CONNECTING', 'SYNCING', 'ERROR', 'DISABLED', 'REPLACED', 'DELETED'],
       default: 'OFFLINE',
       index: true,
     },
@@ -277,6 +277,25 @@ const biometricDeviceSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    isDeleted: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    deletedAt: {
+      type: Date,
+      default: null,
+    },
+    deletedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    deletionReason: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     lastSyncSuccessAt: {
       type: Date,
       default: null,
@@ -287,9 +306,9 @@ const biometricDeviceSchema = new mongoose.Schema(
   }
 );
 
-biometricDeviceSchema.index({ serialNumber: 1 }, { unique: true });
-biometricDeviceSchema.index({ tenantId: 1, serialNumber: 1 }, { unique: true });
-biometricDeviceSchema.index({ branchId: 1, deviceId: 1 }, { unique: true });
+biometricDeviceSchema.index({ serialNumber: 1 }, { unique: true, partialFilterExpression: { isDeleted: false } });
+biometricDeviceSchema.index({ tenantId: 1, serialNumber: 1 }, { unique: true, partialFilterExpression: { isDeleted: false } });
+biometricDeviceSchema.index({ branchId: 1, deviceId: 1 }, { unique: true, partialFilterExpression: { isDeleted: false } });
 biometricDeviceSchema.index({ branchId: 1, devicePurpose: 1 });
 
 biometricDeviceSchema.plugin(tenantPlugin);

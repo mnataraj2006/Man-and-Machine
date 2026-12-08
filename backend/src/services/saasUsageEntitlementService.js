@@ -528,7 +528,7 @@ async function reconcileTenantUsage(tenantId) {
         role: { $in: ['ADMIN', 'GYM_OWNER', 'GYM_ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'RECEPTIONIST'] },
         status: { $in: ['ACTIVE', 'PENDING_ACTIVATION', 'PENDING'] },
       }),
-      BiometricDevice.countDocuments({ tenantId: tId, isActive: true, status: { $ne: 'REPLACED' } }),
+      BiometricDevice.countDocuments({ tenantId: tId, isActive: true, isDeleted: { $ne: true }, status: { $nin: ['REPLACED', 'DELETED'] } }),
       AccessController.countDocuments({ tenantId: tId, isActive: true }).catch(() => 0),
       TenantUsageCounter.findOne({ tenantId: tId }).lean(),
     ]);

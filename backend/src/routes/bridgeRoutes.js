@@ -93,6 +93,8 @@ router.post('/heartbeat', async (req, res, next) => {
       tenantId: req.bridgeTenantId,
       branchId: req.bridgeBranchId,
       isActive: true,
+      isDeleted: { $ne: true },
+      status: { $ne: 'DELETED' },
     })
       .select('_id deviceName serialNumber manufacturer model devicePurpose localIp status lastHeartbeatAt')
       .lean();

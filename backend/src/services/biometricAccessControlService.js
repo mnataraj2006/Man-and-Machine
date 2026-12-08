@@ -403,7 +403,7 @@ const reconcileDeviceAccess = async (
   { actorUserId = null, batchLimit = 50, now = new Date(), forceQueue = false } = {}
 ) => {
   const device = await BiometricDevice.findById(deviceId);
-  if (!device || !device.isActive || ['DISABLED', 'REPLACED'].includes(device.status)) {
+  if (!device || device.isDeleted || !device.isActive || ['DISABLED', 'REPLACED', 'DELETED'].includes(device.status)) {
     return { skipped: true, reason: 'DEVICE_INACTIVE', processed: 0, queued: 0 };
   }
   if (!device.accessControlSyncEnabled) {
@@ -446,7 +446,8 @@ const reconcileDeviceAccess = async (
 const reconcileAllDeviceAccess = async ({ batchLimit = 50, now = new Date() } = {}) => {
   const devices = await BiometricDevice.find({
     isActive: true,
-    status: { $nin: ['DISABLED', 'REPLACED'] },
+    isDeleted: { $ne: true },
+    status: { $nin: ['DISABLED', 'REPLACED', 'DELETED'] },
     communicationProtocol: 'ADMS',
     accessControlSyncEnabled: true,
   })

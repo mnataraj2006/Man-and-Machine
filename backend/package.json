@@ -20,6 +20,7 @@
     "test:migration-rehearsal": "node src/testing/migrationRehearsal.test.js",
     "test:renewal": "node src/testing/membershipRenewal.test.js",
     "test:biometric-setup": "node src/testing/biometricDeviceSetup.test.js",
+    "test:biometric-deletion": "node src/testing/biometricDeviceDeletion.test.js",
     "db:reset:dry-run": "node src/scripts/resetGymOSDatabase.js --dry-run",
     "db:reset:backup": "node src/scripts/resetGymOSDatabase.js --backup",
     "db:reset:execute": "node src/scripts/resetGymOSDatabase.js --execute",

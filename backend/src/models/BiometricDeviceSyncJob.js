@@ -62,7 +62,7 @@ const biometricDeviceSyncJobSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['PENDING', 'SENT', 'ACKNOWLEDGED', 'VERIFIED', 'FAILED'],
+      enum: ['PENDING', 'SENT', 'ACKNOWLEDGED', 'VERIFIED', 'FAILED', 'CANCELLED'],
       default: 'PENDING',
       index: true,
     },

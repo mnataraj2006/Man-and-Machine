@@ -70,6 +70,14 @@ class BiometricService {
     return this.request(`/devices/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
   }
 
+  getDeviceDeletePreview(id) {
+    return this.request(`/devices/${id}/delete-preview`);
+  }
+
+  deleteDevice(id, payload = {}) {
+    return this.request(`/devices/${id}`, { method: 'DELETE', body: JSON.stringify(payload) });
+  }
+
   toggleDevice(id, isActive) {
     return this.request(`/devices/${id}/toggle`, {
       method: 'PATCH',

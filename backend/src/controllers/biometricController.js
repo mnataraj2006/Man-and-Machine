@@ -80,6 +80,28 @@ const toggleDevice = async (req, res, next) => {
   }
 };
 
+const getDeviceDeletePreview = async (req, res, next) => {
+  try {
+    const preview = await biometricDeviceService.getDeviceDeletePreview(req.params.id, req.user);
+    res.status(200).json({ success: true, preview });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const deleteDevice = async (req, res, next) => {
+  try {
+    const reason = req.body?.reason || '';
+    const result = await biometricDeviceService.deleteDevice(req.params.id, req.user, {
+      reason,
+      req,
+    });
+    res.status(200).json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+};
+
 const testConnection = async (req, res, next) => {
   try {
     const result = await biometricDeviceService.testDeviceConnection(req.params.id, req.user);
@@ -617,6 +639,8 @@ module.exports = {
   registerDevice,
   getDeviceDetails,
   updateDevice,
+  getDeviceDeletePreview,
+  deleteDevice,
   toggleDevice,
   testConnection,
   syncDevice,

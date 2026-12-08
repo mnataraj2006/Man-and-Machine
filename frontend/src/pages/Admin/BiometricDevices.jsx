@@ -21,6 +21,8 @@ import {
   Clock,
   Cpu,
   BookOpen,
+  MoreVertical,
+  Eye,
 } from 'lucide-react';
 import biometricService from '../../services/biometricService.js';
 import adminService from '../../services/adminService.js';
@@ -141,6 +143,26 @@ export default function BiometricDevices({ onNavigate = null }) {
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState(null);
   const fetchSeqRef = useRef(0);
+  const [openActionMenuId, setOpenActionMenuId] = useState(null);
+  const [deleteModalDevice, setDeleteModalDevice] = useState(null);
+  const [deletePreview, setDeletePreview] = useState(null);
+  const [deletePreviewLoading, setDeletePreviewLoading] = useState(false);
+  const [deleteConfirmed, setDeleteConfirmed] = useState(false);
+  const [deletingDevice, setDeletingDevice] = useState(false);
+
+  useEffect(() => {
+    if (!openActionMenuId) return undefined;
+    const handleDocClick = () => setOpenActionMenuId(null);
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') setOpenActionMenuId(null);
+    };
+    document.addEventListener('click', handleDocClick);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('click', handleDocClick);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [openActionMenuId]);
 
   // Device Detail Drawer
   const [selectedDeviceId, setSelectedDeviceId] = useState(null);
@@ -552,16 +574,16 @@ export default function BiometricDevices({ onNavigate = null }) {
   const requestToggleDevice = (d) => {
     const nextActive = !d.isActive;
     setConfirmDialog({
-      title: nextActive ? 'Enable Biometric Device' : 'Disable Biometric Device',
+      title: nextActive ? 'Reconnect Biometric Device' : 'Disconnect Biometric Device',
       description: nextActive
-        ? `Enable ${d.deviceName} (${d.serialNumber}) to accept ADMS attendance pushes?`
-        : `Disable ${d.deviceName} (${d.serialNumber})? Incoming attendance events will be rejected until re-enabled.`,
-      confirmLabel: nextActive ? 'Enable Device' : 'Disable Device',
+        ? `Reconnect ${d.deviceName} (${d.serialNumber}) to accept ADMS attendance pushes?`
+        : `Disconnect ${d.deviceName} (${d.serialNumber}) temporarily? Its registration and configuration will remain intact, and incoming attendance events will be paused until reconnected.`,
+      confirmLabel: nextActive ? 'Reconnect Device' : 'Disconnect Device',
       onConfirm: async () => {
         try {
           await biometricService.toggleDevice(d._id, nextActive);
           setConfirmDialog(null);
-          showToast('success', `Device ${nextActive ? 'enabled' : 'disabled'}.`);
+          showToast('success', `Device ${nextActive ? 'reconnected' : 'disconnected'}.`);
           await fetchDevices();
           if (selectedDeviceId === d._id) openDeviceDetail(d._id);
         } catch (err) {
@@ -570,6 +592,62 @@ export default function BiometricDevices({ onNavigate = null }) {
         }
       },
     });
+  };
+
+  const openDeleteDialog = async (d) => {
+    if (!d?._id || deletingDevice) return;
+    setOpenActionMenuId(null);
+    setDeleteModalDevice(d);
+    setDeleteConfirmed(false);
+    setDeletePreview({
+      deviceId: d._id,
+      deviceName: d.deviceName,
+      serialNumber: d.serialNumber,
+      branchName: d.branchId?.name || 'Branch',
+      ipAddress: d.localIp || d.lastKnownNetworkAddress || '',
+      connectionStatus: d.effectiveStatus || d.status || 'OFFLINE',
+      associatedMembersCount: d.mappedUsersCount || d.userCount || 0,
+      pendingSyncCount: (d.pendingCommandsCount || 0) + (d.pendingSyncJobsCount || 0),
+    });
+    setDeletePreviewLoading(true);
+    try {
+      const res = await biometricService.getDeviceDeletePreview(d._id);
+      if (res?.preview) {
+        setDeletePreview(res.preview);
+      }
+    } catch {
+      // Fall back to card snapshot if preview request fails
+    } finally {
+      setDeletePreviewLoading(false);
+    }
+  };
+
+  const handleConfirmDeleteDevice = async () => {
+    if (!deleteModalDevice?._id || !deleteConfirmed || deletingDevice) return;
+    setDeletingDevice(true);
+    const targetId = deleteModalDevice._id;
+    const targetName = deleteModalDevice.deviceName;
+    try {
+      const res = await biometricService.deleteDevice(targetId);
+      setDeleteModalDevice(null);
+      setDeletePreview(null);
+      setDeleteConfirmed(false);
+      if (selectedDeviceId === targetId) {
+        setSelectedDeviceId(null);
+        setDeviceDetail(null);
+      }
+      showToast('success', res?.message || `${targetName} deleted from GymOS.`);
+      await fetchDevices();
+    } catch (err) {
+      showToast('error', err.message || 'Failed to delete biometric device.');
+      if (/not found|already deleted/i.test(err.message || '')) {
+        setDeleteModalDevice(null);
+        setDeletePreview(null);
+        await fetchDevices();
+      }
+    } finally {
+      setDeletingDevice(false);
+    }
   };
 
   const handleMapUser = async (e) => {
@@ -1111,10 +1189,105 @@ export default function BiometricDevices({ onNavigate = null }) {
                           {d.manufacturer} {d.model} • SN: <span className="font-mono">{d.serialNumber}</span>
                         </p>
                       </div>
-                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-bold border whitespace-nowrap ${pill.cls}`}>
-                        <span className={`w-2 h-2 rounded-full ${pill.dot}`} />
-                        {pill.label}
-                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-bold border whitespace-nowrap ${pill.cls}`}>
+                          <span className={`w-2 h-2 rounded-full ${pill.dot}`} />
+                          {pill.label}
+                        </span>
+                        <div className="relative">
+                          <button
+                            type="button"
+                            aria-label={`Actions for ${d.deviceName}`}
+                            aria-expanded={openActionMenuId === d._id}
+                            aria-haspopup="menu"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setOpenActionMenuId((prev) => (prev === d._id ? null : d._id));
+                            }}
+                            className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[#9CA0A8] hover:text-[#F5F5F7] transition-colors cursor-pointer"
+                          >
+                            <MoreVertical className="w-4 h-4" />
+                          </button>
+                          {openActionMenuId === d._id && (
+                            <div
+                              role="menu"
+                              onClick={(e) => e.stopPropagation()}
+                              className="absolute right-0 top-full mt-1.5 z-30 w-52 bg-[#16161A] border border-[#2A2A32] rounded-xl shadow-2xl py-1.5 overflow-hidden"
+                            >
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenActionMenuId(null);
+                                  openDeviceDetail(d._id);
+                                }}
+                                className="w-full min-h-[40px] px-3.5 py-2 flex items-center gap-2.5 text-left text-xs font-medium text-[#F5F5F7] hover:bg-[#1E1E24] cursor-pointer"
+                              >
+                                <Eye className="w-3.5 h-3.5 text-[#9CA0A8]" />
+                                View Device Details
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenActionMenuId(null);
+                                  openEditModal(d);
+                                }}
+                                className="w-full min-h-[40px] px-3.5 py-2 flex items-center gap-2.5 text-left text-xs font-medium text-[#F5F5F7] hover:bg-[#1E1E24] cursor-pointer"
+                              >
+                                <Edit className="w-3.5 h-3.5 text-[#9CA0A8]" />
+                                Edit Device
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenActionMenuId(null);
+                                  handleTestConnection(d._id);
+                                }}
+                                className="w-full min-h-[40px] px-3.5 py-2 flex items-center gap-2.5 text-left text-xs font-medium text-[#F5F5F7] hover:bg-[#1E1E24] cursor-pointer"
+                              >
+                                <Wifi className="w-3.5 h-3.5 text-[#9CA0A8]" />
+                                Test Connection
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenActionMenuId(null);
+                                  handleSyncDevice(d._id);
+                                }}
+                                className="w-full min-h-[40px] px-3.5 py-2 flex items-center gap-2.5 text-left text-xs font-medium text-[#F5F5F7] hover:bg-[#1E1E24] cursor-pointer"
+                              >
+                                <RefreshCw className="w-3.5 h-3.5 text-[#9CA0A8]" />
+                                Sync Device
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenActionMenuId(null);
+                                  requestToggleDevice(d);
+                                }}
+                                className="w-full min-h-[40px] px-3.5 py-2 flex items-center gap-2.5 text-left text-xs font-medium text-[#F5F5F7] hover:bg-[#1E1E24] cursor-pointer"
+                              >
+                                <Power className="w-3.5 h-3.5 text-[#9CA0A8]" />
+                                {d.isActive ? 'Disconnect Device' : 'Reconnect Device'}
+                              </button>
+                              <div className="my-1 border-t border-[#2A2A32]" />
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => openDeleteDialog(d)}
+                                className="w-full min-h-[40px] px-3.5 py-2 flex items-center gap-2.5 text-left text-xs font-semibold text-[#FF493B] hover:bg-[#F03B2E]/15 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5 text-[#FF493B]" />
+                                Delete Device
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
                     </div>
 
                     <div className="p-3 rounded-xl bg-[#111114] border border-[#1E1E24] text-xs space-y-1">
@@ -2444,7 +2617,15 @@ export default function BiometricDevices({ onNavigate = null }) {
                             : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
                         }`}
                       >
-                        {deviceDetail.device.isActive ? 'Disable Device' : 'Enable Device'}
+                        {deviceDetail.device.isActive ? 'Disconnect Device' : 'Reconnect Device'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openDeleteDialog(deviceDetail.device)}
+                        className="min-h-[42px] px-4 py-2 rounded-xl bg-[#F03B2E]/15 hover:bg-[#F03B2E]/25 border border-[#F03B2E]/40 text-xs font-bold uppercase text-[#FF493B] inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Delete Device
                       </button>
                     </div>
                   </div>
@@ -2768,6 +2949,148 @@ export default function BiometricDevices({ onNavigate = null }) {
               </button>
               <button type="button" onClick={confirmDialog.onConfirm} className="min-h-[40px] px-4 py-2 rounded-xl bg-[#F03B2E] text-xs font-bold uppercase text-white cursor-pointer">
                 {confirmDialog.confirmLabel}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── DELETE DEVICE CONFIRMATION DIALOG ── */}
+      {deleteModalDevice && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => {
+            if (!deletingDevice) {
+              setDeleteModalDevice(null);
+              setDeletePreview(null);
+              setDeleteConfirmed(false);
+            }
+          }}
+        >
+          <div
+            className="bg-[#16161A] border border-[#2A2A32] rounded-2xl max-w-lg w-full p-5 sm:p-6 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-[#F03B2E]/15 border border-[#F03B2E]/35 flex items-center justify-center shrink-0">
+                  <Trash2 className="w-4 h-4 text-[#FF493B]" />
+                </div>
+                <div>
+                  <h4 className="mm-page-title text-lg text-[#F5F5F7]">Delete Biometric Device</h4>
+                  <p className="text-xs text-[#9CA0A8]">Review device details before removing this registration</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={deletingDevice}
+                onClick={() => {
+                  setDeleteModalDevice(null);
+                  setDeletePreview(null);
+                  setDeleteConfirmed(false);
+                }}
+                className="min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg text-[#9CA0A8] hover:text-[#F5F5F7] hover:bg-[#1E1E24] disabled:opacity-50 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="bg-[#111114] border border-[#2A2A32] rounded-xl p-3.5 space-y-2 text-xs">
+              <div className="flex justify-between gap-3">
+                <span className="text-[#9CA0A8]">Device Name</span>
+                <span className="font-semibold text-[#F5F5F7] text-right">
+                  {deletePreview?.deviceName || deleteModalDevice.deviceName}
+                </span>
+              </div>
+              <div className="flex justify-between gap-3">
+                <span className="text-[#9CA0A8]">Serial Number</span>
+                <span className="font-mono text-[#F5F5F7]">
+                  {deletePreview?.serialNumber || deleteModalDevice.serialNumber}
+                </span>
+              </div>
+              <div className="flex justify-between gap-3">
+                <span className="text-[#9CA0A8]">Branch</span>
+                <span className="text-[#F5F5F7]">
+                  {deletePreview?.branchName || deleteModalDevice.branchId?.name || 'Branch'}
+                </span>
+              </div>
+              <div className="flex justify-between gap-3">
+                <span className="text-[#9CA0A8]">IP Address</span>
+                <span className="font-mono text-[#F5F5F7]">
+                  {deletePreview?.ipAddress || deleteModalDevice.localIp || '—'}
+                </span>
+              </div>
+              <div className="flex justify-between gap-3 items-center">
+                <span className="text-[#9CA0A8]">Connection Status</span>
+                <span className="font-mono font-bold text-[#F5F5F7]">
+                  {deletePreview?.connectionStatus || deleteModalDevice.effectiveStatus || 'OFFLINE'}
+                </span>
+              </div>
+              <div className="flex justify-between gap-3">
+                <span className="text-[#9CA0A8]">Associated Members</span>
+                <span className="font-mono text-[#F5F5F7]">
+                  {deletePreviewLoading ? 'Loading...' : deletePreview?.associatedMembersCount ?? 0}
+                </span>
+              </div>
+              <div className="flex justify-between gap-3">
+                <span className="text-[#9CA0A8]">Pending Synchronization</span>
+                <span className="font-mono text-[#F5F5F7]">
+                  {deletePreviewLoading
+                    ? 'Checking...'
+                    : (deletePreview?.pendingSyncCount ?? 0) > 0
+                      ? `${deletePreview.pendingSyncCount} pending`
+                      : 'None pending'}
+                </span>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-[#F03B2E]/10 border border-[#F03B2E]/30 text-xs text-[#F5F5F7] leading-relaxed">
+              Deleting this device will remove it from your GymOS account and stop future attendance synchronization. Existing member profiles, biometric attendance history, and financial records will remain unaffected.
+            </div>
+
+            <label className="flex items-start gap-2.5 text-xs text-[#D4D4D4] cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={deleteConfirmed}
+                disabled={deletingDevice}
+                onChange={(e) => setDeleteConfirmed(e.target.checked)}
+                className="mt-0.5 w-4 h-4 rounded border-[#2A2A32] accent-[#F03B2E] cursor-pointer"
+              />
+              <span>
+                I confirm that I want to delete this device registration from GymOS. Stored data on the physical biometric machine will not be erased.
+              </span>
+            </label>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={deletingDevice}
+                onClick={() => {
+                  setDeleteModalDevice(null);
+                  setDeletePreview(null);
+                  setDeleteConfirmed(false);
+                }}
+                className="min-h-[42px] px-4 py-2 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase text-[#9CA0A8] disabled:opacity-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!deleteConfirmed || deletingDevice}
+                onClick={handleConfirmDeleteDevice}
+                className="min-h-[42px] px-4 py-2 rounded-xl bg-[#D62E1F] hover:bg-[#B82518] disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold uppercase text-white inline-flex items-center gap-2 cursor-pointer"
+              >
+                {deletingDevice ? (
+                  <>
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    Deleting...
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Delete Device
+                  </>
+                )}
               </button>
             </div>
           </div>

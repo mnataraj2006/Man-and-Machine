@@ -27,7 +27,7 @@ function createRetryManager({ queue, renderClient, settings, logger }) {
       return;
     }
 
-    const permanent = result.statusCode === 400;
+    const permanent = result.statusCode === 400 || result.statusCode === 403 || result.statusCode === 404;
     const errorMessage = result.error || `HTTP ${result.statusCode}: ${result.body.slice(0, 160)}`;
     const retryUpdate = queue.markRetryOrFailed(event.id, event.attempt_count, {
       errorMessage,
