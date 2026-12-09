@@ -66,6 +66,7 @@ const migrationStagingRecordSchema = new mongoose.Schema(
         'NEW_MEMBER',
         'VERIFIED_MATCH',
         'SUGGESTED_MATCH',
+        'ARCHIVED_MATCH',
         'UNMATCHED_MEMBER',
         'UNMATCHED_BIOMETRIC',
         'EXISTING_CONFLICT',
@@ -92,7 +93,7 @@ const migrationStagingRecordSchema = new mongoose.Schema(
     },
     resolutionAction: {
       type: String,
-      enum: ['PENDING', 'CREATE_NEW', 'LINK_EXISTING', 'CONFIRM_MATCH', 'REJECT_MATCH', 'PRESERVE_LEGACY', 'SKIP', 'DEFER'],
+      enum: ['PENDING', 'CREATE_NEW', 'LINK_EXISTING', 'CONFIRM_MATCH', 'REJECT_MATCH', 'PRESERVE_LEGACY', 'RESTORE_ARCHIVED', 'SKIP', 'DEFER'],
       default: 'PENDING',
     },
     resolvedBy: {

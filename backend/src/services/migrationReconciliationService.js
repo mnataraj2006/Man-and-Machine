@@ -32,7 +32,7 @@ const { isValidNumericMemberId, isReservedMemberId } = require('./memberIdServic
  * Never auto-merges individuals based solely on names.
  */
 
-const computeCanonicalSourceIdentity = ({ category, normalized, occurrenceMap }) => {
+const computeCanonicalSourceIdentity = ({ category, normalized, occurrenceMap, sourceId = '', rowIndex = 0 }) => {
   const memberKey = String(
     normalized.legacyMemberId || normalized.biometricPin || normalized.memberRef || normalized.phone || normalized.email || normalized.fullName || ''
   )
@@ -78,8 +78,12 @@ const computeCanonicalSourceIdentity = ({ category, normalized, occurrenceMap })
     canonical = `${baseKey}#${idx}`;
   }
 
-  const hash = crypto.createHash('sha256').update(canonical).digest('hex');
-  return { sourceIdentityKey: hash, fingerprint: hash };
+  const identityHash = crypto.createHash('sha256').update(canonical).digest('hex');
+  const rowFingerprint = crypto
+    .createHash('sha256')
+    .update(`${sourceId}:${rowIndex}:${canonical}`)
+    .digest('hex');
+  return { sourceIdentityKey: identityHash, fingerprint: rowFingerprint };
 };
 
 const applyMappingToRow = ({ rawRow, mapping = {}, category, dateFormat = 'AUTO' }) => {
@@ -255,7 +259,7 @@ const stageAndReconcileSourceRows = async ({
   // Preload tenant identity indexes in memory for O(1) matching (avoids N+1 queries)
   const [existingClients, existingMappings, existingTrainers, existingEmployees] = await Promise.all([
     ClientProfile.find({ tenantId })
-      .select('_id clientId legacyMemberId name phone email branchId')
+      .select('_id clientId legacyMemberId name phone email branchId isDeleted status')
       .lean(),
     BiometricUserMapping.find({ tenantId, status: 'ACTIVE' })
       .select('_id biometricUserId deviceId subjectType clientProfileId')
@@ -308,16 +312,18 @@ const stageAndReconcileSourceRows = async ({
   // Track source-internal duplicates & occurrence counts
   const seenSourcePins = new Map();
   const seenSourceLegacyIds = new Map();
-  const seenFingerprints = new Set();
+  const seenIdentityKeys = new Set();
   const occurrenceMap = new Map();
 
-  const preNormalized = rows.map((rawRow) => {
+  const preNormalized = rows.map((rawRow, rowIdx) => {
     const normalized = applyMappingToRow({ rawRow, mapping, category, dateFormat });
     const validationErrors = validateNormalizedRow({ category, normalized, scenario: session.scenario });
     const { sourceIdentityKey, fingerprint } = computeCanonicalSourceIdentity({
       category,
       normalized,
       occurrenceMap,
+      sourceId,
+      rowIndex: rowIdx,
     });
     return { rawRow, normalized, validationErrors, sourceIdentityKey, fingerprint };
   });
@@ -342,20 +348,25 @@ const stageAndReconcileSourceRows = async ({
     const { rawRow, normalized, validationErrors, sourceIdentityKey, fingerprint } = preNormalized[i];
 
     let validationStatus = validationErrors.length > 0 ? 'INVALID' : 'VALID';
-    if (seenFingerprints.has(fingerprint)) {
+    const isDuplicateInFile = seenIdentityKeys.has(sourceIdentityKey);
+    const isPriorImported = !isDuplicateInFile && priorProcessedSet.has(sourceIdentityKey);
+    if (isDuplicateInFile) {
       validationStatus = 'DUPLICATE';
-      validationErrors.push('Duplicate record within uploaded source.');
-    } else if (priorProcessedSet.has(sourceIdentityKey)) {
-      validationStatus = 'DUPLICATE';
-      validationErrors.push('Record was already imported in a previous migration session.');
+      validationErrors.push('Duplicate row within uploaded file.');
     }
-    seenFingerprints.add(fingerprint);
+    seenIdentityKeys.add(sourceIdentityKey);
 
     let matchStatus = 'NEW_MEMBER';
     const matchEvidence = [];
     let matchedClientProfileId = null;
     let matchedBiometricPin = normalized.biometricPin || '';
     let resolutionAction = 'PENDING';
+
+    if (isPriorImported) {
+      matchStatus = 'VERIFIED_MATCH';
+      resolutionAction = 'SKIP';
+      matchEvidence.push('Already imported in a previous migration session (existing member match).');
+    }
 
     if (category === 'MEMBERS' || category === 'BIOMETRIC_MAPPINGS') {
       const pin = normalized.biometricPin || '';
@@ -400,28 +411,52 @@ const stageAndReconcileSourceRows = async ({
           matchStatus = 'DEVICE_CONFLICT';
           matchEvidence.push(`PIN "${pin}" maps to multiple members across devices.`);
         } else if (clientByPinMapping) {
-          matchStatus = 'VERIFIED_MATCH';
           matchedClientProfileId = clientByPinMapping._id;
-          matchEvidence.push(`Verified BiometricUserMapping for PIN ${pin}`);
+          if (clientByPinMapping.isDeleted || clientByPinMapping.status === 'INACTIVE') {
+            matchStatus = 'ARCHIVED_MATCH';
+            resolutionAction = 'PENDING';
+            matchEvidence.push(`Matches deleted/archived member (${clientByPinMapping.clientId || 'ID'}) via PIN ${pin}.`);
+          } else {
+            matchStatus = 'VERIFIED_MATCH';
+            matchEvidence.push(`Verified BiometricUserMapping for PIN ${pin}`);
+          }
         } else if (clientByLegacy) {
-          matchStatus = 'VERIFIED_MATCH';
           matchedClientProfileId = clientByLegacy._id;
-          matchEvidence.push(`Exact Legacy Member ID match (${legId})`);
+          if (clientByLegacy.isDeleted || clientByLegacy.status === 'INACTIVE') {
+            matchStatus = 'ARCHIVED_MATCH';
+            resolutionAction = 'PENDING';
+            matchEvidence.push(`Matches deleted/archived member via Legacy Member ID (${legId}).`);
+          } else {
+            matchStatus = 'VERIFIED_MATCH';
+            matchEvidence.push(`Exact Legacy Member ID match (${legId})`);
+          }
         } else if (clientByDirectId) {
-          matchStatus = 'VERIFIED_MATCH';
           matchedClientProfileId = clientByDirectId._id;
-          matchEvidence.push(`Exact Member ID match (${pin})`);
+          if (clientByDirectId.isDeleted || clientByDirectId.status === 'INACTIVE') {
+            matchStatus = 'ARCHIVED_MATCH';
+            resolutionAction = 'PENDING';
+            matchEvidence.push(`Matches deleted/archived member (${pin}).`);
+          } else {
+            matchStatus = 'VERIFIED_MATCH';
+            matchEvidence.push(`Exact Member ID match (${pin})`);
+          }
         } else if (phoneMatches.length === 1 && emailMatches.length <= 1 && (!emailMatches[0] || String(emailMatches[0]._id) === String(phoneMatches[0]._id))) {
-          matchStatus = 'SUGGESTED_MATCH';
           matchedClientProfileId = phoneMatches[0]._id;
-          matchEvidence.push(`Unique phone match (${phone})`);
+          if (phoneMatches[0].isDeleted || phoneMatches[0].status === 'INACTIVE') {
+            matchStatus = 'ARCHIVED_MATCH';
+            resolutionAction = 'PENDING';
+            matchEvidence.push(`Matches deleted/archived member via phone (${phone}).`);
+          } else {
+            matchStatus = 'SUGGESTED_MATCH';
+            matchEvidence.push(`Unique phone match (${phone})`);
+          }
         } else if (phoneMatches.length > 1 || emailMatches.length > 1) {
           matchStatus = 'EXISTING_CONFLICT';
           matchEvidence.push('Multiple existing members share this phone or email; manual review required.');
         } else if (category === 'BIOMETRIC_MAPPINGS' && !normalized.memberRef && !phone && !email) {
           matchStatus = 'UNMATCHED_BIOMETRIC';
           matchEvidence.push('Biometric device user without software member match.');
-        } else {
+        } else if (!isPriorImported) {
           matchStatus = 'NEW_MEMBER';
           resolutionAction = 'CREATE_NEW';
         }
@@ -504,7 +539,7 @@ const resolveStagingConflict = async ({ sessionId, recordId, tenantId, action, t
     throw err;
   }
 
-  const allowed = ['CREATE_NEW', 'LINK_EXISTING', 'CONFIRM_MATCH', 'REJECT_MATCH', 'PRESERVE_LEGACY', 'SKIP', 'DEFER'];
+  const allowed = ['CREATE_NEW', 'LINK_EXISTING', 'CONFIRM_MATCH', 'REJECT_MATCH', 'PRESERVE_LEGACY', 'RESTORE_ARCHIVED', 'SKIP', 'DEFER'];
   if (!allowed.includes(action)) {
     const err = new Error(`Invalid resolution action: ${action}`);
     err.statusCode = 400;
@@ -704,6 +739,75 @@ const extractOrganizationEntitiesFromStaging = async ({ sessionId, tenantId }) =
   };
 };
 
+const computeSessionReconciliationSummary = async (sessionId, tenantId) => {
+  const sid = mongoose.Types.ObjectId.isValid(String(sessionId))
+    ? new mongoose.Types.ObjectId(String(sessionId))
+    : sessionId;
+  const tid = mongoose.Types.ObjectId.isValid(String(tenantId))
+    ? new mongoose.Types.ObjectId(String(tenantId))
+    : tenantId;
+
+  const rows = await MigrationStagingRecord.find({ sessionId: sid, tenantId: tid })
+    .select('validationStatus matchStatus resolutionAction executionStatus matchedClientProfileId')
+    .lean();
+
+  const summary = {
+    totalUploaded: rows.length,
+    totalProcessed: rows.length,
+    validRecords: 0,
+    invalidRecords: 0,
+    duplicateRows: 0,
+    newMembers: 0,
+    existingMembers: 0,
+    archivedMatches: 0,
+    needsReview: 0,
+    recordsToMigrate: 0,
+    recordsToSkip: 0,
+    migratedCount: 0,
+    failedCount: 0,
+  };
+
+  for (const r of rows) {
+    if (r.executionStatus === 'PROCESSED') summary.migratedCount += 1;
+    if (r.executionStatus === 'FAILED') summary.failedCount += 1;
+
+    // Mutually exclusive primary classification (sums exactly to totalUploaded)
+    if (r.validationStatus === 'INVALID') {
+      summary.invalidRecords += 1;
+      continue;
+    }
+    if (r.validationStatus === 'DUPLICATE') {
+      summary.duplicateRows += 1;
+      continue;
+    }
+
+    summary.validRecords += 1;
+
+    if (r.matchStatus === 'ARCHIVED_MATCH' && r.resolutionAction !== 'SKIP' && r.resolutionAction !== 'CREATE_NEW') {
+      summary.archivedMatches += 1;
+    } else if (
+      ['EXISTING_CONFLICT', 'PIN_CONFLICT', 'DEVICE_CONFLICT', 'MANUAL_REVIEW', 'UNMATCHED_BIOMETRIC'].includes(r.matchStatus) &&
+      r.resolutionAction === 'PENDING'
+    ) {
+      summary.needsReview += 1;
+    } else if (r.matchStatus === 'NEW_MEMBER' || r.resolutionAction === 'CREATE_NEW') {
+      summary.newMembers += 1;
+    } else if (['VERIFIED_MATCH', 'SUGGESTED_MATCH'].includes(r.matchStatus) || r.matchedClientProfileId) {
+      summary.existingMembers += 1;
+    } else {
+      summary.newMembers += 1;
+    }
+
+    if (r.resolutionAction === 'SKIP') {
+      summary.recordsToSkip += 1;
+    } else if (['CREATE_NEW', 'LINK_EXISTING', 'CONFIRM_MATCH', 'PRESERVE_LEGACY', 'RESTORE_ARCHIVED'].includes(r.resolutionAction)) {
+      summary.recordsToMigrate += 1;
+    }
+  }
+
+  return summary;
+};
+
 module.exports = {
   applyMappingToRow,
   validateNormalizedRow,
@@ -711,4 +815,5 @@ module.exports = {
   resolveStagingConflict,
   extractUniquePlansFromStaging,
   extractOrganizationEntitiesFromStaging,
+  computeSessionReconciliationSummary,
 };

@@ -61,6 +61,12 @@ export default function MigrationCenter() {
   const [lastMappingInfo, setLastMappingInfo] = useState(null);
   const [fieldSearch, setFieldSearch] = useState('');
   const [memberSearch, setMemberSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
+  const [classificationFilter, setClassificationFilter] = useState('ALL');
+  const [stagingPage, setStagingPage] = useState(1);
+  const [stagingTotal, setStagingTotal] = useState(0);
+  const [stagingTotalPages, setStagingTotalPages] = useState(1);
+  const [reconciliationSummary, setReconciliationSummary] = useState(null);
 
   // Plans & Sync Results
   const [extractedPlans, setExtractedPlans] = useState([]);
@@ -100,18 +106,29 @@ export default function MigrationCenter() {
     loadInitialData();
   }, [loadInitialData]);
 
-  const refreshActiveSession = useCallback(async (id) => {
+  const refreshActiveSession = useCallback(async (id, overrides = {}) => {
     const sid = id || activeSession?._id || searchParams.get('sessionId');
     if (!sid) return;
+    const reqPage = overrides.page ?? stagingPage;
+    const reqClass = overrides.classification ?? classificationFilter;
+    const reqSearch = overrides.search ?? appliedSearch;
     const [sessRes, stgRes, planRes, syncRes] = await Promise.all([
       migrationService.getSession(sid),
-      migrationService.listStagingRecords(sid, { limit: 200 }),
+      migrationService.listStagingRecords(sid, {
+        page: reqPage,
+        limit: 50,
+        ...(reqClass && reqClass !== 'ALL' ? { classification: reqClass } : {}),
+        ...(reqSearch ? { search: reqSearch } : {}),
+      }),
       migrationService.getSessionPlans(sid).catch(() => ({ extractedPlans: [], existingPlans: [], planMappings: {} })),
       migrationService.getBiometricSyncStatus(sid).catch(() => ({ biometricSyncSummary: null })),
     ]);
     const sess = sessRes.session;
     setActiveSession(sess);
     setStagingRecords(stgRes.records || []);
+    setStagingTotal(stgRes.total ?? (stgRes.records || []).length);
+    setStagingTotalPages(stgRes.totalPages || 1);
+    if (stgRes.reconciliationSummary) setReconciliationSummary(stgRes.reconciliationSummary);
     setExtractedPlans(planRes.extractedPlans || []);
     setExistingPlans(planRes.existingPlans || []);
     setPlanMappings(planRes.planMappings || sess?.config?.planMappings || {});
@@ -126,7 +143,61 @@ export default function MigrationCenter() {
     if (searchParams.get('sessionId') !== String(sid)) {
       setSearchParams({ sessionId: String(sid) }, { replace: true });
     }
-  }, [activeSession?._id, searchParams, setSearchParams]);
+  }, [activeSession?._id, searchParams, setSearchParams, stagingPage, classificationFilter, appliedSearch]);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setStagingPage(1);
+      setAppliedSearch(memberSearch.trim());
+    }, 300);
+    return () => clearTimeout(t);
+  }, [memberSearch]);
+
+  useEffect(() => {
+    if (!activeSession?._id || step !== 2) return;
+    refreshActiveSession(activeSession._id).catch(() => {});
+  }, [activeSession?._id, step, stagingPage, classificationFilter, appliedSearch, refreshActiveSession]);
+
+  const handleExportIssuesCsv = async () => {
+    if (!activeSession?._id) return;
+    try {
+      const res = await migrationService.listStagingRecords(activeSession._id, { exportType: 'issues' });
+      const rows = res.records || [];
+      if (rows.length === 0) {
+        setNotice('No skipped, invalid, duplicate, or conflicting records to export.');
+        return;
+      }
+      const headers = ['Row #', 'Original ID', 'Name', 'Phone', 'Validation', 'Match Status', 'Action', 'Reason'];
+      const lines = [headers.join(',')];
+      for (const r of rows) {
+        const d = r.normalizedData || {};
+        const reason = [...(r.validationErrors || []), ...(r.matchEvidence || []), r.executionError || '']
+          .filter(Boolean)
+          .join('; ');
+        lines.push(
+          [
+            r.rowIndex + 1,
+            `"${String(d.legacyMemberId || '').replace(/"/g, '""')}"`,
+            `"${String(d.fullName || '').replace(/"/g, '""')}"`,
+            `"${String(d.phone || '').replace(/"/g, '""')}"`,
+            `"${r.validationStatus || ''}"`,
+            `"${r.matchStatus || ''}"`,
+            `"${r.resolutionAction || ''}"`,
+            `"${reason.replace(/"/g, '""')}"`,
+          ].join(',')
+        );
+      }
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `migration-reconciliation-issues-${activeSession._id}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err.message || 'Failed to export issues CSV.');
+    }
+  };
 
   useEffect(() => {
     const initialSid = searchParams.get('sessionId');
@@ -351,24 +422,42 @@ export default function MigrationCenter() {
   }, [stagingRecords, memberSearch]);
 
   const counts = useMemo(() => {
+    if (reconciliationSummary) {
+      return {
+        total: reconciliationSummary.totalUploaded ?? 0,
+        valid: reconciliationSummary.validRecords ?? 0,
+        newMems: reconciliationSummary.newMembers ?? 0,
+        existing: reconciliationSummary.existingMembers ?? 0,
+        archived: reconciliationSummary.archivedMatches ?? 0,
+        duplicates: reconciliationSummary.duplicateRows ?? 0,
+        invalid: reconciliationSummary.invalidRecords ?? 0,
+        attention: (reconciliationSummary.needsReview ?? 0) + (reconciliationSummary.archivedMatches ?? 0),
+        needsReview: reconciliationSummary.needsReview ?? 0,
+      };
+    }
     const valid = stagingRecords.filter((r) => r.validationStatus === 'VALID').length;
     const newMems = stagingRecords.filter((r) => r.validationStatus === 'VALID' && r.matchStatus === 'NEW_MEMBER').length;
-    const existing = stagingRecords.filter((r) => r.matchedClientProfileId).length;
+    const existing = stagingRecords.filter((r) => ['VERIFIED_MATCH', 'SUGGESTED_MATCH'].includes(r.matchStatus)).length;
+    const archived = stagingRecords.filter((r) => r.matchStatus === 'ARCHIVED_MATCH').length;
     const duplicates = stagingRecords.filter((r) => r.validationStatus === 'DUPLICATE').length;
-    const attention = stagingRecords.filter(
+    const invalid = stagingRecords.filter((r) => r.validationStatus === 'INVALID').length;
+    const needsReview = stagingRecords.filter(
       (r) =>
-        r.validationStatus === 'INVALID' ||
-        (['EXISTING_CONFLICT', 'PIN_CONFLICT', 'DEVICE_CONFLICT', 'MANUAL_REVIEW'].includes(r.matchStatus) && r.resolutionAction === 'PENDING')
+        ['EXISTING_CONFLICT', 'PIN_CONFLICT', 'DEVICE_CONFLICT', 'MANUAL_REVIEW'].includes(r.matchStatus) &&
+        r.resolutionAction === 'PENDING'
     ).length;
     return {
-      total: stagingRecords.length,
+      total: stagingTotal || stagingRecords.length,
       valid,
       newMems,
       existing,
+      archived,
       duplicates,
-      attention,
+      invalid,
+      needsReview,
+      attention: needsReview + archived + invalid,
     };
-  }, [stagingRecords]);
+  }, [reconciliationSummary, stagingRecords, stagingTotal]);
 
   const preview = activeSession?.previewSummary;
   const prog = activeSession?.progress || {};
@@ -539,18 +628,47 @@ export default function MigrationCenter() {
               {/* Summary Metrics */}
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                 {[
-                  { label: 'Total Detected', value: counts.total },
-                  { label: 'Valid Records', value: counts.valid },
-                  { label: 'New Members', value: counts.newMems },
-                  { label: 'Existing Matches', value: counts.existing },
-                  { label: 'Duplicates', value: counts.duplicates },
-                  { label: 'Plans Detected', value: extractedPlans.length },
+                  { label: 'Total Uploaded', value: counts.total, key: 'ALL' },
+                  { label: 'New Members', value: counts.newMems, key: 'NEW_MEMBER' },
+                  { label: 'Existing Members', value: counts.existing, key: 'EXISTING_MATCH' },
+                  { label: 'Duplicate Rows', value: counts.duplicates, key: 'DUPLICATE' },
+                  { label: 'Invalid Records', value: counts.invalid, key: 'INVALID' },
+                  { label: 'Needs Review', value: counts.needsReview + counts.archived, key: 'NEEDS_REVIEW' },
                 ].map((stat) => (
-                  <div key={stat.label} className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-3.5">
+                  <button
+                    key={stat.label}
+                    type="button"
+                    onClick={() => {
+                      setClassificationFilter(stat.key);
+                      setStagingPage(1);
+                    }}
+                    className={`text-left bg-[#16161A] border rounded-xl p-3.5 cursor-pointer transition-colors ${
+                      classificationFilter === stat.key ? 'border-[#F03B2E]' : 'border-[#2A2A32] hover:border-[#3A3A44]'
+                    }`}
+                  >
                     <span className="text-[10px] font-mono uppercase text-[#9CA0A8] block">{stat.label}</span>
                     <span className="font-mono text-xl font-bold text-[#F5F5F7] mt-1 block">{stat.value}</span>
-                  </div>
+                  </button>
                 ))}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-[#9CA0A8]">
+                <span>
+                  Reconciled <strong className="text-[#F5F5F7]">{counts.total}</strong> uploaded:{' '}
+                  <strong className="text-emerald-400">{counts.newMems}</strong> new +{' '}
+                  <strong className="text-sky-400">{counts.existing}</strong> existing +{' '}
+                  {counts.archived > 0 && <><strong className="text-amber-300">{counts.archived}</strong> archived + </>}
+                  <strong className="text-amber-400">{counts.duplicates}</strong> duplicate +{' '}
+                  <strong className="text-rose-400">{counts.invalid}</strong> invalid +{' '}
+                  <strong className="text-orange-300">{counts.needsReview}</strong> review ·{' '}
+                  <strong className="text-[#F5F5F7]">{extractedPlans.length}</strong> plan(s)
+                </span>
+                <button
+                  type="button"
+                  onClick={handleExportIssuesCsv}
+                  className="px-2.5 py-1 rounded bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[11px] font-medium text-[#F5F5F7] cursor-pointer"
+                >
+                  Export Issues CSV
+                </button>
               </div>
 
               {/* Membership Plan Reconciliation (Inline) */}
@@ -610,7 +728,7 @@ export default function MigrationCenter() {
                   <div className="flex items-center gap-2">
                     <Users className="w-4 h-4 text-[#F03B2E]" />
                     <h3 className="font-display text-sm font-bold uppercase text-[#F5F5F7]">
-                      Member Preview ({filteredRecords.length})
+                      Member Preview (Showing {stagingRecords.length} of {stagingTotal} · {counts.total} total)
                     </h3>
                     {counts.attention > 0 && (
                       <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[11px] font-bold">
@@ -717,46 +835,93 @@ export default function MigrationCenter() {
                   );
                 })()}
 
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[
+                    { key: 'ALL', label: 'All' },
+                    { key: 'NEW_MEMBER', label: 'New Members' },
+                    { key: 'EXISTING_MATCH', label: 'Existing Matches' },
+                    { key: 'ARCHIVED_MATCH', label: 'Archived' },
+                    { key: 'DUPLICATE', label: 'Duplicates' },
+                    { key: 'INVALID', label: 'Invalid' },
+                    { key: 'NEEDS_REVIEW', label: 'Needs Review' },
+                  ].map((pill) => (
+                    <button
+                      key={pill.key}
+                      type="button"
+                      onClick={() => {
+                        setClassificationFilter(pill.key);
+                        setStagingPage(1);
+                      }}
+                      className={`px-2.5 py-1 rounded text-[11px] font-medium border cursor-pointer ${
+                        classificationFilter === pill.key
+                          ? 'bg-[#F03B2E] border-[#F03B2E] text-white'
+                          : 'bg-[#111114] border-[#2A2A32] text-[#9CA0A8] hover:text-white'
+                      }`}
+                    >
+                      {pill.label}
+                    </button>
+                  ))}
+                </div>
+
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead className="border-b border-[#2A2A32] text-[#9CA0A8] font-mono uppercase text-[11px]">
                       <tr>
+                        <th className="py-2 pr-3">Row #</th>
                         <th className="py-2 pr-3">Original ID</th>
                         <th className="py-2 pr-3">Member Name</th>
                         <th className="py-2 pr-3">Phone</th>
                         <th className="py-2 pr-3">Membership Plan</th>
                         <th className="py-2 pr-3">Start → Expiry</th>
-                        <th className="py-2 pr-3">Status</th>
-                        <th className="py-2">Biometric</th>
+                        <th className="py-2 pr-3">Classification</th>
+                        <th className="py-2">Biometric / Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#2A2A32]">
-                      {filteredRecords.slice(0, 30).map((r) => {
+                      {stagingRecords.map((r) => {
                         const d = r.normalizedData || {};
                         const sDt = d.startDate ? new Date(d.startDate).toLocaleDateString() : '—';
                         const eDt = d.expiryDate ? new Date(d.expiryDate).toLocaleDateString() : '—';
-                        const memStatus = d.expiryDate && new Date(d.expiryDate) < new Date() ? 'EXPIRED' : 'ACTIVE';
+                        const reasonText = [...(r.validationErrors || []), ...(r.matchEvidence || [])].filter(Boolean)[0] || '';
+                        const badge =
+                          r.validationStatus === 'INVALID'
+                            ? { label: 'INVALID', cls: 'bg-rose-500/20 text-rose-300' }
+                            : r.validationStatus === 'DUPLICATE'
+                              ? { label: 'DUPLICATE ROW', cls: 'bg-amber-500/20 text-amber-300' }
+                              : r.matchStatus === 'ARCHIVED_MATCH'
+                                ? { label: 'ARCHIVED MATCH', cls: 'bg-orange-500/20 text-orange-300' }
+                                : ['EXISTING_CONFLICT', 'PIN_CONFLICT', 'DEVICE_CONFLICT', 'MANUAL_REVIEW'].includes(r.matchStatus)
+                                  ? { label: r.matchStatus, cls: 'bg-amber-500/20 text-amber-300' }
+                                  : ['VERIFIED_MATCH', 'SUGGESTED_MATCH'].includes(r.matchStatus) || r.matchedClientProfileId
+                                    ? { label: 'EXISTING MATCH', cls: 'bg-sky-500/20 text-sky-300' }
+                                    : { label: 'NEW MEMBER', cls: 'bg-emerald-500/20 text-emerald-300' };
                         return (
                           <tr key={r._id}>
+                            <td className="py-2 pr-3 font-mono text-[#9CA0A8]">{Number(r.rowIndex || 0) + 1}</td>
                             <td className="py-2 pr-3 font-mono text-[#9CA0A8]">{d.legacyMemberId || '—'}</td>
                             <td className="py-2 pr-3 font-semibold text-[#F5F5F7]">{d.fullName || '—'}</td>
                             <td className="py-2 pr-3 font-mono">{d.phone || '—'}</td>
                             <td className="py-2 pr-3">{d.planName || '—'}</td>
                             <td className="py-2 pr-3 font-mono text-[11px]">{sDt} → {eDt}</td>
                             <td className="py-2 pr-3">
-                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                r.validationStatus !== 'VALID'
-                                  ? 'bg-rose-500/20 text-rose-300'
-                                  : memStatus === 'EXPIRED'
-                                    ? 'bg-amber-500/20 text-amber-300'
-                                    : 'bg-emerald-500/20 text-emerald-300'
-                              }`}>
-                                {r.validationStatus === 'VALID' ? memStatus : r.validationStatus}
+                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${badge.cls}`}>
+                                {badge.label}
                               </span>
+                              {reasonText && (
+                                <div className="text-[10px] text-[#9CA0A8] mt-0.5 max-w-[200px] truncate" title={reasonText}>
+                                  {reasonText}
+                                </div>
+                              )}
                             </td>
                             <td className="py-2 text-[11px] text-[#9CA0A8]">
                               {d.biometricPin ? `PIN ${d.biometricPin}` : 'New GymOS ID'}
-                              {r.resolutionAction === 'PENDING' && r.matchStatus === 'EXISTING_CONFLICT' && (
+                              {r.resolutionAction === 'PENDING' && r.matchStatus === 'ARCHIVED_MATCH' && (
+                                <div className="flex gap-1 mt-1">
+                                  <button type="button" onClick={() => handleResolveConflict(r._id, 'RESTORE_ARCHIVED')} className="px-1.5 py-0.5 rounded bg-emerald-600/30 text-emerald-300 text-[10px] cursor-pointer">Restore</button>
+                                  <button type="button" onClick={() => handleResolveConflict(r._id, 'SKIP')} className="px-1.5 py-0.5 rounded bg-[#1E1E24] text-[10px] cursor-pointer">Skip</button>
+                                </div>
+                              )}
+                              {r.resolutionAction === 'PENDING' && ['EXISTING_CONFLICT', 'SUGGESTED_MATCH'].includes(r.matchStatus) && (
                                 <div className="flex gap-1 mt-1">
                                   <button type="button" onClick={() => handleResolveConflict(r._id, 'LINK_EXISTING')} className="px-1.5 py-0.5 rounded bg-[#1E1E24] text-[10px] cursor-pointer">Link</button>
                                   <button type="button" onClick={() => handleResolveConflict(r._id, 'SKIP')} className="px-1.5 py-0.5 rounded bg-[#1E1E24] text-[10px] cursor-pointer">Skip</button>
@@ -769,6 +934,32 @@ export default function MigrationCenter() {
                     </tbody>
                   </table>
                 </div>
+
+                {stagingTotalPages > 1 && (
+                  <div className="flex items-center justify-between pt-2 text-xs text-[#9CA0A8]">
+                    <span>
+                      Page {stagingPage} of {stagingTotalPages} ({stagingTotal} records)
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={stagingPage <= 1}
+                        onClick={() => setStagingPage((p) => Math.max(1, p - 1))}
+                        className="px-3 py-1.5 rounded bg-[#1E1E24] border border-[#2A2A32] text-[#F5F5F7] disabled:opacity-40 cursor-pointer"
+                      >
+                        Prev
+                      </button>
+                      <button
+                        type="button"
+                        disabled={stagingPage >= stagingTotalPages}
+                        onClick={() => setStagingPage((p) => Math.min(stagingTotalPages, p + 1))}
+                        className="px-3 py-1.5 rounded bg-[#1E1E24] border border-[#2A2A32] text-[#F5F5F7] disabled:opacity-40 cursor-pointer"
+                      >
+                        Next
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 <div className="flex justify-between pt-2">
                   <button type="button" onClick={() => setStep(1)} className="min-h-[40px] px-4 rounded-lg bg-[#1E1E24] text-xs text-[#F5F5F7] cursor-pointer">

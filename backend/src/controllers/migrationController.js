@@ -14,6 +14,7 @@ const {
   resolveStagingConflict,
   extractUniquePlansFromStaging,
   extractOrganizationEntitiesFromStaging,
+  computeSessionReconciliationSummary,
 } = require('../services/migrationReconciliationService');
 const {
   getDeviceDiscoveryCapabilityMatrix,
@@ -268,24 +269,104 @@ exports.updateMappingsAndConfig = async (req, res) => {
 exports.listStagingRecords = async (req, res) => {
   try {
     const tenantId = getTenantId(req);
-    const { category, matchStatus, validationStatus, page = 1, limit = 50 } = req.query;
+    const {
+      category,
+      matchStatus,
+      validationStatus,
+      classification,
+      search,
+      exportType,
+      page = 1,
+      limit = 50,
+    } = req.query;
     const filter = { sessionId: req.params.id, tenantId };
     if (category) filter.category = category;
     if (matchStatus) filter.matchStatus = matchStatus;
     if (validationStatus) filter.validationStatus = validationStatus;
 
-    const skip = (Math.max(1, Number(page)) - 1) * Math.min(200, Number(limit));
-    const [records, total] = await Promise.all([
+    if (classification && classification !== 'ALL') {
+      switch (String(classification).toUpperCase()) {
+        case 'NEW_MEMBER':
+          filter.validationStatus = 'VALID';
+          filter.matchStatus = 'NEW_MEMBER';
+          break;
+        case 'EXISTING_MATCH':
+          filter.validationStatus = 'VALID';
+          filter.matchStatus = { $in: ['VERIFIED_MATCH', 'SUGGESTED_MATCH'] };
+          break;
+        case 'ARCHIVED_MATCH':
+          filter.validationStatus = 'VALID';
+          filter.matchStatus = 'ARCHIVED_MATCH';
+          break;
+        case 'DUPLICATE':
+          filter.validationStatus = 'DUPLICATE';
+          break;
+        case 'INVALID':
+          filter.validationStatus = 'INVALID';
+          break;
+        case 'NEEDS_REVIEW':
+          filter.validationStatus = 'VALID';
+          filter.matchStatus = { $in: ['EXISTING_CONFLICT', 'PIN_CONFLICT', 'DEVICE_CONFLICT', 'MANUAL_REVIEW', 'UNMATCHED_BIOMETRIC', 'ARCHIVED_MATCH'] };
+          filter.resolutionAction = 'PENDING';
+          break;
+        case 'FAILED':
+          filter.executionStatus = 'FAILED';
+          break;
+        default:
+          break;
+      }
+    }
+
+    if (exportType === 'issues') {
+      filter.$or = [
+        { validationStatus: { $in: ['INVALID', 'DUPLICATE'] } },
+        { resolutionAction: 'SKIP' },
+        { executionStatus: 'FAILED' },
+        {
+          matchStatus: { $in: ['EXISTING_CONFLICT', 'PIN_CONFLICT', 'DEVICE_CONFLICT', 'MANUAL_REVIEW', 'ARCHIVED_MATCH'] },
+          resolutionAction: 'PENDING',
+        },
+      ];
+    }
+
+    if (search && String(search).trim()) {
+      const rx = new RegExp(String(search).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      const searchOr = [
+        { 'normalizedData.fullName': rx },
+        { 'normalizedData.legacyMemberId': rx },
+        { 'normalizedData.phone': rx },
+        { 'normalizedData.planName': rx },
+      ];
+      if (filter.$or) {
+        filter.$and = [{ $or: filter.$or }, { $or: searchOr }];
+        delete filter.$or;
+      } else {
+        filter.$or = searchOr;
+      }
+    }
+
+    const pageSize = exportType === 'issues' ? 10000 : Math.min(500, Math.max(1, Number(limit) || 50));
+    const skip = exportType === 'issues' ? 0 : (Math.max(1, Number(page) || 1) - 1) * pageSize;
+    const [records, total, reconciliationSummary] = await Promise.all([
       MigrationStagingRecord.find(filter)
         .sort({ rowIndex: 1 })
         .skip(skip)
-        .limit(Math.min(200, Number(limit)))
-        .populate('matchedClientProfileId', 'clientId legacyMemberId name phone email')
+        .limit(pageSize)
+        .populate('matchedClientProfileId', 'clientId legacyMemberId name phone email isDeleted status')
         .lean(),
       MigrationStagingRecord.countDocuments(filter),
+      computeSessionReconciliationSummary(req.params.id, tenantId),
     ]);
 
-    res.json({ success: true, records, total, page: Number(page), limit: Number(limit) });
+    res.json({
+      success: true,
+      records,
+      total,
+      page: Number(page) || 1,
+      limit: pageSize,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+      reconciliationSummary,
+    });
   } catch (err) {
     res.status(err.statusCode || 500).json({ success: false, message: err.message });
   }

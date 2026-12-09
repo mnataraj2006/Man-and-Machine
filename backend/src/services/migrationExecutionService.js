@@ -257,10 +257,13 @@ const generateMigrationPreview = async ({ sessionId, tenantId, actorUserId = nul
 
     if (r.resolutionAction === 'SKIP') {
       summary.recordsToSkip += 1;
+      if (r.category === 'MEMBERS' && (['VERIFIED_MATCH', 'SUGGESTED_MATCH'].includes(r.matchStatus) || r.matchedClientProfileId)) {
+        summary.existingMembers += 1;
+      }
       continue;
     }
 
-    if (['EXISTING_CONFLICT', 'PIN_CONFLICT', 'DEVICE_CONFLICT', 'SUGGESTED_MATCH', 'MANUAL_REVIEW'].includes(r.matchStatus) && r.resolutionAction === 'PENDING') {
+    if (['EXISTING_CONFLICT', 'PIN_CONFLICT', 'DEVICE_CONFLICT', 'SUGGESTED_MATCH', 'ARCHIVED_MATCH', 'MANUAL_REVIEW'].includes(r.matchStatus) && r.resolutionAction === 'PENDING') {
       summary.recordsRequiringReview += 1;
       if (['PIN_CONFLICT', 'DEVICE_CONFLICT'].includes(r.matchStatus)) summary.idConflicts += 1;
     }
@@ -707,9 +710,26 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                 ? String(d.legacyMemberId).trim()
                 : '');
 
-            if (rec.matchedClientProfileId && ['LINK_EXISTING', 'CONFIRM_MATCH'].includes(rec.resolutionAction)) {
+            if (rec.matchedClientProfileId && ['LINK_EXISTING', 'CONFIRM_MATCH', 'RESTORE_ARCHIVED'].includes(rec.resolutionAction)) {
               targetProfile = await ClientProfile.findOne({ _id: rec.matchedClientProfileId, tenantId });
               if (!targetProfile) throw new Error('Matched ClientProfile not found.');
+              if (rec.resolutionAction === 'RESTORE_ARCHIVED' && (targetProfile.isDeleted || targetProfile.status === 'INACTIVE')) {
+                targetProfile.isDeleted = false;
+                targetProfile.deletedAt = null;
+                targetProfile.deletedBy = null;
+                targetProfile.deletionReason = '';
+                targetProfile.status = targetProfile.preDeletionStatus && targetProfile.preDeletionStatus !== 'INACTIVE'
+                  ? targetProfile.preDeletionStatus
+                  : 'ACTIVE';
+                targetProfile.preDeletionStatus = '';
+                await targetProfile.save();
+                if (targetProfile.userId) {
+                  await User.updateOne(
+                    { _id: targetProfile.userId, role: 'CLIENT', tenantId },
+                    { $set: { isDeleted: false, deletedAt: null, status: 'ACTIVE' } }
+                  );
+                }
+              }
             } else {
               // Always allocate a new continuous sequential GymOS Member ID via authoritative allocator (never reuse external IDs as clientId)
               const recordBranchId = resolveTargetBranchId(d);
