@@ -8,6 +8,9 @@ const getSubjectKey = (rec) => {
   if (rec.employeeId?._id || rec.employeeId) {
     return `EMPLOYEE:${String(rec.employeeId?._id || rec.employeeId)}`;
   }
+  if (rec.trainerProfileId?._id || rec.trainerProfileId) {
+    return `TRAINER:${String(rec.trainerProfileId?._id || rec.trainerProfileId)}`;
+  }
   if (rec.clientProfileId?._id || rec.clientProfileId) {
     return `CLIENT:${String(rec.clientProfileId?._id || rec.clientProfileId)}`;
   }
@@ -31,18 +34,20 @@ const summarizeDailyPunches = (records = []) => {
     const key = getSubjectKey(rec);
     if (!groups.has(key)) {
       const emp = rec.employeeId && typeof rec.employeeId === 'object' ? rec.employeeId : null;
+      const trainer = rec.trainerProfileId && typeof rec.trainerProfileId === 'object' ? rec.trainerProfileId : null;
+      const trainerUser = trainer?.userId && typeof trainer.userId === 'object' ? trainer.userId : null;
       const client = rec.clientProfileId && typeof rec.clientProfileId === 'object' ? rec.clientProfileId : null;
       const user = rec.userId && typeof rec.userId === 'object' ? rec.userId : null;
       const branch = rec.branchId && typeof rec.branchId === 'object' ? rec.branchId : null;
 
       groups.set(key, {
         subjectKey: key,
-        subjectType: rec.subjectType || (emp ? 'EMPLOYEE' : client || user ? 'CLIENT' : 'UNKNOWN'),
-        subjectId: emp?._id || client?._id || user?._id || null,
-        subjectName: emp?.fullName || client?.name || user?.name || 'Unmapped Biometric User',
+        subjectType: rec.subjectType || (emp ? 'EMPLOYEE' : trainer ? 'TRAINER' : client || user ? 'CLIENT' : 'UNKNOWN'),
+        subjectId: emp?._id || trainer?._id || client?._id || user?._id || null,
+        subjectName: emp?.fullName || trainerUser?.name || client?.name || user?.name || 'Unmapped Biometric User',
         subjectCode: emp?.employeeId || client?.clientId || rec.biometricUserId || '—',
-        department: emp?.department || '',
-        branchName: branch?.city || branch?.name || 'HQ',
+        department: emp?.department || trainer?.specialization || '',
+        branchName: branch?.city || branch?.name || '—',
         biometricUserId: rec.biometricUserId || '',
         punches: [],
       });

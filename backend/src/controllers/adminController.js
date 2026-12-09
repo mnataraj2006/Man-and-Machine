@@ -5536,83 +5536,111 @@ const getAttendanceOverview = async (req, res, next) => {
     }
 
     const effectiveBranchId = adminBranch ? String(adminBranch) : requestedBranchId;
-    const { date, month, year, memberId, eventType } = req.query;
-    const query = { ...getTenantFilter(req) };
-
-    if (effectiveBranchId && effectiveBranchId !== 'ALL' && mongoose.Types.ObjectId.isValid(effectiveBranchId)) {
-      query.branchId = effectiveBranchId;
-    }
-
-    if (memberId && mongoose.Types.ObjectId.isValid(memberId)) {
-      query.$or = [{ clientProfileId: memberId }, { userId: memberId }, { employeeId: memberId }];
-    }
-
-    if (eventType && ['CHECK_IN', 'CHECK_OUT'].includes(String(eventType).toUpperCase())) {
-      query.eventType = String(eventType).toUpperCase();
-    }
-
-    const targetDateStr = date
-      ? financeService.getKolkataParts(new Date(date)).dateStr
-      : financeService.getKolkataParts().dateStr;
-    const { start: startOfDay, end: endOfDay } = financeService.getKolkataDayRange(targetDateStr);
-
-    query.date = { $gte: startOfDay, $lte: endOfDay };
-
-    const { summarizeDailyPunches } = require('../utils/attendanceSummary');
-    const biometricDeviceService = require('../services/biometricDeviceService');
-
-    const [rawRecords, devicesOverview] = await Promise.all([
-      Attendance.find(query)
-        .sort({ checkInTime: -1 })
-        .populate('userId', 'name phone email')
-        .populate('clientProfileId', 'clientId name phone email')
-        .populate('employeeId', 'employeeId fullName phone email department designation')
-        .populate('deviceId', 'deviceName model serialNumber devicePurpose')
-        .populate('correctionHistory.correctedBy', 'name email')
-        .populate('branchId', 'name city'),
-      biometricDeviceService.getDevicesOverview({
-        branchId: effectiveBranchId && effectiveBranchId !== 'ALL' ? effectiveBranchId : undefined,
-      }).catch(() => ({ branchAvailability: [] })),
-    ]);
-
-    const rawObjs = rawRecords.map((rec) => rec.toObject());
-    const dailySummaries = summarizeDailyPunches(rawObjs);
-
-    const records = rawObjs.map((obj) => {
-      if (!obj.userId && obj.employeeId) {
-        obj.userId = {
-          _id: obj.employeeId._id,
-          name: `${obj.employeeId.fullName} (${obj.employeeId.employeeId})`,
-          phone: obj.employeeId.phone,
-          email: obj.employeeId.email,
-        };
-      } else if (!obj.userId && obj.clientProfileId) {
-        obj.userId = obj.clientProfileId;
-      }
-      return obj;
-    });
-
-    // Monthly stats in IST
-    const targetParts = financeService.getKolkataParts(startOfDay);
-    const selYear = year ? parseInt(year, 10) : targetParts.year;
-    const selMonth = month !== undefined && month !== '' ? parseInt(month, 10) + 1 : targetParts.month;
-    const { start: monthStart, end: monthEnd } = financeService.getKolkataMonthRange(selYear, selMonth);
-
-    const monthCount = await Attendance.countDocuments({
-      ...(effectiveBranchId && effectiveBranchId !== 'ALL' && mongoose.Types.ObjectId.isValid(effectiveBranchId)
-        ? { branchId: effectiveBranchId }
-        : {}),
-      date: { $gte: monthStart, $lte: monthEnd },
+    const tenantId = requireTenantId(req);
+    const attendanceManagementService = require('../services/attendanceManagementService');
+    const data = await attendanceManagementService.getAttendanceOverviewData({
+      tenantId,
+      effectiveBranchId,
+      queryParams: req.query,
     });
 
     res.status(200).json({
       success: true,
-      selectedDate: targetDateStr,
-      count: records.length,
-      records,
-      dailySummaries,
-      monthTotal: monthCount,
-      branchDeviceAvailability: devicesOverview.branchAvailability || [],
+      ...data,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getAttendanceSessions = async (req, res, next) => {
+  try {
+    const adminBranch = req.user?.branchId?._id || req.user?.branchId || null;
+    const requestedBranchId = req.query.branchId;
+    if (
+      adminBranch &&
+      requestedBranchId &&
+      requestedBranchId !== 'ALL' &&
+      requestedBranchId !== 'all' &&
+      String(requestedBranchId) !== String(adminBranch)
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: cannot view attendance sessions for another branch.',
+      });
+    }
+
+    const effectiveBranchId = adminBranch ? String(adminBranch) : requestedBranchId;
+    const tenantId = requireTenantId(req);
+    const attendanceManagementService = require('../services/attendanceManagementService');
+    const data = await attendanceManagementService.getAttendanceSessionsData({
+      tenantId,
+      effectiveBranchId,
+      queryParams: req.query,
+    });
+
+    res.status(200).json({
+      success: true,
+      ...data,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const exportAttendanceCsv = async (req, res, next) => {
+  try {
+    const adminBranch = req.user?.branchId?._id || req.user?.branchId || null;
+    const requestedBranchId = req.query.branchId;
+    if (
+      adminBranch &&
+      requestedBranchId &&
+      requestedBranchId !== 'ALL' &&
+      requestedBranchId !== 'all' &&
+      String(requestedBranchId) !== String(adminBranch)
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: cannot export attendance for another branch.',
+      });
+    }
+
+    const effectiveBranchId = adminBranch ? String(adminBranch) : requestedBranchId;
+    const tenantId = requireTenantId(req);
+    const attendanceManagementService = require('../services/attendanceManagementService');
+    const { csv, filename } = await attendanceManagementService.exportAttendanceCsvData({
+      tenantId,
+      effectiveBranchId,
+      queryParams: req.query,
+    });
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.status(200).send(csv);
+  } catch (err) {
+    next(err);
+  }
+};
+
+const reconcileUnmappedAttendance = async (req, res, next) => {
+  try {
+    const tenantId = requireTenantId(req);
+    const adminBranchId = req.user?.branchId?._id || req.user?.branchId || null;
+    const { targetType, targetId } = req.body;
+    const attendanceManagementService = require('../services/attendanceManagementService');
+    const result = await attendanceManagementService.reconcileUnmappedAttendance({
+      attendanceId: req.params.id,
+      targetType,
+      targetId,
+      adminUser: req.user,
+      tenantId,
+      adminBranchId,
+    });
+
+    res.status(200).json({
+      success: true,
+      message: `Mapped ${result.updatedCount} unmapped attendance event(s) successfully.`,
+      ...result,
     });
   } catch (err) {
     next(err);
@@ -5718,58 +5746,94 @@ const recordAttendance = async (req, res, next) => {
       userId,
       clientProfileId,
       employeeId,
+      trainerProfileId,
       branchId,
       date,
       checkInTime,
       eventType = 'CHECK_IN',
-      method = 'STAFF_CHECKIN',
+      method = 'MANUAL',
+      notes = '',
+      clientRequestId,
     } = req.body;
 
-    if (!userId && !clientProfileId && !employeeId) {
-      return res.status(400).json({ success: false, message: 'Employee ID, Client ID, or Profile ID is required' });
+    if (!userId && !clientProfileId && !employeeId && !trainerProfileId) {
+      return res.status(400).json({ success: false, message: 'Member, Trainer, or Employee ID is required' });
     }
 
     const tenantId = requireTenantId(req);
     const tenantFilter = { tenantId };
+
+    // Idempotency guard against double-clicks or API retries
+    if (clientRequestId && typeof clientRequestId === 'string') {
+      const existing = await Attendance.findOne({ tenantId, clientRequestId: clientRequestId.trim() });
+      if (existing) {
+        return res.status(200).json({
+          success: true,
+          deduplicated: true,
+          message: 'Attendance already recorded for this submission.',
+          record: existing,
+        });
+      }
+    }
+
     const Employee = require('../models/Employee');
-    const employee = employeeId ? await Employee.findOne({ _id: employeeId, ...tenantFilter }) : null;
-    let user = !employee && userId ? await User.findOne({ _id: userId, ...tenantFilter }) : null;
-    let profile = !employee
+    const Tenant = require('../models/Tenant');
+    const [employee, trainer, tenantDoc] = await Promise.all([
+      employeeId ? Employee.findOne({ _id: employeeId, ...tenantFilter }) : null,
+      trainerProfileId ? TrainerProfile.findOne({ _id: trainerProfileId, ...tenantFilter }).populate('userId', 'name phone email') : null,
+      Tenant.findById(tenantId).select('timezone').lean(),
+    ]);
+    const tz = resolveTimezone(tenantDoc?.timezone);
+
+    let user = !employee && !trainer && userId ? await User.findOne({ _id: userId, ...tenantFilter }) : null;
+    let profile = !employee && !trainer
       ? (clientProfileId
           ? await ClientProfile.findOne({ _id: clientProfileId, ...tenantFilter })
           : (!user && userId ? await ClientProfile.findOne({ _id: userId, ...tenantFilter }) : await ClientProfile.findOne({ userId, ...tenantFilter })))
       : null;
 
-    if (!employee && !user && !profile) {
-      return res.status(404).json({ success: false, message: 'Member or employee not found' });
+    if (!employee && !trainer && !user && !profile) {
+      return res.status(404).json({ success: false, message: 'Member, trainer, or employee not found' });
     }
 
     if (!user && profile?.userId) {
       user = await User.findOne({ _id: profile.userId, ...tenantFilter });
+    } else if (!user && trainer?.userId) {
+      user = trainer.userId;
     }
 
-    const subjectName = employee?.fullName || user?.name || profile?.name || 'Member';
-    const targetBranchId = branchId || employee?.branchId || user?.branchId || profile?.branchId;
+    const subjectName = employee?.fullName || trainer?.userId?.name || user?.name || profile?.name || 'Member';
+    const targetBranchId = branchId || employee?.branchId || trainer?.branchId || user?.branchId || profile?.branchId;
     if (targetBranchId) {
       await assertBranchBelongsToTenant(targetBranchId, req);
     }
 
     const eventTs = checkInTime ? new Date(checkInTime) : new Date();
     const attDate = date ? new Date(date) : eventTs;
-    const { dateStr } = getKolkataDateParts(attDate);
-    const startOfDay = new Date(`${dateStr}T00:00:00+05:30`);
+    const { dateStr } = getDatePartsInTz(attDate, tz);
+    const startOfDay = startOfDayInTz(dateStr, tz);
+
+    const subjectType = employee ? 'EMPLOYEE' : trainer ? 'TRAINER' : 'CLIENT';
 
     // Multiple legitimate punches per day are allowed (no 1-check-in-per-day restriction).
     const record = await Attendance.create({
+      tenantId,
       userId: user?._id || null,
       clientProfileId: profile?._id || null,
       employeeId: employee?._id || null,
-      subjectType: employee ? 'EMPLOYEE' : 'CLIENT',
+      trainerProfileId: trainer?._id || null,
+      subjectType,
       branchId: targetBranchId,
       date: startOfDay,
       checkInTime: eventTs,
+      eventTime: eventTs,
       eventType: ['CHECK_IN', 'CHECK_OUT', 'UNKNOWN'].includes(eventType) ? eventType : 'CHECK_IN',
-      method,
+      method: ['STAFF_CHECKIN', 'QR_SCAN', 'MANUAL', 'BIOMETRIC'].includes(method) ? method : 'MANUAL',
+      source: 'ADMIN_MANUAL',
+      verificationMethod: 'MANUAL',
+      notes: String(notes || '').trim(),
+      recordedBy: req.user?._id || null,
+      ...(clientRequestId ? { clientRequestId: String(clientRequestId).trim() } : {}),
     });
 
     if (profile) {
@@ -5785,11 +5849,13 @@ const recordAttendance = async (req, res, next) => {
       branchId: String(record.branchId),
       subjectType: record.subjectType,
       employeeId: employee ? String(employee._id) : null,
+      trainerProfileId: trainer ? String(trainer._id) : null,
       clientProfileId: profile ? String(profile._id) : null,
       subjectName,
       eventType: record.eventType,
       checkInTime: record.checkInTime,
       attendanceStatus: record.attendanceStatus,
+      deviceName: 'Manual Entry',
     });
 
     res.status(201).json({
@@ -5806,14 +5872,28 @@ const correctAttendanceRecord = async (req, res, next) => {
   try {
     const { id } = req.params;
     const { checkInTime, checkOutTime, eventType, reason = '', action } = req.body;
+    const tenantFilter = getTenantFilter(req);
+
+    const record = await Attendance.findOne({ _id: id, ...tenantFilter });
+    if (!record) return res.status(404).json({ success: false, message: 'Record not found' });
+    if (record.branchId) {
+      await assertBranchBelongsToTenant(record.branchId, req);
+    }
 
     if (action === 'DELETE') {
-      await Attendance.findByIdAndDelete(id);
+      await Attendance.deleteOne({ _id: id, ...tenantFilter });
       return res.status(200).json({ success: true, message: 'Attendance record deleted' });
     }
 
-    const record = await Attendance.findById(id);
-    if (!record) return res.status(404).json({ success: false, message: 'Record not found' });
+    // Preserve original raw event snapshot on first correction
+    if (!record.originalEventSnapshot || !record.originalEventSnapshot.capturedAt) {
+      record.originalEventSnapshot = {
+        eventType: record.eventType || 'CHECK_IN',
+        checkInTime: record.checkInTime || null,
+        eventTime: record.eventTime || record.checkInTime || null,
+        capturedAt: new Date(),
+      };
+    }
 
     const auditEntry = {
       correctedBy: req.user?._id || null,
@@ -5827,7 +5907,11 @@ const correctAttendanceRecord = async (req, res, next) => {
       newCheckOutTime: checkOutTime ? new Date(checkOutTime) : (record.checkOutTime || null),
     };
 
-    if (checkInTime) record.checkInTime = new Date(checkInTime);
+    if (checkInTime) {
+      const nextTs = new Date(checkInTime);
+      record.checkInTime = nextTs;
+      record.eventTime = nextTs;
+    }
     if (checkOutTime) record.checkOutTime = new Date(checkOutTime);
     if (eventType && ['CHECK_IN', 'CHECK_OUT', 'UNKNOWN'].includes(eventType)) {
       record.eventType = eventType;
@@ -7280,6 +7364,9 @@ module.exports = {
   updateClientMembershipStatus,
   getAttendanceOverview,
   getAttendanceEvents,
+  getAttendanceSessions,
+  exportAttendanceCsv,
+  reconcileUnmappedAttendance,
   recordAttendance,
   correctAttendanceRecord,
   getExercises,

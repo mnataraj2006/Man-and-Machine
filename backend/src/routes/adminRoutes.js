@@ -133,8 +133,11 @@ router.put('/memberships/:id/status', adminController.updateClientMembershipStat
 // 6. Attendance Management
 router.get('/attendance', adminController.getAttendanceOverview);
 router.get('/attendance/events', adminController.getAttendanceEvents);
+router.get('/attendance/sessions', adminController.getAttendanceSessions);
+router.get('/attendance/export', adminController.exportAttendanceCsv);
 router.get('/attendance/summary', adminController.getAttendanceOverview);
 router.post('/attendance', adminController.recordAttendance);
+router.post('/attendance/:id/reconcile', adminController.reconcileUnmappedAttendance);
 router.put('/attendance/:id', adminController.correctAttendanceRecord);
 
 // 7. Workout Management

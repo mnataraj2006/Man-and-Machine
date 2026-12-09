@@ -143,6 +143,37 @@ const attendanceSchema = new mongoose.Schema(
       trim: true,
       default: undefined,
     },
+    notes: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    recordedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    clientRequestId: {
+      type: String,
+      trim: true,
+      default: undefined,
+    },
+    originalEventSnapshot: {
+      eventType: { type: String, default: null },
+      checkInTime: { type: Date, default: null },
+      eventTime: { type: Date, default: null },
+      capturedAt: { type: Date, default: null },
+    },
+    mappingHistory: [
+      {
+        mappedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+        mappedAt: { type: Date, default: Date.now },
+        biometricUserId: { type: String, default: '' },
+        subjectType: { type: String, default: '' },
+        subjectId: { type: mongoose.Schema.Types.ObjectId, default: null },
+        note: { type: String, default: '' },
+      },
+    ],
     correctionHistory: [
       {
         correctedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
@@ -169,8 +200,14 @@ attendanceSchema.index({ employeeId: 1, date: -1 });
 attendanceSchema.index({ branchId: 1, date: -1 });
 attendanceSchema.index({ tenantId: 1, date: -1 });
 attendanceSchema.index({ tenantId: 1, branchId: 1, checkInTime: 1 });
+attendanceSchema.index({ tenantId: 1, subjectType: 1, date: -1 });
+attendanceSchema.index({ tenantId: 1, attendanceStatus: 1, date: -1 });
 attendanceSchema.index({ branchId: 1, eventType: 1, checkInTime: -1 });
 attendanceSchema.index({ deviceId: 1, checkInTime: -1 });
+attendanceSchema.index(
+  { tenantId: 1, clientRequestId: 1 },
+  { unique: true, partialFilterExpression: { clientRequestId: { $type: 'string' } } }
+);
 attendanceSchema.index(
   { deviceId: 1, rawEventReference: 1 },
   { unique: true, partialFilterExpression: { rawEventReference: { $type: 'string' } } }

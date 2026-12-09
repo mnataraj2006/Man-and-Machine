@@ -1,737 +1,1407 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
-  CalendarCheck,
   Plus,
   Download,
-  Clock,
-  ShieldCheck,
+  Search,
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
+  ChevronUp,
+  SlidersHorizontal,
+  ArrowDownLeft,
+  ArrowUpRight,
+  HelpCircle,
+  Eye,
   Edit3,
-  Trash2,
-  Calendar,
-  AlertTriangle,
-  ArrowRight,
-  History,
+  Link2,
+  Cpu,
+  Wifi,
+  WifiOff,
+  RotateCcw,
+  RefreshCw,
+  CheckCircle2,
+  XCircle,
   X,
+  Calendar,
+  Clock,
+  Layers,
+  List,
 } from 'lucide-react';
 import adminService from '../../services/adminService.js';
-import employeeService from '../../services/employeeService.js';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
+import { useAttendanceNotifications } from '../../context/AttendanceNotificationContext.jsx';
+import AttendanceDetailsDrawer from '../../components/Admin/AttendanceDetailsDrawer.jsx';
+import AttendanceSessionsView from '../../components/Admin/AttendanceSessionsView.jsx';
+import {
+  RecordAttendanceModal,
+  CorrectAttendanceModal,
+  ReconcileUnmappedModal,
+} from '../../components/Admin/AttendanceActionModals.jsx';
+import {
+  formatAttendanceTime,
+  formatAttendanceDate,
+  getDateInputStrInTz,
+  shiftDateStr,
+  getAttendanceMethodInfo,
+  getRecordStatusBadge,
+  getPersonTypeLabel,
+  getDeviceConnectionBadge,
+  formatRelativeTime,
+} from '../../utils/attendanceFormatters.js';
 
-const formatTimeIST = (val) => {
-  if (!val) return '—';
+const PREFS_KEY = 'gymos_attendance_prefs';
+
+function loadPrefs() {
   try {
-    return new Date(val).toLocaleTimeString('en-IN', {
-      timeZone: 'Asia/Kolkata',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: true,
-    });
+    const raw = localStorage.getItem(PREFS_KEY);
+    return raw ? JSON.parse(raw) : {};
   } catch {
-    return '—';
+    return {};
   }
-};
+}
 
-const toLocalDateTimeInput = (val) => {
-  if (!val) return '';
-  const d = new Date(val);
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
+function savePrefs(next) {
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export default function Attendance() {
-  const { branches, selectedBranch } = useAdmin();
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [success, setSuccess] = useState(null);
+  const navigate = useNavigate();
+  const { branches, selectedBranch, user } = useAdmin();
+  const { socketConnected } = useAttendanceNotifications();
 
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
-  const [branchFilter, setBranchFilter] = useState(selectedBranch);
-  const [memberSearch, setMemberSearch] = useState('');
+  const initialPrefs = useMemo(() => loadPrefs(), []);
+  const [timeZone, setTimeZone] = useState('Asia/Kolkata');
+  const todayStr = useMemo(() => getDateInputStrInTz(new Date(), timeZone), [timeZone]);
+
+  // Date & Range state
+  const [datePreset, setDatePreset] = useState('TODAY'); // TODAY | YESTERDAY | LAST_7 | THIS_MONTH | CUSTOM
+  const [date, setDate] = useState(() => getDateInputStrInTz(new Date(), 'Asia/Kolkata'));
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+
+  // Tabs & Filters
+  const [activeTab, setActiveTab] = useState('ALL'); // ALL | MEMBERS | STAFF | UNMAPPED
+  const [branchFilter, setBranchFilter] = useState(selectedBranch || 'ALL');
   const [eventTypeFilter, setEventTypeFilter] = useState('ALL');
-  const [attendanceRecords, setAttendanceRecords] = useState([]);
-  const [dailySummaries, setDailySummaries] = useState([]);
+  const [sourceFilter, setSourceFilter] = useState('ALL');
+  const [deviceFilter, setDeviceFilter] = useState('ALL');
+  const [correctionFilter, setCorrectionFilter] = useState('ALL');
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+
+  // View Mode & Preferences
+  const [viewMode, setViewMode] = useState('EVENTS'); // EVENTS | SESSIONS
+  const [liveUpdatesEnabled, setLiveUpdatesEnabled] = useState(true);
+  const [use24Hour, setUse24Hour] = useState(Boolean(initialPrefs.use24Hour));
+  const [showSeconds, setShowSeconds] = useState(Boolean(initialPrefs.showSeconds));
+  const [devicesExpanded, setDevicesExpanded] = useState(false);
+
+  // Pagination
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(Number(initialPrefs.pageSize) || 25);
+
+  // Data state
+  const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState(null);
+  const [records, setRecords] = useState([]);
+  const [summary, setSummary] = useState(null);
+  const [pagination, setPagination] = useState({ page: 1, limit: 25, total: 0, totalPages: 1 });
   const [branchDeviceAvailability, setBranchDeviceAvailability] = useState([]);
-  const [monthTotal, setMonthTotal] = useState(0);
+  const [bridgeStatus, setBridgeStatus] = useState(null);
+  const [devices, setDevices] = useState([]);
 
-  // Record Manual Punch Modal
-  const [isRecordModalOpen, setIsRecordModalOpen] = useState(false);
-  const [subjectKind, setSubjectKind] = useState('EMPLOYEE'); // 'EMPLOYEE' | 'CLIENT'
-  const [allEmployees, setAllEmployees] = useState([]);
-  const [allClients, setAllClients] = useState([]);
-  const [recordForm, setRecordForm] = useState({
-    employeeId: '',
-    userId: '',
-    branchId: '',
-    date: new Date().toISOString().slice(0, 10),
-    checkInTime: toLocalDateTimeInput(new Date()),
-    eventType: 'CHECK_IN',
-    method: 'STAFF_CHECKIN',
-  });
+  // Sessions state
+  const [sessionsLoading, setSessionsLoading] = useState(false);
+  const [sessionsError, setSessionsError] = useState(null);
+  const [sessionsData, setSessionsData] = useState([]);
 
-  // Investigate / Correct Record Modal
+  // Export & Toast
+  const [exporting, setExporting] = useState(false);
+  const [toast, setToast] = useState(null);
+
+  // Modals & Drawer
+  const [detailsDrawer, setDetailsDrawer] = useState({ open: false, record: null });
+  const [recordModalOpen, setRecordModalOpen] = useState(false);
   const [correctModal, setCorrectModal] = useState({ open: false, record: null });
-  const [correctForm, setCorrectForm] = useState({
-    eventType: 'CHECK_IN',
-    checkInTime: '',
-    reason: '',
-  });
-  const [correctBusy, setCorrectBusy] = useState(false);
+  const [reconcileModal, setReconcileModal] = useState({ open: false, record: null });
 
+  const abortRef = useRef(null);
+  const isBranchRestricted = Boolean(user?.branchId);
+
+  const showToast = useCallback((message, type = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => {
+      setToast((prev) => (prev?.message === message ? null : prev));
+    }, 4500);
+  }, []);
+
+  // Sync topbar branch selector
   useEffect(() => {
-    setBranchFilter(selectedBranch);
+    setBranchFilter(selectedBranch || 'ALL');
+    setPage(1);
   }, [selectedBranch]);
 
-  const fetchAttendance = useCallback(async ({ silent = false } = {}) => {
-    if (!silent) {
-      setLoading(true);
-      setError(null);
+  // Persist display preferences
+  useEffect(() => {
+    savePrefs({ use24Hour, showSeconds, pageSize });
+  }, [use24Hour, showSeconds, pageSize]);
+
+  // Debounce search input
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  // Build query params for API calls
+  const queryParams = useMemo(() => {
+    const params = {
+      branchId: branchFilter,
+      tab: activeTab,
+      page,
+      limit: pageSize,
+    };
+    if (datePreset === 'CUSTOM' || datePreset === 'LAST_7' || datePreset === 'THIS_MONTH') {
+      params.startDate = startDate || date;
+      params.endDate = endDate || date;
+    } else {
+      params.date = date;
     }
-    try {
-      const [res, clientsRes, empRes] = await Promise.all([
-        adminService.getAttendance({ branchId: branchFilter, date }),
-        adminService.getClients({ limit: 100 }).catch(() => ({ clients: [] })),
-        employeeService.listEmployees({ limit: 100, employmentStatus: 'ACTIVE' }).catch(() => ({ employees: [] })),
-      ]);
-      setAttendanceRecords(res.records || []);
-      setDailySummaries(res.dailySummaries || []);
-      setBranchDeviceAvailability(res.branchDeviceAvailability || []);
-      setMonthTotal(res.monthTotal || 0);
-      if (clientsRes.clients) setAllClients(clientsRes.clients);
-      if (empRes.employees) setAllEmployees(empRes.employees);
-    } catch (err) {
-      if (!silent) {
-        setError(err.message || 'Failed to fetch attendance');
+    if (eventTypeFilter !== 'ALL') params.eventType = eventTypeFilter;
+    if (sourceFilter !== 'ALL') params.source = sourceFilter;
+    if (deviceFilter !== 'ALL') params.deviceId = deviceFilter;
+    if (correctionFilter !== 'ALL') params.correctionStatus = correctionFilter;
+    if (debouncedSearch) params.search = debouncedSearch;
+    return params;
+  }, [
+    branchFilter,
+    activeTab,
+    page,
+    pageSize,
+    datePreset,
+    date,
+    startDate,
+    endDate,
+    eventTypeFilter,
+    sourceFilter,
+    deviceFilter,
+    correctionFilter,
+    debouncedSearch,
+  ]);
+
+  const fetchAttendance = useCallback(
+    async ({ silent = false } = {}) => {
+      if (abortRef.current) {
+        abortRef.current.abort();
       }
-    } finally {
+      const controller = new AbortController();
+      abortRef.current = controller;
+
       if (!silent) {
-        setLoading(false);
+        setLoading(true);
+        setApiError(null);
       }
-    }
-  }, [branchFilter, date]);
+
+      try {
+        const res = await adminService.getAttendance(queryParams, { signal: controller.signal });
+        if (controller.signal.aborted) return;
+
+        if (res.timezone) setTimeZone(res.timezone);
+        setRecords(res.records || []);
+        setSummary(res.summary || null);
+        setPagination(res.pagination || { page, limit: pageSize, total: (res.records || []).length, totalPages: 1 });
+        setBranchDeviceAvailability(res.branchDeviceAvailability || []);
+        setBridgeStatus(res.bridgeStatus || null);
+        setDevices(res.devices || []);
+        setApiError(null);
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+        if (!silent) {
+          setApiError(err.message || 'Unable to load attendance records.');
+        }
+      } finally {
+        if (!controller.signal.aborted && !silent) {
+          setLoading(false);
+        }
+      }
+    },
+    [queryParams, page, pageSize]
+  );
 
   useEffect(() => {
     fetchAttendance();
+    return () => {
+      if (abortRef.current) abortRef.current.abort();
+    };
   }, [fetchAttendance]);
+
+  // Fetch derived sessions only when Sessions view is active
+  const fetchSessions = useCallback(async () => {
+    if (viewMode !== 'SESSIONS') return;
+    setSessionsLoading(true);
+    setSessionsError(null);
+    try {
+      const { page: _p, limit: _l, ...sessionParams } = queryParams;
+      const res = await adminService.getAttendanceSessions(sessionParams);
+      setSessionsData(res.summaries || []);
+    } catch (err) {
+      setSessionsError(err.message || 'Failed to load attendance sessions.');
+    } finally {
+      setSessionsLoading(false);
+    }
+  }, [viewMode, queryParams]);
+
+  useEffect(() => {
+    fetchSessions();
+  }, [fetchSessions]);
+
+  // Live Updates: only auto-refresh when viewing today's date scope
+  const viewingIncludesToday = useMemo(() => {
+    if (datePreset === 'TODAY') return date === todayStr;
+    if (datePreset === 'YESTERDAY') return false;
+    const s = startDate || date;
+    const e = endDate || date;
+    return s <= todayStr && e >= todayStr;
+  }, [datePreset, date, startDate, endDate, todayStr]);
 
   useEffect(() => {
     const onLiveAttendance = (event) => {
+      if (!liveUpdatesEnabled || !viewingIncludesToday) return;
       const detail = event?.detail;
       if (branchFilter !== 'ALL' && detail?.branchId && String(detail.branchId) !== String(branchFilter)) {
         return;
       }
       fetchAttendance({ silent: true });
+      if (viewMode === 'SESSIONS') fetchSessions();
     };
     window.addEventListener('mm:attendance-updated', onLiveAttendance);
     return () => window.removeEventListener('mm:attendance-updated', onLiveAttendance);
-  }, [fetchAttendance, branchFilter]);
+  }, [liveUpdatesEnabled, viewingIncludesToday, branchFilter, fetchAttendance, fetchSessions, viewMode]);
 
-  const handleRecordSubmit = async (e) => {
-    e.preventDefault();
-    setError(null);
-    setSuccess(null);
-    try {
-      const payload = {
-        ...(subjectKind === 'EMPLOYEE'
-          ? { employeeId: recordForm.employeeId }
-          : { userId: recordForm.userId }),
-        branchId: recordForm.branchId,
-        date: recordForm.date,
-        checkInTime: recordForm.checkInTime,
-        eventType: recordForm.eventType,
-        method: recordForm.method,
-      };
-      const res = await adminService.recordAttendance(payload);
-      setSuccess(res.message || 'Attendance punch recorded!');
-      setIsRecordModalOpen(false);
-      fetchAttendance();
-    } catch (err) {
-      setError(err.message || 'Failed to record attendance');
+  // Date preset handlers
+  const applyDatePreset = (preset) => {
+    setDatePreset(preset);
+    setPage(1);
+    if (preset === 'TODAY') {
+      setDate(todayStr);
+      setStartDate('');
+      setEndDate('');
+    } else if (preset === 'YESTERDAY') {
+      setDate(shiftDateStr(todayStr, -1));
+      setStartDate('');
+      setEndDate('');
+    } else if (preset === 'LAST_7') {
+      setStartDate(shiftDateStr(todayStr, -6));
+      setEndDate(todayStr);
+    } else if (preset === 'THIS_MONTH') {
+      setStartDate(`${todayStr.slice(0, 7)}-01`);
+      setEndDate(todayStr);
+    } else if (preset === 'CUSTOM') {
+      setStartDate(startDate || date);
+      setEndDate(endDate || date);
     }
   };
 
-  const openCorrectModal = (rec) => {
-    setCorrectForm({
-      eventType: rec.eventType || 'CHECK_IN',
-      checkInTime: toLocalDateTimeInput(rec.checkInTime),
-      reason: '',
-    });
-    setCorrectModal({ open: true, record: rec });
+  const handleStepDay = (delta) => {
+    const base = datePreset === 'CUSTOM' || datePreset === 'LAST_7' || datePreset === 'THIS_MONTH' ? todayStr : date;
+    const next = shiftDateStr(base, delta);
+    setDatePreset(next === todayStr ? 'TODAY' : next === shiftDateStr(todayStr, -1) ? 'YESTERDAY' : 'SINGLE');
+    setDate(next);
+    setStartDate('');
+    setEndDate('');
+    setPage(1);
   };
 
-  const handleCorrectSubmit = async (e) => {
-    e.preventDefault();
-    if (!correctModal.record) return;
-    setCorrectBusy(true);
-    setError(null);
-    setSuccess(null);
+  const handleExportCsv = async () => {
+    if (exporting) return;
+    setExporting(true);
     try {
-      await adminService.correctAttendance(correctModal.record._id, {
-        eventType: correctForm.eventType,
-        checkInTime: correctForm.checkInTime,
-        reason: correctForm.reason || 'Admin manual investigation & correction',
-      });
-      setSuccess('Attendance record updated with audit trail.');
-      setCorrectModal({ open: false, record: null });
-      fetchAttendance();
+      await adminService.exportAttendanceCsv(queryParams);
+      showToast('Attendance CSV exported.');
     } catch (err) {
-      setError(err.message || 'Failed to update attendance record');
+      showToast(err.message || 'Failed to export attendance CSV.', 'error');
     } finally {
-      setCorrectBusy(false);
+      setExporting(false);
     }
   };
 
-  const handleExportCSV = () => {
-    const exportData = attendanceRecords.map((a) => ({
-      Name: a.userId?.name || 'Member',
-      Branch: a.branchId?.city || '',
-      Date: new Date(a.date).toLocaleDateString('en-IN'),
-      Time: formatTimeIST(a.checkInTime),
-      EventType: a.eventType || 'CHECK_IN',
-      Method: a.verificationMethod || a.method,
-      BiometricID: a.biometricUserId || '',
-      Status: a.attendanceStatus || 'SUCCESS',
-    }));
-    adminService.exportToCSV(exportData, `attendance_${date}.csv`);
+  const clearAllFilters = () => {
+    setActiveTab('ALL');
+    setEventTypeFilter('ALL');
+    setSourceFilter('ALL');
+    setDeviceFilter('ALL');
+    setCorrectionFilter('ALL');
+    setSearchInput('');
+    setDebouncedSearch('');
+    setPage(1);
   };
 
-  const handleDeleteRecord = async (id, name) => {
-    if (!window.confirm(`Delete attendance punch for ${name}?`)) return;
-    try {
-      await adminService.correctAttendance(id, { action: 'DELETE' });
-      fetchAttendance();
-    } catch (err) {
-      setError(err.message || 'Failed to remove record');
+  const hasActiveFilters =
+    activeTab !== 'ALL' ||
+    eventTypeFilter !== 'ALL' ||
+    sourceFilter !== 'ALL' ||
+    deviceFilter !== 'ALL' ||
+    correctionFilter !== 'ALL' ||
+    Boolean(debouncedSearch);
+
+  const timeOpts = { timeZone, use24Hour, showSeconds };
+  const isSingleDay = datePreset === 'TODAY' || datePreset === 'YESTERDAY' || datePreset === 'SINGLE';
+  const scopeLabel = isSingleDay && date === todayStr ? 'Today' : isSingleDay ? formatAttendanceDate(date, { timeZone }) : 'Selected Range';
+
+  const summaryItems = [
+    {
+      key: 'CHECK_IN',
+      label: isSingleDay && date === todayStr ? "Today's Check-ins" : 'Check-ins',
+      value: apiError ? null : summary?.checkIns,
+      cls: 'text-emerald-700',
+      active: eventTypeFilter === 'CHECK_IN',
+      onClick: () => {
+        setEventTypeFilter((prev) => (prev === 'CHECK_IN' ? 'ALL' : 'CHECK_IN'));
+        setPage(1);
+      },
+    },
+    {
+      key: 'CHECK_OUT',
+      label: isSingleDay && date === todayStr ? "Today's Check-outs" : 'Check-outs',
+      value: apiError ? null : summary?.checkOuts,
+      cls: 'text-amber-700',
+      active: eventTypeFilter === 'CHECK_OUT',
+      onClick: () => {
+        setEventTypeFilter((prev) => (prev === 'CHECK_OUT' ? 'ALL' : 'CHECK_OUT'));
+        setPage(1);
+      },
+    },
+    {
+      key: 'MEMBERS',
+      label: isSingleDay && date === todayStr ? 'Unique Members Today' : 'Unique Members',
+      value: apiError ? null : summary?.uniqueMembers,
+      cls: 'text-slate-900',
+      active: activeTab === 'MEMBERS',
+      onClick: () => {
+        setActiveTab((prev) => (prev === 'MEMBERS' ? 'ALL' : 'MEMBERS'));
+        setPage(1);
+      },
+    },
+    {
+      key: 'STAFF',
+      label: isSingleDay && date === todayStr ? 'Staff Attendance Today' : 'Unique Staff',
+      value: apiError ? null : summary?.uniqueStaff,
+      cls: 'text-slate-900',
+      active: activeTab === 'STAFF',
+      onClick: () => {
+        setActiveTab((prev) => (prev === 'STAFF' ? 'ALL' : 'STAFF'));
+        setPage(1);
+      },
+    },
+    {
+      key: 'MONTH',
+      label: 'Attendance This Month',
+      value: apiError ? null : summary?.monthTotal,
+      cls: 'text-slate-900',
+      active: false,
+      onClick: () => applyDatePreset('THIS_MONTH'),
+    },
+  ];
+
+  const tabs = [
+    { key: 'ALL', label: 'All Attendance', count: summary?.tabCounts?.all },
+    { key: 'MEMBERS', label: 'Members', count: summary?.tabCounts?.members },
+    { key: 'STAFF', label: 'Staff', count: summary?.tabCounts?.staff },
+    { key: 'UNMAPPED', label: 'Unmapped Events', count: summary?.tabCounts?.unmapped },
+  ];
+
+  const handleViewProfile = (rec) => {
+    setDetailsDrawer({ open: false, record: null });
+    if (rec.personType === 'EMPLOYEE' && rec.employeeId?._id) {
+      navigate(`/admin/employees/${rec.employeeId._id}`);
+    } else if (rec.personType === 'TRAINER') {
+      navigate('/admin/trainers');
+    } else {
+      navigate('/admin/clients');
     }
   };
 
-  const anomalyCount = dailySummaries.filter((s) => s.hasAnomalies).length;
+  const handleViewHistory = (rec) => {
+    setDetailsDrawer({ open: false, record: null });
+    const query = rec.personCode || rec.personName || rec.biometricUserId || '';
+    if (query) {
+      setSearchInput(query);
+      setDebouncedSearch(query);
+      applyDatePreset('THIS_MONTH');
+    }
+  };
+
+  const isLiveFunctional = Boolean(socketConnected && liveUpdatesEnabled);
 
   return (
-    <div className="space-y-6">
-      {/* ── HEADER ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2
-            className="text-xl sm:text-2xl font-bold uppercase tracking-tight text-[#F5F5F7]"
-            style={{ fontFamily: "'Barlow', sans-serif" }}
-          >
-            ATTENDANCE &amp; FACILITY ACCESS
-          </h2>
-          <p className="text-xs text-[#9CA0A8]">
-            Multi-punch daily workforce &amp; athlete access log, work session pairing, and ADMS event deduplication.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleExportCSV}
-            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#1E1E24] hover:bg-[#1E1E24] text-[#F5F5F7] border border-[#2A2A32] hover:border-[#F24B3D] transition-colors cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5 text-[#F24B3D]" />
-            <span>Export CSV</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setRecordForm({
-                employeeId: allEmployees[0]?._id || '',
-                userId: allClients[0]?.id || '',
-                branchId: branches[0]?._id || '',
-                date: new Date().toISOString().slice(0, 10),
-                checkInTime: toLocalDateTimeInput(new Date()),
-                eventType: 'CHECK_IN',
-                method: 'STAFF_CHECKIN',
-              });
-              setIsRecordModalOpen(true);
-            }}
-            className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#D62E1F] hover:bg-[#FF493B] text-white transition-all cursor-pointer shadow-lg shadow-[#F24B3D]/10"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Record Punch</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Global Notice */}
-      {error && <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs">{error}</div>}
-      {success && <div className="p-3 rounded-xl bg-green-500/10 border border-green-500/30 text-green-400 text-xs">{success}</div>}
-
-      {/* ── METRICS SUMMARY STRIP ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 flex items-center justify-between">
-          <div>
-            <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">DAY TOTAL PUNCHES</span>
-            <p className="text-2xl font-bold text-[#F5F5F7] mt-1">{attendanceRecords.length}</p>
-            <span className="text-[11px] text-[#9CA0A8]">{dailySummaries.length} unique member/staff</span>
-          </div>
-          <CalendarCheck className="w-8 h-8 text-[#F24B3D]" />
-        </div>
-
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 flex items-center justify-between">
-          <div>
-            <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">MONTH TOTAL PUNCHES</span>
-            <p className="text-2xl font-bold text-green-400 mt-1">{monthTotal}</p>
-          </div>
-          <Calendar className="w-8 h-8 text-green-400" />
-        </div>
-
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 flex items-center justify-between">
-          <div>
-            <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">PUNCH POLICY &amp; ANOMALIES</span>
-            <p className="text-xs font-semibold text-[#F5F5F7] mt-1">Multiple IN / OUT Allowed</p>
-            <span className={`text-[11px] ${anomalyCount > 0 ? 'text-amber-400' : 'text-emerald-400'}`}>
-              {anomalyCount > 0
-                ? `${anomalyCount} unmatched / unusual sequence(s)`
-                : 'Event-Level Deduplication Active'}
-            </span>
-          </div>
-          {anomalyCount > 0 ? (
-            <AlertTriangle className="w-8 h-8 text-amber-400" />
+    <div
+      className="bg-white text-slate-900 rounded-xl border border-slate-200 shadow-sm overflow-hidden min-w-0"
+      style={{ fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}
+    >
+      {/* Toast */}
+      {toast && (
+        <div
+          role="status"
+          className={`fixed bottom-5 right-5 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-[14px] font-medium ${
+            toast.type === 'error'
+              ? 'bg-red-50 text-red-800 border-red-200'
+              : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+          }`}
+        >
+          {toast.type === 'error' ? (
+            <XCircle className="w-4 h-4 text-red-600 shrink-0" />
           ) : (
-            <ShieldCheck className="w-8 h-8 text-emerald-400" />
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          )}
+          <span>{toast.message}</span>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            className="ml-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* 1. Page Header */}
+      <div className="px-5 sm:px-6 pt-5 pb-4 border-b border-slate-200">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-[26px] sm:text-[28px] font-bold tracking-tight text-slate-900 leading-tight">
+                Attendance
+              </h1>
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[13px] font-medium bg-slate-100 text-slate-700">
+                {scopeLabel}
+              </span>
+              <button
+                type="button"
+                onClick={() => setLiveUpdatesEnabled((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[13px] font-medium border transition-colors cursor-pointer ${
+                  isLiveFunctional
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-slate-100 text-slate-600 border-slate-200'
+                }`}
+                title={
+                  !liveUpdatesEnabled
+                    ? 'Live updates paused'
+                    : socketConnected
+                      ? 'Live real-time updates connected'
+                      : 'Real-time connection offline'
+                }
+              >
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    isLiveFunctional ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
+                  }`}
+                />
+                {isLiveFunctional ? 'Live' : liveUpdatesEnabled ? 'Connecting...' : 'Live Paused'}
+              </button>
+            </div>
+            <p className="mt-1 text-[14px] text-slate-600 leading-relaxed">
+              Monitor member and staff check-ins, check-outs, and daily gym activity.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              disabled={exporting}
+              className="min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-[14px] font-medium transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <Download className="w-4 h-4 text-slate-500" />
+              {exporting ? 'Exporting...' : 'Export CSV'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setRecordModalOpen(true)}
+              className="min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-[14px] font-semibold shadow-sm transition-colors cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              Record Attendance
+            </button>
+          </div>
+        </div>
+
+        {/* 2. Compact Horizontal Summary Strip */}
+        <div className="mt-5 grid grid-cols-2 sm:grid-cols-5 border border-slate-200 rounded-lg divide-y sm:divide-y-0 sm:divide-x divide-slate-200 bg-slate-50/60 overflow-hidden">
+          {summaryItems.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              onClick={item.onClick}
+              className={`px-4 py-3 text-left transition-colors cursor-pointer ${
+                item.active ? 'bg-white ring-1 ring-inset ring-[#D62E1F]' : 'hover:bg-white'
+              }`}
+            >
+              <div className="text-[13px] font-medium text-slate-500">{item.label}</div>
+              <div className={`mt-0.5 text-[26px] font-semibold leading-tight ${item.cls}`}>
+                {loading && item.value === undefined
+                  ? '—'
+                  : item.value === null || item.value === undefined
+                    ? '—'
+                    : item.value.toLocaleString('en-IN')}
+              </div>
+            </button>
+          ))}
+        </div>
+
+        {/* 3. Compact Biometric Device Status Strip */}
+        <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50/60 px-4 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-3 text-[13px]">
+              <span className="font-semibold text-slate-700 inline-flex items-center gap-1.5">
+                <Cpu className="w-4 h-4 text-slate-500" />
+                Biometric Devices
+              </span>
+
+              {/* GymOS Connect Status */}
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[12px] font-medium border ${
+                  bridgeStatus?.connected
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-slate-100 text-slate-600 border-slate-200'
+                }`}
+              >
+                {bridgeStatus?.connected ? (
+                  <Wifi className="w-3.5 h-3.5 text-emerald-600" />
+                ) : (
+                  <WifiOff className="w-3.5 h-3.5 text-slate-500" />
+                )}
+                GymOS Connect: {bridgeStatus?.connected ? 'Online' : 'Offline'}
+              </span>
+
+              {/* Branch compact badges */}
+              {branchDeviceAvailability.slice(0, devicesExpanded ? undefined : 2).map((b) => {
+                const inBadge = getDeviceConnectionBadge(b.checkIn?.status, b.checkIn?.configured);
+                const outBadge = getDeviceConnectionBadge(b.checkOut?.status, b.checkOut?.configured);
+                return (
+                  <div
+                    key={b.branchId}
+                    className="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[12px]"
+                  >
+                    <span className="font-semibold text-slate-800">{b.branchName || 'Branch'}:</span>
+                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border ${inBadge.cls}`}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${inBadge.dot}`} />
+                      Check-in: {inBadge.label}
+                    </span>
+                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border ${outBadge.cls}`}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${outBadge.dot}`} />
+                      Check-out: {outBadge.label}
+                    </span>
+                  </div>
+                );
+              })}
+
+              {branchDeviceAvailability.length === 0 && (
+                <span className="text-slate-500">No biometric devices configured</span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {(branchDeviceAvailability.length > 2 || devices.some((d) => d.effectiveStatus !== 'ONLINE')) && (
+                <button
+                  type="button"
+                  onClick={() => setDevicesExpanded((v) => !v)}
+                  className="text-[13px] font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1 cursor-pointer"
+                >
+                  {devicesExpanded ? 'Hide Details' : 'Device Details'}
+                  {devicesExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => navigate('/admin/biometric-devices')}
+                className="text-[13px] font-medium text-[#D62E1F] hover:underline cursor-pointer"
+              >
+                Manage Devices
+              </button>
+            </div>
+          </div>
+
+          {/* Expandable Device Details */}
+          {devicesExpanded && devices.length > 0 && (
+            <div className="mt-3 pt-3 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {devices.map((d) => {
+                const badge = getDeviceConnectionBadge(d.effectiveStatus, d.isActive);
+                return (
+                  <div key={d._id} className="p-2.5 rounded-lg bg-white border border-slate-200 text-[13px] space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-900 truncate">{d.deviceName}</span>
+                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border ${badge.cls}`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${badge.dot}`} />
+                        {badge.label}
+                      </span>
+                    </div>
+                    <div className="text-[12px] text-slate-500 flex items-center justify-between">
+                      <span>{d.branchName || 'Branch'} • {d.devicePurpose === 'CHECK_OUT' ? 'Check-out' : 'Check-in'}</span>
+                      <span>Last seen: {formatRelativeTime(d.lastSeenAt)}</span>
+                    </div>
+                    {d.effectiveStatus !== 'ONLINE' && (d.lastAdmsError || d.pendingCommandCount > 0) && (
+                      <div className="text-[12px] text-red-700">
+                        {d.lastAdmsError || `${d.pendingCommandCount} pending sync item(s)`}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           )}
         </div>
       </div>
 
-      {/* ── BRANCH BIOMETRIC DEVICE AVAILABILITY ── */}
-      {branchDeviceAvailability.length > 0 && (
-        <div className="bg-[#141414] border border-[#2C2C2C] rounded-2xl p-3.5 flex flex-wrap items-center gap-3 text-xs">
-          <span className="text-[11px] font-mono uppercase text-[#9A9A9A] tracking-wider">
-            Biometric Terminals:
-          </span>
-          {branchDeviceAvailability.map((b) => (
-            <div
-              key={b.branchId}
-              className="flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-xl bg-[#1A1A1A] border border-[#2E2E2E]"
-            >
-              <span className="font-bold text-[#F5F5F7]">{b.branchName || 'Branch'}:</span>
-              <span
-                className={`text-[11px] font-mono px-2 py-0.5 rounded-full border ${
-                  !b.checkIn?.configured
-                    ? 'bg-[#1E1E24] text-[#9CA0A8] border-[#333333]'
-                    : b.checkIn.status === 'ONLINE'
-                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
-                    : 'bg-red-500/15 text-red-300 border-red-500/35'
+      {/* 4. View Tabs */}
+      <div className="px-5 sm:px-6 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-white">
+        <div className="flex items-center gap-1 overflow-x-auto" role="tablist">
+          {tabs.map((tab) => {
+            const isActive = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => {
+                  setActiveTab(tab.key);
+                  setPage(1);
+                }}
+                className={`px-3.5 py-3 text-[14px] font-medium border-b-2 whitespace-nowrap transition-colors cursor-pointer flex items-center gap-2 ${
+                  isActive
+                    ? 'border-[#D62E1F] text-[#D62E1F] font-semibold'
+                    : 'border-transparent text-slate-600 hover:text-slate-900'
                 }`}
               >
-                CHECK_IN: {b.checkIn?.configured ? (b.checkIn.status === 'ONLINE' ? 'Connected' : b.checkIn.status) : 'Not configured'}
-              </span>
-              <span
-                className={`text-[11px] font-mono px-2 py-0.5 rounded-full border ${
-                  !b.checkOut?.configured
-                    ? 'bg-[#1E1E24] text-[#9CA0A8] border-[#333333]'
-                    : b.checkOut.status === 'ONLINE'
-                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
-                    : 'bg-amber-500/15 text-amber-300 border-amber-500/35'
-                }`}
-              >
-                CHECK_OUT: {b.checkOut?.configured ? (b.checkOut.status === 'ONLINE' ? 'Connected' : b.checkOut.status) : 'Not configured'}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* ── FILTER BY DATE & BRANCH ── */}
-      <div className="bg-[#111114] border border-[#2A2A32] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-mono text-[#9CA0A8] uppercase">Select Date:</span>
-            <input
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="px-3 py-1.5 bg-[#111114] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
-            />
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-mono text-[#9CA0A8] uppercase">Branch:</span>
-            <select
-              value={branchFilter}
-              onChange={(e) => setBranchFilter(e.target.value)}
-              className="px-3 py-1.5 bg-[#111114] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
-            >
-              <option value="ALL">All Branches</option>
-              {branches.map((b) => (
-                <option key={b._id} value={b._id}>
-                  {b.city} Branch
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-mono text-[#9CA0A8] uppercase">Event:</span>
-            <select
-              value={eventTypeFilter}
-              onChange={(e) => setEventTypeFilter(e.target.value)}
-              className="px-3 py-1.5 bg-[#111114] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] cursor-pointer"
-            >
-              <option value="ALL">All Events</option>
-              <option value="CHECK_IN">CHECK_IN</option>
-              <option value="CHECK_OUT">CHECK_OUT</option>
-            </select>
-          </div>
-
-          <input
-            type="text"
-            value={memberSearch}
-            onChange={(e) => setMemberSearch(e.target.value)}
-            placeholder="Filter member / Bio ID..."
-            className="px-3 py-1.5 bg-[#111114] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] placeholder-[#9CA0A8] focus:outline-none focus:border-[#F24B3D]"
-          />
+                <span>{tab.label}</span>
+                {typeof tab.count === 'number' && !apiError && (
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[12px] font-medium ${
+                      isActive
+                        ? 'bg-red-50 text-[#D62E1F]'
+                        : tab.key === 'UNMAPPED' && tab.count > 0
+                          ? 'bg-amber-50 text-amber-800'
+                          : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setDate(new Date().toISOString().slice(0, 10))}
-          className="text-xs font-bold text-[#F24B3D] hover:underline cursor-pointer"
-        >
-          Reset to Today
-        </button>
-      </div>
-
-      {/* ── CHRONOLOGICAL ATTENDANCE LOG TABLE ── */}
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl overflow-hidden shadow-xl">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[780px]">
-            <thead>
-              <tr className="border-b border-[#2A2A32] bg-[#111114] text-[11px] font-mono uppercase tracking-wider text-[#9CA0A8]">
-                <th className="py-3 px-4 font-semibold">Employee / Member</th>
-                <th className="py-3 px-4 font-semibold">Branch</th>
-                <th className="py-3 px-4 font-semibold">Event</th>
-                <th className="py-3 px-4 font-semibold">Punch Time (IST)</th>
-                <th className="py-3 px-4 font-semibold">Method / Device</th>
-                <th className="py-3 px-4 font-semibold">Audit</th>
-                <th className="py-3 px-4 font-semibold text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#1E1E24] text-xs">
-              {loading ? (
-                <tr>
-                  <td colSpan={7} className="py-12 text-center text-[#9CA0A8]">
-                    Loading attendance records...
-                  </td>
-                </tr>
-              ) : attendanceRecords.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-12 text-center text-[#9CA0A8]">
-                    No punches recorded for {date} at selected hub.
-                  </td>
-                </tr>
-              ) : (
-                attendanceRecords
-                  .filter((a) => {
-                    if (eventTypeFilter !== 'ALL' && (a.eventType || 'CHECK_IN') !== eventTypeFilter) {
-                      return false;
-                    }
-                    const q = memberSearch.trim().toLowerCase();
-                    if (!q) return true;
-                    const name = (a.userId?.name || a.clientProfileId?.name || a.employeeId?.fullName || '').toLowerCase();
-                    const code = (a.clientProfileId?.clientId || a.employeeId?.employeeId || a.biometricUserId || '').toLowerCase();
-                    return name.includes(q) || code.includes(q);
-                  })
-                  .map((a) => (
-                  <tr key={a._id} className="hover:bg-[#1E1E24] transition-colors">
-                    <td className="py-3 px-4 font-bold text-[#F5F5F7]">
-                      {a.userId?.name || a.clientProfileId?.name || a.employeeId?.fullName || 'Unmapped Biometric User'}
-                      {a.accessDecision === 'DENIED' && (
-                        <span className="ml-2 px-1.5 py-0.5 rounded text-[11px] font-mono uppercase bg-red-500/15 text-red-400 border border-red-500/30">
-                          {a.accessDenialReason || 'DENIED'}
-                        </span>
-                      )}
-                      <span className="block text-[11px] text-[#9CA0A8] font-mono font-normal">
-                        {a.biometricUserId ? `Bio ID: ${a.biometricUserId}` : a.userId?.phone || '—'}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 font-mono text-[#F24B3D]">
-                      {a.branchId?.city || 'HQ'}
-                    </td>
-                    <td className="py-3 px-4">
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[11px] font-bold uppercase border ${
-                          a.eventType === 'CHECK_OUT'
-                            ? 'bg-amber-500/10 text-amber-300 border-amber-500/30'
-                            : a.eventType === 'UNKNOWN'
-                            ? 'bg-[#1E1E24] text-[#9CA0A8] border-[#353535]'
-                            : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                        }`}
-                      >
-                        {a.eventType || 'CHECK_IN'}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 font-mono text-green-400 font-bold">
-                      {formatTimeIST(a.checkInTime)}
-                    </td>
-                    <td className="py-3 px-4">
-                      <span className="px-2 py-0.5 rounded-md bg-[#1E1E24] text-[#9CA0A8] font-mono text-[11px]">
-                        {a.verificationMethod || a.method}
-                      </span>
-                      {a.deviceId?.deviceName && (
-                        <span className="block text-[11px] text-[#9CA0A8] mt-0.5">{a.deviceId.deviceName}</span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 text-[11px] text-[#9CA0A8]">
-                      {a.correctionHistory?.length > 0 ? (
-                        <span className="inline-flex items-center gap-1 text-amber-300">
-                          <History className="w-3 h-3" />
-                          {a.correctionHistory.length} edit(s)
-                        </span>
-                      ) : (
-                        'Original'
-                      )}
-                    </td>
-                    <td className="py-3 px-4 text-right space-x-1">
-                      <button
-                        type="button"
-                        onClick={() => openCorrectModal(a)}
-                        className="p-1.5 rounded text-[#9CA0A8] hover:text-white hover:bg-[#2A2A2A] cursor-pointer"
-                        title="Investigate / Correct Punch"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteRecord(a._id, a.userId?.name || 'User')}
-                        className="p-1.5 rounded text-[#9CA0A8] hover:text-red-400 hover:bg-[#2A2A2A] cursor-pointer"
-                        title="Delete Attendance Entry"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+        {/* Events vs Sessions View Toggle */}
+        <div className="py-2 flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
+          <button
+            type="button"
+            onClick={() => setViewMode('EVENTS')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[13px] font-medium transition-colors cursor-pointer ${
+              viewMode === 'EVENTS' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <List className="w-3.5 h-3.5" />
+            Events
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('SESSIONS')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[13px] font-medium transition-colors cursor-pointer ${
+              viewMode === 'SESSIONS' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Layers className="w-3.5 h-3.5" />
+            Sessions
+          </button>
         </div>
       </div>
 
-      {/* ── RECORD ATTENDANCE MODAL ── */}
-      {isRecordModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl w-full max-w-md p-6 relative">
-            <h3
-              className="text-lg font-bold uppercase tracking-tight text-[#F5F5F7] mb-4"
-              style={{ fontFamily: "'Barlow', sans-serif" }}
-            >
-              Record Attendance Punch
-            </h3>
-
-            <form onSubmit={handleRecordSubmit} className="space-y-3">
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSubjectKind('EMPLOYEE')}
-                  className={`py-2 rounded-xl text-xs font-bold uppercase border cursor-pointer ${
-                    subjectKind === 'EMPLOYEE'
-                      ? 'bg-[#D62E1F] text-white border-[#F24B3D]'
-                      : 'bg-[#111114] text-[#9CA0A8] border-[#2A2A32]'
-                  }`}
-                >
-                  Employee
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSubjectKind('CLIENT')}
-                  className={`py-2 rounded-xl text-xs font-bold uppercase border cursor-pointer ${
-                    subjectKind === 'CLIENT'
-                      ? 'bg-[#D62E1F] text-white border-[#F24B3D]'
-                      : 'bg-[#111114] text-[#9CA0A8] border-[#2A2A32]'
-                  }`}
-                >
-                  Client
-                </button>
-              </div>
-
-              {subjectKind === 'EMPLOYEE' ? (
-                <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Select Employee</label>
-                  <select
-                    required
-                    value={recordForm.employeeId}
-                    onChange={(e) => setRecordForm({ ...recordForm, employeeId: e.target.value })}
-                    className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
-                  >
-                    <option value="">-- Choose Employee --</option>
-                    {allEmployees.map((emp) => (
-                      <option key={emp._id} value={emp._id}>
-                        {emp.fullName} ({emp.employeeId})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ) : (
-                <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Select Client</label>
-                  <select
-                    required
-                    value={recordForm.userId}
-                    onChange={(e) => setRecordForm({ ...recordForm, userId: e.target.value })}
-                    className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
-                  >
-                    <option value="">-- Choose Client --</option>
-                    {allClients.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name} ({c.phone || c.email})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Event Type</label>
-                  <select
-                    value={recordForm.eventType}
-                    onChange={(e) => setRecordForm({ ...recordForm, eventType: e.target.value })}
-                    className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]"
-                  >
-                    <option value="CHECK_IN">Check-in</option>
-                    <option value="CHECK_OUT">Check-out</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Hub Branch</label>
-                  <select
-                    value={recordForm.branchId}
-                    onChange={(e) => setRecordForm({ ...recordForm, branchId: e.target.value })}
-                    className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]"
-                  >
-                    {branches.map((b) => (
-                      <option key={b._id} value={b._id}>
-                        {b.city}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Punch Date &amp; Time</label>
-                <input
-                  type="datetime-local"
-                  required
-                  value={recordForm.checkInTime}
-                  onChange={(e) => setRecordForm({ ...recordForm, checkInTime: e.target.value })}
-                  className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]"
-                />
-              </div>
-
-              <p className="text-[11px] text-[#9CA0A8] italic pt-1">
-                Multiple legitimate check-in and check-out punches per day are supported for shifts and breaks.
-              </p>
-
-              <div className="flex items-center justify-end gap-2 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setIsRecordModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#1E1E24] text-[#9CA0A8] cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#D62E1F] text-white cursor-pointer"
-                >
-                  Log Punch
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ── INVESTIGATE & CORRECT PUNCH MODAL (WITH AUDIT TRAIL) ── */}
-      {correctModal.open && correctModal.record && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl w-full max-w-md p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold uppercase text-[#F5F5F7]">
-                Investigate &amp; Correct Punch
-              </h3>
+      {/* 5. Date Navigation & Filters Toolbar */}
+      <div className="px-5 sm:px-6 py-3.5 border-b border-slate-200 bg-slate-50/40 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* Date Controls */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden">
               <button
                 type="button"
-                onClick={() => setCorrectModal({ open: false, record: null })}
-                className="text-[#9CA0A8] hover:text-white cursor-pointer"
+                onClick={() => handleStepDay(-1)}
+                className="p-2 text-slate-600 hover:bg-slate-50 border-r border-slate-200 cursor-pointer"
+                title="Previous day"
+                aria-label="Previous day"
               >
-                <X className="w-4 h-4" />
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <input
+                type="date"
+                value={datePreset === 'CUSTOM' || datePreset === 'LAST_7' || datePreset === 'THIS_MONTH' ? endDate || date : date}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (!val) return;
+                  setDate(val);
+                  setDatePreset(val === todayStr ? 'TODAY' : 'SINGLE');
+                  setStartDate('');
+                  setEndDate('');
+                  setPage(1);
+                }}
+                className="px-2.5 py-1.5 text-[14px] text-slate-900 bg-white focus:outline-none cursor-pointer"
+              />
+              <button
+                type="button"
+                onClick={() => handleStepDay(1)}
+                className="p-2 text-slate-600 hover:bg-slate-50 border-l border-slate-200 cursor-pointer"
+                title="Next day"
+                aria-label="Next day"
+              >
+                <ChevronRight className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleCorrectSubmit} className="space-y-3 text-xs">
-              <div>
-                <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Event Direction</label>
-                <select
-                  value={correctForm.eventType}
-                  onChange={(e) => setCorrectForm({ ...correctForm, eventType: e.target.value })}
-                  className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]"
-                >
-                  <option value="CHECK_IN">CHECK_IN</option>
-                  <option value="CHECK_OUT">CHECK_OUT</option>
-                  <option value="UNKNOWN">UNKNOWN</option>
-                </select>
-              </div>
+            <button
+              type="button"
+              onClick={() => applyDatePreset('TODAY')}
+              className={`px-3 py-1.5 rounded-lg text-[13px] font-medium border transition-colors cursor-pointer ${
+                datePreset === 'TODAY'
+                  ? 'bg-slate-900 text-white border-slate-900'
+                  : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+              }`}
+            >
+              Today
+            </button>
 
-              <div>
-                <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Punch Timestamp</label>
+            <select
+              value={datePreset}
+              onChange={(e) => applyDatePreset(e.target.value)}
+              className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-[13px] font-medium text-slate-700 focus:outline-none focus:border-[#D62E1F] cursor-pointer"
+              aria-label="Date range preset"
+            >
+              <option value="TODAY">Today</option>
+              <option value="YESTERDAY">Yesterday</option>
+              <option value="LAST_7">Last 7 Days</option>
+              <option value="THIS_MONTH">This Month</option>
+              <option value="CUSTOM">Custom Range</option>
+              {datePreset === 'SINGLE' && <option value="SINGLE">Selected Date</option>}
+            </select>
+
+            {datePreset === 'CUSTOM' && (
+              <div className="flex items-center gap-1.5">
                 <input
-                  type="datetime-local"
-                  required
-                  value={correctForm.checkInTime}
-                  onChange={(e) => setCorrectForm({ ...correctForm, checkInTime: e.target.value })}
-                  className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]"
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => {
+                    setStartDate(e.target.value);
+                    setPage(1);
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-[13px] text-slate-900"
+                />
+                <span className="text-[13px] text-slate-500">to</span>
+                <input
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => {
+                    setEndDate(e.target.value);
+                    setPage(1);
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-[13px] text-slate-900"
                 />
               </div>
+            )}
+          </div>
 
-              <div>
-                <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Audit Reason *</label>
-                <input
-                  type="text"
-                  required
-                  value={correctForm.reason}
-                  onChange={(e) => setCorrectForm({ ...correctForm, reason: e.target.value })}
-                  placeholder="e.g. Fixed terminal direction code"
-                  className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]"
-                />
-              </div>
-
-              {correctModal.record.correctionHistory?.length > 0 && (
-                <div className="p-3 rounded-xl bg-[#111114] border border-[#1E1E24] space-y-1.5 max-h-32 overflow-y-auto">
-                  <div className="text-[11px] font-bold uppercase text-[#9CA0A8]">Previous Corrections</div>
-                  {correctModal.record.correctionHistory.map((h, i) => (
-                    <div key={i} className="text-[11px] text-[#9CA0A8]">
-                      {h.previousEventType} → {h.newEventType} ({h.reason})
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <div className="flex items-center justify-end gap-2 pt-2">
+          {/* Search & Primary Filters */}
+          <div className="flex flex-wrap items-center gap-2 flex-1 justify-end">
+            <div className="relative min-w-[220px] max-w-xs flex-1">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Search name, ID, phone, bio ID..."
+                className="w-full pl-9 pr-8 py-1.5 rounded-lg border border-slate-300 bg-white text-[14px] text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#D62E1F]/25 focus:border-[#D62E1F]"
+              />
+              {searchInput && (
                 <button
                   type="button"
-                  onClick={() => setCorrectModal({ open: false, record: null })}
-                  className="px-4 py-2 rounded-xl bg-[#1E1E24] text-[#9CA0A8] text-xs font-bold uppercase cursor-pointer"
+                  onClick={() => {
+                    setSearchInput('');
+                    setDebouncedSearch('');
+                  }}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  aria-label="Clear search"
                 >
-                  Cancel
+                  <X className="w-3.5 h-3.5" />
                 </button>
-                <button
-                  type="submit"
-                  disabled={correctBusy}
-                  className="px-4 py-2 rounded-xl bg-[#D62E1F] text-white text-xs font-bold uppercase cursor-pointer disabled:opacity-50"
-                >
-                  {correctBusy ? 'Saving...' : 'Save Correction'}
-                </button>
-              </div>
-            </form>
+              )}
+            </div>
+
+            {!isBranchRestricted && branches.length > 1 && (
+              <select
+                value={branchFilter}
+                onChange={(e) => {
+                  setBranchFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-[14px] text-slate-700 focus:outline-none focus:border-[#D62E1F] cursor-pointer"
+                aria-label="Filter by branch"
+              >
+                <option value="ALL">All Branches</option>
+                {branches.map((b) => (
+                  <option key={b._id} value={b._id}>
+                    {b.city || b.name}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <select
+              value={eventTypeFilter}
+              onChange={(e) => {
+                setEventTypeFilter(e.target.value);
+                setPage(1);
+              }}
+              className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-[14px] text-slate-700 focus:outline-none focus:border-[#D62E1F] cursor-pointer"
+              aria-label="Filter by attendance event"
+            >
+              <option value="ALL">All Events</option>
+              <option value="CHECK_IN">Check-in</option>
+              <option value="CHECK_OUT">Check-out</option>
+            </select>
+
+            <button
+              type="button"
+              onClick={() => setShowAdvancedFilters((v) => !v)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[13px] font-medium cursor-pointer ${
+                showAdvancedFilters || sourceFilter !== 'ALL' || deviceFilter !== 'ALL' || correctionFilter !== 'ALL'
+                  ? 'border-[#D62E1F] text-[#D62E1F] bg-red-50/40'
+                  : 'border-slate-300 text-slate-700 bg-white hover:bg-slate-50'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              Filters
+            </button>
           </div>
         </div>
+
+        {/* Collapsible Advanced Filters */}
+        {showAdvancedFilters && (
+          <div className="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <select
+                value={sourceFilter}
+                onChange={(e) => {
+                  setSourceFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-[13px] text-slate-700"
+              >
+                <option value="ALL">All Methods</option>
+                <option value="BIOMETRIC_ADMS">Biometric</option>
+                <option value="ADMIN_MANUAL">Manual</option>
+                <option value="QR">QR Scan</option>
+              </select>
+
+              <select
+                value={deviceFilter}
+                onChange={(e) => {
+                  setDeviceFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-[13px] text-slate-700"
+              >
+                <option value="ALL">All Devices</option>
+                {devices.map((d) => (
+                  <option key={d._id} value={d._id}>
+                    {d.deviceName}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={correctionFilter}
+                onChange={(e) => {
+                  setCorrectionFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-[13px] text-slate-700"
+              >
+                <option value="ALL">All Record Statuses</option>
+                <option value="ORIGINAL">Original</option>
+                <option value="MANUAL">Manually Recorded</option>
+                <option value="CORRECTED">Corrected</option>
+              </select>
+
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={clearAllFilters}
+                  className="inline-flex items-center gap-1 text-[13px] font-medium text-[#D62E1F] hover:underline cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Clear Filters
+                </button>
+              )}
+            </div>
+
+            {/* Time display preferences */}
+            <div className="flex items-center gap-4 text-[13px] text-slate-600">
+              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={use24Hour}
+                  onChange={(e) => setUse24Hour(e.target.checked)}
+                  className="rounded border-slate-300 text-[#D62E1F] focus:ring-[#D62E1F]"
+                />
+                24-hour time
+              </label>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={showSeconds}
+                  onChange={(e) => setShowSeconds(e.target.checked)}
+                  className="rounded border-slate-300 text-[#D62E1F] focus:ring-[#D62E1F]"
+                />
+                Show seconds
+              </label>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 6. Main Content Area */}
+      {viewMode === 'SESSIONS' ? (
+        <AttendanceSessionsView
+          summaries={sessionsData}
+          loading={sessionsLoading}
+          error={sessionsError}
+          timeZone={timeZone}
+          use24Hour={use24Hour}
+          showSeconds={showSeconds}
+          onRetry={fetchSessions}
+        />
+      ) : apiError ? (
+        <div className="px-6 py-14 text-center space-y-3">
+          <div className="inline-flex items-center justify-center w-11 h-11 rounded-full bg-red-50 text-red-600">
+            <XCircle className="w-5 h-5" />
+          </div>
+          <h3 className="text-[16px] font-semibold text-slate-900">Unable to load attendance</h3>
+          <p className="text-[14px] text-slate-600 max-w-md mx-auto">{apiError}</p>
+          <button
+            type="button"
+            onClick={() => fetchAttendance()}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-[14px] font-medium cursor-pointer"
+          >
+            <RefreshCw className="w-4 h-4" />
+            Retry
+          </button>
+        </div>
+      ) : loading ? (
+        <div className="p-6 space-y-3">
+          {[...Array(6)].map((_, i) => (
+            <div key={i} className="h-14 rounded-lg bg-slate-100 animate-pulse" />
+          ))}
+        </div>
+      ) : records.length === 0 ? (
+        <div className="px-6 py-14 text-center space-y-3">
+          <div className="inline-flex items-center justify-center w-11 h-11 rounded-full bg-slate-100 text-slate-500">
+            <Calendar className="w-5 h-5" />
+          </div>
+          <h3 className="text-[16px] font-semibold text-slate-900">
+            {hasActiveFilters ? 'No matching attendance records' : 'No attendance recorded for this date.'}
+          </h3>
+          <p className="text-[14px] text-slate-500 max-w-md mx-auto">
+            {hasActiveFilters
+              ? 'Try adjusting your search or clearing active filters to view all attendance events.'
+              : 'Member and staff check-ins from biometric devices or manual entries will appear here.'}
+          </p>
+          <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={clearAllFilters}
+                className="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-[14px] font-medium cursor-pointer"
+              >
+                Clear Filters
+              </button>
+            )}
+            {date !== todayStr && (
+              <button
+                type="button"
+                onClick={() => applyDatePreset('TODAY')}
+                className="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-[14px] font-medium cursor-pointer"
+              >
+                View Today
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setRecordModalOpen(true)}
+              className="px-4 py-2 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-[14px] font-semibold cursor-pointer"
+            >
+              Record Attendance
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/admin/biometric-devices')}
+              className="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-[14px] font-medium cursor-pointer"
+            >
+              Manage Biometric Devices
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* Desktop Table */}
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead className="bg-slate-50 border-b border-slate-200 sticky top-0 z-10">
+                <tr className="text-[13px] font-semibold text-slate-600">
+                  <th className="py-3 px-5">Member / Staff</th>
+                  <th className="py-3 px-4">Branch</th>
+                  <th className="py-3 px-4">Attendance Event</th>
+                  <th className="py-3 px-4">Date &amp; Time</th>
+                  <th className="py-3 px-4">Attendance Method</th>
+                  <th className="py-3 px-4">Device</th>
+                  <th className="py-3 px-4">Record Status</th>
+                  <th className="py-3 px-5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 text-[14px]">
+                {records.map((rec) => {
+                  const isUnmapped = rec.isUnmapped || rec.attendanceStatus === 'UNMAPPED_USER' || rec.subjectType === 'UNKNOWN';
+                  const displayName = isUnmapped
+                    ? `Unmapped ID: ${rec.biometricUserId || 'Unknown'}`
+                    : rec.personName || 'Member';
+                  const subId = isUnmapped
+                    ? 'Needs profile mapping'
+                    : [rec.personCode, getPersonTypeLabel(rec.personType || rec.subjectType)].filter(Boolean).join(' • ');
+                  const eventTs = rec.eventTime || rec.checkInTime;
+                  const methodInfo = getAttendanceMethodInfo(rec);
+                  const statusBadge = getRecordStatusBadge(rec);
+                  const isCheckOut = rec.eventType === 'CHECK_OUT';
+                  const isUnknownDir = rec.eventType === 'UNKNOWN';
+
+                  return (
+                    <tr
+                      key={rec._id}
+                      onClick={() => setDetailsDrawer({ open: true, record: rec })}
+                      className="hover:bg-slate-50/90 transition-colors cursor-pointer"
+                    >
+                      <td className="py-3.5 px-5">
+                        <div className="flex items-center gap-3 min-w-[200px]">
+                          {!isUnmapped && rec.personPhoto ? (
+                            <img
+                              src={rec.personPhoto}
+                              alt={displayName}
+                              className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
+                            />
+                          ) : (
+                            <div
+                              className={`w-9 h-9 rounded-full border flex items-center justify-center font-semibold text-sm shrink-0 ${
+                                isUnmapped
+                                  ? 'bg-red-50 border-red-200 text-red-700'
+                                  : 'bg-red-50 border-red-200 text-[#D62E1F]'
+                              }`}
+                            >
+                              {isUnmapped ? '?' : (displayName[0] || 'M').toUpperCase()}
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <div className="text-[15px] font-semibold text-slate-900 leading-snug truncate">
+                              {displayName}
+                            </div>
+                            <div className="text-[13px] text-slate-500 leading-tight truncate">{subId}</div>
+                          </div>
+                        </div>
+                      </td>
+
+                      <td className="py-3.5 px-4 text-slate-700 whitespace-nowrap">
+                        {rec.branchName || rec.branchId?.city || '—'}
+                      </td>
+
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[13px] font-medium border ${
+                            isCheckOut
+                              ? 'bg-amber-50 text-amber-800 border-amber-200'
+                              : isUnknownDir
+                                ? 'bg-slate-100 text-slate-700 border-slate-200'
+                                : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          }`}
+                        >
+                          {isCheckOut ? (
+                            <ArrowUpRight className="w-3.5 h-3.5" />
+                          ) : isUnknownDir ? (
+                            <HelpCircle className="w-3.5 h-3.5" />
+                          ) : (
+                            <ArrowDownLeft className="w-3.5 h-3.5" />
+                          )}
+                          {isCheckOut ? 'Check-out' : isUnknownDir ? 'Unknown' : 'Check-in'}
+                        </span>
+                      </td>
+
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <div className="text-[15px] font-semibold text-slate-900 leading-tight">
+                          {formatAttendanceTime(eventTs, timeOpts)}
+                        </div>
+                        <div className="text-[13px] text-slate-500 mt-0.5">
+                          {formatAttendanceDate(eventTs, timeOpts)}
+                        </div>
+                      </td>
+
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <div className="text-[14px] font-medium text-slate-800">{methodInfo.label}</div>
+                        {methodInfo.detail && (
+                          <div className="text-[12px] text-slate-500">{methodInfo.detail}</div>
+                        )}
+                      </td>
+
+                      <td className="py-3.5 px-4 text-slate-700 whitespace-nowrap">
+                        {rec.deviceName || rec.deviceId?.deviceName || '—'}
+                      </td>
+
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-medium border ${statusBadge.cls}`}>
+                          {statusBadge.label}
+                        </span>
+                      </td>
+
+                      <td
+                        className="py-3.5 px-5 text-right whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="inline-flex items-center gap-1">
+                          {isUnmapped && (
+                            <button
+                              type="button"
+                              onClick={() => setReconcileModal({ open: true, record: rec })}
+                              className="px-2.5 py-1.5 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                              title="Map to Profile"
+                            >
+                              <Link2 className="w-3.5 h-3.5" />
+                              Map
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setDetailsDrawer({ open: true, record: rec })}
+                            className="p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
+                            title="View Details"
+                            aria-label="View attendance details"
+                          >
+                            <Eye className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCorrectModal({ open: true, record: rec })}
+                            className="p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
+                            title="Correct Attendance"
+                            aria-label="Correct attendance"
+                          >
+                            <Edit3 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Mobile Card List */}
+          <div className="md:hidden divide-y divide-slate-200">
+            {records.map((rec) => {
+              const isUnmapped = rec.isUnmapped || rec.attendanceStatus === 'UNMAPPED_USER' || rec.subjectType === 'UNKNOWN';
+              const displayName = isUnmapped
+                ? `Unmapped ID: ${rec.biometricUserId || 'Unknown'}`
+                : rec.personName || 'Member';
+              const eventTs = rec.eventTime || rec.checkInTime;
+              const isCheckOut = rec.eventType === 'CHECK_OUT';
+              const statusBadge = getRecordStatusBadge(rec);
+
+              return (
+                <div
+                  key={rec._id}
+                  onClick={() => setDetailsDrawer({ open: true, record: rec })}
+                  className="p-4 space-y-2.5 hover:bg-slate-50 cursor-pointer"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-[15px] font-semibold text-slate-900 truncate">{displayName}</div>
+                      <div className="text-[13px] text-slate-500">
+                        {rec.branchName || rec.branchId?.city || '—'} • {getPersonTypeLabel(rec.personType || rec.subjectType)}
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="text-[15px] font-semibold text-slate-900">
+                        {formatAttendanceTime(eventTs, timeOpts)}
+                      </div>
+                      <div className="text-[12px] text-slate-500">{formatAttendanceDate(eventTs, timeOpts)}</div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[12px] font-medium border ${
+                          isCheckOut
+                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                            : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        }`}
+                      >
+                        {isCheckOut ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownLeft className="w-3 h-3" />}
+                        {isCheckOut ? 'Check-out' : 'Check-in'}
+                      </span>
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium border ${statusBadge.cls}`}>
+                        {statusBadge.label}
+                      </span>
+                    </div>
+
+                    {isUnmapped && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setReconcileModal({ open: true, record: rec });
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-[#D62E1F] text-white text-[12px] font-semibold"
+                      >
+                        Map Profile
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* 7. Server-Side Pagination Footer */}
+          <div className="px-5 sm:px-6 py-3.5 border-t border-slate-200 bg-slate-50/50 flex flex-wrap items-center justify-between gap-3 text-[13px] text-slate-600">
+            <div className="flex items-center gap-3">
+              <span>
+                Showing{' '}
+                <strong className="text-slate-900">
+                  {(pagination.page - 1) * pagination.limit + 1}
+                </strong>
+                –
+                <strong className="text-slate-900">
+                  {Math.min(pagination.page * pagination.limit, pagination.total)}
+                </strong>{' '}
+                of <strong className="text-slate-900">{pagination.total}</strong> records
+              </span>
+
+              <select
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setPage(1);
+                }}
+                className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-[13px] text-slate-700 cursor-pointer"
+                aria-label="Records per page"
+              >
+                <option value={25}>25 / page</option>
+                <option value={50}>50 / page</option>
+                <option value={100}>100 / page</option>
+              </select>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={pagination.page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-medium disabled:opacity-40 cursor-pointer"
+              >
+                Previous
+              </button>
+              <span className="px-2.5 font-medium text-slate-700">
+                Page {pagination.page} of {pagination.totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={pagination.page >= pagination.totalPages}
+                onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-medium disabled:opacity-40 cursor-pointer"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        </>
       )}
+
+      {/* Details Drawer */}
+      <AttendanceDetailsDrawer
+        open={detailsDrawer.open}
+        record={detailsDrawer.record}
+        timeZone={timeZone}
+        use24Hour={use24Hour}
+        showSeconds={showSeconds}
+        onClose={() => setDetailsDrawer({ open: false, record: null })}
+        onCorrect={(rec) => {
+          setDetailsDrawer({ open: false, record: null });
+          setCorrectModal({ open: true, record: rec });
+        }}
+        onReconcile={(rec) => {
+          setDetailsDrawer({ open: false, record: null });
+          setReconcileModal({ open: true, record: rec });
+        }}
+        onViewProfile={handleViewProfile}
+        onViewDevice={() => {
+          setDetailsDrawer({ open: false, record: null });
+          navigate('/admin/biometric-devices');
+        }}
+        onViewHistory={handleViewHistory}
+      />
+
+      {/* Record Attendance Modal */}
+      <RecordAttendanceModal
+        open={recordModalOpen}
+        branches={branches}
+        defaultBranchId={branchFilter}
+        timeZone={timeZone}
+        onClose={() => setRecordModalOpen(false)}
+        onSuccess={(msg) => {
+          showToast(msg);
+          fetchAttendance();
+          if (viewMode === 'SESSIONS') fetchSessions();
+        }}
+      />
+
+      {/* Correct Attendance Modal */}
+      <CorrectAttendanceModal
+        open={correctModal.open}
+        record={correctModal.record}
+        timeZone={timeZone}
+        onClose={() => setCorrectModal({ open: false, record: null })}
+        onSuccess={(msg) => {
+          showToast(msg);
+          fetchAttendance();
+          if (viewMode === 'SESSIONS') fetchSessions();
+        }}
+      />
+
+      {/* Reconcile Unmapped Event Modal */}
+      <ReconcileUnmappedModal
+        open={reconcileModal.open}
+        record={reconcileModal.record}
+        timeZone={timeZone}
+        onClose={() => setReconcileModal({ open: false, record: null })}
+        onSuccess={(msg) => {
+          showToast(msg);
+          fetchAttendance();
+          if (viewMode === 'SESSIONS') fetchSessions();
+        }}
+      />
     </div>
   );
 }

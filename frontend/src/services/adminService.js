@@ -86,6 +86,9 @@ class AdminService {
         return data;
       } catch (err) {
         if (err.name === 'AbortError') {
+          if (options.signal?.aborted) {
+            throw err;
+          }
           const timeoutErr = new Error('Request timed out while waiting for the server. Please refresh and check if the record was created.');
           console.error(`Admin API Timeout [${endpoint}]:`, timeoutErr);
           throw timeoutErr;
@@ -475,13 +478,53 @@ class AdminService {
   }
 
   // 6. Attendance Management
-  async getAttendance(params = {}) {
+  async getAttendance(params = {}, options = {}) {
     const query = buildQueryString(params);
-    return this.request(`/attendance?${query}`);
+    return this.request(`/attendance?${query}`, options);
+  }
+
+  async getAttendanceSessions(params = {}, options = {}) {
+    const query = buildQueryString(params);
+    return this.request(`/attendance/sessions?${query}`, options);
+  }
+
+  async exportAttendanceCsv(params = {}) {
+    const query = buildQueryString(params);
+    const token = authService.getToken();
+    const res = await fetch(`${API_BASE}/admin/attendance/export?${query}`, {
+      method: 'GET',
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.message || `Export failed with status ${res.status}`);
+    }
+    const blob = await res.blob();
+    const disposition = res.headers.get('Content-Disposition') || '';
+    const match = disposition.match(/filename="?([^"]+)"?/i);
+    const filename = match ? match[1] : `attendance_export_${new Date().toISOString().slice(0, 10)}.csv`;
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', filename);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   }
 
   async recordAttendance(data) {
     return this.request('/attendance', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async reconcileAttendance(id, data) {
+    return this.request(`/attendance/${id}/reconcile`, {
       method: 'POST',
       body: JSON.stringify(data),
     });
