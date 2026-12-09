@@ -178,6 +178,8 @@ export default function PlatformSettingsView({
   const [inviteLabelInput, setInviteLabelInput] = useState('Sandbox Test Invite');
   const [inviteHoursInput, setInviteHoursInput] = useState(24);
   const [newInviteToken, setNewInviteToken] = useState('');
+  const [reusableCodeInput, setReusableCodeInput] = useState('');
+  const [generatedReusableCode, setGeneratedReusableCode] = useState('');
   const [testerBusy, setTesterBusy] = useState(false);
   const [testerError, setTesterError] = useState('');
 
@@ -1116,6 +1118,137 @@ export default function PlatformSettingsView({
                       </div>
                       <div className="text-[11px] text-[#9CA0A8] mt-0.5">Excluded from live revenue</div>
                     </div>
+                  </div>
+
+                  {/* Reusable Sandbox Access Code */}
+                  <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h3 className="text-sm font-bold text-white">Reusable Sandbox Access Code</h3>
+                        <p className="text-xs text-[#9CA0A8]">
+                          Set one reusable access code for testing multiple gym registrations with any email address. Stored securely as a hash.
+                        </p>
+                      </div>
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                          paymentConfig.reusableAccessCode?.enabled
+                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+                            : 'bg-[#1E1E24] text-[#9CA0A8] border-[#2A2A32]'
+                        }`}
+                      >
+                        {paymentConfig.reusableAccessCode?.enabled
+                          ? `Enabled (${paymentConfig.reusableAccessCode.codePrefix || '****'}…)`
+                          : paymentConfig.reusableAccessCode?.configured
+                            ? 'Disabled'
+                            : 'Not Set'}
+                      </span>
+                    </div>
+
+                    {paymentConfig.hasEnvAccessKey && (
+                      <div className="text-xs text-[#9CA0A8]">
+                        Environment fallback (<code className="text-white">SANDBOX_TEST_ACCESS_KEY</code>) is also configured on the server.
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap gap-2">
+                      <input
+                        type="password"
+                        value={reusableCodeInput}
+                        onChange={(e) => setReusableCodeInput(e.target.value)}
+                        placeholder="Enter reusable access code (min 6 chars)"
+                        className="flex-1 min-w-[220px] px-3 py-2 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-white"
+                      />
+                      <button
+                        type="button"
+                        disabled={testerBusy || reusableCodeInput.trim().length < 6}
+                        onClick={async () => {
+                          setTesterBusy(true);
+                          setTesterError('');
+                          setGeneratedReusableCode('');
+                          try {
+                            const res = await platformService.manageSandboxTesters({
+                              action: 'SET_REUSABLE_CODE',
+                              accessCode: reusableCodeInput.trim(),
+                              enabled: true,
+                            });
+                            setPaymentConfig(res.config);
+                            setReusableCodeInput('');
+                          } catch (err) {
+                            setTesterError(err.message || 'Failed to save reusable access code.');
+                          } finally {
+                            setTesterBusy(false);
+                          }
+                        }}
+                        className="px-4 py-2 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                      >
+                        Save &amp; Enable
+                      </button>
+                      <button
+                        type="button"
+                        disabled={testerBusy}
+                        onClick={async () => {
+                          setTesterBusy(true);
+                          setTesterError('');
+                          try {
+                            const res = await platformService.manageSandboxTesters({
+                              action: 'SET_REUSABLE_CODE',
+                              enabled: true,
+                              rotate: true,
+                            });
+                            setPaymentConfig(res.config);
+                            setGeneratedReusableCode(res.generatedCode || '');
+                          } catch (err) {
+                            setTesterError(err.message || 'Failed to rotate access code.');
+                          } finally {
+                            setTesterBusy(false);
+                          }
+                        }}
+                        className="px-4 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#3A3A44] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                      >
+                        Rotate / Generate Code
+                      </button>
+                      {paymentConfig.reusableAccessCode?.enabled && (
+                        <button
+                          type="button"
+                          disabled={testerBusy}
+                          onClick={async () => {
+                            setTesterBusy(true);
+                            setTesterError('');
+                            setGeneratedReusableCode('');
+                            try {
+                              const res = await platformService.manageSandboxTesters({
+                                action: 'SET_REUSABLE_CODE',
+                                enabled: false,
+                              });
+                              setPaymentConfig(res.config);
+                            } catch (err) {
+                              setTesterError(err.message || 'Failed to disable access code.');
+                            } finally {
+                              setTesterBusy(false);
+                            }
+                          }}
+                          className="px-4 py-2 rounded-lg bg-[#1E1E24] hover:bg-red-500/15 border border-[#3A3A44] text-red-300 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                        >
+                          Disable
+                        </button>
+                      )}
+                    </div>
+
+                    {generatedReusableCode && (
+                      <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/35 text-xs text-emerald-200 flex items-center justify-between gap-2">
+                        <span>
+                          New Reusable Sandbox Access Code (copy now, never stored in plaintext):{' '}
+                          <strong className="text-white select-all">{generatedReusableCode}</strong>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setGeneratedReusableCode('')}
+                          className="text-emerald-300 hover:text-white cursor-pointer"
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   {/* Authorized Tester Emails */}

@@ -86,8 +86,22 @@ async function evaluateSandboxAuthorization({
     };
   }
 
-  // 3. Platform Owner-configured allowlist & expiring invite tokens
+  // 3. Platform Owner-configured reusable sandbox access code
   const settings = await PlatformSettings.getSettings();
+  const reusable = settings?.sandboxTesting?.reusableAccessCode;
+  if (reusable?.enabled && reusable?.codeHash && sandboxAccessKey) {
+    const incomingHash = hashToken(sandboxAccessKey);
+    if (timingSafeEqualStr(incomingHash, reusable.codeHash)) {
+      return {
+        sandboxTestingEnabled: true,
+        authorized: true,
+        method: 'REUSABLE_ACCESS_CODE',
+        reason: '',
+      };
+    }
+  }
+
+  // 4. Platform Owner-configured allowlist & expiring invite tokens (optional)
   const authorizedEmails = settings?.sandboxTesting?.authorizedEmails || [];
   const matchedEmailEntry = authorizedEmails.find(
     (entry) =>
@@ -132,6 +146,7 @@ async function evaluateSandboxAuthorization({
   const hasExplicitRules =
     envEmails.length > 0 ||
     Boolean(envAccessKey) ||
+    Boolean(reusable?.enabled && reusable?.codeHash) ||
     authorizedEmails.length > 0 ||
     (settings?.sandboxTesting?.inviteTokens || []).length > 0;
 
@@ -198,10 +213,90 @@ async function getPaymentConfigurationSummary() {
     requireAuthorization: isAuthorizationRequired(),
     envAllowedEmails: getEnvAllowedEmails(),
     hasEnvAccessKey: Boolean(String(process.env.SANDBOX_TEST_ACCESS_KEY || '').trim()),
+    reusableAccessCode: {
+      enabled: Boolean(settings?.sandboxTesting?.reusableAccessCode?.enabled),
+      configured: Boolean(settings?.sandboxTesting?.reusableAccessCode?.codeHash),
+      codePrefix: settings?.sandboxTesting?.reusableAccessCode?.codePrefix || '',
+      updatedAt: settings?.sandboxTesting?.reusableAccessCode?.updatedAt || null,
+    },
     authorizedEmails,
     inviteTokens,
     testTransactionCount,
     testTenantCount,
+  };
+}
+
+async function setReusableAccessCode({ accessCode = '', enabled = true, rotate = false, actorUser }) {
+  const settings = await PlatformSettings.getSettings();
+  settings.sandboxTesting = settings.sandboxTesting || {};
+  const current = settings.sandboxTesting.reusableAccessCode || {};
+
+  if (!enabled) {
+    settings.sandboxTesting.reusableAccessCode = {
+      enabled: false,
+      codeHash: current.codeHash || '',
+      codePrefix: current.codePrefix || '',
+      updatedAt: new Date(),
+      updatedBy: actorUser?._id || null,
+    };
+    await settings.save();
+
+    await PlatformAuditLog.create({
+      actorUserId: actorUser?._id || null,
+      actorEmail: actorUser?.email || '',
+      action: 'SANDBOX_REUSABLE_CODE_DISABLED',
+      targetType: 'PLATFORM_SETTINGS',
+      details: {},
+    }).catch(() => {});
+
+    return { generatedCode: null, summary: await getPaymentConfigurationSummary() };
+  }
+
+  let rawCode = String(accessCode || '').trim();
+  let generatedCode = null;
+  if (rotate || !rawCode) {
+    if (!current.codeHash || rotate) {
+      rawCode = `GYMOS-SBX-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+      generatedCode = rawCode;
+    }
+  }
+
+  if (rawCode && rawCode.length < 6) {
+    const err = new Error('Sandbox access code must be at least 6 characters.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  if (rawCode) {
+    settings.sandboxTesting.reusableAccessCode = {
+      enabled: true,
+      codeHash: hashToken(rawCode),
+      codePrefix: rawCode.slice(0, 4),
+      updatedAt: new Date(),
+      updatedBy: actorUser?._id || null,
+    };
+  } else {
+    settings.sandboxTesting.reusableAccessCode = {
+      ...current,
+      enabled: true,
+      updatedAt: new Date(),
+      updatedBy: actorUser?._id || null,
+    };
+  }
+
+  await settings.save();
+
+  await PlatformAuditLog.create({
+    actorUserId: actorUser?._id || null,
+    actorEmail: actorUser?.email || '',
+    action: rotate ? 'SANDBOX_REUSABLE_CODE_ROTATED' : 'SANDBOX_REUSABLE_CODE_UPDATED',
+    targetType: 'PLATFORM_SETTINGS',
+    details: { enabled: true, rotated: Boolean(rotate || generatedCode) },
+  }).catch(() => {});
+
+  return {
+    generatedCode,
+    summary: await getPaymentConfigurationSummary(),
   };
 }
 
@@ -316,6 +411,7 @@ async function revokeSandboxInviteToken({ tokenId, actorUser }) {
 module.exports = {
   evaluateSandboxAuthorization,
   getPaymentConfigurationSummary,
+  setReusableAccessCode,
   addAuthorizedTesterEmail,
   removeAuthorizedTesterEmail,
   createSandboxInviteToken,

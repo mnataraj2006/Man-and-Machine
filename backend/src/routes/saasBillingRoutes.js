@@ -17,11 +17,18 @@ const publicRegLimiter = createRateLimiter({
   message: 'Too many registration requests. Please try again shortly.',
 });
 
+const sandboxCompleteLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  keyPrefix: 'public-sandbox-complete',
+  message: 'Too many sandbox payment attempts. Please try again later.',
+});
+
 router.get('/plans', saasBillingController.getPublicPlans);
 router.post('/public/register/quote', publicRegLimiter, saasBillingController.getPublicRegistrationQuote);
 router.post('/public/register/initiate', publicRegLimiter, saasBillingController.initiatePublicRegistration);
 router.post('/public/register/verify', publicRegLimiter, saasBillingController.verifyPublicRegistrationPayment);
-router.post('/public/register/sandbox-complete', publicRegLimiter, saasBillingController.completeSandboxPublicRegistration);
+router.post('/public/register/sandbox-complete', sandboxCompleteLimiter, saasBillingController.completeSandboxPublicRegistration);
 router.post('/public/register/cancel', publicRegLimiter, saasBillingController.cancelPublicRegistrationPayment);
 
 // Authenticated routes

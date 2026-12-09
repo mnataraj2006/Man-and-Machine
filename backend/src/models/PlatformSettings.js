@@ -81,6 +81,13 @@ const platformSettingsSchema = new mongoose.Schema(
       default: { publicGymRegistration: true, freeTrialsEnabled: true },
     },
     sandboxTesting: {
+      reusableAccessCode: {
+        enabled: { type: Boolean, default: false },
+        codeHash: { type: String, default: '' },
+        codePrefix: { type: String, default: '' },
+        updatedAt: { type: Date, default: null },
+        updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+      },
       authorizedEmails: [
         {
           email: { type: String, required: true, lowercase: true, trim: true },

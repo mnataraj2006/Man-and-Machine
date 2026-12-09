@@ -422,7 +422,21 @@ const getPaymentConfiguration = async (req, res, next) => {
 const manageSandboxTesters = async (req, res, next) => {
   try {
     const sandboxPaymentPolicyService = require('../services/sandboxPaymentPolicyService');
-    const { action, email, note, expiresAt, label, expiresInHours, maxUses, tokenId } = req.body || {};
+    const { action, email, note, expiresAt, label, expiresInHours, maxUses, tokenId, accessCode, enabled, rotate } = req.body || {};
+
+    if (action === 'SET_REUSABLE_CODE') {
+      const result = await sandboxPaymentPolicyService.setReusableAccessCode({
+        accessCode,
+        enabled: enabled !== false,
+        rotate: Boolean(rotate),
+        actorUser: req.user,
+      });
+      return res.status(200).json({
+        success: true,
+        generatedCode: result.generatedCode,
+        config: result.summary,
+      });
+    }
 
     if (action === 'ADD_EMAIL') {
       const config = await sandboxPaymentPolicyService.addAuthorizedTesterEmail({

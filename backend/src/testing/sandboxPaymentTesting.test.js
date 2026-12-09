@@ -207,6 +207,57 @@ async function run() {
     assert.strictEqual(inviteRes.status, 201);
     assert(inviteRes.data.token.startsWith('sbx_'));
 
+    // 7b. Platform Owner sets ONE reusable sandbox access code -> reused across multiple arbitrary emails!
+    const setReusableRes = await api('/api/platform/settings/sandbox-testers', {
+      method: 'POST',
+      token: ownerToken,
+      body: { action: 'SET_REUSABLE_CODE', accessCode: 'MyReusableCode2026', enabled: true },
+    });
+    assert.strictEqual(setReusableRes.status, 200);
+    assert.strictEqual(setReusableRes.data.config.reusableAccessCode.enabled, true);
+    assert(!JSON.stringify(setReusableRes.data).includes('MyReusableCode2026'), 'Raw access code must never be exposed in config response');
+
+    const regA = await api('/api/billing/public/register/initiate', {
+      method: 'POST',
+      body: makeRegPayload('arbitrary-email-1@example.com', 'reuse1'),
+    });
+    assert.strictEqual(regA.status, 201);
+    const compReuse1 = await api('/api/billing/public/register/sandbox-complete', {
+      method: 'POST',
+      body: { orderId: regA.data.order.orderId, sandboxAccessKey: 'MyReusableCode2026' },
+    });
+    assert.strictEqual(compReuse1.status, 200, 'Reusable code should work for first arbitrary email');
+
+    const regB = await api('/api/billing/public/register/initiate', {
+      method: 'POST',
+      body: makeRegPayload('arbitrary-email-2@example.com', 'reuse2'),
+    });
+    assert.strictEqual(regB.status, 201);
+    const compReuse2 = await api('/api/billing/public/register/sandbox-complete', {
+      method: 'POST',
+      body: { orderId: regB.data.order.orderId, sandboxAccessKey: 'MyReusableCode2026' },
+    });
+    assert.strictEqual(compReuse2.status, 200, 'Same reusable code should work for second arbitrary email');
+
+    // Disable reusable code -> subsequent attempt with that code must fail
+    const disableRes = await api('/api/platform/settings/sandbox-testers', {
+      method: 'POST',
+      token: ownerToken,
+      body: { action: 'SET_REUSABLE_CODE', enabled: false },
+    });
+    assert.strictEqual(disableRes.status, 200);
+    assert.strictEqual(disableRes.data.config.reusableAccessCode.enabled, false);
+
+    const regC = await api('/api/billing/public/register/initiate', {
+      method: 'POST',
+      body: makeRegPayload('arbitrary-email-3@example.com', 'reuse3'),
+    });
+    const compDisabledCode = await api('/api/billing/public/register/sandbox-complete', {
+      method: 'POST',
+      body: { orderId: regC.data.order.orderId, sandboxAccessKey: 'MyReusableCode2026' },
+    });
+    assert.strictEqual(compDisabledCode.status, 403, 'Disabled reusable code must be rejected');
+
     // 8. Live mode blocks sandbox completion & rejects pay_sbx_ bypass
     process.env.PAYMENT_MODE = 'live';
     process.env.RAZORPAY_KEY_ID = 'rzp_live_test';

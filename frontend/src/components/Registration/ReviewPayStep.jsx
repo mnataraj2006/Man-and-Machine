@@ -248,78 +248,62 @@ export default function ReviewPayStep({
               <div className="rounded-md border border-[#FDE68A] bg-[#FFFBEB] p-4 space-y-3">
                 {pendingOrder.order?.provider === 'SANDBOX' ? (
                   pendingOrder.sandboxTestingEnabled ? (
-                    pendingOrder.sandboxAuthorized ? (
-                      <>
-                        <div className="text-[13px] font-semibold text-[#B45309]">
-                          Sandbox Testing Mode — No real payment will be charged.
+                    <>
+                      <div>
+                        <div className="text-[14px] font-semibold text-[#B45309]">
+                          Sandbox Testing Mode
                         </div>
-                        <div className="text-[12px] text-[#475467]">
-                          Reference: <span className="font-medium text-[#101828]">{pendingOrder.registrationRef}</span>
-                        </div>
-                        <div className="flex flex-col gap-2">
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => onSandboxComplete?.()}
-                            className="w-full inline-flex items-center justify-center gap-2 rounded-md bg-[#15803D] h-11 px-4 text-[14px] font-medium text-white hover:bg-[#166534] disabled:opacity-60 cursor-pointer"
-                          >
-                            <Check className="h-4 w-4" />
-                            <span>{busy ? 'Completing payment...' : 'Simulate Successful Payment'}</span>
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => onSandboxFail?.()}
-                            className="w-full rounded-md border border-[#FECDCA] bg-white h-10 px-4 text-[13px] font-medium text-[#B42318] hover:bg-[#FEF3F2] disabled:opacity-60 cursor-pointer"
-                          >
-                            Simulate Failed Payment
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={onCancelPayment}
-                            className="w-full rounded-md border border-[#D0D5DD] bg-white h-10 px-4 text-[13px] font-medium text-[#344054] hover:bg-[#F8F9FB] disabled:opacity-60 cursor-pointer"
-                          >
-                            Cancel Payment
-                          </button>
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <div className="text-[13px] font-semibold text-[#B45309]">
-                          Tester Authorization Required
-                        </div>
-                        <p className="text-[12px] text-[#475467]">
-                          Sandbox testing is restricted to authorized testers. Enter a sandbox test access code provided by the Platform Owner to continue.
+                        <p className="text-[13px] text-[#92400E] mt-0.5">
+                          No real payment will be charged.
                         </p>
-                        <input
-                          type="password"
-                          value={sandboxAccessKey}
-                          onChange={(e) => onChangeSandboxAccessKey?.(e.target.value)}
-                          placeholder="Enter sandbox access code"
-                          className="w-full px-3 py-2 rounded-md border border-[#D0D5DD] bg-white text-[13px] text-[#101828]"
-                        />
-                        <div className="flex flex-col gap-2">
-                          <button
-                            type="button"
-                            disabled={busy || !sandboxAccessKey.trim()}
-                            onClick={() => onSandboxComplete?.(sandboxAccessKey)}
-                            className="w-full inline-flex items-center justify-center gap-2 rounded-md bg-[#15803D] h-11 px-4 text-[14px] font-medium text-white hover:bg-[#166534] disabled:opacity-50 cursor-pointer"
-                          >
-                            <Check className="h-4 w-4" />
-                            <span>{busy ? 'Verifying...' : 'Authorize & Simulate Payment'}</span>
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={onCancelPayment}
-                            className="w-full rounded-md border border-[#D0D5DD] bg-white h-10 px-4 text-[13px] font-medium text-[#344054] hover:bg-[#F8F9FB] cursor-pointer"
-                          >
-                            Cancel Payment
-                          </button>
+                      </div>
+                      <div className="text-[12px] text-[#475467]">
+                        Reference: <span className="font-medium text-[#101828]">{pendingOrder.registrationRef}</span>
+                      </div>
+
+                      {!pendingOrder.sandboxAuthorized && (
+                        <div>
+                          <label className="block text-[12px] font-medium text-[#344054] mb-1">
+                            Sandbox access code
+                          </label>
+                          <input
+                            type="password"
+                            value={sandboxAccessKey}
+                            onChange={(e) => onChangeSandboxAccessKey?.(e.target.value)}
+                            placeholder="Enter sandbox access code"
+                            className="w-full px-3 py-2 rounded-md border border-[#D0D5DD] bg-white text-[13px] text-[#101828] focus:outline-none focus:ring-2 focus:ring-[#D92D20]/20 focus:border-[#D92D20]"
+                          />
                         </div>
-                      </>
-                    )
+                      )}
+
+                      <div className="flex flex-col gap-2">
+                        <button
+                          type="button"
+                          disabled={busy || (!pendingOrder.sandboxAuthorized && !sandboxAccessKey.trim())}
+                          onClick={() => onSandboxComplete?.(sandboxAccessKey)}
+                          className="w-full inline-flex items-center justify-center gap-2 rounded-md bg-[#15803D] h-11 px-4 text-[14px] font-medium text-white hover:bg-[#166534] disabled:opacity-50 cursor-pointer"
+                        >
+                          <Check className="h-4 w-4" />
+                          <span>{busy ? 'Simulating payment...' : 'Simulate Payment'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => onSandboxFail?.()}
+                          className="w-full rounded-md border border-[#FECDCA] bg-white h-10 px-4 text-[13px] font-medium text-[#B42318] hover:bg-[#FEF3F2] disabled:opacity-60 cursor-pointer"
+                        >
+                          Simulate Failed Payment
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={onCancelPayment}
+                          className="w-full rounded-md border border-[#D0D5DD] bg-white h-10 px-4 text-[13px] font-medium text-[#344054] hover:bg-[#F8F9FB] disabled:opacity-60 cursor-pointer"
+                        >
+                          Cancel Payment
+                        </button>
+                      </div>
+                    </>
                   ) : (
                     <>
                       <div className="text-[13px] font-semibold text-[#B42318]">
