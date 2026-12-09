@@ -937,8 +937,8 @@ const getClients = async (req, res, next) => {
       ? { tenantId: new mongoose.Types.ObjectId(String(tenantFilter.tenantId)) }
       : tenantFilter;
 
-    const baseUserScope = { role: 'CLIENT', ...tenantMatch };
-    const baseWalkInScope = { userId: null, ...tenantMatch };
+    const baseUserScope = { role: 'CLIENT', isDeleted: { $ne: true }, ...tenantMatch };
+    const baseWalkInScope = { userId: null, isDeleted: { $ne: true }, ...tenantMatch };
 
     if (branchId && branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(branchId)) {
       const branchOid = new mongoose.Types.ObjectId(String(branchId));
@@ -7311,6 +7311,158 @@ const bulkSendReminders = async (req, res, next) => {
   }
 };
 
+const previewMemberDeletion = async (req, res, next) => {
+  try {
+    const memberDeletionService = require('../services/memberDeletionService');
+    const tenantId = requireTenantId(req);
+    const { memberIds = [], selectAllMatching = false, filters = {} } = req.body || {};
+    const preview = await memberDeletionService.getMemberDeletionPreview({
+      tenantId,
+      adminUser: req.user,
+      memberIds,
+      selectAllMatching: Boolean(selectAllMatching),
+      filters,
+    });
+    res.status(200).json({ success: true, ...preview });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const deleteSingleMember = async (req, res, next) => {
+  try {
+    const memberDeletionService = require('../services/memberDeletionService');
+    const tenantId = requireTenantId(req);
+    const { reason = '' } = req.body || {};
+    const result = await memberDeletionService.softDeleteMembers({
+      tenantId,
+      adminUser: req.user,
+      memberIds: [req.params.id],
+      reason,
+    });
+    if (result.deletedCount === 0 && result.skippedCount === 0) {
+      return res.status(404).json({ success: false, message: 'Member not found.' });
+    }
+    res.status(200).json({
+      success: true,
+      message:
+        result.deletedCount > 0
+          ? 'Member deleted safely. Access revoked and biometric cleanup queued.'
+          : 'Member was already deleted.',
+      ...result,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const bulkDeleteMembers = async (req, res, next) => {
+  try {
+    const memberDeletionService = require('../services/memberDeletionService');
+    const tenantId = requireTenantId(req);
+    const { memberIds = [], selectAllMatching = false, filters = {}, reason = '' } = req.body || {};
+    const result = await memberDeletionService.softDeleteMembers({
+      tenantId,
+      adminUser: req.user,
+      memberIds,
+      selectAllMatching: Boolean(selectAllMatching),
+      filters,
+      reason,
+    });
+    res.status(200).json({
+      success: true,
+      message: `${result.deletedCount} member(s) deleted${
+        result.skippedCount ? `, ${result.skippedCount} skipped` : ''
+      }${result.failedCount ? `, ${result.failedCount} failed` : ''}.`,
+      ...result,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getDeletedMembersList = async (req, res, next) => {
+  try {
+    const memberDeletionService = require('../services/memberDeletionService');
+    const tenantId = requireTenantId(req);
+    const data = await memberDeletionService.getDeletedMembers({
+      tenantId,
+      adminUser: req.user,
+      query: req.query || {},
+    });
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const restoreDeletedMember = async (req, res, next) => {
+  try {
+    const memberDeletionService = require('../services/memberDeletionService');
+    const tenantId = requireTenantId(req);
+    const { reason = '' } = req.body || {};
+    const restored = await memberDeletionService.restoreMember({
+      tenantId,
+      adminUser: req.user,
+      memberId: req.params.id,
+      reason,
+    });
+    res.status(200).json({
+      success: true,
+      message: restored.biometricReenrollmentRequired
+        ? 'Member restored. Original Member ID preserved. Biometric re-enrollment may be required.'
+        : 'Member restored with original Member ID preserved.',
+      member: restored,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const retryMemberBiometricDeletion = async (req, res, next) => {
+  try {
+    const memberDeletionService = require('../services/memberDeletionService');
+    const tenantId = requireTenantId(req);
+    const result = await memberDeletionService.retryBiometricDeletion({
+      tenantId,
+      adminUser: req.user,
+      memberId: req.params.id,
+    });
+    res.status(200).json({
+      success: true,
+      message:
+        result.retriedCount > 0
+          ? `Re-queued ${result.retriedCount} biometric deletion command(s).`
+          : 'No failed biometric deletion commands to retry.',
+      ...result,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const permanentDeleteMemberHandler = async (req, res, next) => {
+  try {
+    const memberDeletionService = require('../services/memberDeletionService');
+    const tenantId = requireTenantId(req);
+    const { confirmationText = '', reason = '' } = req.body || {};
+    const result = await memberDeletionService.permanentDeleteMember({
+      tenantId,
+      adminUser: req.user,
+      memberId: req.params.id,
+      confirmationText,
+      reason,
+    });
+    res.status(200).json({
+      success: true,
+      message: `Member #${result.clientId} permanently deleted.`,
+      ...result,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   getDashboardOverview,
   getBranches,
@@ -7393,4 +7545,11 @@ module.exports = {
   bulkArchiveMembers,
   bulkSyncBiometricMembers,
   bulkSendReminders,
+  previewMemberDeletion,
+  deleteSingleMember,
+  bulkDeleteMembers,
+  getDeletedMembersList,
+  restoreDeletedMember,
+  retryMemberBiometricDeletion,
+  permanentDeleteMemberHandler,
 };

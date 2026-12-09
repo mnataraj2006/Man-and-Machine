@@ -3362,6 +3362,7 @@ const ALLOWED_READ_ONLY_COMMANDS = Object.freeze({
 });
 
 const ALLOWED_REMOTE_USER_COMMAND = 'DATA_UPDATE_USERINFO';
+const ALLOWED_DELETE_USER_COMMAND = 'DATA_DELETE_USERINFO';
 const RESERVED_TEST_PIN = String(process.env.BIOMETRIC_TEST_PIN || '9999').trim() || '9999';
 
 const isRemoteUserSyncFeatureEnabled = () => process.env.BIOMETRIC_REMOTE_USER_SYNC !== 'false';
@@ -3394,6 +3395,7 @@ const APPROVED_ACCESS_CONFIGS = Object.freeze({
 });
 const STRICT_DATA_UPDATE_USERINFO_PAYLOAD_RE =
   /^DATA UPDATE USERINFO PIN=[1-9]\d{0,8}\tName=[A-Za-z0-9 ._-]{1,24}\tPrivilege=0\tCard=\tPasswd=\t(?:Grp=1|Grp=1\tTZ=0000000100000000|Grp=(?:0|2)\tTZ=0000000000000000)$/;
+const STRICT_DATA_DELETE_USERINFO_PAYLOAD_RE = /^DATA DELETE USERINFO PIN=[1-9]\d{0,8}$/;
 
 const validateNumericPin = (pin) => {
   const raw = String(pin ?? '');
@@ -3834,7 +3836,13 @@ const dispatchPendingCommandsForDevice = async (snOrDevice) => {
   for (const cmd of pending) {
     const isReadOnly = Boolean(ALLOWED_READ_ONLY_COMMANDS[cmd.commandType]);
     const isRemoteUser = cmd.commandType === ALLOWED_REMOTE_USER_COMMAND;
-    if (!isReadOnly && !isRemoteUser) continue;
+    const isDeleteUser = cmd.commandType === ALLOWED_DELETE_USER_COMMAND;
+    if (!isReadOnly && !isRemoteUser && !isDeleteUser) continue;
+
+    if (isDeleteUser) {
+      if (!deviceSupportsRemoteUserSync(device)) continue;
+      if (!STRICT_DATA_DELETE_USERINFO_PAYLOAD_RE.test(String(cmd.commandPayload || ''))) continue;
+    }
 
     if (isRemoteUser) {
       const isAccessControlCmd = ['REVOKE_ACCESS', 'RESTORE_ACCESS'].includes(cmd.accessControlAction);
@@ -3951,12 +3959,75 @@ const handleAdmsDeviceCmdResponse = async (sn, rawBody) => {
     cmd.acknowledgedAt = cmd.acknowledgedAt || now;
     cmd.completedAt = now;
     cmd.response = line.slice(0, 500);
-    // Return=0 for DATA_UPDATE_USERINFO produces ACKNOWLEDGED only — never VERIFIED
+    // Return=0 for DATA_UPDATE_USERINFO / DATA_DELETE_USERINFO produces ACKNOWLEDGED only — never VERIFIED
     cmd.status = isSuccess
-      ? (cmd.commandType === ALLOWED_REMOTE_USER_COMMAND ? 'ACKNOWLEDGED' : 'COMPLETED')
+      ? (cmd.commandType === ALLOWED_REMOTE_USER_COMMAND || cmd.commandType === ALLOWED_DELETE_USER_COMMAND
+          ? 'ACKNOWLEDGED'
+          : 'COMPLETED')
       : 'FAILED';
     cmd.error = isSuccess ? '' : `Device returned error code ${returnCode}`;
     await cmd.save();
+
+    if (cmd.commandType === ALLOWED_DELETE_USER_COMMAND && cmd.accessControlAction === 'DELETE_USER' && cmd.targetPin) {
+      await BiometricEnrollment.updateMany(
+        {
+          tenantId: device.tenantId || null,
+          assignedDeviceId: device._id,
+          biometricUserId: cmd.targetPin,
+        },
+        {
+          $set: {
+            status: 'REVOKED',
+            accessControlStatus: 'DENIED',
+            accessSyncStatus: isSuccess ? 'ACKNOWLEDGED' : 'FAILED',
+            lastAccessSyncAt: now,
+            lastAccessSyncError: isSuccess ? '' : cmd.error,
+          },
+        }
+      ).catch(() => {});
+
+      if (isSuccess) {
+        await BiometricUserMapping.updateMany(
+          {
+            tenantId: device.tenantId || null,
+            deviceId: device._id,
+            biometricUserId: cmd.targetPin,
+          },
+          { $set: { status: 'INACTIVE' } }
+        ).catch(() => {});
+      }
+
+      const ClientProfile = mongoose.model('ClientProfile');
+      const allDeleteCmds = await BiometricDeviceCommand.find({
+        tenantId: device.tenantId || null,
+        targetPin: cmd.targetPin,
+        accessControlAction: 'DELETE_USER',
+      })
+        .select('status deviceId commandId error completedAt')
+        .sort({ createdAt: -1 })
+        .lean();
+
+      const hasFailed = allDeleteCmds.some((c) => c.status === 'FAILED');
+      const hasPending = allDeleteCmds.some((c) => c.status === 'PENDING' || c.status === 'SENT');
+      const hasAck = allDeleteCmds.some((c) => c.status === 'ACKNOWLEDGED' || c.status === 'COMPLETED');
+      const nextRemovalStatus = hasFailed
+        ? 'FAILED'
+        : hasPending
+          ? (hasAck ? 'PARTIAL' : 'PENDING')
+          : hasAck
+            ? 'ACKNOWLEDGED'
+            : 'NONE';
+
+      await ClientProfile.updateOne(
+        { tenantId: device.tenantId || null, clientId: cmd.targetPin, isDeleted: true },
+        {
+          $set: {
+            biometricRemovalStatus: nextRemovalStatus,
+            biometricRemovalUpdatedAt: now,
+          },
+        }
+      ).catch(() => {});
+    }
 
     if (['REVOKE_ACCESS', 'RESTORE_ACCESS'].includes(cmd.accessControlAction)) {
       const { handleAccessPermissionAcknowledgement } = require('./biometricAccessControlService');

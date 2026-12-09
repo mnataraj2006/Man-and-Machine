@@ -166,6 +166,67 @@ class AdminService {
     });
   }
 
+  async previewMemberDeletion(payload) {
+    return this.request('/clients/delete-preview', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async deleteMember(id, payload = {}) {
+    const res = await this.request(`/clients/${id}`, {
+      method: 'DELETE',
+      body: JSON.stringify(payload),
+    });
+    invalidateRequestCachePrefix('admin:/clients');
+    invalidateRequestCachePrefix('admin:/memberships');
+    invalidateRequestCachePrefix('admin:/dashboard');
+    return res;
+  }
+
+  async bulkDeleteMembers(payload) {
+    const res = await this.request('/clients/bulk-delete', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    invalidateRequestCachePrefix('admin:/clients');
+    invalidateRequestCachePrefix('admin:/memberships');
+    invalidateRequestCachePrefix('admin:/dashboard');
+    return res;
+  }
+
+  async getDeletedMembers(params = {}) {
+    const qs = buildQueryString(params);
+    return this.request(`/clients/deleted${qs ? `?${qs}` : ''}`, { skipCache: true });
+  }
+
+  async restoreMember(id, payload = {}) {
+    const res = await this.request(`/clients/${id}/restore`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    invalidateRequestCachePrefix('admin:/clients');
+    invalidateRequestCachePrefix('admin:/memberships');
+    invalidateRequestCachePrefix('admin:/dashboard');
+    return res;
+  }
+
+  async retryMemberBiometricDeletion(id) {
+    return this.request(`/clients/${id}/biometric-cleanup/retry`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  }
+
+  async permanentDeleteMember(id, payload = {}) {
+    const res = await this.request(`/clients/${id}/permanent`, {
+      method: 'DELETE',
+      body: JSON.stringify(payload),
+    });
+    invalidateRequestCachePrefix('admin:/clients');
+    return res;
+  }
+
   async bulkSyncBiometricMembers(payload) {
     return this.request('/clients/bulk-biometric-sync', {
       method: 'POST',

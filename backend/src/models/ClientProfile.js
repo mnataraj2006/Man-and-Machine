@@ -112,6 +112,18 @@ const clientProfileSchema = new mongoose.Schema(
     registrationSource: { type: String, enum: ['SELF_REGISTERED', 'ADMIN_REGISTERED'], default: 'SELF_REGISTERED' },
     status: { type: String, enum: ['ACTIVE', 'SUSPENDED', 'INACTIVE'], default: 'ACTIVE', index: true },
     accountAccessStatus: { type: String, enum: ['ACTIVE', 'NOT_CREATED', 'INVITATION_PENDING'], default: 'ACTIVE', index: true },
+    isDeleted: { type: Boolean, default: false, index: true },
+    deletedAt: { type: Date, default: null, index: true },
+    deletedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    deletionReason: { type: String, trim: true, default: '' },
+    preDeletionStatus: { type: String, enum: ['ACTIVE', 'SUSPENDED', 'INACTIVE', ''], default: '' },
+    biometricRemovalStatus: {
+      type: String,
+      enum: ['NONE', 'PENDING', 'PARTIAL', 'ACKNOWLEDGED', 'VERIFIED', 'FAILED', 'UNSUPPORTED_HARDWARE'],
+      default: 'NONE',
+    },
+    biometricRemovalUpdatedAt: { type: Date, default: null },
+    biometricRemovalSummary: { type: mongoose.Schema.Types.Mixed, default: null },
   },
   {
     timestamps: true,
@@ -134,6 +146,7 @@ clientProfileSchema.index({ tenantId: 1, branchId: 1, createdAt: -1 });
 clientProfileSchema.index({ tenantId: 1, userId: 1, createdAt: -1 });
 clientProfileSchema.index({ branchId: 1, trainerId: 1, createdAt: -1 });
 clientProfileSchema.index({ trainerId: 1 });
+clientProfileSchema.index({ tenantId: 1, isDeleted: 1, deletedAt: -1 });
 
 // Automatically assign permanent sequential numeric Member ID on creation
 clientProfileSchema.pre('save', async function () {

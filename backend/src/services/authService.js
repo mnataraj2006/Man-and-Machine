@@ -304,6 +304,12 @@ const loginUser = async ({ email, password, tenantSlug = '', mfaCode = '', recov
     throw error;
   }
 
+  if (user.isDeleted) {
+    const error = new Error('This member account has been deleted. Please contact your administrator.');
+    error.statusCode = 403;
+    throw error;
+  }
+
   if (user.status === 'INACTIVE') {
     const error = new Error('This account has been deactivated. Please contact your administrator.');
     error.statusCode = 403;

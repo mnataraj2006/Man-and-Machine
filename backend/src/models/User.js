@@ -117,6 +117,15 @@ const userSchema = new mongoose.Schema(
       default: 'ACTIVE',
       index: true,
     },
+    isDeleted: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    deletedAt: {
+      type: Date,
+      default: null,
+    },
     tokenVersion: {
       type: Number,
       default: 0,

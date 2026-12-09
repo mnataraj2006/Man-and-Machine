@@ -22,7 +22,7 @@ const biometricDeviceCommandSchema = new mongoose.Schema(
     },
     commandType: {
       type: String,
-      enum: ['INFO', 'CHECK', 'DATA_QUERY_USERINFO', 'DATA_UPDATE_USERINFO'],
+      enum: ['INFO', 'CHECK', 'DATA_QUERY_USERINFO', 'DATA_UPDATE_USERINFO', 'DATA_DELETE_USERINFO'],
       required: true,
     },
     commandPayload: {
@@ -43,7 +43,7 @@ const biometricDeviceCommandSchema = new mongoose.Schema(
     },
     accessControlAction: {
       type: String,
-      enum: ['', 'REVOKE_ACCESS', 'RESTORE_ACCESS', 'USER_SYNC'],
+      enum: ['', 'REVOKE_ACCESS', 'RESTORE_ACCESS', 'USER_SYNC', 'DELETE_USER'],
       default: '',
     },
     desiredAccessGroup: {

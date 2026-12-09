@@ -768,6 +768,11 @@ const reconcileUnmappedAttendance = async ({
       err.statusCode = 404;
       throw err;
     }
+    if (clientProfile.isDeleted) {
+      const err = new Error('Cannot record attendance for a deleted member.');
+      err.statusCode = 400;
+      throw err;
+    }
     linkedUserId = clientProfile.userId || null;
     targetBranchId = clientProfile.branchId;
   } else if (targetType === 'EMPLOYEE') {

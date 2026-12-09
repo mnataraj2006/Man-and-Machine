@@ -28,8 +28,10 @@ import {
   AlertTriangle,
   Check,
   ArrowUpDown,
+  Trash2,
 } from 'lucide-react';
 import PortalActionMenu from '../Common/PortalActionMenu.jsx';
+import DeletedMembersPanel from './DeletedMembersPanel.jsx';
 import useMediaQuery from '../../hooks/useMediaQuery.js';
 
 export const DEFAULT_COLUMNS = [
@@ -192,6 +194,11 @@ export default function MemberDirectoryView({
   onBulkSyncBiometric,
   onBulkSendReminders,
   onBulkArchive,
+  onDeleteSingleMember,
+  onBulkDelete,
+  onMemberRestored,
+  onFeedback,
+  userRole = 'ADMIN',
   biometricDevices = [],
   storageKeyPrefix = 'gymos_members',
 }) {
@@ -232,6 +239,8 @@ export default function MemberDirectoryView({
   const [showColumnSettings, setShowColumnSettings] = useState(false);
   const [openRowMenuId, setOpenRowMenuId] = useState(null);
   const [selectedIds, setSelectedIds] = useState([]);
+  const [selectAllMatching, setSelectAllMatching] = useState(false);
+  const [directoryTab, setDirectoryTab] = useState('ACTIVE');
 
   // Bulk modals state
   const [bulkTrainerOpen, setBulkTrainerOpen] = useState(false);
@@ -603,11 +612,25 @@ export default function MemberDirectoryView({
             setOpenRowMenuId(null);
             onArchiveSingleMember(c);
           }}
-          className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-red-600 hover:bg-red-50 cursor-pointer"
+          className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
         >
-          <Archive className="w-4 h-4 text-red-500" />
+          <Archive className="w-4 h-4 text-slate-400" />
           Archive Member
         </button>
+        {onDeleteSingleMember && (
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpenRowMenuId(null);
+              onDeleteSingleMember(c);
+            }}
+            className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-red-600 hover:bg-red-50 cursor-pointer"
+          >
+            <Trash2 className="w-4 h-4 text-red-500" />
+            Delete Member
+          </button>
+        )}
       </PortalActionMenu>
     );
   };
@@ -663,6 +686,36 @@ export default function MemberDirectoryView({
         </div>
       </div>
 
+      {/* ── DIRECTORY VIEW TABS (ACTIVE vs DELETED) ── */}
+      <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
+        <button
+          type="button"
+          onClick={() => setDirectoryTab('ACTIVE')}
+          className={`px-3.5 py-1.5 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer ${
+            directoryTab === 'ACTIVE'
+              ? 'bg-slate-900 text-white'
+              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+          }`}
+        >
+          Active Members
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setOpenRowMenuId(null);
+            setDirectoryTab('DELETED');
+          }}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer ${
+            directoryTab === 'DELETED'
+              ? 'bg-[#D62E1F] text-white'
+              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+          }`}
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+          Deleted Members
+        </button>
+      </div>
+
       {/* ── FEEDBACK BANNER ── */}
       {actionFeedback && (
         <div
@@ -685,7 +738,16 @@ export default function MemberDirectoryView({
         </div>
       )}
 
-      {/* ── 4. COMPACT HORIZONTAL MEMBERSHIP STATISTICS ── */}
+      {directoryTab === 'DELETED' ? (
+        <DeletedMembersPanel
+          branches={branches}
+          onMemberRestored={onMemberRestored}
+          onFeedback={onFeedback}
+          userRole={userRole}
+        />
+      ) : (
+        <>
+          {/* ── 4. COMPACT HORIZONTAL MEMBERSHIP STATISTICS ── */}
       <div className="grid grid-cols-2 sm:grid-cols-5 border border-slate-200 rounded-lg divide-y sm:divide-y-0 sm:divide-x divide-slate-200 bg-slate-50/60 overflow-hidden">
         {summaryItems.map((item) => {
           const isSelected = membershipStatus === item.key;
@@ -1034,11 +1096,27 @@ export default function MemberDirectoryView({
       {/* ── 10. CONTEXTUAL BULK ACTION TOOLBAR ── */}
       {selectedIds.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-lg bg-slate-900 text-white text-[13px]">
-          <div className="flex items-center gap-3">
-            <span className="font-semibold">{selectedIds.length} member(s) selected</span>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-semibold">
+              {selectAllMatching
+                ? `All ${totalCount} matching member(s) selected`
+                : `${selectedIds.length} member(s) selected on this page`}
+            </span>
+            {allOnPageSelected && totalCount > clients.length && !selectAllMatching && (
+              <button
+                type="button"
+                onClick={() => setSelectAllMatching(true)}
+                className="text-amber-300 hover:text-amber-200 underline font-medium cursor-pointer"
+              >
+                Select all {totalCount} matching members across pages
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => setSelectedIds([])}
+              onClick={() => {
+                setSelectedIds([]);
+                setSelectAllMatching(false);
+              }}
               className="text-slate-300 hover:text-white underline cursor-pointer"
             >
               Clear selection
@@ -1088,10 +1166,20 @@ export default function MemberDirectoryView({
             <button
               type="button"
               onClick={() => setBulkArchiveOpen(true)}
-              className="px-3 py-1.5 rounded-md bg-[#D62E1F] hover:bg-[#B82518] font-medium cursor-pointer"
+              className="px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 font-medium cursor-pointer"
             >
               Archive Selected
             </button>
+            {onBulkDelete && (
+              <button
+                type="button"
+                onClick={() => onBulkDelete({ memberIds: selectedIds, selectAllMatching })}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#D62E1F] hover:bg-[#B82518] font-semibold cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Delete Selected
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -1442,6 +1530,8 @@ export default function MemberDirectoryView({
           </button>
         </div>
       </div>
+        </>
+      )}
 
       {/* ── BULK ASSIGN TRAINER MODAL ── */}
       {bulkTrainerOpen && (

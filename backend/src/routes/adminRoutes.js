@@ -63,12 +63,19 @@ router.delete('/branches/:id', requireTenantPermission('branches.manage'), admin
 // 3. Client Management
 router.get('/clients', adminController.getClients);
 router.post('/clients', adminController.createClient);
+router.get('/clients/deleted', adminController.getDeletedMembersList);
+router.post('/clients/delete-preview', adminController.previewMemberDeletion);
+router.post('/clients/bulk-delete', adminController.bulkDeleteMembers);
 router.post('/clients/bulk-assign-trainer', adminController.bulkAssignTrainer);
 router.post('/clients/bulk-archive', adminController.bulkArchiveMembers);
 router.post('/clients/bulk-biometric-sync', adminController.bulkSyncBiometricMembers);
 router.post('/clients/bulk-reminders', adminController.bulkSendReminders);
 router.get('/clients/:id', adminController.getClientDetails);
 router.put('/clients/:id', adminController.updateClient);
+router.delete('/clients/:id', adminController.deleteSingleMember);
+router.post('/clients/:id/restore', adminController.restoreDeletedMember);
+router.post('/clients/:id/biometric-cleanup/retry', adminController.retryMemberBiometricDeletion);
+router.delete('/clients/:id/permanent', adminController.permanentDeleteMemberHandler);
 router.post('/clients/:id/login-access', adminController.createClientLoginAccess);
 router.post('/clients/:id/resend-invitation', adminController.resendClientInvitation);
 router.put('/clients/:id/status', adminController.updateClientStatus);

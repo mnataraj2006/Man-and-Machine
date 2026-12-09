@@ -30,6 +30,7 @@ import {
   ShieldCheck,
   UserCog,
   Fingerprint,
+  Trash2,
 } from 'lucide-react';
 import adminService from '../../services/adminService.js';
 import biometricService from '../../services/biometricService.js';
@@ -37,11 +38,12 @@ import TrainerAvatar from '../../components/UI/TrainerAvatar.jsx';
 import BiometricAccessModal from '../../components/Admin/BiometricAccessModal.jsx';
 import MembershipRenewalModal from '../../components/Admin/MembershipRenewalModal.jsx';
 import MemberDirectoryView from '../../components/Admin/MemberDirectoryView.jsx';
+import MemberDeleteConfirmModal from '../../components/Admin/MemberDeleteConfirmModal.jsx';
 import { mapBiometricUiState } from '../../utils/biometricStatus.js';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
 
 export default function Clients({ onNavigate = null }) {
-  const { branches, selectedBranch, hasFeature } = useAdmin();
+  const { branches, selectedBranch, hasFeature, user } = useAdmin();
   const canCreateClientLogin = hasFeature ? hasFeature('CLIENT_LOGIN') : true;
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -561,6 +563,94 @@ export default function Clients({ onNavigate = null }) {
       await fetchClients();
     } catch (err) {
       showFeedback('error', err.message || 'Failed to archive members.');
+    }
+  };
+
+  const [deleteModal, setDeleteModal] = useState({
+    open: false,
+    memberIds: [],
+    selectAllMatching: false,
+    loadingPreview: false,
+    preview: null,
+    previewError: '',
+    reason: '',
+    confirmText: '',
+    submitting: false,
+    submitError: '',
+  });
+
+  const openDeleteConfirmation = async ({ memberIds = [], selectAllMatching = false }) => {
+    const filters = {
+      search: appliedSearch || undefined,
+      branchId: branchFilter !== 'ALL' ? branchFilter : undefined,
+      membershipStatus: membershipStatus !== 'ALL' ? membershipStatus : undefined,
+      accountStatus: accountStatus !== 'ALL' ? accountStatus : undefined,
+      trainerId: trainerFilter !== 'ALL' ? trainerFilter : undefined,
+    };
+    setDeleteModal({
+      open: true,
+      memberIds,
+      selectAllMatching,
+      loadingPreview: true,
+      preview: null,
+      previewError: '',
+      reason: '',
+      confirmText: '',
+      submitting: false,
+      submitError: '',
+    });
+    try {
+      const preview = await adminService.previewMemberDeletion({
+        memberIds,
+        selectAllMatching,
+        filters,
+      });
+      setDeleteModal((prev) => ({ ...prev, loadingPreview: false, preview }));
+    } catch (err) {
+      setDeleteModal((prev) => ({
+        ...prev,
+        loadingPreview: false,
+        previewError: err.message || 'Failed to inspect member deletion impact.',
+      }));
+    }
+  };
+
+  const handleConfirmMemberDeletion = async () => {
+    if (deleteModal.submitting) return;
+    setDeleteModal((prev) => ({ ...prev, submitting: true, submitError: '' }));
+    const filters = {
+      search: appliedSearch || undefined,
+      branchId: branchFilter !== 'ALL' ? branchFilter : undefined,
+      membershipStatus: membershipStatus !== 'ALL' ? membershipStatus : undefined,
+      accountStatus: accountStatus !== 'ALL' ? accountStatus : undefined,
+      trainerId: trainerFilter !== 'ALL' ? trainerFilter : undefined,
+    };
+    try {
+      let res;
+      if (deleteModal.selectAllMatching || deleteModal.memberIds.length > 1) {
+        res = await adminService.bulkDeleteMembers({
+          memberIds: deleteModal.memberIds,
+          selectAllMatching: deleteModal.selectAllMatching,
+          filters,
+          reason: deleteModal.reason,
+        });
+      } else {
+        res = await adminService.deleteMember(deleteModal.memberIds[0], {
+          reason: deleteModal.reason,
+        });
+      }
+      setDeleteModal((prev) => ({ ...prev, open: false, submitting: false }));
+      setSelectedClientId(null);
+      setClientDetailData(null);
+      setActionSheetClient(null);
+      showFeedback('success', res.message || 'Member(s) deleted safely.');
+      await fetchClients();
+    } catch (err) {
+      setDeleteModal((prev) => ({
+        ...prev,
+        submitting: false,
+        submitError: err.message || 'Failed to delete member(s).',
+      }));
     }
   };
 
@@ -1494,6 +1584,13 @@ export default function Clients({ onNavigate = null }) {
         onBulkSyncBiometric={handleBulkSyncBiometric}
         onBulkSendReminders={handleBulkSendReminders}
         onBulkArchive={handleBulkArchive}
+        onDeleteSingleMember={(c) => openDeleteConfirmation({ memberIds: [c.id || c._id], selectAllMatching: false })}
+        onBulkDelete={({ memberIds, selectAllMatching }) =>
+          openDeleteConfirmation({ memberIds, selectAllMatching })
+        }
+        onMemberRestored={fetchClients}
+        onFeedback={showFeedback}
+        userRole={user?.role}
         biometricDevices={biometricDevices}
       />
 
@@ -1647,6 +1744,17 @@ export default function Clients({ onNavigate = null }) {
                       <span className="truncate">Reactivate</span>
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActionSheetClient(null);
+                      openDeleteConfirmation({ memberIds: [sheetId], selectAllMatching: false });
+                    }}
+                    className="col-span-2 min-h-[48px] px-3 py-2.5 rounded-xl bg-red-600/15 hover:bg-red-600/25 border border-red-500/40 text-xs font-bold uppercase tracking-wider text-red-400 flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4 shrink-0" />
+                    <span>Delete Member</span>
+                  </button>
                 </div>
               </div>
             </div>
@@ -2482,7 +2590,20 @@ export default function Clients({ onNavigate = null }) {
             </div>
 
             {/* Sticky Footer */}
-            <div className="px-5 py-3.5 border-t border-[#1E1E24] bg-[#111114] flex items-center justify-end gap-2 shrink-0">
+            <div className="px-5 py-3.5 border-t border-[#1E1E24] bg-[#16161A] flex items-center justify-between gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() =>
+                  openDeleteConfirmation({
+                    memberIds: [clientDetailData?.profile?._id || selectedClientId],
+                    selectAllMatching: false,
+                  })
+                }
+                className="min-h-[44px] px-4 py-2 rounded-lg bg-red-600/15 hover:bg-red-600/25 border border-red-500/40 text-xs font-bold uppercase text-red-400 inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Delete Member
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -3885,6 +4006,23 @@ export default function Clients({ onNavigate = null }) {
             handleOpenClientDetails(selectedClientId, 'membership');
           }
         }}
+      />
+
+      {/* ── MEMBER DELETION CONFIRMATION MODAL ── */}
+      <MemberDeleteConfirmModal
+        open={deleteModal.open}
+        loadingPreview={deleteModal.loadingPreview}
+        preview={deleteModal.preview}
+        previewError={deleteModal.previewError}
+        selectAllMatching={deleteModal.selectAllMatching}
+        reason={deleteModal.reason}
+        onReasonChange={(val) => setDeleteModal((prev) => ({ ...prev, reason: val }))}
+        confirmText={deleteModal.confirmText}
+        onConfirmTextChange={(val) => setDeleteModal((prev) => ({ ...prev, confirmText: val }))}
+        submitting={deleteModal.submitting}
+        submitError={deleteModal.submitError}
+        onClose={() => setDeleteModal((prev) => ({ ...prev, open: false }))}
+        onConfirm={handleConfirmMemberDeletion}
       />
     </div>
   );
