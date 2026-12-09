@@ -527,10 +527,14 @@ async function finalizePendingRegistration({ pendingReg, paymentId, signature = 
   }
 
   // Atomically claim into PROCESSING (never mark COMPLETED before provisioning succeeds!)
+  const staleProcessingCutoff = new Date(Date.now() - 60 * 1000);
   const claimed = await PendingGymRegistration.findOneAndUpdate(
     {
       _id: current._id,
-      status: { $in: ['PENDING_PAYMENT', 'PAYMENT_VERIFIED', 'FAILED', 'RECOVERY_REQUIRED'] },
+      $or: [
+        { status: { $in: ['PENDING_PAYMENT', 'PAYMENT_VERIFIED', 'FAILED', 'RECOVERY_REQUIRED'] } },
+        { status: 'PROCESSING', updatedAt: { $lt: staleProcessingCutoff } },
+      ],
     },
     {
       $set: {
@@ -576,12 +580,9 @@ async function finalizePendingRegistration({ pendingReg, paymentId, signature = 
       // Check whether a partial prior non-transactional attempt already created records (recovery safety)
       let existingUser = await User.findOne({ email: claimed.owner.email }).session(session || null);
       if (existingUser) {
-        const existingTenant = existingUser.tenantId ? await Tenant.findById(existingUser.tenantId).session(session || null) : null;
-        if (!existingTenant) {
-          const err = new Error('This owner email was already registered.');
-          err.statusCode = 409;
-          throw err;
-        }
+        const err = new Error('This owner email is already registered to an existing gym. Please sign in or use a different email address.');
+        err.statusCode = 409;
+        throw err;
       }
 
       const finalSlug = await generateUniqueSlug(claimed.gym.name, claimed.gym.slug);
@@ -1001,7 +1002,7 @@ async function completeSandboxRegistration({ orderId, sandboxAccessKey = '', act
     throw err;
   }
 
-  if (pendingReg.status === 'COMPLETED' && pendingReg.payment?.paymentId) {
+  if (pendingReg.payment?.paymentId && ['COMPLETED', 'RECOVERY_REQUIRED', 'FAILED'].includes(pendingReg.status)) {
     return verifyAndCompleteRegistration({
       orderId,
       paymentId: pendingReg.payment.paymentId,
