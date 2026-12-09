@@ -3006,8 +3006,8 @@ const getDevicesOverview = async (query = {}) => {
           .lean()
       : Promise.resolve([]),
     resolveBridgeConnectivityState({
-      tenantId: bridgeStateFilter.tenantId || tenantId || null,
-      branchId: branchId && branchId !== 'ALL' ? branchId : null,
+      tenantId: bridgeStateFilter.tenantId || query.tenantId || null,
+      branchId: query.branchId && query.branchId !== 'ALL' ? query.branchId : null,
     }),
     deviceIds.length > 0
       ? BiometricDeviceCommand.aggregate([
