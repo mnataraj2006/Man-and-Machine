@@ -6,6 +6,7 @@ import {
   Bell,
   CheckCircle2,
   Cpu,
+  CreditCard,
   Database,
   ExternalLink,
   History,
@@ -34,6 +35,7 @@ const CATEGORIES = [
   { id: 'security', label: 'Security & Access', icon: Shield },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'integrations', label: 'Integrations', icon: Plug },
+  { id: 'payments', label: 'Payment & Sandbox', icon: CreditCard },
   { id: 'defaults', label: 'Platform Defaults', icon: Sliders },
   { id: 'features', label: 'Features & Modules', icon: Sparkles },
   { id: 'maintenance', label: 'Maintenance', icon: Wrench },
@@ -169,6 +171,35 @@ export default function PlatformSettingsView({
   const [historyItems, setHistoryItems] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyCategory, setHistoryCategory] = useState('ALL');
+  const [paymentConfig, setPaymentConfig] = useState(null);
+  const [paymentConfigLoading, setPaymentConfigLoading] = useState(false);
+  const [testerEmailInput, setTesterEmailInput] = useState('');
+  const [testerNoteInput, setTesterNoteInput] = useState('');
+  const [inviteLabelInput, setInviteLabelInput] = useState('Sandbox Test Invite');
+  const [inviteHoursInput, setInviteHoursInput] = useState(24);
+  const [newInviteToken, setNewInviteToken] = useState('');
+  const [testerBusy, setTesterBusy] = useState(false);
+  const [testerError, setTesterError] = useState('');
+
+  useEffect(() => {
+    if (activeTab !== 'payments') return;
+    let cancelled = false;
+    setPaymentConfigLoading(true);
+    platformService
+      .getPaymentConfig()
+      .then((res) => {
+        if (!cancelled) setPaymentConfig(res.config || null);
+      })
+      .catch((err) => {
+        if (!cancelled) setTesterError(err.message || 'Failed to load payment configuration.');
+      })
+      .finally(() => {
+        if (!cancelled) setPaymentConfigLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab]);
 
   useEffect(() => {
     const next = normalizeDraft(settings);
@@ -1024,6 +1055,266 @@ export default function PlatformSettingsView({
                   />
                 </div>
               </div>
+            </div>
+          )}
+
+          {/* 5B. PAYMENT & SANDBOX CONFIGURATION */}
+          {activeTab === 'payments' && (
+            <div className="space-y-5">
+              <div>
+                <h2 className="text-base font-bold uppercase text-white">Payment &amp; Sandbox Testing Configuration</h2>
+                <p className="text-[#8E8E8E] mt-0.5">
+                  Environment-controlled payment mode, gateway readiness, and authorized sandbox test registrations.
+                </p>
+              </div>
+
+              {testerError && (
+                <div className="p-3 rounded-lg border border-red-500/35 bg-red-500/10 text-red-300 text-xs">
+                  {testerError}
+                </div>
+              )}
+
+              {paymentConfigLoading && !paymentConfig ? (
+                <div className="p-6 text-center text-xs text-[#9CA0A8]">Loading payment configuration...</div>
+              ) : paymentConfig ? (
+                <>
+                  {paymentConfig.sandboxTestingEnabled && (
+                    <div className="p-4 rounded-xl border border-amber-500/40 bg-amber-500/10 flex items-start gap-3">
+                      <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                      <div className="text-xs text-amber-200 space-y-1">
+                        <div className="font-bold uppercase tracking-wide">Sandbox Testing Mode Enabled</div>
+                        <p>
+                          Simulated payment completion is active for authorized testers. Sandbox transactions and test tenants are isolated from live revenue analytics. Set <code className="text-amber-100">PAYMENT_MODE=live</code> and remove <code className="text-amber-100">ALLOW_SANDBOX_PAYMENTS=true</code> before commercial launch.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <div className="p-4 rounded-xl border border-[#2A2A32] bg-[#16161A]">
+                      <div className="text-[11px] uppercase text-[#9CA0A8]">Current Payment Mode</div>
+                      <div className="mt-1 text-lg font-bold text-white">
+                        {paymentConfig.paymentMode === 'LIVE' ? 'Live (Razorpay)' : 'Sandbox (Testing)'}
+                      </div>
+                      <div className="text-[11px] text-[#9CA0A8] mt-0.5">Controlled by PAYMENT_MODE</div>
+                    </div>
+
+                    <div className="p-4 rounded-xl border border-[#2A2A32] bg-[#16161A]">
+                      <div className="text-[11px] uppercase text-[#9CA0A8]">Gateway Configuration</div>
+                      <div className={`mt-1 text-lg font-bold ${paymentConfig.gatewayConfigured ? 'text-emerald-400' : 'text-amber-400'}`}>
+                        {paymentConfig.gatewayConfigured ? 'Configured' : 'Not Configured'}
+                      </div>
+                      <div className="text-[11px] text-[#9CA0A8] mt-0.5">
+                        Sandbox Testing: {paymentConfig.sandboxTestingEnabled ? 'Enabled' : 'Disabled'}
+                      </div>
+                    </div>
+
+                    <div className="p-4 rounded-xl border border-[#2A2A32] bg-[#16161A]">
+                      <div className="text-[11px] uppercase text-[#9CA0A8]">Isolated Test Data</div>
+                      <div className="mt-1 text-lg font-bold text-white">
+                        {paymentConfig.testTenantCount} Test Gym(s) · {paymentConfig.testTransactionCount} Test Txn(s)
+                      </div>
+                      <div className="text-[11px] text-[#9CA0A8] mt-0.5">Excluded from live revenue</div>
+                    </div>
+                  </div>
+
+                  {/* Authorized Tester Emails */}
+                  <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-3">
+                    <div>
+                      <h3 className="text-sm font-bold text-white">Authorized Sandbox Tester Emails</h3>
+                      <p className="text-xs text-[#9CA0A8]">
+                        Only allowlisted emails (or holders of a valid test invite code) can complete sandbox gym registrations in production.
+                      </p>
+                    </div>
+
+                    {paymentConfig.envAllowedEmails?.length > 0 && (
+                      <div className="text-xs text-[#9CA0A8]">
+                        Environment allowlist (<code className="text-white">SANDBOX_ALLOWED_EMAILS</code>):{' '}
+                        <span className="text-emerald-300">{paymentConfig.envAllowedEmails.join(', ')}</span>
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap gap-2">
+                      <input
+                        type="email"
+                        value={testerEmailInput}
+                        onChange={(e) => setTesterEmailInput(e.target.value)}
+                        placeholder="tester@example.com"
+                        className="flex-1 min-w-[200px] px-3 py-2 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-white"
+                      />
+                      <input
+                        type="text"
+                        value={testerNoteInput}
+                        onChange={(e) => setTesterNoteInput(e.target.value)}
+                        placeholder="Note (optional)"
+                        className="w-44 px-3 py-2 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-white"
+                      />
+                      <button
+                        type="button"
+                        disabled={testerBusy || !testerEmailInput.trim()}
+                        onClick={async () => {
+                          setTesterBusy(true);
+                          setTesterError('');
+                          try {
+                            const res = await platformService.manageSandboxTesters({
+                              action: 'ADD_EMAIL',
+                              email: testerEmailInput.trim(),
+                              note: testerNoteInput.trim(),
+                            });
+                            setPaymentConfig(res.config);
+                            setTesterEmailInput('');
+                            setTesterNoteInput('');
+                          } catch (err) {
+                            setTesterError(err.message || 'Failed to authorize email.');
+                          } finally {
+                            setTesterBusy(false);
+                          }
+                        }}
+                        className="px-4 py-2 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                      >
+                        Authorize Email
+                      </button>
+                    </div>
+
+                    {paymentConfig.authorizedEmails?.length > 0 && (
+                      <div className="divide-y divide-[#2A2A32] border border-[#2A2A32] rounded-lg">
+                        {paymentConfig.authorizedEmails.map((item) => (
+                          <div key={item.email} className="px-3 py-2 flex items-center justify-between text-xs">
+                            <div>
+                              <span className="font-semibold text-white">{item.email}</span>
+                              {item.note && <span className="ml-2 text-[#9CA0A8]">({item.note})</span>}
+                            </div>
+                            <button
+                              type="button"
+                              disabled={testerBusy}
+                              onClick={async () => {
+                                setTesterBusy(true);
+                                try {
+                                  const res = await platformService.manageSandboxTesters({
+                                    action: 'REMOVE_EMAIL',
+                                    email: item.email,
+                                  });
+                                  setPaymentConfig(res.config);
+                                } finally {
+                                  setTesterBusy(false);
+                                }
+                              }}
+                              className="text-red-400 hover:underline cursor-pointer"
+                            >
+                              Revoke
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Expiring Test Access Codes */}
+                  <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-3">
+                    <div>
+                      <h3 className="text-sm font-bold text-white">Expiring Sandbox Access Codes</h3>
+                      <p className="text-xs text-[#9CA0A8]">
+                        Generate temporary access codes for testers who register with arbitrary emails.
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      <input
+                        type="text"
+                        value={inviteLabelInput}
+                        onChange={(e) => setInviteLabelInput(e.target.value)}
+                        placeholder="Label"
+                        className="flex-1 min-w-[180px] px-3 py-2 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-white"
+                      />
+                      <select
+                        value={inviteHoursInput}
+                        onChange={(e) => setInviteHoursInput(Number(e.target.value))}
+                        className="px-3 py-2 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-white"
+                      >
+                        <option value={4}>4 hours</option>
+                        <option value={24}>24 hours</option>
+                        <option value={72}>3 days</option>
+                        <option value={168}>7 days</option>
+                      </select>
+                      <button
+                        type="button"
+                        disabled={testerBusy}
+                        onClick={async () => {
+                          setTesterBusy(true);
+                          setTesterError('');
+                          try {
+                            const res = await platformService.manageSandboxTesters({
+                              action: 'CREATE_TOKEN',
+                              label: inviteLabelInput.trim(),
+                              expiresInHours: inviteHoursInput,
+                            });
+                            setNewInviteToken(res.token || '');
+                            setPaymentConfig(res.config);
+                          } catch (err) {
+                            setTesterError(err.message || 'Failed to generate invite code.');
+                          } finally {
+                            setTesterBusy(false);
+                          }
+                        }}
+                        className="px-4 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#3A3A44] text-white text-xs font-semibold cursor-pointer"
+                      >
+                        Generate Access Code
+                      </button>
+                    </div>
+
+                    {newInviteToken && (
+                      <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/35 text-xs text-emerald-200 flex items-center justify-between gap-2">
+                        <span>
+                          New Sandbox Access Code (copy now, shown once):{' '}
+                          <strong className="text-white select-all">{newInviteToken}</strong>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setNewInviteToken('')}
+                          className="text-emerald-300 hover:text-white cursor-pointer"
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                    )}
+
+                    {paymentConfig.inviteTokens?.length > 0 && (
+                      <div className="divide-y divide-[#2A2A32] border border-[#2A2A32] rounded-lg">
+                        {paymentConfig.inviteTokens.map((tok) => (
+                          <div key={tok._id} className="px-3 py-2 flex items-center justify-between text-xs">
+                            <div>
+                              <span className="font-semibold text-white">{tok.label}</span>
+                              <span className="ml-2 text-[#9CA0A8]">
+                                ({tok.tokenPrefix}…) • Used {tok.usedCount}/{tok.maxUses} •{' '}
+                                {tok.expired ? 'Expired' : `Expires ${new Date(tok.expiresAt).toLocaleString()}`}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={testerBusy}
+                              onClick={async () => {
+                                setTesterBusy(true);
+                                try {
+                                  const res = await platformService.manageSandboxTesters({
+                                    action: 'REVOKE_TOKEN',
+                                    tokenId: tok._id,
+                                  });
+                                  setPaymentConfig(res.config);
+                                } finally {
+                                  setTesterBusy(false);
+                                }
+                              }}
+                              className="text-red-400 hover:underline cursor-pointer"
+                            >
+                              Revoke
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </>
+              ) : null}
             </div>
           )}
 

@@ -101,5 +101,7 @@ router.get('/settings', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), p
 router.put('/settings', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.updatePlatformSettings);
 router.post('/settings/test-integration', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.testPlatformIntegration);
 router.get('/settings/history', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.getPlatformSettingsHistory);
+router.get('/settings/payment-config', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.getPaymentConfiguration);
+router.post('/settings/sandbox-testers', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.manageSandboxTesters);
 
 module.exports = router;

@@ -147,6 +147,13 @@ const tenantSchema = new mongoose.Schema(
         timestamp: { type: Date, default: Date.now },
       },
     ],
+    isTestTenant: { type: Boolean, default: false, index: true },
+    billingEnvironment: {
+      type: String,
+      enum: ['SANDBOX', 'LIVE', 'UNKNOWN'],
+      default: 'LIVE',
+      index: true,
+    },
   },
   {
     timestamps: true,

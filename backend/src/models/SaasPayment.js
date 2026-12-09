@@ -33,6 +33,11 @@ const saasPaymentSchema = new mongoose.Schema(
       default: 'SANDBOX',
       index: true,
     },
+    isTestTransaction: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
     billingInterval: {
       type: String,
       enum: ['MONTHLY', 'QUARTERLY', 'ANNUAL'],

@@ -1046,10 +1046,14 @@ function resolveRevenueDateRange({ preset = '30d', from = '', to = '' } = {}) {
   return { preset, start, end, prevStart, prevEnd };
 }
 
-function buildPaymentMatchFilter({ start, end, tenantId = '', planId = '', status = '', provider = '' } = {}) {
+function buildPaymentMatchFilter({ start, end, tenantId = '', planId = '', status = '', provider = '', includeSandbox = false } = {}) {
   const match = {
     createdAt: { $gte: start, $lte: end },
   };
+  if (!includeSandbox) {
+    match.environment = { $ne: 'SANDBOX' };
+    match.isTestTransaction = { $ne: true };
+  }
   if (tenantId && mongoose.Types.ObjectId.isValid(tenantId)) {
     match.tenantId = new mongoose.Types.ObjectId(tenantId);
   }
@@ -2675,12 +2679,13 @@ async function buildSettingsWorkspace(settingsDoc) {
         purpose: 'Gym owner SaaS plan subscriptions, upgrades, and webhook reconciliation',
         configurationStatus: paymentProvider === 'RAZORPAY' ? 'CONFIGURED_LIVE' : 'SANDBOX_MODE',
         connectionStatus: paymentProvider === 'RAZORPAY' ? 'LIVE_CONFIGURED' : 'SANDBOX_ACTIVE',
-        configurationSource: 'Environment Variables (SAAS_BILLING_MODE / RAZORPAY_KEY_ID)',
+        configurationSource: 'Environment Variables (PAYMENT_MODE / ALLOW_SANDBOX_PAYMENTS / RAZORPAY_KEY_ID)',
         lastActivityAt: null,
         lastError: failedWebhooks > 0 ? `${failedWebhooks} failed webhook event(s)` : null,
         testSupported: false,
         details: {
           mode: paymentProvider,
+          sandboxTestingEnabled: require('./saasPaymentGatewayService').isSandboxPaymentsAllowed(),
           failedWebhooks,
         },
       },

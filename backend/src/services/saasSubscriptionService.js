@@ -1790,6 +1790,11 @@ async function getTenantInvoiceById(tenantId, invoiceId) {
 }
 
 async function getPlatformAnalytics() {
+  const nonSandboxPaymentFilter = { environment: { $ne: 'SANDBOX' }, isTestTransaction: { $ne: true } };
+  const liveTenantDocs = await Tenant.find({ isTestTenant: { $ne: true } }).select('_id').lean();
+  const liveTenantIds = liveTenantDocs.map((t) => t._id);
+  const testTenantCount = await Tenant.countDocuments({ isTestTenant: true });
+
   const [
     totalGyms,
     subs,
@@ -1797,22 +1802,24 @@ async function getPlatformAnalytics() {
     refundedPayments,
     outstandingInvs,
     plans,
+    testTransactionCount,
   ] = await Promise.all([
-    Tenant.countDocuments(),
-    SaasSubscription.find({}).populate('planId', 'name code pricing').lean(),
+    Promise.resolve(liveTenantIds.length),
+    SaasSubscription.find({ tenantId: { $in: liveTenantIds } }).populate('planId', 'name code pricing').lean(),
     SaasPayment.aggregate([
-      { $match: { status: 'CAPTURED' } },
+      { $match: { status: 'CAPTURED', ...nonSandboxPaymentFilter } },
       { $group: { _id: null, total: { $sum: '$amount' }, count: { $sum: 1 } } },
     ]),
     SaasPayment.aggregate([
-      { $match: { status: 'REFUNDED' } },
+      { $match: { status: 'REFUNDED', ...nonSandboxPaymentFilter } },
       { $group: { _id: null, total: { $sum: '$refund.amount' }, count: { $sum: 1 } } },
     ]),
     SaasInvoice.aggregate([
-      { $match: { status: { $in: ['ISSUED', 'OVERDUE'] } } },
+      { $match: { status: { $in: ['ISSUED', 'OVERDUE'] }, environment: { $ne: 'SANDBOX' }, isTestInvoice: { $ne: true } } },
       { $group: { _id: null, total: { $sum: '$totalAmount' }, count: { $sum: 1 } } },
     ]),
     SaasPlan.find({}).sort({ sortOrder: 1 }).lean(),
+    SaasPayment.countDocuments({ $or: [{ environment: 'SANDBOX' }, { isTestTransaction: true }] }),
   ]);
 
   const statusCounts = {
@@ -1851,6 +1858,8 @@ async function getPlatformAnalytics() {
 
   return {
     totalGyms,
+    testTenantCount,
+    testTransactionCount,
     statusCounts,
     mrr,
     arr,

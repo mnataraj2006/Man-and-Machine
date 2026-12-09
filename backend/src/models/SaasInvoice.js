@@ -32,6 +32,11 @@ const saasInvoiceSchema = new mongoose.Schema(
       default: 'SANDBOX',
       index: true,
     },
+    isTestInvoice: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
     billingInterval: {
       type: String,
       enum: ['MONTHLY', 'QUARTERLY', 'ANNUAL'],

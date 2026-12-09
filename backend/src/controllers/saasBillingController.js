@@ -19,6 +19,7 @@ const getBillingOverview = async (req, res, next) => {
 
 const getPublicPlans = async (req, res, next) => {
   try {
+    const paymentGateway = require('../services/saasPaymentGatewayService');
     const [plans, registry] = await Promise.all([
       saasSubscriptionService.listPlans({ publicOnly: true }),
       entitlementService.getFeatureRegistryList(),
@@ -33,7 +34,16 @@ const getPublicPlans = async (req, res, next) => {
         configType: f.configType,
         dependsOn: f.dependsOn || [],
       }));
-    res.status(200).json({ success: true, plans, featureCatalog });
+    res.status(200).json({
+      success: true,
+      plans,
+      featureCatalog,
+      paymentConfig: {
+        mode: paymentGateway.getPaymentMode(),
+        provider: paymentGateway.getConfiguredProvider(),
+        sandboxTestingEnabled: paymentGateway.isSandboxPaymentsAllowed(),
+      },
+    });
   } catch (err) {
     next(err);
   }
@@ -131,10 +141,14 @@ const downloadInvoice = async (req, res, next) => {
   try {
     const tenantId = getTenantIdFromReq(req);
     const inv = await saasSubscriptionService.getTenantInvoiceById(tenantId, req.params.id);
+    const isSandboxInvoice = Boolean(inv.isTestInvoice || inv.environment === 'SANDBOX');
+    const sandboxBanner = isSandboxInvoice
+      ? `<div style="background:#FEF3F2;border:1px solid #FECDCA;color:#B42318;padding:10px 14px;border-radius:6px;margin-bottom:16px;font-weight:600;">SANDBOX TEST RECEIPT — NO REAL PAYMENT WAS CHARGED. NOT A VALID TAX INVOICE.</div>`
+      : '';
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>${inv.invoiceNumber}</title>
 <style>body{font-family:sans-serif;max-width:760px;margin:40px auto;color:#111}h1{margin:0}table{width:100%;border-collapse:collapse;margin-top:24px}th,td{border-bottom:1px solid #ddd;padding:10px;text-align:left}.right{text-align:right}</style></head>
-<body><h1>${inv.sellerInfo?.legalName || 'Man & Machine Fitness SaaS'}</h1>
-<p>Invoice: <strong>${inv.invoiceNumber}</strong> | Status: <strong>${inv.status}</strong> | Date: ${new Date(inv.issuedAt).toDateString()}</p>
+<body>${sandboxBanner}<h1>${inv.sellerInfo?.legalName || 'Man & Machine Fitness SaaS'}</h1>
+<p>Invoice: <strong>${inv.invoiceNumber}</strong> | Status: <strong>${inv.status}</strong>${isSandboxInvoice ? ' (SANDBOX TEST)' : ''} | Date: ${new Date(inv.issuedAt).toDateString()}</p>
 <p>Billed To: <strong>${inv.customerInfo?.name || ''}</strong> (${inv.customerInfo?.email || ''}) ${inv.customerInfo?.gstin ? `| GSTIN: ${inv.customerInfo.gstin}` : ''}</p>
 <table><thead><tr><th>Description</th><th>Interval</th><th class="right">Amount</th></tr></thead>
 <tbody><tr><td>${inv.planName} SaaS Subscription</td><td>${inv.billingInterval}</td><td class="right">${inv.currency} ${inv.subtotal}</td></tr>
@@ -419,7 +433,11 @@ const getPublicRegistrationQuote = async (req, res, next) => {
 
 const initiatePublicRegistration = async (req, res, next) => {
   try {
-    const result = await publicGymRegistrationService.initiatePublicRegistration(req.body || {});
+    const sandboxAccessKey = req.body?.sandboxAccessKey || req.headers['x-sandbox-test-key'] || '';
+    const result = await publicGymRegistrationService.initiatePublicRegistration({
+      ...(req.body || {}),
+      sandboxAccessKey,
+    });
     res.status(result.alreadyCompleted ? 200 : 201).json({ success: true, ...result });
   } catch (err) {
     next(err);
@@ -441,8 +459,11 @@ const verifyPublicRegistrationPayment = async (req, res, next) => {
 
 const completeSandboxPublicRegistration = async (req, res, next) => {
   try {
+    const sandboxAccessKey = req.body?.sandboxAccessKey || req.headers['x-sandbox-test-key'] || '';
     const result = await publicGymRegistrationService.completeSandboxRegistration({
       orderId: req.body?.orderId,
+      sandboxAccessKey,
+      actorUser: req.user || null,
     });
     res.status(200).json({ success: true, ...result });
   } catch (err) {

@@ -13,6 +13,7 @@ const FinanceConfig = require('../models/FinanceConfig');
 const SmsSettings = require('../models/SmsSettings');
 const TenantUsageCounter = require('../models/TenantUsageCounter');
 const paymentGateway = require('./saasPaymentGatewayService');
+const sandboxPaymentPolicyService = require('./sandboxPaymentPolicyService');
 const saasSubscriptionService = require('./saasSubscriptionService');
 const entitlementService = require('./saasUsageEntitlementService');
 const { runWithOptionalTransaction } = require('../utils/membershipSync');
@@ -263,6 +264,20 @@ async function initiatePublicRegistration(payload = {}) {
         planId: existingByKey.planId,
         billingInterval: existingByKey.billingInterval,
       });
+      const isSandboxOrder = existingByKey.payment?.provider === 'SANDBOX';
+      const sandboxAuth = isSandboxOrder
+        ? await sandboxPaymentPolicyService.evaluateSandboxAuthorization({
+            email: existingByKey.owner?.email,
+            gymEmail: existingByKey.gym?.email,
+            sandboxAccessKey: payload.sandboxAccessKey || '',
+          })
+        : { sandboxTestingEnabled: false, authorized: false };
+      if (isSandboxOrder && sandboxAuth.authorized && !existingByKey.isSandboxAuthorized) {
+        await PendingGymRegistration.updateOne(
+          { _id: existingByKey._id },
+          { $set: { isSandboxAuthorized: true, sandboxAuthMethod: sandboxAuth.method || '' } }
+        );
+      }
       return {
         registrationRef: existingByKey.registrationRef,
         idempotencyKey,
@@ -276,6 +291,8 @@ async function initiatePublicRegistration(payload = {}) {
         pricing: existingByKey.pricing,
         plan: quote.plan,
         billingInterval: existingByKey.billingInterval,
+        sandboxTestingEnabled: sandboxAuth.sandboxTestingEnabled,
+        sandboxAuthorized: Boolean(existingByKey.isSandboxAuthorized || sandboxAuth.authorized),
       };
     }
   }
@@ -369,11 +386,24 @@ async function initiatePublicRegistration(payload = {}) {
     },
   });
 
+  const isSandboxOrder = order.provider === 'SANDBOX';
+  const sandboxAuth = isSandboxOrder
+    ? await sandboxPaymentPolicyService.evaluateSandboxAuthorization({
+        email: normalizedOwnerEmail,
+        gymEmail: String(gym.email || normalizedOwnerEmail).toLowerCase().trim(),
+        sandboxAccessKey: payload.sandboxAccessKey || '',
+        consumeToken: true,
+      })
+    : { sandboxTestingEnabled: false, authorized: false, method: '' };
+
   await PendingGymRegistration.create({
     registrationRef,
     idempotencyKey,
     planId: quote.plan._id,
     billingInterval: quote.billingInterval,
+    environment: isSandboxOrder ? 'SANDBOX' : 'LIVE',
+    isSandboxAuthorized: Boolean(sandboxAuth.authorized),
+    sandboxAuthMethod: sandboxAuth.method || '',
     gym: {
       name: String(gym.name).trim(),
       legalName: String(gym.legalName || '').trim(),
@@ -427,6 +457,8 @@ async function initiatePublicRegistration(payload = {}) {
     pricing: quote.pricing,
     plan: quote.plan,
     billingInterval: quote.billingInterval,
+    sandboxTestingEnabled: sandboxAuth.sandboxTestingEnabled,
+    sandboxAuthorized: Boolean(sandboxAuth.authorized),
   };
 }
 
@@ -555,6 +587,7 @@ async function finalizePendingRegistration({ pendingReg, paymentId, signature = 
       const finalSlug = await generateUniqueSlug(claimed.gym.name, claimed.gym.slug);
       const bridgeKey = crypto.randomBytes(24).toString('hex');
       const currencySymbol = claimed.branch.currency === 'USD' ? '$' : '₹';
+      const isSandbox = claimed.environment === 'SANDBOX' || claimed.payment?.provider === 'SANDBOX';
 
       const [tenant] = await Tenant.create(
         [
@@ -570,6 +603,8 @@ async function finalizePendingRegistration({ pendingReg, paymentId, signature = 
             city: claimed.gym.city,
             gstin: claimed.gym.gstin || '',
             status: 'ACTIVE',
+            isTestTenant: isSandbox,
+            billingEnvironment: isSandbox ? 'SANDBOX' : 'LIVE',
             config: {
               timezone: claimed.branch.timezone || 'Asia/Kolkata',
               currency: claimed.branch.currency || 'INR',
@@ -713,6 +748,8 @@ async function finalizePendingRegistration({ pendingReg, paymentId, signature = 
             planId: plan._id,
             invoiceNumber,
             planName: plan.name,
+            environment: isSandbox ? 'SANDBOX' : 'LIVE',
+            isTestInvoice: isSandbox,
             billingInterval: claimed.billingInterval,
             customerInfo: {
               name: tenant.name,
@@ -763,6 +800,8 @@ async function finalizePendingRegistration({ pendingReg, paymentId, signature = 
             amount: claimed.pricing.totalAmount,
             amountPaise: Math.round(claimed.pricing.totalAmount * 100),
             currency: claimed.pricing.currency,
+            environment: isSandbox ? 'SANDBOX' : 'LIVE',
+            isTestTransaction: isSandbox,
             provider: claimed.payment.provider,
             providerOrderId: claimed.payment.orderId,
             providerPaymentId: paymentId,
@@ -885,6 +924,16 @@ async function verifyAndCompleteRegistration({ orderId, paymentId, signature, am
     throw err;
   }
 
+  // Never allow sandbox references or sandbox registrations to bypass live payment verification
+  if (
+    paymentGateway.getConfiguredProvider() === 'RAZORPAY' &&
+    (String(paymentId).startsWith('pay_sbx_') || pendingReg.environment === 'SANDBOX')
+  ) {
+    const err = new Error('Sandbox payment references cannot be used in live billing mode.');
+    err.statusCode = 403;
+    throw err;
+  }
+
   // Always verify cryptographic payment signature FIRST — even for already-completed orders (prevents unauthenticated replay!)
   const validSig = paymentGateway.verifyPaymentSignature({ orderId, paymentId, signature });
   if (!validSig) {
@@ -926,14 +975,14 @@ async function verifyAndCompleteRegistration({ orderId, paymentId, signature, am
   return finalizePendingRegistration({ pendingReg, paymentId, signature, source: 'CHECKOUT_VERIFY' });
 }
 
-async function completeSandboxRegistration({ orderId }) {
-  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_SANDBOX_BILLING !== 'true') {
-    const err = new Error('Simulated sandbox payment completion is disabled in production.');
+async function completeSandboxRegistration({ orderId, sandboxAccessKey = '', actorUser = null }) {
+  if (paymentGateway.getPaymentMode() === 'live' || paymentGateway.getConfiguredProvider() !== 'SANDBOX') {
+    const err = new Error('Sandbox completion is disabled in live billing mode.');
     err.statusCode = 403;
     throw err;
   }
-  if (paymentGateway.getConfiguredProvider() !== 'SANDBOX') {
-    const err = new Error('Sandbox completion is disabled in live billing mode.');
+  if (!paymentGateway.isSandboxPaymentsAllowed()) {
+    const err = new Error('Simulated sandbox payment completion is disabled in production.');
     err.statusCode = 403;
     throw err;
   }
@@ -942,6 +991,51 @@ async function completeSandboxRegistration({ orderId }) {
     err.statusCode = 400;
     throw err;
   }
+
+  const pendingReg = await PendingGymRegistration.findOne({ 'payment.orderId': orderId })
+    .select('+payment.signature')
+    .lean();
+  if (!pendingReg) {
+    const err = new Error('Pending registration order not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  if (pendingReg.status === 'COMPLETED' && pendingReg.payment?.paymentId) {
+    return verifyAndCompleteRegistration({
+      orderId,
+      paymentId: pendingReg.payment.paymentId,
+      signature:
+        pendingReg.payment.signature ||
+        paymentGateway.computeOrderPaymentSignature(orderId, pendingReg.payment.paymentId),
+    });
+  }
+
+  if (!pendingReg.isSandboxAuthorized) {
+    const auth = await sandboxPaymentPolicyService.evaluateSandboxAuthorization({
+      email: pendingReg.owner?.email,
+      gymEmail: pendingReg.gym?.email,
+      sandboxAccessKey,
+      actorUser,
+      consumeToken: true,
+    });
+    if (!auth.authorized) {
+      logSecurityEvent({
+        action: 'SANDBOX_PAYMENT_UNAUTHORIZED',
+        outcome: 'DENIED',
+        reason: auth.reason || 'Unauthorized sandbox payment completion attempt',
+        metadata: { orderId, registrationRef: pendingReg.registrationRef, ownerEmail: pendingReg.owner?.email },
+      });
+      const err = new Error(auth.reason || 'Sandbox payment completion is restricted to authorized test registrations.');
+      err.statusCode = 403;
+      throw err;
+    }
+    await PendingGymRegistration.updateOne(
+      { _id: pendingReg._id },
+      { $set: { isSandboxAuthorized: true, sandboxAuthMethod: auth.method || '' } }
+    );
+  }
+
   const paymentId = `pay_sbx_${crypto.randomBytes(8).toString('hex')}`;
   const signature = paymentGateway.computeOrderPaymentSignature(orderId, paymentId);
   return verifyAndCompleteRegistration({ orderId, paymentId, signature });

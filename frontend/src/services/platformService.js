@@ -295,6 +295,17 @@ class PlatformService {
     return this.request(`/settings/history${qs ? `?${qs}` : ''}`);
   }
 
+  getPaymentConfig() {
+    return this.request('/settings/payment-config');
+  }
+
+  manageSandboxTesters(payload) {
+    return this.request('/settings/sandbox-testers', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
   runBackupNow() {
     return this.request('/backups/run', { method: 'POST' });
   }

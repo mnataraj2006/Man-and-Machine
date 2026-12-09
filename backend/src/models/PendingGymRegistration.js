@@ -30,6 +30,15 @@ const pendingGymRegistrationSchema = new mongoose.Schema(
       default: 'SANDBOX',
       index: true,
     },
+    isSandboxAuthorized: {
+      type: Boolean,
+      default: false,
+    },
+    sandboxAuthMethod: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     gym: {
       name: { type: String, required: true, trim: true },
       legalName: { type: String, trim: true, default: '' },

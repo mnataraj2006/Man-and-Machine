@@ -1,12 +1,33 @@
 const crypto = require('crypto');
 
+function getPaymentMode() {
+  const raw = String(process.env.PAYMENT_MODE || process.env.SAAS_BILLING_MODE || '').trim().toLowerCase();
+  return raw === 'live' ? 'live' : 'sandbox';
+}
+
 function getConfiguredProvider() {
   const keyId = String(process.env.RAZORPAY_KEY_ID || '').trim();
   const keySecret = String(process.env.RAZORPAY_KEY_SECRET || '').trim();
-  if (keyId && keySecret && process.env.SAAS_BILLING_MODE === 'live') {
+  if (keyId && keySecret && getPaymentMode() === 'live') {
     return 'RAZORPAY';
   }
   return 'SANDBOX';
+}
+
+function isSandboxPaymentsAllowed() {
+  if (getPaymentMode() === 'live' || getConfiguredProvider() !== 'SANDBOX') {
+    return false;
+  }
+  if (process.env.NODE_ENV === 'production') {
+    return (
+      String(process.env.ALLOW_SANDBOX_PAYMENTS || '').trim().toLowerCase() === 'true' ||
+      String(process.env.ALLOW_SANDBOX_BILLING || '').trim().toLowerCase() === 'true'
+    );
+  }
+  return (
+    String(process.env.ALLOW_SANDBOX_PAYMENTS || '').trim().toLowerCase() !== 'false' &&
+    String(process.env.ALLOW_SANDBOX_BILLING || '').trim().toLowerCase() !== 'false'
+  );
 }
 
 function getRazorpaySecret() {
@@ -154,7 +175,9 @@ async function createRefund({ paymentId, amountPaise, reason = '' }) {
 }
 
 module.exports = {
+  getPaymentMode,
   getConfiguredProvider,
+  isSandboxPaymentsAllowed,
   createOrder,
   computeOrderPaymentSignature,
   verifyPaymentSignature,
