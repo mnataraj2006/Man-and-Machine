@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import adminService from '../../services/adminService.js';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
+import PortalActionMenu from '../../components/Common/PortalActionMenu.jsx';
 import MembershipRenewalModal from '../../components/Admin/MembershipRenewalModal.jsx';
 import MembershipDetailsDrawer, {
   extractMemberInfo,
@@ -963,21 +964,24 @@ export default function Memberships({ onNavigate }) {
           </button>
         )}
 
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setOpenMenuId(isOpen ? null : m._id)}
-            aria-label="Membership actions"
-            className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
-          >
-            <MoreVertical className="w-4 h-4" />
-          </button>
-
-          {isOpen && (
-            <div
-              role="menu"
-              className="absolute right-0 top-full mt-1 z-40 w-56 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 text-left"
+        <PortalActionMenu
+          open={isOpen}
+          onOpenChange={(nextOpen) => setOpenMenuId(nextOpen ? m._id : null)}
+          menuWidth={224}
+          ariaLabel="Membership actions"
+          trigger={
+            <button
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={isOpen}
+              onClick={() => setOpenMenuId(isOpen ? null : m._id)}
+              aria-label="Membership actions"
+              className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
             >
+              <MoreVertical className="w-4 h-4" />
+            </button>
+          }
+        >
               <button
                 type="button"
                 onClick={() => {
@@ -1103,9 +1107,7 @@ export default function Memberships({ onNavigate }) {
                   </button>
                 </>
               )}
-            </div>
-          )}
-        </div>
+        </PortalActionMenu>
       </div>
     );
   };

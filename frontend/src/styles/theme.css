@@ -393,10 +393,16 @@ html[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
 }
 
 /* Text-white on dark panels switches to dark charcoal, except on solid colored pills/buttons */
-[data-theme="light"] .mm-dashboard-theme .text-white:not(.bg-\[\#EB3E2E\]):not(.bg-\[\#F03B2E\]):not(.bg-\[\#D62E1F\]):not(.bg-\[\#FF493B\]):not(.bg-emerald-500):not(.bg-emerald-600):not(.bg-green-500):not(.bg-green-600):not(.bg-red-500):not(.bg-red-600):not(.bg-amber-500):not(.bg-amber-600):not(.bg-blue-500):not(.bg-blue-600):not(.bg-sky-500):not(.bg-sky-600):not(.bg-black) {
+[data-theme="light"] .mm-dashboard-theme .text-white:not(.bg-\[\#EB3E2E\]):not(.bg-\[\#F03B2E\]):not(.bg-\[\#D62E1F\]):not(.bg-\[\#FF493B\]):not(.bg-\[\#15803D\]):not(.bg-emerald-500):not(.bg-emerald-600):not(.bg-emerald-700):not(.bg-green-500):not(.bg-green-600):not(.bg-green-700):not(.bg-red-500):not(.bg-red-600):not(.bg-red-700):not(.bg-amber-500):not(.bg-amber-600):not(.bg-amber-700):not(.bg-blue-500):not(.bg-blue-600):not(.bg-blue-700):not(.bg-sky-500):not(.bg-sky-600):not(.bg-sky-700):not(.bg-slate-700):not(.bg-slate-800):not(.bg-slate-900):not(.bg-black) {
   color: var(--text-primary);
 }
 
+[data-theme="light"] .mm-dashboard-theme .bg-slate-900.text-white,
+[data-theme="light"] .mm-dashboard-theme .bg-slate-900 .text-white,
+[data-theme="light"] .mm-dashboard-theme .bg-slate-800.text-white,
+[data-theme="light"] .mm-dashboard-theme .bg-slate-800 .text-white,
+[data-theme="light"] .mm-dashboard-theme .bg-slate-700.text-white,
+[data-theme="light"] .mm-dashboard-theme .bg-slate-700 .text-white,
 [data-theme="light"] .mm-dashboard-theme .bg-\[\#EB3E2E\] .text-white,
 [data-theme="light"] .mm-dashboard-theme .bg-\[\#F03B2E\] .text-white,
 [data-theme="light"] .mm-dashboard-theme .bg-\[\#D62E1F\] .text-white,

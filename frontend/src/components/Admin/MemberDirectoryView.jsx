@@ -29,6 +29,7 @@ import {
   Check,
   ArrowUpDown,
 } from 'lucide-react';
+import PortalActionMenu from '../Common/PortalActionMenu.jsx';
 
 export const DEFAULT_COLUMNS = [
   { key: 'member', label: 'Member', visible: true, locked: true },
@@ -444,14 +445,17 @@ export default function MemberDirectoryView({
     }
   };
 
-  const renderMemberMenu = (c) => {
+  const renderMemberMenu = (c, triggerButton) => {
     const memberId = c.id || c._id;
     const isNotCreated = c.accountAccessStatus === 'NOT_CREATED' || c.status === 'NOT_CREATED';
+    const isOpen = openRowMenuId === memberId;
     return (
-      <div
-        role="menu"
-        onClick={(e) => e.stopPropagation()}
-        className="absolute right-0 top-full mt-1 z-30 w-56 bg-white border border-slate-200 rounded-lg shadow-lg py-1.5 text-left"
+      <PortalActionMenu
+        open={isOpen}
+        onOpenChange={(nextOpen) => setOpenRowMenuId(nextOpen ? memberId : null)}
+        menuWidth={224}
+        ariaLabel={`Actions for ${c.name}`}
+        trigger={triggerButton}
       >
         <button
           type="button"
@@ -602,7 +606,7 @@ export default function MemberDirectoryView({
           <Archive className="w-4 h-4 text-red-500" />
           Archive Member
         </button>
-      </div>
+      </PortalActionMenu>
     );
   };
 
@@ -1173,17 +1177,19 @@ export default function MemberDirectoryView({
                         <p className="text-[13px] text-slate-500">ID: {c.clientId || '—'}</p>
                       </div>
                     </div>
-                    <div className="relative" onClick={(e) => e.stopPropagation()}>
+                    {renderMemberMenu(
+                      c,
                       <button
                         type="button"
                         aria-label={`Actions for ${c.name}`}
+                        aria-haspopup="menu"
+                        aria-expanded={openRowMenuId === memberId}
                         onClick={() => setOpenRowMenuId((prev) => (prev === memberId ? null : memberId))}
                         className="p-1.5 rounded-md hover:bg-slate-100 text-slate-500 cursor-pointer"
                       >
                         <MoreVertical className="w-4 h-4" />
                       </button>
-                      {openRowMenuId === memberId && renderMemberMenu(c)}
-                    </div>
+                    )}
                   </div>
 
                   <div className="space-y-1.5 text-[13px] text-slate-600 pt-1 border-t border-slate-100">
@@ -1302,15 +1308,19 @@ export default function MemberDirectoryView({
                           >
                             View Profile
                           </button>
-                          <button
-                            type="button"
-                            aria-label={`More actions for ${c.name}`}
-                            onClick={() => setOpenRowMenuId((prev) => (prev === memberId ? null : memberId))}
-                            className="p-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 cursor-pointer"
-                          >
-                            <MoreVertical className="w-4 h-4" />
-                          </button>
-                          {openRowMenuId === memberId && renderMemberMenu(c)}
+                          {renderMemberMenu(
+                            c,
+                            <button
+                              type="button"
+                              aria-label={`More actions for ${c.name}`}
+                              aria-haspopup="menu"
+                              aria-expanded={openRowMenuId === memberId}
+                              onClick={() => setOpenRowMenuId((prev) => (prev === memberId ? null : memberId))}
+                              className="p-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 cursor-pointer"
+                            >
+                              <MoreVertical className="w-4 h-4" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -1355,17 +1365,19 @@ export default function MemberDirectoryView({
                         </div>
                       </div>
                     </div>
-                    <div className="relative" onClick={(e) => e.stopPropagation()}>
+                    {renderMemberMenu(
+                      c,
                       <button
                         type="button"
                         aria-label={`Actions for ${c.name}`}
+                        aria-haspopup="menu"
+                        aria-expanded={openRowMenuId === memberId}
                         onClick={() => setOpenRowMenuId((prev) => (prev === memberId ? null : memberId))}
-                        className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-md border border-slate-200 text-slate-600"
+                        className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-md border border-slate-200 text-slate-600 cursor-pointer"
                       >
                         <MoreVertical className="w-4 h-4" />
                       </button>
-                      {openRowMenuId === memberId && renderMemberMenu(c)}
-                    </div>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] pt-2 border-t border-slate-100">

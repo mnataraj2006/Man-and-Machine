@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import adminService from '../../services/adminService.js';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
+import PortalActionMenu from '../../components/Common/PortalActionMenu.jsx';
 
 const PLAN_TYPE_OPTIONS = [
   { value: 'DAILY', label: 'Daily', defaultDays: 1 },
@@ -154,8 +155,9 @@ function getBranchNamesSummary(plan, branches) {
   const names = availableRows
     .map((bp) => {
       const id = typeof bp.branchId === 'object' ? bp.branchId._id : bp.branchId;
-      const objName = typeof bp.branchId === 'object' ? bp.branchId.name : null;
-      return objName || branches.find((br) => String(br._id) === String(id))?.name;
+      const objName = typeof bp.branchId === 'object' ? (bp.branchId.city || bp.branchId.name) : null;
+      const matched = branches.find((br) => String(br._id) === String(id));
+      return objName || (matched ? matched.city || matched.name : null);
     })
     .filter(Boolean);
   if (names.length === 0) return `${availableRows.length} ${availableRows.length === 1 ? 'Branch' : 'Branches'}`;
@@ -306,7 +308,6 @@ export default function MembershipPlans() {
 
   // Row dropdown menu
   const [openMenuId, setOpenMenuId] = useState(null);
-  const menuContainerRef = useRef(null);
 
   // Modals & Drawers
   const [formModalOpen, setFormModalOpen] = useState(false);
@@ -940,100 +941,112 @@ export default function MembershipPlans() {
     const isOpen = openMenuId === plan._id;
     const isBusy = actionBusyId === plan._id;
     return (
-      <div className="relative inline-block text-left" ref={isOpen ? menuContainerRef : null}>
+      <PortalActionMenu
+        open={isOpen}
+        onOpenChange={(nextOpen) => setOpenMenuId(nextOpen ? plan._id : null)}
+        menuWidth={228}
+        ariaLabel={`Actions for ${plan.name}`}
+        trigger={
+          <button
+            type="button"
+            disabled={isBusy}
+            aria-haspopup="menu"
+            aria-expanded={isOpen}
+            onClick={(e) => {
+              e.stopPropagation();
+              setOpenMenuId(isOpen ? null : plan._id);
+            }}
+            aria-label={`Actions for ${plan.name}`}
+            className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-[#D62E1F]/20 transition-colors cursor-pointer"
+          >
+            {isBusy ? (
+              <RefreshCw className="w-4 h-4 animate-spin text-slate-500" />
+            ) : (
+              <MoreVertical className="w-4 h-4" />
+            )}
+          </button>
+        }
+      >
         <button
           type="button"
-          disabled={isBusy}
-          onClick={(e) => {
-            e.stopPropagation();
-            setOpenMenuId(isOpen ? null : plan._id);
-          }}
-          aria-label={`Actions for ${plan.name}`}
-          className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-[#D62E1F]/20 transition-colors"
+          role="menuitem"
+          onClick={() => handleOpenDetails(plan._id)}
+          className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 focus:bg-slate-50 focus:outline-none text-left cursor-pointer"
         >
-          {isBusy ? (
-            <RefreshCw className="w-4 h-4 animate-spin text-slate-500" />
-          ) : (
-            <MoreVertical className="w-4 h-4" />
-          )}
+          <Eye className="w-4 h-4 text-slate-400" />
+          View Plan
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => handleOpenEditModal(plan)}
+          className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 focus:bg-slate-50 focus:outline-none text-left cursor-pointer"
+        >
+          <Edit className="w-4 h-4 text-slate-400" />
+          Edit Plan
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => handleOpenPricingModal(plan)}
+          className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 focus:bg-slate-50 focus:outline-none text-left cursor-pointer"
+        >
+          <IndianRupee className="w-4 h-4 text-slate-400" />
+          Configure Branch Pricing
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => handleViewMembers(plan)}
+          className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 focus:bg-slate-50 focus:outline-none text-left cursor-pointer"
+        >
+          <Users className="w-4 h-4 text-slate-400" />
+          View Members
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => handleDuplicate(plan)}
+          className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 focus:bg-slate-50 focus:outline-none text-left cursor-pointer"
+        >
+          <Copy className="w-4 h-4 text-slate-400" />
+          Duplicate Plan
         </button>
 
-        {isOpen && (
-          <div className="absolute right-0 mt-1.5 w-56 rounded-xl bg-white shadow-lg border border-slate-200 py-1.5 z-40">
-            <button
-              type="button"
-              onClick={() => handleOpenDetails(plan._id)}
-              className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 text-left"
-            >
-              <Eye className="w-4 h-4 text-slate-400" />
-              View Plan
-            </button>
-            <button
-              type="button"
-              onClick={() => handleOpenEditModal(plan)}
-              className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 text-left"
-            >
-              <Edit className="w-4 h-4 text-slate-400" />
-              Edit Plan
-            </button>
-            <button
-              type="button"
-              onClick={() => handleOpenPricingModal(plan)}
-              className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 text-left"
-            >
-              <IndianRupee className="w-4 h-4 text-slate-400" />
-              Configure Branch Pricing
-            </button>
-            <button
-              type="button"
-              onClick={() => handleViewMembers(plan)}
-              className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 text-left"
-            >
-              <Users className="w-4 h-4 text-slate-400" />
-              View Members
-            </button>
-            <button
-              type="button"
-              onClick={() => handleDuplicate(plan)}
-              className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 text-left"
-            >
-              <Copy className="w-4 h-4 text-slate-400" />
-              Duplicate Plan
-            </button>
+        <div className="my-1 border-t border-slate-100" />
 
-            <div className="my-1 border-t border-slate-100" />
-
-            {!plan.isArchived && (
-              <button
-                type="button"
-                onClick={() => handleToggleStatus(plan)}
-                className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 text-left"
-              >
-                <Power className="w-4 h-4 text-slate-400" />
-                {plan.isActive ? 'Deactivate Plan' : 'Activate Plan'}
-              </button>
-            )}
-            {!plan.isArchived && (
-              <button
-                type="button"
-                onClick={() => handleArchive(plan)}
-                className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 text-left"
-              >
-                <Archive className="w-4 h-4 text-slate-400" />
-                Archive Plan
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => handleOpenDeleteModal(plan)}
-              className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium text-red-600 hover:bg-red-50 text-left"
-            >
-              <Trash2 className="w-4 h-4 text-red-500" />
-              Delete Plan
-            </button>
-          </div>
+        {!plan.isArchived && (
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => handleToggleStatus(plan)}
+            className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 focus:bg-slate-50 focus:outline-none text-left cursor-pointer"
+          >
+            <Power className="w-4 h-4 text-slate-400" />
+            {plan.isActive ? 'Deactivate Plan' : 'Activate Plan'}
+          </button>
         )}
-      </div>
+        {!plan.isArchived && (
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => handleArchive(plan)}
+            className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 focus:bg-slate-50 focus:outline-none text-left cursor-pointer"
+          >
+            <Archive className="w-4 h-4 text-slate-400" />
+            Archive Plan
+          </button>
+        )}
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => handleOpenDeleteModal(plan)}
+          className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13px] font-medium text-red-600 hover:bg-red-50 focus:bg-red-50 focus:outline-none text-left cursor-pointer"
+        >
+          <Trash2 className="w-4 h-4 text-red-500" />
+          Delete Plan
+        </button>
+      </PortalActionMenu>
     );
   };
 
@@ -1213,7 +1226,7 @@ export default function MembershipPlans() {
               <option value="ALL">All Branches</option>
               {branches.map((b) => (
                 <option key={b._id} value={b._id}>
-                  {b.name}
+                  {b.city || b.name}
                 </option>
               ))}
             </select>
@@ -2121,7 +2134,7 @@ export default function MembershipPlans() {
                               }}
                               className="rounded border-slate-300 text-[#D62E1F] focus:ring-[#D62E1F]"
                             />
-                            <span>{branch.name}</span>
+                            <span>{branch.city || branch.name}</span>
                           </label>
 
                           {!formState.isFree && isSelected && (
@@ -2388,7 +2401,7 @@ export default function MembershipPlans() {
                             key={b._id}
                             className="px-4 py-2.5 flex items-center justify-between gap-3"
                           >
-                            <span className="text-[14px] font-medium text-slate-800">{b.name}</span>
+                            <span className="text-[14px] font-medium text-slate-800">{b.city || b.name}</span>
                             <div className="flex items-center gap-2">
                               <span className="text-[13px] text-slate-500">₹</span>
                               <input
