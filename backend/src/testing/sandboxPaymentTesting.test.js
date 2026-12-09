@@ -15,6 +15,7 @@ async function run() {
   const SaasSubscription = require('../models/SaasSubscription');
   const SaasPayment = require('../models/SaasPayment');
   const SaasInvoice = require('../models/SaasInvoice');
+  const PlatformAuditLog = require('../models/PlatformAuditLog');
   const saasSubscriptionService = require('../services/saasSubscriptionService');
 
   const server = markTestServer(http.createServer(app), env);
@@ -64,10 +65,24 @@ async function run() {
       { expiresIn: '1h' }
     );
 
+    const regularUser = await User.create({
+      name: 'Regular User',
+      email: 'user@regular.test',
+      phone: '9999977777',
+      password: 'Password123!',
+      role: 'ADMIN',
+      status: 'ACTIVE',
+    });
+    const regularToken = jwt.sign(
+      { id: regularUser._id, role: regularUser.role, tokenVersion: 0 },
+      process.env.JWT_SECRET,
+      { expiresIn: '1h' }
+    );
+
     const makeRegPayload = (email, keySuffix) => ({
       planId: plan._id,
       billingInterval: 'MONTHLY',
-      idempotencyKey: `idem_${keySuffix}_${Date.now()}`,
+      idempotencyKey: `idem_${keySuffix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       gym: {
         name: `Test Gym ${keySuffix}`,
         email,
@@ -110,104 +125,52 @@ async function run() {
     });
     assert.strictEqual(compDisabled.status, 403, 'Sandbox completion must be rejected when disabled in production');
 
-    // 2. Enable ALLOW_SANDBOX_PAYMENTS=true + allowlist -> unauthorized public user MUST STILL BE REJECTED!
+    // 2. Enable ALLOW_SANDBOX_PAYMENTS=true -> without configured reusable code, sandbox completion is rejected
+    // Even if legacy env vars are present, they must NOT bypass DB reusable access code
     process.env.ALLOW_SANDBOX_PAYMENTS = 'true';
-    process.env.SANDBOX_ALLOWED_EMAILS = 'qa-tester@gymos.test';
-    process.env.SANDBOX_TEST_ACCESS_KEY = 'secret-tester-key-2026';
+    process.env.SANDBOX_ALLOWED_EMAILS = 'legacy-bypass@gymos.test';
+    process.env.SANDBOX_TEST_ACCESS_KEY = 'legacy-env-key-should-not-work';
 
-    const initUnauth = await api('/api/billing/public/register/initiate', {
+    const initNoCode = await api('/api/billing/public/register/initiate', {
       method: 'POST',
-      body: makeRegPayload('random-public@gym.test', 'unauth'),
+      body: makeRegPayload('legacy-bypass@gymos.test', 'nocode'),
     });
-    assert.strictEqual(initUnauth.status, 201);
-    assert.strictEqual(initUnauth.data.sandboxTestingEnabled, true);
-    assert.strictEqual(initUnauth.data.sandboxAuthorized, false);
+    assert.strictEqual(initNoCode.status, 201);
+    assert.strictEqual(initNoCode.data.sandboxTestingEnabled, true);
+    assert.strictEqual(initNoCode.data.sandboxAuthorized, false);
 
-    const compUnauth = await api('/api/billing/public/register/sandbox-complete', {
+    const compNoCode = await api('/api/billing/public/register/sandbox-complete', {
       method: 'POST',
-      body: { orderId: initUnauth.data.order.orderId },
+      body: { orderId: initNoCode.data.order.orderId, sandboxAccessKey: 'legacy-env-key-should-not-work' },
     });
-    assert.strictEqual(compUnauth.status, 403, 'Unauthorized user must be rejected from sandbox completion');
+    assert.strictEqual(compNoCode.status, 403, 'Legacy env vars must not bypass DB reusable access code');
 
-    // 3. Authorized tester via SANDBOX_ALLOWED_EMAILS -> completes full provisioning!
-    const initAuth = await api('/api/billing/public/register/initiate', {
+    // 3. Unauthorized user cannot access platform payment config or sandbox settings
+    const unauthCfg = await api('/api/platform/settings/payment-config', { token: regularToken });
+    assert.strictEqual(unauthCfg.status, 403, 'Non-platform user must be rejected from payment-config');
+    const unauthManage = await api('/api/platform/settings/sandbox-testers', {
       method: 'POST',
-      body: makeRegPayload('qa-tester@gymos.test', 'auth1'),
+      token: regularToken,
+      body: { action: 'SET_REUSABLE_CODE', accessCode: 'HackCode123' },
     });
-    assert.strictEqual(initAuth.status, 201);
-    assert.strictEqual(initAuth.data.sandboxTestingEnabled, true);
-    assert.strictEqual(initAuth.data.sandboxAuthorized, true);
+    assert.strictEqual(unauthManage.status, 403, 'Non-platform user must be rejected from sandbox-testers');
 
-    const compAuth = await api('/api/billing/public/register/sandbox-complete', {
-      method: 'POST',
-      body: { orderId: initAuth.data.order.orderId },
-    });
-    assert.strictEqual(compAuth.status, 200, 'Authorized tester should complete sandbox registration');
-    assert(compAuth.data.token, 'Owner JWT token should be returned on initial activation');
-    assert(compAuth.data.tenant?._id, 'Tenant should be provisioned');
-    assert(compAuth.data.branch?._id, 'First branch should be provisioned');
-    assert.strictEqual(compAuth.data.subscription?.status, 'ACTIVE');
-
-    const createdTenant = await Tenant.findById(compAuth.data.tenant._id).lean();
-    assert.strictEqual(createdTenant.isTestTenant, true, 'Sandbox tenant must be marked isTestTenant=true');
-    assert.strictEqual(createdTenant.billingEnvironment, 'SANDBOX');
-
-    const createdPayment = await SaasPayment.findOne({ tenantId: createdTenant._id }).lean();
-    assert.strictEqual(createdPayment.isTestTransaction, true, 'Sandbox payment must be marked isTestTransaction=true');
-    assert.strictEqual(createdPayment.environment, 'SANDBOX');
-
-    const createdInvoice = await SaasInvoice.findOne({ tenantId: createdTenant._id }).lean();
-    assert.strictEqual(createdInvoice.isTestInvoice, true);
-
-    // 4. Duplicate payment completion request -> idempotent replay without new token or duplicate tenant
-    const compDup = await api('/api/billing/public/register/sandbox-complete', {
-      method: 'POST',
-      body: { orderId: initAuth.data.order.orderId },
-    });
-    assert.strictEqual(compDup.status, 200);
-    assert.strictEqual(compDup.data.alreadyCompleted, true);
-    assert.strictEqual(compDup.data.token, null);
-
-    // 5. Failed & Cancelled sandbox payment -> no tenant created
-    const initFail = await api('/api/billing/public/register/initiate', {
-      method: 'POST',
-      body: makeRegPayload('qa-tester2@gymos.test', 'fail1'),
-      headers: { 'x-sandbox-test-key': 'secret-tester-key-2026' },
-    });
-    assert.strictEqual(initFail.data.sandboxAuthorized, true);
-    const failRes = await api('/api/billing/public/register/cancel', {
-      method: 'POST',
-      body: { orderId: initFail.data.order.orderId, status: 'FAILED', reason: 'Simulated failure' },
-    });
-    assert.strictEqual(failRes.status, 200);
-    assert.strictEqual(failRes.data.status, 'FAILED');
-    const failedOwner = await User.findOne({ email: 'qa-tester2@gymos.test' }).lean();
-    assert.strictEqual(failedOwner, null, 'Failed sandbox payment must not create owner user');
-
-    // 6. Financial isolation: getPlatformAnalytics must exclude sandbox revenue & test tenants from live totals
-    const analytics = await saasSubscriptionService.getPlatformAnalytics();
-    assert.strictEqual(analytics.collectedRevenue, 0, 'Sandbox payment must not inflate live collectedRevenue');
-    assert.strictEqual(analytics.totalGyms, 0, 'Test tenant must not inflate live totalGyms');
-    assert.strictEqual(analytics.testTenantCount, 1);
-    assert.strictEqual(analytics.testTransactionCount, 1);
-
-    // 7. Platform Owner Payment Config & Tester Management
-    const cfgRes = await api('/api/platform/settings/payment-config', { token: ownerToken });
-    assert.strictEqual(cfgRes.status, 200);
-    assert.strictEqual(cfgRes.data.config.paymentMode, 'SANDBOX');
-    assert.strictEqual(cfgRes.data.config.sandboxTestingEnabled, true);
-    assert.strictEqual(cfgRes.data.config.testTenantCount, 1);
-    assert.strictEqual(cfgRes.data.config.testTransactionCount, 1);
-
-    const inviteRes = await api('/api/platform/settings/sandbox-testers', {
+    // Obsolete actions must be rejected
+    const obsoleteRes = await api('/api/platform/settings/sandbox-testers', {
       method: 'POST',
       token: ownerToken,
-      body: { action: 'CREATE_TOKEN', label: 'QA Run', expiresInHours: 12 },
+      body: { action: 'ADD_EMAIL', email: 'qa@gymos.test' },
     });
-    assert.strictEqual(inviteRes.status, 201);
-    assert(inviteRes.data.token.startsWith('sbx_'));
+    assert.strictEqual(obsoleteRes.status, 400, 'Obsolete ADD_EMAIL action must be rejected');
 
-    // 7b. Platform Owner sets ONE reusable sandbox access code -> reused across multiple arbitrary emails!
+    // 4. Platform Owner sets ONE reusable sandbox access code
+    const shortCodeRes = await api('/api/platform/settings/sandbox-testers', {
+      method: 'POST',
+      token: ownerToken,
+      body: { action: 'SET_REUSABLE_CODE', accessCode: '123', enabled: true },
+    });
+    assert.strictEqual(shortCodeRes.status, 400, 'Short access code (<6 chars) must be rejected');
+
     const setReusableRes = await api('/api/platform/settings/sandbox-testers', {
       method: 'POST',
       token: ownerToken,
@@ -215,8 +178,20 @@ async function run() {
     });
     assert.strictEqual(setReusableRes.status, 200);
     assert.strictEqual(setReusableRes.data.config.reusableAccessCode.enabled, true);
-    assert(!JSON.stringify(setReusableRes.data).includes('MyReusableCode2026'), 'Raw access code must never be exposed in config response');
+    assert.strictEqual(setReusableRes.data.config.reusableAccessCode.configured, true);
+    assert.strictEqual(setReusableRes.data.config.authorizedEmails, undefined);
+    assert.strictEqual(setReusableRes.data.config.inviteTokens, undefined);
+    assert.strictEqual(setReusableRes.data.config.envAllowedEmails, undefined);
+    assert(!JSON.stringify(setReusableRes.data).includes('MyReusableCode2026'), 'Raw access code must never be exposed');
 
+    // Incorrect code must be rejected
+    const compWrongCode = await api('/api/billing/public/register/sandbox-complete', {
+      method: 'POST',
+      body: { orderId: initNoCode.data.order.orderId, sandboxAccessKey: 'WrongCode999' },
+    });
+    assert.strictEqual(compWrongCode.status, 403, 'Incorrect reusable code must be rejected');
+
+    // 5. Register multiple test gyms with different arbitrary emails using the same reusable code
     const regA = await api('/api/billing/public/register/initiate', {
       method: 'POST',
       body: makeRegPayload('arbitrary-email-1@example.com', 'reuse1'),
@@ -227,7 +202,46 @@ async function run() {
       body: { orderId: regA.data.order.orderId, sandboxAccessKey: 'MyReusableCode2026' },
     });
     assert.strictEqual(compReuse1.status, 200, 'Reusable code should work for first arbitrary email');
+    assert(compReuse1.data.token, 'Owner JWT token should be returned on activation');
+    assert(compReuse1.data.tenant?._id, 'Tenant should be provisioned');
+    assert(compReuse1.data.branch?._id, 'First branch should be provisioned');
+    assert.strictEqual(compReuse1.data.subscription?.status, 'ACTIVE');
+    assert(
+      Array.isArray(compReuse1.data.entitlements?.features) &&
+        compReuse1.data.entitlements.features.includes('BIOMETRIC_ATTENDANCE'),
+      'Subscription features should be assigned'
+    );
 
+    // Owner login verification
+    const loginRes = await api('/api/auth/login', {
+      method: 'POST',
+      body: { email: 'arbitrary-email-1@example.com', password: 'StrongPassword123!' },
+    });
+    assert.strictEqual(loginRes.status, 200, 'Newly registered gym owner must be able to sign in');
+    assert(loginRes.data.token, 'Owner login must return JWT token');
+
+    const createdTenant = await Tenant.findById(compReuse1.data.tenant._id).lean();
+    assert.strictEqual(createdTenant.isTestTenant, true, 'Sandbox tenant must be marked isTestTenant=true');
+    assert.strictEqual(createdTenant.billingEnvironment, 'SANDBOX');
+
+    const createdPayment = await SaasPayment.findOne({ tenantId: createdTenant._id }).lean();
+    assert.strictEqual(createdPayment.isTestTransaction, true, 'Sandbox payment must be marked isTestTransaction=true');
+    assert.strictEqual(createdPayment.environment, 'SANDBOX');
+
+    const createdInvoice = await SaasInvoice.findOne({ tenantId: createdTenant._id }).lean();
+    assert.strictEqual(createdInvoice.isTestInvoice, true);
+
+    // Duplicate request protection -> idempotent replay without new token or duplicate records
+    const compDup = await api('/api/billing/public/register/sandbox-complete', {
+      method: 'POST',
+      body: { orderId: regA.data.order.orderId, sandboxAccessKey: 'MyReusableCode2026' },
+    });
+    assert.strictEqual(compDup.status, 200);
+    assert.strictEqual(compDup.data.alreadyCompleted, true);
+    assert.strictEqual(compDup.data.token, null);
+    assert.strictEqual(await Tenant.countDocuments({ contactEmail: 'arbitrary-email-1@example.com' }), 1);
+
+    // Second gym with same reusable code
     const regB = await api('/api/billing/public/register/initiate', {
       method: 'POST',
       body: makeRegPayload('arbitrary-email-2@example.com', 'reuse2'),
@@ -239,7 +253,64 @@ async function run() {
     });
     assert.strictEqual(compReuse2.status, 200, 'Same reusable code should work for second arbitrary email');
 
-    // Disable reusable code -> subsequent attempt with that code must fail
+    // 6. Rotate/generate random code -> old code must be rejected, new generated code must work
+    const rotateRes = await api('/api/platform/settings/sandbox-testers', {
+      method: 'POST',
+      token: ownerToken,
+      body: { action: 'SET_REUSABLE_CODE', enabled: true, rotate: true },
+    });
+    assert.strictEqual(rotateRes.status, 200);
+    assert(rotateRes.data.generatedCode && rotateRes.data.generatedCode.startsWith('GYMOS-SBX-'));
+    const rotatedCode = rotateRes.data.generatedCode;
+
+    // Subsequent GET payment-config must NEVER expose the generated code
+    const cfgAfterRotate = await api('/api/platform/settings/payment-config', { token: ownerToken });
+    assert.strictEqual(cfgAfterRotate.status, 200);
+    assert(!JSON.stringify(cfgAfterRotate.data).includes(rotatedCode), 'GET payment-config must not expose raw code');
+
+    const regRotated = await api('/api/billing/public/register/initiate', {
+      method: 'POST',
+      body: makeRegPayload('arbitrary-email-3@example.com', 'rotated'),
+    });
+    const compOldCode = await api('/api/billing/public/register/sandbox-complete', {
+      method: 'POST',
+      body: { orderId: regRotated.data.order.orderId, sandboxAccessKey: 'MyReusableCode2026' },
+    });
+    assert.strictEqual(compOldCode.status, 403, 'Old code must be rejected after rotation');
+
+    const compNewCode = await api('/api/billing/public/register/sandbox-complete', {
+      method: 'POST',
+      body: { orderId: regRotated.data.order.orderId, sandboxAccessKey: rotatedCode },
+    });
+    assert.strictEqual(compNewCode.status, 200, 'Newly rotated code must authorize registration');
+
+    // 7. Cancelled & Failed sandbox payment -> no tenant created
+    const regCancel = await api('/api/billing/public/register/initiate', {
+      method: 'POST',
+      body: makeRegPayload('cancelled-gym@example.com', 'cancel1'),
+    });
+    const cancelRes = await api('/api/billing/public/register/cancel', {
+      method: 'POST',
+      body: { orderId: regCancel.data.order.orderId, status: 'CANCELLED' },
+    });
+    assert.strictEqual(cancelRes.status, 200);
+    assert.strictEqual(cancelRes.data.status, 'CANCELLED');
+    assert.strictEqual(await User.findOne({ email: 'cancelled-gym@example.com' }).lean(), null);
+
+    // 8. Financial isolation & accurate counts (3 test gyms, 3 test transactions)
+    const analytics = await saasSubscriptionService.getPlatformAnalytics();
+    assert.strictEqual(analytics.collectedRevenue, 0, 'Sandbox payment must not inflate live collectedRevenue');
+    assert.strictEqual(analytics.totalGyms, 0, 'Test tenant must not inflate live totalGyms');
+    assert.strictEqual(analytics.mrr, 0, 'Test subscriptions must not inflate live MRR');
+    assert.strictEqual(analytics.arr, 0, 'Test subscriptions must not inflate live ARR');
+    assert.strictEqual(analytics.testTenantCount, 3);
+    assert.strictEqual(analytics.testTransactionCount, 3);
+
+    const cfgSummary = await api('/api/platform/settings/payment-config', { token: ownerToken });
+    assert.strictEqual(cfgSummary.data.config.testTenantCount, 3);
+    assert.strictEqual(cfgSummary.data.config.testTransactionCount, 3);
+
+    // 9. Disable reusable code -> subsequent attempt with rotated code must fail
     const disableRes = await api('/api/platform/settings/sandbox-testers', {
       method: 'POST',
       token: ownerToken,
@@ -248,26 +319,47 @@ async function run() {
     assert.strictEqual(disableRes.status, 200);
     assert.strictEqual(disableRes.data.config.reusableAccessCode.enabled, false);
 
-    const regC = await api('/api/billing/public/register/initiate', {
+    const regDisabledCode = await api('/api/billing/public/register/initiate', {
       method: 'POST',
-      body: makeRegPayload('arbitrary-email-3@example.com', 'reuse3'),
+      body: makeRegPayload('arbitrary-email-4@example.com', 'disabled_code'),
     });
     const compDisabledCode = await api('/api/billing/public/register/sandbox-complete', {
       method: 'POST',
-      body: { orderId: regC.data.order.orderId, sandboxAccessKey: 'MyReusableCode2026' },
+      body: { orderId: regDisabledCode.data.order.orderId, sandboxAccessKey: rotatedCode },
     });
     assert.strictEqual(compDisabledCode.status, 403, 'Disabled reusable code must be rejected');
 
-    // 8. Live mode blocks sandbox completion & rejects pay_sbx_ bypass
+    // Audit log check
+    const auditActions = await PlatformAuditLog.find({ targetEntity: 'PlatformSettings' }).distinct('action');
+    assert(auditActions.includes('SANDBOX_REUSABLE_CODE_UPDATED'), 'Update must be audited');
+    assert(auditActions.includes('SANDBOX_REUSABLE_CODE_ROTATED'), 'Rotation must be audited');
+    assert(auditActions.includes('SANDBOX_REUSABLE_CODE_DISABLED'), 'Disable must be audited');
+
+    // 10. Live mode blocks sandbox completion
     process.env.PAYMENT_MODE = 'live';
+    process.env.ALLOW_SANDBOX_PAYMENTS = 'false';
     process.env.RAZORPAY_KEY_ID = 'rzp_live_test';
     process.env.RAZORPAY_KEY_SECRET = 'rzp_live_secret';
 
     const compLive = await api('/api/billing/public/register/sandbox-complete', {
       method: 'POST',
-      body: { orderId: initUnauth.data.order.orderId, sandboxAccessKey: inviteRes.data.token },
+      body: { orderId: regDisabledCode.data.order.orderId, sandboxAccessKey: rotatedCode },
     });
     assert.strictEqual(compLive.status, 403, 'Sandbox completion must be blocked in live mode');
+
+    // 11. Rate limiting check on sandbox-complete (max 10 per 15m -> 11th+ returns 429)
+    let got429 = false;
+    for (let i = 0; i < 6; i += 1) {
+      const rlRes = await api('/api/billing/public/register/sandbox-complete', {
+        method: 'POST',
+        body: { orderId: regDisabledCode.data.order.orderId, sandboxAccessKey: 'bad' },
+      });
+      if (rlRes.status === 429) {
+        got429 = true;
+        break;
+      }
+    }
+    assert(got429, 'Rate limiter should return 429 after repeated sandbox-complete attempts');
 
     console.log('✅ All Sandbox Payment Testing E2E tests passed!');
   } finally {

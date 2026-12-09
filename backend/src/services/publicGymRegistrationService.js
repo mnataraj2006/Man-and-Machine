@@ -267,8 +267,6 @@ async function initiatePublicRegistration(payload = {}) {
       const isSandboxOrder = existingByKey.payment?.provider === 'SANDBOX';
       const sandboxAuth = isSandboxOrder
         ? await sandboxPaymentPolicyService.evaluateSandboxAuthorization({
-            email: existingByKey.owner?.email,
-            gymEmail: existingByKey.gym?.email,
             sandboxAccessKey: payload.sandboxAccessKey || '',
           })
         : { sandboxTestingEnabled: false, authorized: false };
@@ -389,10 +387,7 @@ async function initiatePublicRegistration(payload = {}) {
   const isSandboxOrder = order.provider === 'SANDBOX';
   const sandboxAuth = isSandboxOrder
     ? await sandboxPaymentPolicyService.evaluateSandboxAuthorization({
-        email: normalizedOwnerEmail,
-        gymEmail: String(gym.email || normalizedOwnerEmail).toLowerCase().trim(),
         sandboxAccessKey: payload.sandboxAccessKey || '',
-        consumeToken: true,
       })
     : { sandboxTestingEnabled: false, authorized: false, method: '' };
 
@@ -1014,11 +1009,8 @@ async function completeSandboxRegistration({ orderId, sandboxAccessKey = '', act
 
   if (!pendingReg.isSandboxAuthorized) {
     const auth = await sandboxPaymentPolicyService.evaluateSandboxAuthorization({
-      email: pendingReg.owner?.email,
-      gymEmail: pendingReg.gym?.email,
       sandboxAccessKey,
       actorUser,
-      consumeToken: true,
     });
     if (!auth.authorized) {
       logSecurityEvent({

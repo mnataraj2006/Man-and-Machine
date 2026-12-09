@@ -88,27 +88,6 @@ const platformSettingsSchema = new mongoose.Schema(
         updatedAt: { type: Date, default: null },
         updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
       },
-      authorizedEmails: [
-        {
-          email: { type: String, required: true, lowercase: true, trim: true },
-          note: { type: String, trim: true, default: '' },
-          expiresAt: { type: Date, default: null },
-          addedAt: { type: Date, default: Date.now },
-          addedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
-        },
-      ],
-      inviteTokens: [
-        {
-          label: { type: String, trim: true, default: 'Sandbox Tester Invite' },
-          tokenHash: { type: String, required: true },
-          tokenPrefix: { type: String, default: '' },
-          expiresAt: { type: Date, required: true },
-          maxUses: { type: Number, default: 25 },
-          usedCount: { type: Number, default: 0 },
-          createdAt: { type: Date, default: Date.now },
-          createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
-        },
-      ],
     },
     configVersion: { type: Number, default: 1 },
     updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },

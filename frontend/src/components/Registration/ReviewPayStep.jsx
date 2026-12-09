@@ -16,7 +16,6 @@ export default function ReviewPayStep({
   onBack,
   onInitiatePayment,
   onSandboxComplete,
-  onSandboxFail,
   onCancelPayment,
   sandboxAccessKey = '',
   onChangeSandboxAccessKey,
@@ -250,23 +249,24 @@ export default function ReviewPayStep({
                   pendingOrder.sandboxTestingEnabled ? (
                     <>
                       <div>
-                        <div className="text-[14px] font-semibold text-[#B45309]">
+                        <div className="text-[14px] font-semibold text-[#92400E]">
                           Sandbox Testing Mode
                         </div>
-                        <p className="text-[13px] text-[#92400E] mt-0.5">
+                        <p className="text-[13px] text-[#78350F] mt-0.5">
                           No real payment will be charged.
                         </p>
-                      </div>
-                      <div className="text-[12px] text-[#475467]">
-                        Reference: <span className="font-medium text-[#101828]">{pendingOrder.registrationRef}</span>
                       </div>
 
                       {!pendingOrder.sandboxAuthorized && (
                         <div>
-                          <label className="block text-[12px] font-medium text-[#344054] mb-1">
-                            Sandbox access code
+                          <label
+                            htmlFor="sandbox-access-code"
+                            className="block text-[12px] font-medium text-[#344054] mb-1"
+                          >
+                            Sandbox Access Code
                           </label>
                           <input
+                            id="sandbox-access-code"
                             type="password"
                             value={sandboxAccessKey}
                             onChange={(e) => onChangeSandboxAccessKey?.(e.target.value)}
@@ -284,15 +284,7 @@ export default function ReviewPayStep({
                           className="w-full inline-flex items-center justify-center gap-2 rounded-md bg-[#15803D] h-11 px-4 text-[14px] font-medium text-white hover:bg-[#166534] disabled:opacity-50 cursor-pointer"
                         >
                           <Check className="h-4 w-4" />
-                          <span>{busy ? 'Simulating payment...' : 'Simulate Payment'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => onSandboxFail?.()}
-                          className="w-full rounded-md border border-[#FECDCA] bg-white h-10 px-4 text-[13px] font-medium text-[#B42318] hover:bg-[#FEF3F2] disabled:opacity-60 cursor-pointer"
-                        >
-                          Simulate Failed Payment
+                          <span>{busy ? 'Activating gym...' : 'Simulate Payment & Activate Gym'}</span>
                         </button>
                         <button
                           type="button"

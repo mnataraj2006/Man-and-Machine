@@ -173,13 +173,9 @@ export default function PlatformSettingsView({
   const [historyCategory, setHistoryCategory] = useState('ALL');
   const [paymentConfig, setPaymentConfig] = useState(null);
   const [paymentConfigLoading, setPaymentConfigLoading] = useState(false);
-  const [testerEmailInput, setTesterEmailInput] = useState('');
-  const [testerNoteInput, setTesterNoteInput] = useState('');
-  const [inviteLabelInput, setInviteLabelInput] = useState('Sandbox Test Invite');
-  const [inviteHoursInput, setInviteHoursInput] = useState(24);
-  const [newInviteToken, setNewInviteToken] = useState('');
   const [reusableCodeInput, setReusableCodeInput] = useState('');
   const [generatedReusableCode, setGeneratedReusableCode] = useState('');
+  const [copiedCode, setCopiedCode] = useState(false);
   const [testerBusy, setTesterBusy] = useState(false);
   const [testerError, setTesterError] = useState('');
 
@@ -1062,101 +1058,138 @@ export default function PlatformSettingsView({
 
           {/* 5B. PAYMENT & SANDBOX CONFIGURATION */}
           {activeTab === 'payments' && (
-            <div className="space-y-5">
-              <div>
-                <h2 className="text-base font-bold uppercase text-white">Payment &amp; Sandbox Testing Configuration</h2>
-                <p className="text-[#8E8E8E] mt-0.5">
-                  Environment-controlled payment mode, gateway readiness, and authorized sandbox test registrations.
+            <div className="space-y-5 font-sans">
+              <div className="border-b border-[var(--border-secondary)] pb-3">
+                <h2 className="text-lg font-semibold tracking-tight text-[var(--text-primary)]">
+                  Payment &amp; Sandbox
+                </h2>
+                <p className="text-sm text-[var(--text-secondary)] mt-1">
+                  Review payment gateway status and manage the reusable sandbox access code for test gym registrations.
                 </p>
               </div>
 
               {testerError && (
-                <div className="p-3 rounded-lg border border-red-500/35 bg-red-500/10 text-red-300 text-xs">
+                <div
+                  role="alert"
+                  className="p-3.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] text-[#991B1B] text-sm"
+                >
                   {testerError}
                 </div>
               )}
 
               {paymentConfigLoading && !paymentConfig ? (
-                <div className="p-6 text-center text-xs text-[#9CA0A8]">Loading payment configuration...</div>
+                <div className="p-6 text-center text-sm text-[var(--text-muted)]">
+                  Loading payment configuration...
+                </div>
               ) : paymentConfig ? (
                 <>
                   {paymentConfig.sandboxTestingEnabled && (
-                    <div className="p-4 rounded-xl border border-amber-500/40 bg-amber-500/10 flex items-start gap-3">
-                      <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
-                      <div className="text-xs text-amber-200 space-y-1">
-                        <div className="font-bold uppercase tracking-wide">Sandbox Testing Mode Enabled</div>
-                        <p>
-                          Simulated payment completion is active for authorized testers. Sandbox transactions and test tenants are isolated from live revenue analytics. Set <code className="text-amber-100">PAYMENT_MODE=live</code> and remove <code className="text-amber-100">ALLOW_SANDBOX_PAYMENTS=true</code> before commercial launch.
+                    <div className="p-4 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] flex items-start gap-3">
+                      <AlertTriangle className="w-5 h-5 text-[#B45309] shrink-0 mt-0.5" />
+                      <div className="text-sm text-[#78350F] space-y-1">
+                        <div className="font-semibold text-[#92400E]">Sandbox Testing Mode Enabled</div>
+                        <p className="leading-relaxed">
+                          Simulated payment completion is active. Test gyms and test transactions are isolated from live revenue analytics. Switch PAYMENT_MODE to live and set ALLOW_SANDBOX_PAYMENTS to false before commercial launch.
                         </p>
                       </div>
                     </div>
                   )}
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    <div className="p-4 rounded-xl border border-[#2A2A32] bg-[#16161A]">
-                      <div className="text-[11px] uppercase text-[#9CA0A8]">Current Payment Mode</div>
-                      <div className="mt-1 text-lg font-bold text-white">
-                        {paymentConfig.paymentMode === 'LIVE' ? 'Live (Razorpay)' : 'Sandbox (Testing)'}
-                      </div>
-                      <div className="text-[11px] text-[#9CA0A8] mt-0.5">Controlled by PAYMENT_MODE</div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Payment Configuration */}
+                    <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-3 shadow-sm">
+                      <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                        Payment Configuration
+                      </h3>
+                      <dl className="space-y-2.5 text-sm">
+                        <div className="flex items-center justify-between">
+                          <dt className="text-[var(--text-secondary)]">Current payment mode</dt>
+                          <dd className="font-medium text-[var(--text-primary)]">
+                            {paymentConfig.paymentMode === 'LIVE' ? 'Live' : 'Sandbox'}
+                          </dd>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <dt className="text-[var(--text-secondary)]">Payment gateway</dt>
+                          <dd
+                            className={`font-medium ${
+                              paymentConfig.gatewayConfigured
+                                ? 'text-[#047857]'
+                                : 'text-[#B45309]'
+                            }`}
+                          >
+                            {paymentConfig.gatewayConfigured ? 'Configured' : 'Not Configured'}
+                          </dd>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <dt className="text-[var(--text-secondary)]">Sandbox status</dt>
+                          <dd
+                            className={`font-medium ${
+                              paymentConfig.sandboxTestingEnabled
+                                ? 'text-[#047857]'
+                                : 'text-[var(--text-muted)]'
+                            }`}
+                          >
+                            {paymentConfig.sandboxTestingEnabled ? 'Enabled' : 'Disabled'}
+                          </dd>
+                        </div>
+                      </dl>
                     </div>
 
-                    <div className="p-4 rounded-xl border border-[#2A2A32] bg-[#16161A]">
-                      <div className="text-[11px] uppercase text-[#9CA0A8]">Gateway Configuration</div>
-                      <div className={`mt-1 text-lg font-bold ${paymentConfig.gatewayConfigured ? 'text-emerald-400' : 'text-amber-400'}`}>
-                        {paymentConfig.gatewayConfigured ? 'Configured' : 'Not Configured'}
-                      </div>
-                      <div className="text-[11px] text-[#9CA0A8] mt-0.5">
-                        Sandbox Testing: {paymentConfig.sandboxTestingEnabled ? 'Enabled' : 'Disabled'}
-                      </div>
-                    </div>
-
-                    <div className="p-4 rounded-xl border border-[#2A2A32] bg-[#16161A]">
-                      <div className="text-[11px] uppercase text-[#9CA0A8]">Isolated Test Data</div>
-                      <div className="mt-1 text-lg font-bold text-white">
-                        {paymentConfig.testTenantCount} Test Gym(s) · {paymentConfig.testTransactionCount} Test Txn(s)
-                      </div>
-                      <div className="text-[11px] text-[#9CA0A8] mt-0.5">Excluded from live revenue</div>
+                    {/* Test Data Summary */}
+                    <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-3 shadow-sm">
+                      <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                        Test Data Summary
+                      </h3>
+                      <dl className="space-y-2.5 text-sm">
+                        <div className="flex items-center justify-between">
+                          <dt className="text-[var(--text-secondary)]">Total test gyms</dt>
+                          <dd className="font-semibold tabular-nums text-[var(--text-primary)]">
+                            {paymentConfig.testTenantCount}
+                          </dd>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <dt className="text-[var(--text-secondary)]">Total test transactions</dt>
+                          <dd className="font-semibold tabular-nums text-[var(--text-primary)]">
+                            {paymentConfig.testTransactionCount}
+                          </dd>
+                        </div>
+                      </dl>
+                      <p className="text-xs text-[var(--text-muted)] pt-1 border-t border-[var(--border-secondary)]">
+                        Test transactions and test gyms are excluded from real revenue, MRR, and ARR.
+                      </p>
                     </div>
                   </div>
 
                   {/* Reusable Sandbox Access Code */}
-                  <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <h3 className="text-sm font-bold text-white">Reusable Sandbox Access Code</h3>
-                        <p className="text-xs text-[#9CA0A8]">
-                          Set one reusable access code for testing multiple gym registrations with any email address. Stored securely as a hash.
+                  <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4 shadow-sm">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <h3 className="text-base font-semibold text-[var(--text-primary)]">
+                          Reusable Sandbox Access Code
+                        </h3>
+                        <p className="text-sm text-[var(--text-secondary)]">
+                          One reusable access code authorizes all test gym registrations across any valid email address. Stored securely as a hash.
                         </p>
                       </div>
                       <span
-                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                        className={`inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium border ${
                           paymentConfig.reusableAccessCode?.enabled
-                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
-                            : 'bg-[#1E1E24] text-[#9CA0A8] border-[#2A2A32]'
+                            ? 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
+                            : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-primary)]'
                         }`}
                       >
-                        {paymentConfig.reusableAccessCode?.enabled
-                          ? `Enabled (${paymentConfig.reusableAccessCode.codePrefix || '****'}…)`
-                          : paymentConfig.reusableAccessCode?.configured
-                            ? 'Disabled'
-                            : 'Not Set'}
+                        {paymentConfig.reusableAccessCode?.enabled ? 'Enabled' : 'Disabled'}
                       </span>
                     </div>
 
-                    {paymentConfig.hasEnvAccessKey && (
-                      <div className="text-xs text-[#9CA0A8]">
-                        Environment fallback (<code className="text-white">SANDBOX_TEST_ACCESS_KEY</code>) is also configured on the server.
-                      </div>
-                    )}
-
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap items-center gap-2.5">
                       <input
                         type="password"
                         value={reusableCodeInput}
                         onChange={(e) => setReusableCodeInput(e.target.value)}
-                        placeholder="Enter reusable access code (min 6 chars)"
-                        className="flex-1 min-w-[220px] px-3 py-2 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-white"
+                        placeholder="Enter reusable access code (min 6 characters)"
+                        aria-label="Reusable sandbox access code"
+                        className="flex-1 min-w-[240px] px-3.5 py-2.5 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-primary)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[#D62E1F]/25 focus:border-[#D62E1F]"
                       />
                       <button
                         type="button"
@@ -1165,6 +1198,7 @@ export default function PlatformSettingsView({
                           setTesterBusy(true);
                           setTesterError('');
                           setGeneratedReusableCode('');
+                          setCopiedCode(false);
                           try {
                             const res = await platformService.manageSandboxTesters({
                               action: 'SET_REUSABLE_CODE',
@@ -1179,7 +1213,7 @@ export default function PlatformSettingsView({
                             setTesterBusy(false);
                           }
                         }}
-                        className="px-4 py-2 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                        className="px-4 py-2.5 rounded-lg bg-[#D62E1F] hover:bg-[#B52115] text-white text-sm font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                       >
                         Save &amp; Enable
                       </button>
@@ -1189,6 +1223,7 @@ export default function PlatformSettingsView({
                         onClick={async () => {
                           setTesterBusy(true);
                           setTesterError('');
+                          setCopiedCode(false);
                           try {
                             const res = await platformService.manageSandboxTesters({
                               action: 'SET_REUSABLE_CODE',
@@ -1203,7 +1238,7 @@ export default function PlatformSettingsView({
                             setTesterBusy(false);
                           }
                         }}
-                        className="px-4 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#3A3A44] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                        className="px-4 py-2.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-primary)] text-sm font-medium cursor-pointer disabled:opacity-50 transition-colors"
                       >
                         Rotate / Generate Code
                       </button>
@@ -1215,6 +1250,7 @@ export default function PlatformSettingsView({
                             setTesterBusy(true);
                             setTesterError('');
                             setGeneratedReusableCode('');
+                            setCopiedCode(false);
                             try {
                               const res = await platformService.manageSandboxTesters({
                                 action: 'SET_REUSABLE_CODE',
@@ -1227,222 +1263,45 @@ export default function PlatformSettingsView({
                               setTesterBusy(false);
                             }
                           }}
-                          className="px-4 py-2 rounded-lg bg-[#1E1E24] hover:bg-red-500/15 border border-[#3A3A44] text-red-300 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                          className="px-4 py-2.5 rounded-lg bg-white hover:bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-sm font-medium cursor-pointer disabled:opacity-50 transition-colors"
                         >
-                          Disable
+                          Disable Code
                         </button>
                       )}
                     </div>
 
                     {generatedReusableCode && (
-                      <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/35 text-xs text-emerald-200 flex items-center justify-between gap-2">
-                        <span>
-                          New Reusable Sandbox Access Code (copy now, never stored in plaintext):{' '}
-                          <strong className="text-white select-all">{generatedReusableCode}</strong>
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setGeneratedReusableCode('')}
-                          className="text-emerald-300 hover:text-white cursor-pointer"
-                        >
-                          Dismiss
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Authorized Tester Emails */}
-                  <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-3">
-                    <div>
-                      <h3 className="text-sm font-bold text-white">Authorized Sandbox Tester Emails</h3>
-                      <p className="text-xs text-[#9CA0A8]">
-                        Only allowlisted emails (or holders of a valid test invite code) can complete sandbox gym registrations in production.
-                      </p>
-                    </div>
-
-                    {paymentConfig.envAllowedEmails?.length > 0 && (
-                      <div className="text-xs text-[#9CA0A8]">
-                        Environment allowlist (<code className="text-white">SANDBOX_ALLOWED_EMAILS</code>):{' '}
-                        <span className="text-emerald-300">{paymentConfig.envAllowedEmails.join(', ')}</span>
-                      </div>
-                    )}
-
-                    <div className="flex flex-wrap gap-2">
-                      <input
-                        type="email"
-                        value={testerEmailInput}
-                        onChange={(e) => setTesterEmailInput(e.target.value)}
-                        placeholder="tester@example.com"
-                        className="flex-1 min-w-[200px] px-3 py-2 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-white"
-                      />
-                      <input
-                        type="text"
-                        value={testerNoteInput}
-                        onChange={(e) => setTesterNoteInput(e.target.value)}
-                        placeholder="Note (optional)"
-                        className="w-44 px-3 py-2 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-white"
-                      />
-                      <button
-                        type="button"
-                        disabled={testerBusy || !testerEmailInput.trim()}
-                        onClick={async () => {
-                          setTesterBusy(true);
-                          setTesterError('');
-                          try {
-                            const res = await platformService.manageSandboxTesters({
-                              action: 'ADD_EMAIL',
-                              email: testerEmailInput.trim(),
-                              note: testerNoteInput.trim(),
-                            });
-                            setPaymentConfig(res.config);
-                            setTesterEmailInput('');
-                            setTesterNoteInput('');
-                          } catch (err) {
-                            setTesterError(err.message || 'Failed to authorize email.');
-                          } finally {
-                            setTesterBusy(false);
-                          }
-                        }}
-                        className="px-4 py-2 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
-                      >
-                        Authorize Email
-                      </button>
-                    </div>
-
-                    {paymentConfig.authorizedEmails?.length > 0 && (
-                      <div className="divide-y divide-[#2A2A32] border border-[#2A2A32] rounded-lg">
-                        {paymentConfig.authorizedEmails.map((item) => (
-                          <div key={item.email} className="px-3 py-2 flex items-center justify-between text-xs">
-                            <div>
-                              <span className="font-semibold text-white">{item.email}</span>
-                              {item.note && <span className="ml-2 text-[#9CA0A8]">({item.note})</span>}
-                            </div>
-                            <button
-                              type="button"
-                              disabled={testerBusy}
-                              onClick={async () => {
-                                setTesterBusy(true);
-                                try {
-                                  const res = await platformService.manageSandboxTesters({
-                                    action: 'REMOVE_EMAIL',
-                                    email: item.email,
-                                  });
-                                  setPaymentConfig(res.config);
-                                } finally {
-                                  setTesterBusy(false);
-                                }
-                              }}
-                              className="text-red-400 hover:underline cursor-pointer"
-                            >
-                              Revoke
-                            </button>
+                      <div className="p-3.5 rounded-lg bg-[#ECFDF5] border border-[#A7F3D0] text-sm text-[#065F46] flex flex-wrap items-center justify-between gap-3">
+                        <div className="space-y-0.5">
+                          <div className="font-medium">
+                            New access code generated (copy now — shown only once):
                           </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Expiring Test Access Codes */}
-                  <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-3">
-                    <div>
-                      <h3 className="text-sm font-bold text-white">Expiring Sandbox Access Codes</h3>
-                      <p className="text-xs text-[#9CA0A8]">
-                        Generate temporary access codes for testers who register with arbitrary emails.
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap gap-2">
-                      <input
-                        type="text"
-                        value={inviteLabelInput}
-                        onChange={(e) => setInviteLabelInput(e.target.value)}
-                        placeholder="Label"
-                        className="flex-1 min-w-[180px] px-3 py-2 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-white"
-                      />
-                      <select
-                        value={inviteHoursInput}
-                        onChange={(e) => setInviteHoursInput(Number(e.target.value))}
-                        className="px-3 py-2 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-white"
-                      >
-                        <option value={4}>4 hours</option>
-                        <option value={24}>24 hours</option>
-                        <option value={72}>3 days</option>
-                        <option value={168}>7 days</option>
-                      </select>
-                      <button
-                        type="button"
-                        disabled={testerBusy}
-                        onClick={async () => {
-                          setTesterBusy(true);
-                          setTesterError('');
-                          try {
-                            const res = await platformService.manageSandboxTesters({
-                              action: 'CREATE_TOKEN',
-                              label: inviteLabelInput.trim(),
-                              expiresInHours: inviteHoursInput,
-                            });
-                            setNewInviteToken(res.token || '');
-                            setPaymentConfig(res.config);
-                          } catch (err) {
-                            setTesterError(err.message || 'Failed to generate invite code.');
-                          } finally {
-                            setTesterBusy(false);
-                          }
-                        }}
-                        className="px-4 py-2 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#3A3A44] text-white text-xs font-semibold cursor-pointer"
-                      >
-                        Generate Access Code
-                      </button>
-                    </div>
-
-                    {newInviteToken && (
-                      <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/35 text-xs text-emerald-200 flex items-center justify-between gap-2">
-                        <span>
-                          New Sandbox Access Code (copy now, shown once):{' '}
-                          <strong className="text-white select-all">{newInviteToken}</strong>
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setNewInviteToken('')}
-                          className="text-emerald-300 hover:text-white cursor-pointer"
-                        >
-                          Dismiss
-                        </button>
-                      </div>
-                    )}
-
-                    {paymentConfig.inviteTokens?.length > 0 && (
-                      <div className="divide-y divide-[#2A2A32] border border-[#2A2A32] rounded-lg">
-                        {paymentConfig.inviteTokens.map((tok) => (
-                          <div key={tok._id} className="px-3 py-2 flex items-center justify-between text-xs">
-                            <div>
-                              <span className="font-semibold text-white">{tok.label}</span>
-                              <span className="ml-2 text-[#9CA0A8]">
-                                ({tok.tokenPrefix}…) • Used {tok.usedCount}/{tok.maxUses} •{' '}
-                                {tok.expired ? 'Expired' : `Expires ${new Date(tok.expiresAt).toLocaleString()}`}
-                              </span>
-                            </div>
-                            <button
-                              type="button"
-                              disabled={testerBusy}
-                              onClick={async () => {
-                                setTesterBusy(true);
-                                try {
-                                  const res = await platformService.manageSandboxTesters({
-                                    action: 'REVOKE_TOKEN',
-                                    tokenId: tok._id,
-                                  });
-                                  setPaymentConfig(res.config);
-                                } finally {
-                                  setTesterBusy(false);
-                                }
-                              }}
-                              className="text-red-400 hover:underline cursor-pointer"
-                            >
-                              Revoke
-                            </button>
+                          <div className="font-semibold text-[#064E3B] select-all">
+                            {generatedReusableCode}
                           </div>
-                        ))}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard?.writeText(generatedReusableCode).catch(() => {});
+                              setCopiedCode(true);
+                            }}
+                            className="px-3 py-1.5 rounded-md bg-white border border-[#A7F3D0] text-[#065F46] text-xs font-medium hover:bg-[#D1FAE5] cursor-pointer"
+                          >
+                            {copiedCode ? 'Copied' : 'Copy'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setGeneratedReusableCode('');
+                              setCopiedCode(false);
+                            }}
+                            className="px-2.5 py-1.5 text-xs font-medium text-[#065F46] hover:underline cursor-pointer"
+                          >
+                            Dismiss
+                          </button>
+                        </div>
                       </div>
                     )}
                   </div>

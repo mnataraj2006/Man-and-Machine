@@ -398,24 +398,6 @@ export default function RegisterGym({ currentPath, onNavigate }) {
     }
   };
 
-  const handleSandboxFail = async () => {
-    if (!pendingOrder?.order?.orderId || busy) return;
-    setBusy(true);
-    try {
-      await saasBillingService.cancelPublicRegistrationPayment({
-        orderId: pendingOrder.order.orderId,
-        status: 'FAILED',
-        reason: 'Simulated failed payment by tester',
-      });
-      setPendingOrder(null);
-      setPaymentStatus('');
-      setIdempotencyKey(createIdempotencyKey());
-      setServerError('Simulated payment failed. No gym account was created.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const handleSandboxCancel = async () => {
     if (!pendingOrder?.order?.orderId) return;
     setBusy(true);
@@ -528,7 +510,6 @@ export default function RegisterGym({ currentPath, onNavigate }) {
           onBack={() => goToStep(3)}
           onInitiatePayment={handleInitiatePayment}
           onSandboxComplete={handleSandboxComplete}
-          onSandboxFail={handleSandboxFail}
           onCancelPayment={handleSandboxCancel}
           sandboxAccessKey={sandboxAccessKey}
           onChangeSandboxAccessKey={setSandboxAccessKey}

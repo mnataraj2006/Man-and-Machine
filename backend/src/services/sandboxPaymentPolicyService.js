@@ -16,12 +16,6 @@ const timingSafeEqualStr = (a, b) => {
   return crypto.timingSafeEqual(bufA, bufB);
 };
 
-const getEnvAllowedEmails = () =>
-  String(process.env.SANDBOX_ALLOWED_EMAILS || '')
-    .split(',')
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-
 const isAuthorizationRequired = () => {
   if (process.env.NODE_ENV === 'production') return true;
   if (String(process.env.REQUIRE_SANDBOX_AUTHORIZATION || '').trim().toLowerCase() === 'true') {
@@ -31,11 +25,8 @@ const isAuthorizationRequired = () => {
 };
 
 async function evaluateSandboxAuthorization({
-  email = '',
-  gymEmail = '',
   sandboxAccessKey = '',
   actorUser = null,
-  consumeToken = false,
 } = {}) {
   const sandboxAllowed = paymentGateway.isSandboxPaymentsAllowed();
   if (!sandboxAllowed) {
@@ -59,98 +50,42 @@ async function evaluateSandboxAuthorization({
     };
   }
 
-  const now = new Date();
-  const cleanEmails = [email, gymEmail]
-    .map((v) => String(v || '').trim().toLowerCase())
-    .filter(Boolean);
-
-  // 1. Env tester allowlist
-  const envEmails = getEnvAllowedEmails();
-  if (cleanEmails.some((e) => envEmails.includes(e))) {
-    return {
-      sandboxTestingEnabled: true,
-      authorized: true,
-      method: 'ENV_ALLOWLIST',
-      reason: '',
-    };
-  }
-
-  // 2. Env test access key
-  const envAccessKey = String(process.env.SANDBOX_TEST_ACCESS_KEY || '').trim();
-  if (envAccessKey && sandboxAccessKey && timingSafeEqualStr(sandboxAccessKey, envAccessKey)) {
-    return {
-      sandboxTestingEnabled: true,
-      authorized: true,
-      method: 'ENV_ACCESS_KEY',
-      reason: '',
-    };
-  }
-
-  // 3. Platform Owner-configured reusable sandbox access code
+  // Single source of truth: Platform Owner-configured reusable sandbox access code in DB
   const settings = await PlatformSettings.getSettings();
   const reusable = settings?.sandboxTesting?.reusableAccessCode;
-  if (reusable?.enabled && reusable?.codeHash && sandboxAccessKey) {
-    const incomingHash = hashToken(sandboxAccessKey);
-    if (timingSafeEqualStr(incomingHash, reusable.codeHash)) {
-      return {
-        sandboxTestingEnabled: true,
-        authorized: true,
-        method: 'REUSABLE_ACCESS_CODE',
-        reason: '',
-      };
-    }
-  }
 
-  // 4. Platform Owner-configured allowlist & expiring invite tokens (optional)
-  const authorizedEmails = settings?.sandboxTesting?.authorizedEmails || [];
-  const matchedEmailEntry = authorizedEmails.find(
-    (entry) =>
-      cleanEmails.includes(String(entry.email || '').toLowerCase()) &&
-      (!entry.expiresAt || new Date(entry.expiresAt) > now)
-  );
-  if (matchedEmailEntry) {
+  if (reusable?.enabled && reusable?.codeHash) {
+    if (sandboxAccessKey) {
+      const incomingHash = hashToken(sandboxAccessKey);
+      if (timingSafeEqualStr(incomingHash, reusable.codeHash)) {
+        return {
+          sandboxTestingEnabled: true,
+          authorized: true,
+          method: 'REUSABLE_ACCESS_CODE',
+          reason: '',
+        };
+      }
+    }
     return {
       sandboxTestingEnabled: true,
-      authorized: true,
-      method: 'PLATFORM_ALLOWLIST',
-      reason: '',
+      authorized: false,
+      method: '',
+      reason: 'Invalid or missing sandbox access code.',
     };
   }
 
-  if (sandboxAccessKey) {
-    const incomingHash = hashToken(sandboxAccessKey);
-    const inviteTokens = settings?.sandboxTesting?.inviteTokens || [];
-    const matchedToken = inviteTokens.find(
-      (t) =>
-        t.tokenHash === incomingHash &&
-        new Date(t.expiresAt) > now &&
-        (t.maxUses <= 0 || t.usedCount < t.maxUses)
-    );
-    if (matchedToken) {
-      if (consumeToken) {
-        await PlatformSettings.updateOne(
-          { key: 'PLATFORM_SETTINGS', 'sandboxTesting.inviteTokens._id': matchedToken._id },
-          { $inc: { 'sandboxTesting.inviteTokens.$.usedCount': 1 } }
-        );
-      }
-      return {
-        sandboxTestingEnabled: true,
-        authorized: true,
-        method: 'INVITE_TOKEN',
-        reason: '',
-      };
-    }
+  // If a code was configured and explicitly disabled, never fall back to open dev access
+  if (reusable?.codeHash && !reusable?.enabled) {
+    return {
+      sandboxTestingEnabled: true,
+      authorized: false,
+      method: '',
+      reason: 'Sandbox access code is currently disabled.',
+    };
   }
 
-  // In non-production dev/test environments, allow sandbox unless explicit authorization rules are configured
-  const hasExplicitRules =
-    envEmails.length > 0 ||
-    Boolean(envAccessKey) ||
-    Boolean(reusable?.enabled && reusable?.codeHash) ||
-    authorizedEmails.length > 0 ||
-    (settings?.sandboxTesting?.inviteTokens || []).length > 0;
-
-  if (!isAuthorizationRequired() && !hasExplicitRules) {
+  // In non-production dev/test environments with no code configured yet, allow local testing
+  if (!isAuthorizationRequired()) {
     return {
       sandboxTestingEnabled: true,
       authorized: true,
@@ -163,7 +98,7 @@ async function evaluateSandboxAuthorization({
     sandboxTestingEnabled: true,
     authorized: false,
     method: '',
-    reason: 'Sandbox payment completion is restricted to authorized test registrations.',
+    reason: 'Sandbox access code is not configured or enabled.',
   };
 }
 
@@ -183,44 +118,18 @@ async function getPaymentConfigurationSummary() {
     Tenant.countDocuments({ isTestTenant: true }),
   ]);
 
-  const now = new Date();
-  const authorizedEmails = (settings?.sandboxTesting?.authorizedEmails || []).map((e) => ({
-    _id: e._id,
-    email: e.email,
-    note: e.note || '',
-    expiresAt: e.expiresAt || null,
-    addedAt: e.addedAt || null,
-    expired: Boolean(e.expiresAt && new Date(e.expiresAt) <= now),
-  }));
-
-  const inviteTokens = (settings?.sandboxTesting?.inviteTokens || []).map((t) => ({
-    _id: t._id,
-    label: t.label,
-    tokenPrefix: t.tokenPrefix || '',
-    expiresAt: t.expiresAt,
-    maxUses: t.maxUses,
-    usedCount: t.usedCount,
-    createdAt: t.createdAt,
-    expired: new Date(t.expiresAt) <= now,
-  }));
-
   return {
     paymentMode: mode === 'live' ? 'LIVE' : 'SANDBOX',
     provider,
     gatewayConfigured,
     sandboxTestingEnabled,
     nodeEnv: process.env.NODE_ENV || 'development',
-    requireAuthorization: isAuthorizationRequired(),
-    envAllowedEmails: getEnvAllowedEmails(),
-    hasEnvAccessKey: Boolean(String(process.env.SANDBOX_TEST_ACCESS_KEY || '').trim()),
     reusableAccessCode: {
       enabled: Boolean(settings?.sandboxTesting?.reusableAccessCode?.enabled),
       configured: Boolean(settings?.sandboxTesting?.reusableAccessCode?.codeHash),
       codePrefix: settings?.sandboxTesting?.reusableAccessCode?.codePrefix || '',
       updatedAt: settings?.sandboxTesting?.reusableAccessCode?.updatedAt || null,
     },
-    authorizedEmails,
-    inviteTokens,
     testTransactionCount,
     testTenantCount,
   };
@@ -243,10 +152,11 @@ async function setReusableAccessCode({ accessCode = '', enabled = true, rotate =
 
     await PlatformAuditLog.create({
       actorUserId: actorUser?._id || null,
-      actorEmail: actorUser?.email || '',
+      actorRole: actorUser?.role || 'PLATFORM_OWNER',
       action: 'SANDBOX_REUSABLE_CODE_DISABLED',
-      targetType: 'PLATFORM_SETTINGS',
-      details: {},
+      targetEntity: 'PlatformSettings',
+      targetId: String(settings._id),
+      newState: { enabled: false },
     }).catch(() => {});
 
     return { generatedCode: null, summary: await getPaymentConfigurationSummary() };
@@ -254,11 +164,9 @@ async function setReusableAccessCode({ accessCode = '', enabled = true, rotate =
 
   let rawCode = String(accessCode || '').trim();
   let generatedCode = null;
-  if (rotate || !rawCode) {
-    if (!current.codeHash || rotate) {
-      rawCode = `GYMOS-SBX-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
-      generatedCode = rawCode;
-    }
+  if (rotate || (!rawCode && !current.codeHash)) {
+    rawCode = `GYMOS-SBX-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
+    generatedCode = rawCode;
   }
 
   if (rawCode && rawCode.length < 6) {
@@ -288,10 +196,11 @@ async function setReusableAccessCode({ accessCode = '', enabled = true, rotate =
 
   await PlatformAuditLog.create({
     actorUserId: actorUser?._id || null,
-    actorEmail: actorUser?.email || '',
+    actorRole: actorUser?.role || 'PLATFORM_OWNER',
     action: rotate ? 'SANDBOX_REUSABLE_CODE_ROTATED' : 'SANDBOX_REUSABLE_CODE_UPDATED',
-    targetType: 'PLATFORM_SETTINGS',
-    details: { enabled: true, rotated: Boolean(rotate || generatedCode) },
+    targetEntity: 'PlatformSettings',
+    targetId: String(settings._id),
+    newState: { enabled: true, rotated: Boolean(rotate || generatedCode) },
   }).catch(() => {});
 
   return {
@@ -300,120 +209,8 @@ async function setReusableAccessCode({ accessCode = '', enabled = true, rotate =
   };
 }
 
-async function addAuthorizedTesterEmail({ email, note = '', expiresAt = null, actorUser }) {
-  const cleanEmail = String(email || '').trim().toLowerCase();
-  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-    const err = new Error('Please provide a valid tester email address.');
-    err.statusCode = 400;
-    throw err;
-  }
-
-  const settings = await PlatformSettings.getSettings();
-  const existing = (settings.sandboxTesting?.authorizedEmails || []).filter(
-    (e) => e.email !== cleanEmail
-  );
-  existing.push({
-    email: cleanEmail,
-    note: String(note || '').trim(),
-    expiresAt: expiresAt ? new Date(expiresAt) : null,
-    addedAt: new Date(),
-    addedBy: actorUser?._id || null,
-  });
-
-  settings.sandboxTesting = settings.sandboxTesting || {};
-  settings.sandboxTesting.authorizedEmails = existing;
-  await settings.save();
-
-  await PlatformAuditLog.create({
-    actorUserId: actorUser?._id || null,
-    actorEmail: actorUser?.email || '',
-    action: 'SANDBOX_TESTER_AUTHORIZED',
-    targetType: 'PLATFORM_SETTINGS',
-    details: { email: cleanEmail, expiresAt },
-  }).catch(() => {});
-
-  return getPaymentConfigurationSummary();
-}
-
-async function removeAuthorizedTesterEmail({ email, actorUser }) {
-  const cleanEmail = String(email || '').trim().toLowerCase();
-  const settings = await PlatformSettings.getSettings();
-  settings.sandboxTesting = settings.sandboxTesting || {};
-  settings.sandboxTesting.authorizedEmails = (settings.sandboxTesting.authorizedEmails || []).filter(
-    (e) => e.email !== cleanEmail
-  );
-  await settings.save();
-
-  await PlatformAuditLog.create({
-    actorUserId: actorUser?._id || null,
-    actorEmail: actorUser?.email || '',
-    action: 'SANDBOX_TESTER_REMOVED',
-    targetType: 'PLATFORM_SETTINGS',
-    details: { email: cleanEmail },
-  }).catch(() => {});
-
-  return getPaymentConfigurationSummary();
-}
-
-async function createSandboxInviteToken({ label = 'Sandbox Test Invite', expiresInHours = 24, maxUses = 25, actorUser }) {
-  const rawToken = `sbx_${crypto.randomBytes(12).toString('hex')}`;
-  const hours = Math.min(720, Math.max(1, Number(expiresInHours) || 24));
-  const expiresAt = new Date(Date.now() + hours * 60 * 60 * 1000);
-
-  const settings = await PlatformSettings.getSettings();
-  settings.sandboxTesting = settings.sandboxTesting || {};
-  settings.sandboxTesting.inviteTokens = settings.sandboxTesting.inviteTokens || [];
-  settings.sandboxTesting.inviteTokens.push({
-    label: String(label || 'Sandbox Test Invite').trim(),
-    tokenHash: hashToken(rawToken),
-    tokenPrefix: rawToken.slice(0, 10),
-    expiresAt,
-    maxUses: Math.max(1, Number(maxUses) || 25),
-    usedCount: 0,
-    createdAt: new Date(),
-    createdBy: actorUser?._id || null,
-  });
-  await settings.save();
-
-  await PlatformAuditLog.create({
-    actorUserId: actorUser?._id || null,
-    actorEmail: actorUser?.email || '',
-    action: 'SANDBOX_INVITE_TOKEN_CREATED',
-    targetType: 'PLATFORM_SETTINGS',
-    details: { label, tokenPrefix: rawToken.slice(0, 10), expiresAt },
-  }).catch(() => {});
-
-  return {
-    token: rawToken,
-    summary: await getPaymentConfigurationSummary(),
-  };
-}
-
-async function revokeSandboxInviteToken({ tokenId, actorUser }) {
-  const settings = await PlatformSettings.getSettings();
-  settings.sandboxTesting = settings.sandboxTesting || {};
-  settings.sandboxTesting.inviteTokens = (settings.sandboxTesting.inviteTokens || []).filter(
-    (t) => String(t._id) !== String(tokenId)
-  );
-  await settings.save();
-
-  await PlatformAuditLog.create({
-    actorUserId: actorUser?._id || null,
-    actorEmail: actorUser?.email || '',
-    action: 'SANDBOX_INVITE_TOKEN_REVOKED',
-    targetType: 'PLATFORM_SETTINGS',
-    details: { tokenId },
-  }).catch(() => {});
-
-  return getPaymentConfigurationSummary();
-}
-
 module.exports = {
   evaluateSandboxAuthorization,
   getPaymentConfigurationSummary,
   setReusableAccessCode,
-  addAuthorizedTesterEmail,
-  removeAuthorizedTesterEmail,
-  createSandboxInviteToken,
-  revokeSandboxInviteToken,
 };

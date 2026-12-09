@@ -1151,6 +1151,7 @@ async function createBillingCheckoutOrder(tenantId, { planId = null, billingInte
     },
   });
 
+  const isSandboxOrder = gwOrder.provider === 'SANDBOX' || Boolean(tenant.isTestTenant);
   const payment = await SaasPayment.create({
     tenantId: tenant._id,
     subscriptionId: sub._id,
@@ -1159,6 +1160,8 @@ async function createBillingCheckoutOrder(tenantId, { planId = null, billingInte
     amount: invoice.totalAmount,
     amountPaise,
     currency: invoice.currency,
+    environment: isSandboxOrder ? 'SANDBOX' : 'LIVE',
+    isTestTransaction: isSandboxOrder,
     billingInterval: interval,
     provider: gwOrder.provider,
     providerOrderId: gwOrder.orderId,

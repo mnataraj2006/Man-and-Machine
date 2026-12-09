@@ -422,7 +422,7 @@ const getPaymentConfiguration = async (req, res, next) => {
 const manageSandboxTesters = async (req, res, next) => {
   try {
     const sandboxPaymentPolicyService = require('../services/sandboxPaymentPolicyService');
-    const { action, email, note, expiresAt, label, expiresInHours, maxUses, tokenId, accessCode, enabled, rotate } = req.body || {};
+    const { action, accessCode, enabled, rotate } = req.body || {};
 
     if (action === 'SET_REUSABLE_CODE') {
       const result = await sandboxPaymentPolicyService.setReusableAccessCode({
@@ -438,43 +438,7 @@ const manageSandboxTesters = async (req, res, next) => {
       });
     }
 
-    if (action === 'ADD_EMAIL') {
-      const config = await sandboxPaymentPolicyService.addAuthorizedTesterEmail({
-        email,
-        note,
-        expiresAt,
-        actorUser: req.user,
-      });
-      return res.status(200).json({ success: true, config });
-    }
-
-    if (action === 'REMOVE_EMAIL') {
-      const config = await sandboxPaymentPolicyService.removeAuthorizedTesterEmail({
-        email,
-        actorUser: req.user,
-      });
-      return res.status(200).json({ success: true, config });
-    }
-
-    if (action === 'CREATE_TOKEN') {
-      const result = await sandboxPaymentPolicyService.createSandboxInviteToken({
-        label,
-        expiresInHours,
-        maxUses,
-        actorUser: req.user,
-      });
-      return res.status(201).json({ success: true, token: result.token, config: result.summary });
-    }
-
-    if (action === 'REVOKE_TOKEN') {
-      const config = await sandboxPaymentPolicyService.revokeSandboxInviteToken({
-        tokenId,
-        actorUser: req.user,
-      });
-      return res.status(200).json({ success: true, config });
-    }
-
-    return res.status(400).json({ success: false, message: 'Invalid sandbox tester management action.' });
+    return res.status(400).json({ success: false, message: 'Invalid sandbox configuration action.' });
   } catch (err) {
     next(err);
   }
