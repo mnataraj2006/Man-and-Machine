@@ -75,6 +75,11 @@ export default function MigrationCenter() {
   const [biometricSyncSummary, setBiometricSyncSummary] = useState(null);
   const [executionAvailability, setExecutionAvailability] = useState({ available: true });
   const [rollbackPreview, setRollbackPreview] = useState(null);
+  const [legacyRecoveryOpen, setLegacyRecoveryOpen] = useState(false);
+  const [legacyRecoveryLoading, setLegacyRecoveryLoading] = useState(false);
+  const [legacyRecoveryData, setLegacyRecoveryData] = useState(null);
+  const [legacyRecoverySelected, setLegacyRecoverySelected] = useState([]);
+  const [legacyRecoveryBusy, setLegacyRecoveryBusy] = useState(false);
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -495,6 +500,25 @@ export default function MigrationCenter() {
               {tab.label}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={async () => {
+              setLegacyRecoveryOpen(true);
+              setLegacyRecoveryLoading(true);
+              try {
+                const res = await migrationService.previewLegacyIdRecovery(selectedBranchId);
+                setLegacyRecoveryData(res);
+                setLegacyRecoverySelected((res.items || []).filter((i) => i.conflictStatus === 'READY').map((i) => i.profileId));
+              } catch (err) {
+                setError(err.message || 'Failed to load legacy ID recovery preview.');
+              } finally {
+                setLegacyRecoveryLoading(false);
+              }
+            }}
+            className="min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-bold uppercase tracking-wider cursor-pointer border bg-[#16161A] border-[#2A2A32] text-amber-300 hover:bg-[#1E1E24]"
+          >
+            Repair Migrated IDs
+          </button>
         </div>
       </div>
 
@@ -626,6 +650,14 @@ export default function MigrationCenter() {
           {step === 2 && activeSession && (
             <div className="space-y-5">
               {/* Summary Metrics */}
+              <div className="p-3.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-200 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>
+                  <strong>Original member IDs and biometric PINs will be preserved during migration.</strong>{' '}
+                  New members registered directly in GymOS after migration will continue sequentially above the highest imported ID.
+                </span>
+              </div>
+
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                 {[
                   { label: 'Total Uploaded', value: counts.total, key: 'ALL' },
@@ -868,7 +900,9 @@ export default function MigrationCenter() {
                     <thead className="border-b border-[#2A2A32] text-[#9CA0A8] font-mono uppercase text-[11px]">
                       <tr>
                         <th className="py-2 pr-3">Row #</th>
-                        <th className="py-2 pr-3">Original ID</th>
+                        <th className="py-2 pr-3">Original Member ID</th>
+                        <th className="py-2 pr-3">GymOS Member ID</th>
+                        <th className="py-2 pr-3">Biometric PIN</th>
                         <th className="py-2 pr-3">Member Name</th>
                         <th className="py-2 pr-3">Phone</th>
                         <th className="py-2 pr-3">Membership Plan</th>
@@ -883,6 +917,16 @@ export default function MigrationCenter() {
                         const sDt = d.startDate ? new Date(d.startDate).toLocaleDateString() : '—';
                         const eDt = d.expiryDate ? new Date(d.expiryDate).toLocaleDateString() : '—';
                         const reasonText = [...(r.validationErrors || []), ...(r.matchEvidence || [])].filter(Boolean)[0] || '';
+                        const gymosIdDisplay =
+                          r.matchedClientProfileId?.clientId ||
+                          d.proposedGymosId ||
+                          (d.legacyMemberId && /^[1-9]\d{0,8}$/.test(String(d.legacyMemberId).trim())
+                            ? String(d.legacyMemberId).trim()
+                            : 'Auto-Seq');
+                        const bioPinDisplay =
+                          d.proposedBiometricPin ||
+                          d.biometricPin ||
+                          (gymosIdDisplay !== 'Auto-Seq' ? gymosIdDisplay : 'Auto-Seq');
                         const badge =
                           r.validationStatus === 'INVALID'
                             ? { label: 'INVALID', cls: 'bg-rose-500/20 text-rose-300' }
@@ -899,6 +943,8 @@ export default function MigrationCenter() {
                           <tr key={r._id}>
                             <td className="py-2 pr-3 font-mono text-[#9CA0A8]">{Number(r.rowIndex || 0) + 1}</td>
                             <td className="py-2 pr-3 font-mono text-[#9CA0A8]">{d.legacyMemberId || '—'}</td>
+                            <td className="py-2 pr-3 font-mono font-bold text-emerald-400">{gymosIdDisplay}</td>
+                            <td className="py-2 pr-3 font-mono text-[#F5F5F7]">{bioPinDisplay}</td>
                             <td className="py-2 pr-3 font-semibold text-[#F5F5F7]">{d.fullName || '—'}</td>
                             <td className="py-2 pr-3 font-mono">{d.phone || '—'}</td>
                             <td className="py-2 pr-3">{d.planName || '—'}</td>
@@ -914,7 +960,7 @@ export default function MigrationCenter() {
                               )}
                             </td>
                             <td className="py-2 text-[11px] text-[#9CA0A8]">
-                              {d.biometricPin ? `PIN ${d.biometricPin}` : 'New GymOS ID'}
+                              {bioPinDisplay !== 'Auto-Seq' ? `PIN ${bioPinDisplay}` : 'Sequential PIN'}
                               {r.resolutionAction === 'PENDING' && r.matchStatus === 'ARCHIVED_MATCH' && (
                                 <div className="flex gap-1 mt-1">
                                   <button type="button" onClick={() => handleResolveConflict(r._id, 'RESTORE_ARCHIVED')} className="px-1.5 py-0.5 rounded bg-emerald-600/30 text-emerald-300 text-[10px] cursor-pointer">Restore</button>
@@ -1384,6 +1430,151 @@ export default function MigrationCenter() {
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* Repair Previously Migrated IDs Modal */}
+      {legacyRecoveryOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Repair Previously Migrated Member IDs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          onClick={() => !legacyRecoveryBusy && setLegacyRecoveryOpen(false)}
+        >
+          <div
+            className="bg-[#16161A] border border-[#2A2A32] rounded-xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden text-[#F5F5F7]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-[#2A2A32] flex items-center justify-between">
+              <div>
+                <h3 className="font-display text-base font-bold uppercase">
+                  Repair Previously Migrated Member IDs
+                </h3>
+                <p className="text-xs text-[#9CA0A8]">
+                  Dry-run reconciliation to restore original external Member IDs & biometric PINs for members previously assigned sequential IDs.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={legacyRecoveryBusy}
+                onClick={() => setLegacyRecoveryOpen(false)}
+                className="px-2.5 py-1 rounded bg-[#1E1E24] text-xs cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-5 space-y-3 text-xs">
+              {legacyRecoveryLoading ? (
+                <div className="py-8 text-center text-[#9CA0A8]">Scanning migrated members & biometric device users...</div>
+              ) : !legacyRecoveryData || legacyRecoveryData.totalCandidates === 0 ? (
+                <div className="py-8 text-center text-[#9CA0A8]">
+                  All migrated members already match their original external Member IDs.
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between text-xs text-[#9CA0A8]">
+                    <span>
+                      Found <strong className="text-white">{legacyRecoveryData.totalCandidates}</strong> candidate(s) ·{' '}
+                      <strong className="text-emerald-400">{legacyRecoveryData.readyCount}</strong> ready ·{' '}
+                      <strong className="text-amber-300">{legacyRecoveryData.conflictCount}</strong> conflict(s)
+                    </span>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-[#2A2A32] text-[#9CA0A8] font-mono uppercase text-[10px]">
+                        <tr>
+                          <th className="py-2 pr-2">Select</th>
+                          <th className="py-2 pr-3">Member</th>
+                          <th className="py-2 pr-3">Current ID</th>
+                          <th className="py-2 pr-3">Original ID</th>
+                          <th className="py-2 pr-3">Device User</th>
+                          <th className="py-2">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#2A2A32]">
+                        {legacyRecoveryData.items.map((item) => {
+                          const isReady = item.conflictStatus === 'READY';
+                          const checked = legacyRecoverySelected.includes(item.profileId);
+                          return (
+                            <tr key={item.profileId}>
+                              <td className="py-2 pr-2">
+                                <input
+                                  type="checkbox"
+                                  disabled={!isReady}
+                                  checked={checked}
+                                  onChange={() =>
+                                    setLegacyRecoverySelected((prev) =>
+                                      prev.includes(item.profileId)
+                                        ? prev.filter((x) => x !== item.profileId)
+                                        : [...prev, item.profileId]
+                                    )
+                                  }
+                                />
+                              </td>
+                              <td className="py-2 pr-3 font-semibold">{item.name}</td>
+                              <td className="py-2 pr-3 font-mono text-[#9CA0A8]">{item.currentClientId}</td>
+                              <td className="py-2 pr-3 font-mono font-bold text-emerald-400">{item.originalExternalId}</td>
+                              <td className="py-2 pr-3 text-[#9CA0A8]">
+                                {item.physicalDeviceUsers.length > 0
+                                  ? `Found (${item.physicalDeviceUsers.map((u) => u.deviceName).join(', ')})`
+                                  : 'Not discovered'}
+                              </td>
+                              <td className="py-2">
+                                <span
+                                  className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                    isReady ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'
+                                  }`}
+                                >
+                                  {item.conflictStatus}
+                                </span>
+                                {item.conflictReason && (
+                                  <div className="text-[10px] text-[#9CA0A8] mt-0.5">{item.conflictReason}</div>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {legacyRecoveryData?.readyCount > 0 && (
+              <div className="px-5 py-3.5 border-t border-[#2A2A32] flex justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={legacyRecoveryBusy}
+                  onClick={() => setLegacyRecoveryOpen(false)}
+                  className="px-4 py-2 rounded-lg bg-[#1E1E24] text-xs cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={legacyRecoveryBusy || legacyRecoverySelected.length === 0}
+                  onClick={async () => {
+                    setLegacyRecoveryBusy(true);
+                    try {
+                      const res = await migrationService.applyLegacyIdRecovery(legacyRecoverySelected);
+                      setNotice(`Restored original IDs for ${res.updatedCount} member(s).`);
+                      setLegacyRecoveryOpen(false);
+                    } catch (err) {
+                      setError(err.message || 'Failed to apply legacy ID recovery.');
+                    } finally {
+                      setLegacyRecoveryBusy(false);
+                    }
+                  }}
+                  className="px-4 py-2 rounded-lg bg-[#F03B2E] text-white text-xs font-bold uppercase disabled:opacity-50 cursor-pointer"
+                >
+                  {legacyRecoveryBusy ? 'Applying...' : `Restore ${legacyRecoverySelected.length} Original ID(s)`}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

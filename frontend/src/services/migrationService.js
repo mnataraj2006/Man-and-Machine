@@ -178,6 +178,23 @@ export const migrationService = {
     return handleRes(res);
   },
 
+  previewLegacyIdRecovery: async (branchId = '') => {
+    const qs = branchId && branchId !== 'ALL' ? `?branchId=${encodeURIComponent(branchId)}` : '';
+    const res = await fetch(`${BASE_URL}/migration/reconcile-legacy-ids/preview${qs}`, {
+      headers: jsonHeaders(),
+    });
+    return handleRes(res);
+  },
+
+  applyLegacyIdRecovery: async (profileIds = []) => {
+    const res = await fetch(`${BASE_URL}/migration/reconcile-legacy-ids/apply`, {
+      method: 'POST',
+      headers: jsonHeaders(),
+      body: JSON.stringify({ profileIds }),
+    });
+    return handleRes(res);
+  },
+
   previewRollback: async (sessionId) => {
     const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/rollback/preview`, {
       headers: jsonHeaders(),

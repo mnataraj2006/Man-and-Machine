@@ -731,7 +731,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                 }
               }
             } else {
-              // Always allocate a new continuous sequential GymOS Member ID via authoritative allocator (never reuse external IDs as clientId)
+              // Preserve original imported Member ID & biometric PIN when valid & non-colliding
               const recordBranchId = resolveTargetBranchId(d);
               const recordTrainerUserId = resolveTargetTrainerUserId(d);
               const resolvedFullName = d.fullName || [d.firstName, d.lastName].filter(Boolean).join(' ').trim();
@@ -741,12 +741,47 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                 ...(d.trainerName && !recordTrainerUserId ? { unresolvedTrainerName: d.trainerName } : {}),
               };
 
+              const rawImportedId = String(d.legacyMemberId || d.biometricPin || '').trim();
+              const isImportedNumeric =
+                memberIdService.isValidNumericMemberId(rawImportedId) &&
+                !memberIdService.isReservedMemberId(rawImportedId);
+              let preservedClientId = null;
+
+              if (isImportedNumeric) {
+                const collisions = await memberIdService.findTenantIdCollisions({
+                  tenantId,
+                  candidateId: rawImportedId,
+                });
+                if (collisions.length > 0) {
+                  throw new Error(
+                    `Imported Member ID "${rawImportedId}" conflicts with existing ${collisions[0].type} (${collisions[0].label || collisions[0].id}).`
+                  );
+                }
+                preservedClientId = rawImportedId;
+              } else if (
+                effectivePin &&
+                memberIdService.isValidNumericMemberId(effectivePin) &&
+                !memberIdService.isReservedMemberId(effectivePin)
+              ) {
+                const pinCollisions = await memberIdService.findTenantIdCollisions({
+                  tenantId,
+                  candidateId: effectivePin,
+                });
+                if (pinCollisions.length === 0) {
+                  preservedClientId = effectivePin;
+                }
+              }
+
               targetProfile = await ClientProfile.create({
                 tenantId,
                 branchId: recordBranchId,
-                legacyMemberId: d.legacyMemberId || '',
-                memberIdSource: 'UNIFIED_SEQUENCE',
-                idReconciliationStatus: !effectivePin ? 'UNIFIED' : 'LEGACY_MISMATCH',
+                ...(preservedClientId ? { clientId: preservedClientId } : {}),
+                legacyMemberId: d.legacyMemberId || preservedClientId || '',
+                memberIdSource: preservedClientId ? 'LEGACY_RETAINED' : 'UNIFIED_SEQUENCE',
+                idReconciliationStatus:
+                  !effectivePin || effectivePin === (preservedClientId || '')
+                    ? 'UNIFIED'
+                    : 'LEGACY_MISMATCH',
                 name: resolvedFullName,
                 phone: d.phone || '',
                 alternatePhone: d.alternatePhone || '',
@@ -766,12 +801,18 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                 ]
                   .filter(Boolean)
                   .join(' | '),
-                biometricMappingStatus: effectivePin ? 'MAPPED' : 'PENDING_BIOMETRIC_MAPPING',
+                biometricMappingStatus: effectivePin || preservedClientId ? 'MAPPED' : 'PENDING_BIOMETRIC_MAPPING',
                 migrationMetadata: Object.keys(extraMeta).length > 0 ? extraMeta : null,
                 status: d.status || 'ACTIVE',
                 registrationSource: 'ADMIN_REGISTERED',
                 accountAccessStatus: 'NOT_CREATED',
               });
+
+              if (preservedClientId) {
+                await memberIdService
+                  .advanceMemberIdSequence({ tenantId, minSequence: Number(preservedClientId) })
+                  .catch(() => {});
+              }
 
               rec.createdTargetModel = 'ClientProfile';
               rec.createdTargetId = targetProfile._id;
@@ -920,6 +961,11 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                   { upsert: true }
                 );
 
+                const discoveredUsers = Array.isArray(targetDevice.discoveredUsers) ? targetDevice.discoveredUsers : [];
+                const physicalMatch = discoveredUsers.find(
+                  (u) => String(u.pin || u.biometricUserId || '').trim() === String(pinToMap).trim()
+                );
+
                 const enrollment = await BiometricEnrollment.findOneAndUpdate(
                   { clientProfileId: targetProfile._id, branchId: targetDevice.branchId || destBranchId },
                   {
@@ -930,28 +976,37 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                       branchId: targetDevice.branchId || destBranchId,
                       assignedDeviceId: targetDevice._id,
                       biometricUserId: pinToMap,
-                      enrollmentOrigin: effectivePin ? 'MIGRATED_EXISTING' : 'MIGRATED_NEW',
-                      existingEnrollmentVerificationStatus:
-                        d.faceStatus === 'ENROLLED' || d.fingerprintStatus === 'ENROLLED'
+                      enrollmentOrigin: effectivePin || physicalMatch ? 'MIGRATED_EXISTING' : 'MIGRATED_NEW',
+                      existingEnrollmentVerificationStatus: physicalMatch
+                        ? 'VERIFIED'
+                        : d.faceStatus === 'ENROLLED' || d.fingerprintStatus === 'ENROLLED'
                           ? 'AWAITING_VERIFICATION_SCAN'
                           : 'UNKNOWN',
-                      status: effectivePin ? 'EXISTING_ENROLLMENT_AWAITING_VERIFICATION' : 'AWAITING_PHYSICAL_ENROLLMENT',
-                      deviceEnrollmentStatus: 'AWAITING_PHYSICAL',
+                      status: physicalMatch
+                        ? 'EXISTING_ENROLLMENT_VERIFIED'
+                        : effectivePin
+                          ? 'EXISTING_ENROLLMENT_AWAITING_VERIFICATION'
+                          : 'AWAITING_PHYSICAL_ENROLLMENT',
+                      deviceEnrollmentStatus: physicalMatch ? 'DEVICE_VERIFIED' : 'AWAITING_PHYSICAL',
+                      faceEnrollmentStatus: (physicalMatch?.faceEnrolled || physicalMatch?.hasFace) ? 'ENROLLED' : 'NOT_ENROLLED',
+                      fingerprintEnrollmentStatus: (physicalMatch?.fingerprintEnrolled || physicalMatch?.hasFingerprint) ? 'ENROLLED' : 'NOT_ENROLLED',
                       consentStatus: 'PENDING',
-                      accessState: 'PENDING',
+                      accessState: physicalMatch ? 'ALLOWED' : 'PENDING',
                       mappingType: pinToMap === targetProfile.clientId ? 'UNIFIED' : 'LEGACY_MISMATCH',
                     },
                   },
                   { upsert: true, returnDocument: 'after' }
                 );
 
-                // Queue persistent ADMS sync command without failing DB migration if device is offline
-                await syncEnrollmentDeviceUser({
-                  enrollment,
-                  device: targetDevice,
-                  clientProfile: targetProfile,
-                  remoteAdapter: admsRemoteAdapter,
-                }).catch(() => {});
+                // Only provision missing physical users; never overwrite existing physical device users or templates
+                if (!physicalMatch) {
+                  await syncEnrollmentDeviceUser({
+                    enrollment,
+                    device: targetDevice,
+                    clientProfile: targetProfile,
+                    remoteAdapter: admsRemoteAdapter,
+                  }).catch(() => {});
+                }
               } catch {
                 // Non-fatal: device sync conflicts or offline states never abort member DB migration
               }

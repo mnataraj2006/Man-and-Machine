@@ -39,6 +39,8 @@ router.use(requireMigrationEntitlement);
 
 router.get('/overview', migrationController.getOverview);
 router.get('/branches-and-devices', migrationController.getBranchesAndDevices);
+router.get('/reconcile-legacy-ids/preview', migrationController.previewLegacyIdRecoveryHandler);
+router.post('/reconcile-legacy-ids/apply', migrationController.applyLegacyIdRecoveryHandler);
 router.get('/templates/:category', migrationController.downloadTemplate);
 router.get('/presets', migrationController.listPresets);
 

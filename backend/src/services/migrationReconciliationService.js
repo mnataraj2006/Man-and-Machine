@@ -417,8 +417,18 @@ const stageAndReconcileSourceRows = async ({
             resolutionAction = 'PENDING';
             matchEvidence.push(`Matches deleted/archived member (${clientByPinMapping.clientId || 'ID'}) via PIN ${pin}.`);
           } else {
-            matchStatus = 'VERIFIED_MATCH';
-            matchEvidence.push(`Verified BiometricUserMapping for PIN ${pin}`);
+            const existingPhone = normalizeIndianPhone(clientByPinMapping.phone);
+            const phoneMismatch = phone && existingPhone && phone !== existingPhone;
+            if (phoneMismatch) {
+              matchStatus = 'EXISTING_CONFLICT';
+              resolutionAction = 'PENDING';
+              matchEvidence.push(
+                `PIN ${pin} belongs to ${clientByPinMapping.name} (${existingPhone}), but imported phone is ${phone}. Manual review required.`
+              );
+            } else {
+              matchStatus = 'VERIFIED_MATCH';
+              matchEvidence.push(`Verified BiometricUserMapping for PIN ${pin}`);
+            }
           }
         } else if (clientByLegacy) {
           matchedClientProfileId = clientByLegacy._id;
@@ -427,8 +437,18 @@ const stageAndReconcileSourceRows = async ({
             resolutionAction = 'PENDING';
             matchEvidence.push(`Matches deleted/archived member via Legacy Member ID (${legId}).`);
           } else {
-            matchStatus = 'VERIFIED_MATCH';
-            matchEvidence.push(`Exact Legacy Member ID match (${legId})`);
+            const existingPhone = normalizeIndianPhone(clientByLegacy.phone);
+            const phoneMismatch = phone && existingPhone && phone !== existingPhone;
+            if (phoneMismatch) {
+              matchStatus = 'EXISTING_CONFLICT';
+              resolutionAction = 'PENDING';
+              matchEvidence.push(
+                `ID ${legId} belongs to ${clientByLegacy.name} (${clientByLegacy.clientId}), but phone differs (${existingPhone} vs ${phone}).`
+              );
+            } else {
+              matchStatus = 'VERIFIED_MATCH';
+              matchEvidence.push(`Exact Legacy Member ID match (${legId})`);
+            }
           }
         } else if (clientByDirectId) {
           matchedClientProfileId = clientByDirectId._id;
@@ -437,8 +457,18 @@ const stageAndReconcileSourceRows = async ({
             resolutionAction = 'PENDING';
             matchEvidence.push(`Matches deleted/archived member (${pin}).`);
           } else {
-            matchStatus = 'VERIFIED_MATCH';
-            matchEvidence.push(`Exact Member ID match (${pin})`);
+            const existingPhone = normalizeIndianPhone(clientByDirectId.phone);
+            const phoneMismatch = phone && existingPhone && phone !== existingPhone;
+            if (phoneMismatch) {
+              matchStatus = 'EXISTING_CONFLICT';
+              resolutionAction = 'PENDING';
+              matchEvidence.push(
+                `Member ID ${pin} already belongs to ${clientByDirectId.name} (${existingPhone || 'no phone'}). Manual review required.`
+              );
+            } else {
+              matchStatus = 'VERIFIED_MATCH';
+              matchEvidence.push(`Exact Member ID match (${pin})`);
+            }
           }
         } else if (phoneMatches.length === 1 && emailMatches.length <= 1 && (!emailMatches[0] || String(emailMatches[0]._id) === String(phoneMatches[0]._id))) {
           matchedClientProfileId = phoneMatches[0]._id;
@@ -446,6 +476,15 @@ const stageAndReconcileSourceRows = async ({
             matchStatus = 'ARCHIVED_MATCH';
             resolutionAction = 'PENDING';
             matchEvidence.push(`Matches deleted/archived member via phone (${phone}).`);
+          } else if (
+            (legId && phoneMatches[0].clientId && legId !== String(phoneMatches[0].clientId).trim()) ||
+            (pin && phoneMatches[0].clientId && pin !== String(phoneMatches[0].clientId).trim())
+          ) {
+            matchStatus = 'MANUAL_REVIEW';
+            resolutionAction = 'PENDING';
+            matchEvidence.push(
+              `Matches ${phoneMatches[0].name} (current GymOS ID: ${phoneMatches[0].clientId}), but imported ID is ${legId || pin}. Review to restore external ID or keep current.`
+            );
           } else {
             matchStatus = 'SUGGESTED_MATCH';
             matchEvidence.push(`Unique phone match (${phone})`);
@@ -481,6 +520,15 @@ const stageAndReconcileSourceRows = async ({
           matchEvidence.push(`Will resolve against newly staged/imported members on execution (${ref}).`);
         }
       }
+    }
+
+    const rawOriginalId = String(normalized.legacyMemberId || normalized.biometricPin || '').trim();
+    const preservedId = isValidNumericMemberId(rawOriginalId) && !isReservedMemberId(rawOriginalId)
+      ? rawOriginalId
+      : '';
+    if (normalized) {
+      normalized.proposedGymosId = preservedId || '';
+      normalized.proposedBiometricPin = String(normalized.biometricPin || preservedId || '').trim();
     }
 
     stagingDocs.push({

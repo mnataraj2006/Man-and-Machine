@@ -818,3 +818,32 @@ exports.retryBiometricSync = async (req, res) => {
     res.status(err.statusCode || 500).json({ success: false, message: err.message });
   }
 };
+
+exports.previewLegacyIdRecoveryHandler = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const { previewLegacyIdRecovery } = require('../services/migrationLegacyIdRecoveryService');
+    const preview = await previewLegacyIdRecovery({
+      tenantId,
+      branchId: req.query.branchId || null,
+    });
+    res.json({ success: true, ...preview });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.applyLegacyIdRecoveryHandler = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const { applyLegacyIdRecovery } = require('../services/migrationLegacyIdRecoveryService');
+    const result = await applyLegacyIdRecovery({
+      tenantId,
+      adminUser: req.user,
+      profileIds: req.body?.profileIds || [],
+    });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
