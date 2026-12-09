@@ -121,6 +121,13 @@ router.post('/heartbeat', async (req, res, next) => {
       });
     }
     const updated = await bridgeService.recordRegisteredBridgeHeartbeat(req.bridge._id, body);
+    await biometricDeviceService
+      .recordBridgeHeartbeat({
+        ...body,
+        tenantId: req.bridgeTenantId,
+        bridgeId: req.bridge?.bridgeId || 'default',
+      })
+      .catch(() => {});
     const nowMs = Date.now();
     const rawAssigned = await BiometricDevice.find({
       tenantId: req.bridgeTenantId,

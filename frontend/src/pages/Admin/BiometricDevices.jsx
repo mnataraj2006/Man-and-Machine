@@ -56,22 +56,50 @@ const getStatusPill = (effectiveStatus, diagnosticState = null) => {
   const key = diagnosticState || effectiveStatus;
   switch (key) {
     case 'ONLINE':
+    case 'CONNECTED':
       return {
         dot: 'bg-emerald-500',
         cls: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
         label: 'Online',
       };
     case 'SYNCING':
+    case 'SYNC_PENDING':
       return {
         dot: 'bg-amber-400 animate-pulse',
         cls: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
-        label: 'Sync in progress',
+        label: key === 'SYNC_PENDING' ? 'Online · Sync pending' : 'Sync in progress',
       };
     case 'CONNECTING':
       return {
         dot: 'bg-sky-400 animate-pulse',
         cls: 'bg-sky-500/10 text-sky-400 border-sky-500/30',
         label: 'Connecting',
+      };
+    case 'ACCESS_CONTROL_NOT_VERIFIED':
+    case 'ENROLLMENT_REQUIRED':
+      return {
+        dot: 'bg-emerald-500',
+        cls: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
+        label: 'Online',
+      };
+    case 'SYNC_FAILED':
+      return effectiveStatus === 'ONLINE'
+        ? {
+            dot: 'bg-emerald-500',
+            cls: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
+            label: 'Online · Sync attention',
+          }
+        : {
+            dot: 'bg-[#F03B2E]',
+            cls: 'bg-[#F03B2E]/15 text-[#FF493B] border-[#F03B2E]/35',
+            label: 'Offline',
+          };
+    case 'DISCONNECTED':
+    case 'OFFLINE':
+      return {
+        dot: 'bg-[#F03B2E]',
+        cls: 'bg-[#F03B2E]/15 text-[#FF493B] border-[#F03B2E]/35',
+        label: 'Offline',
       };
     case 'CONFIGURATION_REQUIRED':
       return {
@@ -99,7 +127,6 @@ const getStatusPill = (effectiveStatus, diagnosticState = null) => {
         cls: 'bg-[#F03B2E]/15 text-[#FF493B] border-[#F03B2E]/35',
         label: 'Connection error',
       };
-    case 'OFFLINE':
     default:
       return {
         dot: 'bg-[#F03B2E]',
@@ -1382,7 +1409,7 @@ export default function BiometricDevices({ onNavigate = null }) {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {devices.map((d) => {
-              const pill = getStatusPill(d.effectiveStatus, d.operationalStatus);
+              const pill = getStatusPill(d.effectiveStatus);
               return (
                 <div
                   key={d._id}

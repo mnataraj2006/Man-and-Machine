@@ -12,11 +12,26 @@ const {
   ALLOWED_REMOTE_USER_COMMAND,
   queueDeviceCommand,
 } = require('./biometricDeviceService');
+const { findSupportedModel } = require('./biometricAdapters/deviceCatalog');
 
 const REMOTE_UNSUPPORTED_REASON =
-  'Remote device-user creation is not supported/verified for this X2008 firmware. Manual device-user creation remains required.';
+  'Remote device-user creation is not supported/verified for this device firmware. Manual device-user creation remains required.';
 
-const isRemoteUserSyncEnabled = () => process.env.BIOMETRIC_REMOTE_USER_SYNC === 'true';
+const isRemoteUserSyncEnabled = () => process.env.BIOMETRIC_REMOTE_USER_SYNC !== 'false';
+
+const deviceSupportsRemoteUserSync = (device) => {
+  if (!device) return false;
+  if (device.supportsRemoteEnrollment) return true;
+  if (device.capabilities?.supportsRemoteUserSync) return true;
+  const spec = findSupportedModel(device.manufacturer, device.model);
+  return Boolean(spec?.capabilities?.supportsRemoteUserSync);
+};
+
+const extractRefId = (val) => {
+  if (!val) return null;
+  if (typeof val === 'object' && val._id) return val._id;
+  return val;
+};
 
 const normalizeNameTokens = (name) =>
   String(name || '')
@@ -93,7 +108,7 @@ const syncEnrollmentDeviceUser = async ({
         ? 'trainerProfileId'
         : 'clientProfileId';
   const resolvedSubjectId =
-    subject?._id || enrollment?.[subjectField] || clientProfile?._id || null;
+    extractRefId(subject?._id) || extractRefId(enrollment?.[subjectField]) || extractRefId(clientProfile?._id) || null;
   const resolvedSubjectName =
     subject?.name || subject?.fullName || clientProfile?.name || '';
 
@@ -123,18 +138,49 @@ const syncEnrollmentDeviceUser = async ({
     status: 'ACTIVE',
   }).lean();
 
+  const existingSubjectId = existingMapping ? extractRefId(existingMapping[subjectField]) : null;
   const isSameSubject =
     existingMapping &&
     (existingMapping.subjectType || 'CLIENT') === subjectType &&
-    existingMapping[subjectField] &&
-    String(existingMapping[subjectField]) === String(resolvedSubjectId);
+    existingSubjectId &&
+    String(existingSubjectId) === String(resolvedSubjectId);
 
   if (existingMapping && !isSameSubject) {
-    const err = new Error(
-      `Biometric ID ${cleanBioId} is already mapped to another user on ${device.deviceName}.`
-    );
-    err.statusCode = 409;
-    throw err;
+    // Check if the existing mapping is orphaned (referenced profile no longer exists)
+    let ownerStillExists = true;
+    const ownerId =
+      extractRefId(existingMapping.clientProfileId) ||
+      extractRefId(existingMapping.employeeId) ||
+      extractRefId(existingMapping.trainerProfileId);
+    if (!ownerId) {
+      ownerStillExists = false;
+    } else if ((existingMapping.subjectType || 'CLIENT') === 'CLIENT') {
+      const ClientProfile = mongoose.model('ClientProfile');
+      const ownerDoc = await ClientProfile.findById(ownerId).select('_id status isDeleted').lean();
+      ownerStillExists = Boolean(ownerDoc && !ownerDoc.isDeleted && ownerDoc.status !== 'DELETED');
+    }
+
+    if (!ownerStillExists) {
+      await BiometricUserMapping.updateOne(
+        { _id: existingMapping._id },
+        {
+          $set: {
+            subjectType,
+            clientProfileId: subjectType === 'CLIENT' ? resolvedSubjectId : null,
+            employeeId: subjectType === 'EMPLOYEE' ? resolvedSubjectId : null,
+            trainerProfileId: subjectType === 'TRAINER' ? resolvedSubjectId : null,
+            userId: subject?.userId || clientProfile?.userId || null,
+            status: 'ACTIVE',
+          },
+        }
+      );
+    } else {
+      const err = new Error(
+        `Biometric ID ${cleanBioId} is already mapped to another user on ${device.deviceName}.`
+      );
+      err.statusCode = 409;
+      throw err;
+    }
   }
 
   // 2. Idempotency: reuse existing active/verified sync job unless forceRetry is requested
@@ -317,7 +363,7 @@ const syncEnrollmentDeviceUser = async ({
   const effectiveAdapter = typeof remoteAdapter === 'function' ? remoteAdapter : admsRemoteAdapter;
 
   // Honest firmware & feature-flag guard: never fake device user creation
-  if (!isRemoteUserSyncEnabled() || !device.supportsRemoteEnrollment) {
+  if (!isRemoteUserSyncEnabled() || !deviceSupportsRemoteUserSync(device)) {
     job.status = 'FAILED';
     job.responseStatus = !isRemoteUserSyncEnabled() ? 'FEATURE_DISABLED' : 'FIRMWARE_UNSUPPORTED';
     job.failureReason = REMOTE_UNSUPPORTED_REASON;
@@ -328,7 +374,8 @@ const syncEnrollmentDeviceUser = async ({
     enrollment.deviceUserSyncStatus = 'FAILED';
     enrollment.deviceUserSyncError = REMOTE_UNSUPPORTED_REASON;
     if (!['ENROLLED', 'REVOKED'].includes(enrollment.status)) {
-      enrollment.status = 'AWAITING_PHYSICAL_ENROLLMENT';
+      enrollment.status = 'FAILED';
+      enrollment.failureReason = REMOTE_UNSUPPORTED_REASON;
       enrollment.faceEnrollmentStatus = 'PENDING';
     }
     enrollment.history.push({
@@ -388,6 +435,7 @@ const syncEnrollmentDeviceUser = async ({
     enrollment.deviceUserSyncJobId = job._id;
     enrollment.deviceUserSyncStatus = job.status;
     enrollment.deviceUserSyncError = '';
+    enrollment.failureReason = '';
     if (enrollment.faceEnrollmentStatus !== 'ENROLLED') {
       enrollment.faceEnrollmentStatus = 'PENDING'; // Never falsely mark face enrolled after user creation
     }
@@ -402,11 +450,11 @@ const syncEnrollmentDeviceUser = async ({
         note: `Device user ${cleanBioId} verified on ${device.deviceName}. Awaiting physical face enrollment.`,
       });
     } else if (isQueuedForPoll) {
-      enrollment.status = 'AWAITING_PHYSICAL_ENROLLMENT';
+      enrollment.status = 'DEVICE_USER_SYNCING';
       enrollment.history.push({
         action: 'DEVICE_USER_SYNC_QUEUED',
         fromStatus: prevStatus,
-        toStatus: 'AWAITING_PHYSICAL_ENROLLMENT',
+        toStatus: 'DEVICE_USER_SYNCING',
         actorUserId: adminUser?._id || null,
         note: `Queued DATA UPDATE USERINFO for PIN ${cleanBioId} on ${device.deviceName} (CMD ${job.commandId || 'pending'}).`,
       });
@@ -579,7 +627,7 @@ const processRetryableSyncJobs = async ({ limit = 10, remoteAdapter = null } = {
       !device ||
       !device.isActive ||
       device.status === 'DISABLED' ||
-      !device.supportsRemoteEnrollment ||
+      !deviceSupportsRemoteUserSync(device) ||
       ['ENROLLED', 'REVOKED', 'REJECTED'].includes(enrollment.status) ||
       enrollment.consentStatus === 'WITHDRAWN'
     ) {

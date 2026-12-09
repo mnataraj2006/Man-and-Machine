@@ -1281,6 +1281,56 @@ const deleteDevice = async (id, adminUser, { reason = '', req = null } = {}) => 
   };
 };
 
+const resolveBridgeConnectivityState = async ({ tenantId = null, branchId = null, bridgeId = null } = {}) => {
+  const nowMs = Date.now();
+  const cleanTenantId = tenantId && mongoose.Types.ObjectId.isValid(tenantId) ? new mongoose.Types.ObjectId(tenantId) : null;
+  const cleanBranchId = branchId && mongoose.Types.ObjectId.isValid(branchId) ? new mongoose.Types.ObjectId(branchId) : null;
+
+  let registeredBridge = null;
+  try {
+    const BridgeRegistration = mongoose.model('BridgeRegistration');
+    if (bridgeId && mongoose.Types.ObjectId.isValid(bridgeId)) {
+      registeredBridge = await BridgeRegistration.findOne({ _id: bridgeId, status: 'ACTIVE' })
+        .select('bridgeId bridgeName lastHeartbeatAt lastSyncAt bridgeHost bridgePort')
+        .lean();
+    }
+    if (!registeredBridge && cleanTenantId) {
+      const filter = { tenantId: cleanTenantId, status: 'ACTIVE' };
+      if (cleanBranchId) filter.branchId = cleanBranchId;
+      registeredBridge = await BridgeRegistration.findOne(filter)
+        .sort({ lastHeartbeatAt: -1 })
+        .select('bridgeId bridgeName lastHeartbeatAt lastSyncAt bridgeHost bridgePort')
+        .lean();
+    }
+  } catch {
+    // BridgeRegistration model may not be loaded in isolated unit tests
+  }
+
+  const admsState = await AdmsBridgeState.findOne({
+    tenantId: cleanTenantId,
+    ...(registeredBridge?.bridgeId ? { bridgeId: registeredBridge.bridgeId } : {}),
+  })
+    .sort({ lastBridgeHeartbeatAt: -1 })
+    .lean()
+    .catch(() => null);
+
+  const regMs = registeredBridge?.lastHeartbeatAt ? new Date(registeredBridge.lastHeartbeatAt).getTime() : 0;
+  const admsMs = admsState?.lastBridgeHeartbeatAt ? new Date(admsState.lastBridgeHeartbeatAt).getTime() : 0;
+  const newestMs = Math.max(regMs, admsMs);
+  const lastBridgeHeartbeatAt = newestMs > 0 ? new Date(newestMs).toISOString() : null;
+  const elapsed = newestMs > 0 ? nowMs - newestMs : null;
+  const available = elapsed !== null && elapsed >= -60000 && elapsed <= 180_000;
+
+  return {
+    available,
+    status: available ? 'BRIDGE_CONNECTED' : 'BRIDGE_DISCONNECTED',
+    lastBridgeHeartbeatAt,
+    bridgeHost: registeredBridge?.bridgeHost || admsState?.bridgeHost || '',
+    bridgePort: registeredBridge?.bridgePort || admsState?.bridgePort || 8081,
+    bridgeName: registeredBridge?.bridgeName || '',
+  };
+};
+
 const testDeviceConnection = async (id, adminUser) => {
   const device = await BiometricDevice.findById(id);
   if (!device || device.isDeleted || device.status === 'DELETED') {
@@ -1322,17 +1372,12 @@ const testDeviceConnection = async (id, adminUser) => {
 
   // ADMS devices push outbound from private LAN via the local bridge; cloud backend cannot TCP-ping LAN IPs.
   if (device.communicationProtocol === 'ADMS') {
-    const bridgeState = await AdmsBridgeState.findOne({
-      tenantId: device.tenantId || null,
-      bridgeId: 'default',
-    })
-      .lean()
-      .catch(() => null);
-    const bridgeHeartbeatMs = bridgeState?.lastBridgeHeartbeatAt
-      ? Date.now() - new Date(bridgeState.lastBridgeHeartbeatAt).getTime()
-      : null;
-    const bridgeAvailable =
-      bridgeHeartbeatMs !== null && bridgeHeartbeatMs >= -60000 && bridgeHeartbeatMs <= 180_000;
+    const bridgeConnectivity = await resolveBridgeConnectivityState({
+      tenantId: device.tenantId,
+      branchId: device.branchId,
+      bridgeId: device.bridgeId,
+    });
+    const bridgeAvailable = bridgeConnectivity.available;
 
     let msg;
     if (device.connectionType === 'BRIDGE_ADMS' && !bridgeAvailable) {
@@ -2960,7 +3005,10 @@ const getDevicesOverview = async (query = {}) => {
           .select('assignedDeviceId biometricUserId status faceEnrollmentStatus fingerprintEnrollmentStatus')
           .lean()
       : Promise.resolve([]),
-    AdmsBridgeState.findOne(bridgeStateFilter).lean().catch(() => null),
+    resolveBridgeConnectivityState({
+      tenantId: bridgeStateFilter.tenantId || tenantId || null,
+      branchId: branchId && branchId !== 'ALL' ? branchId : null,
+    }),
     deviceIds.length > 0
       ? BiometricDeviceCommand.aggregate([
           { $match: { deviceId: { $in: deviceIds }, status: { $in: ['PENDING', 'SENT', 'FAILED'] } } },
@@ -3068,7 +3116,8 @@ const getDevicesOverview = async (query = {}) => {
     ? nowMs - new Date(bridgeState.lastBridgeHeartbeatAt).getTime()
     : null;
   const bridgeConnected =
-    bridgeHeartbeatMs !== null && bridgeHeartbeatMs >= -60000 && bridgeHeartbeatMs <= 180_000;
+    Boolean(bridgeState?.available) ||
+    (bridgeHeartbeatMs !== null && bridgeHeartbeatMs >= -60000 && bridgeHeartbeatMs <= 180_000);
 
   const branchAvailabilityMap = {};
   for (const d of enrichedDevices) {
@@ -3165,7 +3214,11 @@ const getDeviceDetails = async (id) => {
     BiometricDeviceCommand.countDocuments({ deviceId: device._id, status: 'FAILED' }),
     BiometricDeviceSyncJob.countDocuments({ deviceId: device._id, status: { $in: ['PENDING', 'SENT', 'ACKNOWLEDGED'] } }),
     BiometricDeviceSyncJob.countDocuments({ deviceId: device._id, status: 'FAILED' }),
-    AdmsBridgeState.findOne({ tenantId: device.tenantId || null, bridgeId: 'default' }).lean().catch(() => null),
+    resolveBridgeConnectivityState({
+      tenantId: device.tenantId,
+      branchId: device.branchId,
+      bridgeId: device.bridgeId,
+    }),
   ]);
 
   const nowMs = Date.now();
@@ -3175,11 +3228,7 @@ const getDeviceDetails = async (id) => {
   const lastSeenSecondsAgo = device.lastSeenAt
     ? Math.max(0, Math.floor((nowMs - new Date(device.lastSeenAt).getTime()) / 1000))
     : null;
-  const bridgeHeartbeatMs = bridgeState?.lastBridgeHeartbeatAt
-    ? nowMs - new Date(bridgeState.lastBridgeHeartbeatAt).getTime()
-    : null;
-  const bridgeAvailable =
-    bridgeHeartbeatMs !== null && bridgeHeartbeatMs >= -60000 && bridgeHeartbeatMs <= 180_000;
+  const bridgeAvailable = Boolean(bridgeState?.available);
 
   const activeMappingCount = mappings.filter((m) => m.status === 'ACTIVE').length;
   const faceEnrolledCount = enrollments.filter((e) => e.faceEnrollmentStatus === 'ENROLLED').length;
@@ -3315,7 +3364,15 @@ const ALLOWED_READ_ONLY_COMMANDS = Object.freeze({
 const ALLOWED_REMOTE_USER_COMMAND = 'DATA_UPDATE_USERINFO';
 const RESERVED_TEST_PIN = String(process.env.BIOMETRIC_TEST_PIN || '9999').trim() || '9999';
 
-const isRemoteUserSyncFeatureEnabled = () => process.env.BIOMETRIC_REMOTE_USER_SYNC === 'true';
+const isRemoteUserSyncFeatureEnabled = () => process.env.BIOMETRIC_REMOTE_USER_SYNC !== 'false';
+
+const deviceSupportsRemoteUserSync = (device) => {
+  if (!device) return false;
+  if (device.supportsRemoteEnrollment) return true;
+  if (device.capabilities?.supportsRemoteUserSync) return true;
+  const spec = findSupportedModel(device.manufacturer, device.model);
+  return Boolean(spec?.capabilities?.supportsRemoteUserSync);
+};
 
 const FORBIDDEN_COMMAND_PATTERNS = [
   /CLEAR/i,
@@ -3534,8 +3591,8 @@ const queueDeviceCommand = async (
     throw err;
   }
 
-  if (normalizedType === ALLOWED_REMOTE_USER_COMMAND && !device.supportsRemoteEnrollment) {
-    const err = new Error('Device does not have remote user creation enabled (supportsRemoteEnrollment is false).');
+  if (normalizedType === ALLOWED_REMOTE_USER_COMMAND && !deviceSupportsRemoteUserSync(device)) {
+    const err = new Error('Device does not support remote user synchronization.');
     err.statusCode = 403;
     throw err;
   }
@@ -3689,8 +3746,8 @@ const dispatchPendingCommandsForDevice = async (snOrDevice) => {
     return { device, commandLines: [] };
   }
 
-  // Physical X2008 command dispatch is disabled by default until hardware staging verification passes
-  if (process.env.ADMS_COMMAND_DISPATCH_ENABLED !== 'true') {
+  // Physical ADMS command dispatch is enabled unless explicitly disabled
+  if (process.env.ADMS_COMMAND_DISPATCH_ENABLED === 'false') {
     return { device, commandLines: [] };
   }
 
@@ -3806,7 +3863,7 @@ const dispatchPendingCommandsForDevice = async (snOrDevice) => {
           }
         }
       } else {
-        if (!isRemoteUserSyncFeatureEnabled() || !device.supportsRemoteEnrollment) continue;
+        if (!isRemoteUserSyncFeatureEnabled() || !deviceSupportsRemoteUserSync(device)) continue;
         if (!isValidDataUpdateUserInfoPayload(cmd.commandPayload)) continue;
       }
     }
@@ -4051,7 +4108,11 @@ const getDeviceHealthAndDiagnostics = async (deviceId, adminUser = null) => {
     BiometricDeviceCommand.countDocuments({ deviceId: device._id, status: { $in: ['PENDING', 'SENT'] } }),
     BiometricDeviceCommand.countDocuments({ deviceId: device._id, status: 'FAILED' }),
     BiometricDeviceCommand.findOne({ deviceId: device._id, status: 'COMPLETED' }).sort({ completedAt: -1 }).lean(),
-    AdmsBridgeState.findOne({ tenantId: device.tenantId || null, bridgeId: 'default' }).lean().catch(() => null),
+    resolveBridgeConnectivityState({
+      tenantId: device.tenantId,
+      branchId: device.branchId?._id || device.branchId,
+      bridgeId: device.bridgeId,
+    }),
     BiometricEnrollment.countDocuments({
       assignedDeviceId: device._id,
       status: { $in: ['DEVICE_USER_READY', 'FACE_ENROLLMENT_PENDING', 'AWAITING_PHYSICAL_ENROLLMENT'] },
@@ -4066,11 +4127,7 @@ const getDeviceHealthAndDiagnostics = async (deviceId, adminUser = null) => {
     nowMs
   );
 
-  const bridgeHeartbeatMs = bridgeState?.lastBridgeHeartbeatAt
-    ? nowMs - new Date(bridgeState.lastBridgeHeartbeatAt).getTime()
-    : null;
-  const bridgeAvailable =
-    bridgeHeartbeatMs !== null && bridgeHeartbeatMs >= -60000 && bridgeHeartbeatMs <= 180_000;
+  const bridgeAvailable = Boolean(bridgeState?.available);
 
   let diagnosticState = 'OFFLINE';
   if (device.onboarding?.isDraft) diagnosticState = 'CONFIGURATION_REQUIRED';

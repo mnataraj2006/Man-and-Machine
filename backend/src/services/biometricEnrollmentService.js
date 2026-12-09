@@ -1193,7 +1193,7 @@ const autoInitiateBiometricEnrollment = async ({
         },
         { upsert: true, new: true }
       );
-      if (process.env.BIOMETRIC_REMOTE_USER_SYNC === 'true' && siblingDev.supportsRemoteEnrollment) {
+      if (process.env.BIOMETRIC_REMOTE_USER_SYNC !== 'false') {
         try {
           await biometricDeviceSyncService.syncEnrollmentDeviceUser({
             enrollment,
