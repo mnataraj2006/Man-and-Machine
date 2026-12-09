@@ -275,9 +275,11 @@ exports.listStagingRecords = async (req, res) => {
       validationStatus,
       classification,
       search,
+      sortBy = 'rowIndex',
+      sortOrder = 'asc',
       exportType,
       page = 1,
-      limit = 50,
+      limit = 25,
     } = req.query;
     const filter = { sessionId: req.params.id, tenantId };
     if (category) filter.category = category;
@@ -297,6 +299,10 @@ exports.listStagingRecords = async (req, res) => {
         case 'ARCHIVED_MATCH':
           filter.validationStatus = 'VALID';
           filter.matchStatus = 'ARCHIVED_MATCH';
+          break;
+        case 'ID_CONFLICT':
+          filter.validationStatus = 'VALID';
+          filter.matchStatus = { $in: ['EXISTING_CONFLICT', 'PIN_CONFLICT', 'DEVICE_CONFLICT', 'MANUAL_REVIEW'] };
           break;
         case 'DUPLICATE':
           filter.validationStatus = 'DUPLICATE';
@@ -334,6 +340,7 @@ exports.listStagingRecords = async (req, res) => {
       const searchOr = [
         { 'normalizedData.fullName': rx },
         { 'normalizedData.legacyMemberId': rx },
+        { 'normalizedData.biometricPin': rx },
         { 'normalizedData.phone': rx },
         { 'normalizedData.planName': rx },
       ];
@@ -345,11 +352,21 @@ exports.listStagingRecords = async (req, res) => {
       }
     }
 
-    const pageSize = exportType === 'issues' ? 10000 : Math.min(500, Math.max(1, Number(limit) || 50));
+    const sortDir = String(sortOrder).toLowerCase() === 'desc' ? -1 : 1;
+    const sortMap = {
+      rowIndex: { rowIndex: sortDir },
+      memberId: { 'normalizedData.legacyMemberId': sortDir, rowIndex: 1 },
+      name: { 'normalizedData.fullName': sortDir, rowIndex: 1 },
+      startDate: { 'normalizedData.startDate': sortDir, rowIndex: 1 },
+      expiryDate: { 'normalizedData.expiryDate': sortDir, rowIndex: 1 },
+    };
+    const sortSpec = sortMap[sortBy] || sortMap.rowIndex;
+
+    const pageSize = exportType === 'issues' ? 10000 : Math.min(500, Math.max(1, Number(limit) || 25));
     const skip = exportType === 'issues' ? 0 : (Math.max(1, Number(page) || 1) - 1) * pageSize;
     const [records, total, reconciliationSummary] = await Promise.all([
       MigrationStagingRecord.find(filter)
-        .sort({ rowIndex: 1 })
+        .sort(sortSpec)
         .skip(skip)
         .limit(pageSize)
         .populate('matchedClientProfileId', 'clientId legacyMemberId name phone email isDeleted status')

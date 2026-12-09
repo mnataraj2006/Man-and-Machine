@@ -64,6 +64,10 @@ export default function MigrationCenter() {
   const [appliedSearch, setAppliedSearch] = useState('');
   const [classificationFilter, setClassificationFilter] = useState('ALL');
   const [stagingPage, setStagingPage] = useState(1);
+  const [stagingPageSize, setStagingPageSize] = useState(25);
+  const [stagingSortBy, setStagingSortBy] = useState('rowIndex');
+  const [stagingSortOrder, setStagingSortOrder] = useState('asc');
+  const [stagingLoading, setStagingLoading] = useState(false);
   const [stagingTotal, setStagingTotal] = useState(0);
   const [stagingTotalPages, setStagingTotalPages] = useState(1);
   const [reconciliationSummary, setReconciliationSummary] = useState(null);
@@ -115,40 +119,50 @@ export default function MigrationCenter() {
     const sid = id || activeSession?._id || searchParams.get('sessionId');
     if (!sid) return;
     const reqPage = overrides.page ?? stagingPage;
+    const reqPageSize = overrides.limit ?? stagingPageSize;
     const reqClass = overrides.classification ?? classificationFilter;
     const reqSearch = overrides.search ?? appliedSearch;
-    const [sessRes, stgRes, planRes, syncRes] = await Promise.all([
-      migrationService.getSession(sid),
-      migrationService.listStagingRecords(sid, {
-        page: reqPage,
-        limit: 50,
-        ...(reqClass && reqClass !== 'ALL' ? { classification: reqClass } : {}),
-        ...(reqSearch ? { search: reqSearch } : {}),
-      }),
-      migrationService.getSessionPlans(sid).catch(() => ({ extractedPlans: [], existingPlans: [], planMappings: {} })),
-      migrationService.getBiometricSyncStatus(sid).catch(() => ({ biometricSyncSummary: null })),
-    ]);
-    const sess = sessRes.session;
-    setActiveSession(sess);
-    setStagingRecords(stgRes.records || []);
-    setStagingTotal(stgRes.total ?? (stgRes.records || []).length);
-    setStagingTotalPages(stgRes.totalPages || 1);
-    if (stgRes.reconciliationSummary) setReconciliationSummary(stgRes.reconciliationSummary);
-    setExtractedPlans(planRes.extractedPlans || []);
-    setExistingPlans(planRes.existingPlans || []);
-    setPlanMappings(planRes.planMappings || sess?.config?.planMappings || {});
-    if (syncRes.biometricSyncSummary) setBiometricSyncSummary(syncRes.biometricSyncSummary);
-    if (sess?.config?.destinationBranchId) setSelectedBranchId(String(sess.config.destinationBranchId));
-    if (Array.isArray(sess?.config?.selectedDeviceIds)) {
-      setSelectedDeviceIds(sess.config.selectedDeviceIds.map((d) => String(d)));
+    const reqSortBy = overrides.sortBy ?? stagingSortBy;
+    const reqSortOrder = overrides.sortOrder ?? stagingSortOrder;
+    setStagingLoading(true);
+    try {
+      const [sessRes, stgRes, planRes, syncRes] = await Promise.all([
+        migrationService.getSession(sid),
+        migrationService.listStagingRecords(sid, {
+          page: reqPage,
+          limit: reqPageSize,
+          sortBy: reqSortBy,
+          sortOrder: reqSortOrder,
+          ...(reqClass && reqClass !== 'ALL' ? { classification: reqClass } : {}),
+          ...(reqSearch ? { search: reqSearch } : {}),
+        }),
+        migrationService.getSessionPlans(sid).catch(() => ({ extractedPlans: [], existingPlans: [], planMappings: {} })),
+        migrationService.getBiometricSyncStatus(sid).catch(() => ({ biometricSyncSummary: null })),
+      ]);
+      const sess = sessRes.session;
+      setActiveSession(sess);
+      setStagingRecords(stgRes.records || []);
+      setStagingTotal(stgRes.total ?? (stgRes.records || []).length);
+      setStagingTotalPages(stgRes.totalPages || 1);
+      if (stgRes.reconciliationSummary) setReconciliationSummary(stgRes.reconciliationSummary);
+      setExtractedPlans(planRes.extractedPlans || []);
+      setExistingPlans(planRes.existingPlans || []);
+      setPlanMappings(planRes.planMappings || sess?.config?.planMappings || {});
+      if (syncRes.biometricSyncSummary) setBiometricSyncSummary(syncRes.biometricSyncSummary);
+      if (sess?.config?.destinationBranchId) setSelectedBranchId(String(sess.config.destinationBranchId));
+      if (Array.isArray(sess?.config?.selectedDeviceIds)) {
+        setSelectedDeviceIds(sess.config.selectedDeviceIds.map((d) => String(d)));
+      }
+      if (typeof sess?.config?.syncBiometricsAfterMigration === 'boolean') {
+        setSyncBiometrics(sess.config.syncBiometricsAfterMigration);
+      }
+      if (searchParams.get('sessionId') !== String(sid)) {
+        setSearchParams({ sessionId: String(sid) }, { replace: true });
+      }
+    } finally {
+      setStagingLoading(false);
     }
-    if (typeof sess?.config?.syncBiometricsAfterMigration === 'boolean') {
-      setSyncBiometrics(sess.config.syncBiometricsAfterMigration);
-    }
-    if (searchParams.get('sessionId') !== String(sid)) {
-      setSearchParams({ sessionId: String(sid) }, { replace: true });
-    }
-  }, [activeSession?._id, searchParams, setSearchParams, stagingPage, classificationFilter, appliedSearch]);
+  }, [activeSession?._id, searchParams, setSearchParams, stagingPage, stagingPageSize, classificationFilter, appliedSearch, stagingSortBy, stagingSortOrder]);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -161,7 +175,7 @@ export default function MigrationCenter() {
   useEffect(() => {
     if (!activeSession?._id || step !== 2) return;
     refreshActiveSession(activeSession._id).catch(() => {});
-  }, [activeSession?._id, step, stagingPage, classificationFilter, appliedSearch, refreshActiveSession]);
+  }, [activeSession?._id, step, stagingPage, stagingPageSize, classificationFilter, appliedSearch, stagingSortBy, stagingSortOrder, refreshActiveSession]);
 
   const handleExportIssuesCsv = async () => {
     if (!activeSession?._id) return;
@@ -768,17 +782,36 @@ export default function MigrationCenter() {
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <div className="relative">
                       <Search className="w-3.5 h-3.5 text-[#9CA0A8] absolute left-2.5 top-2.5" />
                       <input
                         type="text"
-                        placeholder="Search name, ID, phone, plan..."
+                        placeholder="Search name, ID, PIN, phone, plan..."
                         value={memberSearch}
                         onChange={(e) => setMemberSearch(e.target.value)}
                         className="min-h-[34px] pl-8 pr-3 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-[#F5F5F7]"
                       />
                     </div>
+                    <select
+                      aria-label="Sort records"
+                      value={`${stagingSortBy}:${stagingSortOrder}`}
+                      onChange={(e) => {
+                        const [sb, so] = e.target.value.split(':');
+                        setStagingSortBy(sb);
+                        setStagingSortOrder(so);
+                        setStagingPage(1);
+                      }}
+                      className="min-h-[34px] px-2.5 rounded-lg bg-[#111114] border border-[#2A2A32] text-xs text-[#F5F5F7] cursor-pointer"
+                    >
+                      <option value="rowIndex:asc">Row Order (Asc)</option>
+                      <option value="memberId:asc">Member ID (Asc)</option>
+                      <option value="memberId:desc">Member ID (Desc)</option>
+                      <option value="name:asc">Member Name (A–Z)</option>
+                      <option value="name:desc">Member Name (Z–A)</option>
+                      <option value="startDate:desc">Start Date (Newest)</option>
+                      <option value="expiryDate:asc">Expiry Date (Earliest)</option>
+                    </select>
                     <button
                       type="button"
                       onClick={() => setShowAdvancedMapping((v) => !v)}
@@ -872,9 +905,10 @@ export default function MigrationCenter() {
                     { key: 'ALL', label: 'All' },
                     { key: 'NEW_MEMBER', label: 'New Members' },
                     { key: 'EXISTING_MATCH', label: 'Existing Matches' },
-                    { key: 'ARCHIVED_MATCH', label: 'Archived' },
                     { key: 'DUPLICATE', label: 'Duplicates' },
+                    { key: 'ID_CONFLICT', label: 'ID Conflicts' },
                     { key: 'INVALID', label: 'Invalid' },
+                    { key: 'ARCHIVED_MATCH', label: 'Archived' },
                     { key: 'NEEDS_REVIEW', label: 'Needs Review' },
                   ].map((pill) => (
                     <button
@@ -895,24 +929,34 @@ export default function MigrationCenter() {
                   ))}
                 </div>
 
-                <div className="overflow-x-auto">
+                <div className="overflow-auto max-h-[520px] border border-[#2A2A32] rounded-lg">
                   <table className="w-full text-left text-xs">
-                    <thead className="border-b border-[#2A2A32] text-[#9CA0A8] font-mono uppercase text-[11px]">
+                    <thead className="sticky top-0 z-10 bg-[#16161A] border-b border-[#2A2A32] text-[#9CA0A8] font-mono uppercase text-[11px]">
                       <tr>
-                        <th className="py-2 pr-3">Row #</th>
-                        <th className="py-2 pr-3">Original Member ID</th>
-                        <th className="py-2 pr-3">GymOS Member ID</th>
-                        <th className="py-2 pr-3">Biometric PIN</th>
-                        <th className="py-2 pr-3">Member Name</th>
-                        <th className="py-2 pr-3">Phone</th>
-                        <th className="py-2 pr-3">Membership Plan</th>
-                        <th className="py-2 pr-3">Start → Expiry</th>
-                        <th className="py-2 pr-3">Classification</th>
-                        <th className="py-2">Biometric / Action</th>
+                        <th className="py-2.5 px-3">Row #</th>
+                        <th className="py-2.5 px-3">Original Member ID</th>
+                        <th className="py-2.5 px-3">GymOS Member ID</th>
+                        <th className="py-2.5 px-3">Biometric PIN</th>
+                        <th className="py-2.5 px-3">Member Name</th>
+                        <th className="py-2.5 px-3">Phone</th>
+                        <th className="py-2.5 px-3">Membership Plan</th>
+                        <th className="py-2.5 px-3">Start → Expiry</th>
+                        <th className="py-2.5 px-3">Classification</th>
+                        <th className="py-2.5 px-3">Biometric / Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#2A2A32]">
-                      {stagingRecords.map((r) => {
+                      {stagingLoading ? (
+                        <tr>
+                          <td colSpan={10} className="py-8 text-center text-[#9CA0A8]">Loading records...</td>
+                        </tr>
+                      ) : stagingRecords.length === 0 ? (
+                        <tr>
+                          <td colSpan={10} className="py-8 text-center text-[#9CA0A8]">
+                            No records match your search or filter criteria.
+                          </td>
+                        </tr>
+                      ) : stagingRecords.map((r) => {
                         const d = r.normalizedData || {};
                         const sDt = d.startDate ? new Date(d.startDate).toLocaleDateString() : '—';
                         const eDt = d.expiryDate ? new Date(d.expiryDate).toLocaleDateString() : '—';
@@ -940,27 +984,32 @@ export default function MigrationCenter() {
                                     ? { label: 'EXISTING MATCH', cls: 'bg-sky-500/20 text-sky-300' }
                                     : { label: 'NEW MEMBER', cls: 'bg-emerald-500/20 text-emerald-300' };
                         return (
-                          <tr key={r._id}>
-                            <td className="py-2 pr-3 font-mono text-[#9CA0A8]">{Number(r.rowIndex || 0) + 1}</td>
-                            <td className="py-2 pr-3 font-mono text-[#9CA0A8]">{d.legacyMemberId || '—'}</td>
-                            <td className="py-2 pr-3 font-mono font-bold text-emerald-400">{gymosIdDisplay}</td>
-                            <td className="py-2 pr-3 font-mono text-[#F5F5F7]">{bioPinDisplay}</td>
-                            <td className="py-2 pr-3 font-semibold text-[#F5F5F7]">{d.fullName || '—'}</td>
-                            <td className="py-2 pr-3 font-mono">{d.phone || '—'}</td>
-                            <td className="py-2 pr-3">{d.planName || '—'}</td>
-                            <td className="py-2 pr-3 font-mono text-[11px]">{sDt} → {eDt}</td>
-                            <td className="py-2 pr-3">
+                          <tr key={r._id} className="hover:bg-[#1E1E24]/40">
+                            <td className="py-2 px-3 font-mono text-[#9CA0A8]">{Number(r.rowIndex || 0) + 1}</td>
+                            <td className="py-2 px-3 font-mono text-[#9CA0A8]">{d.legacyMemberId || '—'}</td>
+                            <td className="py-2 px-3 font-mono font-bold text-emerald-400">{gymosIdDisplay}</td>
+                            <td className="py-2 px-3 font-mono text-[#F5F5F7]">{bioPinDisplay}</td>
+                            <td className="py-2 px-3 font-semibold text-[#F5F5F7]">{d.fullName || '—'}</td>
+                            <td className="py-2 px-3 font-mono">{d.phone || '—'}</td>
+                            <td className="py-2 px-3">{d.planName || '—'}</td>
+                            <td className="py-2 px-3 font-mono text-[11px]">{sDt} → {eDt}</td>
+                            <td className="py-2 px-3">
                               <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${badge.cls}`}>
                                 {badge.label}
                               </span>
+                              {r.matchedClientProfileId && (
+                                <div className="text-[10px] text-sky-300 mt-0.5">
+                                  Matched: {r.matchedClientProfileId.name} ({r.matchedClientProfileId.clientId})
+                                </div>
+                              )}
                               {reasonText && (
                                 <div className="text-[10px] text-[#9CA0A8] mt-0.5 max-w-[200px] truncate" title={reasonText}>
                                   {reasonText}
                                 </div>
                               )}
                             </td>
-                            <td className="py-2 text-[11px] text-[#9CA0A8]">
-                              {bioPinDisplay !== 'Auto-Seq' ? `PIN ${bioPinDisplay}` : 'Sequential PIN'}
+                            <td className="py-2 px-3 text-[11px] text-[#9CA0A8]">
+                              {bioPinDisplay !== 'Auto-Seq' ? `PIN ${bioPinDisplay}` : 'Auto-assigned on import'}
                               {r.resolutionAction === 'PENDING' && r.matchStatus === 'ARCHIVED_MATCH' && (
                                 <div className="flex gap-1 mt-1">
                                   <button type="button" onClick={() => handleResolveConflict(r._id, 'RESTORE_ARCHIVED')} className="px-1.5 py-0.5 rounded bg-emerald-600/30 text-emerald-300 text-[10px] cursor-pointer">Restore</button>
@@ -981,31 +1030,93 @@ export default function MigrationCenter() {
                   </table>
                 </div>
 
-                {stagingTotalPages > 1 && (
-                  <div className="flex items-center justify-between pt-2 text-xs text-[#9CA0A8]">
-                    <span>
-                      Page {stagingPage} of {stagingTotalPages} ({stagingTotal} records)
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={stagingPage <= 1}
-                        onClick={() => setStagingPage((p) => Math.max(1, p - 1))}
-                        className="px-3 py-1.5 rounded bg-[#1E1E24] border border-[#2A2A32] text-[#F5F5F7] disabled:opacity-40 cursor-pointer"
-                      >
-                        Prev
-                      </button>
-                      <button
-                        type="button"
-                        disabled={stagingPage >= stagingTotalPages}
-                        onClick={() => setStagingPage((p) => Math.min(stagingTotalPages, p + 1))}
-                        className="px-3 py-1.5 rounded bg-[#1E1E24] border border-[#2A2A32] text-[#F5F5F7] disabled:opacity-40 cursor-pointer"
-                      >
-                        Next
-                      </button>
+                {stagingTotal > 0 && (() => {
+                  const startRow = (stagingPage - 1) * stagingPageSize + 1;
+                  const endRow = Math.min(stagingPage * stagingPageSize, stagingTotal);
+                  const maxButtons = 5;
+                  let startP = Math.max(1, stagingPage - Math.floor(maxButtons / 2));
+                  const endP = Math.min(stagingTotalPages, startP + maxButtons - 1);
+                  startP = Math.max(1, endP - maxButtons + 1);
+                  const pageNums = [];
+                  for (let p = startP; p <= endP; p += 1) pageNums.push(p);
+                  return (
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 text-xs text-[#9CA0A8]">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <span>
+                          Showing <strong className="text-[#F5F5F7]">{startRow}–{endRow}</strong> of{' '}
+                          <strong className="text-[#F5F5F7]">{stagingTotal}</strong> records
+                        </span>
+                        <select
+                          aria-label="Rows per page"
+                          value={stagingPageSize}
+                          onChange={(e) => {
+                            setStagingPageSize(Number(e.target.value));
+                            setStagingPage(1);
+                          }}
+                          className="px-2 py-1 rounded bg-[#111114] border border-[#2A2A32] text-[#F5F5F7] cursor-pointer"
+                        >
+                          <option value={25}>25 / page</option>
+                          <option value={50}>50 / page</option>
+                          <option value={100}>100 / page</option>
+                          <option value={200}>200 / page</option>
+                        </select>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={stagingPage <= 1}
+                          onClick={() => setStagingPage(1)}
+                          aria-label="First page"
+                          className="px-2.5 py-1.5 rounded bg-[#1E1E24] border border-[#2A2A32] text-[#F5F5F7] disabled:opacity-40 cursor-pointer"
+                        >
+                          First
+                        </button>
+                        <button
+                          type="button"
+                          disabled={stagingPage <= 1}
+                          onClick={() => setStagingPage((p) => Math.max(1, p - 1))}
+                          className="px-2.5 py-1.5 rounded bg-[#1E1E24] border border-[#2A2A32] text-[#F5F5F7] disabled:opacity-40 cursor-pointer"
+                        >
+                          Prev
+                        </button>
+                        {pageNums.map((pNum) => (
+                          <button
+                            key={pNum}
+                            type="button"
+                            onClick={() => setStagingPage(pNum)}
+                            className={`px-2.5 py-1.5 rounded border cursor-pointer ${
+                              stagingPage === pNum
+                                ? 'bg-[#F03B2E] border-[#F03B2E] text-white font-bold'
+                                : 'bg-[#111114] border-[#2A2A32] text-[#F5F5F7] hover:bg-[#1E1E24]'
+                            }`}
+                          >
+                            {pNum}
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          disabled={stagingPage >= stagingTotalPages}
+                          onClick={() => setStagingPage((p) => Math.min(stagingTotalPages, p + 1))}
+                          className="px-2.5 py-1.5 rounded bg-[#1E1E24] border border-[#2A2A32] text-[#F5F5F7] disabled:opacity-40 cursor-pointer"
+                        >
+                          Next
+                        </button>
+                        <button
+                          type="button"
+                          disabled={stagingPage >= stagingTotalPages}
+                          onClick={() => setStagingPage(stagingTotalPages)}
+                          aria-label="Last page"
+                          className="px-2.5 py-1.5 rounded bg-[#1E1E24] border border-[#2A2A32] text-[#F5F5F7] disabled:opacity-40 cursor-pointer"
+                        >
+                          Last
+                        </button>
+                        <span className="ml-1 text-[#9CA0A8]">
+                          Page {stagingPage} of {stagingTotalPages}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
 
                 <div className="flex justify-between pt-2">
                   <button type="button" onClick={() => setStep(1)} className="min-h-[40px] px-4 rounded-lg bg-[#1E1E24] text-xs text-[#F5F5F7] cursor-pointer">
