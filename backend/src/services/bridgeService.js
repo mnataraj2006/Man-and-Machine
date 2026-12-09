@@ -14,7 +14,7 @@ const entitlementService = require('./saasUsageEntitlementService');
 const BRIDGE_ONLINE_THRESHOLD_MS = 180 * 1000;
 const PAIRING_CODE_TTL_MS = 10 * 60 * 1000;
 const PAIRING_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const CURRENT_CONNECT_VERSION = '2.0.6';
+const CURRENT_CONNECT_VERSION = '2.0.7';
 
 function hashBridgeCredential(token) {
   return crypto.createHash('sha256').update(String(token || '')).digest('hex');
@@ -717,14 +717,14 @@ function getReleaseMetadata() {
   const manualPdfPath = path.resolve(__dirname, '../../../GymOS-Connect-User-Manual.pdf');
   const quickStartPdfPath = path.resolve(__dirname, '../../../GymOS-Connect-Quick-Start.pdf');
   const defaultReleaseUrl =
-    'https://github.com/mnataraj2006/Man-and-Machine/releases/download/gymos-connect-v2.0.6/GymOS-Connect-Setup.exe';
+    'https://github.com/mnataraj2006/Man-and-Machine/releases/download/gymos-connect-v2.0.7/GymOS-Connect-Setup.exe';
   const externalDownloadUrl =
     String(process.env.GYMOS_CONNECT_DOWNLOAD_URL || '').trim() || (!existingPath ? defaultReleaseUrl : '');
 
-  let sizeBytes = Number(process.env.GYMOS_CONNECT_INSTALLER_SIZE_BYTES || 0) || (!existingPath ? 127413967 : 0);
+  let sizeBytes = Number(process.env.GYMOS_CONNECT_INSTALLER_SIZE_BYTES || 0) || (!existingPath ? 127416922 : 0);
   let sha256 =
     String(process.env.GYMOS_CONNECT_INSTALLER_SHA256 || '').trim() ||
-    (!existingPath ? '8d1a4117402799af2b8554f37c035c2f4509bdd465fa217ff485ba2e62349cf4' : null);
+    (!existingPath ? 'd0ca565ca55029b00508df6673357199f7e48e25f7066e0546582305fa88f629' : null);
   if (existingPath) {
     const stat = fs.statSync(existingPath);
     sizeBytes = stat.size;
@@ -739,7 +739,7 @@ function getReleaseMetadata() {
     version: process.env.GYMOS_CONNECT_LATEST_VERSION || CURRENT_CONNECT_VERSION,
     bridgeEngineVersion: CURRENT_CONNECT_VERSION,
     installerVersion: process.env.GYMOS_CONNECT_LATEST_VERSION || CURRENT_CONNECT_VERSION,
-    releaseDate: process.env.GYMOS_CONNECT_RELEASE_DATE || '2026-12-08',
+    releaseDate: process.env.GYMOS_CONNECT_RELEASE_DATE || '2026-12-09',
     releaseChannel: signed ? 'PRODUCTION_SIGNED' : 'INTERNAL_TESTING_UNSIGNED',
     supportedOs: 'Windows 10 / Windows 11 (64-bit x64)',
     installerFileName: 'GymOS-Connect-Setup.exe',

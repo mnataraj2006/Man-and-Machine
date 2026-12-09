@@ -362,10 +362,10 @@ h1 { margin: 0; font-size: 18px; font-weight: 600; color: var(--text); }
   border: 1px solid var(--border);
   white-space: nowrap;
 }
-.badge.PASSED, .badge.ONLINE, .badge.ACTIVE, .badge.OK { background: var(--ok-bg); color: var(--ok-text); border-color: var(--ok-border); }
-.badge.WARNING, .badge.OFFLINE, .badge.WAITING_FOR_DEVICE, .badge.REQUIRES_MANUAL_ACTION, .badge.PENDING { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-border); }
+.badge.PASSED, .badge.ONLINE, .badge.ACTIVE, .badge.OK, .badge.READY_NO_EVENTS { background: var(--ok-bg); color: var(--ok-text); border-color: var(--ok-border); }
+.badge.WARNING, .badge.OFFLINE, .badge.WAITING_FOR_DEVICE, .badge.REQUIRES_MANUAL_ACTION, .badge.PENDING, .badge.CONFIGURATION_REQUIRED { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-border); }
 .badge.FAILED, .badge.REVOKED, .badge.ERROR { background: var(--err-bg); color: var(--err-text); border-color: var(--err-border); }
-.badge.NOT_TESTED, .badge.NOT_APPLICABLE, .badge.INFO { background: var(--surface-subtle); color: var(--muted); }
+.badge.NOT_TESTED, .badge.NOT_APPLICABLE, .badge.INFO, .badge.NEVER_CONNECTED, .badge.DISABLED, .badge.REPLACED { background: var(--surface-subtle); color: var(--muted); }
 
 /* Alerts */
 .alert {

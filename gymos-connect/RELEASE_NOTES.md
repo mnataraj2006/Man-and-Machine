@@ -1,3 +1,17 @@
+# GymOS Connect v2.0.7 Release Notes
+
+**Release Date:** 2026-12-09  
+**Platform:** Windows 10 / Windows 11 (64-bit x64)  
+**Installer:** `GymOS-Connect-Setup.exe`
+
+## Critical Biometric Connectivity, Heartbeat & Service Restart Fixes
+- **Authoritative Device Status & Heartbeat Sync:** Fixed mismatch where Devices displayed `OFFLINE` despite a live ADMS heartbeat. Bridge API endpoints now compute effective status from real `lastSeenAt` / `lastDeviceHeartbeatAt` timestamps, and local heartbeats recorded while offline automatically sync to the cloud upon reconnection.
+- **Expanded ADMS Protocol Compatibility:** Added `/iclock/registry` and `/iclock/push` support alongside `/iclock/cdata(.aspx)`, `/iclock/getrequest(.aspx)`, and `/iclock/devicecmd(.aspx)`, plus forwarding for keepalive `POST /iclock/cdata` uploads and monotonic timestamp guards.
+- **Live Desktop Auto-Refresh & Diagnostics Accuracy:** Added automatic 12-second status polling across Overview, Devices, Synchronization, and Activity tabs, separated local vs. cloud sync indicators, and updated Diagnostics to distinguish active heartbeats, expired heartbeats, never-connected devices, and `Ready — No attendance events received`.
+- **Reliable Windows Service Restart:** Fixed `Failed to restart GymOSConnectBridge service` by waiting for SCM `STOPPED` state before starting, handling UAC elevation only when required, and verifying `/health` HTTP 200 before reporting success.
+
+---
+
 # GymOS Connect v2.0.6 Release Notes
 
 **Release Date:** 2026-12-08  

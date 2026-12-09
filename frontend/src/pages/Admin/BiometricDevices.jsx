@@ -79,6 +79,12 @@ const getStatusPill = (effectiveStatus, diagnosticState = null) => {
         cls: 'bg-amber-500/10 text-amber-300 border-amber-500/30',
         label: 'Configuration required',
       };
+    case 'NEVER_CONNECTED':
+      return {
+        dot: 'bg-[#9CA0A8]',
+        cls: 'bg-[#1E1E24] text-[#D1D5DB] border-[#2A2A32]',
+        label: 'Never connected',
+      };
     case 'DISCONNECTED_BY_ADMIN':
     case 'DISABLED':
       return {

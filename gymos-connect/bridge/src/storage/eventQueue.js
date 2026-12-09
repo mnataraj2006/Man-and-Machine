@@ -93,11 +93,31 @@ function createEventQueue(db) {
       last_ip
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(device_serial) DO UPDATE SET
-      last_seen_at = COALESCE(excluded.last_seen_at, device_state.last_seen_at),
-      last_heartbeat_at = COALESCE(excluded.last_heartbeat_at, device_state.last_heartbeat_at),
-      last_attlog_at = COALESCE(excluded.last_attlog_at, device_state.last_attlog_at),
-      last_operlog_at = COALESCE(excluded.last_operlog_at, device_state.last_operlog_at),
-      last_cloud_sync_at = COALESCE(excluded.last_cloud_sync_at, device_state.last_cloud_sync_at),
+      last_seen_at = CASE
+        WHEN excluded.last_seen_at IS NOT NULL AND (device_state.last_seen_at IS NULL OR excluded.last_seen_at > device_state.last_seen_at)
+        THEN excluded.last_seen_at
+        ELSE device_state.last_seen_at
+      END,
+      last_heartbeat_at = CASE
+        WHEN excluded.last_heartbeat_at IS NOT NULL AND (device_state.last_heartbeat_at IS NULL OR excluded.last_heartbeat_at > device_state.last_heartbeat_at)
+        THEN excluded.last_heartbeat_at
+        ELSE device_state.last_heartbeat_at
+      END,
+      last_attlog_at = CASE
+        WHEN excluded.last_attlog_at IS NOT NULL AND (device_state.last_attlog_at IS NULL OR excluded.last_attlog_at > device_state.last_attlog_at)
+        THEN excluded.last_attlog_at
+        ELSE device_state.last_attlog_at
+      END,
+      last_operlog_at = CASE
+        WHEN excluded.last_operlog_at IS NOT NULL AND (device_state.last_operlog_at IS NULL OR excluded.last_operlog_at > device_state.last_operlog_at)
+        THEN excluded.last_operlog_at
+        ELSE device_state.last_operlog_at
+      END,
+      last_cloud_sync_at = CASE
+        WHEN excluded.last_cloud_sync_at IS NOT NULL AND (device_state.last_cloud_sync_at IS NULL OR excluded.last_cloud_sync_at > device_state.last_cloud_sync_at)
+        THEN excluded.last_cloud_sync_at
+        ELSE device_state.last_cloud_sync_at
+      END,
       last_cloud_error = CASE
         WHEN excluded.last_cloud_error = '__CLEAR__' THEN NULL
         WHEN excluded.last_cloud_error IS NOT NULL THEN excluded.last_cloud_error
@@ -245,10 +265,16 @@ function createEventQueue(db) {
     operlog = false,
     cloudSync = false,
     cloudError = null,
+    observedAtMs = null,
   }) {
-    const now = Date.now();
+    const cleanSerial = String(deviceSerial || '').trim().toUpperCase();
+    if (!cleanSerial) return;
+    const now =
+      observedAtMs !== null && observedAtMs !== undefined && Number.isFinite(Number(observedAtMs))
+        ? Number(observedAtMs)
+        : Date.now();
     upsertDeviceStmt.run(
-      deviceSerial,
+      cleanSerial,
       now,
       heartbeat ? now : null,
       attlog ? now : null,

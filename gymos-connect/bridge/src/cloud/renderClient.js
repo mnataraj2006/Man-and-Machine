@@ -149,6 +149,18 @@ function createRenderClient(settings, logger) {
     });
   }
 
+  function forwardRegistryOrPush(endpointPath, queryString, rawPayload, { deviceIp = '' } = {}) {
+    const cleanPath = endpointPath === '/iclock/push' ? '/iclock/push' : '/iclock/registry';
+    const qs = queryString ? `?${queryString}` : '';
+    return request({
+      method: 'POST',
+      pathWithQuery: `${cleanPath}${qs}`,
+      body: rawPayload || '',
+      contentType: 'text/plain',
+      deviceIp,
+    });
+  }
+
   function fetchAllowedDevices() {
     return request({
       method: 'GET',
@@ -225,6 +237,7 @@ function createRenderClient(settings, logger) {
     forwardCdataPost,
     forwardGetRequest,
     forwardDeviceCmd,
+    forwardRegistryOrPush,
     fetchAllowedDevices,
     sendBridgeHeartbeat,
     fetchBridgeDiagnostics,

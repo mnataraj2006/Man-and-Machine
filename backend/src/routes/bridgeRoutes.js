@@ -86,18 +86,52 @@ router.get('/updates/latest', bridgeApiLimiter, (req, res) => {
 // All routes below require an active, non-revoked, entitled BridgeRegistration credential
 router.use(bridgeApiLimiter, requireBridgeAuth);
 
+const BRIDGE_DEVICE_SELECT =
+  '_id deviceName serialNumber manufacturer model devicePurpose localIp lastKnownNetworkAddress status isActive isVerified bridgeId lastSeenAt lastDeviceHeartbeatAt lastEventAt lastSyncAt heartbeatTimeoutSeconds firmwareVersion onboarding';
+
+function formatBridgeDeviceForResponse(d, nowMs = Date.now()) {
+  const effectiveStatus = biometricDeviceService.computeEffectiveStatus(d, nowMs);
+  const operationalStatus = biometricDeviceService.computeOperationalStatus(d, {}, nowMs);
+  const lastHb = d.lastDeviceHeartbeatAt || d.lastSeenAt || null;
+  const timeoutSeconds = Math.max(Number(d.heartbeatTimeoutSeconds) || 180, 300);
+  return {
+    ...d,
+    status: effectiveStatus,
+    effectiveStatus,
+    operationalStatus,
+    lastSeenAt: d.lastSeenAt || null,
+    lastDeviceHeartbeatAt: lastHb,
+    lastHeartbeatAt: lastHb,
+    lastAttlogAt: d.lastEventAt || null,
+    configuredIp: d.localIp || '',
+    detectedIp: d.lastKnownNetworkAddress || '',
+    heartbeatTimeoutSeconds: timeoutSeconds,
+  };
+}
+
 router.post('/heartbeat', async (req, res, next) => {
   try {
-    const updated = await bridgeService.recordRegisteredBridgeHeartbeat(req.bridge._id, req.body || {});
-    const assignedDevices = await BiometricDevice.find({
+    const body = req.body || {};
+    if (Array.isArray(body.deviceStates) && body.deviceStates.length > 0) {
+      await biometricDeviceService.syncBridgeDeviceHeartbeats({
+        tenantId: req.bridgeTenantId,
+        branchId: req.bridgeBranchId,
+        assignedDeviceIds: req.bridge?.assignedDeviceIds || [],
+        deviceStates: body.deviceStates,
+      });
+    }
+    const updated = await bridgeService.recordRegisteredBridgeHeartbeat(req.bridge._id, body);
+    const nowMs = Date.now();
+    const rawAssigned = await BiometricDevice.find({
       tenantId: req.bridgeTenantId,
       branchId: req.bridgeBranchId,
       isActive: true,
       isDeleted: { $ne: true },
       status: { $ne: 'DELETED' },
     })
-      .select('_id deviceName serialNumber manufacturer model devicePurpose localIp status lastHeartbeatAt')
+      .select(BRIDGE_DEVICE_SELECT)
       .lean();
+    const assignedDevices = rawAssigned.map((d) => formatBridgeDeviceForResponse(d, nowMs));
 
     res.status(200).json({
       success: true,
@@ -119,13 +153,20 @@ router.post('/heartbeat', async (req, res, next) => {
 
 router.get('/diagnostics', async (req, res, next) => {
   try {
-    const [tenant, branch, devices] = await Promise.all([
+    const [tenant, branch, rawDevices] = await Promise.all([
       Tenant.findById(req.bridgeTenantId).select('name slug status').lean(),
       Branch.findById(req.bridgeBranchId).select('name code city isActive').lean(),
-      BiometricDevice.find({ tenantId: req.bridgeTenantId, branchId: req.bridgeBranchId })
-        .select('_id deviceName serialNumber manufacturer model devicePurpose localIp status isActive lastHeartbeatAt')
+      BiometricDevice.find({
+        tenantId: req.bridgeTenantId,
+        branchId: req.bridgeBranchId,
+        isDeleted: { $ne: true },
+        status: { $ne: 'DELETED' },
+      })
+        .select(BRIDGE_DEVICE_SELECT)
         .lean(),
     ]);
+    const nowMs = Date.now();
+    const devices = rawDevices.map((d) => formatBridgeDeviceForResponse(d, nowMs));
 
     res.status(200).json({
       success: true,
@@ -153,12 +194,14 @@ router.get('/diagnostics', async (req, res, next) => {
 
 router.get('/devices', async (req, res, next) => {
   try {
-    const [devices, pendingDevices] = await Promise.all([
+    const [rawDevices, pendingDevices] = await Promise.all([
       BiometricDevice.find({
         tenantId: req.bridgeTenantId,
         branchId: req.bridgeBranchId,
+        isDeleted: { $ne: true },
+        status: { $ne: 'DELETED' },
       })
-        .select('_id deviceName serialNumber manufacturer model devicePurpose localIp status isActive isVerified bridgeId lastHeartbeatAt lastAttlogAt')
+        .select(BRIDGE_DEVICE_SELECT)
         .sort({ createdAt: -1 })
         .lean(),
       biometricSetupService.listPendingDevices({
@@ -167,6 +210,8 @@ router.get('/devices', async (req, res, next) => {
         bridgeId: req.bridge._id,
       }),
     ]);
+    const nowMs = Date.now();
+    const devices = rawDevices.map((d) => formatBridgeDeviceForResponse(d, nowMs));
 
     res.status(200).json({
       success: true,

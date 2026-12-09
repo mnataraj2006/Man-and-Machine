@@ -158,8 +158,12 @@ function createRequestHandler({
         pathname === '/iclock/getrequest' || pathname === '/iclock/getrequest.aspx';
       const isDeviceCmd =
         pathname === '/iclock/devicecmd' || pathname === '/iclock/devicecmd.aspx';
+      const isRegistry =
+        pathname === '/iclock/registry' || pathname === '/iclock/registry.aspx';
+      const isPush =
+        pathname === '/iclock/push' || pathname === '/iclock/push.aspx';
 
-      if (isCdata || isGetRequest || isDeviceCmd) {
+      if (isCdata || isGetRequest || isDeviceCmd || isRegistry || isPush) {
         if (settings.paired === false) {
           logger.warn('Rejected ADMS request while bridge is unpaired', {
             remoteIp: normalizeIp(remoteIp),
@@ -228,6 +232,10 @@ function createRequestHandler({
 
           // If Render explicitly rejected the device (401/403/404), surface that
           if (cloudRes.statusCode >= 400 && cloudRes.statusCode < 500) {
+            queue.recordDeviceActivity({
+              deviceSerial: validSn,
+              cloudError: `HTTP ${cloudRes.statusCode}`,
+            });
             logger.warn('Render rejected ADMS handshake', {
               sn: validSn,
               statusCode: cloudRes.statusCode,
@@ -235,6 +243,10 @@ function createRequestHandler({
             return sendText(res, cloudRes.statusCode, cloudRes.body || `ERROR: HTTP ${cloudRes.statusCode}`);
           }
 
+          queue.recordDeviceActivity({
+            deviceSerial: validSn,
+            cloudError: cloudRes.error || `HTTP ${cloudRes.statusCode || 0}`,
+          });
           // Network/5xx fallback so X2008 can still initialize and queue logs offline
           logger.warn('Render unreachable during handshake; serving local fallback options', {
             sn: validSn,
@@ -253,21 +265,38 @@ function createRequestHandler({
           let forwardedQueryString = queryString;
 
           if (!tableName) {
-            if (lines.length === 0) {
-              queue.recordDeviceActivity({ deviceSerial: validSn, ip: validIp });
-              return sendText(res, 200, 'OK');
-            }
-            if (isStrictAttlogLines(lines)) {
-              tableName = 'ATTLOG';
-              forwardedQueryString = ensureQueryTableParam(queryString, 'ATTLOG');
-            } else {
-              logger.info('Ignored unclassified ADMS upload without table parameter', {
-                sn: validSn,
-                lineCount: lines.length,
+            queue.recordDeviceActivity({ deviceSerial: validSn, ip: validIp, heartbeat: true });
+            if (lines.length === 0 || !isStrictAttlogLines(lines)) {
+              if (lines.length > 0) {
+                logger.info('Forwarding unclassified ADMS keepalive/info upload without table parameter', {
+                  sn: validSn,
+                  lineCount: lines.length,
+                });
+              }
+              const cloudRes = await renderClient.forwardCdataPost(queryString, rawBody, { deviceIp: validIp });
+              if (cloudRes.ok) {
+                queue.recordDeviceActivity({
+                  deviceSerial: validSn,
+                  cloudSync: true,
+                  cloudError: '__CLEAR__',
+                });
+                return sendText(res, cloudRes.statusCode, cloudRes.body || 'OK');
+              }
+              if (cloudRes.statusCode >= 400 && cloudRes.statusCode < 500) {
+                queue.recordDeviceActivity({
+                  deviceSerial: validSn,
+                  cloudError: `HTTP ${cloudRes.statusCode}`,
+                });
+                return sendText(res, cloudRes.statusCode, cloudRes.body || `ERROR: HTTP ${cloudRes.statusCode}`);
+              }
+              queue.recordDeviceActivity({
+                deviceSerial: validSn,
+                cloudError: cloudRes.error || `HTTP ${cloudRes.statusCode || 0}`,
               });
-              queue.recordDeviceActivity({ deviceSerial: validSn, ip: validIp });
               return sendText(res, 200, 'OK');
             }
+            tableName = 'ATTLOG';
+            forwardedQueryString = ensureQueryTableParam(queryString, 'ATTLOG');
           }
 
           if (tableName !== 'ATTLOG' && tableName !== 'OPERLOG' && tableName !== 'ATTPHOTO') {
@@ -285,7 +314,7 @@ function createRequestHandler({
           }
 
           if (lines.length === 0) {
-            queue.recordDeviceActivity({ deviceSerial: validSn, ip: validIp });
+            queue.recordDeviceActivity({ deviceSerial: validSn, ip: validIp, heartbeat: true });
             return sendText(res, 200, tableName === 'ATTLOG' ? 'OK: 0' : 'OK: 1');
           }
 
@@ -300,6 +329,7 @@ function createRequestHandler({
           queue.recordDeviceActivity({
             deviceSerial: validSn,
             ip: validIp,
+            heartbeat: true,
             attlog: tableName === 'ATTLOG',
             operlog: tableName === 'OPERLOG',
           });
@@ -339,9 +369,17 @@ function createRequestHandler({
           }
 
           if (cloudRes.statusCode >= 400 && cloudRes.statusCode < 500) {
+            queue.recordDeviceActivity({
+              deviceSerial: validSn,
+              cloudError: `HTTP ${cloudRes.statusCode}`,
+            });
             return sendText(res, cloudRes.statusCode, cloudRes.body || `ERROR: HTTP ${cloudRes.statusCode}`);
           }
 
+          queue.recordDeviceActivity({
+            deviceSerial: validSn,
+            cloudError: cloudRes.error || `HTTP ${cloudRes.statusCode || 0}`,
+          });
           logger.debug('Render unreachable on getrequest; returning local OK', {
             sn: validSn,
             error: cloudRes.error || `HTTP ${cloudRes.statusCode}`,
@@ -355,18 +393,69 @@ function createRequestHandler({
           queue.recordDeviceActivity({
             deviceSerial: validSn,
             ip: validIp,
+            heartbeat: true,
           });
 
           const cloudRes = await renderClient.forwardDeviceCmd(queryString, rawBody, { deviceIp: validIp });
           if (cloudRes.ok) {
+            queue.recordDeviceActivity({
+              deviceSerial: validSn,
+              cloudSync: true,
+              cloudError: '__CLEAR__',
+            });
             return sendText(res, cloudRes.statusCode, cloudRes.body);
           }
 
           if (cloudRes.statusCode >= 400 && cloudRes.statusCode < 500) {
+            queue.recordDeviceActivity({
+              deviceSerial: validSn,
+              cloudError: `HTTP ${cloudRes.statusCode}`,
+            });
             return sendText(res, cloudRes.statusCode, cloudRes.body || `ERROR: HTTP ${cloudRes.statusCode}`);
           }
 
+          queue.recordDeviceActivity({
+            deviceSerial: validSn,
+            cloudError: cloudRes.error || `HTTP ${cloudRes.statusCode || 0}`,
+          });
           return sendText(res, 200, 'OK');
+        }
+
+        // 5. Device registry / push: POST /iclock/registry(.aspx) or /iclock/push(.aspx)
+        if ((isRegistry || isPush) && method === 'POST') {
+          const rawBody = await readRequestBody(req);
+          queue.recordDeviceActivity({
+            deviceSerial: validSn,
+            ip: validIp,
+            heartbeat: true,
+          });
+
+          const targetPath = isPush ? '/iclock/push' : '/iclock/registry';
+          const cloudRes = await renderClient.forwardRegistryOrPush(targetPath, queryString, rawBody, {
+            deviceIp: validIp,
+          });
+          if (cloudRes.ok) {
+            queue.recordDeviceActivity({
+              deviceSerial: validSn,
+              cloudSync: true,
+              cloudError: '__CLEAR__',
+            });
+            return sendText(res, cloudRes.statusCode, cloudRes.body);
+          }
+
+          if (cloudRes.statusCode >= 400 && cloudRes.statusCode < 500) {
+            queue.recordDeviceActivity({
+              deviceSerial: validSn,
+              cloudError: `HTTP ${cloudRes.statusCode}`,
+            });
+            return sendText(res, cloudRes.statusCode, cloudRes.body || `ERROR: HTTP ${cloudRes.statusCode}`);
+          }
+
+          queue.recordDeviceActivity({
+            deviceSerial: validSn,
+            cloudError: cloudRes.error || `HTTP ${cloudRes.statusCode || 0}`,
+          });
+          return sendText(res, 200, `RegistryCode=${validSn}`);
         }
 
         return sendText(res, 405, 'ERROR: Method Not Allowed');

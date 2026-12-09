@@ -67,6 +67,7 @@ function createBridgeServer(customSettings = null, customOptions = {}) {
         queuePending: stats.pending || 0,
         queueFailed: stats.failed || 0,
         todaySyncedCount,
+        deviceStates: typeof queue.getDeviceStates === 'function' ? queue.getDeviceStates() : [],
         lastError: renderClient.getCloudState().lastError || '',
       })
       .then((res) => {

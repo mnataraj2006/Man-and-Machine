@@ -9,6 +9,7 @@ const credentialStore = require('../bridge/src/config/credentialStore');
 const networkUtils = require('../bridge/src/config/networkUtils');
 const { openDatabase, checkDatabaseHealth } = require('../bridge/src/storage/database');
 const { createEventQueue } = require('../bridge/src/storage/eventQueue');
+const { computeDeviceConnectivity } = require('../bridge/src/monitoring/deviceStatus');
 
 let mainWindow = null;
 let tray = null;
@@ -98,30 +99,149 @@ function readLocalSqliteSnapshot() {
   }
 }
 
-function restartWindowsServiceSync() {
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitForServiceState(serviceName, targetState, timeoutMs = 15000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const svc = networkUtils.getWindowsServiceStatus(serviceName);
+    if (svc.state === targetState) return svc;
+    await sleep(500);
+  }
+  return networkUtils.getWindowsServiceStatus(serviceName);
+}
+
+async function waitForBridgeHealth(port = 8081, timeoutMs = 15000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const h = await getLocalBridgeHealth(port);
+    if (h.reachable && h.statusCode === 200) return h;
+    await sleep(500);
+  }
+  return getLocalBridgeHealth(port);
+}
+
+function isAccessDeniedError(err) {
+  const combined = [err?.stdout, err?.stderr, err?.message]
+    .map((v) => (Buffer.isBuffer(v) ? v.toString('utf8') : String(v || '')))
+    .join('\n')
+    .toLowerCase();
+  return combined.includes('access is denied') || /\bfailed\s+5\b/.test(combined) || err?.status === 5;
+}
+
+function runElevatedServiceRestart(serviceName = 'GymOSConnectBridge') {
+  const script = [
+    `$svc = '${serviceName}'`,
+    `sc.exe stop $svc | Out-Null`,
+    `$deadline = (Get-Date).AddSeconds(15)`,
+    `while ((Get-Date) -lt $deadline) {`,
+    `  $q = (sc.exe query $svc | Out-String)`,
+    `  if ($q -match 'STATE\\s*:\\s*1\\s+STOPPED') { break }`,
+    `  Start-Sleep -Milliseconds 500`,
+    `}`,
+    `sc.exe start $svc | Out-Null`,
+  ].join('; ');
+  const encoded = Buffer.from(script, 'utf16le').toString('base64');
+  execFileSync(
+    'powershell.exe',
+    [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      `Start-Process -FilePath 'powershell.exe' -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-NonInteractive','-EncodedCommand','${encoded}'`,
+    ],
+    { windowsHide: true, timeout: 45000 }
+  );
+}
+
+async function restartWindowsService(port = 8081) {
   if (process.platform !== 'win32') {
     return { ok: false, message: 'Windows Service control is only available on Windows.' };
   }
-  const svc = networkUtils.getWindowsServiceStatus('GymOSConnectBridge');
+  const serviceName = 'GymOSConnectBridge';
+  const svc = networkUtils.getWindowsServiceStatus(serviceName);
   if (!svc.installed) {
     return { ok: false, message: 'GymOSConnectBridge service is not installed on this machine.' };
   }
+
+  let usedElevation = false;
   try {
-    if (svc.running) {
-      execFileSync('sc.exe', ['stop', 'GymOSConnectBridge'], { windowsHide: true, timeout: 10000 });
+    if (svc.running || svc.state === 'TRANSITIONING') {
+      try {
+        execFileSync('sc.exe', ['stop', serviceName], { windowsHide: true, timeout: 10000 });
+      } catch (stopErr) {
+        if (isAccessDeniedError(stopErr)) {
+          throw stopErr;
+        }
+        // Ignore ALREADY_STOPPED (1062) or STOP_PENDING (1061) while polling
+      }
+      const afterStop = await waitForServiceState(serviceName, 'STOPPED', 15000);
+      if (afterStop.state !== 'STOPPED') {
+        return {
+          ok: false,
+          message: `Service did not stop within 15s (current state: ${afterStop.statusText}).`,
+        };
+      }
     }
-    execFileSync('sc.exe', ['start', 'GymOSConnectBridge'], { windowsHide: true, timeout: 10000 });
-    return { ok: true, message: 'Background service restarted.' };
+
+    try {
+      execFileSync('sc.exe', ['start', serviceName], { windowsHide: true, timeout: 10000 });
+    } catch (startErr) {
+      if (isAccessDeniedError(startErr)) {
+        throw startErr;
+      }
+      const msg = [startErr?.stdout, startErr?.stderr, startErr?.message]
+        .map((v) => (Buffer.isBuffer(v) ? v.toString('utf8') : String(v || '')))
+        .join(' ')
+        .trim();
+      return { ok: false, message: msg || 'Failed to start GymOSConnectBridge service.' };
+    }
   } catch (err) {
-    const rawMsg = String(err?.stderr || err?.message || '');
-    const isAccessDenied = rawMsg.toLowerCase().includes('access is denied') || rawMsg.includes('5');
+    if (!isAccessDeniedError(err)) {
+      const msg = [err?.stdout, err?.stderr, err?.message]
+        .map((v) => (Buffer.isBuffer(v) ? v.toString('utf8') : String(v || '')))
+        .join(' ')
+        .trim();
+      return { ok: false, message: msg || 'Failed to restart GymOSConnectBridge service.' };
+    }
+    try {
+      usedElevation = true;
+      runElevatedServiceRestart(serviceName);
+    } catch (uacErr) {
+      const uacMsg = String(uacErr?.message || '');
+      const canceled = uacMsg.toLowerCase().includes('canceled by the user') || uacMsg.toLowerCase().includes('cancelled');
+      return {
+        ok: false,
+        message: canceled
+          ? 'Administrator approval (UAC) was cancelled. Approve the prompt or restart GymOSConnectBridge in Windows Services (services.msc).'
+          : `Elevated service restart failed: ${uacMsg || 'Access denied.'}`,
+      };
+    }
+  }
+
+  const finalSvc = await waitForServiceState(serviceName, 'RUNNING', 15000);
+  if (!finalSvc.running) {
     return {
       ok: false,
-      message: isAccessDenied
-        ? 'Starting or stopping the Windows Service requires Administrator privileges. Open Services (services.msc) as Administrator or re-run the installer.'
-        : rawMsg || 'Failed to restart GymOSConnectBridge service.',
+      message: `Service did not reach RUNNING state after restart (state: ${finalSvc.statusText}).`,
     };
   }
+
+  const health = await waitForBridgeHealth(port, 15000);
+  if (!health.reachable || health.statusCode !== 200) {
+    return {
+      ok: false,
+      message: `Service is RUNNING, but local bridge health check on port ${port} failed (${health.error || `HTTP ${health.statusCode}`}).`,
+    };
+  }
+
+  return {
+    ok: true,
+    elevated: usedElevation,
+    message: `Background service restarted and verified healthy on port ${port}.`,
+  };
 }
 
 function createWindow() {
@@ -348,7 +468,7 @@ function registerIpcHandlers() {
     }
 
     // Attempt to start/restart background service if installed
-    restartWindowsServiceSync();
+    await restartWindowsService(config.bridgePort || 8081).catch(() => {});
 
     return {
       success: true,
@@ -430,10 +550,20 @@ function registerIpcHandlers() {
       if (migRes.ok) migrationSessions = migRes.json?.sessions || [];
     }
 
+    const localMap = new Map((sqlite.devices || []).map((d) => [String(d.deviceSerial || '').toUpperCase(), d]));
+    const nowMs = Date.now();
+    const mergedDevices = (cloudDiag?.devices || []).map((d) => {
+      const local = localMap.get(String(d.serialNumber || '').toUpperCase()) || null;
+      return {
+        ...d,
+        ...computeDeviceConnectivity(d, local, nowMs),
+      };
+    });
+
     return {
       localHealth,
       sqlite,
-      devices: cloudDiag?.devices || [],
+      devices: mergedDevices,
       migrationSessions,
     };
   });
@@ -478,17 +608,18 @@ function registerIpcHandlers() {
     });
     const sqlite = readLocalSqliteSnapshot();
     const localMap = new Map(sqlite.devices.map((d) => [String(d.deviceSerial || '').toUpperCase(), d]));
-    const devices = (res.json?.devices || []).map((d) => {
-      const local = localMap.get(String(d.serialNumber || '').toUpperCase());
+    const nowMs = Date.now();
+    const cloudDevices = res.json?.devices || [];
+    const devices = cloudDevices.map((d) => {
+      const local = localMap.get(String(d.serialNumber || '').toUpperCase()) || null;
       return {
         ...d,
-        localLastSeenAt: local?.lastSeenAt || null,
-        localLastAttlogAt: local?.lastAttlogAt || null,
-        localLastIp: local?.lastIp || d.localIp || '',
+        ...computeDeviceConnectivity(d, local, nowMs),
       };
     });
     return {
       success: Boolean(res.ok),
+      cloudOffline: !res.ok,
       devices,
       supportedModels: res.json?.supportedModels || [],
       message: res.json?.message || res.error || '',
@@ -761,28 +892,43 @@ function registerIpcHandlers() {
     });
 
     // 10. Biometric device heartbeat received
-    const seenDevices = activeDevices.filter(
-      (d) => Boolean(d.lastHeartbeatAt) || sqlite.devices.some((sd) => sd.deviceSerial === d.serialNumber && sd.lastSeenAt)
-    );
+    const localMap = new Map((sqlite.devices || []).map((sd) => [String(sd.deviceSerial || '').toUpperCase(), sd]));
+    const nowMs = Date.now();
+    const evaluatedDevices = activeDevices.map((d) => {
+      const local = localMap.get(String(d.serialNumber || '').toUpperCase()) || null;
+      return {
+        ...d,
+        ...computeDeviceConnectivity(d, local, nowMs),
+      };
+    });
+    const onlineDevices = evaluatedDevices.filter((d) => d.status === 'ONLINE');
+    const staleDevices = evaluatedDevices.filter((d) => d.status === 'OFFLINE');
+    const seenDevices = evaluatedDevices.filter((d) => d.status === 'ONLINE' || d.status === 'OFFLINE');
+
     results.push({
       key: 'heartbeat',
       label: '10. Biometric Device Heartbeat Received',
       status: activeDevices.length === 0
         ? 'NOT_APPLICABLE'
-        : seenDevices.length > 0
+        : onlineDevices.length > 0
           ? 'PASSED'
-          : 'WAITING_FOR_DEVICE',
+          : staleDevices.length > 0
+            ? 'FAILED'
+            : 'WAITING_FOR_DEVICE',
       evidence: activeDevices.length === 0
         ? 'No registered devices to monitor.'
-        : seenDevices.length > 0
-          ? `${seenDevices.length}/${activeDevices.length} device(s) have sent a live ADMS heartbeat.`
-          : 'The biometric device has not communicated with this computer yet.',
-      action: activeDevices.length > 0 && seenDevices.length === 0
+        : onlineDevices.length > 0
+          ? `${onlineDevices.length}/${activeDevices.length} device(s) ONLINE (latest heartbeat ${onlineDevices[0].heartbeatAgeSeconds}s ago, threshold ${onlineDevices[0].heartbeatTimeoutSeconds}s, cloud sync: ${onlineDevices[0].cloudSyncStatus}).`
+          : staleDevices.length > 0
+            ? `${staleDevices.length}/${activeDevices.length} device(s) OFFLINE — last heartbeat ${staleDevices[0].heartbeatAgeSeconds}s ago (exceeds ${staleDevices[0].heartbeatTimeoutSeconds}s threshold).`
+            : 'The biometric device has not communicated with this computer yet.',
+      action: activeDevices.length > 0 && onlineDevices.length === 0
         ? `On the biometric terminal, set ADMS Server IP to ${selectedAdapter?.address || 'this PC LAN IP'} and Port to ${port}, and ensure both are on the same LAN.`
         : '',
     });
 
     // 11. Attendance synchronization operational
+    const totalDelivered = Number(sqlite.queue.delivered || 0) + Number(sqlite.todaySyncedCount || 0);
     results.push({
       key: 'sync',
       label: '11. Attendance Synchronization Operational',
@@ -792,10 +938,14 @@ function registerIpcHandlers() {
           ? 'FAILED'
           : seenDevices.length === 0
             ? 'WAITING_FOR_DEVICE'
-            : 'PASSED',
+            : totalDelivered === 0
+              ? 'READY_NO_EVENTS'
+              : 'PASSED',
       evidence: !config.paired || !diagRes?.ok
         ? 'Requires valid workspace pairing.'
-        : `Pending: ${sqlite.queue.pending}, Failed: ${sqlite.queue.failed}, Delivered today: ${sqlite.todaySyncedCount}.`,
+        : totalDelivered === 0 && sqlite.queue.failed === 0
+          ? `Ready — No attendance events received yet (Pending: ${sqlite.queue.pending}, Failed: ${sqlite.queue.failed}).`
+          : `Pending: ${sqlite.queue.pending}, Failed: ${sqlite.queue.failed}, Delivered today: ${sqlite.todaySyncedCount}.`,
       action: sqlite.queue.failed > 0
         ? 'Review failed events in the Activity tab and verify cloud subscription entitlement.'
         : '',
@@ -825,6 +975,10 @@ function registerIpcHandlers() {
       sqliteQueue: sqlite.queue,
       todaySyncedCount: sqlite.todaySyncedCount,
       dbHealth: sqlite.dbHealth,
+      devices: (sqlite.devices || []).map((sd) => ({
+        deviceSerial: sd.deviceSerial,
+        ...computeDeviceConnectivity({ serialNumber: sd.deviceSerial }, sd),
+      })),
       recentActivity: sqlite.activity.slice(0, 30),
     };
 
@@ -839,7 +993,10 @@ function registerIpcHandlers() {
     return { success: true, filePath };
   });
 
-  ipcMain.handle('restart-service', async () => restartWindowsServiceSync());
+  ipcMain.handle('restart-service', async () => {
+    const cfg = credentialStore.loadConfig();
+    return restartWindowsService(cfg.bridgePort || 8081);
+  });
 
   ipcMain.handle('complete-replacement', async (_event, revokeOldBridge = true) => {
     const config = credentialStore.loadConfig();

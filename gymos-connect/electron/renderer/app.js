@@ -45,11 +45,24 @@ function fmtTime(val) {
 function formatCheckStatus(status) {
   switch (status) {
     case 'PASSED': return 'Passed';
+    case 'READY_NO_EVENTS': return 'Ready — No attendance events';
     case 'FAILED': return 'Failed';
     case 'WAITING_FOR_DEVICE': return 'Waiting for device';
     case 'REQUIRES_MANUAL_ACTION': return 'Action required';
     case 'NOT_APPLICABLE': return 'Not applicable';
     default: return String(status || 'Unknown');
+  }
+}
+
+function formatDeviceStatus(status) {
+  switch (status) {
+    case 'ONLINE': return 'ONLINE';
+    case 'OFFLINE': return 'OFFLINE';
+    case 'NEVER_CONNECTED': return 'NEVER CONNECTED';
+    case 'CONFIGURATION_REQUIRED': return 'CONFIGURATION REQUIRED';
+    case 'DISABLED': return 'DISABLED';
+    case 'REPLACED': return 'REPLACED';
+    default: return String(status || 'OFFLINE');
   }
 }
 
@@ -86,19 +99,49 @@ async function copyValue(val, label = 'Value') {
   showNotice(`${label} copied to clipboard.`);
 }
 
+let refreshInFlight = null;
+
 async function refreshState() {
-  state.data = await api.getState();
-  if (state.data?.config?.paired) {
-    const [devRes, syncRes] = await Promise.all([
-      api.listDevices().catch(() => ({ devices: [], pendingDevices: [], supportedModels: [] })),
-      api.getSyncStatus().catch(() => null),
-    ]);
-    state.devices = devRes.devices || [];
-    state.pendingDevices = devRes.pendingDevices || [];
-    state.supportedModels = devRes.supportedModels || [];
-    state.syncData = syncRes;
-  }
-  render();
+  if (refreshInFlight) return refreshInFlight;
+  refreshInFlight = (async () => {
+    state.data = await api.getState();
+    if (state.data?.config?.paired) {
+      const [devRes, syncRes] = await Promise.all([
+        api.listDevices().catch(() => ({ cloudOffline: true, devices: [], pendingDevices: [], supportedModels: [] })),
+        api.getSyncStatus().catch(() => null),
+      ]);
+      if (Array.isArray(devRes.devices) && (devRes.devices.length > 0 || !devRes.cloudOffline)) {
+        state.devices = devRes.devices;
+      } else if (devRes.cloudOffline && state.devices.length > 0 && state.data?.sqlite?.devices) {
+        const localMap = new Map(state.data.sqlite.devices.map((sd) => [String(sd.deviceSerial || '').toUpperCase(), sd]));
+        const nowMs = Date.now();
+        state.devices = state.devices.map((dev) => {
+          const local = localMap.get(String(dev.serialNumber || '').toUpperCase());
+          if (!local) return dev;
+          const hb = local.lastHeartbeatAt || local.lastSeenAt;
+          const timeoutMs = Math.max(Number(dev.heartbeatTimeoutSeconds) || 180, 300) * 1000;
+          const isOnline = hb && (nowMs - Date.parse(hb)) <= timeoutMs;
+          return {
+            ...dev,
+            status: isOnline ? 'ONLINE' : 'OFFLINE',
+            effectiveStatus: isOnline ? 'ONLINE' : 'OFFLINE',
+            localLastSeenAt: local.lastSeenAt || dev.localLastSeenAt,
+            localLastHeartbeatAt: local.lastHeartbeatAt || dev.localLastHeartbeatAt,
+            lastHeartbeatAt: hb || dev.lastHeartbeatAt,
+            detectedIp: local.lastIp || dev.detectedIp || '',
+            cloudSyncStatus: local.lastCloudError ? 'ERROR' : 'PENDING',
+          };
+        });
+      }
+      state.pendingDevices = devRes.pendingDevices || [];
+      state.supportedModels = devRes.supportedModels || [];
+      state.syncData = syncRes;
+    }
+    render();
+  })().finally(() => {
+    refreshInFlight = null;
+  });
+  return refreshInFlight;
 }
 
 function renderShellStatus() {
@@ -219,6 +262,13 @@ function renderOnboarding() {
       state.diagnostics = await api.runDiagnostics();
       state.wizardStep = 2;
       await refreshState();
+
+setInterval(() => {
+  if (document.hidden || state.busy) return;
+  if (!state.data?.config?.paired || state.wizardStep > 1) return;
+  if (!['overview', 'devices', 'sync', 'activity'].includes(state.activeTab)) return;
+  refreshState().catch(() => {});
+}, 12000);
     };
     return;
   }
@@ -269,6 +319,13 @@ function renderOnboarding() {
       await api.saveSettings({ selectedAdapterIp: el('net-adapter').value });
       state.wizardStep = 3;
       await refreshState();
+
+setInterval(() => {
+  if (document.hidden || state.busy) return;
+  if (!state.data?.config?.paired || state.wizardStep > 1) return;
+  if (!['overview', 'devices', 'sync', 'activity'].includes(state.activeTab)) return;
+  refreshState().catch(() => {});
+}, 12000);
     };
     return;
   }
@@ -323,6 +380,13 @@ function renderOnboarding() {
       if (!res.success) return showError(res.message);
       showNotice('Device registered.');
       await refreshState();
+
+setInterval(() => {
+  if (document.hidden || state.busy) return;
+  if (!state.data?.config?.paired || state.wizardStep > 1) return;
+  if (!['overview', 'devices', 'sync', 'activity'].includes(state.activeTab)) return;
+  refreshState().catch(() => {});
+}, 12000);
     };
     el('wiz-next-3').onclick = async () => {
       if (d.config.replacesBridgeId) await api.completeReplacement(true);
@@ -361,7 +425,7 @@ function renderOverview() {
   const onlineDevices = state.devices.filter((dev) => dev.status === 'ONLINE').length;
   const recentDevices = state.devices.slice(0, 5);
   const recentActivity = (d.sqlite?.activity || []).slice(0, 6);
-  const lastDeviceComm = state.devices.map((dev) => dev.localLastSeenAt || dev.lastHeartbeatAt).filter(Boolean).sort().pop();
+  const lastDeviceComm = state.devices.map((dev) => dev.lastHeartbeatAt || dev.localLastSeenAt).filter(Boolean).sort().pop();
 
   el('page-title').textContent = 'Overview';
   el('page-subtitle').textContent = `${cfg.tenant?.name || 'Gym'} — ${cfg.branch?.name || 'Branch'}`;
@@ -416,7 +480,7 @@ function renderOverview() {
         </div>
         ${recentDevices.length === 0
           ? '<div class="empty-state">No biometric devices registered yet.</div>'
-          : `<div class="table-wrap"><table class="table"><thead><tr><th>Device</th><th>Serial</th><th>Status</th><th>Last Seen</th></tr></thead><tbody>${recentDevices.map((dev) => `<tr><td>${escapeHtml(dev.deviceName)}</td><td class="mono">${escapeHtml(dev.serialNumber)}</td><td><span class="badge ${escapeHtml(dev.status)}">${escapeHtml(dev.status)}</span></td><td>${fmtTime(dev.localLastSeenAt || dev.lastHeartbeatAt)}</td></tr>`).join('')}</tbody></table></div>`}
+          : `<div class="table-wrap"><table class="table"><thead><tr><th>Device</th><th>Serial</th><th>Status</th><th>Last Seen</th></tr></thead><tbody>${recentDevices.map((dev) => `<tr><td>${escapeHtml(dev.deviceName)}</td><td class="mono">${escapeHtml(dev.serialNumber)}</td><td><span class="badge ${escapeHtml(dev.status)}">${escapeHtml(formatDeviceStatus(dev.status))}</span></td><td>${fmtTime(dev.lastHeartbeatAt || dev.localLastSeenAt)}</td></tr>`).join('')}</tbody></table></div>`}
       </div>
       <div class="card">
         <div class="card-header">
@@ -443,21 +507,34 @@ function renderDevices() {
   el('page-title').textContent = 'Devices';
   el('page-subtitle').textContent = 'Registered biometric terminals and local ADMS communication';
 
-  const rows = state.devices.map((dev) => `
+  const rows = state.devices.map((dev) => {
+    const syncText = dev.cloudSyncStatus === 'SYNCED'
+      ? 'Cloud: Synced'
+      : dev.cloudSyncStatus === 'PENDING'
+        ? 'Cloud: Pending sync'
+        : dev.cloudSyncStatus === 'ERROR'
+          ? 'Cloud: Sync error'
+          : 'Cloud: —';
+    const ipText = dev.detectedIp || dev.localLastIp || dev.configuredIp || dev.localIp || '—';
+    const ipSub = dev.configuredIp && dev.detectedIp && dev.configuredIp !== dev.detectedIp
+      ? `<div class="stat-sub">Configured: ${escapeHtml(dev.configuredIp)}</div>`
+      : '';
+    return `
     <tr>
       <td><strong>${escapeHtml(dev.deviceName)}</strong><div class="stat-sub">${escapeHtml([dev.manufacturer, dev.model].filter(Boolean).join(' ') || '—')}</div></td>
       <td class="mono">${escapeHtml(dev.serialNumber)}</td>
-      <td class="mono">${escapeHtml(dev.localLastIp || dev.localIp || '—')}</td>
+      <td class="mono">${escapeHtml(ipText)}${ipSub}</td>
       <td>${escapeHtml(dev.devicePurpose || 'CHECK_IN')}</td>
-      <td><span class="badge ${escapeHtml(dev.status)}">${escapeHtml(dev.status)}</span></td>
-      <td>${fmtTime(dev.localLastSeenAt || dev.lastHeartbeatAt)}</td>
+      <td><span class="badge ${escapeHtml(dev.status)}">${escapeHtml(formatDeviceStatus(dev.status))}</span><div class="stat-sub">${escapeHtml(syncText)}</div></td>
+      <td>${fmtTime(dev.lastHeartbeatAt || dev.localLastSeenAt)}</td>
       <td>
         <div class="row-actions" style="margin-top:0;">
           <button class="btn btn-sm dev-detail-btn" data-id="${escapeHtml(dev._id)}" type="button">Details</button>
           <button class="btn btn-sm dev-copy-btn" type="button">Copy Config</button>
         </div>
       </td>
-    </tr>`).join('');
+    </tr>`;
+  }).join('');
 
   const detail = state.selectedDeviceDetail;
   container.innerHTML = `
@@ -479,8 +556,8 @@ function renderDevices() {
       </div>
       <div class="grid-3" style="margin-bottom:12px;">
         <div class="stat-box"><div class="stat-label">Direction &amp; Model</div><div class="stat-value">${escapeHtml(detail.devicePurpose || 'CHECK_IN')}</div><div class="stat-sub">${escapeHtml([detail.manufacturer, detail.model].filter(Boolean).join(' '))}</div></div>
-        <div class="stat-box"><div class="stat-label">Connection Status</div><div class="stat-value">${escapeHtml(detail.status)}</div><div class="stat-sub">Last heartbeat: ${fmtTime(detail.localLastSeenAt || detail.lastHeartbeatAt)}</div></div>
-        <div class="stat-box"><div class="stat-label">ADMS Server Config</div><div class="stat-value mono">${escapeHtml(localIp)}:${escapeHtml(admsPort)}</div><div class="stat-sub">Local IP: ${escapeHtml(detail.localLastIp || detail.localIp || 'Auto')}</div></div>
+        <div class="stat-box"><div class="stat-label">Connection Status</div><div class="stat-value">${escapeHtml(formatDeviceStatus(detail.status))}</div><div class="stat-sub">Last heartbeat: ${fmtTime(detail.lastHeartbeatAt || detail.localLastSeenAt)}</div></div>
+        <div class="stat-box"><div class="stat-label">ADMS Server Config</div><div class="stat-value mono">${escapeHtml(localIp)}:${escapeHtml(admsPort)}</div><div class="stat-sub">Detected IP: ${escapeHtml(detail.detectedIp || detail.localLastIp || '—')} • Configured: ${escapeHtml(detail.configuredIp || detail.localIp || 'Auto')}</div></div>
       </div>
       <div class="row-actions">
         <button id="dev-discover-btn" class="btn btn-primary" type="button">Discover Existing Users (Read-Only)</button>
@@ -501,7 +578,14 @@ function renderDevices() {
       <button id="tab-add-dev" class="btn btn-primary" type="button">Register Device</button>
     </div>`;
 
-  el('dev-refresh-btn').onclick = async () => { await refreshState(); showNotice('Device communication status refreshed.'); };
+  el('dev-refresh-btn').onclick = async () => { await refreshState();
+
+setInterval(() => {
+  if (document.hidden || state.busy) return;
+  if (!state.data?.config?.paired || state.wizardStep > 1) return;
+  if (!['overview', 'devices', 'sync', 'activity'].includes(state.activeTab)) return;
+  refreshState().catch(() => {});
+}, 12000); showNotice('Device communication status refreshed.'); };
   document.querySelectorAll('.dev-copy-btn').forEach((btn) => {
     btn.onclick = () => copyValue(`ADMS Server IP: ${localIp} | Port: ${admsPort}`, 'Device ADMS configuration');
   });
@@ -540,6 +624,13 @@ function renderDevices() {
     if (!res.success) return showError(res.message);
     showNotice('Device registered.');
     await refreshState();
+
+setInterval(() => {
+  if (document.hidden || state.busy) return;
+  if (!state.data?.config?.paired || state.wizardStep > 1) return;
+  if (!['overview', 'devices', 'sync', 'activity'].includes(state.activeTab)) return;
+  refreshState().catch(() => {});
+}, 12000);
   };
 }
 
@@ -572,8 +663,8 @@ function renderSynchronization() {
     <tr>
       <td><strong>${escapeHtml(dev.deviceName)}</strong></td>
       <td class="mono">${escapeHtml(dev.serialNumber)}</td>
-      <td><span class="badge ${escapeHtml(dev.status)}">${escapeHtml(dev.status)}</span></td>
-      <td>${fmtTime(dev.lastHeartbeatAt)}</td>
+      <td><span class="badge ${escapeHtml(dev.status)}">${escapeHtml(formatDeviceStatus(dev.status))}</span></td>
+      <td>${fmtTime(dev.lastHeartbeatAt || dev.localLastSeenAt)}</td>
       <td>${dev.status === 'ONLINE' ? 'Ready for ADMS command delivery' : 'Offline — commands queued until reconnect'}</td>
     </tr>`).join('');
 
@@ -602,7 +693,14 @@ function renderSynchronization() {
         : `<div class="table-wrap"><table class="table"><thead><tr><th>Device</th><th>Serial</th><th>Status</th><th>Last Heartbeat</th><th>Sync State</th></tr></thead><tbody>${deviceRows}</tbody></table></div>`}
     </div>`;
 
-  el('sync-refresh-btn').onclick = async () => { await refreshState(); showNotice('Synchronization status updated.'); };
+  el('sync-refresh-btn').onclick = async () => { await refreshState();
+
+setInterval(() => {
+  if (document.hidden || state.busy) return;
+  if (!state.data?.config?.paired || state.wizardStep > 1) return;
+  if (!['overview', 'devices', 'sync', 'activity'].includes(state.activeTab)) return;
+  refreshState().catch(() => {});
+}, 12000); showNotice('Synchronization status updated.'); };
 }
 
 function renderActivity() {
@@ -717,6 +815,13 @@ function renderDiagnostics() {
     if (!r.ok) showError(r.message);
     else showNotice(r.message);
     await refreshState();
+
+setInterval(() => {
+  if (document.hidden || state.busy) return;
+  if (!state.data?.config?.paired || state.wizardStep > 1) return;
+  if (!['overview', 'devices', 'sync', 'activity'].includes(state.activeTab)) return;
+  refreshState().catch(() => {});
+}, 12000);
   };
   el('diag-export').onclick = async () => {
     const res = await api.exportDiagnostics();
@@ -802,6 +907,13 @@ function renderSettings() {
     });
     showNotice('Settings saved.');
     await refreshState();
+
+setInterval(() => {
+  if (document.hidden || state.busy) return;
+  if (!state.data?.config?.paired || state.wizardStep > 1) return;
+  if (!['overview', 'devices', 'sync', 'activity'].includes(state.activeTab)) return;
+  refreshState().catch(() => {});
+}, 12000);
   };
   el('set-updates').onclick = async () => {
     const u = await api.checkUpdates();
@@ -821,12 +933,26 @@ function renderSettings() {
     if (!r.ok) showError(r.message);
     else showNotice(r.message);
     await refreshState();
+
+setInterval(() => {
+  if (document.hidden || state.busy) return;
+  if (!state.data?.config?.paired || state.wizardStep > 1) return;
+  if (!['overview', 'devices', 'sync', 'activity'].includes(state.activeTab)) return;
+  refreshState().catch(() => {});
+}, 12000);
   };
   el('set-disconnect').onclick = async () => {
     if (!confirm('Are you sure you want to disconnect and unpair this computer from GymOS Cloud?')) return;
     await api.disconnectBridge();
     state.wizardStep = 1;
     await refreshState();
+
+setInterval(() => {
+  if (document.hidden || state.busy) return;
+  if (!state.data?.config?.paired || state.wizardStep > 1) return;
+  if (!['overview', 'devices', 'sync', 'activity'].includes(state.activeTab)) return;
+  refreshState().catch(() => {});
+}, 12000);
   };
 }
 
@@ -861,3 +987,10 @@ api.onNavigateTab((tab) => {
 });
 
 refreshState();
+
+setInterval(() => {
+  if (document.hidden || state.busy) return;
+  if (!state.data?.config?.paired || state.wizardStep > 1) return;
+  if (!['overview', 'devices', 'sync', 'activity'].includes(state.activeTab)) return;
+  refreshState().catch(() => {});
+}, 12000);

@@ -132,7 +132,13 @@ const computeOperationalStatus = (
   nowMs = Date.now()
 ) => {
   if (!device) return 'DISCONNECTED';
-  if (device.onboarding?.isDraft) return 'CONFIGURATION_REQUIRED';
+  if (
+    device.onboarding?.isDraft ||
+    !device.serialNumber ||
+    (device.connectionType === 'BRIDGE_ADMS' && !device.bridgeId)
+  ) {
+    return 'CONFIGURATION_REQUIRED';
+  }
   if (!device.isActive || device.status === 'DISABLED' || device.status === 'REPLACED') {
     return 'DISCONNECTED';
   }
@@ -140,7 +146,7 @@ const computeOperationalStatus = (
   const effective = computeEffectiveStatus(device, nowMs);
   if (effective !== 'ONLINE') {
     if (!device.lastSeenAt && !device.lastDeviceHeartbeatAt) {
-      return 'CONFIGURATION_REQUIRED';
+      return 'NEVER_CONNECTED';
     }
     return 'DISCONNECTED';
   }
@@ -2415,7 +2421,7 @@ const recordUnregisteredAdmsAttempt = async ({
 
 const handleAdmsHeartbeat = async (
   sn,
-  { firmwareVersion = '', networkAddress = '', requestPath = 'GET /iclock/getrequest' } = {}
+  { firmwareVersion = '', networkAddress = '', requestPath = 'GET /iclock/getrequest', observedAt = null } = {}
 ) => {
   const device = await findActiveDeviceBySN(sn);
   if (!device) return null;
@@ -2425,37 +2431,72 @@ const handleAdmsHeartbeat = async (
     return device;
   }
 
-  const wasOffline = computeEffectiveStatus(device) !== 'ONLINE';
-  const now = new Date();
-  const cleanFw = firmwareVersion ? String(firmwareVersion) : '';
+  const nowMs = Date.now();
+  let observedDate = new Date(nowMs);
+  if (observedAt) {
+    const parsed = new Date(observedAt);
+    if (!Number.isNaN(parsed.getTime()) && parsed.getTime() <= nowMs + 60_000) {
+      observedDate = parsed;
+    }
+  }
+  const observedMs = observedDate.getTime();
+
+  const wasOffline = computeEffectiveStatus(device, nowMs) !== 'ONLINE';
+  const cleanFw = firmwareVersion ? String(firmwareVersion).trim() : '';
   const cleanIp = networkAddress ? String(networkAddress).trim() : '';
   const cleanReq = String(requestPath || 'GET /iclock/getrequest').trim();
+  const prevSeenMs = device.lastSeenAt ? new Date(device.lastSeenAt).getTime() : 0;
   const prevHbMs = device.lastDeviceHeartbeatAt ? new Date(device.lastDeviceHeartbeatAt).getTime() : 0;
+
+  // Never allow an older heartbeat timestamp to overwrite a newer one
+  if (prevSeenMs && observedMs < prevSeenMs) {
+    return device;
+  }
+
   const fwUnchanged = !cleanFw || device.firmwareVersion === cleanFw;
   const ipUnchanged = !cleanIp || device.lastKnownNetworkAddress === cleanIp;
 
   // Throttle redundant MongoDB writes on 10s polls when device is already ONLINE and unchanged
-  if (!wasOffline && fwUnchanged && ipUnchanged && prevHbMs && now.getTime() - prevHbMs < 25_000) {
+  if (
+    !wasOffline &&
+    device.status === 'ONLINE' &&
+    fwUnchanged &&
+    ipUnchanged &&
+    prevHbMs &&
+    observedMs - prevHbMs < 25_000
+  ) {
     return device;
   }
 
+  const effectiveAfter = computeEffectiveStatus(
+    { ...(device.toObject ? device.toObject() : device), lastSeenAt: observedDate },
+    nowMs
+  );
+
   const updateFields = {
-    lastSeenAt: now,
-    lastDeviceHeartbeatAt: now,
+    lastSeenAt: observedDate,
+    lastDeviceHeartbeatAt: observedDate,
     lastAdmsRequest: cleanReq,
-    lastAdmsRequestAt: now,
+    lastAdmsRequestAt: observedDate,
     lastAdmsError: '',
-    status: 'ONLINE',
+    status: effectiveAfter,
     errorMessage: '',
   };
   if (cleanFw) updateFields.firmwareVersion = cleanFw;
   if (cleanIp) updateFields.lastKnownNetworkAddress = cleanIp;
 
-  await BiometricDevice.updateOne({ _id: device._id }, { $set: updateFields });
+  // Atomic monotonic guard so concurrent requests cannot overwrite newer timestamps
+  await BiometricDevice.updateOne(
+    {
+      _id: device._id,
+      $or: [{ lastSeenAt: null }, { lastSeenAt: { $lte: observedDate } }],
+    },
+    { $set: updateFields }
+  );
   Object.assign(device, updateFields);
 
   // Log heartbeat when transitioning from offline and trigger access reconciliation
-  if (wasOffline) {
+  if (wasOffline && effectiveAfter === 'ONLINE') {
     await logDeviceEvent({
       deviceId: device._id,
       branchId: device.branchId,
@@ -2474,6 +2515,59 @@ const handleAdmsHeartbeat = async (
   }
 
   return device;
+};
+
+const syncBridgeDeviceHeartbeats = async ({
+  tenantId,
+  branchId,
+  assignedDeviceIds = [],
+  deviceStates = [],
+} = {}) => {
+  if (mongoose.connection.readyState !== 1) return { synced: 0 };
+  if (!tenantId || !branchId || !Array.isArray(deviceStates) || deviceStates.length === 0) {
+    return { synced: 0 };
+  }
+
+  const cleanAssigned = Array.isArray(assignedDeviceIds) && assignedDeviceIds.length > 0
+    ? new Set(assignedDeviceIds.map((id) => String(id)))
+    : null;
+
+  let synced = 0;
+  const nowMs = Date.now();
+  for (const entry of deviceStates) {
+    const sn = String(entry?.deviceSerial || entry?.serialNumber || '').trim().toUpperCase();
+    if (!sn || !/^[A-Z0-9_-]{3,40}$/.test(sn)) continue;
+    const rawTs = entry?.lastHeartbeatAt || entry?.lastSeenAt;
+    if (!rawTs) continue;
+    const parsed = new Date(rawTs);
+    if (Number.isNaN(parsed.getTime()) || parsed.getTime() > nowMs + 60_000) continue;
+
+    const device = await BiometricDevice.findOne({
+      serialNumber: sn,
+      tenantId,
+      branchId,
+      isActive: true,
+      isDeleted: { $ne: true },
+      status: { $nin: ['DISABLED', 'REPLACED', 'DELETED'] },
+    });
+    if (!device) continue;
+    if (cleanAssigned && !cleanAssigned.has(String(device._id))) continue;
+
+    const prevSeenMs = device.lastSeenAt ? new Date(device.lastSeenAt).getTime() : 0;
+    if (prevSeenMs && parsed.getTime() <= prevSeenMs && device.status === computeEffectiveStatus(device, nowMs)) {
+      continue;
+    }
+
+    await handleAdmsHeartbeat(sn, {
+      firmwareVersion: entry?.firmwareVersion || '',
+      networkAddress: entry?.lastIp || '',
+      requestPath: 'BRIDGE_HEARTBEAT_SYNC',
+      observedAt: parsed,
+    });
+    synced += 1;
+  }
+
+  return { synced };
 };
 
 const handleAdmsAttLog = async (
@@ -4347,6 +4441,7 @@ module.exports = {
   unmapBiometricUser,
   processAttendanceEvent,
   handleAdmsHeartbeat,
+  syncBridgeDeviceHeartbeats,
   recordBridgeHeartbeat,
   recordUnregisteredAdmsAttempt,
   handleAdmsAttLog,
