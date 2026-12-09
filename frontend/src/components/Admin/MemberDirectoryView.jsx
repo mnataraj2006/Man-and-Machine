@@ -30,6 +30,7 @@ import {
   ArrowUpDown,
 } from 'lucide-react';
 import PortalActionMenu from '../Common/PortalActionMenu.jsx';
+import useMediaQuery from '../../hooks/useMediaQuery.js';
 
 export const DEFAULT_COLUMNS = [
   { key: 'member', label: 'Member', visible: true, locked: true },
@@ -304,6 +305,7 @@ export default function MemberDirectoryView({
   const resetColumns = () => {
     setColumns(DEFAULT_COLUMNS);
   };
+  const isDesktop = useMediaQuery('(min-width: 1024px)');
 
   const pageItemIds = clients.map((c) => c.id || c._id).filter(Boolean);
   const allOnPageSelected = pageItemIds.length > 0 && pageItemIds.every((id) => selectedIds.includes(id));
@@ -1233,10 +1235,8 @@ export default function MemberDirectoryView({
             );
           })}
         </div>
-      ) : (
-        /* ── LIST VIEW (DEFAULT) ── */
-        <>
-          <div className="hidden lg:block border border-slate-200 rounded-lg overflow-x-auto bg-white">
+      ) : isDesktop ? (
+          <div className="border border-slate-200 rounded-lg overflow-x-auto bg-white">
             <table className="w-full text-left border-collapse">
               <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200">
                 <tr className="text-[13px] font-semibold text-slate-600">
@@ -1329,9 +1329,8 @@ export default function MemberDirectoryView({
               </tbody>
             </table>
           </div>
-
-          {/* Mobile & Tablet List Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 lg:hidden">
+      ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {clients.map((c) => {
               const memberId = c.id || c._id;
               const mBadge = getMembershipBadge(c.membership);
@@ -1393,7 +1392,6 @@ export default function MemberDirectoryView({
               );
             })}
           </div>
-        </>
       )}
 
       {/* ── 11. PAGINATION FOOTER ── */}

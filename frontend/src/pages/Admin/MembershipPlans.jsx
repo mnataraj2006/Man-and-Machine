@@ -33,6 +33,7 @@ import {
 import adminService from '../../services/adminService.js';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
 import PortalActionMenu from '../../components/Common/PortalActionMenu.jsx';
+import useMediaQuery from '../../hooks/useMediaQuery.js';
 
 const PLAN_TYPE_OPTIONS = [
   { value: 'DAILY', label: 'Daily', defaultDays: 1 },
@@ -308,6 +309,7 @@ export default function MembershipPlans() {
 
   // Row dropdown menu
   const [openMenuId, setOpenMenuId] = useState(null);
+  const isDesktop = useMediaQuery('(min-width: 768px)');
 
   // Modals & Drawers
   const [formModalOpen, setFormModalOpen] = useState(false);
@@ -1619,10 +1621,8 @@ export default function MembershipPlans() {
             </div>
           ))}
         </div>
-      ) : (
-        <>
-          {/* Desktop Table View */}
-          <div className="hidden md:block overflow-x-auto">
+      ) : isDesktop ? (
+          <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead className="bg-slate-50 border-b border-slate-200 sticky top-0 z-10">
                 <tr>
@@ -1738,9 +1738,8 @@ export default function MembershipPlans() {
               </tbody>
             </table>
           </div>
-
-          {/* Mobile Card List View */}
-          <div className="md:hidden divide-y divide-slate-200">
+      ) : (
+          <div className="divide-y divide-slate-200">
             {plans.map((plan) => (
               <div key={plan._id} className="p-4 space-y-3">
                 <div className="flex items-start justify-between gap-3">
@@ -1785,7 +1784,6 @@ export default function MembershipPlans() {
               </div>
             ))}
           </div>
-        </>
       )}
 
       {/* Pagination Footer */}

@@ -35,6 +35,7 @@ import {
 import adminService from '../../services/adminService.js';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
 import PortalActionMenu from '../../components/Common/PortalActionMenu.jsx';
+import useMediaQuery from '../../hooks/useMediaQuery.js';
 import MembershipRenewalModal from '../../components/Admin/MembershipRenewalModal.jsx';
 import MembershipDetailsDrawer, {
   extractMemberInfo,
@@ -225,6 +226,8 @@ export default function Memberships({ onNavigate }) {
 
   const goTo = useCallback(
     (path) => {
+      setOpenMenuId(null);
+      setShowColumnSettings(false);
       if (typeof onNavigate === 'function') {
         onNavigate(path);
       } else {
@@ -306,6 +309,8 @@ export default function Memberships({ onNavigate }) {
   // UI controls
   const [showColumnSettings, setShowColumnSettings] = useState(false);
   const [openMenuId, setOpenMenuId] = useState(null);
+  const [reminderBusyId, setReminderBusyId] = useState(null);
+  const isDesktop = useMediaQuery('(min-width: 768px)');
   const [selectedIds, setSelectedIds] = useState([]);
   const [toast, setToast] = useState(null);
   const colMenuRef = useRef(null);
@@ -857,6 +862,16 @@ export default function Memberships({ onNavigate }) {
       setPaymentError('Enter a valid payment amount greater than ₹0.');
       return;
     }
+    const targetFee = resolveFeeDisplay(paymentTarget);
+    if (
+      targetFee.kind === 'RECORDED' &&
+      targetFee.outstanding !== null &&
+      targetFee.outstanding !== undefined &&
+      amt > targetFee.outstanding
+    ) {
+      setPaymentError(`Amount cannot exceed the outstanding balance of ${formatINR(targetFee.outstanding)}.`);
+      return;
+    }
     setPaymentBusy(true);
     setPaymentError('');
     try {
@@ -883,11 +898,15 @@ export default function Memberships({ onNavigate }) {
 
   // Send Renewal Reminder
   const handleSendReminder = async (m) => {
+    if (!m?._id || reminderBusyId === m._id) return;
+    setReminderBusyId(m._id);
     try {
       await adminService.sendMembershipReminder(m._id, {});
       showToast('success', 'Renewal reminder sent to member.');
     } catch (err) {
       showToast('error', err.message || 'Failed to send renewal reminder.');
+    } finally {
+      setReminderBusyId(null);
     }
   };
 
@@ -951,6 +970,15 @@ export default function Memberships({ onNavigate }) {
     const isFrozen = st === 'FROZEN' || st === 'PAUSED';
     const isCancelled = st === 'CANCELLED';
     const isExpiringOrExpired = st === 'EXPIRED' || st === 'EXPIRING_SOON';
+    const fee = resolveFeeDisplay(m);
+    const isFreeOrZero = fee.kind === 'FREE' || fee.kind === 'DISCOUNTED_ZERO';
+    const isPaidInFull = fee.kind === 'RECORDED' && fee.outstanding !== null && fee.outstanding !== undefined && fee.outstanding <= 0;
+    const paymentDisabledReason = isFreeOrZero
+      ? 'Free / ₹0 plan — no payment due'
+      : isPaidInFull
+        ? 'Paid in full — no balance due'
+        : null;
+    const isSendingReminder = reminderBusyId === m._id;
 
     return (
       <div className="inline-flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
@@ -966,15 +994,21 @@ export default function Memberships({ onNavigate }) {
 
         <PortalActionMenu
           open={isOpen}
-          onOpenChange={(nextOpen) => setOpenMenuId(nextOpen ? m._id : null)}
-          menuWidth={224}
+          onOpenChange={(nextOpen) => {
+            if (nextOpen) setShowColumnSettings(false);
+            setOpenMenuId(nextOpen ? m._id : null);
+          }}
+          menuWidth={248}
           ariaLabel="Membership actions"
           trigger={
             <button
               type="button"
               aria-haspopup="menu"
               aria-expanded={isOpen}
-              onClick={() => setOpenMenuId(isOpen ? null : m._id)}
+              onClick={() => {
+                setShowColumnSettings(false);
+                setOpenMenuId(isOpen ? null : m._id);
+              }}
               aria-label="Membership actions"
               className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
             >
@@ -1056,25 +1090,40 @@ export default function Memberships({ onNavigate }) {
                   </button>
                   <button
                     type="button"
+                    disabled={Boolean(paymentDisabledReason)}
+                    title={paymentDisabledReason || 'Record payment against this membership'}
                     onClick={() => {
+                      if (paymentDisabledReason) return;
                       setOpenMenuId(null);
                       openRecordPaymentModal(m);
                     }}
-                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    className={`w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-left ${
+                      paymentDisabledReason
+                        ? 'text-slate-400 cursor-not-allowed opacity-75'
+                        : 'text-slate-700 hover:bg-slate-50 cursor-pointer'
+                    }`}
                   >
-                    <IndianRupee className="w-4 h-4 text-slate-400" />
-                    Record Payment
+                    <IndianRupee className="w-4 h-4 text-slate-400 shrink-0" />
+                    <span className="flex-1 min-w-0">
+                      <span className="block">Record Payment</span>
+                      {paymentDisabledReason && (
+                        <span className="block text-[11px] font-normal text-slate-400 leading-tight">
+                          {paymentDisabledReason}
+                        </span>
+                      )}
+                    </span>
                   </button>
                   <button
                     type="button"
+                    disabled={isSendingReminder}
                     onClick={() => {
                       setOpenMenuId(null);
                       handleSendReminder(m);
                     }}
-                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
                   >
                     <Bell className="w-4 h-4 text-slate-400" />
-                    Send Renewal Reminder
+                    {isSendingReminder ? 'Sending Reminder...' : 'Send Renewal Reminder'}
                   </button>
                 </>
               )}
@@ -1084,9 +1133,9 @@ export default function Memberships({ onNavigate }) {
                   setOpenMenuId(null);
                   setDrawerState({ open: true, membership: m, tab: 'biometric' });
                 }}
-                className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="w-full px-3.5 py-2 flex items-center gap-2.5 text-left text-[13px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap"
               >
-                <Fingerprint className="w-4 h-4 text-slate-400" />
+                <Fingerprint className="w-4 h-4 text-slate-400 shrink-0" />
                 View Biometric Access Status
               </button>
               {!isCancelled && (
@@ -1378,7 +1427,10 @@ export default function Memberships({ onNavigate }) {
             <div className="relative" ref={colMenuRef} onClick={(e) => e.stopPropagation()}>
               <button
                 type="button"
-                onClick={() => setShowColumnSettings((v) => !v)}
+                onClick={() => {
+                  setOpenMenuId(null);
+                  setShowColumnSettings((v) => !v);
+                }}
                 className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
                 <Columns3 className="w-3.5 h-3.5" />
@@ -1647,9 +1699,9 @@ export default function Memberships({ onNavigate }) {
           </div>
         ) : (
           <>
-            {/* Desktop List / Grid */}
-            {viewMode === 'list' ? (
-              <div className="hidden md:block border border-slate-200 rounded-xl overflow-x-auto">
+            {isDesktop ? (
+              viewMode === 'list' ? (
+                <div className="border border-slate-200 rounded-xl overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200">
                     <tr>
@@ -1715,7 +1767,7 @@ export default function Memberships({ onNavigate }) {
                 </table>
               </div>
             ) : (
-              <div className="hidden md:grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
                 {memberships.map((m) => {
                   const fee = resolveFeeDisplay(m);
                   const st = getStatusBadge(getEffectiveStatus(m));
@@ -1762,10 +1814,9 @@ export default function Memberships({ onNavigate }) {
                   );
                 })}
               </div>
-            )}
-
-            {/* Mobile Responsive Cards */}
-            <div className="md:hidden space-y-3">
+            )
+            ) : (
+            <div className="space-y-3">
               {memberships.map((m) => {
                 const fee = resolveFeeDisplay(m);
                 const st = getStatusBadge(getEffectiveStatus(m));
@@ -1801,6 +1852,7 @@ export default function Memberships({ onNavigate }) {
                 );
               })}
             </div>
+            )}
 
             {/* Pagination */}
             <div className="mt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-slate-200 text-[13px] text-slate-600">
@@ -1894,7 +1946,7 @@ export default function Memberships({ onNavigate }) {
           isOpen={Boolean(renewalTarget)}
           onClose={() => setRenewalTarget(null)}
           membershipId={renewalTarget._id}
-          clientProfileId={renewalTarget.clientProfileId}
+          clientProfileId={renewalTarget.clientProfileId?._id || renewalTarget.clientProfileId}
           userId={renewalTarget.userId?._id || renewalTarget.userId}
           onNavigate={goTo}
           onSuccess={() => {
@@ -1945,6 +1997,16 @@ export default function Memberships({ onNavigate }) {
                 className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
               >
                 <option value="">Select a member...</option>
+                {assignModal.mode === 'CHANGE_PLAN' &&
+                  assignForm.userId &&
+                  !clientsList.some((c) => String(c.id || c._id) === String(assignForm.userId)) && (
+                    <option value={assignForm.userId}>
+                      {extractMemberInfo(assignModal.membership).name || 'Selected Member'}
+                      {extractMemberInfo(assignModal.membership).clientId
+                        ? ` (${extractMemberInfo(assignModal.membership).clientId})`
+                        : ''}
+                    </option>
+                  )}
                 {clientsList.map((c) => (
                   <option key={c.id || c._id} value={c.id || c._id}>
                     {c.name} {c.clientId ? `(${c.clientId})` : ''}
@@ -2103,6 +2165,19 @@ export default function Memberships({ onNavigate }) {
                 onChange={(e) => setExtendForm((f) => ({ ...f, additionalDays: e.target.value }))}
                 className="w-full min-h-[40px] px-3 bg-white border border-slate-300 rounded-lg text-[14px] text-slate-900"
               />
+              {extendTarget?.expiryDate && Number(extendForm.additionalDays) >= 1 && (
+                <p className="mt-1.5 text-[12px] text-slate-600">
+                  Current expiry: <strong>{formatReadableDate(extendTarget.expiryDate)}</strong> → New expiry:{' '}
+                  <strong className="text-emerald-700">
+                    {formatReadableDate(
+                      new Date(
+                        Math.max(new Date(extendTarget.expiryDate).getTime(), Date.now()) +
+                          Number(extendForm.additionalDays) * 86400000
+                      )
+                    )}
+                  </strong>
+                </p>
+              )}
             </div>
             <div>
               <label className="block text-[13px] font-medium text-slate-700 mb-1">Reason</label>

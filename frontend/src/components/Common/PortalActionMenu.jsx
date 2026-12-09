@@ -1,11 +1,20 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import ReactDOM from 'react-dom';
 
+function isTriggerElementVisible(el) {
+  if (!el || typeof el.getClientRects !== 'function') return false;
+  const rects = el.getClientRects();
+  if (!rects || rects.length === 0) return false;
+  const rect = el.getBoundingClientRect();
+  return rect.width > 0 || rect.height > 0;
+}
+
 /**
  * Portal-based action dropdown menu that renders outside clipping containers
- * (overflow-hidden / overflow-x-auto / table wrappers), automatically flips
- * upward when space below is limited, clamps within viewport bounds,
- * repositions on scroll/resize, and supports full keyboard navigation.
+ * (overflow-hidden / overflow-x-auto / table wrappers), verifies trigger visibility
+ * before mounting portals/listeners, automatically flips upward when space below
+ * is limited, clamps within viewport bounds, repositions on scroll/resize,
+ * and supports full keyboard navigation.
  */
 export default function PortalActionMenu({
   open,
@@ -15,17 +24,42 @@ export default function PortalActionMenu({
   menuWidth = 224,
   align = 'right',
   ariaLabel = 'Actions menu',
+  theme = 'light',
 }) {
   const triggerRef = useRef(null);
   const menuRef = useRef(null);
+  const [canRenderPortal, setCanRenderPortal] = useState(false);
   const [coords, setCoords] = useState({ top: -9999, left: -9999, ready: false, placement: 'bottom' });
+  const readyRef = useRef(false);
+
+  const focusTriggerButton = useCallback(() => {
+    const btn = triggerRef.current?.querySelector('button, [role="button"], a[href]');
+    if (btn && typeof btn.focus === 'function') {
+      btn.focus();
+    } else if (triggerRef.current && typeof triggerRef.current.focus === 'function') {
+      triggerRef.current.focus();
+    }
+  }, []);
 
   const updatePosition = useCallback(() => {
     const triggerEl = triggerRef.current;
+    if (!isTriggerElementVisible(triggerEl)) {
+      readyRef.current = false;
+      setCanRenderPortal(false);
+      setCoords((prev) => (prev.ready ? { ...prev, ready: false } : prev));
+      return;
+    }
+
     const menuEl = menuRef.current;
-    if (!triggerEl || !menuEl) return;
+    if (!menuEl) return;
 
     const rect = triggerEl.getBoundingClientRect();
+    if (rect.bottom < -16 || rect.top > window.innerHeight + 16) {
+      readyRef.current = false;
+      onOpenChange(false);
+      return;
+    }
+
     const menuRect = menuEl.getBoundingClientRect();
     const mWidth = menuRect.width || menuWidth;
     const mHeight = menuRect.height || 240;
@@ -52,23 +86,39 @@ export default function PortalActionMenu({
       left = margin;
     }
 
+    readyRef.current = true;
     setCoords({ top, left, ready: true, placement });
-  }, [menuWidth, align]);
+  }, [menuWidth, align, onOpenChange]);
 
   useLayoutEffect(() => {
     if (!open) {
+      readyRef.current = false;
+      setCanRenderPortal(false);
       setCoords((prev) => ({ ...prev, ready: false }));
-      return;
+      return undefined;
     }
+
+    if (!isTriggerElementVisible(triggerRef.current)) {
+      readyRef.current = false;
+      setCanRenderPortal(false);
+      return undefined;
+    }
+
+    setCanRenderPortal(true);
+    return undefined;
+  }, [open]);
+
+  useLayoutEffect(() => {
+    if (!open || !canRenderPortal) return undefined;
     updatePosition();
     const raf = requestAnimationFrame(() => {
       updatePosition();
     });
     return () => cancelAnimationFrame(raf);
-  }, [open, updatePosition]);
+  }, [open, canRenderPortal, updatePosition]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !canRenderPortal) return undefined;
     const handleReposition = () => updatePosition();
     window.addEventListener('scroll', handleReposition, true);
     window.addEventListener('resize', handleReposition);
@@ -76,12 +126,13 @@ export default function PortalActionMenu({
       window.removeEventListener('scroll', handleReposition, true);
       window.removeEventListener('resize', handleReposition);
     };
-  }, [open, updatePosition]);
+  }, [open, canRenderPortal, updatePosition]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !canRenderPortal) return undefined;
 
     const handleOutside = (e) => {
+      if (!readyRef.current) return;
       const t = e.target;
       if (triggerRef.current?.contains(t) || menuRef.current?.contains(t)) {
         return;
@@ -93,7 +144,12 @@ export default function PortalActionMenu({
       if (e.key === 'Escape') {
         e.preventDefault();
         onOpenChange(false);
-        triggerRef.current?.querySelector('button')?.focus() || triggerRef.current?.focus();
+        focusTriggerButton();
+        return;
+      }
+
+      if (e.key === 'Tab') {
+        onOpenChange(false);
         return;
       }
 
@@ -121,13 +177,26 @@ export default function PortalActionMenu({
       }
     };
 
+    const handleNavigation = () => {
+      onOpenChange(false);
+    };
+
     document.addEventListener('mousedown', handleOutside);
     document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('popstate', handleNavigation);
+    window.addEventListener('hashchange', handleNavigation);
     return () => {
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('popstate', handleNavigation);
+      window.removeEventListener('hashchange', handleNavigation);
     };
-  }, [open, onOpenChange]);
+  }, [open, canRenderPortal, onOpenChange, focusTriggerButton]);
+
+  const themeClass =
+    theme === 'dark'
+      ? 'rounded-xl bg-[#16161A] shadow-2xl border border-[#2A2A32] py-1.5 text-left transition-opacity duration-75'
+      : 'rounded-xl bg-white shadow-xl border border-slate-200 py-1.5 text-left transition-opacity duration-75';
 
   return (
     <div
@@ -137,6 +206,7 @@ export default function PortalActionMenu({
     >
       {trigger}
       {open &&
+        canRenderPortal &&
         typeof document !== 'undefined' &&
         ReactDOM.createPortal(
           <div
@@ -149,11 +219,13 @@ export default function PortalActionMenu({
               top: `${coords.top}px`,
               left: `${coords.left}px`,
               width: `${menuWidth}px`,
+              maxWidth: 'calc(100vw - 16px)',
               zIndex: 9999,
               opacity: coords.ready ? 1 : 0,
+              pointerEvents: coords.ready ? 'auto' : 'none',
               fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
             }}
-            className="rounded-xl bg-white shadow-xl border border-slate-200 py-1.5 text-left transition-opacity duration-75"
+            className={themeClass}
           >
             {children}
           </div>,

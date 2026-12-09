@@ -20,6 +20,7 @@ import {
 import saasBillingService from '../../services/saasBillingService';
 import platformService from '../../services/platformService';
 import PlatformPlanEditor from '../../components/Platform/PlatformPlanEditor';
+import PortalActionMenu from '../../components/Common/PortalActionMenu';
 
 const formatCurrency = (val) => `₹${Number(val || 0).toLocaleString('en-IN')}`;
 const formatDate = (val) =>
@@ -562,23 +563,26 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
                               >
                                 Edit
                               </button>
-                              <button
-                                type="button"
-                                aria-label={`More actions for ${p.name}`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setOpenMenuPlanId((prev) => (prev === p._id ? null : p._id));
-                                }}
-                                className="rounded-lg border border-[#2A2A32] bg-[#111114] p-1.5 text-[#9CA0A8] hover:text-white cursor-pointer"
+                              <PortalActionMenu
+                                open={openMenuPlanId === p._id}
+                                onOpenChange={(nextOpen) => setOpenMenuPlanId(nextOpen ? p._id : null)}
+                                menuWidth={196}
+                                theme="dark"
+                                ariaLabel={`More actions for ${p.name}`}
+                                trigger={
+                                  <button
+                                    type="button"
+                                    aria-label={`More actions for ${p.name}`}
+                                    aria-haspopup="menu"
+                                    aria-expanded={openMenuPlanId === p._id}
+                                    onClick={() => setOpenMenuPlanId((prev) => (prev === p._id ? null : p._id))}
+                                    className="rounded-lg border border-[#2A2A32] bg-[#111114] p-1.5 text-[#9CA0A8] hover:text-white cursor-pointer"
+                                  >
+                                    <MoreVertical className="h-3.5 w-3.5" />
+                                  </button>
+                                }
                               >
-                                <MoreVertical className="h-3.5 w-3.5" />
-                              </button>
-
-                              {openMenuPlanId === p._id && (
-                                <div
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="absolute right-0 top-9 z-40 w-48 rounded-xl border border-[#2A2A32] bg-[#16161A] py-1.5 shadow-xl text-left text-xs"
-                                >
+                                <div className="text-xs">
                                   <button
                                     type="button"
                                     onClick={() => {
@@ -679,7 +683,7 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
                                     </button>
                                   )}
                                 </div>
-                              )}
+                              </PortalActionMenu>
                             </div>
                           </td>
                         </tr>

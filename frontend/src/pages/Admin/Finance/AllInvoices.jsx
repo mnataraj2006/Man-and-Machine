@@ -14,6 +14,7 @@ import {
 import financeService from '../../../services/financeService.js';
 import adminService from '../../../services/adminService.js';
 import { useAdmin } from '../../../components/Admin/AdminLayout.jsx';
+import PortalActionMenu from '../../../components/Common/PortalActionMenu.jsx';
 import {
   formatINR,
   formatISTDate,
@@ -329,14 +330,47 @@ export default function AllInvoices() {
 
                   <div className="flex items-center gap-2">
                     <InvoiceStatusBadge status={inv.status} />
-                    <button
-                      type="button"
-                      onClick={() => setOpenMenuId(openMenuId === inv._id ? null : inv._id)}
-                      aria-label="Invoice actions"
-                      className="p-1.5 rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-[#F5F5F7] cursor-pointer"
+                    <PortalActionMenu
+                      open={openMenuId === inv._id}
+                      onOpenChange={(nextOpen) => setOpenMenuId(nextOpen ? inv._id : null)}
+                      menuWidth={184}
+                      theme="dark"
+                      ariaLabel="Invoice actions"
+                      trigger={
+                        <button
+                          type="button"
+                          onClick={() => setOpenMenuId(openMenuId === inv._id ? null : inv._id)}
+                          aria-label="Invoice actions"
+                          aria-haspopup="menu"
+                          aria-expanded={openMenuId === inv._id}
+                          className="p-1.5 rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-[#F5F5F7] cursor-pointer"
+                        >
+                          <MoreVertical className="w-4 h-4" />
+                        </button>
+                      }
                     >
-                      <MoreVertical className="w-4 h-4" />
-                    </button>
+                      <div className="text-xs">
+                        <button type="button" onClick={() => { setOpenMenuId(null); setViewInvoiceId(inv._id); }} className="w-full text-left px-3 py-2 hover:bg-[#1E1E24] text-[#F5F5F7] cursor-pointer">
+                          View Details
+                        </button>
+                        {inv.balanceAmount > 0 && !['CANCELLED', 'REFUNDED', 'PAID'].includes(inv.status) && (
+                          <button type="button" onClick={() => { setOpenMenuId(null); setPayInvoice(inv); }} className="w-full text-left px-3 py-2 hover:bg-[#1E1E24] text-[#F24B3D] font-bold cursor-pointer">
+                            Record Payment
+                          </button>
+                        )}
+                        <button type="button" onClick={() => { setOpenMenuId(null); printDocumentHtml(getInvoicePrintHtml(inv)); }} className="w-full text-left px-3 py-2 hover:bg-[#1E1E24] text-[#F5F5F7] cursor-pointer">
+                          Print
+                        </button>
+                        <button type="button" onClick={() => { setOpenMenuId(null); downloadDocumentHtml(getInvoicePrintHtml(inv), `${inv.invoiceNumber}.html`); }} className="w-full text-left px-3 py-2 hover:bg-[#1E1E24] text-[#F5F5F7] cursor-pointer">
+                          Download
+                        </button>
+                        {inv.paidAmount === 0 && inv.status !== 'CANCELLED' && (
+                          <button type="button" onClick={() => { setOpenMenuId(null); handleCancelInvoice(inv); }} className="w-full text-left px-3 py-2 hover:bg-[#1E1E24] text-rose-400 cursor-pointer">
+                            Cancel Invoice
+                          </button>
+                        )}
+                      </div>
+                    </PortalActionMenu>
                   </div>
                 </div>
 
@@ -356,30 +390,6 @@ export default function AllInvoices() {
                     <span className="font-mono font-bold text-[#F24B3D] tabular-nums">{formatINR(inv.balanceAmount)}</span>
                   </div>
                 </div>
-
-                {openMenuId === inv._id && (
-                  <div className="absolute right-4 top-12 z-20 w-44 rounded-xl bg-[#111114] border border-[#2A2A32] shadow-xl py-1 text-xs">
-                    <button type="button" onClick={() => { setOpenMenuId(null); setViewInvoiceId(inv._id); }} className="w-full text-left px-3 py-2 hover:bg-[#1E1E24] text-[#F5F5F7] cursor-pointer">
-                      View Details
-                    </button>
-                    {inv.balanceAmount > 0 && !['CANCELLED', 'REFUNDED', 'PAID'].includes(inv.status) && (
-                      <button type="button" onClick={() => { setOpenMenuId(null); setPayInvoice(inv); }} className="w-full text-left px-3 py-2 hover:bg-[#1E1E24] text-[#F24B3D] font-bold cursor-pointer">
-                        Record Payment
-                      </button>
-                    )}
-                    <button type="button" onClick={() => { setOpenMenuId(null); printDocumentHtml(getInvoicePrintHtml(inv)); }} className="w-full text-left px-3 py-2 hover:bg-[#1E1E24] text-[#F5F5F7] cursor-pointer">
-                      Print
-                    </button>
-                    <button type="button" onClick={() => { setOpenMenuId(null); downloadDocumentHtml(getInvoicePrintHtml(inv), `${inv.invoiceNumber}.html`); }} className="w-full text-left px-3 py-2 hover:bg-[#1E1E24] text-[#F5F5F7] cursor-pointer">
-                      Download
-                    </button>
-                    {inv.paidAmount === 0 && inv.status !== 'CANCELLED' && (
-                      <button type="button" onClick={() => handleCancelInvoice(inv)} className="w-full text-left px-3 py-2 hover:bg-[#1E1E24] text-rose-400 cursor-pointer">
-                        Cancel Invoice
-                      </button>
-                    )}
-                  </div>
-                )}
               </div>
             ))}
           </div>

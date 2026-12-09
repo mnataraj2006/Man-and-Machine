@@ -263,6 +263,12 @@ export default function MembershipDetailsDrawer({
 
   const isFrozen = String(effectiveStatus || '').toUpperCase() === 'FROZEN' || String(effectiveStatus || '').toUpperCase() === 'PAUSED';
   const isCancelled = String(effectiveStatus || '').toUpperCase() === 'CANCELLED';
+  const paymentDisabledReason =
+    feeStatus === 'FREE' || feeStatus === 'DISCOUNTED_ZERO'
+      ? 'Free / ₹0 plan — no payment due'
+      : paymentStatus === 'PAID' || (fin?.outstandingAmount !== null && fin?.outstandingAmount !== undefined && fin.outstandingAmount <= 0)
+        ? 'Paid in full — no balance due'
+        : null;
   const payments = Array.isArray(m.payments) ? m.payments : [];
   const extensionHistory = Array.isArray(m.extensionHistory) ? m.extensionHistory : [];
   const freezeHistory = Array.isArray(m.freezeHistory) ? m.freezeHistory : [];
@@ -652,8 +658,10 @@ export default function MembershipDetailsDrawer({
               <>
                 <button
                   type="button"
-                  onClick={() => onRecordPayment?.(m)}
-                  className="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[13px] font-medium text-slate-700 cursor-pointer"
+                  disabled={Boolean(paymentDisabledReason)}
+                  title={paymentDisabledReason || 'Record payment against this membership'}
+                  onClick={() => !paymentDisabledReason && onRecordPayment?.(m)}
+                  className="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[13px] font-medium text-slate-700 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
                 >
                   Record Payment
                 </button>
