@@ -463,12 +463,21 @@ app.use((err, req, res, next) => {
       .join(', ');
   } else if (err.code === 11000) {
     statusCode = 409;
-    message = 'Duplicate record violates a unique constraint.';
+    const crypto = require('crypto');
+    const diagnosticRef = err.diagnosticRef || `E11000-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    const colMatch = String(err.message || '').match(/collection:\s*([^\s]+)/i);
+    const idxMatch = String(err.message || '').match(/index:\s*([^\s]+)/i);
+    const keys = err.keyPattern ? Object.keys(err.keyPattern).join(',') : '';
+    console.error(
+      `[API][E11000] path=${req.originalUrl} diagRef=${diagnosticRef} collection=${colMatch ? colMatch[1] : 'unknown'} index=${idxMatch ? idxMatch[1] : 'unknown'} keys=${keys}`
+    );
+    message = `Duplicate record violates a unique constraint. (Ref: ${diagnosticRef})`;
   }
 
   res.status(statusCode).json({
     success: false,
     message,
+    ...(err.diagnosticRef ? { diagnosticRef: err.diagnosticRef } : {}),
     ...(typeof err.code === 'string' ? { code: err.code } : {}),
     ...(process.env.NODE_ENV === 'development' ? { stack: err.stack } : {}),
   });
@@ -489,6 +498,8 @@ const startServer = async () => {
     }
 
     await connectDB();
+    const { ensureRegistrationMultiTenantIndexes } = require('./services/registrationIndexService');
+    await ensureRegistrationMultiTenantIndexes();
     const redisManager = require('./config/redis');
     redisManager.initRedis();
     if (process.env.ENABLE_LEGACY_SEED_ADMIN === 'true') {

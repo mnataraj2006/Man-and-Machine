@@ -19,7 +19,7 @@ const publicRegLimiter = createRateLimiter({
 
 const sandboxCompleteLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
-  max: 10,
+  max: 15,
   keyPrefix: 'public-sandbox-complete',
   message: 'Too many sandbox payment attempts. Please try again later.',
 });

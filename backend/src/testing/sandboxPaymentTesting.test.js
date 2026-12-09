@@ -241,7 +241,18 @@ async function run() {
     assert.strictEqual(compDup.data.token, null);
     assert.strictEqual(await Tenant.countDocuments({ contactEmail: 'arbitrary-email-1@example.com' }), 1);
 
-    // Second gym with same reusable code
+    // Simulate legacy global unique indexes from pre-multi-tenant DB (when 1 gym exists)
+    const FinanceConfig = require('../models/FinanceConfig');
+    const SmsSettings = require('../models/SmsSettings');
+    const PendingGymRegistration = require('../models/PendingGymRegistration');
+    const { ensureRegistrationMultiTenantIndexes } = require('../services/registrationIndexService');
+
+    await FinanceConfig.collection.createIndex({ key: 1 }, { unique: true, name: 'key_1' });
+    await SmsSettings.collection.createIndex({ scopeKey: 1 }, { unique: true, name: 'scopeKey_1' });
+    await Branch.collection.createIndex({ city: 1 }, { unique: true, name: 'city_1' });
+
+    // Second gym with same reusable code, same city ("Chennai"), and "Main Branch":
+    // Self-healing must resolve legacy global unique indexes & succeed!
     const regB = await api('/api/billing/public/register/initiate', {
       method: 'POST',
       body: makeRegPayload('arbitrary-email-2@example.com', 'reuse2'),
@@ -251,7 +262,14 @@ async function run() {
       method: 'POST',
       body: { orderId: regB.data.order.orderId, sandboxAccessKey: 'MyReusableCode2026' },
     });
-    assert.strictEqual(compReuse2.status, 200, 'Same reusable code should work for second arbitrary email');
+    assert.strictEqual(compReuse2.status, 200, 'Same reusable code should work for second arbitrary email & self-heal legacy indexes');
+
+    const fcIdxs = await FinanceConfig.collection.indexes();
+    assert(!fcIdxs.some((i) => i.name === 'key_1'), 'Legacy financeconfigs.key_1 should be dropped');
+    const smsIdxs = await SmsSettings.collection.indexes();
+    assert(!smsIdxs.some((i) => i.name === 'scopeKey_1'), 'Legacy smssettings.scopeKey_1 should be dropped');
+    const brIdxs = await Branch.collection.indexes();
+    assert(!brIdxs.some((i) => i.name === 'city_1'), 'Legacy branches.city_1 should be dropped');
 
     // 6. Rotate/generate random code -> old code must be rejected, new generated code must work
     const rotateRes = await api('/api/platform/settings/sandbox-testers', {
@@ -335,7 +353,79 @@ async function run() {
     assert(auditActions.includes('SANDBOX_REUSABLE_CODE_ROTATED'), 'Rotation must be audited');
     assert(auditActions.includes('SANDBOX_REUSABLE_CODE_DISABLED'), 'Disable must be audited');
 
-    // 10. Live mode blocks sandbox completion
+    // 10. Duplicate email, RECOVERY_REQUIRED recovery, and concurrent double-click verification
+    process.env.PAYMENT_MODE = 'sandbox';
+    process.env.ALLOW_SANDBOX_PAYMENTS = 'true';
+    await api('/api/platform/settings/sandbox-testers', {
+      method: 'POST',
+      token: ownerToken,
+      body: { action: 'SET_REUSABLE_CODE', accessCode: 'LegacyFix2026', enabled: true },
+    });
+
+    // Duplicate owner email rejection with clear message
+    const dupEmailInit = await api('/api/billing/public/register/initiate', {
+      method: 'POST',
+      body: makeRegPayload('arbitrary-email-2@example.com', 'dup_email'),
+    });
+    assert.strictEqual(dupEmailInit.status, 409);
+    assert(
+      dupEmailInit.data.message.includes('already exists'),
+      `Expected clear duplicate email message, got: ${dupEmailInit.data.message}`
+    );
+
+    // RECOVERY_REQUIRED recovery verification
+    const regRec = await api('/api/billing/public/register/initiate', {
+      method: 'POST',
+      body: makeRegPayload('recovery-gym@example.com', 'rec1'),
+    });
+    await PendingGymRegistration.updateOne(
+      { 'payment.orderId': regRec.data.order.orderId },
+      {
+        $set: {
+          status: 'RECOVERY_REQUIRED',
+          'payment.status': 'CAPTURED',
+          'payment.paymentId': `pay_sbx_rec_${Date.now()}`,
+        },
+      }
+    );
+    const compRec = await api('/api/billing/public/register/sandbox-complete', {
+      method: 'POST',
+      body: { orderId: regRec.data.order.orderId, sandboxAccessKey: 'LegacyFix2026' },
+    });
+    assert.strictEqual(compRec.status, 200, 'RECOVERY_REQUIRED registration must recover cleanly');
+    assert.strictEqual(await Tenant.countDocuments({ contactEmail: 'recovery-gym@example.com' }), 1);
+
+    // Concurrent double-click protection
+    const regConc = await api('/api/billing/public/register/initiate', {
+      method: 'POST',
+      body: makeRegPayload('concurrent-gym@example.com', 'conc1'),
+    });
+    const [c1, c2] = await Promise.all([
+      api('/api/billing/public/register/sandbox-complete', {
+        method: 'POST',
+        body: { orderId: regConc.data.order.orderId, sandboxAccessKey: 'LegacyFix2026' },
+      }),
+      api('/api/billing/public/register/sandbox-complete', {
+        method: 'POST',
+        body: { orderId: regConc.data.order.orderId, sandboxAccessKey: 'LegacyFix2026' },
+      }),
+    ]);
+    assert(c1.status === 200 || c2.status === 200, 'At least one concurrent request must succeed');
+    assert.strictEqual(
+      await Tenant.countDocuments({ contactEmail: 'concurrent-gym@example.com' }),
+      1,
+      'Concurrent requests must create exactly one tenant'
+    );
+
+    // Re-disable before live mode & rate limit checks
+    await api('/api/platform/settings/sandbox-testers', {
+      method: 'POST',
+      token: ownerToken,
+      body: { action: 'SET_REUSABLE_CODE', enabled: false },
+    });
+    await ensureRegistrationMultiTenantIndexes();
+
+    // 11. Live mode blocks sandbox completion
     process.env.PAYMENT_MODE = 'live';
     process.env.ALLOW_SANDBOX_PAYMENTS = 'false';
     process.env.RAZORPAY_KEY_ID = 'rzp_live_test';
@@ -347,9 +437,9 @@ async function run() {
     });
     assert.strictEqual(compLive.status, 403, 'Sandbox completion must be blocked in live mode');
 
-    // 11. Rate limiting check on sandbox-complete (max 10 per 15m -> 11th+ returns 429)
+    // 12. Rate limiting check on sandbox-complete (max 15 per 15m -> returns 429)
     let got429 = false;
-    for (let i = 0; i < 6; i += 1) {
+    for (let i = 0; i < 10; i += 1) {
       const rlRes = await api('/api/billing/public/register/sandbox-complete', {
         method: 'POST',
         body: { orderId: regDisabledCode.data.order.orderId, sandboxAccessKey: 'bad' },

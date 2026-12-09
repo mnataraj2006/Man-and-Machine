@@ -19,6 +19,7 @@ const entitlementService = require('./saasUsageEntitlementService');
 const { runWithOptionalTransaction } = require('../utils/membershipSync');
 const { logSecurityEvent } = require('../utils/securityAudit');
 const generateToken = require('../utils/generateToken');
+const { ensureRegistrationMultiTenantIndexes } = require('./registrationIndexService');
 
 const INTERVAL_MONTHS = {
   MONTHLY: 1,
@@ -300,7 +301,7 @@ async function initiatePublicRegistration(payload = {}) {
   const normalizedOwnerEmail = String(owner.email).toLowerCase().trim();
   const existingUser = await User.findOne({ email: normalizedOwnerEmail }).select('_id').lean();
   if (existingUser) {
-    const err = new Error('An account with this email address is already registered.');
+    const err = new Error('An account with this email address already exists. Please sign in or use a different email address.');
     err.statusCode = 409;
     throw err;
   }
@@ -457,6 +458,44 @@ async function initiatePublicRegistration(payload = {}) {
   };
 }
 
+function parseDuplicateKeyError(err) {
+  const msg = String(err?.message || '');
+  const colMatch = msg.match(/collection:\s*([^\s]+)/i);
+  const idxMatch = msg.match(/index:\s*([^\s]+)/i);
+  const collection = colMatch ? colMatch[1].split('.').pop() : '';
+  const indexName = idxMatch ? idxMatch[1] : '';
+  const keyPattern = err?.keyPattern ? Object.keys(err.keyPattern) : [];
+  const diagnosticRef = `E11000-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+
+  let userMessage = `Registration could not be completed. Please retry safely. (Ref: ${diagnosticRef})`;
+  let isLegacyConfigIndex = false;
+
+  if (collection === 'users' || keyPattern.includes('email')) {
+    userMessage = 'An account with this email address already exists. Please sign in or use a different email address.';
+  } else if (collection === 'tenants' || keyPattern.includes('slug')) {
+    userMessage = 'This gym identifier is already in use. Please choose a different gym name or URL slug.';
+  } else if (collection === 'saassubscriptions' || (indexName.includes('tenantId') && collection === 'saassubscriptions')) {
+    userMessage = 'This gym has already been activated.';
+  } else if (collection === 'pendinggymregistrations') {
+    userMessage = 'Registration is already in progress. Please wait a moment and retry.';
+  } else if (
+    (collection === 'financeconfigs' && (indexName === 'key_1' || keyPattern.includes('key'))) ||
+    (collection === 'smssettings' && (indexName === 'scopeKey_1' || keyPattern.includes('scopeKey'))) ||
+    (collection === 'branches' && ['city_1', 'tenantId_1_city_1', 'code_1', 'name_1'].includes(indexName))
+  ) {
+    isLegacyConfigIndex = true;
+  }
+
+  return {
+    diagnosticRef,
+    collection,
+    indexName,
+    keyPattern,
+    userMessage,
+    isLegacyConfigIndex,
+  };
+}
+
 function timingSafeTextEqual(a, b) {
   if (!a || !b) return false;
   const bufA = Buffer.from(String(a), 'utf8');
@@ -560,9 +599,8 @@ async function finalizePendingRegistration({ pendingReg, paymentId, signature = 
     throw err;
   }
 
-  let provisioned = null;
-  try {
-    provisioned = await runWithOptionalTransaction(async (session) => {
+  const executeProvisioning = () =>
+    runWithOptionalTransaction(async (session) => {
       const opts = session ? { session } : {};
 
       const plan = await SaasPlan.findById(claimed.planId).session(session || null).lean();
@@ -575,7 +613,7 @@ async function finalizePendingRegistration({ pendingReg, paymentId, signature = 
       // Check whether a partial prior non-transactional attempt already created records (recovery safety)
       let existingUser = await User.findOne({ email: claimed.owner.email }).session(session || null);
       if (existingUser) {
-        const err = new Error('This owner email is already registered to an existing gym. Please sign in or use a different email address.');
+        const err = new Error('An account with this email address already exists. Please sign in or use a different email address.');
         err.statusCode = 409;
         throw err;
       }
@@ -660,31 +698,36 @@ async function finalizePendingRegistration({ pendingReg, paymentId, signature = 
       ownerUser.$locals.skipPasswordHash = true;
       await ownerUser.save(opts);
 
-      await FinanceConfig.create(
-        [
-          {
+      await FinanceConfig.findOneAndUpdate(
+        { tenantId: tenant._id, key: 'default' },
+        {
+          $setOnInsert: {
             tenantId: tenant._id,
+            key: 'default',
             invoiceSettings: { prefix: 'MM', gstEnabled: Boolean(claimed.gym.gstin), gstNumber: claimed.gym.gstin || '' },
           },
-        ],
-        opts
+        },
+        { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true, ...(session ? { session } : {}) }
       );
-      await SmsSettings.create(
-        [
-          {
+      await SmsSettings.findOneAndUpdate(
+        { tenantId: tenant._id, scopeKey: 'GLOBAL_SMS_SETTINGS' },
+        {
+          $setOnInsert: {
             tenantId: tenant._id,
+            scopeKey: 'GLOBAL_SMS_SETTINGS',
             ownerName: claimed.owner.name,
             ownerPhone: claimed.owner.phone,
             ownerEmail: claimed.owner.email,
             smsEnabled: false,
             emailEnabled: true,
           },
-        ],
-        opts
+        },
+        { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true, ...(session ? { session } : {}) }
       );
-      await TenantUsageCounter.create(
-        [
-          {
+      await TenantUsageCounter.findOneAndUpdate(
+        { tenantId: tenant._id },
+        {
+          $setOnInsert: {
             tenantId: tenant._id,
             branches: 1,
             activeMembers: 0,
@@ -692,8 +735,8 @@ async function finalizePendingRegistration({ pendingReg, paymentId, signature = 
             biometricDevices: 0,
             lastReconciledAt: new Date(),
           },
-        ],
-        opts
+        },
+        { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true, ...(session ? { session } : {}) }
       );
 
       const now = new Date();
@@ -846,7 +889,42 @@ async function finalizePendingRegistration({ pendingReg, paymentId, signature = 
 
       return { tenant, branch, ownerUser, subscription, invoice, plan };
     });
+
+  let provisioned = null;
+  try {
+    try {
+      provisioned = await executeProvisioning();
+    } catch (firstErr) {
+      if (firstErr?.code === 11000) {
+        const parsed = parseDuplicateKeyError(firstErr);
+        console.error(
+          `[GymRegistration][E11000] ref=${claimed.registrationRef} diagRef=${parsed.diagnosticRef} collection=${parsed.collection} index=${parsed.indexName} keys=${parsed.keyPattern.join(',')}`
+        );
+        if (parsed.isLegacyConfigIndex) {
+          await ensureRegistrationMultiTenantIndexes();
+          provisioned = await executeProvisioning();
+        } else {
+          const dupErr = new Error(parsed.userMessage);
+          dupErr.statusCode = 409;
+          dupErr.diagnosticRef = parsed.diagnosticRef;
+          throw dupErr;
+        }
+      } else {
+        throw firstErr;
+      }
+    }
   } catch (provErr) {
+    let finalErr = provErr;
+    if (provErr?.code === 11000) {
+      const parsed = parseDuplicateKeyError(provErr);
+      console.error(
+        `[GymRegistration][E11000] ref=${claimed.registrationRef} diagRef=${parsed.diagnosticRef} collection=${parsed.collection} index=${parsed.indexName} keys=${parsed.keyPattern.join(',')}`
+      );
+      finalErr = new Error(parsed.userMessage);
+      finalErr.statusCode = 409;
+      finalErr.diagnosticRef = parsed.diagnosticRef;
+    }
+
     // Preserve verified payment evidence and allow safe recovery without double charging
     await PendingGymRegistration.updateOne(
       { _id: claimed._id },
@@ -854,7 +932,7 @@ async function finalizePendingRegistration({ pendingReg, paymentId, signature = 
         $set: {
           status: 'RECOVERY_REQUIRED',
           'payment.status': 'CAPTURED',
-          'payment.failureReason': String(provErr.message || 'Provisioning interrupted').slice(0, 500),
+          'payment.failureReason': String(finalErr.message || 'Provisioning interrupted').slice(0, 500),
         },
       }
     ).catch(() => {});
@@ -862,10 +940,14 @@ async function finalizePendingRegistration({ pendingReg, paymentId, signature = 
     logSecurityEvent({
       action: 'REGISTRATION_RECOVERY_REQUIRED',
       outcome: 'FAILURE',
-      reason: provErr.message || 'Provisioning failed after payment capture',
-      metadata: { registrationRef: claimed.registrationRef, orderId: claimed.payment.orderId },
+      reason: finalErr.message || 'Provisioning failed after payment capture',
+      metadata: {
+        registrationRef: claimed.registrationRef,
+        orderId: claimed.payment.orderId,
+        ...(finalErr.diagnosticRef ? { diagnosticRef: finalErr.diagnosticRef } : {}),
+      },
     });
-    throw provErr;
+    throw finalErr;
   }
 
   const { tenant, branch, ownerUser, subscription, invoice, plan } = provisioned;
