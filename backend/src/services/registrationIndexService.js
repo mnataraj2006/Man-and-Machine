@@ -36,18 +36,19 @@ async function ensureRegistrationMultiTenantIndexes({ logger = console } = {}) {
       actions.push('branches:created_tenantId_branchCode_unique');
     }
 
-    const hasTenantCityIdx = branchIndexes.some(
+    for (const legacyName of ['city_1', 'tenantId_1_city_1', 'code_1', 'name_1']) {
+      if (await safeDropLegacyUniqueIndex(branchCol, legacyName)) {
+        actions.push(`branches:dropped_${legacyName}`);
+      }
+    }
+
+    const updatedBranchIndexes = await branchCol.indexes().catch(() => []);
+    const hasTenantCityIdx = updatedBranchIndexes.some(
       (i) => !i.unique && sameKey(i.key, { tenantId: 1, city: 1 })
     );
     if (!hasTenantCityIdx) {
       await branchCol.createIndex({ tenantId: 1, city: 1 }, { background: true });
       actions.push('branches:created_tenantId_city');
-    }
-
-    for (const legacyName of ['city_1', 'tenantId_1_city_1', 'code_1', 'name_1']) {
-      if (await safeDropLegacyUniqueIndex(branchCol, legacyName)) {
-        actions.push(`branches:dropped_${legacyName}`);
-      }
     }
   } catch (err) {
     logger.warn?.(`⚠️ [IndexReconcile] Branch index check warning: ${err.message}`);

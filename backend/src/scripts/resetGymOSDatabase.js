@@ -32,7 +32,12 @@ const COLLECTION_POLICIES = [
   { name: 'biometricusermappings', action: 'CLEAR_ALL', category: 'Biometric & ADMS', reason: 'Biometric PIN-to-user mappings' },
   { name: 'biometricpinsequences', action: 'CLEAR_ALL', category: 'Biometric & ADMS', reason: 'Tenant biometric PIN counters (reset to clean state)' },
   { name: 'admsbridgestates', action: 'CLEAR_ALL', category: 'Biometric & ADMS', reason: 'ADMS bridge heartbeat/sync states' },
+  { name: 'bridgepairingcodes', action: 'CLEAR_ALL', category: 'Biometric & ADMS', reason: 'Transient bridge pairing codes' },
   { name: 'bridgeregistrations', action: 'CLEAR_ALL', category: 'Biometric & ADMS', reason: 'ADMS bridge registrations and pairings' },
+  { name: 'identityreservations', action: 'CLEAR_ALL', category: 'Biometric & ADMS', reason: 'Tenant biometric/member identity reservations' },
+  { name: 'migrationjobs', action: 'CLEAR_ALL', category: 'Migration Center', reason: 'Tenant migration jobs' },
+  { name: 'migrationsessions', action: 'CLEAR_ALL', category: 'Migration Center', reason: 'Tenant migration sessions' },
+  { name: 'migrationstagingrecords', action: 'CLEAR_ALL', category: 'Migration Center', reason: 'Tenant migration staging records' },
   { name: 'biometricdevices', action: 'CLEAR_ALL', category: 'Biometric & ADMS', reason: 'Registered biometric hardware devices' },
   { name: 'accesscontrollers', action: 'CLEAR_ALL', category: 'Biometric & ADMS', reason: 'Registered physical access controllers' },
 
@@ -89,9 +94,9 @@ const COLLECTION_POLICIES = [
   { name: 'saaspayments', action: 'CLEAR_ALL', category: 'SaaS Billing & Plans', reason: 'SaaS subscription payment records' },
   { name: 'saasinvoices', action: 'CLEAR_ALL', category: 'SaaS Billing & Plans', reason: 'SaaS platform invoices' },
   { name: 'saassubscriptions', action: 'CLEAR_ALL', category: 'SaaS Billing & Plans', reason: 'Tenant SaaS subscriptions' },
-  { name: 'saasplanversions', action: 'CLEAR_ALL', category: 'SaaS Billing & Plans', reason: 'Commercial SaaS plan version snapshots' },
-  { name: 'saasplans', action: 'CLEAR_ALL', category: 'SaaS Billing & Plans', reason: 'Commercial SaaS subscription plans' },
-  { name: 'saasfeatures', action: 'CLEAR_ALL', category: 'SaaS Billing & Plans', reason: 'Previous feature catalog DB records (technical catalog auto-syncs from source code)' },
+  { name: 'saasplanversions', action: 'RETAIN_ALL', category: 'SaaS Billing & Plans', reason: 'Preserve SaaS subscription plan version definitions' },
+  { name: 'saasplans', action: 'RETAIN_ALL', category: 'SaaS Billing & Plans', reason: 'Preserve SaaS subscription plans for registration' },
+  { name: 'saasfeatures', action: 'RETAIN_ALL', category: 'SaaS Billing & Plans', reason: 'Preserve platform feature catalog' },
   { name: 'pendinggymregistrations', action: 'CLEAR_ALL', category: 'SaaS Billing & Plans', reason: 'Pending gym registrations' },
   { name: 'supporttickets', action: 'CLEAR_ALL', category: 'Platform Operations', reason: 'Tenant support tickets' },
   { name: 'platformannouncements', action: 'CLEAR_ALL', category: 'Platform Operations', reason: 'Platform announcements' },
@@ -534,12 +539,13 @@ async function verifyCleanSlate(db, targetInfo, superAdmin) {
   const collections = await discoverCollections(db);
   const nonEmpty = [];
   const mustBeZero = [
-    'tenants', 'branches', 'saasplans', 'saasplanversions', 'saassubscriptions',
+    'tenants', 'branches', 'saassubscriptions',
     'saasinvoices', 'saaspayments', 'saaswebhookevents', 'pendinggymregistrations',
     'membershipplans', 'memberships', 'clientprofiles', 'employees', 'trainerprofiles',
     'biometricdevices', 'biometricusermappings', 'biometricenrollments', 'biometricdevicelogs',
-    'biometricdevicecommands', 'admsbridgestates', 'bridgeregistrations', 'attendances',
-    'payments', 'invoices', 'expenses', 'platformannouncements', 'notifications',
+    'biometricdevicecommands', 'admsbridgestates', 'bridgepairingcodes', 'bridgeregistrations',
+    'identityreservations', 'migrationjobs', 'migrationsessions', 'migrationstagingrecords',
+    'attendances', 'payments', 'invoices', 'expenses', 'platformannouncements', 'notifications',
     'emaillogs', 'smslogs', 'revokedtokens',
   ];
 
