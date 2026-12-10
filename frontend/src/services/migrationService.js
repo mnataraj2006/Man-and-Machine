@@ -259,4 +259,20 @@ export const migrationService = {
 
   downloadTemplateUrl: (category, format = 'xlsx') =>
     `${BASE_URL}/migration/templates/${encodeURIComponent(category)}?format=${encodeURIComponent(format)}`,
+
+  diagnoseStaleReferences: async () => {
+    const res = await fetch(`${BASE_URL}/migration/stale-references/diagnose`, {
+      headers: jsonHeaders(),
+    });
+    return handleRes(res);
+  },
+
+  repairStaleReferences: async () => {
+    const res = await fetch(`${BASE_URL}/migration/stale-references/repair`, {
+      method: 'POST',
+      headers: jsonHeaders(),
+      body: JSON.stringify({}),
+    });
+    return handleRes(res);
+  },
 };

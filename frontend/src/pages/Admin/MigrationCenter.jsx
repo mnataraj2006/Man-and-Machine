@@ -463,9 +463,13 @@ export default function MigrationCenter() {
     const archived = stagingRecords.filter((r) => r.matchStatus === 'ARCHIVED_MATCH').length;
     const duplicates = stagingRecords.filter((r) => r.validationStatus === 'DUPLICATE').length;
     const invalid = stagingRecords.filter((r) => r.validationStatus === 'INVALID').length;
+    const biometricConflicts = stagingRecords.filter((r) =>
+      ['PIN_CONFLICT', 'DEVICE_CONFLICT'].includes(r.matchStatus)
+    ).length;
+    const existingDeviceUsers = stagingRecords.filter((r) => r.matchStatus === 'UNMATCHED_BIOMETRIC').length;
     const needsReview = stagingRecords.filter(
       (r) =>
-        ['EXISTING_CONFLICT', 'PIN_CONFLICT', 'DEVICE_CONFLICT', 'MANUAL_REVIEW'].includes(r.matchStatus) &&
+        ['EXISTING_CONFLICT', 'PIN_CONFLICT', 'DEVICE_CONFLICT', 'MANUAL_REVIEW', 'UNMATCHED_BIOMETRIC'].includes(r.matchStatus) &&
         r.resolutionAction === 'PENDING'
     ).length;
     return {
@@ -476,6 +480,8 @@ export default function MigrationCenter() {
       archived,
       duplicates,
       invalid,
+      biometricConflicts,
+      existingDeviceUsers,
       needsReview,
       attention: needsReview + archived + invalid,
     };
@@ -1055,13 +1061,15 @@ export default function MigrationCenter() {
 
                 <div className="flex flex-wrap items-center gap-1.5">
                   {[
-                    { key: 'ALL', label: 'All' },
+                    { key: 'ALL', label: 'All Records' },
                     { key: 'NEW_MEMBER', label: 'New Members' },
                     { key: 'EXISTING_MATCH', label: 'Existing Matches' },
+                    { key: 'ARCHIVED_MATCH', label: 'Deleted Members' },
                     { key: 'DUPLICATE', label: 'Duplicates' },
                     { key: 'ID_CONFLICT', label: 'ID Conflicts' },
-                    { key: 'INVALID', label: 'Invalid' },
-                    { key: 'ARCHIVED_MATCH', label: 'Archived' },
+                    { key: 'BIOMETRIC_CONFLICT', label: 'Biometric Conflicts' },
+                    { key: 'EXISTING_DEVICE_USER', label: 'Existing Device Users' },
+                    { key: 'INVALID', label: 'Invalid Records' },
                     { key: 'NEEDS_REVIEW', label: 'Needs Review' },
                   ].map((pill) => (
                     <button
@@ -1126,16 +1134,20 @@ export default function MigrationCenter() {
                           (gymosIdDisplay !== 'Auto-Seq' ? gymosIdDisplay : 'Auto-Seq');
                         const badge =
                           r.validationStatus === 'INVALID'
-                            ? { label: 'INVALID', cls: 'bg-rose-500/20 text-rose-300' }
+                            ? { label: 'Invalid Record', cls: 'bg-rose-500/20 text-rose-300' }
                             : r.validationStatus === 'DUPLICATE'
-                              ? { label: 'DUPLICATE ROW', cls: 'bg-amber-500/20 text-amber-300' }
+                              ? { label: 'Duplicate', cls: 'bg-amber-500/20 text-amber-300' }
                               : r.matchStatus === 'ARCHIVED_MATCH'
-                                ? { label: 'ARCHIVED MATCH', cls: 'bg-orange-500/20 text-orange-300' }
-                                : ['EXISTING_CONFLICT', 'PIN_CONFLICT', 'DEVICE_CONFLICT', 'MANUAL_REVIEW'].includes(r.matchStatus)
-                                  ? { label: r.matchStatus, cls: 'bg-amber-500/20 text-amber-300' }
-                                  : ['VERIFIED_MATCH', 'SUGGESTED_MATCH'].includes(r.matchStatus) || r.matchedClientProfileId
-                                    ? { label: 'EXISTING MATCH', cls: 'bg-sky-500/20 text-sky-300' }
-                                    : { label: 'NEW MEMBER', cls: 'bg-emerald-500/20 text-emerald-300' };
+                                ? { label: 'Deleted Member — Restore or Resolve', cls: 'bg-orange-500/20 text-orange-300' }
+                                : r.matchStatus === 'UNMATCHED_BIOMETRIC'
+                                  ? { label: 'New Member — Existing Device User', cls: 'bg-cyan-500/20 text-cyan-300' }
+                                  : ['PIN_CONFLICT', 'DEVICE_CONFLICT'].includes(r.matchStatus)
+                                    ? { label: 'Biometric Conflict', cls: 'bg-rose-500/20 text-rose-300' }
+                                    : ['EXISTING_CONFLICT', 'MANUAL_REVIEW'].includes(r.matchStatus)
+                                      ? { label: 'ID Conflict', cls: 'bg-amber-500/20 text-amber-300' }
+                                      : ['VERIFIED_MATCH', 'SUGGESTED_MATCH'].includes(r.matchStatus) || r.matchedClientProfileId
+                                        ? { label: 'Existing Match', cls: 'bg-sky-500/20 text-sky-300' }
+                                        : { label: 'New Member', cls: 'bg-emerald-500/20 text-emerald-300' };
                         return (
                           <tr key={r._id} className="hover:bg-[#1E1E24]/40">
                             <td className="py-2 px-3 font-mono text-[#9CA0A8]">{Number(r.rowIndex || 0) + 1}</td>

@@ -19,6 +19,7 @@ const memberIdService = require('./memberIdService');
 const biometricCompatibilityService = require('./biometricCompatibilityService');
 const { syncEnrollmentDeviceUser, admsRemoteAdapter } = require('./biometricDeviceSyncService');
 const socketService = require('./socketService');
+const dashboardCache = require('../utils/dashboardCache');
 
 const VALID_TRANSITIONS = Object.freeze({
   DRAFT: ['UPLOADING', 'DISCOVERING', 'MAPPING', 'VALIDATING', 'REVIEW_REQUIRED', 'READY', 'CANCELLED'],
@@ -228,6 +229,9 @@ const generateMigrationPreview = async ({ sessionId, tenantId, actorUserId = nul
     matchedBiometric: 0,
     unmatchedBiometric: 0,
     idConflicts: 0,
+    biometricConflicts: 0,
+    deletedMembers: 0,
+    existingDeviceUsers: 0,
     recordsRequiringReview: 0,
     recordsToSkip: 0,
     membershipsToImport: 0,
@@ -257,19 +261,32 @@ const generateMigrationPreview = async ({ sessionId, tenantId, actorUserId = nul
 
     if (r.resolutionAction === 'SKIP') {
       summary.recordsToSkip += 1;
-      if (r.category === 'MEMBERS' && (['VERIFIED_MATCH', 'SUGGESTED_MATCH'].includes(r.matchStatus) || r.matchedClientProfileId)) {
-        summary.existingMembers += 1;
+      if (r.category === 'MEMBERS') {
+        if (r.matchStatus === 'ARCHIVED_MATCH') {
+          summary.deletedMembers += 1;
+        } else if (['VERIFIED_MATCH', 'SUGGESTED_MATCH'].includes(r.matchStatus) || r.matchedClientProfileId) {
+          summary.existingMembers += 1;
+        }
       }
       continue;
     }
 
     if (['EXISTING_CONFLICT', 'PIN_CONFLICT', 'DEVICE_CONFLICT', 'SUGGESTED_MATCH', 'ARCHIVED_MATCH', 'MANUAL_REVIEW'].includes(r.matchStatus) && r.resolutionAction === 'PENDING') {
       summary.recordsRequiringReview += 1;
-      if (['PIN_CONFLICT', 'DEVICE_CONFLICT'].includes(r.matchStatus)) summary.idConflicts += 1;
+      if (['PIN_CONFLICT', 'DEVICE_CONFLICT'].includes(r.matchStatus)) {
+        summary.idConflicts += 1;
+        summary.biometricConflicts += 1;
+      } else if (['EXISTING_CONFLICT', 'MANUAL_REVIEW'].includes(r.matchStatus)) {
+        summary.idConflicts += 1;
+      }
     }
 
     if (r.category === 'MEMBERS') {
-      if (r.matchStatus === 'NEW_MEMBER' || r.resolutionAction === 'CREATE_NEW') summary.newMembers += 1;
+      if (r.matchStatus === 'ARCHIVED_MATCH') summary.deletedMembers += 1;
+      else if (r.matchStatus === 'UNMATCHED_BIOMETRIC') {
+        summary.newMembers += 1;
+        summary.existingDeviceUsers += 1;
+      } else if (r.matchStatus === 'NEW_MEMBER' || r.resolutionAction === 'CREATE_NEW') summary.newMembers += 1;
       else if (r.matchedClientProfileId) summary.existingMembers += 1;
       if (r.normalizedData?.biometricPin) summary.matchedBiometric += 1;
       else summary.unmatchedBiometric += 1;
@@ -1567,6 +1584,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
   );
 
   emitMigrationProgress(tenantId, session._id, finalized.progress);
+  dashboardCache.invalidateAdminDashboards(tenantId);
   return finalized;
 };
 
@@ -1709,6 +1727,7 @@ const executeMigrationRollback = async ({ sessionId, tenantId, actorUserId }) =>
     details: { rolledBackCount },
   });
   await session.save();
+  dashboardCache.invalidateAdminDashboards(tenantId);
 
   return { rolledBack: true, rolledBackCount, session };
 };

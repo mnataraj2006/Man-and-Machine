@@ -15,6 +15,7 @@ const {
   extractUniquePlansFromStaging,
   extractOrganizationEntitiesFromStaging,
   computeSessionReconciliationSummary,
+  diagnoseAndRepairStaleMemberReferences,
 } = require('../services/migrationReconciliationService');
 const {
   getDeviceDiscoveryCapabilityMatrix,
@@ -348,7 +349,15 @@ exports.listStagingRecords = async (req, res) => {
           break;
         case 'ID_CONFLICT':
           filter.validationStatus = 'VALID';
-          filter.matchStatus = { $in: ['EXISTING_CONFLICT', 'PIN_CONFLICT', 'DEVICE_CONFLICT', 'MANUAL_REVIEW'] };
+          filter.matchStatus = { $in: ['EXISTING_CONFLICT', 'MANUAL_REVIEW'] };
+          break;
+        case 'BIOMETRIC_CONFLICT':
+          filter.validationStatus = 'VALID';
+          filter.matchStatus = { $in: ['PIN_CONFLICT', 'DEVICE_CONFLICT'] };
+          break;
+        case 'EXISTING_DEVICE_USER':
+          filter.validationStatus = 'VALID';
+          filter.matchStatus = 'UNMATCHED_BIOMETRIC';
           break;
         case 'DUPLICATE':
           filter.validationStatus = 'DUPLICATE';
@@ -912,6 +921,26 @@ exports.applyLegacyIdRecoveryHandler = async (req, res) => {
       profileIds: req.body?.profileIds || [],
     });
     res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.diagnoseStaleReferences = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const report = await diagnoseAndRepairStaleMemberReferences({ tenantId, dryRun: true });
+    res.json({ success: true, ...report });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.repairStaleReferences = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const report = await diagnoseAndRepairStaleMemberReferences({ tenantId, dryRun: false });
+    res.json({ success: true, ...report });
   } catch (err) {
     res.status(err.statusCode || 500).json({ success: false, message: err.message });
   }
