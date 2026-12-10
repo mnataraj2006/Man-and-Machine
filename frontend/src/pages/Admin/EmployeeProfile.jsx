@@ -26,11 +26,11 @@ import employeeService from '../../services/employeeService.js';
 import biometricService from '../../services/biometricService.js';
 
 const BIOMETRIC_BADGE_MAP = {
-  NOT_LINKED: { label: 'Not Linked', cls: 'bg-[#1E1E24] text-[#9A9A9A] border-[#2A2A32]' },
-  LINKED: { label: 'Linked', cls: 'bg-sky-500/10 text-sky-400 border-sky-500/30' },
-  PENDING_VERIFICATION: { label: 'Pending Verification', cls: 'bg-amber-500/10 text-amber-400 border-amber-500/30' },
-  VERIFIED: { label: 'Verified', cls: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' },
-  ERROR: { label: 'Error', cls: 'bg-red-500/10 text-red-400 border-red-500/30' },
+  NOT_LINKED: { label: 'Not configured', cls: 'bg-[#1E1E24] text-[#9A9A9A] border-[#2A2A32]' },
+  LINKED: { label: 'Device user registered', cls: 'bg-sky-500/10 text-sky-400 border-sky-500/30' },
+  PENDING_VERIFICATION: { label: 'Awaiting biometric enrollment', cls: 'bg-amber-500/10 text-amber-400 border-amber-500/30' },
+  VERIFIED: { label: 'Enrolled', cls: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' },
+  ERROR: { label: 'Sync failed', cls: 'bg-red-500/10 text-red-400 border-red-500/30' },
 };
 
 const formatDate = (val) => {
@@ -337,7 +337,7 @@ export default function EmployeeProfile({ employeeId, onNavigate }) {
               <span className="text-[#9CA0A8]">Assigned Device</span>
               <span className="font-semibold text-[#F5F5F7] text-right">
                 {employee.assignedDeviceId
-                  ? `${employee.assignedDeviceId.deviceName} (${employee.assignedDeviceId.model || 'X2008'})`
+                  ? `${employee.assignedDeviceId.deviceName} (${employee.assignedDeviceId.model || 'Biometric Terminal'})`
                   : '—'}
               </span>
             </div>
@@ -403,7 +403,7 @@ export default function EmployeeProfile({ employeeId, onNavigate }) {
                     <td className="py-3 px-4 text-[#9CA0A8]">{rec.verificationMethod || rec.method}</td>
                     <td className="py-3 px-4 font-mono text-[#D4D4D4]">{rec.biometricUserId || '—'}</td>
                     <td className="py-3 px-4 text-[#9CA0A8]">
-                      {rec.deviceId ? `${rec.deviceId.deviceName} (${rec.deviceId.model || 'X2008'})` : '—'}
+                      {rec.deviceId ? `${rec.deviceId.deviceName} (${rec.deviceId.model || 'Biometric Terminal'})` : '—'}
                     </td>
                     <td className="py-3 px-4">
                       <span

@@ -26,11 +26,11 @@ import employeeService from '../../services/employeeService.js';
 import biometricService from '../../services/biometricService.js';
 
 const BIOMETRIC_BADGE_MAP = {
-  NOT_LINKED: { label: 'Not Linked', cls: 'bg-[#1E1E24] text-[#9A9A9A] border-[#2A2A32]' },
-  LINKED: { label: 'Linked', cls: 'bg-sky-500/10 text-sky-400 border-sky-500/30' },
-  PENDING_VERIFICATION: { label: 'Pending Verification', cls: 'bg-amber-500/10 text-amber-400 border-amber-500/30' },
-  VERIFIED: { label: 'Verified', cls: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' },
-  ERROR: { label: 'Error', cls: 'bg-red-500/10 text-red-400 border-red-500/30' },
+  NOT_LINKED: { label: 'Not configured', cls: 'bg-[#1E1E24] text-[#9A9A9A] border-[#2A2A32]' },
+  LINKED: { label: 'Device user registered', cls: 'bg-sky-500/10 text-sky-400 border-sky-500/30' },
+  PENDING_VERIFICATION: { label: 'Awaiting biometric enrollment', cls: 'bg-amber-500/10 text-amber-400 border-amber-500/30' },
+  VERIFIED: { label: 'Enrolled', cls: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' },
+  ERROR: { label: 'Sync failed', cls: 'bg-red-500/10 text-red-400 border-red-500/30' },
 };
 
 export default function Employees({ onNavigate }) {
@@ -137,7 +137,7 @@ export default function Employees({ onNavigate }) {
         <div>
           <h1 className="mm-page-title text-xl sm:text-2xl">Employee Management</h1>
           <p className="text-xs sm:text-sm text-[#9CA0A8] mt-1">
-            Manage staff directory, branch assignments, and eSSL X2008 biometric user IDs.
+            Manage staff directory, branch assignments, and biometric access.
           </p>
         </div>
 
@@ -270,7 +270,10 @@ export default function Employees({ onNavigate }) {
         >
           <option value="ALL">All Statuses</option>
           <option value="ACTIVE">Active</option>
+          <option value="ON_LEAVE">On leave</option>
           <option value="INACTIVE">Inactive</option>
+          <option value="RESIGNED">Resigned</option>
+          <option value="TERMINATED">Terminated</option>
         </select>
       </div>
 

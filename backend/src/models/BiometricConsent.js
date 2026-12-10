@@ -3,10 +3,22 @@ const mongoose = require('mongoose');
 
 const biometricConsentSchema = new mongoose.Schema(
   {
+    subjectType: {
+      type: String,
+      enum: ['CLIENT', 'EMPLOYEE', 'TRAINER'],
+      default: 'CLIENT',
+      index: true,
+    },
     clientProfileId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'ClientProfile',
-      required: true,
+      default: null,
+      index: true,
+    },
+    employeeId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Employee',
+      default: null,
       index: true,
     },
     userId: {

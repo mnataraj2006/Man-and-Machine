@@ -73,15 +73,119 @@ const resolveScopedBranchFilter = async (requestedBranchId, adminUser) => {
   return null;
 };
 
-const validateBiometricIdFormat = (bioId) => {
+const validateBiometricIdFormat = (bioId, device = null) => {
   const clean = String(bioId || '').trim();
   if (!clean) return '';
+
+  // Always preserve leading zeros and store as string; never cast to Number
+  const { findSupportedModel } = require('./biometricAdapters/deviceCatalog');
+  const modelMeta = device ? findSupportedModel(device.manufacturer, device.model) : null;
+  const constraints = modelMeta?.pinConstraints || null;
+
+  if (constraints) {
+    if (constraints.reservedPins && constraints.reservedPins.includes(clean)) {
+      const err = new Error(`Biometric PIN "${clean}" is reserved on ${device.model || 'this device'} and cannot be assigned.`);
+      err.statusCode = 400;
+      throw err;
+    }
+    const minLen = constraints.minPinLength || 1;
+    const maxLen = constraints.maxPinLength || 32;
+    if (clean.length < minLen || clean.length > maxLen) {
+      const err = new Error(
+        `Biometric PIN must be ${minLen}–${maxLen} characters for ${device.deviceName || device.model || 'this device'}.`
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+    if (constraints.pinFormat === 'NUMERIC_ONLY' && !constraints.allowAlphanumeric) {
+      if (!/^\d+$/.test(clean)) {
+        const err = new Error(
+          `Biometric PIN for ${device.deviceName || device.model || 'this device'} must contain digits only (leading zeros preserved).`
+        );
+        err.statusCode = 400;
+        throw err;
+      }
+      return clean;
+    }
+  }
+
   if (!/^[A-Za-z0-9_-]{1,32}$/.test(clean)) {
     const err = new Error('Biometric User ID must be 1–32 alphanumeric characters (letters, numbers, _ or -).');
     err.statusCode = 400;
     throw err;
   }
   return clean;
+};
+
+const VALID_EMPLOYMENT_TYPES = ['FULL_TIME', 'PART_TIME', 'CONTRACT', 'TEMPORARY', 'INTERN', 'OTHER'];
+const VALID_EMPLOYMENT_STATUSES = ['ACTIVE', 'INACTIVE', 'ON_LEAVE', 'RESIGNED', 'TERMINATED'];
+const INACTIVE_LIKE_STATUSES = ['INACTIVE', 'RESIGNED', 'TERMINATED'];
+
+const validateEmployeeFields = (payload = {}, { isEdit = false } = {}) => {
+  const errors = [];
+  if (payload.fullName !== undefined) {
+    const fn = String(payload.fullName || '').trim();
+    if (!fn || fn.length < 2) errors.push('Full name must be at least 2 characters.');
+    if (fn.length > 100) errors.push('Full name cannot exceed 100 characters.');
+  } else if (!isEdit) {
+    errors.push('Full name is required.');
+  }
+
+  if (payload.phone !== undefined) {
+    const ph = String(payload.phone || '').trim();
+    const digits = ph.replace(/\D/g, '');
+    if (!ph || digits.length < 7 || digits.length > 15 || !/^[+\d\s()-]{7,25}$/.test(ph)) {
+      errors.push('Please enter a valid phone number (7–15 digits).');
+    }
+  } else if (!isEdit) {
+    errors.push('Phone number is required.');
+  }
+
+  if (payload.email !== undefined && String(payload.email || '').trim()) {
+    const em = String(payload.email).trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) {
+      errors.push('Please enter a valid email address.');
+    }
+  }
+
+  if (payload.dateOfBirth) {
+    const dob = new Date(payload.dateOfBirth);
+    if (Number.isNaN(dob.getTime())) {
+      errors.push('Invalid date of birth.');
+    } else if (dob > new Date()) {
+      errors.push('Date of birth cannot be in the future.');
+    }
+  }
+
+  const joining = payload.joiningDate ? new Date(payload.joiningDate) : null;
+  const exit = payload.exitDate ? new Date(payload.exitDate) : null;
+  if (joining && Number.isNaN(joining.getTime())) {
+    errors.push('Invalid joining date.');
+  }
+  if (exit && Number.isNaN(exit.getTime())) {
+    errors.push('Invalid exit date.');
+  }
+  if (joining && exit && !Number.isNaN(joining.getTime()) && !Number.isNaN(exit.getTime()) && exit < joining) {
+    errors.push('Exit date cannot be earlier than joining date.');
+  }
+
+  if (payload.employmentType !== undefined && payload.employmentType !== '') {
+    if (!VALID_EMPLOYMENT_TYPES.includes(payload.employmentType)) {
+      errors.push('Invalid employment type.');
+    }
+  }
+  if (payload.employmentStatus !== undefined && payload.employmentStatus !== '') {
+    if (!VALID_EMPLOYMENT_STATUSES.includes(payload.employmentStatus)) {
+      errors.push('Invalid employment status.');
+    }
+  }
+
+  if (errors.length > 0) {
+    const err = new Error(errors[0]);
+    err.statusCode = 400;
+    err.validationErrors = errors;
+    throw err;
+  }
 };
 
 const assertNoEmployeeBiometricConflict = async ({
@@ -91,11 +195,12 @@ const assertNoEmployeeBiometricConflict = async ({
 }) => {
   if (!deviceId || !biometricUserId) return;
 
-  const [conflictEmployee, conflictMapping] = await Promise.all([
+  const BiometricEnrollment = require('../models/BiometricEnrollment');
+  const [conflictEmployee, conflictMapping, conflictEnrollment] = await Promise.all([
     Employee.findOne({
-      assignedDeviceId: deviceId,
+      $or: [{ assignedDeviceId: deviceId }, { assignedDeviceIds: deviceId }],
       biometricUserId,
-      employmentStatus: 'ACTIVE',
+      employmentStatus: { $in: ['ACTIVE', 'ON_LEAVE'] },
       ...(excludeEmployeeId ? { _id: { $ne: excludeEmployeeId } } : {}),
     })
       .select('employeeId fullName')
@@ -109,11 +214,20 @@ const assertNoEmployeeBiometricConflict = async ({
       .populate('clientProfileId', 'clientId name')
       .populate('employeeId', 'employeeId fullName')
       .lean(),
+    BiometricEnrollment.findOne({
+      assignedDeviceId: deviceId,
+      biometricUserId,
+      status: { $nin: ['REJECTED', 'REVOKED', 'FAILED', 'CANCELLED'] },
+      ...(excludeEmployeeId ? { employeeId: { $ne: excludeEmployeeId } } : {}),
+    })
+      .populate('clientProfileId', 'clientId name')
+      .populate('employeeId', 'employeeId fullName')
+      .lean(),
   ]);
 
   if (conflictEmployee) {
     const err = new Error(
-      `Biometric User ID "${biometricUserId}" is already assigned to active employee ${conflictEmployee.fullName} (${conflictEmployee.employeeId}) on this device.`
+      `Biometric PIN "${biometricUserId}" is already assigned to active employee ${conflictEmployee.fullName} (${conflictEmployee.employeeId}) on this device. Choose a different PIN or unlink the existing assignment first.`
     );
     err.statusCode = 409;
     throw err;
@@ -122,14 +236,36 @@ const assertNoEmployeeBiometricConflict = async ({
   if (conflictMapping) {
     if (conflictMapping.subjectType === 'CLIENT' && conflictMapping.clientProfileId) {
       const err = new Error(
-        `Biometric User ID "${biometricUserId}" is already mapped to client ${conflictMapping.clientProfileId.name} (${conflictMapping.clientProfileId.clientId}) on this device.`
+        `Biometric PIN "${biometricUserId}" is already assigned to gym member ${conflictMapping.clientProfileId.name} (${conflictMapping.clientProfileId.clientId}) on this device. Member and employee PINs cannot collide.`
       );
       err.statusCode = 409;
       throw err;
     }
     if (conflictMapping.employeeId) {
       const err = new Error(
-        `Biometric User ID "${biometricUserId}" is already mapped to employee ${conflictMapping.employeeId.fullName} (${conflictMapping.employeeId.employeeId}) on this device.`
+        `Biometric PIN "${biometricUserId}" is already mapped to employee ${conflictMapping.employeeId.fullName} (${conflictMapping.employeeId.employeeId}) on this device. Choose a different PIN.`
+      );
+      err.statusCode = 409;
+      throw err;
+    }
+    const err = new Error(
+      `Biometric PIN "${biometricUserId}" is already in use on this device. Choose an unused PIN.`
+    );
+    err.statusCode = 409;
+    throw err;
+  }
+
+  if (conflictEnrollment) {
+    if (conflictEnrollment.clientProfileId) {
+      const err = new Error(
+        `Biometric PIN "${biometricUserId}" is reserved by member ${conflictEnrollment.clientProfileId.name} (${conflictEnrollment.clientProfileId.clientId}) on this device.`
+      );
+      err.statusCode = 409;
+      throw err;
+    }
+    if (conflictEnrollment.employeeId) {
+      const err = new Error(
+        `Biometric PIN "${biometricUserId}" is reserved by employee ${conflictEnrollment.employeeId.fullName} (${conflictEnrollment.employeeId.employeeId}) on this device.`
       );
       err.statusCode = 409;
       throw err;
@@ -137,122 +273,360 @@ const assertNoEmployeeBiometricConflict = async ({
   }
 };
 
+const normalizeDeviceIdList = (assignedDeviceIds, assignedDeviceId) => {
+  const list = [];
+  if (Array.isArray(assignedDeviceIds)) {
+    for (const id of assignedDeviceIds) {
+      if (id && mongoose.Types.ObjectId.isValid(id) && !list.includes(String(id))) {
+        list.push(String(id));
+      }
+    }
+  } else if (typeof assignedDeviceIds === 'string' && assignedDeviceIds.trim()) {
+    for (const part of assignedDeviceIds.split(',')) {
+      const id = part.trim();
+      if (id && mongoose.Types.ObjectId.isValid(id) && !list.includes(id)) {
+        list.push(id);
+      }
+    }
+  }
+  if (assignedDeviceId && mongoose.Types.ObjectId.isValid(assignedDeviceId)) {
+    const primary = String(assignedDeviceId);
+    if (!list.includes(primary)) list.unshift(primary);
+  }
+  return list;
+};
+
 const syncEmployeeBiometricMapping = async ({
   employee,
   deviceId,
+  deviceIds = [],
   biometricUserId,
+  biometricConfigMode = null,
+  biometricConsentGiven = false,
   requestedStatus,
   biometricError = '',
   adminUser = null,
 }) => {
-  const cleanBioId = validateBiometricIdFormat(biometricUserId);
-  const cleanDeviceId = deviceId && mongoose.Types.ObjectId.isValid(deviceId) ? deviceId : null;
+  const normalizedDeviceIds = normalizeDeviceIdList(deviceIds, deviceId);
+  const primaryDeviceId = normalizedDeviceIds[0] || null;
+  const mode = ['CONFIGURE_LATER', 'CREATE_NEW', 'LINK_EXISTING'].includes(biometricConfigMode)
+    ? biometricConfigMode
+    : null;
 
-  if (cleanBioId && !cleanDeviceId) {
+  if (mode === 'CONFIGURE_LATER') {
+    await BiometricUserMapping.updateMany(
+      { employeeId: employee._id, status: 'ACTIVE' },
+      { $set: { status: 'INACTIVE' } }
+    );
+    employee.biometricConfigMode = 'CONFIGURE_LATER';
+    employee.biometricUserId = '';
+    employee.assignedDeviceId = null;
+    employee.assignedDeviceIds = [];
+    employee.biometricEnrollmentStatus = 'NOT_LINKED';
+    employee.biometricError = '';
+    employee.biometricLinkedAt = null;
+    return { employee, warning: '' };
+  }
+
+  let primaryDevice = null;
+  if (primaryDeviceId) {
+    primaryDevice = await BiometricDevice.findById(primaryDeviceId);
+    if (!primaryDevice || primaryDevice.isDeleted || primaryDevice.status === 'DELETED') {
+      const err = new Error('Selected biometric device not found.');
+      err.statusCode = 404;
+      throw err;
+    }
+    assertSameTenant(adminUser, primaryDevice.tenantId, 'Biometric device');
+    assertAdminBranchAccess(adminUser, primaryDevice.branchId);
+    if (String(primaryDevice.branchId) !== String(employee.branchId)) {
+      const err = new Error('Branch mismatch: assigned biometric device belongs to a different branch than the employee.');
+      err.statusCode = 409;
+      throw err;
+    }
+  }
+
+  // Validate all additional devices belong to same tenant/branch
+  const resolvedDevices = [];
+  for (const dId of normalizedDeviceIds) {
+    const dev = dId === String(primaryDevice?._id)
+      ? primaryDevice
+      : await BiometricDevice.findById(dId);
+    if (!dev || dev.isDeleted || dev.status === 'DELETED') {
+      const err = new Error('One of the selected biometric devices was not found.');
+      err.statusCode = 404;
+      throw err;
+    }
+    assertSameTenant(adminUser, dev.tenantId, 'Biometric device');
+    assertAdminBranchAccess(adminUser, dev.branchId);
+    if (String(dev.branchId) !== String(employee.branchId)) {
+      const err = new Error(`Branch mismatch: device "${dev.deviceName}" belongs to a different branch than the employee.`);
+      err.statusCode = 409;
+      throw err;
+    }
+    resolvedDevices.push(dev);
+  }
+
+  let cleanBioId = validateBiometricIdFormat(biometricUserId, primaryDevice);
+
+  if (mode === 'CREATE_NEW' && !primaryDevice) {
+    const err = new Error('Please select at least one biometric device to register the employee.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (mode === 'LINK_EXISTING' && (!primaryDevice || !cleanBioId)) {
+    const err = new Error('Please select a biometric device and enter the existing machine PIN.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (cleanBioId && !primaryDevice) {
     const err = new Error('Assigned Biometric Device is required when setting a Biometric User ID.');
     err.statusCode = 400;
     throw err;
   }
 
-  // Deactivate any previous active mapping owned by this employee if device or PIN changed
+  // If CREATE_NEW without manual PIN, allocate a unique device PIN safely
+  if (mode === 'CREATE_NEW' && primaryDevice && !cleanBioId) {
+    const { allocateUniqueBiometricPin } = require('./biometricEnrollmentService');
+    cleanBioId = await allocateUniqueBiometricPin(primaryDevice._id);
+  }
+
+  // Check conflicts across all selected devices BEFORE mutating mappings
+  if (cleanBioId && resolvedDevices.length > 0 && !INACTIVE_LIKE_STATUSES.includes(employee.employmentStatus)) {
+    for (const dev of resolvedDevices) {
+      await assertNoEmployeeBiometricConflict({
+        deviceId: dev._id,
+        biometricUserId: cleanBioId,
+        excludeEmployeeId: employee._id,
+      });
+    }
+  }
+
+  // Deactivate any previous active mapping owned by this employee not in the new device/PIN set
   await BiometricUserMapping.updateMany(
     {
       employeeId: employee._id,
       status: 'ACTIVE',
       $or: [
-        { deviceId: { $ne: cleanDeviceId } },
+        { deviceId: { $nin: resolvedDevices.map((d) => d._id) } },
         { biometricUserId: { $ne: cleanBioId } },
       ],
     },
     { $set: { status: 'INACTIVE' } }
   );
 
-  if (!cleanBioId || !cleanDeviceId) {
+  if (!cleanBioId || resolvedDevices.length === 0) {
+    employee.biometricConfigMode = mode || 'CONFIGURE_LATER';
     employee.biometricUserId = '';
-    employee.assignedDeviceId = cleanDeviceId;
+    employee.assignedDeviceId = primaryDevice?._id || null;
+    employee.assignedDeviceIds = resolvedDevices.map((d) => d._id);
     employee.biometricEnrollmentStatus = requestedStatus === 'ERROR' ? 'ERROR' : 'NOT_LINKED';
     employee.biometricError = requestedStatus === 'ERROR' ? String(biometricError || '').trim() : '';
     employee.biometricLinkedAt = null;
-    return employee;
+    return { employee, warning: '' };
   }
 
-  const device = await BiometricDevice.findById(cleanDeviceId);
-  if (!device) {
-    const err = new Error('Selected biometric device not found.');
-    err.statusCode = 404;
-    throw err;
-  }
-  assertAdminBranchAccess(adminUser, device.branchId);
-
-  if (String(device.branchId) !== String(employee.branchId)) {
-    const err = new Error('Branch mismatch: assigned biometric device belongs to a different branch than the employee.');
-    err.statusCode = 409;
-    throw err;
-  }
-
-  if (employee.employmentStatus === 'ACTIVE') {
-    await assertNoEmployeeBiometricConflict({
-      deviceId: device._id,
-      biometricUserId: cleanBioId,
-      excludeEmployeeId: employee._id,
+  // Record biometric consent if granted
+  if (biometricConsentGiven && !employee.biometricConsentGranted) {
+    const BiometricConsent = require('../models/BiometricConsent');
+    const consent = await BiometricConsent.create({
+      tenantId: employee.tenantId || getTenantId(adminUser) || null,
+      subjectType: 'EMPLOYEE',
+      employeeId: employee._id,
+      branchId: employee.branchId,
+      consentGiven: true,
+      consentVersion: 'v1.0',
+      purpose: 'Employee attendance verification and access control via branch biometric terminal.',
+      consentedAt: new Date(),
+      status: 'GRANTED',
     });
-
-    await BiometricUserMapping.findOneAndUpdate(
-      { deviceId: device._id, biometricUserId: cleanBioId },
-      {
-        biometricUserId: cleanBioId,
-        subjectType: 'EMPLOYEE',
-        employeeId: employee._id,
-        clientProfileId: null,
-        userId: null,
-        deviceId: device._id,
-        branchId: device.branchId,
-        status: 'ACTIVE',
-      },
-      { upsert: true, new: true }
-    );
-
-    await BiometricDeviceLog.create({
-      deviceId: device._id,
-      branchId: device.branchId,
-      category: 'USER_SYNC',
-      status: 'INFO',
-      action: 'EMPLOYEE_BIOMETRIC_MAPPED',
-      message: `Mapped Employee ${employee.fullName} (${employee.employeeId}) to Biometric User ID "${cleanBioId}" on ${device.deviceName}.`,
-      actorUserId: adminUser?._id || null,
-    });
+    employee.biometricConsentId = consent._id;
+    employee.biometricConsentGranted = true;
   }
 
-  const allowedStatuses = ['LINKED', 'PENDING_VERIFICATION', 'VERIFIED', 'ERROR'];
-  const nextBioStatus = allowedStatuses.includes(requestedStatus) ? requestedStatus : 'LINKED';
+  if (mode) {
+    employee.biometricConfigMode = mode;
+  }
+
+  if (!INACTIVE_LIKE_STATUSES.includes(employee.employmentStatus)) {
+    for (const dev of resolvedDevices) {
+      await BiometricUserMapping.findOneAndUpdate(
+        { deviceId: dev._id, biometricUserId: cleanBioId },
+        {
+          tenantId: employee.tenantId || dev.tenantId || null,
+          biometricUserId: cleanBioId,
+          subjectType: 'EMPLOYEE',
+          employeeId: employee._id,
+          clientProfileId: null,
+          userId: null,
+          deviceId: dev._id,
+          branchId: dev.branchId,
+          status: 'ACTIVE',
+        },
+        { upsert: true, new: true }
+      );
+
+      await BiometricDeviceLog.create({
+        tenantId: employee.tenantId || dev.tenantId || null,
+        deviceId: dev._id,
+        branchId: dev.branchId,
+        category: 'USER_SYNC',
+        status: 'INFO',
+        action: mode === 'LINK_EXISTING' ? 'EMPLOYEE_BIOMETRIC_LINKED' : 'EMPLOYEE_BIOMETRIC_MAPPED',
+        message: `${mode === 'LINK_EXISTING' ? 'Linked existing' : 'Mapped'} Employee ${employee.fullName} (${employee.employeeId}) to Biometric PIN "${cleanBioId}" on ${dev.deviceName}.`,
+        actorUserId: adminUser?._id || null,
+      });
+    }
+  }
 
   employee.biometricUserId = cleanBioId;
-  employee.assignedDeviceId = device._id;
-  employee.biometricEnrollmentStatus = nextBioStatus;
-  employee.biometricError = nextBioStatus === 'ERROR' ? String(biometricError || '').trim() : '';
+  employee.assignedDeviceId = primaryDevice._id;
+  employee.assignedDeviceIds = resolvedDevices.map((d) => d._id);
   employee.biometricLinkedAt = employee.biometricLinkedAt || new Date();
-  if (nextBioStatus === 'VERIFIED' && !employee.biometricVerifiedAt) {
-    employee.biometricVerifiedAt = new Date();
+
+  let warning = '';
+
+  if (mode === 'CREATE_NEW' && !INACTIVE_LIKE_STATUSES.includes(employee.employmentStatus)) {
+    // Queue real GymOS Connect / ADMS device user registration via biometricEnrollmentService
+    try {
+      const { startStaffBiometricEnrollment } = require('./biometricEnrollmentService');
+      await startStaffBiometricEnrollment(
+        {
+          subjectType: 'EMPLOYEE',
+          subjectId: employee._id,
+          deviceId: primaryDevice._id,
+          biometricUserId: cleanBioId,
+        },
+        adminUser
+      );
+      employee.biometricEnrollmentStatus = 'PENDING_VERIFICATION';
+      employee.biometricError = '';
+
+      // Queue sync jobs for any additional selected devices
+      if (resolvedDevices.length > 1) {
+        const BiometricEnrollment = require('../models/BiometricEnrollment');
+        const biometricDeviceSyncService = require('./biometricDeviceSyncService');
+        const enrollment = await BiometricEnrollment.findOne({
+          subjectType: 'EMPLOYEE',
+          employeeId: employee._id,
+        });
+        for (const extraDev of resolvedDevices.slice(1)) {
+          if (enrollment) {
+            await biometricDeviceSyncService.syncEnrollmentDeviceUser({
+              enrollment,
+              device: extraDev,
+              subject: { _id: employee._id, name: employee.fullName },
+              adminUser,
+            }).catch((err) => {
+              console.warn(`Extra device sync queue failed for ${extraDev.deviceName}:`, err.message);
+            });
+          }
+        }
+      }
+    } catch (syncErr) {
+      warning = syncErr.message || 'Biometric device synchronization could not be queued.';
+      employee.biometricEnrollmentStatus = 'ERROR';
+      employee.biometricError = warning;
+    }
+  } else {
+    // LINK_EXISTING or legacy status update: never falsely mark VERIFIED from form input
+    const allowedNonVerified = ['LINKED', 'PENDING_VERIFICATION', 'ERROR'];
+    const nextBioStatus = allowedNonVerified.includes(requestedStatus)
+      ? requestedStatus
+      : employee.biometricEnrollmentStatus === 'VERIFIED'
+        ? 'VERIFIED'
+        : 'LINKED';
+    employee.biometricEnrollmentStatus = nextBioStatus;
+    employee.biometricError = nextBioStatus === 'ERROR' ? String(biometricError || '').trim() : '';
+
+    if (mode === 'LINK_EXISTING') {
+      const BiometricEnrollment = require('../models/BiometricEnrollment');
+      const now = new Date();
+      await BiometricEnrollment.findOneAndUpdate(
+        { subjectType: 'EMPLOYEE', employeeId: employee._id, branchId: employee.branchId },
+        {
+          $set: {
+            tenantId: employee.tenantId || null,
+            subjectType: 'EMPLOYEE',
+            employeeId: employee._id,
+            branchId: employee.branchId,
+            assignedDeviceId: primaryDevice._id,
+            biometricUserId: cleanBioId,
+            enrollmentMethod: 'MANUAL_PHYSICAL',
+            adminApprovalStatus: 'APPROVED',
+            identityVerificationStatus: 'VERIFIED',
+            status: 'DEVICE_USER_READY',
+            deviceEnrollmentStatus: 'DEVICE_USER_SYNCED',
+            lastVerifiedAt: now,
+          },
+          $push: {
+            history: {
+              action: 'EMPLOYEE_EXISTING_BIOMETRIC_LINKED',
+              fromStatus: 'NOT_STARTED',
+              toStatus: 'DEVICE_USER_READY',
+              actorUserId: adminUser?._id || null,
+              timestamp: now,
+              note: `Linked existing device PIN "${cleanBioId}" on ${primaryDevice.deviceName} (unverified physical template until next punch).`,
+            },
+          },
+        },
+        { upsert: true, new: true }
+      );
+    }
   }
 
-  return employee;
+  return { employee, warning };
+};
+
+const getHighestEmployeeSequenceNumber = async (tenantFilter = {}) => {
+  const rows = await Employee.find({
+    ...tenantFilter,
+    employeeId: /^EMP\d+$/i,
+  })
+    .select('employeeId')
+    .lean();
+  let maxNum = 0;
+  for (const r of rows) {
+    const match = String(r.employeeId || '').match(/^EMP(\d+)$/i);
+    if (match) {
+      const num = parseInt(match[1], 10);
+      if (Number.isFinite(num) && num > maxNum) maxNum = num;
+    }
+  }
+  return maxNum;
 };
 
 const getNextEmployeeId = async (adminUser = null) => {
+  const tenantId = getTenantId(adminUser);
   const tenantFilter = getTenantFilter(adminUser);
+  const seqId = tenantId ? `${tenantId}:employee` : 'employee';
+  const highestExisting = await getHighestEmployeeSequenceNumber(tenantFilter);
+  if (highestExisting > 0) {
+    await ClientSequence.ensureSequenceFloor({
+      seqId,
+      tenantId,
+      sequenceKey: 'employee',
+      minSequence: highestExisting,
+    });
+  }
+
   for (let i = 0; i < 20; i += 1) {
-    const candidate = await ClientSequence.getNextEmployeeId();
+    const candidate = await ClientSequence.getNextEmployeeId({ tenantId });
     const exists = await Employee.exists({ ...tenantFilter, employeeId: candidate });
     if (!exists) return candidate;
   }
-  const count = await Employee.countDocuments(tenantFilter);
-  return `EMP${String(count + 100).padStart(3, '0')}`;
+  const fallbackNum = Math.max(highestExisting + 1, (await Employee.countDocuments(tenantFilter)) + 1);
+  return `EMP${String(fallbackNum).padStart(3, '0')}`;
 };
 
 const previewNextEmployeeId = async (adminUser = null) => {
+  const tenantId = getTenantId(adminUser);
   const tenantFilter = getTenantFilter(adminUser);
-  const seqDoc = await ClientSequence.findById('employee').lean();
-  let nextNum = (seqDoc?.sequence || 0) + 1;
+  const seqId = tenantId ? `${tenantId}:employee` : 'employee';
+  const [seqDoc, highestExisting] = await Promise.all([
+    ClientSequence.findById(seqId).lean(),
+    getHighestEmployeeSequenceNumber(tenantFilter),
+  ]);
+  let nextNum = Math.max(seqDoc?.sequence || 0, highestExisting) + 1;
   for (let i = 0; i < 50; i += 1) {
     const candidate = `EMP${String(nextNum).padStart(3, '0')}`;
     const exists = await Employee.exists({ ...tenantFilter, employeeId: candidate });
@@ -262,14 +636,143 @@ const previewNextEmployeeId = async (adminUser = null) => {
   return `EMP${String(nextNum).padStart(3, '0')}`;
 };
 
+const getEmployeeFormOptions = async (query = {}, adminUser = null) => {
+  const tenantFilter = getTenantFilter(adminUser);
+  const [departments, designations, nextEmployeeId] = await Promise.all([
+    Employee.distinct('department', tenantFilter),
+    Employee.distinct('designation', tenantFilter),
+    previewNextEmployeeId(adminUser),
+  ]);
+
+  return {
+    departments: departments.filter(Boolean).sort((a, b) => a.localeCompare(b)),
+    designations: designations.filter(Boolean).sort((a, b) => a.localeCompare(b)),
+    nextEmployeeId,
+  };
+};
+
+const checkDuplicateEmployee = async (payload = {}, adminUser = null) => {
+  const tenantFilter = getTenantFilter(adminUser);
+  const excludeId =
+    payload.excludeEmployeeId && mongoose.Types.ObjectId.isValid(payload.excludeEmployeeId)
+      ? payload.excludeEmployeeId
+      : null;
+
+  const orClauses = [];
+  const rawPhone = String(payload.phone || '').trim();
+  const phoneDigits = rawPhone.replace(/\D/g, '');
+  if (phoneDigits.length >= 7) {
+    const last10 = phoneDigits.slice(-10);
+    const flexPattern = last10
+      .split('')
+      .map((d) => d.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .join('[\\s()-]*');
+    orClauses.push({ phone: new RegExp(`${flexPattern}$`) });
+  }
+  const rawEmail = String(payload.email || '').trim().toLowerCase();
+  if (rawEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
+    orClauses.push({ email: rawEmail });
+  }
+
+  if (orClauses.length === 0) {
+    return { hasDuplicate: false, matches: [] };
+  }
+
+  const matches = await Employee.find({
+    ...tenantFilter,
+    ...(excludeId ? { _id: { $ne: excludeId } } : {}),
+    $or: orClauses,
+  })
+    .select('employeeId fullName phone email department designation employmentStatus')
+    .limit(5)
+    .lean();
+
+  return {
+    hasDuplicate: matches.length > 0,
+    matches,
+  };
+};
+
+const getDeviceRegisteredUsers = async (deviceId, query = {}, adminUser = null) => {
+  if (!mongoose.Types.ObjectId.isValid(deviceId)) {
+    const err = new Error('Invalid biometric device ID.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const device = await BiometricDevice.findById(deviceId)
+    .select('_id deviceName model manufacturer branchId tenantId status lastSeenAt isDeleted')
+    .lean();
+
+  if (!device || device.isDeleted || device.status === 'DELETED') {
+    const err = new Error('Biometric device not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  assertSameTenant(adminUser, device.tenantId, 'Biometric device');
+  assertAdminBranchAccess(adminUser, device.branchId);
+
+  const search = String(query.search || '').trim().toLowerCase();
+  const mappings = await BiometricUserMapping.find({ deviceId: device._id })
+    .populate('clientProfileId', 'clientId name phone')
+    .populate('employeeId', 'employeeId fullName phone department')
+    .sort({ biometricUserId: 1 })
+    .lean();
+
+  const users = mappings
+    .map((m) => {
+      const ownerName =
+        m.employeeId?.fullName ||
+        m.clientProfileId?.name ||
+        'Unassigned device user';
+      const ownerCode =
+        m.employeeId?.employeeId ||
+        m.clientProfileId?.clientId ||
+        '';
+      return {
+        _id: String(m._id),
+        biometricUserId: m.biometricUserId,
+        subjectType: m.subjectType || 'CLIENT',
+        status: m.status,
+        ownerName,
+        ownerCode,
+        employeeId: m.employeeId?._id ? String(m.employeeId._id) : null,
+        clientProfileId: m.clientProfileId?._id ? String(m.clientProfileId._id) : null,
+        isAvailableForEmployeeLink:
+          m.status === 'INACTIVE' || (!m.employeeId && !m.clientProfileId),
+      };
+    })
+    .filter((u) => {
+      if (!search) return true;
+      return (
+        u.biometricUserId.toLowerCase().includes(search) ||
+        u.ownerName.toLowerCase().includes(search) ||
+        u.ownerCode.toLowerCase().includes(search)
+      );
+    });
+
+  return {
+    device: {
+      _id: String(device._id),
+      deviceName: device.deviceName,
+      model: device.model,
+      manufacturer: device.manufacturer,
+      status: device.status,
+      lastSeenAt: device.lastSeenAt,
+    },
+    users,
+  };
+};
+
 const getEmployeeOverview = async (query = {}, adminUser = null) => {
   const branchObjectId = await resolveScopedBranchFilter(query.branchId, adminUser);
   const filter = { ...getTenantFilter(adminUser), ...(branchObjectId ? { branchId: branchObjectId } : {}) };
 
   const [totalEmployees, activeEmployees, inactiveEmployees, withoutBiometricId, departments] = await Promise.all([
     Employee.countDocuments(filter),
-    Employee.countDocuments({ ...filter, employmentStatus: 'ACTIVE' }),
-    Employee.countDocuments({ ...filter, employmentStatus: 'INACTIVE' }),
+    Employee.countDocuments({ ...filter, employmentStatus: { $in: ['ACTIVE', 'ON_LEAVE'] } }),
+    Employee.countDocuments({ ...filter, employmentStatus: { $in: INACTIVE_LIKE_STATUSES } }),
     Employee.countDocuments({
       ...filter,
       employmentStatus: 'ACTIVE',
@@ -454,6 +957,8 @@ const createEmployee = async (payload = {}, photoFile = null, adminUser = null) 
     throw err;
   }
 
+  validateEmployeeFields(payload, { isEdit: false });
+
   if (!mongoose.Types.ObjectId.isValid(branchId)) {
     const err = new Error('A valid branch ID is required.');
     err.statusCode = 400;
@@ -469,11 +974,12 @@ const createEmployee = async (payload = {}, photoFile = null, adminUser = null) 
   assertSameTenant(adminUser, branch.tenantId, 'Branch');
   assertAdminBranchAccess(adminUser, branch._id);
 
+  const tenantScope = getTenantFilter(adminUser);
   let employeeId = String(payload.employeeId || '').trim().toUpperCase();
   if (!employeeId) {
     employeeId = await getNextEmployeeId(adminUser);
   } else {
-    const dup = await Employee.exists({ ...getTenantFilter(adminUser), employeeId });
+    const dup = await Employee.exists({ ...tenantScope, employeeId });
     if (dup) {
       const err = new Error(`Employee ID "${employeeId}" is already in use.`);
       err.statusCode = 409;
@@ -481,7 +987,18 @@ const createEmployee = async (payload = {}, photoFile = null, adminUser = null) 
     }
   }
 
-  const employmentStatus = payload.employmentStatus === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE';
+  const employmentStatus = VALID_EMPLOYMENT_STATUSES.includes(payload.employmentStatus)
+    ? payload.employmentStatus
+    : 'ACTIVE';
+  const employmentType = VALID_EMPLOYMENT_TYPES.includes(payload.employmentType)
+    ? payload.employmentType
+    : 'FULL_TIME';
+  const biometricConfigMode = ['CONFIGURE_LATER', 'CREATE_NEW', 'LINK_EXISTING'].includes(payload.biometricConfigMode)
+    ? payload.biometricConfigMode
+    : payload.biometricUserId || payload.assignedDeviceId
+      ? 'LINK_EXISTING'
+      : 'CONFIGURE_LATER';
+
   const employee = new Employee({
     tenantId: getTenantId(adminUser) || branch.tenantId || null,
     employeeId,
@@ -495,9 +1012,10 @@ const createEmployee = async (payload = {}, photoFile = null, adminUser = null) 
     designation,
     branchId: branch._id,
     joiningDate: payload.joiningDate ? new Date(payload.joiningDate) : new Date(),
-    employmentType: payload.employmentType || 'FULL_TIME',
+    employmentType,
     employmentStatus,
-    exitDate: payload.exitDate ? new Date(payload.exitDate) : null,
+    exitDate: payload.exitDate && INACTIVE_LIKE_STATUSES.includes(employmentStatus) ? new Date(payload.exitDate) : null,
+    biometricConfigMode,
     createdBy: adminUser?._id || null,
     updatedBy: adminUser?._id || null,
     statusHistory: [
@@ -515,34 +1033,60 @@ const createEmployee = async (payload = {}, photoFile = null, adminUser = null) 
     employee.profilePhoto = await saveEmployeePhoto(employeeId, photoFile.buffer);
   }
 
-  // Save first so employee._id exists for BiometricUserMapping, rolling back if biometric conflict occurs
+  let biometricWarning = '';
+  const hasBiometricRequest =
+    biometricConfigMode !== 'CONFIGURE_LATER' ||
+    Boolean(payload.biometricUserId) ||
+    Boolean(payload.assignedDeviceId) ||
+    Boolean(payload.assignedDeviceIds);
+
   try {
     await employee.save();
-    if (payload.biometricUserId || payload.assignedDeviceId || payload.biometricEnrollmentStatus) {
-      await syncEmployeeBiometricMapping({
-        employee,
-        deviceId: payload.assignedDeviceId,
-        biometricUserId: payload.biometricUserId,
-        requestedStatus: payload.biometricEnrollmentStatus,
-        biometricError: payload.biometricError,
-        adminUser,
-      });
-      await employee.save();
-    }
   } catch (err) {
-    if (employee._id) {
-      await Employee.deleteOne({ _id: employee._id }).catch(() => {});
-    }
     if (employee.profilePhoto) {
       await deleteEmployeePhotoIfLocal(employee.profilePhoto);
     }
     throw err;
   }
 
-  return Employee.findById(employee._id)
+  if (hasBiometricRequest) {
+    try {
+      const syncOut = await syncEmployeeBiometricMapping({
+        employee,
+        deviceId: payload.assignedDeviceId,
+        deviceIds: payload.assignedDeviceIds,
+        biometricUserId: payload.biometricUserId,
+        biometricConfigMode,
+        biometricConsentGiven:
+          payload.biometricConsentGiven === true || payload.biometricConsentGiven === 'true',
+        requestedStatus: payload.biometricEnrollmentStatus,
+        biometricError: payload.biometricError,
+        adminUser,
+      });
+      biometricWarning = syncOut?.warning || '';
+      await employee.save();
+    } catch (bioErr) {
+      if ([400, 403, 404, 409].includes(bioErr.statusCode)) {
+        await Employee.deleteOne({ _id: employee._id }).catch(() => {});
+        if (employee.profilePhoto) {
+          await deleteEmployeePhotoIfLocal(employee.profilePhoto);
+        }
+        throw bioErr;
+      }
+      biometricWarning = bioErr.message || 'Biometric configuration failed after employee creation.';
+      employee.biometricEnrollmentStatus = 'ERROR';
+      employee.biometricError = biometricWarning;
+      await employee.save().catch(() => {});
+    }
+  }
+
+  const populated = await Employee.findById(employee._id)
     .populate('branchId', 'name city code')
-    .populate('assignedDeviceId', 'deviceName model serialNumber status')
+    .populate('assignedDeviceId', 'deviceName model serialNumber status lastSeenAt')
+    .populate('assignedDeviceIds', 'deviceName model serialNumber status lastSeenAt')
     .lean();
+
+  return { employee: populated, biometricWarning };
 };
 
 const updateEmployee = async (id, payload = {}, photoFile = null, adminUser = null) => {
@@ -579,6 +1123,15 @@ const updateEmployee = async (id, payload = {}, photoFile = null, adminUser = nu
     employee.branchId = branch._id;
   }
 
+  validateEmployeeFields(
+    {
+      ...payload,
+      joiningDate: payload.joiningDate !== undefined ? payload.joiningDate : employee.joiningDate,
+      exitDate: payload.exitDate !== undefined ? payload.exitDate : employee.exitDate,
+    },
+    { isEdit: true }
+  );
+
   if (payload.employeeId !== undefined) {
     const nextCode = String(payload.employeeId).trim().toUpperCase();
     if (!nextCode) {
@@ -587,7 +1140,11 @@ const updateEmployee = async (id, payload = {}, photoFile = null, adminUser = nu
       throw err;
     }
     if (nextCode !== employee.employeeId) {
-      const dup = await Employee.exists({ employeeId: nextCode, _id: { $ne: employee._id } });
+      const dup = await Employee.exists({
+        ...getTenantFilter(adminUser),
+        employeeId: nextCode,
+        _id: { $ne: employee._id },
+      });
       if (dup) {
         const err = new Error(`Employee ID "${nextCode}" is already assigned to another employee.`);
         err.statusCode = 409;
@@ -606,8 +1163,22 @@ const updateEmployee = async (id, payload = {}, photoFile = null, adminUser = nu
   if (payload.department !== undefined) employee.department = String(payload.department).trim();
   if (payload.designation !== undefined) employee.designation = String(payload.designation).trim();
   if (payload.joiningDate !== undefined && payload.joiningDate) employee.joiningDate = new Date(payload.joiningDate);
-  if (payload.employmentType !== undefined) employee.employmentType = payload.employmentType;
-  if (payload.exitDate !== undefined) employee.exitDate = payload.exitDate ? new Date(payload.exitDate) : null;
+  if (payload.employmentType !== undefined && VALID_EMPLOYMENT_TYPES.includes(payload.employmentType)) {
+    employee.employmentType = payload.employmentType;
+  }
+  const prevStatus = employee.employmentStatus;
+  if (payload.employmentStatus !== undefined && VALID_EMPLOYMENT_STATUSES.includes(payload.employmentStatus)) {
+    employee.employmentStatus = payload.employmentStatus;
+  }
+  if (payload.exitDate !== undefined) {
+    employee.exitDate = payload.exitDate ? new Date(payload.exitDate) : null;
+  } else if (!INACTIVE_LIKE_STATUSES.includes(employee.employmentStatus)) {
+    employee.exitDate = null;
+  }
+  const transitionedToInactive =
+    !INACTIVE_LIKE_STATUSES.includes(prevStatus) && INACTIVE_LIKE_STATUSES.includes(employee.employmentStatus);
+  const transitionedToActive =
+    INACTIVE_LIKE_STATUSES.includes(prevStatus) && !INACTIVE_LIKE_STATUSES.includes(employee.employmentStatus);
 
   if (photoFile && photoFile.buffer) {
     const oldPhoto = employee.profilePhoto;
@@ -620,15 +1191,21 @@ const updateEmployee = async (id, payload = {}, photoFile = null, adminUser = nu
   }
 
   const hasBiometricFields =
+    payload.biometricConfigMode !== undefined ||
     payload.biometricUserId !== undefined ||
     payload.assignedDeviceId !== undefined ||
+    payload.assignedDeviceIds !== undefined ||
     payload.biometricEnrollmentStatus !== undefined;
 
   if (hasBiometricFields) {
     await syncEmployeeBiometricMapping({
       employee,
       deviceId: payload.assignedDeviceId !== undefined ? payload.assignedDeviceId : employee.assignedDeviceId,
+      deviceIds: payload.assignedDeviceIds !== undefined ? payload.assignedDeviceIds : employee.assignedDeviceIds,
       biometricUserId: payload.biometricUserId !== undefined ? payload.biometricUserId : employee.biometricUserId,
+      biometricConfigMode: payload.biometricConfigMode,
+      biometricConsentGiven:
+        payload.biometricConsentGiven === true || payload.biometricConsentGiven === 'true',
       requestedStatus:
         payload.biometricEnrollmentStatus !== undefined
           ? payload.biometricEnrollmentStatus
@@ -640,18 +1217,47 @@ const updateEmployee = async (id, payload = {}, photoFile = null, adminUser = nu
 
   employee.updatedBy = adminUser?._id || null;
   employee.statusHistory.push({
-    action: 'UPDATED',
-    fromStatus: employee.employmentStatus,
+    action: transitionedToInactive ? 'DEACTIVATED' : transitionedToActive ? 'REACTIVATED' : 'UPDATED',
+    fromStatus: prevStatus,
     toStatus: employee.employmentStatus,
     actorUserId: adminUser?._id || null,
-    reason: 'Employee details updated',
+    reason: transitionedToInactive
+      ? `Status changed to ${employee.employmentStatus}`
+      : transitionedToActive
+        ? `Status restored to ${employee.employmentStatus}`
+        : 'Employee details updated',
   });
 
   await employee.save();
 
+  if (transitionedToInactive) {
+    await BiometricUserMapping.updateMany(
+      { employeeId: employee._id, status: 'ACTIVE' },
+      { $set: { status: 'INACTIVE' } }
+    );
+    if (employee.biometricUserId && employee.assignedDeviceId) {
+      const { syncStaffDeviceAccess } = require('./biometricAccessControlService');
+      await syncStaffDeviceAccess({
+        subjectType: 'EMPLOYEE',
+        subjectId: employee._id,
+        name: employee.fullName,
+        biometricUserId: employee.biometricUserId,
+        assignedDeviceId: employee.assignedDeviceId,
+        branchId: employee.branchId,
+        allowed: false,
+        actorUserId: adminUser?._id || null,
+        reason: `EMPLOYEE_${employee.employmentStatus}`,
+        now: new Date(),
+      }).catch((err) => {
+        console.warn('Employee status change biometric revoke error:', err.message);
+      });
+    }
+  }
+
   return Employee.findById(employee._id)
     .populate('branchId', 'name city code')
-    .populate('assignedDeviceId', 'deviceName model serialNumber status')
+    .populate('assignedDeviceId', 'deviceName model serialNumber status lastSeenAt')
+    .populate('assignedDeviceIds', 'deviceName model serialNumber status lastSeenAt')
     .lean();
 };
 
@@ -715,12 +1321,13 @@ const deactivateEmployee = async (id, { reason = '', exitDate = null } = {}, adm
   assertSameTenant(adminUser, employee.tenantId, 'Employee');
   assertAdminBranchAccess(adminUser, employee.branchId);
 
-  if (employee.employmentStatus === 'INACTIVE') {
-    const err = new Error('Employee is already inactive.');
+  if (INACTIVE_LIKE_STATUSES.includes(employee.employmentStatus)) {
+    const err = new Error(`Employee is already ${employee.employmentStatus.toLowerCase()}.`);
     err.statusCode = 409;
     throw err;
   }
 
+  const prevStatus = employee.employmentStatus;
   const now = new Date();
   employee.employmentStatus = 'INACTIVE';
   employee.exitDate = exitDate ? new Date(exitDate) : employee.exitDate || now;
@@ -730,7 +1337,7 @@ const deactivateEmployee = async (id, { reason = '', exitDate = null } = {}, adm
   employee.updatedBy = adminUser?._id || null;
   employee.statusHistory.push({
     action: 'DEACTIVATED',
-    fromStatus: 'ACTIVE',
+    fromStatus: prevStatus,
     toStatus: 'INACTIVE',
     actorUserId: adminUser?._id || null,
     reason: employee.deactivationReason || 'Safe deactivation',
@@ -860,6 +1467,10 @@ const reactivateEmployee = async (id, { reason = '' } = {}, adminUser = null) =>
 
 module.exports = {
   previewNextEmployeeId,
+  getNextEmployeeId,
+  getEmployeeFormOptions,
+  checkDuplicateEmployee,
+  getDeviceRegisteredUsers,
   getEmployeeOverview,
   listEmployees,
   getEmployeeById,

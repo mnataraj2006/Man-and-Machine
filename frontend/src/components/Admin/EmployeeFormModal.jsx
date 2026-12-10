@@ -1,23 +1,41 @@
-import React, { useState, useEffect } from 'react';
-import { X, User, Briefcase, Fingerprint, AlertCircle, Save } from 'lucide-react';
-import TrainerPhotoField from './TrainerPhotoField.jsx';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import {
+  X,
+  User,
+  Briefcase,
+  AlertCircle,
+  AlertTriangle,
+  Save,
+  Upload,
+  Trash2,
+  Camera,
+  Lock,
+} from 'lucide-react';
+import TrainerAvatar, { resolveMediaUrl } from '../UI/TrainerAvatar.jsx';
+import SearchableCreatableSelect from './SearchableCreatableSelect.jsx';
+import EmployeeBiometricFormSection from './EmployeeBiometricFormSection.jsx';
 import employeeService from '../../services/employeeService.js';
 
-const BIOMETRIC_STATUS_OPTIONS = [
-  { value: 'NOT_LINKED', label: 'Not Linked' },
-  { value: 'LINKED', label: 'Linked' },
-  { value: 'PENDING_VERIFICATION', label: 'Pending Verification' },
-  { value: 'VERIFIED', label: 'Verified' },
-  { value: 'ERROR', label: 'Error' },
-];
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const ALLOWED_PHOTO_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
 
 const EMPLOYMENT_TYPES = [
-  { value: 'FULL_TIME', label: 'Full Time' },
-  { value: 'PART_TIME', label: 'Part Time' },
+  { value: 'FULL_TIME', label: 'Full-time' },
+  { value: 'PART_TIME', label: 'Part-time' },
   { value: 'CONTRACT', label: 'Contract' },
+  { value: 'TEMPORARY', label: 'Temporary' },
   { value: 'INTERN', label: 'Intern' },
-  { value: 'OTHER', label: 'Other' },
 ];
+
+const EMPLOYMENT_STATUSES = [
+  { value: 'ACTIVE', label: 'Active' },
+  { value: 'ON_LEAVE', label: 'On leave' },
+  { value: 'INACTIVE', label: 'Inactive' },
+  { value: 'RESIGNED', label: 'Resigned' },
+  { value: 'TERMINATED', label: 'Terminated' },
+];
+
+const EXIT_REQUIRED_STATUSES = ['INACTIVE', 'RESIGNED', 'TERMINATED'];
 
 const toDateInput = (val) => {
   if (!val) return '';
@@ -28,17 +46,49 @@ const toDateInput = (val) => {
   }
 };
 
-export default function EmployeeFormModal({
-  isOpen,
-  mode = 'create', // 'create' | 'edit'
-  employee = null,
-  branches = [],
-  devices = [],
-  defaultBranchId = '',
-  onClose,
-  onSuccess,
-}) {
-  const [form, setForm] = useState({
+const todayIso = () => new Date().toISOString().slice(0, 10);
+
+const buildInitialForm = ({ mode, employee, branches, defaultBranchId }) => {
+  if (mode === 'edit' && employee) {
+    const devIds = Array.isArray(employee.assignedDeviceIds) && employee.assignedDeviceIds.length > 0
+      ? employee.assignedDeviceIds.map((d) => String(d?._id || d))
+      : employee.assignedDeviceId
+        ? [String(employee.assignedDeviceId?._id || employee.assignedDeviceId)]
+        : [];
+    const inferredMode =
+      employee.biometricConfigMode && ['CONFIGURE_LATER', 'CREATE_NEW', 'LINK_EXISTING'].includes(employee.biometricConfigMode)
+        ? employee.biometricConfigMode
+        : employee.biometricUserId
+          ? 'LINK_EXISTING'
+          : 'CONFIGURE_LATER';
+
+    return {
+      fullName: employee.fullName || '',
+      employeeId: employee.employeeId || '',
+      gender: employee.gender || '',
+      dateOfBirth: toDateInput(employee.dateOfBirth),
+      phone: employee.phone || '',
+      email: employee.email || '',
+      address: employee.address || '',
+      department: employee.department || '',
+      designation: employee.designation || '',
+      branchId: String(employee.branchId?._id || employee.branchId || ''),
+      joiningDate: toDateInput(employee.joiningDate) || todayIso(),
+      employmentType: employee.employmentType || 'FULL_TIME',
+      employmentStatus: employee.employmentStatus || 'ACTIVE',
+      exitDate: toDateInput(employee.exitDate),
+      biometricConfigMode: inferredMode,
+      assignedDeviceIds: devIds,
+      biometricUserId: employee.biometricUserId || '',
+      biometricConsentGiven: Boolean(employee.biometricConsentGranted || employee.biometricUserId),
+    };
+  }
+
+  const initialBranch =
+    (defaultBranchId && defaultBranchId !== 'ALL' ? String(defaultBranchId) : '') ||
+    String(branches[0]?._id || '');
+
+  return {
     fullName: '',
     employeeId: '',
     gender: '',
@@ -48,136 +98,354 @@ export default function EmployeeFormModal({
     address: '',
     department: '',
     designation: '',
-    branchId: '',
-    joiningDate: new Date().toISOString().slice(0, 10),
+    branchId: initialBranch,
+    joiningDate: todayIso(),
     employmentType: 'FULL_TIME',
     employmentStatus: 'ACTIVE',
     exitDate: '',
+    biometricConfigMode: 'CONFIGURE_LATER',
+    assignedDeviceIds: [],
     biometricUserId: '',
-    assignedDeviceId: '',
-    biometricEnrollmentStatus: 'NOT_LINKED',
-    biometricError: '',
-  });
-  const [photoFile, setPhotoFile] = useState(null);
-  const [removePhoto, setRemovePhoto] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [formError, setFormError] = useState('');
+    biometricConsentGiven: false,
+  };
+};
 
+export default function EmployeeFormModal({
+  isOpen,
+  mode = 'create',
+  employee = null,
+  branches = [],
+  devices = [],
+  defaultBranchId = '',
+  onClose,
+  onSuccess,
+}) {
+  const [form, setForm] = useState(() =>
+    buildInitialForm({ mode, employee, branches, defaultBranchId })
+  );
+  const [initialSnapshot, setInitialSnapshot] = useState('');
+  const [departments, setDepartments] = useState([]);
+  const [designations, setDesignations] = useState([]);
+
+  const [photoFile, setPhotoFile] = useState(null);
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState('');
+  const [photoError, setPhotoError] = useState('');
+  const [removePhoto, setRemovePhoto] = useState(false);
+
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [formError, setFormError] = useState('');
+  const [duplicateMatches, setDuplicateMatches] = useState([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
+
+  const photoInputRef = useRef(null);
+  const nameInputRef = useRef(null);
+  const submittingRef = useRef(false);
+
+  // Lock background scroll while modal is open
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [isOpen]);
+
+  // Initialize form & load tenant-specific options
   useEffect(() => {
     if (!isOpen) return;
-    setFormError('');
+    const initial = buildInitialForm({ mode, employee, branches, defaultBranchId });
+    setForm(initial);
+    setInitialSnapshot(JSON.stringify(initial));
     setPhotoFile(null);
+    setPhotoError('');
     setRemovePhoto(false);
+    setFieldErrors({});
+    setFormError('');
+    setDuplicateMatches([]);
+    setConfirmDiscardOpen(false);
+    submittingRef.current = false;
 
-    if (mode === 'edit' && employee) {
-      setForm({
-        fullName: employee.fullName || '',
-        employeeId: employee.employeeId || '',
-        gender: employee.gender || '',
-        dateOfBirth: toDateInput(employee.dateOfBirth),
-        phone: employee.phone || '',
-        email: employee.email || '',
-        address: employee.address || '',
-        department: employee.department || '',
-        designation: employee.designation || '',
-        branchId: employee.branchId?._id || employee.branchId || '',
-        joiningDate: toDateInput(employee.joiningDate) || new Date().toISOString().slice(0, 10),
-        employmentType: employee.employmentType || 'FULL_TIME',
-        employmentStatus: employee.employmentStatus || 'ACTIVE',
-        exitDate: toDateInput(employee.exitDate),
-        biometricUserId: employee.biometricUserId || '',
-        assignedDeviceId: employee.assignedDeviceId?._id || employee.assignedDeviceId || '',
-        biometricEnrollmentStatus: employee.biometricEnrollmentStatus || 'NOT_LINKED',
-        biometricError: employee.biometricError || '',
-      });
-    } else {
-      const initialBranch =
-        (defaultBranchId && defaultBranchId !== 'ALL' ? defaultBranchId : '') ||
-        branches[0]?._id ||
-        '';
-      setForm({
-        fullName: '',
-        employeeId: '',
-        gender: '',
-        dateOfBirth: '',
-        phone: '',
-        email: '',
-        address: '',
-        department: '',
-        designation: '',
-        branchId: initialBranch,
-        joiningDate: new Date().toISOString().slice(0, 10),
-        employmentType: 'FULL_TIME',
-        employmentStatus: 'ACTIVE',
-        exitDate: '',
-        biometricUserId: '',
-        assignedDeviceId: '',
-        biometricEnrollmentStatus: 'NOT_LINKED',
-        biometricError: '',
+    employeeService
+      .getFormOptions()
+      .then((res) => {
+        if (Array.isArray(res?.departments)) setDepartments(res.departments);
+        if (Array.isArray(res?.designations)) setDesignations(res.designations);
+        if (mode === 'create' && res?.nextEmployeeId) {
+          setForm((prev) => {
+            const updated = { ...prev, employeeId: prev.employeeId || res.nextEmployeeId };
+            setInitialSnapshot(JSON.stringify(updated));
+            return updated;
+          });
+        }
+      })
+      .catch(() => {
+        if (mode === 'create') {
+          employeeService
+            .getNextEmployeeId()
+            .then((res) => {
+              if (res?.nextEmployeeId) {
+                setForm((prev) => {
+                  const updated = { ...prev, employeeId: prev.employeeId || res.nextEmployeeId };
+                  setInitialSnapshot(JSON.stringify(updated));
+                  return updated;
+                });
+              }
+            })
+            .catch(() => {});
+        }
       });
 
+    setTimeout(() => {
+      nameInputRef.current?.focus();
+    }, 40);
+  }, [isOpen, mode, employee, defaultBranchId, branches]);
+
+  // Photo object URL lifecycle
+  useEffect(() => {
+    if (!photoFile) {
+      setPhotoPreviewUrl('');
+      return undefined;
+    }
+    const url = URL.createObjectURL(photoFile);
+    setPhotoPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photoFile]);
+
+  // Debounced duplicate check on phone / email
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const phoneDigits = String(form.phone || '').replace(/\D/g, '');
+    const emailClean = String(form.email || '').trim();
+    if (phoneDigits.length < 7 && !emailClean) {
+      setDuplicateMatches([]);
+      return undefined;
+    }
+    const timer = setTimeout(() => {
       employeeService
-        .getNextEmployeeId()
+        .checkDuplicate({
+          phone: form.phone,
+          email: form.email,
+          excludeEmployeeId: mode === 'edit' ? employee?._id : undefined,
+        })
         .then((res) => {
-          if (res?.nextEmployeeId) {
-            setForm((prev) => ({ ...prev, employeeId: prev.employeeId || res.nextEmployeeId }));
-          }
+          setDuplicateMatches(res?.matches || []);
         })
         .catch(() => {});
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [isOpen, form.phone, form.email, mode, employee]);
+
+  const isDirty = useMemo(() => {
+    if (!isOpen) return false;
+    return JSON.stringify(form) !== initialSnapshot || Boolean(photoFile) || removePhoto;
+  }, [isOpen, form, initialSnapshot, photoFile, removePhoto]);
+
+  const requestClose = useCallback(() => {
+    if (submitting) return;
+    if (isDirty) {
+      setConfirmDiscardOpen(true);
+    } else {
+      onClose?.();
     }
-  }, [isOpen, mode, employee, defaultBranchId, branches]);
+  }, [submitting, isDirty, onClose]);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (confirmDiscardOpen) {
+          setConfirmDiscardOpen(false);
+        } else {
+          requestClose();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, confirmDiscardOpen, requestClose]);
 
   if (!isOpen) return null;
 
   const branchDevices = devices.filter(
-    (d) => !form.branchId || String(d.branchId?._id || d.branchId) === String(form.branchId)
+    (d) =>
+      d.isActive !== false &&
+      d.status !== 'DISABLED' &&
+      (!form.branchId || String(d.branchId?._id || d.branchId) === String(form.branchId))
   );
 
+  const effectivePhotoUrl =
+    photoPreviewUrl || (mode === 'edit' && !removePhoto ? resolveMediaUrl(employee?.profilePhoto) : '');
+  const hasPhoto = Boolean(effectivePhotoUrl);
+  const showExitDate = EXIT_REQUIRED_STATUSES.includes(form.employmentStatus);
+
   const handleFieldChange = (key, value) => {
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+
     setForm((prev) => {
       const next = { ...prev, [key]: value };
       if (key === 'branchId') {
-        const stillMatches = devices.some(
-          (d) => String(d._id) === String(prev.assignedDeviceId) && String(d.branchId?._id || d.branchId) === String(value)
-        );
-        if (!stillMatches) next.assignedDeviceId = '';
+        const validIds = devices
+          .filter((d) => String(d.branchId?._id || d.branchId) === String(value))
+          .map((d) => String(d._id));
+        next.assignedDeviceIds = prev.assignedDeviceIds.filter((id) => validIds.includes(id));
       }
-      if (key === 'biometricUserId') {
-        if (value.trim() && prev.biometricEnrollmentStatus === 'NOT_LINKED') {
-          next.biometricEnrollmentStatus = 'LINKED';
-        } else if (!value.trim()) {
-          next.biometricEnrollmentStatus = 'NOT_LINKED';
-        }
+      if (key === 'employmentStatus' && !EXIT_REQUIRED_STATUSES.includes(value)) {
+        next.exitDate = '';
       }
       return next;
     });
   };
 
+  const handleToggleDevice = (deviceId) => {
+    setFieldErrors((prev) => {
+      if (!prev.assignedDeviceIds) return prev;
+      const next = { ...prev };
+      delete next.assignedDeviceIds;
+      return next;
+    });
+    setForm((prev) => {
+      const exists = prev.assignedDeviceIds.includes(deviceId);
+      const nextIds = exists
+        ? prev.assignedDeviceIds.filter((id) => id !== deviceId)
+        : [...prev.assignedDeviceIds, deviceId];
+      return { ...prev, assignedDeviceIds: nextIds };
+    });
+  };
+
+  const handlePhotoSelect = (e) => {
+    setPhotoError('');
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!ALLOWED_PHOTO_TYPES.includes(String(file.type || '').toLowerCase())) {
+      setPhotoError('Unsupported format. Please select a JPG, PNG, or WEBP image.');
+      e.target.value = '';
+      return;
+    }
+    if (file.size > MAX_PHOTO_BYTES) {
+      setPhotoError('Image exceeds the 5 MB size limit.');
+      e.target.value = '';
+      return;
+    }
+    setPhotoFile(file);
+    setRemovePhoto(false);
+    e.target.value = '';
+  };
+
+  const handlePhotoRemove = () => {
+    setPhotoError('');
+    setPhotoFile(null);
+    setRemovePhoto(true);
+    if (photoInputRef.current) photoInputRef.current.value = '';
+  };
+
+  const validate = () => {
+    const errs = {};
+    const fullName = form.fullName.trim();
+    const phone = form.phone.trim();
+    const email = form.email.trim();
+    const phoneDigits = phone.replace(/\D/g, '');
+
+    if (!fullName || fullName.length < 2) {
+      errs.fullName = 'Full name must be at least 2 characters.';
+    }
+    if (!phone) {
+      errs.phone = 'Phone number is required.';
+    } else if (phoneDigits.length < 7 || phoneDigits.length > 15 || !/^[+\d\s()-]{7,25}$/.test(phone)) {
+      errs.phone = 'Enter a valid phone number (7–15 digits).';
+    }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      errs.email = 'Enter a valid email address.';
+    }
+    if (form.dateOfBirth) {
+      const dob = new Date(form.dateOfBirth);
+      const now = new Date();
+      if (Number.isNaN(dob.getTime()) || dob > now) {
+        errs.dateOfBirth = 'Date of birth cannot be in the future.';
+      }
+    }
+    if (!form.branchId) {
+      errs.branchId = 'Branch is required.';
+    }
+    if (!form.department.trim()) {
+      errs.department = 'Department is required.';
+    }
+    if (!form.designation.trim()) {
+      errs.designation = 'Designation is required.';
+    }
+    if (!form.joiningDate) {
+      errs.joiningDate = 'Joining date is required.';
+    }
+    if (showExitDate && form.exitDate && form.joiningDate && form.exitDate < form.joiningDate) {
+      errs.exitDate = 'Exit date cannot be earlier than joining date.';
+    }
+
+    if (form.biometricConfigMode !== 'CONFIGURE_LATER') {
+      if (form.assignedDeviceIds.length === 0) {
+        errs.assignedDeviceIds = 'Select at least one biometric device for this branch.';
+      }
+      if (form.biometricConfigMode === 'LINK_EXISTING' && !form.biometricUserId.trim()) {
+        errs.biometricUserId = 'Enter or select the existing machine PIN on the device.';
+      }
+      if (form.biometricUserId.trim() && !/^[A-Za-z0-9_-]{1,32}$/.test(form.biometricUserId.trim())) {
+        errs.biometricUserId = 'Machine PIN must be 1–32 characters (letters, numbers, _ or -).';
+      }
+      if (!form.biometricConsentGiven) {
+        errs.biometricConsentGiven = 'Confirm biometric authorization before configuring device access.';
+      }
+    }
+
+    setFieldErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submittingRef.current) return;
     setFormError('');
 
-    if (!form.fullName.trim()) return setFormError('Full Name is required.');
-    if (!form.phone.trim()) return setFormError('Phone Number is required.');
-    if (!form.department.trim()) return setFormError('Department is required.');
-    if (!form.designation.trim()) return setFormError('Designation is required.');
-    if (!form.branchId) return setFormError('Branch is required.');
-    if (!form.joiningDate) return setFormError('Joining Date is required.');
-    if (form.biometricUserId.trim() && !form.assignedDeviceId) {
-      return setFormError('Please select an Assigned Biometric Device when entering a Biometric User ID.');
-    }
-    if (form.biometricUserId.trim() && !/^[A-Za-z0-9_-]{1,32}$/.test(form.biometricUserId.trim())) {
-      return setFormError('Biometric User ID must be 1–32 alphanumeric characters (_, - allowed).');
-    }
+    if (!validate()) return;
 
+    submittingRef.current = true;
     setSubmitting(true);
     try {
       const fd = new FormData();
-      Object.entries(form).forEach(([k, v]) => {
-        if (v !== undefined && v !== null) {
-          fd.append(k, String(v));
-        }
-      });
+      fd.append('fullName', form.fullName.trim());
+      if (mode === 'create' && form.employeeId) {
+        // Backend generates ID safely if empty; pass previewed/read-only ID only in edit or omit to let backend allocate atomically
+      }
+      fd.append('gender', form.gender || '');
+      fd.append('dateOfBirth', form.dateOfBirth || '');
+      fd.append('phone', form.phone.trim());
+      fd.append('email', form.email.trim().toLowerCase());
+      fd.append('address', form.address.trim());
+      fd.append('branchId', form.branchId);
+      fd.append('department', form.department.trim());
+      fd.append('designation', form.designation.trim());
+      fd.append('joiningDate', form.joiningDate);
+      fd.append('employmentType', form.employmentType);
+      fd.append('employmentStatus', form.employmentStatus);
+      fd.append('exitDate', showExitDate ? form.exitDate || '' : '');
+
+      fd.append('biometricConfigMode', form.biometricConfigMode);
+      if (form.biometricConfigMode !== 'CONFIGURE_LATER') {
+        fd.append('assignedDeviceId', form.assignedDeviceIds[0] || '');
+        fd.append('assignedDeviceIds', form.assignedDeviceIds.join(','));
+        fd.append('biometricUserId', form.biometricUserId.trim());
+        fd.append('biometricConsentGiven', String(Boolean(form.biometricConsentGiven)));
+      } else {
+        fd.append('assignedDeviceId', '');
+        fd.append('assignedDeviceIds', '');
+        fd.append('biometricUserId', '');
+      }
+
       if (photoFile) {
         fd.append('photo', photoFile);
       } else if (removePhoto) {
@@ -189,133 +457,230 @@ export default function EmployeeFormModal({
           ? await employeeService.updateEmployee(employee._id, fd)
           : await employeeService.createEmployee(fd);
 
-      onSuccess?.(res.employee, res.message);
+      const savedEmployee = res?.employee || res;
+      const msg = res?.biometricWarning
+        ? `${res.message} (${res.biometricWarning})`
+        : res?.message;
+
+      onSuccess?.(savedEmployee, msg);
       onClose?.();
     } catch (err) {
-      setFormError(err.message || 'Failed to save employee.');
+      setFormError(err.message || 'Failed to save employee. Please check your entries and try again.');
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="w-full max-w-3xl bg-[#141414] border border-[#2A2A32] rounded-lg shadow-lg overflow-hidden my-8">
-        <div className="px-6 py-4 bg-[#16161A] border-b border-[#2A2A32] flex items-center justify-between">
-          <div>
-            <h3 className="font-display text-lg font-bold uppercase text-[#F5F5F7]">
-              {mode === 'edit' ? `Edit Employee — ${employee?.employeeId || ''}` : 'Add New Employee'}
-            </h3>
-            <p className="text-xs text-[#9CA0A8]">
-              Personal, employment, and eSSL X2008 biometric terminal mapping
+    <div
+      className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-3 sm:p-5"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="employee-modal-title"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) requestClose();
+      }}
+    >
+      <div className="w-full max-w-[880px] max-h-[90vh] bg-[#141416] border border-[#2A2A32] rounded-[8px] shadow-2xl flex flex-col overflow-hidden">
+        {/* FIXED HEADER */}
+        <div className="px-5 sm:px-6 py-4 bg-[#16161A] border-b border-[#26262E] flex items-center justify-between gap-4 shrink-0">
+          <div className="min-w-0">
+            <h2 id="employee-modal-title" className="text-base sm:text-lg font-semibold text-[#F5F5F7] truncate">
+              {mode === 'edit' ? `Edit employee — ${employee?.employeeId || ''}` : 'Add new employee'}
+            </h2>
+            <p className="text-xs text-[#9CA0A8] mt-0.5">
+              Enter personal details, employment assignment, and optional biometric access.
             </p>
           </div>
+
           <button
             type="button"
-            onClick={onClose}
-            className="p-2 rounded-lg text-[#9CA0A8] hover:text-white hover:bg-[#1E1E24] cursor-pointer"
+            onClick={requestClose}
+            aria-label="Close modal"
+            className="p-2 rounded-[6px] text-[#9CA0A8] hover:text-[#F5F5F7] hover:bg-[#1E1E24] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D]/45"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-6 max-h-[80vh] overflow-y-auto">
+        {/* SINGLE SCROLLABLE CONTENT AREA */}
+        <form id="employee-form" onSubmit={handleSubmit} noValidate className="flex-1 overflow-y-auto px-5 sm:px-6 py-5 space-y-6">
           {formError && (
-            <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/35 text-xs text-red-300 flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
+            <div className="p-3.5 rounded-[6px] bg-red-500/10 border border-red-500/35 text-xs text-red-300 flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-400" />
               <span>{formError}</span>
             </div>
           )}
 
-          {/* 1. PERSONAL INFORMATION */}
-          <div className="space-y-4">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#F24B3D]">
-              <User className="w-4 h-4" />
-              <span>Personal Information</span>
+          {duplicateMatches.length > 0 && (
+            <div className="p-3.5 rounded-[6px] bg-amber-500/10 border border-amber-500/35 text-xs text-amber-200 flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" />
+              <div>
+                <span className="font-medium block">Potential duplicate employee detected</span>
+                <span className="text-amber-200/90">
+                  Matches existing record:{' '}
+                  {duplicateMatches
+                    .map((m) => `${m.fullName} (${m.employeeId}, ${m.phone})`)
+                    .join('; ')}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* PERSONAL INFORMATION */}
+          <section className="space-y-4">
+            <div className="flex items-center gap-2">
+              <User className="w-4 h-4 text-[#F24B3D]" />
+              <h3 className="text-sm font-semibold text-[#F5F5F7]">Personal information</h3>
             </div>
 
-            <TrainerPhotoField
-              trainerName={form.fullName || 'Employee'}
-              existingUrl={mode === 'edit' ? employee?.profilePhoto || '' : ''}
-              pendingFile={photoFile}
-              removeExisting={removePhoto}
-              onSelectFile={(file) => {
-                setPhotoFile(file);
-                setRemovePhoto(false);
-              }}
-              onRemove={() => {
-                setPhotoFile(null);
-                setRemovePhoto(true);
-              }}
-              disabled={submitting}
-            />
+            {/* Compact photo row */}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4 pb-2">
+              <div className="relative shrink-0 self-start sm:self-center">
+                <TrainerAvatar
+                  src={effectivePhotoUrl}
+                  name={form.fullName || 'Employee'}
+                  size="md"
+                  rounded="rounded-[8px]"
+                  lazy={false}
+                />
+                {!hasPhoto && (
+                  <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[#1E1E24] border border-[#2A2A32] text-[#C2C5CC] flex items-center justify-center">
+                    <Camera className="w-2.5 h-2.5" />
+                  </span>
+                )}
+              </div>
+
+              <div className="flex-1 min-w-0 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    ref={photoInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                    onChange={handlePhotoSelect}
+                    disabled={submitting}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => photoInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[#1E1E24] hover:bg-[#26262E] border border-[#2A2A32] text-xs font-medium text-[#F5F5F7] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D]/45 disabled:opacity-50"
+                  >
+                    <Upload className="w-3.5 h-3.5 text-[#F24B3D]" />
+                    {hasPhoto ? 'Replace photo' : 'Upload photo'}
+                  </button>
+
+                  {hasPhoto && (
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={handlePhotoRemove}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-red-500/10 hover:bg-red-500/15 border border-red-500/30 text-xs font-medium text-red-300 transition-colors disabled:opacity-50"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Remove
+                    </button>
+                  )}
+
+                  <span className="text-[11px] text-[#9CA0A8]">
+                    Optional • JPG, PNG or WEBP up to 5 MB
+                  </span>
+                </div>
+
+                {photoFile && (
+                  <p className="text-[11px] text-emerald-400 truncate">
+                    Selected: {photoFile.name} ({Math.max(1, Math.round(photoFile.size / 1024))} KB)
+                  </p>
+                )}
+                {photoError && <p className="text-xs text-red-400">{photoError}</p>}
+              </div>
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
-                  Full Name *
+                <label htmlFor="emp-fullName" className="block text-xs font-medium text-[#C2C5CC] mb-1.5">
+                  Full name <span className="text-[#F24B3D]">*</span>
                 </label>
                 <input
+                  ref={nameInputRef}
+                  id="emp-fullName"
                   type="text"
-                  required
                   value={form.fullName}
                   onChange={(e) => handleFieldChange('fullName', e.target.value)}
                   placeholder="e.g. Nataraj Kumar"
-                  className="mm-input"
+                  className={`w-full h-10 px-3 rounded-[6px] bg-[#111114] border text-sm text-[#F5F5F7] placeholder:text-[#9CA0A8] focus:outline-none focus:ring-2 focus:ring-[#F24B3D]/45 ${
+                    fieldErrors.fullName ? 'border-red-500/70' : 'border-[#2A2A32] focus:border-[#F24B3D]'
+                  }`}
                 />
+                {fieldErrors.fullName && <p className="mt-1 text-xs text-red-400">{fieldErrors.fullName}</p>}
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
-                  Employee ID (Company ID) *
+                <label htmlFor="emp-id" className="block text-xs font-medium text-[#C2C5CC] mb-1.5">
+                  Employee ID
                 </label>
-                <input
-                  type="text"
-                  required
-                  value={form.employeeId}
-                  onChange={(e) => handleFieldChange('employeeId', e.target.value.toUpperCase())}
-                  placeholder="e.g. EMP001"
-                  className="mm-input font-mono uppercase"
-                />
+                <div className="relative">
+                  <input
+                    id="emp-id"
+                    type="text"
+                    readOnly
+                    value={form.employeeId || 'Generating...'}
+                    className="w-full h-10 px-3 pr-24 rounded-[6px] bg-[#16161A] border border-[#2A2A32] font-mono text-sm text-[#C2C5CC] cursor-default focus:outline-none"
+                  />
+                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[#1E1E24] border border-[#2A2A32] text-[10px] font-medium text-[#9CA0A8]">
+                    <Lock className="w-2.5 h-2.5" />
+                    {mode === 'edit' ? 'Locked' : 'Auto'}
+                  </span>
+                </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
-                  Phone Number *
+                <label htmlFor="emp-phone" className="block text-xs font-medium text-[#C2C5CC] mb-1.5">
+                  Phone number <span className="text-[#F24B3D]">*</span>
                 </label>
                 <input
-                  type="text"
-                  required
+                  id="emp-phone"
+                  type="tel"
                   value={form.phone}
                   onChange={(e) => handleFieldChange('phone', e.target.value)}
                   placeholder="+91 98765 43210"
-                  className="mm-input"
+                  className={`w-full h-10 px-3 rounded-[6px] bg-[#111114] border text-sm text-[#F5F5F7] placeholder:text-[#9CA0A8] focus:outline-none focus:ring-2 focus:ring-[#F24B3D]/45 ${
+                    fieldErrors.phone ? 'border-red-500/70' : 'border-[#2A2A32] focus:border-[#F24B3D]'
+                  }`}
                 />
+                {fieldErrors.phone && <p className="mt-1 text-xs text-red-400">{fieldErrors.phone}</p>}
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
-                  Email
+                <label htmlFor="emp-email" className="block text-xs font-medium text-[#C2C5CC] mb-1.5">
+                  Email address
                 </label>
                 <input
+                  id="emp-email"
                   type="email"
                   value={form.email}
                   onChange={(e) => handleFieldChange('email', e.target.value)}
-                  placeholder="employee@manandmachine.in"
-                  className="mm-input"
+                  placeholder="employee@gym.in"
+                  className={`w-full h-10 px-3 rounded-[6px] bg-[#111114] border text-sm text-[#F5F5F7] placeholder:text-[#9CA0A8] focus:outline-none focus:ring-2 focus:ring-[#F24B3D]/45 ${
+                    fieldErrors.email ? 'border-red-500/70' : 'border-[#2A2A32] focus:border-[#F24B3D]'
+                  }`}
                 />
+                {fieldErrors.email && <p className="mt-1 text-xs text-red-400">{fieldErrors.email}</p>}
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
+                <label htmlFor="emp-gender" className="block text-xs font-medium text-[#C2C5CC] mb-1.5">
                   Gender
                 </label>
                 <select
+                  id="emp-gender"
                   value={form.gender}
                   onChange={(e) => handleFieldChange('gender', e.target.value)}
-                  className="mm-select"
+                  className="w-full h-10 px-3 rounded-[6px] bg-[#111114] border border-[#2A2A32] text-sm text-[#F5F5F7] focus:outline-none focus:border-[#F24B3D] focus:ring-2 focus:ring-[#F24B3D]/45"
                 >
-                  <option value="">Select Gender</option>
+                  <option value="">Select gender</option>
                   <option value="MALE">Male</option>
                   <option value="FEMALE">Female</option>
                   <option value="OTHER">Other</option>
@@ -324,234 +689,243 @@ export default function EmployeeFormModal({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
-                  Date of Birth
+                <label htmlFor="emp-dob" className="block text-xs font-medium text-[#C2C5CC] mb-1.5">
+                  Date of birth
                 </label>
                 <input
+                  id="emp-dob"
                   type="date"
+                  max={todayIso()}
                   value={form.dateOfBirth}
                   onChange={(e) => handleFieldChange('dateOfBirth', e.target.value)}
-                  className="mm-input"
+                  className={`w-full h-10 px-3 rounded-[6px] bg-[#111114] border text-sm text-[#F5F5F7] focus:outline-none focus:ring-2 focus:ring-[#F24B3D]/45 ${
+                    fieldErrors.dateOfBirth ? 'border-red-500/70' : 'border-[#2A2A32] focus:border-[#F24B3D]'
+                  }`}
                 />
+                {fieldErrors.dateOfBirth && <p className="mt-1 text-xs text-red-400">{fieldErrors.dateOfBirth}</p>}
               </div>
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
-                Address
+              <label htmlFor="emp-address" className="block text-xs font-medium text-[#C2C5CC] mb-1.5">
+                Residential address
               </label>
               <textarea
+                id="emp-address"
                 rows={2}
                 value={form.address}
                 onChange={(e) => handleFieldChange('address', e.target.value)}
-                placeholder="Residential address"
-                className="mm-input"
+                placeholder="Street, city, postal code"
+                className="w-full px-3 py-2 rounded-[6px] bg-[#111114] border border-[#2A2A32] text-sm text-[#F5F5F7] placeholder:text-[#9CA0A8] focus:outline-none focus:border-[#F24B3D] focus:ring-2 focus:ring-[#F24B3D]/45"
               />
             </div>
-          </div>
+          </section>
 
-          {/* 2. EMPLOYMENT INFORMATION */}
-          <div className="space-y-4 pt-4 border-t border-[#1E1E24]">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#F24B3D]">
-              <Briefcase className="w-4 h-4" />
-              <span>Employment Information</span>
+          {/* EMPLOYMENT INFORMATION */}
+          <section className="pt-5 border-t border-[#26262E] space-y-4">
+            <div className="flex items-center gap-2">
+              <Briefcase className="w-4 h-4 text-[#F24B3D]" />
+              <h3 className="text-sm font-semibold text-[#F5F5F7]">Employment information</h3>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
-                  Branch *
+                <label htmlFor="emp-branch" className="block text-xs font-medium text-[#C2C5CC] mb-1.5">
+                  Branch <span className="text-[#F24B3D]">*</span>
                 </label>
                 <select
-                  required
+                  id="emp-branch"
                   value={form.branchId}
                   onChange={(e) => handleFieldChange('branchId', e.target.value)}
-                  className="mm-select"
+                  className={`w-full h-10 px-3 rounded-[6px] bg-[#111114] border text-sm text-[#F5F5F7] focus:outline-none focus:ring-2 focus:ring-[#F24B3D]/45 ${
+                    fieldErrors.branchId ? 'border-red-500/70' : 'border-[#2A2A32] focus:border-[#F24B3D]'
+                  }`}
                 >
-                  <option value="">Select Branch</option>
+                  <option value="">Select branch</option>
                   {branches.map((b) => (
                     <option key={b._id} value={b._id}>
-                      {b.city || b.name} ({b.code || 'Branch'})
+                      {b.city || b.name} {b.code ? `(${b.code})` : ''}
                     </option>
                   ))}
                 </select>
+                {fieldErrors.branchId && <p className="mt-1 text-xs text-red-400">{fieldErrors.branchId}</p>}
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
-                  Department *
+                <label htmlFor="emp-joiningDate" className="block text-xs font-medium text-[#C2C5CC] mb-1.5">
+                  Joining date <span className="text-[#F24B3D]">*</span>
                 </label>
                 <input
-                  type="text"
-                  required
-                  value={form.department}
-                  onChange={(e) => handleFieldChange('department', e.target.value)}
-                  placeholder="e.g. Operations, Coaching, Front Desk"
-                  className="mm-input"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
-                  Designation *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={form.designation}
-                  onChange={(e) => handleFieldChange('designation', e.target.value)}
-                  placeholder="e.g. Branch Manager, Receptionist"
-                  className="mm-input"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
-                  Joining Date *
-                </label>
-                <input
+                  id="emp-joiningDate"
                   type="date"
-                  required
                   value={form.joiningDate}
                   onChange={(e) => handleFieldChange('joiningDate', e.target.value)}
-                  className="mm-input"
+                  className={`w-full h-10 px-3 rounded-[6px] bg-[#111114] border text-sm text-[#F5F5F7] focus:outline-none focus:ring-2 focus:ring-[#F24B3D]/45 ${
+                    fieldErrors.joiningDate ? 'border-red-500/70' : 'border-[#2A2A32] focus:border-[#F24B3D]'
+                  }`}
                 />
+                {fieldErrors.joiningDate && <p className="mt-1 text-xs text-red-400">{fieldErrors.joiningDate}</p>}
               </div>
 
+              <SearchableCreatableSelect
+                id="emp-department"
+                label="Department"
+                required
+                value={form.department}
+                options={departments}
+                placeholder="Select or create department"
+                error={fieldErrors.department}
+                disabled={submitting}
+                onChange={(val) => handleFieldChange('department', val)}
+              />
+
+              <SearchableCreatableSelect
+                id="emp-designation"
+                label="Designation"
+                required
+                value={form.designation}
+                options={designations}
+                placeholder="Select or create designation"
+                error={fieldErrors.designation}
+                disabled={submitting}
+                onChange={(val) => handleFieldChange('designation', val)}
+              />
+
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
-                  Employment Type
+                <label htmlFor="emp-type" className="block text-xs font-medium text-[#C2C5CC] mb-1.5">
+                  Employment type
                 </label>
                 <select
+                  id="emp-type"
                   value={form.employmentType}
                   onChange={(e) => handleFieldChange('employmentType', e.target.value)}
-                  className="mm-select"
+                  className="w-full h-10 px-3 rounded-[6px] bg-[#111114] border border-[#2A2A32] text-sm text-[#F5F5F7] focus:outline-none focus:border-[#F24B3D] focus:ring-2 focus:ring-[#F24B3D]/45"
                 >
                   {EMPLOYMENT_TYPES.map((t) => (
                     <option key={t.value} value={t.value}>
                       {t.label}
                     </option>
                   ))}
+                  {form.employmentType === 'OTHER' && <option value="OTHER">Other</option>}
                 </select>
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
-                  Employment Status
+                <label htmlFor="emp-status" className="block text-xs font-medium text-[#C2C5CC] mb-1.5">
+                  Employment status
                 </label>
                 <select
+                  id="emp-status"
                   value={form.employmentStatus}
-                  disabled={mode === 'edit'}
                   onChange={(e) => handleFieldChange('employmentStatus', e.target.value)}
-                  className="mm-select disabled:opacity-60"
+                  className="w-full h-10 px-3 rounded-[6px] bg-[#111114] border border-[#2A2A32] text-sm text-[#F5F5F7] focus:outline-none focus:border-[#F24B3D] focus:ring-2 focus:ring-[#F24B3D]/45"
                 >
-                  <option value="ACTIVE">Active</option>
-                  <option value="INACTIVE">Inactive</option>
-                </select>
-                {mode === 'edit' && (
-                  <p className="text-[11px] text-[#9CA0A8] mt-1">
-                    Use Deactivate / Reactivate actions to change status safely with audit tracking.
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
-                  Exit Date (Optional)
-                </label>
-                <input
-                  type="date"
-                  value={form.exitDate}
-                  onChange={(e) => handleFieldChange('exitDate', e.target.value)}
-                  className="mm-input"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* 3. BIOMETRIC INFORMATION */}
-          <div className="space-y-4 pt-4 border-t border-[#1E1E24]">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#F24B3D]">
-                <Fingerprint className="w-4 h-4" />
-                <span>Biometric Information (eSSL X2008)</span>
-              </div>
-              <span className="text-[11px] text-[#9CA0A8]">
-                Separate from Company Employee ID; leading zeros preserved
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
-                  Assigned Biometric Device
-                </label>
-                <select
-                  value={form.assignedDeviceId}
-                  onChange={(e) => handleFieldChange('assignedDeviceId', e.target.value)}
-                  className="mm-select"
-                >
-                  <option value="">Not Assigned</option>
-                  {branchDevices.map((d) => (
-                    <option key={d._id} value={d._id}>
-                      {d.deviceName} ({d.model || 'X2008'})
+                  {EMPLOYMENT_STATUSES.map((s) => (
+                    <option key={s.value} value={s.value}>
+                      {s.label}
                     </option>
                   ))}
                 </select>
               </div>
 
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
-                  Biometric User ID (Machine PIN)
-                </label>
-                <input
-                  type="text"
-                  value={form.biometricUserId}
-                  onChange={(e) => handleFieldChange('biometricUserId', e.target.value)}
-                  placeholder="e.g. 101 or 00101"
-                  className="mm-input font-mono"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8] mb-1">
-                  Enrollment Status
-                </label>
-                <select
-                  value={form.biometricEnrollmentStatus}
-                  onChange={(e) => handleFieldChange('biometricEnrollmentStatus', e.target.value)}
-                  className="mm-select"
-                >
-                  {BIOMETRIC_STATUS_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {showExitDate && (
+                <div>
+                  <label htmlFor="emp-exitDate" className="block text-xs font-medium text-[#C2C5CC] mb-1.5">
+                    Exit date
+                  </label>
+                  <input
+                    id="emp-exitDate"
+                    type="date"
+                    min={form.joiningDate || undefined}
+                    value={form.exitDate}
+                    onChange={(e) => handleFieldChange('exitDate', e.target.value)}
+                    className={`w-full h-10 px-3 rounded-[6px] bg-[#111114] border text-sm text-[#F5F5F7] focus:outline-none focus:ring-2 focus:ring-[#F24B3D]/45 ${
+                      fieldErrors.exitDate ? 'border-red-500/70' : 'border-[#2A2A32] focus:border-[#F24B3D]'
+                    }`}
+                  />
+                  {fieldErrors.exitDate && <p className="mt-1 text-xs text-red-400">{fieldErrors.exitDate}</p>}
+                </div>
+              )}
             </div>
-          </div>
+          </section>
 
-          <div className="pt-4 border-t border-[#1E1E24] flex items-center justify-end gap-3">
+          {/* BIOMETRIC ACCESS */}
+          <EmployeeBiometricFormSection
+            mode={mode}
+            employee={employee}
+            branchDevices={branchDevices}
+            configMode={form.biometricConfigMode}
+            assignedDeviceIds={form.assignedDeviceIds}
+            biometricUserId={form.biometricUserId}
+            biometricConsentGiven={form.biometricConsentGiven}
+            errors={fieldErrors}
+            disabled={submitting}
+            onChangeMode={(nextMode) => handleFieldChange('biometricConfigMode', nextMode)}
+            onToggleDevice={handleToggleDevice}
+            onChangePin={(pin) => handleFieldChange('biometricUserId', pin)}
+            onChangeConsent={(checked) => handleFieldChange('biometricConsentGiven', checked)}
+          />
+        </form>
+
+        {/* FIXED FOOTER */}
+        <div className="px-5 sm:px-6 py-4 bg-[#16161A] border-t border-[#26262E] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+          <span className="text-xs text-[#9CA0A8]">
+            Fields marked with <span className="text-[#F24B3D]">*</span> are required
+          </span>
+          <div className="flex items-center justify-end gap-3">
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               disabled={submitting}
-              className="px-4 py-2.5 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A2A] border border-[#2A2A32] text-xs font-bold uppercase tracking-wider text-[#9CA0A8] cursor-pointer"
+              className="h-10 px-4 rounded-[6px] bg-[#1E1E24] hover:bg-[#26262E] border border-[#2A2A32] text-sm font-medium text-[#C2C5CC] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D]/45 disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
+              form="employee-form"
               disabled={submitting}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#D62E1F] hover:bg-[#FF493B] text-white text-xs font-bold uppercase tracking-wider cursor-pointer disabled:opacity-50"
+              className="h-10 px-5 rounded-[6px] bg-[#D62E1F] hover:bg-[#BD2417] text-sm font-medium text-white inline-flex items-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D]/45 disabled:opacity-50"
             >
               <Save className="w-4 h-4" />
-              {submitting ? 'Saving...' : mode === 'edit' ? 'Save Changes' : 'Create Employee'}
+              {submitting ? 'Saving...' : mode === 'edit' ? 'Save changes' : 'Create employee'}
             </button>
           </div>
-        </form>
+        </div>
       </div>
+
+      {/* UNSAVED CHANGES CONFIRMATION */}
+      {confirmDiscardOpen && (
+        <div className="fixed inset-0 z-[60] bg-black/70 flex items-center justify-center p-4">
+          <div className="w-full max-w-sm bg-[#16161A] border border-[#2A2A32] rounded-[8px] p-5 space-y-4 shadow-2xl">
+            <div className="space-y-1">
+              <h4 className="text-sm font-semibold text-[#F5F5F7]">Discard unsaved changes?</h4>
+              <p className="text-xs text-[#9CA0A8]">
+                You have unsaved changes in this employee form. Closing now will discard them.
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setConfirmDiscardOpen(false)}
+                className="h-9 px-3.5 rounded-[6px] bg-[#1E1E24] hover:bg-[#26262E] border border-[#2A2A32] text-xs font-medium text-[#F5F5F7]"
+              >
+                Keep editing
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmDiscardOpen(false);
+                  onClose?.();
+                }}
+                className="h-9 px-3.5 rounded-[6px] bg-[#D62E1F] hover:bg-[#BD2417] text-xs font-medium text-white"
+              >
+                Discard
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -10,6 +10,33 @@ const getNextEmployeeId = async (req, res, next) => {
   }
 };
 
+const getFormOptions = async (req, res, next) => {
+  try {
+    const data = await employeeService.getEmployeeFormOptions(req.query, req.user);
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const checkDuplicate = async (req, res, next) => {
+  try {
+    const data = await employeeService.checkDuplicateEmployee(req.body || {}, req.user);
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getDeviceRegisteredUsers = async (req, res, next) => {
+  try {
+    const data = await employeeService.getDeviceRegisteredUsers(req.params.deviceId, req.query, req.user);
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
 const getOverview = async (req, res, next) => {
   try {
     const overview = await employeeService.getEmployeeOverview(req.query, req.user);
@@ -55,11 +82,16 @@ const createEmployee = async (req, res, next) => {
       await assertWithinPlanLimit(tenantId, 'employees', { increment: true });
       reserved = true;
     }
-    const employee = await employeeService.createEmployee(req.body, req.file || null, req.user);
+    const result = await employeeService.createEmployee(req.body, req.file || null, req.user);
+    const employee = result?.employee || result;
+    const biometricWarning = result?.biometricWarning || '';
     res.status(201).json({
       success: true,
-      message: 'Employee created successfully.',
+      message: biometricWarning
+        ? 'Employee created, but biometric synchronization encountered an issue.'
+        : 'Employee created successfully.',
       employee,
+      biometricWarning,
     });
   } catch (err) {
     if (reserved) await releaseReservedSlot(tenantId, 'employees');
@@ -157,6 +189,9 @@ const clearAttendanceNotifications = async (req, res, next) => {
 
 module.exports = {
   getNextEmployeeId,
+  getFormOptions,
+  checkDuplicate,
+  getDeviceRegisteredUsers,
   getOverview,
   listEmployees,
   getEmployeeById,

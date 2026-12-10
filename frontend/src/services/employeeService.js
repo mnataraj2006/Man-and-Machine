@@ -38,6 +38,31 @@ class EmployeeService {
     return this.request('/next-id');
   }
 
+  getFormOptions(params = {}) {
+    const clean = {};
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '' && v !== 'ALL') clean[k] = v;
+    });
+    const qs = new URLSearchParams(clean).toString();
+    return this.request(`/options${qs ? `?${qs}` : ''}`);
+  }
+
+  checkDuplicate(payload = {}) {
+    return this.request('/check-duplicate', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  getDeviceRegisteredUsers(deviceId, params = {}) {
+    const clean = {};
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') clean[k] = v;
+    });
+    const qs = new URLSearchParams(clean).toString();
+    return this.request(`/biometric-devices/${deviceId}/users${qs ? `?${qs}` : ''}`);
+  }
+
   getOverview(params = {}) {
     const clean = {};
     Object.entries(params).forEach(([k, v]) => {

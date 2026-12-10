@@ -115,12 +115,12 @@ const employeeSchema = new mongoose.Schema(
     },
     employmentType: {
       type: String,
-      enum: ['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERN', 'OTHER'],
+      enum: ['FULL_TIME', 'PART_TIME', 'CONTRACT', 'TEMPORARY', 'INTERN', 'OTHER'],
       default: 'FULL_TIME',
     },
     employmentStatus: {
       type: String,
-      enum: ['ACTIVE', 'INACTIVE'],
+      enum: ['ACTIVE', 'INACTIVE', 'ON_LEAVE', 'RESIGNED', 'TERMINATED'],
       default: 'ACTIVE',
       index: true,
     },
@@ -141,6 +141,26 @@ const employeeSchema = new mongoose.Schema(
       ref: 'BiometricDevice',
       default: null,
       index: true,
+    },
+    assignedDeviceIds: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'BiometricDevice',
+      },
+    ],
+    biometricConfigMode: {
+      type: String,
+      enum: ['CONFIGURE_LATER', 'CREATE_NEW', 'LINK_EXISTING'],
+      default: 'CONFIGURE_LATER',
+    },
+    biometricConsentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'BiometricConsent',
+      default: null,
+    },
+    biometricConsentGranted: {
+      type: Boolean,
+      default: false,
     },
     biometricEnrollmentStatus: {
       type: String,

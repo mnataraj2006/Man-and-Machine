@@ -110,7 +110,7 @@ export default function StaffBiometricSection({
       });
       setFeedback({
         type: 'success',
-        text: res.message || 'Biometric enrollment started. Complete capture at the X2008 terminal.',
+        text: res.message || 'Biometric enrollment started. Complete capture at the assigned biometric terminal.',
       });
       await loadStatus();
       if (onUpdated) onUpdated(res);
