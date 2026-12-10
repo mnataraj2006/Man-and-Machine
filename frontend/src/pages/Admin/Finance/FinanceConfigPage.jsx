@@ -39,7 +39,7 @@ export default function FinanceConfigPage() {
   };
 
   if (loading || !config) {
-    return <div className="h-64 rounded-2xl bg-[#16161A] border border-[#2A2A32] animate-pulse" />;
+    return <div className="h-64 rounded-lg bg-[#16161A] border border-[#2A2A32] animate-pulse" />;
   }
 
   const toggleMethod = (idx) => {
@@ -117,7 +117,7 @@ export default function FinanceConfigPage() {
 
       {/* Payment Methods & Expense Categories */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 space-y-4">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-4">
           <div className="flex items-center gap-2.5 border-b border-[#2A2A32] pb-3">
             <CreditCard className="w-4 h-4 text-[#F24B3D]" />
             <h3 className="text-sm font-bold uppercase text-[#F5F5F7]">Payment Methods</h3>
@@ -162,7 +162,7 @@ export default function FinanceConfigPage() {
           </div>
         </div>
 
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 space-y-4">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-4">
           <div className="flex items-center gap-2.5 border-b border-[#2A2A32] pb-3">
             <Tags className="w-4 h-4 text-[#F24B3D]" />
             <h3 className="text-sm font-bold uppercase text-[#F5F5F7]">Expense Categories</h3>
@@ -209,7 +209,7 @@ export default function FinanceConfigPage() {
 
       {/* Invoice & Receipt Settings + Financial Defaults */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 space-y-4 text-xs">
+        <div className="lg:col-span-2 bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-4 text-xs">
           <div className="flex items-center gap-2.5 border-b border-[#2A2A32] pb-3">
             <FileText className="w-4 h-4 text-[#F24B3D]" />
             <h3 className="text-sm font-bold uppercase text-[#F5F5F7]">Invoice, GST &amp; Receipt Settings</h3>
@@ -310,7 +310,7 @@ export default function FinanceConfigPage() {
           </label>
         </div>
 
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 space-y-4 text-xs">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-4 text-xs">
           <div className="flex items-center gap-2.5 border-b border-[#2A2A32] pb-3">
             <Globe className="w-4 h-4 text-[#F24B3D]" />
             <h3 className="text-sm font-bold uppercase text-[#F5F5F7]">Financial Defaults</h3>

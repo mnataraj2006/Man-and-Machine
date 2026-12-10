@@ -114,7 +114,7 @@ export default function Notifications() {
       </div>
 
       {/* ── NOTIFICATIONS LIST ── */}
-      <div className="p-6 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col gap-3">
+      <div className="p-6 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col gap-3">
         {loading ? (
           <div className="py-12 text-center text-xs text-[#9CA0A8]">Loading notifications...</div>
         ) : notifications.length > 0 ? (

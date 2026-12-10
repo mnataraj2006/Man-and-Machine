@@ -13,8 +13,8 @@ export default function FeatureUpgradeGate({
   const isAdmin = portalType === 'admin';
 
   return (
-    <div className="mx-auto max-w-2xl rounded-2xl border border-[#F24B3D]/40 bg-[#141414] p-8 text-center space-y-5">
-      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#D62E1F]/15 text-[#F24B3D]">
+    <div className="mx-auto max-w-2xl rounded-lg border border-[#F24B3D]/40 bg-[#141414] p-8 text-center space-y-5">
+      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-lg bg-[#D62E1F]/15 text-[#F24B3D]">
         <Lock className="h-7 w-7" />
       </div>
 

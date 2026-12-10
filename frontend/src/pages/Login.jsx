@@ -130,7 +130,7 @@ export default function Login({ onNavigate }) {
   return (
     <div className="min-h-screen bg-[#09090B] text-[#F5F5F7] flex flex-col justify-between selection:bg-[#D62E1F] selection:text-white">
       {/* Mobile Compact Header (< 1024px) */}
-      <header className="lg:hidden h-16 px-4 sm:px-6 bg-[#09090B]/95 backdrop-blur-md border-b border-[#202027] flex items-center justify-between sticky top-0 z-30">
+      <header className="lg:hidden h-16 px-4 sm:px-6 bg-[#09090B]/95 border-b border-[#202027] flex items-center justify-between sticky top-0 z-30">
         <BrandLogo
           variant="compact"
           theme="dark"
@@ -160,7 +160,7 @@ export default function Login({ onNavigate }) {
           />
 
           <div className="my-auto py-10 space-y-5 max-w-md">
-            <h1 className="font-display text-4xl xl:text-5xl font-bold uppercase tracking-tight text-white" style={{ lineHeight: 1.05 }}>
+            <h1 className="font-display text-2xl xl:text-3xl font-semibold tracking-tight text-white" style={{ lineHeight: 1.15 }}>
               Unified Gym Access, Billing &amp; Coaching.
             </h1>
             <p className="text-sm text-[#C2C5CC] leading-relaxed">

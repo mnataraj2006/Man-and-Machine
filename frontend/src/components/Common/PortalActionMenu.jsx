@@ -195,8 +195,8 @@ export default function PortalActionMenu({
 
   const themeClass =
     theme === 'dark'
-      ? 'rounded-xl bg-[#16161A] shadow-2xl border border-[#2A2A32] py-1.5 text-left transition-opacity duration-75'
-      : 'rounded-xl bg-white shadow-xl border border-slate-200 py-1.5 text-left transition-opacity duration-75';
+      ? 'rounded-xl bg-[#16161A] shadow-lg border border-[#2A2A32] py-1.5 text-left transition-opacity duration-75'
+      : 'rounded-xl bg-white shadow-md border border-slate-200 py-1.5 text-left transition-opacity duration-75';
 
   return (
     <div

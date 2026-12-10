@@ -108,7 +108,7 @@ export default function Onboarding({ onNavigate }) {
 
   return (
     <div className="p-4 sm:p-6 max-w-5xl mx-auto space-y-6">
-      <div className="bg-[#16161A] border border-[#2B2B2B] rounded-2xl p-6">
+      <div className="bg-[#16161A] border border-[#2B2B2B] rounded-lg p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-[#F24B3D] font-semibold">
@@ -196,7 +196,7 @@ export default function Onboarding({ onNavigate }) {
           })}
         </div>
 
-        <div className="lg:col-span-2 bg-[#16161A] border border-[#2B2B2B] rounded-2xl p-6 space-y-4">
+        <div className="lg:col-span-2 bg-[#16161A] border border-[#2B2B2B] rounded-lg p-6 space-y-4">
           {activeStep === 'gymDetails' && (
             <div className="space-y-3">
               <h2 className="text-lg font-bold flex items-center gap-2"><Building2 className="w-4 h-4 text-[#F24B3D]" /> Step 1: Gym Details</h2>
@@ -308,7 +308,7 @@ export default function Onboarding({ onNavigate }) {
         </div>
       </div>
 
-      <div className="bg-[#16161A] border border-[#2B2B2B] rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-[#16161A] border border-[#2B2B2B] rounded-lg p-5 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h3 className="text-sm font-semibold text-[#F5F5F7]">Are you switching from another gym management software?</h3>
           <p className="text-xs text-[#A5A5A5] mt-0.5">
@@ -326,7 +326,7 @@ export default function Onboarding({ onNavigate }) {
       </div>
 
       {hasBiometricEntitlement && (
-        <div className="bg-[#16161A] border border-[#2B2B2B] rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="bg-[#16161A] border border-[#2B2B2B] rounded-lg p-5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-start gap-3">
             <Cpu className="w-5 h-5 text-[#F24B3D] mt-0.5 shrink-0" />
             <div>

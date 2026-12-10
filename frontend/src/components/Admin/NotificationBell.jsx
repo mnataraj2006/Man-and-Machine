@@ -69,7 +69,7 @@ export default function NotificationBell({ onNavigate }) {
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-[calc(100vw-2rem)] sm:w-96 bg-[#141414] border border-[#2A2A32] rounded-2xl shadow-2xl overflow-hidden z-50">
+        <div className="absolute right-0 mt-2 w-[calc(100vw-2rem)] sm:w-96 bg-[#141414] border border-[#2A2A32] rounded-lg shadow-lg overflow-hidden z-50">
           <div className="px-4 py-3 bg-[#16161A] border-b border-[#2A2A2A] flex items-center justify-between gap-2">
             <div>
               <div className="flex items-center gap-2">

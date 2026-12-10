@@ -62,7 +62,7 @@ export default function Clients({ onNavigate }) {
             CLIENT ROSTER
           </span>
           <h1
-            className="text-2xl sm:text-3xl font-black uppercase text-white tracking-tight"
+            className="text-xl sm:text-2xl font-semibold text-white tracking-tight"
             style={{ fontFamily: "'Barlow', sans-serif" }}
           >
             MY ASSIGNED ATHLETES.
@@ -74,7 +74,7 @@ export default function Clients({ onNavigate }) {
       </div>
 
       {/* ── SEARCH & FILTER CONTROLS ── */}
-      <div className="p-4 rounded-2xl bg-[#111114] border border-[#2A2A32] flex flex-col md:flex-row items-center gap-3">
+      <div className="p-4 rounded-lg bg-[#111114] border border-[#2A2A32] flex flex-col md:flex-row items-center gap-3">
         <div className="relative flex-1 w-full">
           <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9CA0A8]" />
           <input
@@ -110,11 +110,11 @@ export default function Clients({ onNavigate }) {
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="h-56 bg-[#111114] rounded-2xl animate-pulse" />
+            <div key={i} className="h-56 bg-[#111114] rounded-lg animate-pulse" />
           ))}
         </div>
       ) : error ? (
-        <div className="p-8 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-center flex flex-col items-center gap-2">
+        <div className="p-8 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-center flex flex-col items-center gap-2">
           <AlertCircle className="w-6 h-6 text-rose-400" />
           <span className="font-bold text-xs">{error}</span>
           <button
@@ -125,7 +125,7 @@ export default function Clients({ onNavigate }) {
           </button>
         </div>
       ) : clients.length === 0 ? (
-        <div className="p-12 rounded-2xl bg-[#111114] border border-[#2A2A32] text-center flex flex-col items-center justify-center gap-3">
+        <div className="p-12 rounded-lg bg-[#111114] border border-[#2A2A32] text-center flex flex-col items-center justify-center gap-3">
           <Users className="w-10 h-10 text-[#2A2A32]" />
           <h3 className="text-sm font-bold uppercase text-white" style={{ fontFamily: "'Barlow', sans-serif" }}>
             NO ASSIGNED CLIENTS MATCH FILTER
@@ -141,7 +141,7 @@ export default function Clients({ onNavigate }) {
           {clients.map((client) => (
             <div
               key={client.id}
-              className="p-5 rounded-2xl bg-[#111114] border border-[#2A2A32] hover:border-[#F24B3D]/40 transition-all flex flex-col justify-between gap-4 group"
+              className="p-5 rounded-lg bg-[#111114] border border-[#2A2A32] hover:border-[#F24B3D]/40 transition-all flex flex-col justify-between gap-4 group"
             >
               {/* Client Info Header */}
               <div className="flex items-start justify-between gap-3">

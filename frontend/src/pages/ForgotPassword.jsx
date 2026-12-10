@@ -69,7 +69,7 @@ export default function ForgotPassword({ onNavigate }) {
       </header>
 
       <main className="flex-1 flex items-center justify-center p-6">
-        <div className="w-full max-w-md bg-[#16161A] border border-[#2A2A32] rounded-2xl p-6 sm:p-8 shadow-2xl space-y-6">
+        <div className="w-full max-w-md bg-[#16161A] border border-[#2A2A32] rounded-lg p-6 sm:p-8 shadow-lg space-y-6">
           {submittedMessage ? (
             <div className="space-y-5 text-center py-4">
               <div className="w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-400 mx-auto">

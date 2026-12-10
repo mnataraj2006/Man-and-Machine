@@ -1491,7 +1491,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                             <div
                               role="menu"
                               onClick={(e) => e.stopPropagation()}
-                              className="absolute right-0 top-full mt-1.5 z-30 w-52 bg-[#16161A] border border-[#2A2A32] rounded-xl shadow-2xl py-1.5 overflow-hidden"
+                              className="absolute right-0 top-full mt-1.5 z-30 w-52 bg-[#16161A] border border-[#2A2A32] rounded-xl shadow-lg py-1.5 overflow-hidden"
                             >
                               <button
                                 type="button"
@@ -1660,7 +1660,7 @@ export default function BiometricDevices({ onNavigate = null }) {
       {/* ── BIOMETRIC ATTENDANCE TAB ── */}
       {activeTab === 'attendance' && (
         <div className="space-y-4">
-          <div className="bg-[#111114] border border-[#2A2A32] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+          <div className="bg-[#111114] border border-[#2A2A32] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
             <div className="relative">
               <Search className="w-4 h-4 text-[#9CA0A8] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
@@ -1733,7 +1733,7 @@ export default function BiometricDevices({ onNavigate = null }) {
             </select>
           </div>
 
-          <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl overflow-hidden">
+          <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg overflow-hidden">
             {attLoading ? (
               <div className="py-12 text-center text-xs text-[#9CA0A8]">Loading biometric attendance...</div>
             ) : attRecords.length === 0 ? (
@@ -1879,7 +1879,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                 { label: 'Failed / Rejected', value: enrOverview.failedCount },
                 { label: 'Completion %', value: `${enrOverview.completionPercentage}%` },
               ].map((k, idx) => (
-                <div key={idx} className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-3.5">
+                <div key={idx} className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-3.5">
                   <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">{k.label}</span>
                   <span className="text-xl font-bold font-mono text-[#F5F5F7] mt-1 block">{k.value}</span>
                 </div>
@@ -1887,7 +1887,7 @@ export default function BiometricDevices({ onNavigate = null }) {
             </div>
           )}
 
-          <div className="bg-[#111114] border border-[#2A2A32] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="bg-[#111114] border border-[#2A2A32] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
             <input
               type="text"
               value={enrSearch}
@@ -1911,7 +1911,7 @@ export default function BiometricDevices({ onNavigate = null }) {
             </select>
           </div>
 
-          <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl overflow-hidden">
+          <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg overflow-hidden">
             {enrLoading ? (
               <div className="py-12 text-center text-xs text-[#9CA0A8]">Loading enrollment requests...</div>
             ) : enrollments.length === 0 ? (
@@ -2072,7 +2072,7 @@ export default function BiometricDevices({ onNavigate = null }) {
           {/* ── MANUAL & REMOTE ENROLLMENT SUB-TAB (METHODS A & B) ── */}
           {enrollmentSubTab === 'manual' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <form onSubmit={handleManualEnroll} className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 space-y-4 text-xs">
+          <form onSubmit={handleManualEnroll} className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-4 text-xs">
             <div>
               <span className="text-[11px] font-mono uppercase text-[#F03B2E] font-bold block">METHOD A &amp; B</span>
               <h3 className="mm-page-title text-lg">PHYSICAL &amp; REMOTE ENROLLMENT</h3>
@@ -2173,7 +2173,7 @@ export default function BiometricDevices({ onNavigate = null }) {
             </div>
           </form>
 
-          <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 space-y-3 text-xs text-[#9CA0A8]">
+          <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-3 text-xs text-[#9CA0A8]">
             <h4 className="font-display text-base font-bold uppercase text-[#F5F5F7]">
               eSSL X2008 Physical Enrollment Guide
             </h4>
@@ -2194,7 +2194,7 @@ export default function BiometricDevices({ onNavigate = null }) {
           {/* ── EXISTING BIOMETRIC USERS MIGRATION SUB-TAB ── */}
           {enrollmentSubTab === 'migration' && (
         <div className="space-y-4">
-          <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 space-y-4 text-xs">
+          <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-4 text-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <span className="text-[11px] font-mono uppercase text-[#F03B2E] font-bold block">NON-DESTRUCTIVE MIGRATION</span>
@@ -2278,7 +2278,7 @@ export default function BiometricDevices({ onNavigate = null }) {
               </div>
 
               {Object.values(migSelectedPins).some(Boolean) && (
-                <div className="bg-[#16161A] border border-[#F03B2E]/40 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div className="bg-[#16161A] border border-[#F03B2E]/40 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                   <span className="font-mono text-[#F5F5F7]">
                     <strong>{Object.values(migSelectedPins).filter(Boolean).length}</strong> user(s) selected for bulk mapping
                   </span>
@@ -2304,7 +2304,7 @@ export default function BiometricDevices({ onNavigate = null }) {
               )}
 
               {migBulkReport && (
-                <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 space-y-2 text-xs">
+                <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4 space-y-2 text-xs">
                   <div className="flex items-center justify-between">
                     <span className="font-mono font-bold text-[#F03B2E] uppercase">
                       {migBulkReport.dryRun ? 'Dry-Run Reconciliation Report' : 'Bulk Migration Report'}
@@ -2330,7 +2330,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                 </div>
               )}
 
-              <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl overflow-hidden">
+              <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg overflow-hidden">
                 {migPreview.users.length === 0 ? (
                   <div className="py-10 text-center text-xs text-[#9CA0A8] italic">
                     No discovered device users match the current filter. When the X2008 pushes OPERLOG user records, they appear here automatically.
@@ -2437,11 +2437,11 @@ export default function BiometricDevices({ onNavigate = null }) {
       {/* ── ENROLLMENT DETAILS MODAL ── */}
       {(selectedEnrollmentDetail || enrDetailLoading) && (
         <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => setSelectedEnrollmentDetail(null)}
         >
           <div
-            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-2xl w-full sm:max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden"
+            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-lg w-full sm:max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 py-4 border-b border-[#1E1E24] flex items-center justify-between shrink-0">
@@ -2647,7 +2647,7 @@ export default function BiometricDevices({ onNavigate = null }) {
       {/* ── DEVICE DETAIL DRAWER ── */}
       {selectedDeviceId && (
         <div
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-end sm:items-center sm:justify-end"
+          className="fixed inset-0 z-50 bg-black/50 -[2px] flex items-end sm:items-center sm:justify-end"
           onClick={() => {
             setSelectedDeviceId(null);
             setDeviceDetail(null);
@@ -3423,7 +3423,7 @@ export default function BiometricDevices({ onNavigate = null }) {
       {/* ── ADD / EDIT DEVICE MODAL ── */}
       {isDeviceModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-black/50 -[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => !savingDevice && setIsDeviceModalOpen(false)}
         >
           <div
@@ -3666,7 +3666,7 @@ export default function BiometricDevices({ onNavigate = null }) {
       {/* ── DEDICATED REPLACE DEVICE MODAL ── */}
       {replaceModalDevice && (
         <div
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/50 -[2px] flex items-center justify-center p-4"
           onClick={() => {
             if (!replacingDevice) {
               setReplaceModalDevice(null);
@@ -3840,8 +3840,8 @@ export default function BiometricDevices({ onNavigate = null }) {
 
       {/* ── CONFIRM DIALOG ── */}
       {confirmDialog && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setConfirmDialog(null)}>
-          <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl max-w-sm w-full p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4" onClick={() => setConfirmDialog(null)}>
+          <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg max-w-sm w-full p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
             <h4 className="mm-page-title text-lg">{confirmDialog.title}</h4>
             <p className="text-xs text-[#9CA0A8]">{confirmDialog.description}</p>
             <div className="flex justify-end gap-2">
@@ -3859,7 +3859,7 @@ export default function BiometricDevices({ onNavigate = null }) {
       {/* ── DELETE DEVICE CONFIRMATION DIALOG ── */}
       {deleteModalDevice && (
         <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
           onClick={() => {
             if (!deletingDevice) {
               setDeleteModalDevice(null);
@@ -3869,7 +3869,7 @@ export default function BiometricDevices({ onNavigate = null }) {
           }}
         >
           <div
-            className="bg-[#16161A] border border-[#2A2A32] rounded-2xl max-w-lg w-full p-5 sm:p-6 space-y-4"
+            className="bg-[#16161A] border border-[#2A2A32] rounded-lg max-w-lg w-full p-5 sm:p-6 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">

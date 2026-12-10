@@ -102,10 +102,10 @@ function AnnouncementsSkeleton() {
     <div className="space-y-4 animate-pulse">
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         {Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="h-20 rounded-2xl border border-[#202027] bg-[#16161A]" />
+          <div key={i} className="h-20 rounded-lg border border-[#202027] bg-[#16161A]" />
         ))}
       </div>
-      <div className="h-64 rounded-2xl border border-[#202027] bg-[#16161A]" />
+      <div className="h-64 rounded-lg border border-[#202027] bg-[#16161A]" />
     </div>
   );
 }
@@ -335,7 +335,7 @@ export default function PlatformAnnouncementsView({
       {loading && announcements.length === 0 && !error && <AnnouncementsSkeleton />}
 
       {!loading && error && announcements.length === 0 && (
-        <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-6 flex items-center justify-between gap-4 text-xs">
+        <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-6 flex items-center justify-between gap-4 text-xs">
           <div>
             <h2 className="text-sm font-bold uppercase text-rose-300">Unable to load announcements</h2>
             <p className="text-rose-200/80 mt-0.5">{error}</p>
@@ -365,7 +365,7 @@ export default function PlatformAnnouncementsView({
                 key={card.label}
                 type="button"
                 onClick={() => onChangeFilter({ status: card.filter, page: 1 })}
-                className={`text-left rounded-2xl border p-4 transition-colors cursor-pointer ${
+                className={`text-left rounded-lg border p-4 transition-colors cursor-pointer ${
                   filters.status === card.filter
                     ? 'border-[#F24B3D] bg-[#1E1E24]'
                     : 'border-[#2A2A32] bg-[#16161A] hover:border-[#F24B3D]/50'
@@ -378,7 +378,7 @@ export default function PlatformAnnouncementsView({
           </div>
 
           {/* Search & Filters */}
-          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 rounded-2xl border border-[#2A2A32] bg-[#16161A] p-3.5 text-xs">
+          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 rounded-lg border border-[#2A2A32] bg-[#16161A] p-3.5 text-xs">
             <div className="relative flex-1 min-w-[200px]">
               <Search className="h-3.5 w-3.5 text-[#9CA0A8] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
@@ -458,7 +458,7 @@ export default function PlatformAnnouncementsView({
 
           {/* Empty State */}
           {announcements.length === 0 ? (
-            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-8 text-center space-y-3 text-xs">
+            <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-8 text-center space-y-3 text-xs">
               <p className="text-sm font-bold text-white">No announcements found</p>
               <p className="text-[#9CA0A8]">Create an announcement or adjust your filters.</p>
               <div className="flex justify-center gap-2">
@@ -481,7 +481,7 @@ export default function PlatformAnnouncementsView({
           ) : (
             <>
               {/* Desktop Table */}
-              <div className="hidden lg:block rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4 overflow-x-auto text-xs">
+              <div className="hidden lg:block rounded-lg border border-[#2A2A32] bg-[#16161A] p-4 overflow-x-auto text-xs">
                 <table className="w-full">
                   <thead>
                     <tr className="border-b border-[#2A2A32] text-left text-[#9CA0A8] uppercase text-[11px]">
@@ -604,7 +604,7 @@ export default function PlatformAnnouncementsView({
               {/* Mobile Cards */}
               <div className="grid grid-cols-1 gap-3 lg:hidden text-xs">
                 {announcements.map((a) => (
-                  <div key={a._id} className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-2.5">
+                  <div key={a._id} className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-4 space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="font-bold text-white">{a.title}</div>
@@ -669,7 +669,7 @@ export default function PlatformAnnouncementsView({
       {/* Create / Edit Announcement Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 overflow-y-auto">
-          <div className="w-full max-w-3xl rounded-2xl border border-[#2B2B2B] bg-[#16161A] p-6 space-y-5 text-xs my-8 max-h-[90vh] overflow-y-auto">
+          <div className="w-full max-w-3xl rounded-lg border border-[#2B2B2B] bg-[#16161A] p-6 space-y-5 text-xs my-8 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold uppercase text-white flex items-center gap-2">
                 <Bell className="h-4 w-4 text-[#F24B3D]" />
@@ -927,7 +927,7 @@ export default function PlatformAnnouncementsView({
       {/* Detail Modal */}
       {detailItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 overflow-y-auto">
-          <div className="w-full max-w-2xl rounded-2xl border border-[#2B2B2B] bg-[#16161A] p-6 space-y-4 text-xs my-8">
+          <div className="w-full max-w-2xl rounded-lg border border-[#2B2B2B] bg-[#16161A] p-6 space-y-4 text-xs my-8">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold uppercase text-white">{detailItem.title}</h3>
@@ -978,7 +978,7 @@ export default function PlatformAnnouncementsView({
       {/* Delete Confirmation Modal */}
       {deleteTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-[#2A2A32] bg-[#16161A] p-6 space-y-4 text-xs">
+          <div className="w-full max-w-md rounded-lg border border-[#2A2A32] bg-[#16161A] p-6 space-y-4 text-xs">
             <h3 className="text-base font-bold uppercase text-white">Delete {deleteTarget.title}?</h3>
             <p className="text-[#9CA0A8]">
               This draft/archived announcement has no delivery history and will be permanently removed.

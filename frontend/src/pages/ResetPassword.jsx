@@ -102,7 +102,7 @@ export default function ResetPassword({ token, onNavigate }) {
       </header>
 
       <main className="flex-1 flex items-center justify-center p-6">
-        <div className="w-full max-w-md bg-[#16161A] border border-[#2A2A32] rounded-2xl p-6 sm:p-8 shadow-2xl space-y-6">
+        <div className="w-full max-w-md bg-[#16161A] border border-[#2A2A32] rounded-lg p-6 sm:p-8 shadow-lg space-y-6">
           {verifying ? (
             <div className="py-10 flex flex-col items-center justify-center gap-3 text-center">
               <div className="w-8 h-8 border-2 border-[#EB3E2E] border-t-transparent rounded-full animate-spin" />

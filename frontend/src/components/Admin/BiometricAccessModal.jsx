@@ -77,11 +77,11 @@ export default function BiometricAccessModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={() => !busy && onClose()}
     >
       <div
-        className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-2xl w-full sm:max-w-xl max-h-[92dvh] flex flex-col overflow-hidden"
+        className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-lg w-full sm:max-w-xl max-h-[92dvh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

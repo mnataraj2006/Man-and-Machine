@@ -95,7 +95,7 @@ export default function Schedule({ onNavigate }) {
             FLOOR AGENDA & APPOINTMENTS
           </span>
           <h1
-            className="text-2xl sm:text-3xl font-black uppercase text-white tracking-tight"
+            className="text-xl sm:text-2xl font-semibold text-white tracking-tight"
             style={{ fontFamily: "'Barlow', sans-serif" }}
           >
             TRAINING SCHEDULE.
@@ -155,11 +155,11 @@ export default function Schedule({ onNavigate }) {
           {loading ? (
             <div className="flex flex-col gap-3">
               {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="h-24 bg-[#111114] rounded-2xl animate-pulse" />
+                <div key={i} className="h-24 bg-[#111114] rounded-lg animate-pulse" />
               ))}
             </div>
           ) : appointments.length === 0 ? (
-            <div className="p-12 rounded-2xl bg-[#111114] border border-[#2A2A32] text-center flex flex-col items-center justify-center gap-3">
+            <div className="p-12 rounded-lg bg-[#111114] border border-[#2A2A32] text-center flex flex-col items-center justify-center gap-3">
               <CalendarIcon className="w-10 h-10 text-[#2A2A32]" />
               <h3 className="text-sm font-bold uppercase text-white" style={{ fontFamily: "'Barlow', sans-serif" }}>
                 NO SCHEDULED SESSIONS
@@ -173,7 +173,7 @@ export default function Schedule({ onNavigate }) {
               {appointments.map((app) => (
                 <div
                   key={app._id}
-                  className="p-5 rounded-2xl bg-[#111114] border border-[#2A2A32] hover:border-[#F24B3D]/30 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  className="p-5 rounded-lg bg-[#111114] border border-[#2A2A32] hover:border-[#F24B3D]/30 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
                   <div className="flex items-center gap-4">
                     <div className="w-12 h-12 rounded-xl bg-[#1E1E24] border border-[#2A2A32] flex items-center justify-center text-[#F24B3D] font-black text-sm shrink-0">
@@ -246,11 +246,11 @@ export default function Schedule({ onNavigate }) {
           {loading ? (
             <div className="flex flex-col gap-3">
               {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="h-24 bg-[#111114] rounded-2xl animate-pulse" />
+                <div key={i} className="h-24 bg-[#111114] rounded-lg animate-pulse" />
               ))}
             </div>
           ) : bookings.length === 0 ? (
-            <div className="p-12 rounded-2xl bg-[#111114] border border-[#2A2A32] text-center flex flex-col items-center justify-center gap-3">
+            <div className="p-12 rounded-lg bg-[#111114] border border-[#2A2A32] text-center flex flex-col items-center justify-center gap-3">
               <UserCheck className="w-10 h-10 text-[#2A2A32]" />
               <h3 className="text-sm font-bold uppercase text-white" style={{ fontFamily: "'Barlow', sans-serif" }}>
                 NO DIRECT CLIENT BOOKINGS
@@ -264,7 +264,7 @@ export default function Schedule({ onNavigate }) {
               {bookings.map((b) => (
                 <div
                   key={b._id}
-                  className="p-5 rounded-2xl bg-[#111114] border border-[#2A2A32] hover:border-[#F24B3D]/30 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  className="p-5 rounded-lg bg-[#111114] border border-[#2A2A32] hover:border-[#F24B3D]/30 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
                   <div className="flex items-center gap-4">
                     <div className="w-12 h-12 rounded-xl bg-[#1E1E24] border border-[#2A2A32] flex items-center justify-center text-[#F24B3D] font-black text-sm shrink-0">
@@ -323,8 +323,8 @@ export default function Schedule({ onNavigate }) {
 
       {/* ── MODAL: SCHEDULE SESSION ── */}
       {showModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-[#111114] border border-[#2A2A32] rounded-2xl p-6 flex flex-col gap-4">
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+          <div className="w-full max-w-lg bg-[#111114] border border-[#2A2A32] rounded-lg p-6 flex flex-col gap-4">
             <h3
               className="text-base font-bold uppercase text-white"
               style={{ fontFamily: "'Barlow', sans-serif" }}

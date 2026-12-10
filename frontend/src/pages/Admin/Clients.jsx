@@ -1618,11 +1618,11 @@ export default function Clients({ onNavigate = null }) {
             role="dialog"
             aria-modal="true"
             aria-label={`Manage ${actionSheetClient.name}`}
-            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 "
             onClick={() => setActionSheetClient(null)}
           >
             <div
-              className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md max-h-[88dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
+              className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md max-h-[88dvh] flex flex-col overflow-hidden shadow-lg pb-[env(safe-area-inset-bottom)]"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="pt-2.5 sm:pt-4 px-5 pb-4 border-b border-[#1E1E24] shrink-0">
@@ -1782,11 +1782,11 @@ export default function Clients({ onNavigate = null }) {
           role="dialog"
           aria-modal="true"
           aria-label={confirmDialog.title}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 "
           onClick={() => setConfirmDialog(null)}
         >
           <div
-            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md p-5 sm:p-6 space-y-4 shadow-2xl pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
+            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md p-5 sm:p-6 space-y-4 shadow-lg pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -1838,14 +1838,14 @@ export default function Clients({ onNavigate = null }) {
           role="dialog"
           aria-modal="true"
           aria-label="Member Profile"
-          className="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-end bg-black/80 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-end bg-black/80 "
           onClick={() => {
             setSelectedClientId(null);
             setClientDetailData(null);
           }}
         >
           <div
-            className="w-full sm:max-w-2xl bg-[#111114] border-t sm:border-t-0 sm:border-l border-[#2A2A32] rounded-t-2xl sm:rounded-none h-[92dvh] sm:h-full flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
+            className="w-full sm:max-w-2xl bg-[#111114] border-t sm:border-t-0 sm:border-l border-[#2A2A32] rounded-t-2xl sm:rounded-none h-[92dvh] sm:h-full flex flex-col overflow-hidden shadow-lg pb-[env(safe-area-inset-bottom)]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Sticky Header */}
@@ -2639,11 +2639,11 @@ export default function Clients({ onNavigate = null }) {
           role="dialog"
           aria-modal="true"
           aria-label={`Assign trainer for ${trainerModalClient.name}`}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 "
           onClick={() => setIsTrainerModalOpen(false)}
         >
           <div
-            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
+            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md max-h-[90dvh] flex flex-col overflow-hidden shadow-lg pb-[env(safe-area-inset-bottom)]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 py-4 border-b border-[#1E1E24] flex items-center justify-between shrink-0">
@@ -2727,11 +2727,11 @@ export default function Clients({ onNavigate = null }) {
           role="dialog"
           aria-modal="true"
           aria-label="Edit Client Profile"
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 "
           onClick={() => setIsEditModalOpen(false)}
         >
           <div
-            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
+            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md max-h-[90dvh] flex flex-col overflow-hidden shadow-lg pb-[env(safe-area-inset-bottom)]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 py-4 border-b border-[#1E1E24] flex items-center justify-between shrink-0">
@@ -2929,11 +2929,11 @@ export default function Clients({ onNavigate = null }) {
           role="dialog"
           aria-modal="true"
           aria-label="Add New Client"
-          className="mm-dashboard-theme fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-sm"
+          className="mm-dashboard-theme fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 "
           onClick={() => setIsAddModalOpen(false)}
         >
           <div
-            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-2xl w-full sm:max-w-lg max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
+            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-lg w-full sm:max-w-lg max-h-[92dvh] flex flex-col overflow-hidden shadow-lg pb-[env(safe-area-inset-bottom)]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 py-4 border-b border-[#1E1E24] flex items-center justify-between shrink-0">
@@ -3491,11 +3491,11 @@ export default function Clients({ onNavigate = null }) {
           role="dialog"
           aria-modal="true"
           aria-label="Reset Client Password"
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 "
           onClick={() => setIsPasswordModalOpen(false)}
         >
           <div
-            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-2xl w-full sm:max-w-sm p-5 sm:p-6 space-y-4 shadow-2xl pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
+            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-lg w-full sm:max-w-sm p-5 sm:p-6 space-y-4 shadow-lg pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -3594,11 +3594,11 @@ export default function Clients({ onNavigate = null }) {
             role="dialog"
             aria-modal="true"
             aria-label="Assign Membership Pass"
-            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 "
             onClick={() => setIsAssignModalOpen(false)}
           >
             <div
-              className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-2xl w-full sm:max-w-lg max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
+              className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-lg w-full sm:max-w-lg max-h-[92dvh] flex flex-col overflow-hidden shadow-lg pb-[env(safe-area-inset-bottom)]"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="px-5 py-4 border-b border-[#1E1E24] flex items-center justify-between shrink-0">
@@ -3864,11 +3864,11 @@ export default function Clients({ onNavigate = null }) {
           role="dialog"
           aria-modal="true"
           aria-label="Record Invoice Payment"
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 "
           onClick={() => setIsRecordPaymentOpen(false)}
         >
           <div
-            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-2xl w-full sm:max-w-md max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
+            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-lg w-full sm:max-w-md max-h-[90dvh] flex flex-col overflow-hidden shadow-lg pb-[env(safe-area-inset-bottom)]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 py-4 border-b border-[#1E1E24] flex items-center justify-between shrink-0">

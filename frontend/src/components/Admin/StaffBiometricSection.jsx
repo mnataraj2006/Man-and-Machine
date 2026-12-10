@@ -142,7 +142,7 @@ export default function StaffBiometricSection({
   };
 
   return (
-    <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 sm:p-5 space-y-3.5">
+    <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4 sm:p-5 space-y-3.5">
       <div className="flex items-center justify-between gap-2 border-b border-[#1E1E24] pb-2.5">
         <div className="flex items-center gap-2">
           <Fingerprint className="w-4 h-4 text-[#F24B3D]" />

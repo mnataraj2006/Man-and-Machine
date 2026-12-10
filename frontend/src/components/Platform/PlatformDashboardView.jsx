@@ -24,7 +24,7 @@ function TrendCard({ title, subtitle, data = [], valueFormatter = (v) => v, acce
   const total = data.reduce((sum, d) => sum + Number(d.value || 0), 0);
 
   return (
-    <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4 sm:p-5 flex flex-col justify-between gap-4">
+    <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-4 sm:p-5 flex flex-col justify-between gap-4">
       <div className="flex items-start justify-between gap-2">
         <div>
           <h3 className="text-xs font-bold uppercase tracking-wider text-white">{title}</h3>
@@ -80,15 +80,15 @@ function DashboardSkeleton() {
     <div className="space-y-6 animate-pulse">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {Array.from({ length: 6 }).map((_, idx) => (
-          <div key={idx} className="h-28 rounded-2xl border border-[#202027] bg-[#16161A]" />
+          <div key={idx} className="h-28 rounded-lg border border-[#202027] bg-[#16161A]" />
         ))}
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {Array.from({ length: 3 }).map((_, idx) => (
-          <div key={idx} className="h-52 rounded-2xl border border-[#202027] bg-[#16161A]" />
+          <div key={idx} className="h-52 rounded-lg border border-[#202027] bg-[#16161A]" />
         ))}
       </div>
-      <div className="h-64 rounded-2xl border border-[#202027] bg-[#16161A]" />
+      <div className="h-64 rounded-lg border border-[#202027] bg-[#16161A]" />
     </div>
   );
 }
@@ -151,7 +151,7 @@ export default function PlatformDashboardView({
 
       {/* Error State */}
       {!loading && error && !dashboard && (
-        <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <h2 className="text-sm font-bold uppercase text-rose-300">
               Unable to load platform dashboard
@@ -378,7 +378,7 @@ export default function PlatformDashboardView({
           </div>
 
           {/* Branches Overview */}
-          <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-4">
+          <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-4">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h2 className="text-sm font-bold uppercase tracking-wider text-white">Branches</h2>
@@ -504,7 +504,7 @@ export default function PlatformDashboardView({
 
           {/* Requires Attention + Recent Activity */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
+            <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
               <div className="flex items-center gap-2">
                 <ShieldAlert className="h-4 w-4 text-amber-400" />
                 <h2 className="text-sm font-bold uppercase tracking-wider text-white">
@@ -545,7 +545,7 @@ export default function PlatformDashboardView({
               )}
             </div>
 
-            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
+            <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
               <div className="flex items-center gap-2">
                 <Activity className="h-4 w-4 text-[#F24B3D]" />
                 <h2 className="text-sm font-bold uppercase tracking-wider text-white">
@@ -584,7 +584,7 @@ export default function PlatformDashboardView({
           </div>
 
           {/* Quick Actions */}
-          <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
+          <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
             <h2 className="text-sm font-bold uppercase tracking-wider text-white">Quick Actions</h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
               {[

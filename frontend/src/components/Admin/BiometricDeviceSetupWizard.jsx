@@ -296,7 +296,7 @@ export default function BiometricDeviceSetupWizard({
     >
       <div
         ref={modalRef}
-        className="bg-white text-[#141418] border border-[#E2E4E9] rounded-lg shadow-xl w-full max-w-3xl max-h-[94vh] flex flex-col overflow-hidden"
+        className="bg-white text-[#141418] border border-[#E2E4E9] rounded-lg shadow-md w-full max-w-3xl max-h-[94vh] flex flex-col overflow-hidden"
       >
         {/* Header */}
         <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-[#E2E4E9] bg-[#FAFAFB] shrink-0">

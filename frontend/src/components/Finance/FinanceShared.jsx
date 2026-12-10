@@ -101,7 +101,7 @@ export const ExportButtons = ({ onCSV, onExcel, onPrint }) => (
 );
 
 export const EmptyFinanceState = ({ title = 'No financial transactions yet.', subtitle = 'Real invoices, payments, and expenses from MongoDB will appear here once recorded.' }) => (
-  <div className="p-10 text-center bg-[#16161A] border border-[#2A2A32] rounded-2xl flex flex-col items-center justify-center gap-2">
+  <div className="p-10 text-center bg-[#16161A] border border-[#2A2A32] rounded-lg flex flex-col items-center justify-center gap-2">
     <Receipt className="w-9 h-9 text-[#9CA0A8]" />
     <p className="text-sm font-bold text-[#F5F5F7]">{title}</p>
     <p className="text-xs text-[#9CA0A8] max-w-md">{subtitle}</p>
@@ -277,8 +277,8 @@ export function ReceiptModal({ receipt, onClose }) {
   const activeBrand = getTenantBrand(authService.getUser());
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-      <div className="w-full max-w-lg bg-[#16161A] border border-[#2A2A32] rounded-2xl overflow-hidden shadow-2xl my-auto">
+    <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 overflow-y-auto">
+      <div className="w-full max-w-lg bg-[#16161A] border border-[#2A2A32] rounded-lg overflow-hidden shadow-lg my-auto">
         <div className="p-5 bg-[#111114] border-b border-[#2A2A32] flex items-center justify-between">
           <div className="space-y-1">
             <BrandLogo variant="compact" theme="dark" size="sm" tenantBrand={activeBrand} />
@@ -445,8 +445,8 @@ export function RecordPaymentModal({ invoice, paymentMethods = [], onClose, onSu
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-      <div className="w-full max-w-md bg-[#16161A] border border-[#2A2A32] rounded-2xl overflow-hidden shadow-2xl my-auto">
+    <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 overflow-y-auto">
+      <div className="w-full max-w-md bg-[#16161A] border border-[#2A2A32] rounded-lg overflow-hidden shadow-lg my-auto">
         <div className="p-5 bg-[#111114] border-b border-[#2A2A32] flex items-center justify-between">
           <div>
             <span className="text-[11px] font-mono uppercase text-[#F24B3D] font-bold">
@@ -639,8 +639,8 @@ export function InvoiceDetailModal({ invoiceId, onClose, onRecordPayment, onView
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-      <div className="w-full max-w-2xl bg-[#16161A] border border-[#2A2A32] rounded-2xl overflow-hidden shadow-2xl my-auto">
+    <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 overflow-y-auto">
+      <div className="w-full max-w-2xl bg-[#16161A] border border-[#2A2A32] rounded-lg overflow-hidden shadow-lg my-auto">
         <div className="p-5 bg-[#111114] border-b border-[#2A2A32] flex items-center justify-between">
           <div>
             <span className="text-[11px] font-mono uppercase text-[#F24B3D] font-bold">INVOICE RECORD</span>
@@ -924,8 +924,8 @@ export function CreateInvoiceModal({ branches = [], clients = [], config = null,
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-      <div className="w-full max-w-xl bg-[#16161A] border border-[#2A2A32] rounded-2xl overflow-hidden shadow-2xl my-auto">
+    <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 overflow-y-auto">
+      <div className="w-full max-w-xl bg-[#16161A] border border-[#2A2A32] rounded-lg overflow-hidden shadow-lg my-auto">
         <div className="p-5 bg-[#111114] border-b border-[#2A2A32] flex items-center justify-between">
           <div>
             <span className="text-[11px] font-mono uppercase text-[#F24B3D] font-bold">BILLABLE TRANSACTION</span>

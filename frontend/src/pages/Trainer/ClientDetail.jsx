@@ -124,15 +124,15 @@ export default function ClientDetail({ clientId, onNavigate }) {
     return (
       <div className="flex flex-col gap-6 animate-pulse">
         <div className="h-10 bg-[#111114] rounded-xl w-48" />
-        <div className="h-48 bg-[#111114] rounded-2xl w-full" />
-        <div className="h-96 bg-[#111114] rounded-2xl w-full" />
+        <div className="h-48 bg-[#111114] rounded-lg w-full" />
+        <div className="h-96 bg-[#111114] rounded-lg w-full" />
       </div>
     );
   }
 
   if (error || !dossier) {
     return (
-      <div className="p-8 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-center flex flex-col items-center gap-3">
+      <div className="p-8 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-center flex flex-col items-center gap-3">
         <AlertCircle className="w-8 h-8 text-rose-400" />
         <span className="font-bold text-sm">{error || 'Client dossier not accessible'}</span>
         <button
@@ -167,10 +167,10 @@ export default function ClientDetail({ clientId, onNavigate }) {
       </div>
 
       {/* ── PROFILE & MEMBERSHIP OVERVIEW CARD ── */}
-      <div className="p-6 rounded-2xl bg-[#111114] border border-[#2A2A32] grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="p-6 rounded-lg bg-[#111114] border border-[#2A2A32] grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Personal Details */}
         <div className="flex items-center gap-4 border-b md:border-b-0 md:border-r border-[#2A2A32] pb-4 md:pb-0 md:pr-4">
-          <div className="w-16 h-16 rounded-2xl bg-[#1E1E24] border border-[#2A2A32] flex items-center justify-center text-[#F24B3D] text-2xl font-black shrink-0">
+          <div className="w-16 h-16 rounded-lg bg-[#1E1E24] border border-[#2A2A32] flex items-center justify-center text-[#F24B3D] text-2xl font-black shrink-0">
             {dossier.name ? dossier.name.charAt(0).toUpperCase() : 'C'}
           </div>
           <div className="flex flex-col">
@@ -261,7 +261,7 @@ export default function ClientDetail({ clientId, onNavigate }) {
           </div>
 
           {dossier.progressRecords?.length === 0 ? (
-            <div className="p-8 rounded-2xl bg-[#111114] border border-[#2A2A32] text-center text-[#9CA0A8] text-xs">
+            <div className="p-8 rounded-lg bg-[#111114] border border-[#2A2A32] text-center text-[#9CA0A8] text-xs">
               No progress records or assessments logged yet for this athlete.
             </div>
           ) : (
@@ -330,7 +330,7 @@ export default function ClientDetail({ clientId, onNavigate }) {
           </div>
 
           {dossier.trainerNotes?.length === 0 ? (
-            <div className="p-8 rounded-2xl bg-[#111114] border border-[#2A2A32] text-center text-[#9CA0A8] text-xs">
+            <div className="p-8 rounded-lg bg-[#111114] border border-[#2A2A32] text-center text-[#9CA0A8] text-xs">
               No trainer notes recorded yet.
             </div>
           ) : (
@@ -392,7 +392,7 @@ export default function ClientDetail({ clientId, onNavigate }) {
           </h3>
 
           {dossier.recentSessions?.length === 0 ? (
-            <div className="p-8 rounded-2xl bg-[#111114] border border-[#2A2A32] text-center text-[#9CA0A8] text-xs">
+            <div className="p-8 rounded-lg bg-[#111114] border border-[#2A2A32] text-center text-[#9CA0A8] text-xs">
               No completed sessions recorded for this client.
             </div>
           ) : (
@@ -432,7 +432,7 @@ export default function ClientDetail({ clientId, onNavigate }) {
           </div>
 
           {dossier.upcomingAppointments?.length === 0 ? (
-            <div className="p-8 rounded-2xl bg-[#111114] border border-[#2A2A32] text-center text-[#9CA0A8] text-xs">
+            <div className="p-8 rounded-lg bg-[#111114] border border-[#2A2A32] text-center text-[#9CA0A8] text-xs">
               No upcoming appointments booked with this athlete.
             </div>
           ) : (
@@ -458,8 +458,8 @@ export default function ClientDetail({ clientId, onNavigate }) {
 
       {/* ── MODAL: ADD ASSESSMENT ── */}
       {showAssessmentModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-[#111114] border border-[#2A2A32] rounded-2xl p-4 sm:p-6 flex flex-col gap-4 max-h-[90dvh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+          <div className="w-full max-w-lg bg-[#111114] border border-[#2A2A32] rounded-lg p-4 sm:p-6 flex flex-col gap-4 max-h-[90dvh] overflow-y-auto">
             <h3
               className="text-base font-bold uppercase text-white"
               style={{ fontFamily: "'Barlow', sans-serif" }}
@@ -538,8 +538,8 @@ export default function ClientDetail({ clientId, onNavigate }) {
 
       {/* ── MODAL: ADD TRAINER NOTE ── */}
       {showNoteModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-[#111114] border border-[#2A2A32] rounded-2xl p-6 flex flex-col gap-4">
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+          <div className="w-full max-w-lg bg-[#111114] border border-[#2A2A32] rounded-lg p-6 flex flex-col gap-4">
             <h3
               className="text-base font-bold uppercase text-white"
               style={{ fontFamily: "'Barlow', sans-serif" }}

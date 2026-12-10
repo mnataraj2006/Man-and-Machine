@@ -104,7 +104,7 @@ export default function TodayInvoices() {
           { label: "Today's Collected", value: formatINR(stats?.collectedAmount), tone: 'text-emerald-400' },
           { label: "Today's Outstanding", value: formatINR(stats?.outstandingAmount), tone: 'text-[#F24B3D]' },
         ].map((kpi) => (
-          <div key={kpi.label} className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4">
+          <div key={kpi.label} className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4">
             <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">{kpi.label}</span>
             <span className={`text-lg sm:text-xl font-bold mt-1 block ${kpi.tone || 'text-[#F5F5F7]'}`} style={{ fontFamily: "'Barlow', sans-serif" }}>
               {kpi.value}
@@ -119,7 +119,7 @@ export default function TodayInvoices() {
           e.preventDefault();
           loadToday();
         }}
-        className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"
+        className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"
       >
         <div className="relative lg:col-span-2">
           <Search className="w-3.5 h-3.5 text-[#9CA0A8] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -157,12 +157,12 @@ export default function TodayInvoices() {
       </form>
 
       {loading ? (
-        <div className="h-44 rounded-2xl bg-[#16161A] border border-[#2A2A32] animate-pulse" />
+        <div className="h-44 rounded-lg bg-[#16161A] border border-[#2A2A32] animate-pulse" />
       ) : invoices.length === 0 ? (
         <EmptyFinanceState title="No invoices generated today (IST)." subtitle="Invoices recorded today under Asia/Kolkata timezone appear here automatically." />
       ) : (
         <>
-          <div className="hidden lg:block bg-[#16161A] border border-[#2A2A32] rounded-2xl overflow-x-auto">
+          <div className="hidden lg:block bg-[#16161A] border border-[#2A2A32] rounded-lg overflow-x-auto">
             <table className="w-full text-xs text-left">
               <thead className="bg-[#111114] text-[11px] font-mono uppercase text-[#9CA0A8] border-b border-[#2A2A32]">
                 <tr>
@@ -209,7 +209,7 @@ export default function TodayInvoices() {
 
           <div className="lg:hidden space-y-3">
             {invoices.map((inv) => (
-              <div key={inv._id} className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 space-y-2.5 text-xs">
+              <div key={inv._id} className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4 space-y-2.5 text-xs">
                 <div className="flex justify-between items-start">
                   <div>
                     <p className="font-mono font-bold text-[#F24B3D]">{inv.invoiceNumber}</p>

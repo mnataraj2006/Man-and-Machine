@@ -73,7 +73,7 @@ export default function TrainerPhotoField({
             src={effectiveUrl}
             name={trainerName || 'Trainer'}
             size="lg"
-            rounded="rounded-2xl"
+            rounded="rounded-lg"
             lazy={false}
           />
           {!hasPhoto && (

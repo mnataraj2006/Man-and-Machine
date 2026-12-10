@@ -85,7 +85,7 @@ export default function Profile() {
     return (
       <div className="flex flex-col gap-6 animate-pulse">
         <div className="h-10 bg-[#16161A] rounded-xl w-64" />
-        <div className="h-96 bg-[#16161A] rounded-2xl" />
+        <div className="h-96 bg-[#16161A] rounded-lg" />
       </div>
     );
   }
@@ -132,9 +132,9 @@ export default function Profile() {
       )}
 
       {/* ── PROFILE FORM CARD ── */}
-      <div className="p-6 sm:p-8 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col gap-6">
+      <div className="p-6 sm:p-8 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col gap-6">
         <div className="flex items-center gap-4 border-b border-[#2A2A32] pb-6">
-          <div className="w-16 h-16 rounded-2xl bg-[#1E1E24] border border-[#2A2A32] flex items-center justify-center text-[#F24B3D] text-2xl font-bold">
+          <div className="w-16 h-16 rounded-lg bg-[#1E1E24] border border-[#2A2A32] flex items-center justify-center text-[#F24B3D] text-2xl font-bold">
             {user?.name ? user.name.charAt(0).toUpperCase() : 'M'}
           </div>
           <div className="flex flex-col">

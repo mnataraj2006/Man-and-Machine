@@ -343,7 +343,7 @@ export default function MembershipRenewalModal({
       <div
         ref={modalRef}
         style={{ fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}
-        className="bg-white text-slate-900 border border-slate-200 rounded-xl shadow-xl w-full max-w-5xl max-h-[94vh] flex flex-col overflow-hidden"
+        className="bg-white text-slate-900 border border-slate-200 rounded-xl shadow-md w-full max-w-5xl max-h-[94vh] flex flex-col overflow-hidden"
       >
         {/* Header */}
         <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-slate-200 bg-white shrink-0">

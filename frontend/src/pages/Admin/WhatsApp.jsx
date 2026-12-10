@@ -4,7 +4,7 @@ import whatsapp from '../../services/whatsappService.js';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
 
 const statusClass = (status) => status === 'CONNECTED' || status === 'DELIVERED' || status === 'READ' ? 'text-green-400 bg-green-500/10 border-green-500/25' : status === 'FAILED' ? 'text-red-400 bg-red-500/10 border-red-500/25' : 'text-[#F5F5F7] bg-[#1E1E24] border-[#2A2A32]';
-const Section = ({ title, children }) => <section className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 sm:p-6 space-y-4"><h3 className="text-sm font-bold uppercase tracking-wide text-[#F5F5F7]">{title}</h3>{children}</section>;
+const Section = ({ title, children }) => <section className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4 sm:p-6 space-y-4"><h3 className="text-sm font-bold uppercase tracking-wide text-[#F5F5F7]">{title}</h3>{children}</section>;
 
 export default function WhatsAppSettings({ initialTab = 'connection' }) {
   const { selectedBranch } = useAdmin();

@@ -185,7 +185,7 @@ export default function Payments() {
 
       {/* ── FINANCIAL OVERVIEW METRICS ── */}
       <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4">
           <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">TODAY'S COLLECTIONS</span>
           <p
             className="text-2xl font-bold text-green-400 mt-1"
@@ -195,7 +195,7 @@ export default function Payments() {
           <span className="text-[11px] text-[#9CA0A8]">Confirmed settlements today</span>
         </div>
 
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4">
           <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">THIS MONTH REVENUE</span>
           <p
             className="text-2xl font-bold text-[#F24B3D] mt-1"
@@ -207,7 +207,7 @@ export default function Payments() {
           </span>
         </div>
 
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4">
           <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">OUTSTANDING / PENDING</span>
           <p
             className="text-2xl font-bold text-amber-400 mt-1"
@@ -217,7 +217,7 @@ export default function Payments() {
           <span className="text-[11px] text-amber-400/80">Pending verification</span>
         </div>
 
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4">
           <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">REFUNDS PROCESSED</span>
           <p
             className="text-2xl font-bold text-red-400 mt-1"
@@ -229,7 +229,7 @@ export default function Payments() {
       </div>
 
       {/* ── SEARCH & FILTERS ── */}
-      <div className="bg-[#111114] border border-[#2A2A32] rounded-2xl p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      <div className="bg-[#111114] border border-[#2A2A32] rounded-lg p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
         <form onSubmit={handleSearchSubmit} className="flex-1 relative">
           <Search className="w-4 h-4 text-[#9CA0A8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
@@ -276,7 +276,7 @@ export default function Payments() {
       </div>
 
       {/* ── TRANSACTIONS TABLE ── */}
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl overflow-hidden shadow-xl">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg overflow-hidden shadow-md">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
@@ -360,8 +360,8 @@ export default function Payments() {
 
       {/* ── RECORD PAYMENT MODAL ── */}
       {isRecordModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl w-full max-w-md p-6 relative">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 ">
+          <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg w-full max-w-md p-6 relative">
             <h3
               className="text-lg font-bold uppercase tracking-tight text-[#F5F5F7] mb-4"
               style={{ fontFamily: "'Barlow', sans-serif" }}
@@ -475,8 +475,8 @@ export default function Payments() {
 
       {/* ── RECEIPT PREVIEW MODAL ── */}
       {receiptModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="bg-[#111114] border border-[#2A2A32] rounded-2xl w-full max-w-md p-6 relative space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 ">
+          <div className="bg-[#111114] border border-[#2A2A32] rounded-lg w-full max-w-md p-6 relative space-y-4">
             <div className="border-b border-[#2A2A32] pb-3 text-center flex flex-col items-center">
               <BrandLogo variant="compact" theme="dark" size="sm" tenantBrand={getTenantBrand(authService.getUser())} />
               <h3 className="text-sm font-bold uppercase text-[#F5F5F7] mt-2">OFFICIAL FEE RECEIPT</h3>

@@ -363,7 +363,7 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
 
           {/* Main Content Area */}
           <div className="flex-1 flex flex-col min-w-0 min-h-screen">
-            <header className="min-h-16 px-3 sm:px-6 lg:px-8 bg-[#09090B]/95 backdrop-blur-md border-b border-[#202027] flex items-center justify-between gap-2 sticky top-0 z-20">
+            <header className="min-h-16 px-3 sm:px-6 lg:px-8 bg-[#09090B] border-b border-[#202027] flex items-center justify-between gap-2 sticky top-0 z-20">
               <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 <button
                   type="button"

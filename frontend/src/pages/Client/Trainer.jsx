@@ -203,10 +203,10 @@ export default function Trainer({ onNavigate, selectedTrainerId }) {
     return (
       <div className="flex flex-col gap-6 animate-pulse">
         <div className="h-10 bg-[#16161A] rounded-xl w-64" />
-        <div className="h-64 bg-[#16161A] rounded-2xl" />
+        <div className="h-64 bg-[#16161A] rounded-lg" />
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="h-80 bg-[#16161A] rounded-2xl" />
-          <div className="h-80 bg-[#16161A] rounded-2xl" />
+          <div className="h-80 bg-[#16161A] rounded-lg" />
+          <div className="h-80 bg-[#16161A] rounded-lg" />
         </div>
       </div>
     );
@@ -256,13 +256,12 @@ export default function Trainer({ onNavigate, selectedTrainerId }) {
       {assigned && trainer ? (
         <div className="flex flex-col gap-6">
           {/* Active Coach Dossier */}
-          <div className="p-6 sm:p-8 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col gap-6 relative overflow-hidden shadow-[0_4px_30px_rgba(0,0,0,0.5)]">
-            <div className="absolute top-0 right-0 w-72 h-72 bg-[#D62E1F]/5 rounded-full blur-3xl pointer-events-none" />
+          <div className="p-6 sm:p-8 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col gap-6 relative overflow-hidden shadow-[0_4px_30px_rgba(0,0,0,0.5)]">
 
             {/* Coach Banner */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5 border-b border-[#2A2A32] pb-6">
               <div className="flex items-center gap-4">
-                <TrainerAvatar trainer={trainer} size="xl" rounded="rounded-2xl" lazy={false} />
+                <TrainerAvatar trainer={trainer} size="xl" rounded="rounded-lg" lazy={false} />
                 <div className="flex flex-col">
                   <div className="flex items-center gap-2">
                     <h2
@@ -413,7 +412,7 @@ export default function Trainer({ onNavigate, selectedTrainerId }) {
 
           {/* Booking History Ledger */}
           {clientBookings.length > 0 && (
-            <div className="p-6 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col gap-4">
+            <div className="p-6 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col gap-4">
               <div className="flex items-center justify-between border-b border-[#2A2A32] pb-3">
                 <div className="flex flex-col">
                   <span className="text-[11px] font-mono text-[#F24B3D] uppercase tracking-wider font-bold">
@@ -470,21 +469,16 @@ export default function Trainer({ onNavigate, selectedTrainerId }) {
         ══════════════════════════════════════════════════════════════ */
         <div className="flex flex-col gap-6">
           {/* Discovery Hero Card */}
-          <div className="p-6 sm:p-8 rounded-2xl bg-gradient-to-r from-[#16161A] to-[#16161A] border border-[#2A2A32] flex flex-col md:flex-row md:items-center justify-between gap-6 relative overflow-hidden shadow-[0_4px_30px_rgba(0,0,0,0.5)]">
-            <div className="absolute top-0 right-0 w-80 h-80 bg-[#D62E1F]/5 rounded-full blur-3xl pointer-events-none" />
-
-            <div className="flex flex-col gap-3 max-w-xl">
-              <span className="px-3 py-1 rounded-full bg-[#D62E1F]/10 border border-[#F24B3D]/30 text-[#F24B3D] text-[11px] font-bold uppercase tracking-wider w-fit">
-                INDEPENDENT ATHLETE STATUS
+          <div className="p-5 sm:p-6 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col md:flex-row md:items-center justify-between gap-6 relative">
+            <div className="flex flex-col gap-2.5 max-w-xl">
+              <span className="px-2.5 py-0.5 rounded-md bg-[#D62E1F]/10 border border-[#F24B3D]/30 text-[#F24B3D] text-[11px] font-semibold tracking-wide w-fit">
+                Independent Member
               </span>
-              <h2
-                className="text-2xl sm:text-3xl font-bold uppercase text-[#F5F5F7]"
-                style={{ fontFamily: "'Barlow', sans-serif" }}
-              >
-                ELEVATE YOUR GAINS WITH A COACH.
+              <h2 className="text-xl sm:text-2xl font-semibold text-[#F5F5F7] tracking-tight">
+                Work With a Personal Coach
               </h2>
               <p className="text-xs sm:text-sm text-[#9CA0A8] leading-relaxed">
-                As a self-trained client, you have unrestricted gym floor access. When you're ready to accelerate muscle hypertrophy, perfect your form, or prepare for powerlifting, book an expert coach below.
+                As a self-trained member, you have full gym floor access. When you're ready for structured programming, form coaching, or competition prep, book a coach below.
               </p>
             </div>
 
@@ -541,13 +535,13 @@ export default function Trainer({ onNavigate, selectedTrainerId }) {
                 {availableTrainers.map((t) => (
                   <div
                     key={t._id}
-                    className="p-6 rounded-2xl bg-[#16161A] border border-[#2A2A32] hover:border-[#F24B3D]/40 transition-all flex flex-col justify-between gap-5 relative overflow-hidden shadow-[0_4px_24px_rgba(0,0,0,0.5)] group"
+                    className="p-6 rounded-lg bg-[#16161A] border border-[#2A2A32] hover:border-[#F24B3D]/40 transition-all flex flex-col justify-between gap-5 relative overflow-hidden shadow-[0_4px_24px_rgba(0,0,0,0.5)] group"
                   >
                     <div className="flex flex-col gap-4">
                       {/* Top: Photo & Info */}
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3.5">
-                          <TrainerAvatar trainer={t} size="lg" rounded="rounded-2xl" />
+                          <TrainerAvatar trainer={t} size="lg" rounded="rounded-lg" />
                           <div className="flex flex-col min-w-0">
                             <div className="flex items-center gap-2">
                               <h4
@@ -620,7 +614,7 @@ export default function Trainer({ onNavigate, selectedTrainerId }) {
                 ))}
               </div>
             ) : (
-              <div className="p-12 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col items-center justify-center text-center gap-3">
+              <div className="p-12 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col items-center justify-center text-center gap-3">
                 <UserCheck className="w-10 h-10 text-[#F24B3D]" />
                 <h4 className="text-base font-bold uppercase text-[#F5F5F7]">NO COACHES FOUND FOR SELECTED BRANCH</h4>
                 <p className="text-xs text-[#9CA0A8] max-w-sm">
@@ -643,8 +637,8 @@ export default function Trainer({ onNavigate, selectedTrainerId }) {
           BOOKING & SCHEDULING MODAL
       ══════════════════════════════════════════════════════════════ */}
       {activeBookingTrainer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-          <div className="relative w-full max-w-2xl bg-[#111114] border border-[#2A2A32] rounded-2xl p-4 sm:p-8 flex flex-col gap-6 max-h-[90dvh] overflow-y-auto shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 animate-fadeIn">
+          <div className="relative w-full max-w-2xl bg-[#111114] border border-[#2A2A32] rounded-lg p-4 sm:p-8 flex flex-col gap-6 max-h-[90dvh] overflow-y-auto shadow-lg">
             {/* Header */}
             <div className="flex items-start justify-between border-b border-[#2A2A32] pb-4">
               <div className="flex items-center gap-3">
@@ -936,8 +930,8 @@ export default function Trainer({ onNavigate, selectedTrainerId }) {
           BOOKING CONFIRMATION CELEBRATION MODAL
       ══════════════════════════════════════════════════════════════ */}
       {bookingSuccessModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fadeIn">
-          <div className="w-full max-w-lg bg-[#111114] border border-emerald-500/40 rounded-2xl p-6 sm:p-8 flex flex-col items-center justify-center text-center gap-5 shadow-[0_0_40px_rgba(16,185,129,0.2)]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 animate-fadeIn">
+          <div className="w-full max-w-lg bg-[#111114] border border-emerald-500/40 rounded-lg p-6 sm:p-8 flex flex-col items-center justify-center text-center gap-5 shadow-[0_0_40px_rgba(16,185,129,0.2)]">
             <div className="w-16 h-16 rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
               <CheckCircle2 className="w-8 h-8" />
             </div>

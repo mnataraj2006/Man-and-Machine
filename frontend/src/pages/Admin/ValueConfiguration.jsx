@@ -1029,7 +1029,7 @@ export default function ValueConfiguration({ onNavigate }) {
       </div>
 
       {/* ── PERSISTENT BOTTOM ACTION BAR ── */}
-      <div className="fixed bottom-0 left-0 right-0 lg:left-64 z-30 border-t border-[var(--border-primary)] bg-[var(--bg-card)]/95 backdrop-blur px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+      <div className="fixed bottom-0 left-0 right-0 lg:left-64 z-30 border-t border-[var(--border-primary)] bg-[var(--bg-card)]/95 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 shadow-lg">
         <div className="flex items-center gap-2 text-xs">
           {hasUnsavedChanges ? (
             <span className="font-semibold text-[var(--warning)]">You have unsaved changes</span>
@@ -1075,7 +1075,7 @@ export default function ValueConfiguration({ onNavigate }) {
       {/* ── RESET CONFIRMATION MODAL ── */}
       {confirmResetOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
-          <div className="w-full max-w-md rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 shadow-xl space-y-4">
+          <div className="w-full max-w-md rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 shadow-md space-y-4">
             <h3 className="text-base font-semibold text-[var(--text-primary)]">Reset to Default Layout?</h3>
             <p className="text-xs text-[var(--text-secondary)]">
               This restores the Recommended cards, charts, reminder windows, and section order into your draft. Click Save Changes afterward to persist it.

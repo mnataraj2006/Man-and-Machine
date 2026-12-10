@@ -199,8 +199,8 @@ export default function EmployeeFormModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-      <div className="w-full max-w-3xl bg-[#141414] border border-[#2A2A32] rounded-2xl shadow-2xl overflow-hidden my-8">
+    <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 overflow-y-auto">
+      <div className="w-full max-w-3xl bg-[#141414] border border-[#2A2A32] rounded-lg shadow-lg overflow-hidden my-8">
         <div className="px-6 py-4 bg-[#16161A] border-b border-[#2A2A32] flex items-center justify-between">
           <div>
             <h3 className="font-display text-lg font-bold uppercase text-[#F5F5F7]">

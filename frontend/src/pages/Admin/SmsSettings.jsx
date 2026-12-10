@@ -393,7 +393,7 @@ export default function SmsSettings() {
   const allNotificationOptions = [...catalog.member, ...catalog.staff];
 
   const renderToggleSection = (title, Icon, items, smsMap, emailMap, onSmsChange, onEmailChange) => (
-    <div className="bg-[#141414] border border-[#1E1E24] rounded-2xl p-6">
+    <div className="bg-[#141414] border border-[#1E1E24] rounded-lg p-6">
       <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-[#222222]">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
@@ -544,7 +544,7 @@ export default function SmsSettings() {
             <>
               {/* Global Channel Master Switches & View Filter */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="bg-[#141414] border border-[#1E1E24] rounded-2xl p-5 flex items-center justify-between gap-4">
+                <div className="bg-[#141414] border border-[#1E1E24] rounded-lg p-5 flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
                       <MessageSquare className="w-5 h-5" />
@@ -563,7 +563,7 @@ export default function SmsSettings() {
                   />
                 </div>
 
-                <div className="bg-[#141414] border border-[#1E1E24] rounded-2xl p-5 flex items-center justify-between gap-4">
+                <div className="bg-[#141414] border border-[#1E1E24] rounded-lg p-5 flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400">
                       <Mail className="w-5 h-5" />
@@ -639,7 +639,7 @@ export default function SmsSettings() {
               </div>
 
               {/* Schedule, Owner & DLT Config */}
-              <div className="bg-[#141414] border border-[#1E1E24] rounded-2xl p-6 space-y-4">
+              <div className="bg-[#141414] border border-[#1E1E24] rounded-lg p-6 space-y-4">
                 <h2 className="text-base font-bold text-white">Schedule, Owner Recipient &amp; DLT Settings</h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <div>
@@ -774,7 +774,7 @@ export default function SmsSettings() {
               </div>
 
               {/* SMTP Configuration */}
-              <div className="bg-[#141414] border border-[#1E1E24] rounded-2xl p-6 space-y-4">
+              <div className="bg-[#141414] border border-[#1E1E24] rounded-lg p-6 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
                     <Server className="w-5 h-5 text-sky-400" />
@@ -960,7 +960,7 @@ export default function SmsSettings() {
 
       {/* TAB 2: SMS TEMPLATES */}
       {activeTab === 'sms_templates' && (
-        <div className="bg-[#141414] border border-[#1E1E24] rounded-2xl p-6 space-y-4">
+        <div className="bg-[#141414] border border-[#1E1E24] rounded-lg p-6 space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-base font-bold text-white">SMS Templates &amp; DLT Mapping</h2>
@@ -1000,7 +1000,7 @@ export default function SmsSettings() {
 
       {/* TAB 3: EMAIL TEMPLATES */}
       {activeTab === 'email_templates' && (
-        <div className="bg-[#141414] border border-[#1E1E24] rounded-2xl p-6 space-y-4">
+        <div className="bg-[#141414] border border-[#1E1E24] rounded-lg p-6 space-y-4">
           <div>
             <h2 className="text-base font-bold text-white">Email Templates (Branded HTML + Plain Text)</h2>
             <p className="text-xs text-[#888888]">
@@ -1039,7 +1039,7 @@ export default function SmsSettings() {
 
       {/* TAB 4: SMS HISTORY */}
       {activeTab === 'sms_history' && (
-        <div className="bg-[#141414] border border-[#1E1E24] rounded-2xl p-6 space-y-4">
+        <div className="bg-[#141414] border border-[#1E1E24] rounded-lg p-6 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             <div className="relative">
               <Search className="w-4 h-4 text-[#777777] absolute left-3 top-2.5" />
@@ -1166,7 +1166,7 @@ export default function SmsSettings() {
 
       {/* TAB 5: EMAIL HISTORY */}
       {activeTab === 'email_history' && (
-        <div className="bg-[#141414] border border-[#1E1E24] rounded-2xl p-6 space-y-4">
+        <div className="bg-[#141414] border border-[#1E1E24] rounded-lg p-6 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
             <div className="relative">
               <Search className="w-4 h-4 text-[#777777] absolute left-3 top-2.5" />
@@ -1322,7 +1322,7 @@ export default function SmsSettings() {
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
           <form
             onSubmit={handleSaveSmsTemplate}
-            className="w-full max-w-lg bg-[#141414] border border-[#2C2C2C] rounded-2xl p-6 space-y-4"
+            className="w-full max-w-lg bg-[#141414] border border-[#2C2C2C] rounded-lg p-6 space-y-4"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-white">Edit SMS Template — {editingSmsTpl.label}</h3>
@@ -1386,7 +1386,7 @@ export default function SmsSettings() {
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 overflow-y-auto">
           <form
             onSubmit={handleSaveEmailTemplate}
-            className="w-full max-w-3xl bg-[#141414] border border-[#2C2C2C] rounded-2xl p-6 space-y-4 my-8"
+            className="w-full max-w-3xl bg-[#141414] border border-[#2C2C2C] rounded-lg p-6 space-y-4 my-8"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-white">Edit Email Template — {editingEmailTpl.label}</h3>
@@ -1491,7 +1491,7 @@ export default function SmsSettings() {
       {/* Inspect Email Log Modal */}
       {inspectEmailLog && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-[#141414] border border-[#2C2C2C] rounded-2xl p-6 space-y-3 text-sm">
+          <div className="w-full max-w-lg bg-[#141414] border border-[#2C2C2C] rounded-lg p-6 space-y-3 text-sm">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-white">Email Attempt Details</h3>
               <button type="button" onClick={() => setInspectEmailLog(null)} className="text-[#888888] hover:text-white">

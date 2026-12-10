@@ -155,7 +155,7 @@ export default function PlatformLayout({ activeSection, onSelectSection, onNavig
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0 min-h-screen">
         {/* Top Bar (Responsive Header on Mobile/Tablet + Section Context on Desktop) */}
-        <header className="h-16 px-3 sm:px-6 lg:px-8 bg-[#09090B]/95 backdrop-blur-md border-b border-[#202027] flex items-center justify-between gap-3 sticky top-0 z-20">
+        <header className="h-16 px-3 sm:px-6 lg:px-8 bg-[#09090B] border-b border-[#202027] flex items-center justify-between gap-3 sticky top-0 z-20">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"

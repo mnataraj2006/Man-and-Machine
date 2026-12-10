@@ -74,8 +74,8 @@ export default function Workouts({ onNavigate }) {
     return (
       <div className="flex flex-col gap-6 animate-pulse">
         <div className="h-10 bg-[#16161A] rounded-xl w-64" />
-        <div className="h-64 bg-[#16161A] rounded-2xl" />
-        <div className="h-48 bg-[#16161A] rounded-2xl" />
+        <div className="h-64 bg-[#16161A] rounded-lg" />
+        <div className="h-48 bg-[#16161A] rounded-lg" />
       </div>
     );
   }
@@ -99,10 +99,9 @@ export default function Workouts({ onNavigate }) {
           </h1>
         </div>
 
-        <div className="p-8 sm:p-12 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col items-center justify-center text-center gap-5 shadow-[0_4px_30px_rgba(0,0,0,0.5)] relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-64 h-64 bg-[#D62E1F]/5 rounded-full blur-3xl pointer-events-none" />
+        <div className="p-8 sm:p-12 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col items-center justify-center text-center gap-5 shadow-[0_4px_30px_rgba(0,0,0,0.5)] relative overflow-hidden">
 
-          <div className="w-16 h-16 rounded-2xl bg-[#1E1E24] border border-[#2A2A32] flex items-center justify-center text-[#F24B3D]">
+          <div className="w-16 h-16 rounded-lg bg-[#1E1E24] border border-[#2A2A32] flex items-center justify-center text-[#F24B3D]">
             <Dumbbell className="w-8 h-8 text-[#F24B3D]" />
           </div>
 
@@ -161,8 +160,7 @@ export default function Workouts({ onNavigate }) {
 
       {/* ── ACTIVE PLAN SPOTLIGHT ── */}
       {activePlan ? (
-        <div className="p-6 sm:p-8 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col gap-6 relative overflow-hidden shadow-[0_4px_30px_rgba(0,0,0,0.5)]">
-          <div className="absolute top-0 right-0 w-64 h-64 bg-[#D62E1F]/5 rounded-full blur-3xl pointer-events-none" />
+        <div className="p-6 sm:p-8 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col gap-6 relative overflow-hidden shadow-[0_4px_30px_rgba(0,0,0,0.5)]">
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#2A2A32] pb-6">
             <div className="flex flex-col gap-1">
@@ -242,7 +240,7 @@ export default function Workouts({ onNavigate }) {
           </div>
         </div>
       ) : (
-        <div className="p-10 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col items-center justify-center text-center gap-3">
+        <div className="p-10 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col items-center justify-center text-center gap-3">
           <Dumbbell className="w-10 h-10 text-[#F24B3D]" />
           <h3 className="text-lg font-bold uppercase text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>
             YOUR TRAINER HASN'T ASSIGNED A WORKOUT YET
@@ -254,7 +252,7 @@ export default function Workouts({ onNavigate }) {
       )}
 
       {/* ── LOGGED WORKOUT HISTORY ── */}
-      <div className="p-6 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col gap-4">
+      <div className="p-6 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col gap-4">
         <div className="flex items-center justify-between border-b border-[#2A2A32] pb-3">
           <div className="flex flex-col">
             <span className="text-[11px] font-mono text-[#F24B3D] uppercase tracking-wider font-bold">

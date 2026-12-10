@@ -245,7 +245,7 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
 
       {/* Main Viewport */}
       <div className="flex-1 flex flex-col min-w-0 min-h-screen">
-        <header className="h-16 px-3 sm:px-6 lg:px-8 bg-[#09090B]/95 backdrop-blur-md border-b border-[#202027] flex items-center justify-between gap-2 sticky top-0 z-30">
+        <header className="h-16 px-3 sm:px-6 lg:px-8 bg-[#09090B] border-b border-[#202027] flex items-center justify-between gap-2 sticky top-0 z-30">
           <NavigationProgress />
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <button
@@ -324,7 +324,7 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
         {!isEmployee && (
           <nav
             aria-label="Mobile quick navigation"
-            className="lg:hidden fixed bottom-0 left-0 right-0 min-h-16 bg-[#111114]/95 backdrop-blur-md border-t border-[#202027] z-30 flex items-center justify-between px-1 pb-[env(safe-area-inset-bottom)]"
+            className="lg:hidden fixed bottom-0 left-0 right-0 min-h-16 bg-[#111114] border-t border-[#202027] z-30 flex items-center justify-between px-1 pb-[env(safe-area-inset-bottom)]"
           >
             <button
               type="button"

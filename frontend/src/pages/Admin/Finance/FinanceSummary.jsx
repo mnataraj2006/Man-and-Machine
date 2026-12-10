@@ -169,7 +169,7 @@ export default function FinanceSummary({ onNavigate }) {
       {loading && !summary ? (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 animate-pulse">
           {[1, 2, 3, 4, 5, 6, 7].map((i) => (
-            <div key={i} className="h-28 rounded-2xl bg-[#16161A] border border-[#2A2A32]" />
+            <div key={i} className="h-28 rounded-lg bg-[#16161A] border border-[#2A2A32]" />
           ))}
         </div>
       ) : (
@@ -179,7 +179,7 @@ export default function FinanceSummary({ onNavigate }) {
             <button
               type="button"
               onClick={() => onNavigate && onNavigate('/admin/finance/invoices/today')}
-              className="text-left bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 hover:border-[#F24B3D]/50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D]"
+              className="text-left bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 hover:border-[#F24B3D]/50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D]"
             >
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">Today&apos;s Collection</span>
@@ -194,7 +194,7 @@ export default function FinanceSummary({ onNavigate }) {
             <button
               type="button"
               onClick={() => onNavigate && onNavigate('/admin/finance/collections/monthly')}
-              className="text-left bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 hover:border-[#F24B3D]/50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D]"
+              className="text-left bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 hover:border-[#F24B3D]/50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D]"
             >
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">This Month</span>
@@ -209,7 +209,7 @@ export default function FinanceSummary({ onNavigate }) {
             <button
               type="button"
               onClick={() => onNavigate && onNavigate('/admin/finance/collections/monthly')}
-              className="text-left bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 hover:border-[#F24B3D]/50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D]"
+              className="text-left bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 hover:border-[#F24B3D]/50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D]"
             >
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">This Year</span>
@@ -221,7 +221,7 @@ export default function FinanceSummary({ onNavigate }) {
               <span className="text-[11px] text-[#9CA0A8]">YTD collected revenue</span>
             </button>
 
-            <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5">
+            <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">Pending Balance</span>
                 <Clock className="w-4 h-4 text-amber-400" />
@@ -237,7 +237,7 @@ export default function FinanceSummary({ onNavigate }) {
             <button
               type="button"
               onClick={() => onNavigate && onNavigate('/admin/finance/expenses')}
-              className="text-left bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 hover:border-[#F24B3D]/50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D]"
+              className="text-left bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 hover:border-[#F24B3D]/50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D]"
             >
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">Total Expenses</span>
@@ -251,7 +251,7 @@ export default function FinanceSummary({ onNavigate }) {
               </span>
             </button>
 
-            <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5">
+            <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">Net Revenue</span>
                 <TrendingUp className="w-4 h-4 text-[#F24B3D]" />
@@ -267,7 +267,7 @@ export default function FinanceSummary({ onNavigate }) {
             <button
               type="button"
               onClick={() => onNavigate && onNavigate('/admin/finance/invoices')}
-              className="text-left bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 hover:border-[#F24B3D]/50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D]"
+              className="text-left bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 hover:border-[#F24B3D]/50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D]"
             >
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">Total Invoices</span>
@@ -283,7 +283,7 @@ export default function FinanceSummary({ onNavigate }) {
           </div>
 
           {summary?.cashApprovalSummary && (
-            <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex flex-wrap items-center gap-6 text-xs">
                 <div>
                   <span className="text-[11px] font-mono uppercase text-amber-300 block">Pending Cash</span>
@@ -323,7 +323,7 @@ export default function FinanceSummary({ onNavigate }) {
           {/* Payment Method Breakdown & Branch Finance Breakdown */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Payment Method Breakdown */}
-            <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 space-y-4">
+            <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-4">
               <div>
                 <h3 className="text-sm font-bold uppercase tracking-wider text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>
                   Collections by Payment Method
@@ -350,7 +350,7 @@ export default function FinanceSummary({ onNavigate }) {
             </div>
 
             {/* Branch-wise Summary */}
-            <div className="lg:col-span-2 bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 space-y-4">
+            <div className="lg:col-span-2 bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-sm font-bold uppercase tracking-wider text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>
@@ -410,7 +410,7 @@ export default function FinanceSummary({ onNavigate }) {
           </div>
 
           {/* Pending Balances / Outstanding Invoices Section */}
-          <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 space-y-4">
+          <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-4">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm font-bold uppercase tracking-wider text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>

@@ -587,8 +587,8 @@ export default function Trainers() {
       {/* ── HEADER & PRIMARY CTA ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0">
-          <h2 className="mm-page-title text-2xl sm:text-3xl">
-            TRAINER ROSTER &amp; ONBOARDING
+          <h2 className="mm-page-title text-xl sm:text-2xl">
+            Trainer Roster &amp; Onboarding
           </h2>
           <p className="text-xs sm:text-sm text-[#9CA0A8] mt-1">
             Invite certified coaches via single-use activation links, manage account status, and track rosters.
@@ -1147,11 +1147,11 @@ export default function Trainers() {
           role="dialog"
           aria-modal="true"
           aria-label={`Manage ${actionSheetTrainer.name}`}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 "
           onClick={() => setActionSheetTrainer(null)}
         >
           <div
-            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md max-h-[88dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
+            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md max-h-[88dvh] flex flex-col overflow-hidden shadow-lg pb-[env(safe-area-inset-bottom)]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Sheet Drag Handle (Mobile) & Header */}
@@ -1276,11 +1276,11 @@ export default function Trainers() {
           role="dialog"
           aria-modal="true"
           aria-label={confirmDialog.title}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 "
           onClick={() => setConfirmDialog(null)}
         >
           <div
-            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md p-5 sm:p-6 space-y-4 shadow-2xl pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
+            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md p-5 sm:p-6 space-y-4 shadow-lg pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -1334,11 +1334,11 @@ export default function Trainers() {
           role="dialog"
           aria-modal="true"
           aria-label={invitationModal.title}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 "
           onClick={() => setInvitationModal(null)}
         >
           <div
-            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-lg max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
+            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-lg max-h-[90dvh] flex flex-col overflow-hidden shadow-lg pb-[env(safe-area-inset-bottom)]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 py-4 border-b border-[#1E1E24] flex items-start justify-between gap-3 shrink-0">
@@ -1429,11 +1429,11 @@ export default function Trainers() {
           role="dialog"
           aria-modal="true"
           aria-label="Invite New Trainer"
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 "
           onClick={() => setIsAddModalOpen(false)}
         >
           <div
-            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-lg max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
+            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-lg max-h-[92dvh] flex flex-col overflow-hidden shadow-lg pb-[env(safe-area-inset-bottom)]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 py-4 border-b border-[#1E1E24] flex items-center justify-between shrink-0">
@@ -1624,11 +1624,11 @@ export default function Trainers() {
           role="dialog"
           aria-modal="true"
           aria-label={`Trainer dossier for ${selectedTrainerDetails.trainer.name}`}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 "
           onClick={() => setSelectedTrainerDetails(null)}
         >
           <div
-            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-xl max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
+            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-xl max-h-[90dvh] flex flex-col overflow-hidden shadow-lg pb-[env(safe-area-inset-bottom)]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 py-4 border-b border-[#1E1E24] flex items-start justify-between gap-3 shrink-0">
@@ -1951,11 +1951,11 @@ export default function Trainers() {
           role="dialog"
           aria-modal="true"
           aria-label={`Edit ${editingTrainer.name}`}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 "
           onClick={() => setEditingTrainer(null)}
         >
           <div
-            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl pb-[env(safe-area-inset-bottom)]"
+            className="bg-[#16161A] border-t sm:border border-[#2A2A32] rounded-t-2xl sm:rounded-xl w-full sm:max-w-md max-h-[90dvh] flex flex-col overflow-hidden shadow-lg pb-[env(safe-area-inset-bottom)]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 py-4 border-b border-[#1E1E24] flex items-center justify-between shrink-0">

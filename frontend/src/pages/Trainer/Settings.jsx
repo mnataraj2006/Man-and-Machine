@@ -63,7 +63,7 @@ export default function Settings({ onLogout }) {
           ACCOUNT SECURITY
         </span>
         <h1
-          className="text-2xl sm:text-3xl font-black uppercase text-white tracking-tight"
+          className="text-xl sm:text-2xl font-semibold text-white tracking-tight"
           style={{ fontFamily: "'Barlow', sans-serif" }}
         >
           TRAINER SETTINGS & SECURITY.
@@ -94,7 +94,7 @@ export default function Settings({ onLogout }) {
       <AppearanceSettings />
 
       {/* ── PASSWORD CHANGE CARD ── */}
-      <div className="p-6 sm:p-8 rounded-2xl bg-[#111114] border border-[#2A2A32] flex flex-col gap-6">
+      <div className="p-6 sm:p-8 rounded-lg bg-[#111114] border border-[#2A2A32] flex flex-col gap-6">
         <div className="flex items-center gap-3 pb-4 border-b border-[#2A2A32]">
           <Lock className="w-5 h-5 text-[#F24B3D]" />
           <h2
@@ -150,7 +150,7 @@ export default function Settings({ onLogout }) {
       </div>
 
       {/* ── SESSION LOGOUT CARD ── */}
-      <div className="p-6 rounded-2xl bg-[#111114] border border-[#2A2A32] flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div className="p-6 rounded-lg bg-[#111114] border border-[#2A2A32] flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="flex flex-col">
           <span className="text-sm font-bold uppercase text-white">SIGN OUT OF TRAINER PORTAL</span>
           <span className="text-xs text-[#9CA0A8]">Terminate your active coaching session on this terminal.</span>

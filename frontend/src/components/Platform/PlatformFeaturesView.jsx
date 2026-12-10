@@ -1402,7 +1402,7 @@ export default function PlatformFeaturesView({
       {/* =================================================================== */}
       {detailFeature && (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex justify-end bg-black/70 "
           role="dialog"
           aria-modal="true"
           aria-label={`${detailFeature.displayName} details`}
@@ -1537,7 +1537,7 @@ export default function PlatformFeaturesView({
       {/* =================================================================== */}
       {matrixPreview && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Review plan feature changes"
@@ -1652,7 +1652,7 @@ export default function PlatformFeaturesView({
       {/* =================================================================== */}
       {statusConfirm && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Confirm global feature status change"
@@ -1692,7 +1692,7 @@ export default function PlatformFeaturesView({
       {/* =================================================================== */}
       {overrideModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
           role="dialog"
           aria-modal="true"
           aria-label={`Manage override for ${overrideModal.displayName}`}

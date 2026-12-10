@@ -43,8 +43,8 @@ export default function EmployeeStatusModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-[#141414] border border-[#2A2A32] rounded-2xl shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+      <div className="w-full max-w-md bg-[#141414] border border-[#2A2A32] rounded-lg shadow-lg overflow-hidden">
         <div className="px-5 py-4 bg-[#16161A] border-b border-[#2A2A32] flex items-center justify-between">
           <div className="flex items-center gap-2">
             {isDeactivate ? (

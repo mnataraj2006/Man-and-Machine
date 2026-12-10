@@ -170,7 +170,7 @@ export default function AllInvoices() {
           setPage(1);
           fetchInvoices();
         }}
-        className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3"
+        className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3"
       >
         <div className="relative lg:col-span-2">
           <Search className="w-3.5 h-3.5 text-[#9CA0A8] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -248,13 +248,13 @@ export default function AllInvoices() {
       </form>
 
       {loading ? (
-        <div className="h-56 rounded-2xl bg-[#16161A] border border-[#2A2A32] animate-pulse" />
+        <div className="h-56 rounded-lg bg-[#16161A] border border-[#2A2A32] animate-pulse" />
       ) : invoices.length === 0 ? (
         <EmptyFinanceState />
       ) : (
         <>
           {/* Desktop Table (>= 1024px) */}
-          <div className="hidden lg:block bg-[#16161A] border border-[#2A2A32] rounded-2xl overflow-hidden">
+          <div className="hidden lg:block bg-[#16161A] border border-[#2A2A32] rounded-lg overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
                 <thead className="bg-[#111114] text-[11px] font-mono uppercase text-[#9CA0A8] border-b border-[#2A2A32]">
@@ -320,7 +320,7 @@ export default function AllInvoices() {
           {/* Mobile & Tablet Cards (< 1024px) */}
           <div className="lg:hidden space-y-3">
             {invoices.map((inv) => (
-              <div key={inv._id} className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 space-y-3 relative">
+              <div key={inv._id} className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4 space-y-3 relative">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="font-mono text-xs font-bold text-[#F24B3D]">{inv.invoiceNumber}</p>

@@ -73,7 +73,7 @@ export default function LandingHeader({ go, scrollToSection }) {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#DCE2E9] bg-[#FFFFFF]/98 backdrop-blur-sm">
+    <header className="sticky top-0 z-40 border-b border-[#DCE2E9] bg-[#FFFFFF]/98 ">
       <div className="gl-container flex h-16 items-center justify-between gap-4">
         <button
           type="button"

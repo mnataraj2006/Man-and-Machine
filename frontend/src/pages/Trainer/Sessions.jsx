@@ -111,7 +111,7 @@ export default function Sessions({ onNavigate }) {
             LIVE TRAINING FLOOR LOGS
           </span>
           <h1
-            className="text-2xl sm:text-3xl font-black uppercase text-white tracking-tight"
+            className="text-xl sm:text-2xl font-semibold text-white tracking-tight"
             style={{ fontFamily: "'Barlow', sans-serif" }}
           >
             TRAINING SESSIONS & LIVE LOGGER.
@@ -134,11 +134,11 @@ export default function Sessions({ onNavigate }) {
       {loading ? (
         <div className="flex flex-col gap-3">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="h-28 bg-[#111114] rounded-2xl animate-pulse" />
+            <div key={i} className="h-28 bg-[#111114] rounded-lg animate-pulse" />
           ))}
         </div>
       ) : sessions.length === 0 ? (
-        <div className="p-12 rounded-2xl bg-[#111114] border border-[#2A2A32] text-center flex flex-col items-center justify-center gap-3">
+        <div className="p-12 rounded-lg bg-[#111114] border border-[#2A2A32] text-center flex flex-col items-center justify-center gap-3">
           <Activity className="w-10 h-10 text-[#2A2A32]" />
           <h3 className="text-sm font-bold uppercase text-white" style={{ fontFamily: "'Barlow', sans-serif" }}>
             NO COMPLETED SESSIONS RECORDED
@@ -152,7 +152,7 @@ export default function Sessions({ onNavigate }) {
           {sessions.map((session) => (
             <div
               key={session._id}
-              className="p-5 rounded-2xl bg-[#111114] border border-[#2A2A32] flex flex-col gap-3"
+              className="p-5 rounded-lg bg-[#111114] border border-[#2A2A32] flex flex-col gap-3"
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#2A2A32] pb-3">
                 <div className="flex items-center gap-3">
@@ -190,8 +190,8 @@ export default function Sessions({ onNavigate }) {
 
       {/* ── MODAL: LOG LIVE SESSION ── */}
       {showLogModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl bg-[#111114] border border-[#2A2A32] rounded-2xl p-4 sm:p-6 flex flex-col gap-4 max-h-[90dvh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+          <div className="w-full max-w-2xl bg-[#111114] border border-[#2A2A32] rounded-lg p-4 sm:p-6 flex flex-col gap-4 max-h-[90dvh] overflow-y-auto">
             <h3
               className="text-base font-bold uppercase text-white"
               style={{ fontFamily: "'Barlow', sans-serif" }}

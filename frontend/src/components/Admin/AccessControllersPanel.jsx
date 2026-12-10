@@ -156,7 +156,7 @@ export default function AccessControllersPanel({ branches = [], branchFilter = '
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#141414] border border-[#2A2A32] rounded-2xl p-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#141414] border border-[#2A2A32] rounded-lg p-4">
         <div>
           <h3 className="text-sm font-bold uppercase tracking-wider text-[#F5F5F7] flex items-center gap-2">
             <Lock className="w-4 h-4 text-[#F24B3D]" />
@@ -202,11 +202,11 @@ export default function AccessControllersPanel({ branches = [], branchFilter = '
       )}
 
       {loading ? (
-        <div className="p-8 text-center text-xs text-[#9CA0A8] bg-[#141414] border border-[#2A2A32] rounded-2xl">
+        <div className="p-8 text-center text-xs text-[#9CA0A8] bg-[#141414] border border-[#2A2A32] rounded-lg">
           Loading access controllers...
         </div>
       ) : controllers.length === 0 ? (
-        <div className="p-8 text-center space-y-2 bg-[#141414] border border-[#2A2A32] rounded-2xl">
+        <div className="p-8 text-center space-y-2 bg-[#141414] border border-[#2A2A32] rounded-lg">
           <ShieldCheck className="w-8 h-8 text-[#505050] mx-auto" />
           <div className="text-xs font-semibold text-[#D4D4D4]">No access controllers registered yet</div>
           <p className="text-[11px] text-[#9CA0A8]">
@@ -216,7 +216,7 @@ export default function AccessControllersPanel({ branches = [], branchFilter = '
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {controllers.map((ctrl) => (
-            <div key={ctrl._id} className="bg-[#141414] border border-[#2A2A32] rounded-2xl p-4 space-y-3">
+            <div key={ctrl._id} className="bg-[#141414] border border-[#2A2A32] rounded-lg p-4 space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="text-sm font-bold text-[#F5F5F7]">{ctrl.name}</div>
@@ -293,7 +293,7 @@ export default function AccessControllersPanel({ branches = [], branchFilter = '
 
       {/* Hardware Identification Checklist */}
       {checklist.length > 0 && (
-        <div className="bg-[#141414] border border-[#2A2A32] rounded-2xl p-4 space-y-2">
+        <div className="bg-[#141414] border border-[#2A2A32] rounded-lg p-4 space-y-2">
           <div className="text-xs font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
             <AlertTriangle className="w-4 h-4" />
             Unknown Hardware Identification Checklist
@@ -314,7 +314,7 @@ export default function AccessControllersPanel({ branches = [], branchFilter = '
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
           <form
             onSubmit={handleRegister}
-            className="w-full max-w-lg bg-[#141414] border border-[#2A2A32] rounded-2xl p-5 space-y-3"
+            className="w-full max-w-lg bg-[#141414] border border-[#2A2A32] rounded-lg p-5 space-y-3"
           >
             <div className="flex items-center justify-between">
               <h4 className="text-sm font-bold uppercase text-[#F5F5F7]">Register Access Controller</h4>
@@ -426,7 +426,7 @@ export default function AccessControllersPanel({ branches = [], branchFilter = '
       {/* Access Events Modal */}
       {eventsModal.open && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl bg-[#141414] border border-[#2A2A32] rounded-2xl p-5 space-y-3 max-h-[80vh] flex flex-col">
+          <div className="w-full max-w-2xl bg-[#141414] border border-[#2A2A32] rounded-lg p-5 space-y-3 max-h-[80vh] flex flex-col">
             <div className="flex items-center justify-between">
               <h4 className="text-sm font-bold uppercase text-[#F5F5F7]">
                 Access Events — {eventsModal.controller?.name}

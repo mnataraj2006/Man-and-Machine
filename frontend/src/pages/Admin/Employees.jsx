@@ -135,10 +135,7 @@ export default function Employees({ onNavigate }) {
       {/* HEADER */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[#1E1E24]">
         <div>
-          <span className="text-[11px] font-bold uppercase tracking-widest text-[#F24B3D] block mb-1">
-            HRMS &amp; BIOMETRIC WORKFORCE
-          </span>
-          <h1 className="mm-page-title text-2xl sm:text-3xl">EMPLOYEE MANAGEMENT</h1>
+          <h1 className="mm-page-title text-xl sm:text-2xl">Employee Management</h1>
           <p className="text-xs sm:text-sm text-[#9CA0A8] mt-1">
             Manage staff directory, branch assignments, and eSSL X2008 biometric user IDs.
           </p>
@@ -182,7 +179,7 @@ export default function Employees({ onNavigate }) {
 
       {/* KPI SUMMARY CARDS */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 sm:p-5">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4 sm:p-5">
           <div className="flex items-center justify-between text-[#9CA0A8] text-xs uppercase font-bold tracking-wider">
             <span>Total Employees</span>
             <Users className="w-4 h-4 text-[#F24B3D]" />
@@ -190,7 +187,7 @@ export default function Employees({ onNavigate }) {
           <div className="mt-2 text-2xl sm:text-3xl font-bold text-[#F5F5F7]">{overview.totalEmployees}</div>
         </div>
 
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 sm:p-5">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4 sm:p-5">
           <div className="flex items-center justify-between text-[#9CA0A8] text-xs uppercase font-bold tracking-wider">
             <span>Active Employees</span>
             <UserCheck className="w-4 h-4 text-emerald-400" />
@@ -198,7 +195,7 @@ export default function Employees({ onNavigate }) {
           <div className="mt-2 text-2xl sm:text-3xl font-bold text-emerald-400">{overview.activeEmployees}</div>
         </div>
 
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 sm:p-5">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4 sm:p-5">
           <div className="flex items-center justify-between text-[#9CA0A8] text-xs uppercase font-bold tracking-wider">
             <span>Inactive Employees</span>
             <UserX className="w-4 h-4 text-[#9A9A9A]" />
@@ -206,7 +203,7 @@ export default function Employees({ onNavigate }) {
           <div className="mt-2 text-2xl sm:text-3xl font-bold text-[#9CA0A8]">{overview.inactiveEmployees}</div>
         </div>
 
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 sm:p-5">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4 sm:p-5">
           <div className="flex items-center justify-between text-[#9CA0A8] text-xs uppercase font-bold tracking-wider">
             <span>Without Biometric ID</span>
             <Fingerprint className="w-4 h-4 text-amber-400" />
@@ -216,7 +213,7 @@ export default function Employees({ onNavigate }) {
       </div>
 
       {/* SEARCH & FILTERS */}
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="relative">
           <Search className="w-4 h-4 text-[#9CA0A8] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
@@ -278,7 +275,7 @@ export default function Employees({ onNavigate }) {
       </div>
 
       {/* TABLE */}
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl overflow-hidden">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg overflow-hidden">
         {loading && employees.length === 0 ? (
           <SkeletonTable
             rows={6}

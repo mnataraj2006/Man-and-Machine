@@ -56,10 +56,10 @@ function DevicesSkeleton() {
     <div className="space-y-4 animate-pulse">
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
         {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="h-24 rounded-2xl border border-[#202027] bg-[#16161A]" />
+          <div key={i} className="h-24 rounded-lg border border-[#202027] bg-[#16161A]" />
         ))}
       </div>
-      <div className="h-64 rounded-2xl border border-[#202027] bg-[#16161A]" />
+      <div className="h-64 rounded-lg border border-[#202027] bg-[#16161A]" />
     </div>
   );
 }
@@ -193,7 +193,7 @@ export default function PlatformDevicesView({
 
       {/* Error */}
       {!loading && error && !devicesData && (
-        <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h2 className="text-sm font-bold uppercase text-rose-300">Unable to load device information</h2>
             <p className="text-xs text-rose-200/80 mt-0.5">{error}</p>
@@ -212,37 +212,37 @@ export default function PlatformDevicesView({
         <>
           {/* Top 6 KPI Cards */}
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4">
+            <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-4">
               <span className="text-[11px] uppercase text-[#9CA0A8] flex items-center gap-1.5">
                 <Cpu className="h-3.5 w-3.5 text-[#F24B3D]" /> Total Devices
               </span>
               <div className="mt-1 text-2xl font-bold font-mono text-white">{summary.totalDevices ?? 0}</div>
             </div>
-            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4">
+            <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-4">
               <span className="text-[11px] uppercase text-[#9CA0A8] flex items-center gap-1.5">
                 <Wifi className="h-3.5 w-3.5 text-emerald-400" /> Online Devices
               </span>
               <div className="mt-1 text-2xl font-bold font-mono text-emerald-400">{summary.onlineDevices ?? 0}</div>
             </div>
-            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4">
+            <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-4">
               <span className="text-[11px] uppercase text-[#9CA0A8] flex items-center gap-1.5">
                 <WifiOff className="h-3.5 w-3.5 text-amber-400" /> Offline Devices
               </span>
               <div className="mt-1 text-2xl font-bold font-mono text-amber-400">{summary.offlineDevices ?? 0}</div>
             </div>
-            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4">
+            <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-4">
               <span className="text-[11px] uppercase text-[#9CA0A8] flex items-center gap-1.5">
                 <Terminal className="h-3.5 w-3.5 text-sky-400" /> Pending Commands
               </span>
               <div className="mt-1 text-2xl font-bold font-mono text-white">{summary.pendingCommands ?? 0}</div>
             </div>
-            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4">
+            <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-4">
               <span className="text-[11px] uppercase text-[#9CA0A8] flex items-center gap-1.5">
                 <AlertTriangle className="h-3.5 w-3.5 text-rose-400" /> Sync Issues
               </span>
               <div className="mt-1 text-2xl font-bold font-mono text-rose-400">{summary.syncIssues ?? 0}</div>
             </div>
-            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4">
+            <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-4">
               <span className="text-[11px] uppercase text-[#9CA0A8] flex items-center gap-1.5">
                 <Building2 className="h-3.5 w-3.5 text-[#F24B3D]" /> Active Branches
               </span>
@@ -251,7 +251,7 @@ export default function PlatformDevicesView({
           </div>
 
           {/* Device Alerts */}
-          <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-2.5 text-xs">
+          <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-4 space-y-2.5 text-xs">
             <div className="flex items-center gap-2">
               <ShieldAlert className="h-4 w-4 text-amber-400" />
               <h2 className="text-sm font-bold uppercase text-white">Device Alerts</h2>
@@ -281,7 +281,7 @@ export default function PlatformDevicesView({
           </div>
 
           {/* Search & Filters */}
-          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 rounded-2xl border border-[#2A2A32] bg-[#16161A] p-3.5 text-xs">
+          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 rounded-lg border border-[#2A2A32] bg-[#16161A] p-3.5 text-xs">
             <div className="relative flex-1 min-w-[200px]">
               <Search className="h-3.5 w-3.5 text-[#9CA0A8] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
@@ -372,7 +372,7 @@ export default function PlatformDevicesView({
 
           {/* Empty / No Match States */}
           {items.length === 0 ? (
-            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-8 text-center space-y-3 text-xs">
+            <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-8 text-center space-y-3 text-xs">
               {hasActiveFilters ? (
                 <>
                   <p className="text-sm font-bold text-white">No devices match your search.</p>
@@ -391,7 +391,7 @@ export default function PlatformDevicesView({
           ) : (
             <>
               {/* Desktop Inventory Table */}
-              <div className="hidden lg:block rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4 overflow-x-auto text-xs">
+              <div className="hidden lg:block rounded-lg border border-[#2A2A32] bg-[#16161A] p-4 overflow-x-auto text-xs">
                 <table className="w-full">
                   <thead>
                     <tr className="border-b border-[#2A2A32] text-left text-[#9CA0A8] uppercase text-[11px]">
@@ -485,7 +485,7 @@ export default function PlatformDevicesView({
               {/* Mobile / Tablet Inventory Cards */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 lg:hidden text-xs">
                 {items.map((d) => (
-                  <div key={d._id} className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-2.5">
+                  <div key={d._id} className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-4 space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="font-bold text-white">{d.deviceName}</div>
@@ -554,7 +554,7 @@ export default function PlatformDevicesView({
           {/* Local Bridges + Command Center + Recent Events */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
             {/* Local Bridge Monitoring */}
-            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
+            <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Server className="h-4 w-4 text-[#F24B3D]" />
@@ -605,7 +605,7 @@ export default function PlatformDevicesView({
             </div>
 
             {/* Device Command Center */}
-            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
+            <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
               <div className="flex items-center gap-2">
                 <Terminal className="h-4 w-4 text-[#F24B3D]" />
                 <h2 className="text-sm font-bold uppercase text-white">Device Command Center ({commands.length})</h2>
@@ -644,7 +644,7 @@ export default function PlatformDevicesView({
           </div>
 
           {/* Recent Device Events */}
-          <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3 text-xs">
+          <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-3 text-xs">
             <div className="flex items-center gap-2">
               <Activity className="h-4 w-4 text-[#F24B3D]" />
               <h2 className="text-sm font-bold uppercase text-white">Recent Device Events ({recentEvents.length})</h2>
@@ -671,7 +671,7 @@ export default function PlatformDevicesView({
       {/* Device Detail Modal */}
       {(deviceDetail || detailLoading) && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 overflow-y-auto">
-          <div className="w-full max-w-3xl rounded-2xl border border-[#2B2B2B] bg-[#16161A] p-6 space-y-5 text-xs my-8">
+          <div className="w-full max-w-3xl rounded-lg border border-[#2B2B2B] bg-[#16161A] p-6 space-y-5 text-xs my-8">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold uppercase text-white">
@@ -789,7 +789,7 @@ export default function PlatformDevicesView({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
           <form
             onSubmit={handleConfirmToggle}
-            className="w-full max-w-md rounded-2xl border border-[#2A2A32] bg-[#16161A] p-6 space-y-4 text-xs"
+            className="w-full max-w-md rounded-lg border border-[#2A2A32] bg-[#16161A] p-6 space-y-4 text-xs"
           >
             <h3 className="text-base font-bold uppercase text-white">
               {disablePrompt.action === 'DISABLE' ? 'Disable' : 'Enable'} {disablePrompt.device.deviceName}?

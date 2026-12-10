@@ -434,7 +434,7 @@ export default function DeletedMembersPanel({
       {/* Restore Member Modal */}
       {restoreTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
-          <div className="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-lg w-full max-w-md overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
               <h3 className="text-[17px] font-semibold text-slate-900">Restore Member</h3>
               <button type="button" onClick={() => setRestoreTarget(null)} className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer">
@@ -490,7 +490,7 @@ export default function DeletedMembersPanel({
       {/* Permanent Delete Modal */}
       {permTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
-          <div className="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-lg w-full max-w-md overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
               <h3 className="text-[17px] font-semibold text-red-700">Permanent Deletion</h3>
               <button type="button" onClick={() => setPermTarget(null)} className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer">

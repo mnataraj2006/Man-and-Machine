@@ -368,15 +368,15 @@ export default function PlatformSettingsView({
   if (loading && !draft) {
     return (
       <div className="space-y-4">
-        <div className="h-24 rounded-2xl bg-[#16161A] border border-[#202027] animate-pulse" />
-        <div className="h-96 rounded-2xl bg-[#16161A] border border-[#202027] animate-pulse" />
+        <div className="h-24 rounded-lg bg-[#16161A] border border-[#202027] animate-pulse" />
+        <div className="h-96 rounded-lg bg-[#16161A] border border-[#202027] animate-pulse" />
       </div>
     );
   }
 
   if (error && !draft) {
     return (
-      <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-6 flex items-center justify-between gap-4 text-xs">
+      <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-6 flex items-center justify-between gap-4 text-xs">
         <div>
           <h2 className="text-sm font-bold uppercase text-rose-300">Unable to load platform settings</h2>
           <p className="text-rose-200/80 mt-0.5">{error}</p>
@@ -403,7 +403,7 @@ export default function PlatformSettingsView({
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-2xl font-bold uppercase tracking-tight text-white">Platform Settings</h1>
@@ -485,7 +485,7 @@ export default function PlatformSettingsView({
       {/* Main Layout: Sidebar on Desktop, Scrollable Tabs on Mobile */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <nav aria-label="Platform settings categories" className="lg:col-span-3">
-          <div className="flex lg:flex-col gap-1.5 overflow-x-auto pb-1 lg:pb-0 rounded-2xl border border-[#2A2A32] bg-[#16161A] p-2">
+          <div className="flex lg:flex-col gap-1.5 overflow-x-auto pb-1 lg:pb-0 rounded-lg border border-[#2A2A32] bg-[#16161A] p-2">
             {CATEGORIES.map((cat) => {
               const Icon = cat.icon;
               const active = activeTab === cat.id;
@@ -508,7 +508,7 @@ export default function PlatformSettingsView({
           </div>
         </nav>
 
-        <div className="lg:col-span-9 rounded-2xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-5 text-xs">
+        <div className="lg:col-span-9 rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-5 text-xs">
           {/* 1. GENERAL */}
           {activeTab === 'general' && (
             <div className="space-y-4">
@@ -1763,7 +1763,7 @@ export default function PlatformSettingsView({
       {/* Confirmation Modal */}
       {confirmSaveModal && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-4 text-xs">
+          <div className="w-full max-w-md rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-4 text-xs">
             <div className="flex items-start gap-2.5">
               <AlertTriangle className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" />
               <div>
@@ -1799,7 +1799,7 @@ export default function PlatformSettingsView({
       {/* Configuration History Modal */}
       {historyOpen && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="w-full max-w-3xl max-h-[85vh] overflow-y-auto rounded-2xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-4 text-xs">
+          <div className="w-full max-w-3xl max-h-[85vh] overflow-y-auto rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-4 text-xs">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h3 className="text-base font-bold uppercase text-white">Configuration History</h3>

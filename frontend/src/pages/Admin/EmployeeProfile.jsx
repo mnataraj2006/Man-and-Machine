@@ -110,7 +110,7 @@ export default function EmployeeProfile({ employeeId, onNavigate }) {
 
   if (loading) {
     return (
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-10 text-center text-xs text-[#9CA0A8]">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-10 text-center text-xs text-[#9CA0A8]">
         Loading employee profile...
       </div>
     );
@@ -127,7 +127,7 @@ export default function EmployeeProfile({ employeeId, onNavigate }) {
           <ArrowLeft className="w-4 h-4" />
           Back to Employees
         </button>
-        <div className="p-6 rounded-2xl bg-red-500/10 border border-red-500/35 text-xs text-red-300 flex items-center gap-2">
+        <div className="p-6 rounded-lg bg-red-500/10 border border-red-500/35 text-xs text-red-300 flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error || 'Employee not found.'}</span>
         </div>
@@ -196,13 +196,13 @@ export default function EmployeeProfile({ employeeId, onNavigate }) {
       )}
 
       {/* PROFILE HEADER CARD */}
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="flex items-center gap-4">
           <TrainerAvatar
             src={resolveMediaUrl(employee.profilePhoto)}
             name={employee.fullName}
             size="xl"
-            rounded="rounded-2xl"
+            rounded="rounded-lg"
           />
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
@@ -247,7 +247,7 @@ export default function EmployeeProfile({ employeeId, onNavigate }) {
       {/* DETAILS GRID */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Personal Info */}
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 space-y-4">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-4">
           <h3 className="font-display text-sm font-bold uppercase tracking-wider text-[#F5F5F7] border-b border-[#1E1E24] pb-2.5">
             Personal Details
           </h3>
@@ -278,7 +278,7 @@ export default function EmployeeProfile({ employeeId, onNavigate }) {
         </div>
 
         {/* Employment Info */}
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 space-y-4">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-4">
           <h3 className="font-display text-sm font-bold uppercase tracking-wider text-[#F5F5F7] border-b border-[#1E1E24] pb-2.5 flex items-center gap-2">
             <Briefcase className="w-4 h-4 text-[#F24B3D]" />
             <span>Employment Information</span>
@@ -317,7 +317,7 @@ export default function EmployeeProfile({ employeeId, onNavigate }) {
         </div>
 
         {/* Biometric Info */}
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 space-y-4">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-4">
           <h3 className="font-display text-sm font-bold uppercase tracking-wider text-[#F5F5F7] border-b border-[#1E1E24] pb-2.5 flex items-center gap-2">
             <Fingerprint className="w-4 h-4 text-[#F24B3D]" />
             <span>Biometric Terminal Mapping</span>
@@ -364,7 +364,7 @@ export default function EmployeeProfile({ employeeId, onNavigate }) {
       />
 
       {/* RECENT ATTENDANCE HISTORY */}
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl overflow-hidden">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg overflow-hidden">
         <div className="px-5 py-4 bg-[#141414] border-b border-[#2A2A2A] flex items-center justify-between">
           <div className="flex items-center gap-2">
             <CalendarCheck className="w-4 h-4 text-[#F24B3D]" />
@@ -425,7 +425,7 @@ export default function EmployeeProfile({ employeeId, onNavigate }) {
       </div>
 
       {/* BIOMETRIC ACTIVITY LOGS */}
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 space-y-3">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#F5F5F7]">
             <Fingerprint className="w-4 h-4 text-[#F24B3D]" />
@@ -460,7 +460,7 @@ export default function EmployeeProfile({ employeeId, onNavigate }) {
       </div>
 
       {/* AUDIT / STATUS HISTORY */}
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 space-y-3">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-3">
         <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#F5F5F7]">
           <ShieldCheck className="w-4 h-4 text-[#F24B3D]" />
           <span>Account &amp; Audit History</span>

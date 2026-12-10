@@ -97,8 +97,8 @@ export default function Progress() {
       <div className="flex flex-col gap-6 animate-pulse">
         <div className="h-10 bg-[#16161A] rounded-xl w-64" />
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="h-72 bg-[#16161A] rounded-2xl" />
-          <div className="h-72 bg-[#16161A] rounded-2xl" />
+          <div className="h-72 bg-[#16161A] rounded-lg" />
+          <div className="h-72 bg-[#16161A] rounded-lg" />
         </div>
       </div>
     );
@@ -151,7 +151,7 @@ export default function Progress() {
       </div>
 
       {/* ── BODY WEIGHT PROGRESS CARD ── */}
-      <div className="p-6 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col gap-5">
+      <div className="p-6 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col gap-5">
         <div className="flex items-center justify-between border-b border-[#2A2A32] pb-3">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-[#D62E1F]/10 border border-[#F24B3D]/30 flex items-center justify-center text-[#F24B3D]">
@@ -216,7 +216,7 @@ export default function Progress() {
       </div>
 
       {/* ── STRENGTH PERSONAL RECORDS ── */}
-      <div className="p-6 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col gap-5">
+      <div className="p-6 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col gap-5">
         <div className="flex items-center justify-between border-b border-[#2A2A32] pb-3">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-[#D62E1F]/10 border border-[#F24B3D]/30 flex items-center justify-center text-[#F24B3D]">
@@ -265,8 +265,8 @@ export default function Progress() {
 
       {/* ── MODAL: LOG WEIGHT ── */}
       {showWeightModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="w-full max-w-md p-6 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col gap-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 ">
+          <div className="w-full max-w-md p-6 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col gap-4">
             <h3 className="text-base font-bold uppercase text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>
               LOG BODY WEIGHT
             </h3>
@@ -316,8 +316,8 @@ export default function Progress() {
 
       {/* ── MODAL: RECORD PR ── */}
       {showStrengthModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="w-full max-w-md p-6 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col gap-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 ">
+          <div className="w-full max-w-md p-6 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col gap-4">
             <h3 className="text-base font-bold uppercase text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>
               RECORD STRENGTH PR
             </h3>

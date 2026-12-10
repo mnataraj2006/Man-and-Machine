@@ -166,7 +166,7 @@ export default function WorkoutCreate({ workoutId, onNavigate }) {
       {/* ── FORM ── */}
       <form onSubmit={handleSubmit} className="flex flex-col gap-6">
         {/* Core Parameters */}
-        <div className="p-6 rounded-2xl bg-[#111114] border border-[#2A2A32] flex flex-col gap-4">
+        <div className="p-6 rounded-lg bg-[#111114] border border-[#2A2A32] flex flex-col gap-4">
           <h2
             className="text-sm font-bold uppercase text-white"
             style={{ fontFamily: "'Barlow', sans-serif" }}
@@ -258,7 +258,7 @@ export default function WorkoutCreate({ workoutId, onNavigate }) {
         </div>
 
         {/* Exercises Sequence Builder */}
-        <div className="p-6 rounded-2xl bg-[#111114] border border-[#2A2A32] flex flex-col gap-5">
+        <div className="p-6 rounded-lg bg-[#111114] border border-[#2A2A32] flex flex-col gap-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Dumbbell className="w-5 h-5 text-[#F24B3D]" />

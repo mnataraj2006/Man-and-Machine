@@ -21,7 +21,7 @@ export function TrendAreaChart({ title, data = [], valuePrefix = '' }) {
 
   if (!data || data.length === 0) {
     return (
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 space-y-3">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4 space-y-3">
         <h4 className="text-xs font-mono uppercase tracking-wider text-[#9CA0A8] font-bold">{title}</h4>
         <EmptyChartState />
       </div>
@@ -50,7 +50,7 @@ export function TrendAreaChart({ title, data = [], valuePrefix = '' }) {
   const totalVal = data.reduce((s, d) => s + (Number(d.value) || 0), 0);
 
   return (
-    <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 space-y-3 min-w-0 mm-cq-card">
+    <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4 space-y-3 min-w-0 mm-cq-card">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-xs font-mono uppercase tracking-wider text-[#9CA0A8] font-bold">{title}</h4>
         <span className="text-xs font-mono font-bold text-[#F03B2E]">
@@ -102,7 +102,7 @@ export function ComparisonBarChart({ title, data = [], valuePrefix = '' }) {
 
   if (!data || data.length === 0) {
     return (
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 space-y-3">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4 space-y-3">
         <h4 className="text-xs font-mono uppercase tracking-wider text-[#9CA0A8] font-bold">{title}</h4>
         <EmptyChartState />
       </div>
@@ -112,7 +112,7 @@ export function ComparisonBarChart({ title, data = [], valuePrefix = '' }) {
   const maxVal = Math.max(...data.map((d) => Number(d.value) || 0), 1);
 
   return (
-    <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 space-y-3">
+    <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4 space-y-3">
       <h4 className="text-xs font-mono uppercase tracking-wider text-[#9CA0A8] font-bold">{title}</h4>
       <div className="space-y-2.5">
         {data.map((item, idx) => {
@@ -149,7 +149,7 @@ export function DistributionDonutChart({ title, data = [], valuePrefix = '' }) {
 
   if (!data || data.length === 0 || total === 0) {
     return (
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 space-y-3">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4 space-y-3">
         <h4 className="text-xs font-mono uppercase tracking-wider text-[#9CA0A8] font-bold">{title}</h4>
         <EmptyChartState />
       </div>
@@ -161,7 +161,7 @@ export function DistributionDonutChart({ title, data = [], valuePrefix = '' }) {
   let offset = 0;
 
   return (
-    <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 space-y-3">
+    <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4 space-y-3">
       <h4 className="text-xs font-mono uppercase tracking-wider text-[#9CA0A8] font-bold">{title}</h4>
       <div className="flex flex-col sm:flex-row items-center gap-4">
         <svg viewBox="0 0 140 140" className="w-32 h-32 shrink-0 -rotate-90">

@@ -79,7 +79,7 @@ export default function ClientBiometricAccess({ onNavigate }) {
 
   if (loading) {
     return (
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-8 text-center text-xs text-[#9CA0A8]">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-8 text-center text-xs text-[#9CA0A8]">
         Loading biometric access profile...
       </div>
     );
@@ -122,7 +122,7 @@ export default function ClientBiometricAccess({ onNavigate }) {
 
       {/* Eligibility gate */}
       {!data?.eligible ? (
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-6 space-y-4">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-6 space-y-4">
           <div className="flex items-center gap-3 text-amber-400">
             <AlertTriangle className="w-5 h-5 shrink-0" />
             <h3 className="font-display text-base font-bold uppercase">Active Membership Required</h3>
@@ -142,7 +142,7 @@ export default function ClientBiometricAccess({ onNavigate }) {
         <>
           {/* STATUS SUMMARY CARD */}
           {step === 'status' && (
-            <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 space-y-5">
+            <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div className="w-11 h-11 rounded-xl bg-[#F03B2E]/15 border border-[#F03B2E]/35 flex items-center justify-center text-[#F03B2E] shrink-0">
@@ -280,7 +280,7 @@ export default function ClientBiometricAccess({ onNavigate }) {
 
           {/* STEP 2: ENROLLMENT REQUEST & AUTHORIZATION */}
           {step === 'request' && (
-            <form onSubmit={handleSubmitRequest} className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 space-y-4">
+            <form onSubmit={handleSubmitRequest} className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="font-display text-lg font-bold uppercase text-[#F5F5F7]">
                   Submit Biometric Enrollment Request

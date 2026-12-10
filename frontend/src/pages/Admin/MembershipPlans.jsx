@@ -1839,7 +1839,7 @@ export default function MembershipPlans() {
       {/* Add / Edit Plan Modal */}
       {formModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+          <div className="bg-white rounded-lg border border-slate-200 shadow-lg w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
               <div>
                 <h2 className="text-[19px] font-semibold text-slate-900">
@@ -2325,7 +2325,7 @@ export default function MembershipPlans() {
       {/* Configure Branch Pricing Modal */}
       {pricingModalPlan && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-xl max-h-[85vh] flex flex-col overflow-hidden">
+          <div className="bg-white rounded-lg border border-slate-200 shadow-lg w-full max-w-xl max-h-[85vh] flex flex-col overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
               <div>
                 <h2 className="text-[18px] font-semibold text-slate-900">
@@ -2449,7 +2449,7 @@ export default function MembershipPlans() {
       {/* Plan Details Slide-Over Drawer */}
       {detailsPlanId && (
         <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40">
-          <div className="bg-white w-full max-w-lg h-full shadow-2xl border-l border-slate-200 flex flex-col overflow-hidden">
+          <div className="bg-white w-full max-w-lg h-full shadow-lg border-l border-slate-200 flex flex-col overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
               <h2 className="text-[18px] font-semibold text-slate-900">Plan Details</h2>
               <button
@@ -2638,7 +2638,7 @@ export default function MembershipPlans() {
       {/* Safe Delete / Archive Preview Modal */}
       {deleteTargetPlan && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden">
+          <div className="bg-white rounded-lg border border-slate-200 shadow-lg w-full max-w-md overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
               <h2 className="text-[18px] font-semibold text-slate-900">
                 {deletePreview?.canHardDelete === false ? 'Archive Membership Plan' : 'Delete Membership Plan'}

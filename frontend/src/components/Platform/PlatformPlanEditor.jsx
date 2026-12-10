@@ -1136,7 +1136,7 @@ export default function PlatformPlanEditor({
       )}
 
       {/* Sticky Bottom Action Bar */}
-      <div className="fixed bottom-0 left-0 lg:left-64 right-0 z-30 border-t border-[#2A2A32] bg-[#111114]/95 backdrop-blur-md px-4 sm:px-8 py-3">
+      <div className="fixed bottom-0 left-0 lg:left-64 right-0 z-30 border-t border-[#2A2A32] bg-[#111114]/95 px-4 sm:px-8 py-3">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs text-[#9CA0A8]">
             {isDirty ? (
@@ -1215,7 +1215,7 @@ export default function PlatformPlanEditor({
       {/* Plan Change Impact Preview Modal */}
       {impactModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Plan change impact preview"

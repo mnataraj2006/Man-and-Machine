@@ -104,7 +104,7 @@ export default function Settings({ onNavigate }) {
       <AppearanceSettings />
 
       {/* ── VALUE CONFIGURATION LINK CARD ── */}
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-[#D62E1F]/10 border border-[#F24B3D]/30 flex items-center justify-center text-[#F24B3D]">
             <SlidersHorizontal className="w-5 h-5" />
@@ -127,7 +127,7 @@ export default function Settings({ onNavigate }) {
       </div>
 
       {/* ── DESKTOP ATTENDANCE NOTIFICATIONS SECTION ── */}
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-6 space-y-5">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#2A2A32]">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-[#D62E1F]/10 border border-[#F24B3D]/30 flex items-center justify-center text-[#F24B3D]">
@@ -202,7 +202,7 @@ export default function Settings({ onNavigate }) {
       </div>
 
       {/* ── PROFILE & SECURITY SECTION ── */}
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-6 space-y-6">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-6 space-y-6">
         <div className="flex items-center gap-3 pb-4 border-b border-[#2A2A32]">
           <div className="w-10 h-10 rounded-xl bg-[#D62E1F]/10 border border-[#F24B3D]/30 flex items-center justify-center text-[#F24B3D]">
             <KeyRound className="w-5 h-5" />
@@ -264,7 +264,7 @@ export default function Settings({ onNavigate }) {
       </div>
 
       {/* ── PLATFORM TOPOLOGY & BRANCH HUBS ── */}
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-6 space-y-4">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-6 space-y-4">
         <div className="flex items-center gap-3 pb-4 border-b border-[#2A2A32]">
           <div className="w-10 h-10 rounded-xl bg-[#1E1E24] border border-[#2A2A32] flex items-center justify-center text-[#F5F5F7]">
             <Building className="w-5 h-5" />
@@ -292,7 +292,7 @@ export default function Settings({ onNavigate }) {
       </div>
 
       {/* ── SYSTEM ENVIRONMENT ── */}
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-6 space-y-4">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-6 space-y-4">
         <div className="flex items-center gap-3 pb-4 border-b border-[#2A2A32]">
           <div className="w-10 h-10 rounded-xl bg-green-500/10 border border-green-500/30 flex items-center justify-center text-green-400">
             <Server className="w-5 h-5" />

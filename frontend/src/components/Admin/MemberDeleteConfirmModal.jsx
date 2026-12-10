@@ -44,7 +44,7 @@ export default function MemberDeleteConfirmModal({
       style={{ fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}
     >
       <div
-        className="bg-white text-slate-900 border border-slate-200 rounded-xl shadow-2xl w-full max-w-lg max-h-[92vh] flex flex-col overflow-hidden"
+        className="bg-white text-slate-900 border border-slate-200 rounded-xl shadow-lg w-full max-w-lg max-h-[92vh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

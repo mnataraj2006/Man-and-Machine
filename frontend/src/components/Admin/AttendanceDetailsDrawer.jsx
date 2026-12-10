@@ -69,10 +69,10 @@ export default function AttendanceDetailsDrawer({
   const isUnknownDir = record.eventType === 'UNKNOWN';
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-[1px]" role="dialog" aria-modal="true" aria-label="Attendance Details">
+    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 -[1px]" role="dialog" aria-modal="true" aria-label="Attendance Details">
       <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
       <div
-        className="relative z-10 w-full max-w-lg bg-white h-full shadow-2xl border-l border-slate-200 flex flex-col overflow-hidden"
+        className="relative z-10 w-full max-w-lg bg-white h-full shadow-lg border-l border-slate-200 flex flex-col overflow-hidden"
         style={{ fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}
       >
         {/* Header */}

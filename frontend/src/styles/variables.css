@@ -51,9 +51,9 @@
   /* Radii & Dimensions */
   --mm-radius-none: 0px;
   --mm-radius-sm: 4px;
-  --mm-radius-md: 8px;
-  --mm-radius-lg: 10px;
-  --mm-radius-xl: 12px;
+  --mm-radius-md: 6px;
+  --mm-radius-lg: 8px;
+  --mm-radius-xl: 8px;
   --mm-container-max: 1600px;
   --mm-sidebar-width: 252px;
   --mm-header-height: 64px;
@@ -61,9 +61,9 @@
   --mm-touch-min: 44px;
 
   /* Elevation & Focus */
-  --mm-shadow-card: 0 2px 12px rgba(0, 0, 0, 0.28);
-  --mm-shadow-elevated: 0 14px 36px rgba(0, 0, 0, 0.52);
-  --mm-shadow-red: 0 4px 16px rgba(214, 46, 31, 0.26);
+  --mm-shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06);
+  --mm-shadow-elevated: 0 8px 24px rgba(15, 23, 42, 0.14);
+  --mm-shadow-red: 0 2px 10px rgba(214, 46, 31, 0.18);
   --mm-focus-ring: 0 0 0 3px rgba(242, 75, 61, 0.45);
 
   /* Motion (Purposeful & Restrained) */

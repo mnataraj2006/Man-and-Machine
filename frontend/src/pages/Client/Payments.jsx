@@ -36,8 +36,8 @@ export default function Payments() {
     return (
       <div className="flex flex-col gap-6 animate-pulse">
         <div className="h-10 bg-[#16161A] rounded-xl w-64" />
-        <div className="h-32 bg-[#16161A] rounded-2xl" />
-        <div className="h-64 bg-[#16161A] rounded-2xl" />
+        <div className="h-32 bg-[#16161A] rounded-lg" />
+        <div className="h-64 bg-[#16161A] rounded-lg" />
       </div>
     );
   }
@@ -67,7 +67,7 @@ export default function Payments() {
 
       {/* ── SUMMARY STAT CARD ── */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="p-5 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col justify-between">
+        <div className="p-5 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col justify-between">
           <span className="text-[11px] font-mono text-[#9CA0A8] uppercase">TOTAL RECORDED PAYMENTS</span>
           <div className="my-2">
             <span className="text-3xl font-bold text-[#F24B3D] font-mono" style={{ fontFamily: "'Barlow', sans-serif" }}>
@@ -77,7 +77,7 @@ export default function Payments() {
           <span className="text-[11px] text-[#9CA0A8]">Verified Receipts</span>
         </div>
 
-        <div className="p-5 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col justify-between">
+        <div className="p-5 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col justify-between">
           <span className="text-[11px] font-mono text-[#9CA0A8] uppercase">TRANSACTIONS COUNT</span>
           <div className="my-2">
             <span className="text-3xl font-bold text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>
@@ -87,7 +87,7 @@ export default function Payments() {
           <span className="text-[11px] text-emerald-400 font-semibold">Clean Financial Ledger</span>
         </div>
 
-        <div className="p-5 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col justify-between">
+        <div className="p-5 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col justify-between">
           <span className="text-[11px] font-mono text-[#9CA0A8] uppercase">PAYMENT GATEWAY</span>
           <div className="my-2">
             <span className="text-base font-bold text-[#F5F5F7] uppercase" style={{ fontFamily: "'Barlow', sans-serif" }}>
@@ -99,7 +99,7 @@ export default function Payments() {
       </div>
 
       {/* ── PAYMENTS LEDGER TABLE ── */}
-      <div className="p-6 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col gap-4">
+      <div className="p-6 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col gap-4">
         <div className="flex items-center justify-between border-b border-[#2A2A32] pb-3">
           <h3 className="text-base font-bold uppercase text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>
             TRANSACTION HISTORY

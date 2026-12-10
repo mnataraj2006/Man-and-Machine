@@ -1413,7 +1413,7 @@ export default function DashboardHome({ onNavigate }) {
           onClick={() => setIsRenewSearchOpen(false)}
         >
           <div
-            className="bg-white text-[#141418] border border-[#E2E4E9] rounded-lg shadow-xl w-full max-w-xl max-h-[86vh] flex flex-col overflow-hidden"
+            className="bg-white text-[#141418] border border-[#E2E4E9] rounded-lg shadow-md w-full max-w-xl max-h-[86vh] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-[#E2E4E9] bg-[#FAFAFB]">

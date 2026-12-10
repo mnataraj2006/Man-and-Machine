@@ -96,7 +96,7 @@ export default function Progress({ onNavigate }) {
             BIOMECHANICS & ASSESSMENTS
           </span>
           <h1
-            className="text-2xl sm:text-3xl font-black uppercase text-white tracking-tight"
+            className="text-xl sm:text-2xl font-semibold text-white tracking-tight"
             style={{ fontFamily: "'Barlow', sans-serif" }}
           >
             ATHLETE PROGRESS WORKSPACE.
@@ -118,7 +118,7 @@ export default function Progress({ onNavigate }) {
       </div>
 
       {/* ── CLIENT SELECTOR BAR ── */}
-      <div className="p-4 rounded-2xl bg-[#111114] border border-[#2A2A32] flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div className="p-4 rounded-lg bg-[#111114] border border-[#2A2A32] flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-3 w-full sm:w-auto">
           <span className="text-xs font-mono uppercase text-[#9CA0A8] shrink-0">SELECT ATHLETE:</span>
           <select
@@ -147,7 +147,7 @@ export default function Progress({ onNavigate }) {
 
       {/* ── RECORDS FEED ── */}
       {records.length === 0 ? (
-        <div className="p-12 rounded-2xl bg-[#111114] border border-[#2A2A32] text-center flex flex-col items-center justify-center gap-3">
+        <div className="p-12 rounded-lg bg-[#111114] border border-[#2A2A32] text-center flex flex-col items-center justify-center gap-3">
           <TrendingUp className="w-10 h-10 text-[#2A2A32]" />
           <h3 className="text-sm font-bold uppercase text-white" style={{ fontFamily: "'Barlow', sans-serif" }}>
             NO PROGRESS RECORDS FOUND
@@ -161,7 +161,7 @@ export default function Progress({ onNavigate }) {
           {records.map((rec) => (
             <div
               key={rec._id}
-              className="p-5 rounded-2xl bg-[#111114] border border-[#2A2A32] flex flex-col justify-between gap-3"
+              className="p-5 rounded-lg bg-[#111114] border border-[#2A2A32] flex flex-col justify-between gap-3"
             >
               <div className="flex items-center justify-between border-b border-[#2A2A32] pb-2.5">
                 <span className="text-[11px] font-mono text-[#F24B3D] font-bold uppercase">
@@ -206,8 +206,8 @@ export default function Progress({ onNavigate }) {
 
       {/* ── MODAL: ADD ASSESSMENT ── */}
       {showModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-[#111114] border border-[#2A2A32] rounded-2xl p-6 flex flex-col gap-4">
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+          <div className="w-full max-w-lg bg-[#111114] border border-[#2A2A32] rounded-lg p-6 flex flex-col gap-4">
             <h3
               className="text-base font-bold uppercase text-white"
               style={{ fontFamily: "'Barlow', sans-serif" }}

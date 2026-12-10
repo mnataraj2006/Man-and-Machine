@@ -224,8 +224,8 @@ export default function Membership({ onNavigate }) {
     return (
       <div className="flex flex-col gap-6 animate-pulse">
         <div className="h-10 bg-[#16161A] rounded-xl w-64" />
-        <div className="h-64 bg-[#16161A] rounded-2xl" />
-        <div className="h-48 bg-[#16161A] rounded-2xl" />
+        <div className="h-64 bg-[#16161A] rounded-lg" />
+        <div className="h-48 bg-[#16161A] rounded-lg" />
       </div>
     );
   }
@@ -261,7 +261,7 @@ export default function Membership({ onNavigate }) {
 
         {/* Tab switchers if member already has active plan */}
         {hasActiveMembership && (
-          <div className="flex items-center gap-2 bg-[#16161A] p-1.5 rounded-2xl border border-[#2A2A32] shrink-0">
+          <div className="flex items-center gap-2 bg-[#16161A] p-1.5 rounded-lg border border-[#2A2A32] shrink-0">
             <button
               onClick={() => {
                 setActiveTab('status');
@@ -295,8 +295,7 @@ export default function Membership({ onNavigate }) {
       {/* ── 2. VIEW: CURRENT ACTIVE MEMBERSHIP (IF HAS ACTIVE MEMBERSHIP & ON STATUS TAB) ── */}
       {hasActiveMembership && activeTab === 'status' && current && (
         <div className="flex flex-col gap-6">
-          <div className="p-6 sm:p-8 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col gap-6 relative overflow-hidden shadow-[0_4px_30px_rgba(0,0,0,0.5)]">
-            <div className="absolute top-0 right-0 w-72 h-72 bg-[#D62E1F]/5 rounded-full blur-3xl pointer-events-none" />
+          <div className="p-6 sm:p-8 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col gap-6 relative overflow-hidden shadow-[0_4px_30px_rgba(0,0,0,0.5)]">
 
             {/* Expiry Warning */}
             {isExpiringSoon && (
@@ -317,7 +316,7 @@ export default function Membership({ onNavigate }) {
                   CURRENT ACTIVE MEMBERSHIP
                 </span>
                 <h2
-                  className="text-2xl sm:text-3xl font-bold uppercase text-[#F5F5F7]"
+                  className="text-xl sm:text-2xl font-semibold text-[#F5F5F7] tracking-tight"
                   style={{ fontFamily: "'Barlow', sans-serif" }}
                 >
                   {current.planName}
@@ -385,7 +384,7 @@ export default function Membership({ onNavigate }) {
 
           {/* History */}
           {history.length > 0 && (
-            <div className="p-6 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col gap-4">
+            <div className="p-6 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col gap-4">
               <h3 className="text-base font-bold uppercase text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>
                 MEMBERSHIP HISTORY
               </h3>
@@ -483,7 +482,7 @@ export default function Membership({ onNavigate }) {
               </div>
 
               {plans.length === 0 ? (
-                <div className="p-12 rounded-2xl bg-[#16161A] border border-[#2A2A32] text-center flex flex-col items-center justify-center gap-3">
+                <div className="p-12 rounded-lg bg-[#16161A] border border-[#2A2A32] text-center flex flex-col items-center justify-center gap-3">
                   <CreditCard className="w-10 h-10 text-[#9CA0A8]" />
                   <h3 className="text-sm font-bold uppercase text-white" style={{ fontFamily: "'Barlow', sans-serif" }}>
                     NO MEMBERSHIP PLANS AVAILABLE
@@ -500,7 +499,7 @@ export default function Membership({ onNavigate }) {
                     return (
                       <div
                         key={p._id}
-                        className={`p-6 rounded-2xl bg-[#16161A] border flex flex-col justify-between transition-all relative overflow-hidden group ${
+                        className={`p-6 rounded-lg bg-[#16161A] border flex flex-col justify-between transition-all relative overflow-hidden group ${
                           isPopular
                             ? 'border-[#F24B3D]/60 shadow-[0_0_25px_rgba(235,62,46,0.15)] hover:border-[#F24B3D]'
                             : 'border-[#2A2A32] hover:border-[#F24B3D]/40'
@@ -617,7 +616,7 @@ export default function Membership({ onNavigate }) {
                 {/* OPTION 1: SELF TRAINED */}
                 <div
                   onClick={() => handleChoosePreference('SELF_TRAINED')}
-                  className="p-6 sm:p-7 rounded-2xl bg-[#16161A] border border-[#2A2A32] hover:border-[#F24B3D] flex flex-col justify-between gap-6 cursor-pointer transition-all hover:shadow-[0_0_20px_rgba(235,62,46,0.15)] group"
+                  className="p-6 sm:p-7 rounded-lg bg-[#16161A] border border-[#2A2A32] hover:border-[#F24B3D] flex flex-col justify-between gap-6 cursor-pointer transition-all hover:shadow-[0_0_20px_rgba(235,62,46,0.15)] group"
                 >
                   <div className="flex flex-col gap-4">
                     <div className="w-12 h-12 rounded-xl bg-[#1E1E24] border border-[#2A2A32] flex items-center justify-center text-[#F24B3D] group-hover:scale-110 transition-transform">
@@ -665,7 +664,7 @@ export default function Membership({ onNavigate }) {
                 {/* OPTION 2: PERSONAL TRAINER */}
                 <div
                   onClick={() => handleChoosePreference('PERSONAL_TRAINER')}
-                  className="p-6 sm:p-7 rounded-2xl bg-[#16161A] border border-[#2A2A32] hover:border-[#F24B3D] flex flex-col justify-between gap-6 cursor-pointer transition-all hover:shadow-[0_0_20px_rgba(235,62,46,0.15)] group relative overflow-hidden"
+                  className="p-6 sm:p-7 rounded-lg bg-[#16161A] border border-[#2A2A32] hover:border-[#F24B3D] flex flex-col justify-between gap-6 cursor-pointer transition-all hover:shadow-[0_0_20px_rgba(235,62,46,0.15)] group relative overflow-hidden"
                 >
                   <div className="absolute top-0 right-0 bg-[#D62E1F]/10 text-[#F24B3D] text-[11px] font-mono font-bold uppercase px-3 py-1 rounded-bl-xl border-l border-b border-[#F24B3D]/30">
                     COACHING
@@ -744,11 +743,11 @@ export default function Membership({ onNavigate }) {
 
                 {trainersLoading ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="h-32 bg-[#1E1E24] rounded-2xl animate-pulse" />
-                    <div className="h-32 bg-[#1E1E24] rounded-2xl animate-pulse" />
+                    <div className="h-32 bg-[#1E1E24] rounded-lg animate-pulse" />
+                    <div className="h-32 bg-[#1E1E24] rounded-lg animate-pulse" />
                   </div>
                 ) : availableTrainers.length === 0 ? (
-                  <div className="p-8 rounded-2xl bg-[#16161A] border border-[#2A2A32] text-center flex flex-col items-center justify-center gap-2">
+                  <div className="p-8 rounded-lg bg-[#16161A] border border-[#2A2A32] text-center flex flex-col items-center justify-center gap-2">
                     <User className="w-8 h-8 text-[#9CA0A8]" />
                     <h4 className="text-sm font-bold uppercase text-white">No Trainers Available</h4>
                     <p className="text-xs text-[#9CA0A8]">
@@ -772,7 +771,7 @@ export default function Membership({ onNavigate }) {
                         <div
                           key={t._id}
                           onClick={() => handleSelectTrainer(t)}
-                          className={`p-5 rounded-2xl bg-[#16161A] border flex items-center justify-between gap-4 cursor-pointer transition-all ${
+                          className={`p-5 rounded-lg bg-[#16161A] border flex items-center justify-between gap-4 cursor-pointer transition-all ${
                             isSelected
                               ? 'border-[#F24B3D] shadow-[0_0_20px_rgba(235,62,46,0.2)] bg-[#16161A]'
                               : 'border-[#2A2A32] hover:border-[#F24B3D]/40'
@@ -927,7 +926,7 @@ export default function Membership({ onNavigate }) {
               </div>
 
               {/* Summary Card */}
-              <div className="p-6 sm:p-8 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col gap-6 shadow-[0_4px_30px_rgba(0,0,0,0.5)]">
+              <div className="p-6 sm:p-8 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col gap-6 shadow-[0_4px_30px_rgba(0,0,0,0.5)]">
                 <div className="flex flex-col gap-1 border-b border-[#2A2A32] pb-4">
                   <span className="text-[11px] font-mono text-[#F24B3D] uppercase font-bold tracking-wider">
                     CHECKOUT OVERVIEW
@@ -1062,8 +1061,8 @@ export default function Membership({ onNavigate }) {
               STEP 5: SUCCESS CONFIRMATION MODAL / SCREEN
           ══════════════════════════════════════════════════════════════ */}
           {step === 'SUCCESS' && (
-            <div className="p-8 sm:p-12 rounded-2xl bg-[#16161A] border border-emerald-500/40 text-center flex flex-col items-center justify-center gap-5 max-w-lg mx-auto shadow-[0_0_40px_rgba(16,185,129,0.15)]">
-              <div className="w-16 h-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+            <div className="p-8 sm:p-12 rounded-lg bg-[#16161A] border border-emerald-500/40 text-center flex flex-col items-center justify-center gap-5 max-w-lg mx-auto shadow-[0_0_40px_rgba(16,185,129,0.15)]">
+              <div className="w-16 h-16 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
                 <CheckCircle2 className="w-8 h-8" />
               </div>
 

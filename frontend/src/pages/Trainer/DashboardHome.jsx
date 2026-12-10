@@ -43,10 +43,10 @@ export default function DashboardHome({ onNavigate }) {
   if (loading) {
     return (
       <div className="flex flex-col gap-6 animate-pulse">
-        <div className="h-20 bg-[#111114] rounded-2xl w-full" />
+        <div className="h-20 bg-[#111114] rounded-lg w-full" />
         <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
           {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="h-32 bg-[#111114] rounded-2xl" />
+            <div key={i} className="h-32 bg-[#111114] rounded-lg" />
           ))}
         </div>
       </div>
@@ -55,7 +55,7 @@ export default function DashboardHome({ onNavigate }) {
 
   if (error) {
     return (
-      <div className="p-8 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-300 flex flex-col items-center gap-3 text-center">
+      <div className="p-8 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 flex flex-col items-center gap-3 text-center">
         <AlertCircle className="w-8 h-8 text-rose-400" />
         <span className="font-bold">{error}</span>
         <button
@@ -130,15 +130,14 @@ export default function DashboardHome({ onNavigate }) {
   return (
     <div className="flex flex-col gap-8">
       {/* ── HEADER BANNER ── */}
-      <div className="p-6 sm:p-8 rounded-2xl bg-[#111114] border border-[#2A2A32] relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-[0_4px_30px_rgba(0,0,0,0.5)]">
-        <div className="absolute top-0 right-0 w-80 h-80 bg-[#D62E1F]/5 rounded-full blur-3xl pointer-events-none" />
+      <div className="p-6 sm:p-8 rounded-lg bg-[#111114] border border-[#2A2A32] relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-[0_4px_30px_rgba(0,0,0,0.5)]">
 
         <div className="flex items-center gap-4">
-          <TrainerAvatar trainer={trainer} size="lg" rounded="rounded-2xl" lazy={false} />
+          <TrainerAvatar trainer={trainer} size="lg" rounded="rounded-lg" lazy={false} />
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-2">
               <h1
-                className="text-2xl sm:text-3xl font-black uppercase text-white tracking-tight"
+                className="text-xl sm:text-2xl font-semibold text-white tracking-tight"
                 style={{ fontFamily: "'Barlow', sans-serif" }}
               >
                 COACH {trainer?.name || 'TRAINER'}
@@ -189,7 +188,7 @@ export default function DashboardHome({ onNavigate }) {
             <div
               key={idx}
               onClick={kpi.action}
-              className="p-5 rounded-2xl bg-[#111114] border border-[#2A2A32] hover:border-[#F24B3D]/40 transition-all flex items-center justify-between cursor-pointer group shadow-sm"
+              className="p-5 rounded-lg bg-[#111114] border border-[#2A2A32] hover:border-[#F24B3D]/40 transition-all flex items-center justify-between cursor-pointer group shadow-sm"
             >
               <div className="flex flex-col gap-1">
                 <span className="text-[11px] font-mono text-[#9CA0A8] uppercase tracking-wider">
@@ -214,7 +213,7 @@ export default function DashboardHome({ onNavigate }) {
       {/* ── TWO COLUMN SECTION: TODAY'S SCHEDULE & ASSIGNED CLIENTS ── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Today's Schedule Timeline */}
-        <div className="p-6 rounded-2xl bg-[#111114] border border-[#2A2A32] flex flex-col gap-5">
+        <div className="p-6 rounded-lg bg-[#111114] border border-[#2A2A32] flex flex-col gap-5">
           <div className="flex items-center justify-between pb-3 border-b border-[#2A2A32]">
             <div className="flex items-center gap-2">
               <Calendar className="w-5 h-5 text-[#F24B3D]" />
@@ -271,7 +270,7 @@ export default function DashboardHome({ onNavigate }) {
         </div>
 
         {/* Assigned Clients Summary */}
-        <div className="p-6 rounded-2xl bg-[#111114] border border-[#2A2A32] flex flex-col gap-5">
+        <div className="p-6 rounded-lg bg-[#111114] border border-[#2A2A32] flex flex-col gap-5">
           <div className="flex items-center justify-between pb-3 border-b border-[#2A2A32]">
             <div className="flex items-center gap-2">
               <Users className="w-5 h-5 text-[#F24B3D]" />

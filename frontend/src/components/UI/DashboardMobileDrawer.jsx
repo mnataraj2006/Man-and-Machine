@@ -6,7 +6,7 @@ import BrandLogo from '../Brand/BrandLogo.jsx';
 
 /**
  * Unified slide-out mobile sidebar drawer for Admin, Trainer, and Client portals.
- * Must be rendered OUTSIDE sticky/transform/backdrop-blur headers so `position: fixed`
+ * Must be rendered OUTSIDE sticky/transform/headers so `position: fixed`
  * reliably covers the entire viewport.
  */
 export default function DashboardMobileDrawer({
@@ -61,14 +61,14 @@ export default function DashboardMobileDrawer({
         data-testid="drawer-backdrop"
         aria-hidden="true"
         onClick={onClose}
-        className={`fixed inset-0 ${resolvedTheme === 'light' ? 'bg-slate-900/50' : 'bg-black/80'} backdrop-blur-sm transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`fixed inset-0 ${resolvedTheme === 'light' ? 'bg-slate-900/50' : 'bg-black/80'} transition-opacity duration-200 ease-out ${
           isOpen ? 'opacity-100' : 'opacity-0'
         }`}
       />
 
       {/* Slide-out Sidebar Panel */}
       <aside
-        className={`relative z-10 w-[min(300px,84vw)] max-w-full h-full bg-[#111114] border-r border-[#2A2A32] shadow-2xl flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`relative z-10 w-[min(300px,84vw)] max-w-full h-full bg-[#111114] border-r border-[#2A2A32] shadow-lg flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] transition-transform duration-200 ease-out ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >

@@ -79,7 +79,7 @@ export default function MonthlyCollections() {
       </div>
 
       {/* Filters */}
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
         <select value={year} onChange={(e) => setYear(Number(e.target.value))} className="bg-[#111114] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]">
           {[currentYear, currentYear - 1, currentYear - 2, currentYear + 1].sort((a, b) => b - a).map((y) => (
             <option key={y} value={y}>{y}</option>
@@ -97,7 +97,7 @@ export default function MonthlyCollections() {
 
       {/* Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 space-y-4">
+        <div className="lg:col-span-2 bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-sm font-bold uppercase tracking-wider text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>
@@ -146,7 +146,7 @@ export default function MonthlyCollections() {
         </div>
 
         {/* Branch Comparison */}
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 space-y-4">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-4">
           <div>
             <h3 className="text-sm font-bold uppercase tracking-wider text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>
               Branch Comparison ({year})
@@ -180,7 +180,7 @@ export default function MonthlyCollections() {
       {/* Monthly Table & Mobile Cards */}
       {hasAnyData && (
         <>
-          <div className="hidden md:block bg-[#16161A] border border-[#2A2A32] rounded-2xl overflow-x-auto">
+          <div className="hidden md:block bg-[#16161A] border border-[#2A2A32] rounded-lg overflow-x-auto">
             <table className="w-full text-xs text-left">
               <thead className="bg-[#111114] text-[11px] font-mono uppercase text-[#9CA0A8] border-b border-[#2A2A32]">
                 <tr>

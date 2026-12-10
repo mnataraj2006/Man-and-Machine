@@ -85,7 +85,7 @@ export default function Notifications({ onNavigate }) {
             COMMUNICATION DISPATCH
           </span>
           <h1
-            className="text-2xl sm:text-3xl font-black uppercase text-white tracking-tight"
+            className="text-xl sm:text-2xl font-semibold text-white tracking-tight"
             style={{ fontFamily: "'Barlow', sans-serif" }}
           >
             NOTIFICATIONS & CLIENT MESSAGING.
@@ -116,11 +116,11 @@ export default function Notifications({ onNavigate }) {
       {loading ? (
         <div className="flex flex-col gap-3">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="h-20 bg-[#111114] rounded-2xl animate-pulse" />
+            <div key={i} className="h-20 bg-[#111114] rounded-lg animate-pulse" />
           ))}
         </div>
       ) : notifications.length === 0 ? (
-        <div className="p-12 rounded-2xl bg-[#111114] border border-[#2A2A32] text-center flex flex-col items-center justify-center gap-3">
+        <div className="p-12 rounded-lg bg-[#111114] border border-[#2A2A32] text-center flex flex-col items-center justify-center gap-3">
           <Inbox className="w-10 h-10 text-[#2A2A32]" />
           <h3 className="text-sm font-bold uppercase text-white" style={{ fontFamily: "'Barlow', sans-serif" }}>
             NO NOTIFICATIONS
@@ -181,8 +181,8 @@ export default function Notifications({ onNavigate }) {
 
       {/* ── MODAL: SEND MESSAGE ── */}
       {showSendModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-[#111114] border border-[#2A2A32] rounded-2xl p-6 flex flex-col gap-4">
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+          <div className="w-full max-w-lg bg-[#111114] border border-[#2A2A32] rounded-lg p-6 flex flex-col gap-4">
             <h3
               className="text-base font-bold uppercase text-white"
               style={{ fontFamily: "'Barlow', sans-serif" }}

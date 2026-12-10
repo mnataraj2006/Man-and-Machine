@@ -150,16 +150,16 @@ export default function WorkoutDetail({ workoutId, onNavigate }) {
     return (
       <div className="flex flex-col gap-6 animate-pulse">
         <div className="h-10 bg-[#16161A] rounded-xl w-48" />
-        <div className="h-40 bg-[#16161A] rounded-2xl" />
-        <div className="h-96 bg-[#16161A] rounded-2xl" />
+        <div className="h-40 bg-[#16161A] rounded-lg" />
+        <div className="h-96 bg-[#16161A] rounded-lg" />
       </div>
     );
   }
 
   if (notAssigned) {
     return (
-      <div className="p-8 sm:p-12 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col items-center justify-center text-center gap-5 shadow-[0_4px_30px_rgba(0,0,0,0.5)]">
-        <div className="w-16 h-16 rounded-2xl bg-[#1E1E24] border border-[#2A2A32] flex items-center justify-center text-[#F24B3D]">
+      <div className="p-8 sm:p-12 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col items-center justify-center text-center gap-5 shadow-[0_4px_30px_rgba(0,0,0,0.5)]">
+        <div className="w-16 h-16 rounded-lg bg-[#1E1E24] border border-[#2A2A32] flex items-center justify-center text-[#F24B3D]">
           <Dumbbell className="w-8 h-8 text-[#F24B3D]" />
         </div>
         <div className="flex flex-col gap-2 max-w-lg">
@@ -189,7 +189,7 @@ export default function WorkoutDetail({ workoutId, onNavigate }) {
 
   if (error || !plan) {
     return (
-      <div className="p-8 rounded-2xl bg-[#16161A] border border-red-500/30 flex flex-col items-center justify-center text-center gap-3">
+      <div className="p-8 rounded-lg bg-[#16161A] border border-red-500/30 flex flex-col items-center justify-center text-center gap-3">
         <AlertCircle className="w-10 h-10 text-red-400" />
         <h3 className="text-base font-bold uppercase text-[#F5F5F7]">Unable to Load Workout</h3>
         <p className="text-xs text-[#9CA0A8]">{error || 'Workout plan not found.'}</p>
@@ -223,8 +223,7 @@ export default function WorkoutDetail({ workoutId, onNavigate }) {
       </div>
 
       {/* ── WORKOUT BANNER ── */}
-      <div className="p-6 sm:p-8 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col gap-3 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-48 h-48 bg-[#D62E1F]/5 rounded-full blur-3xl pointer-events-none" />
+      <div className="p-6 sm:p-8 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col gap-3 relative overflow-hidden">
 
         <div className="flex items-center gap-2">
           <span className="px-3 py-1 rounded-full bg-[#D62E1F]/10 border border-[#F24B3D]/30 text-[#F24B3D] text-[11px] font-bold uppercase tracking-wider">
@@ -234,7 +233,7 @@ export default function WorkoutDetail({ workoutId, onNavigate }) {
         </div>
 
         <h1
-          className="text-2xl sm:text-3xl font-bold uppercase text-[#F5F5F7]"
+          className="text-xl sm:text-2xl font-semibold text-[#F5F5F7] tracking-tight"
           style={{ fontFamily: "'Barlow', sans-serif" }}
         >
           {plan.title}
@@ -269,7 +268,7 @@ export default function WorkoutDetail({ workoutId, onNavigate }) {
               return (
                 <div
                   key={idx}
-                  className={`p-4 sm:p-5 rounded-2xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                  className={`p-4 sm:p-5 rounded-lg border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
                     log.completed
                       ? 'bg-[#1E1E24] border-[#2A2A32]'
                       : 'bg-[#16161A]/60 border-[#2A2A32]/50 opacity-60'
@@ -322,7 +321,7 @@ export default function WorkoutDetail({ workoutId, onNavigate }) {
         </div>
 
         {/* Duration & Notes */}
-        <div className="p-6 rounded-2xl bg-[#16161A] border border-[#2A2A32] grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="p-6 rounded-lg bg-[#16161A] border border-[#2A2A32] grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="flex flex-col gap-1.5">
             <label className="text-xs font-bold uppercase text-[#9CA0A8]">
               SESSION DURATION (MINS)

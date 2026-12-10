@@ -61,7 +61,7 @@ export default function SupportTickets() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="mm-page-title text-2xl sm:text-3xl">PLATFORM SUPPORT</h2>
+          <h2 className="mm-page-title text-xl sm:text-2xl">Platform Support</h2>
           <p className="text-xs sm:text-sm text-[#9CA0A8] mt-1">
             Submit and track technical, billing, or biometric support tickets with {DEFAULT_SAAS_BRAND.appName}.
           </p>
@@ -76,7 +76,7 @@ export default function SupportTickets() {
       </div>
 
       {showNew && (
-        <form onSubmit={handleCreate} className="rounded-2xl border border-[#2B2B2B] bg-[#141414] p-5 space-y-3 text-xs">
+        <form onSubmit={handleCreate} className="rounded-lg border border-[#2B2B2B] bg-[#141414] p-5 space-y-3 text-xs">
           <input
             required
             placeholder="Subject"
@@ -105,7 +105,7 @@ export default function SupportTickets() {
               key={t._id}
               type="button"
               onClick={() => setSelected(t)}
-              className="w-full text-left rounded-2xl border border-[#282828] bg-[#141414] p-4 hover:border-[#F24B3D]"
+              className="w-full text-left rounded-lg border border-[#282828] bg-[#141414] p-4 hover:border-[#F24B3D]"
             >
               <div className="flex justify-between text-xs">
                 <span className="font-bold text-white flex items-center gap-1.5">
@@ -118,7 +118,7 @@ export default function SupportTickets() {
         </div>
 
         {selected && (
-          <div className="rounded-2xl border border-[#282828] bg-[#141414] p-5 space-y-4">
+          <div className="rounded-lg border border-[#282828] bg-[#141414] p-5 space-y-4">
             <h3 className="text-sm font-bold text-white">[{selected.ticketNumber}] {selected.subject}</h3>
             <div className="space-y-2 max-h-64 overflow-y-auto text-xs">
               {(selected.messages || []).map((m, i) => (

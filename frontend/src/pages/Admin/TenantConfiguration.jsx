@@ -276,7 +276,7 @@ export default function TenantConfiguration() {
         })}
       </div>
 
-      <div className="bg-[#16161A] border border-[#2B2B2B] rounded-2xl p-6 space-y-4">
+      <div className="bg-[#16161A] border border-[#2B2B2B] rounded-lg p-6 space-y-4">
         {activeTab === 'general' && (
           <div className="space-y-3">
             <h2 className="text-lg font-bold">General Gym Identity</h2>

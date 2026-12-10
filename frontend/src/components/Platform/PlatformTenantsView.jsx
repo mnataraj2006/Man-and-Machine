@@ -263,7 +263,7 @@ export default function PlatformTenantsView({
           <>
             {/* Overview & People & Membership & Attendance & Finance */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
-              <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-1.5">
+              <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-4 space-y-1.5">
                 <div className="flex items-center justify-between text-[#9CA0A8] uppercase text-[11px]">
                   <span>Overview</span>
                   <Building2 className="h-4 w-4 text-[#F24B3D]" />
@@ -274,7 +274,7 @@ export default function PlatformTenantsView({
                 <div className="text-[11px] text-[#9CA0A8]">Created: {formatDate(t?.createdAt)}</div>
               </div>
 
-              <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-1.5">
+              <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-4 space-y-1.5">
                 <div className="flex items-center justify-between text-[#9CA0A8] uppercase text-[11px]">
                   <span>People</span>
                   <Users className="h-4 w-4 text-[#F24B3D]" />
@@ -288,7 +288,7 @@ export default function PlatformTenantsView({
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-1.5">
+              <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-4 space-y-1.5">
                 <div className="flex items-center justify-between text-[#9CA0A8] uppercase text-[11px]">
                   <span>Memberships &amp; Finance</span>
                   <CreditCard className="h-4 w-4 text-emerald-400" />
@@ -302,7 +302,7 @@ export default function PlatformTenantsView({
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-1.5">
+              <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-4 space-y-1.5">
                 <div className="flex items-center justify-between text-[#9CA0A8] uppercase text-[11px]">
                   <span>Attendance &amp; Devices</span>
                   <CalendarCheck className="h-4 w-4 text-[#F24B3D]" />
@@ -317,7 +317,7 @@ export default function PlatformTenantsView({
 
             {/* Branches & Devices */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-              <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
+              <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
                 <h2 className="text-sm font-bold uppercase text-white">Connected Branches ({branches.length})</h2>
                 {branches.length === 0 ? (
                   <p className="text-[#9CA0A8]">No branches configured for this tenant.</p>
@@ -336,7 +336,7 @@ export default function PlatformTenantsView({
                 )}
               </div>
 
-              <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
+              <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
                 <h2 className="text-sm font-bold uppercase text-white flex items-center gap-2">
                   <Cpu className="h-4 w-4 text-[#F24B3D]" /> Biometric Devices ({devices.length})
                 </h2>
@@ -360,7 +360,7 @@ export default function PlatformTenantsView({
 
             {/* Recent Renewals & Attendance */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-              <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
+              <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
                 <h2 className="text-sm font-bold uppercase text-white">Recent Memberships / Renewals</h2>
                 {(membershipSummary.recentRenewals || []).length === 0 ? (
                   <p className="text-[#9CA0A8]">No memberships recorded yet.</p>
@@ -379,7 +379,7 @@ export default function PlatformTenantsView({
                 )}
               </div>
 
-              <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
+              <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
                 <h2 className="text-sm font-bold uppercase text-white flex items-center gap-2">
                   <Activity className="h-4 w-4 text-[#F24B3D]" /> Recent Attendance
                 </h2>
@@ -445,7 +445,7 @@ export default function PlatformTenantsView({
           e.preventDefault();
           onSearchSubmit();
         }}
-        className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 rounded-2xl border border-[#2A2A32] bg-[#16161A] p-3.5"
+        className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 rounded-lg border border-[#2A2A32] bg-[#16161A] p-3.5"
       >
         <div className="relative flex-1 min-w-[200px]">
           <Search className="h-3.5 w-3.5 text-[#9CA0A8] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -503,7 +503,7 @@ export default function PlatformTenantsView({
 
       {/* Error State */}
       {!loading && error && items.length === 0 && (
-        <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <h2 className="text-sm font-bold uppercase text-rose-300">Unable to load tenants</h2>
             <p className="text-xs text-rose-200/80">{error}</p>
@@ -520,7 +520,7 @@ export default function PlatformTenantsView({
 
       {/* Empty Search vs Genuinely Zero Tenants */}
       {!loading && !error && items.length === 0 && (
-        <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-8 text-center space-y-3">
+        <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-8 text-center space-y-3">
           {hasFilters ? (
             <>
               <p className="text-sm font-bold text-white">No tenants found</p>
@@ -555,7 +555,7 @@ export default function PlatformTenantsView({
       {/* Tenant Table (Desktop) & Cards (Mobile) */}
       {items.length > 0 && (
         <>
-          <div className="hidden md:block rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4 overflow-x-auto">
+          <div className="hidden md:block rounded-lg border border-[#2A2A32] bg-[#16161A] p-4 overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
                 <tr className="border-b border-[#2A2A32] text-left text-[#9CA0A8] uppercase text-[11px]">
@@ -649,7 +649,7 @@ export default function PlatformTenantsView({
           {/* Mobile Cards */}
           <div className="grid grid-cols-1 gap-3 md:hidden">
             {items.map((t) => (
-              <div key={t._id} className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-3 text-xs">
+              <div key={t._id} className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-4 space-y-3 text-xs">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="font-bold text-white">{t.name}</div>
@@ -739,7 +739,7 @@ export default function PlatformTenantsView({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
           <form
             onSubmit={handleAddSubmit}
-            className="w-full max-w-lg rounded-2xl border border-[#2A2A32] bg-[#16161A] p-6 space-y-4 text-xs"
+            className="w-full max-w-lg rounded-lg border border-[#2A2A32] bg-[#16161A] p-6 space-y-4 text-xs"
           >
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold uppercase text-white">Add Tenant</h2>
@@ -835,7 +835,7 @@ export default function PlatformTenantsView({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
           <form
             onSubmit={handleEditSubmit}
-            className="w-full max-w-lg rounded-2xl border border-[#2A2A32] bg-[#16161A] p-6 space-y-4 text-xs"
+            className="w-full max-w-lg rounded-lg border border-[#2A2A32] bg-[#16161A] p-6 space-y-4 text-xs"
           >
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold uppercase text-white">Edit Tenant</h2>
@@ -911,7 +911,7 @@ export default function PlatformTenantsView({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
           <form
             onSubmit={handleStatusConfirmSubmit}
-            className="w-full max-w-md rounded-2xl border border-[#2A2A32] bg-[#16161A] p-6 space-y-4 text-xs"
+            className="w-full max-w-md rounded-lg border border-[#2A2A32] bg-[#16161A] p-6 space-y-4 text-xs"
           >
             <h2 className="text-base font-bold uppercase text-white">
               {statusConfirm.nextStatus === 'ACTIVE' ? 'Activate' : 'Deactivate'} {statusConfirm.tenant.name} tenant?

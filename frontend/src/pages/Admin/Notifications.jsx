@@ -95,7 +95,7 @@ export default function Notifications() {
       {success && <div className="p-3 rounded-xl bg-green-500/10 border border-green-500/30 text-green-400 text-xs">{success}</div>}
 
       {/* ── BROADCAST HISTORY LIST ── */}
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5">
         <h3
           className="text-sm font-bold uppercase tracking-wider text-[#F5F5F7] mb-4 flex items-center gap-2"
           style={{ fontFamily: "'Barlow', sans-serif" }}
@@ -142,8 +142,8 @@ export default function Notifications() {
 
       {/* ── BROADCAST ANNOUNCEMENT MODAL ── */}
       {isBroadcastOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl w-full max-w-md p-6 relative">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 ">
+          <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg w-full max-w-md p-6 relative">
             <h3
               className="text-lg font-bold uppercase tracking-tight text-[#F5F5F7] mb-4"
               style={{ fontFamily: "'Barlow', sans-serif" }}

@@ -203,7 +203,7 @@ function ModalShell({ title, subtitle, onClose, maxWidth = 'max-w-lg', footer, c
       style={{ fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}
     >
       <div
-        className={`bg-white text-slate-900 border border-slate-200 rounded-xl shadow-2xl w-full ${maxWidth} max-h-[92vh] flex flex-col overflow-hidden`}
+        className={`bg-white text-slate-900 border border-slate-200 rounded-xl shadow-lg w-full ${maxWidth} max-h-[92vh] flex flex-col overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-5 py-4 border-b border-slate-200 flex items-start justify-between gap-3 shrink-0 bg-white">

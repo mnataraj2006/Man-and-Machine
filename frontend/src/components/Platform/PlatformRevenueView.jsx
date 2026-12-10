@@ -35,11 +35,11 @@ function RevenueSkeleton() {
     <div className="space-y-5 animate-pulse">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="h-24 rounded-2xl border border-[#202027] bg-[#16161A]" />
+          <div key={i} className="h-24 rounded-lg border border-[#202027] bg-[#16161A]" />
         ))}
       </div>
-      <div className="h-56 rounded-2xl border border-[#202027] bg-[#16161A]" />
-      <div className="h-64 rounded-2xl border border-[#202027] bg-[#16161A]" />
+      <div className="h-56 rounded-lg border border-[#202027] bg-[#16161A]" />
+      <div className="h-64 rounded-lg border border-[#202027] bg-[#16161A]" />
     </div>
   );
 }
@@ -117,7 +117,7 @@ export default function PlatformRevenueView({
 
       {/* Custom Date Range Inputs */}
       {filters.preset === 'custom' && (
-        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#2A2A32] bg-[#16161A] p-3.5 text-xs">
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[#2A2A32] bg-[#16161A] p-3.5 text-xs">
           <label className="flex items-center gap-2 text-[#9CA0A8]">
             <span>From</span>
             <input
@@ -144,7 +144,7 @@ export default function PlatformRevenueView({
 
       {/* Error State */}
       {!loading && error && !report && (
-        <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h2 className="text-sm font-bold uppercase text-rose-300">Unable to load revenue data</h2>
             <p className="text-xs text-rose-200/80 mt-0.5">{error}</p>
@@ -163,7 +163,7 @@ export default function PlatformRevenueView({
         <>
           {/* Top 6 KPI Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4">
+            <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-4">
               <div className="flex items-center justify-between text-[11px] uppercase text-[#9CA0A8]">
                 <span>Total Revenue</span>
                 <IndianRupee className="h-4 w-4 text-emerald-400" />
@@ -193,7 +193,7 @@ export default function PlatformRevenueView({
               </div>
             </div>
 
-            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4">
+            <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-4">
               <div className="flex items-center justify-between text-[11px] uppercase text-[#9CA0A8]">
                 <span>Net Revenue</span>
                 <TrendingUp className="h-4 w-4 text-[#F24B3D]" />
@@ -206,7 +206,7 @@ export default function PlatformRevenueView({
               </div>
             </div>
 
-            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4">
+            <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-4">
               <div className="flex items-center justify-between text-[11px] uppercase text-[#9CA0A8]">
                 <span>Successful Payments</span>
                 <CheckCircle2 className="h-4 w-4 text-emerald-400" />
@@ -219,7 +219,7 @@ export default function PlatformRevenueView({
               </div>
             </div>
 
-            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4">
+            <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-4">
               <div className="flex items-center justify-between text-[11px] uppercase text-[#9CA0A8]">
                 <span>Average Transaction</span>
                 <CreditCard className="h-4 w-4 text-[#F24B3D]" />
@@ -230,7 +230,7 @@ export default function PlatformRevenueView({
               <div className="mt-1 text-[11px] text-[#9CA0A8]">Settled CAPTURED payments</div>
             </div>
 
-            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4">
+            <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-4">
               <div className="flex items-center justify-between text-[11px] uppercase text-[#9CA0A8]">
                 <span>Refunds</span>
                 <Activity className="h-4 w-4 text-rose-400" />
@@ -243,7 +243,7 @@ export default function PlatformRevenueView({
               </div>
             </div>
 
-            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-4">
+            <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-4">
               <div className="flex items-center justify-between text-[11px] uppercase text-[#9CA0A8]">
                 <span>Pending Payments</span>
                 <AlertTriangle className="h-4 w-4 text-amber-400" />
@@ -262,7 +262,7 @@ export default function PlatformRevenueView({
           summary.pendingCount === 0 &&
           summary.failedCount === 0 &&
           summary.refundCount === 0 ? (
-            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-8 text-center space-y-3">
+            <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-8 text-center space-y-3">
               <p className="text-sm font-bold text-white">No revenue recorded for this period.</p>
               <p className="text-xs text-[#9CA0A8]">Try selecting a wider date range or clearing filters.</p>
               <button
@@ -276,7 +276,7 @@ export default function PlatformRevenueView({
           ) : (
             <>
               {/* Revenue Trend Chart */}
-              <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-4">
+              <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="text-sm font-bold uppercase text-white">Revenue Trend</h2>
@@ -326,7 +326,7 @@ export default function PlatformRevenueView({
 
               {/* Collection Status, Payment Attention & Insights */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
-                <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
+                <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
                   <h2 className="text-sm font-bold uppercase text-white">Collection Status</h2>
                   {[
                     ['Successful', collectionStatus.successful, 'text-emerald-400'],
@@ -341,7 +341,7 @@ export default function PlatformRevenueView({
                   ))}
                 </div>
 
-                <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
+                <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
                   <h2 className="text-sm font-bold uppercase text-white">Payment Issues</h2>
                   {(summary.pendingCount || 0) === 0 && (summary.failedCount || 0) === 0 ? (
                     <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-emerald-300">
@@ -371,7 +371,7 @@ export default function PlatformRevenueView({
                   )}
                 </div>
 
-                <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
+                <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
                   <h2 className="text-sm font-bold uppercase text-white">Revenue Insights</h2>
                   {insights.length === 0 ? (
                     <p className="text-[#9CA0A8]">Insufficient data for period insights.</p>
@@ -389,7 +389,7 @@ export default function PlatformRevenueView({
 
               {/* Revenue by Tenant & By Plan & By Payment Method */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-                <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
+                <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
                   <div className="flex items-center justify-between">
                     <h2 className="text-sm font-bold uppercase text-white">Revenue by Tenant</h2>
                     <span className="text-[11px] text-[#9CA0A8]">Top {topTenants.length} highlighted</span>
@@ -429,7 +429,7 @@ export default function PlatformRevenueView({
                 </div>
 
                 <div className="space-y-4">
-                  <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
+                  <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
                     <h2 className="text-sm font-bold uppercase text-white">Revenue by Plan</h2>
                     {byPlan.length === 0 ? (
                       <p className="text-[#9CA0A8]">No plan revenue in this period.</p>
@@ -448,7 +448,7 @@ export default function PlatformRevenueView({
                     )}
                   </div>
 
-                  <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
+                  <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
                     <h2 className="text-sm font-bold uppercase text-white">Revenue by Payment Method</h2>
                     {byMethod.length === 0 ? (
                       <p className="text-[#9CA0A8]">No payment method breakdown available.</p>
@@ -474,7 +474,7 @@ export default function PlatformRevenueView({
 
           {/* Recent Refunds (when present) */}
           {recentRefunds.length > 0 && (
-            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3 text-xs">
+            <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-3 text-xs">
               <h2 className="text-sm font-bold uppercase text-white">Recent Refunds ({recentRefunds.length})</h2>
               <div className="space-y-2">
                 {recentRefunds.map((r) => (
@@ -493,7 +493,7 @@ export default function PlatformRevenueView({
           )}
 
           {/* Recent Transactions + Search + Filters + Pagination */}
-          <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-4 text-xs">
+          <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-4 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-sm font-bold uppercase text-white">
                 Transactions ({pagination.total ?? payments.length})
@@ -648,7 +648,7 @@ export default function PlatformRevenueView({
 
           {/* Recent Invoices */}
           {invoices && invoices.length > 0 && (
-            <div className="rounded-2xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-2 text-xs">
+            <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-2 text-xs">
               <h2 className="text-sm font-bold uppercase text-white">Recent SaaS Invoices ({invoices.length})</h2>
               {invoices.slice(0, 10).map((inv) => (
                 <div key={inv._id} className="flex justify-between border-b border-[#222] py-2">

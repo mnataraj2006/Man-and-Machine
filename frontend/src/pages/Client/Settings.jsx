@@ -120,7 +120,7 @@ export default function Settings({ onNavigate, onLogout }) {
       <AppearanceSettings />
 
       {/* ── 1. CHANGE PASSWORD CARD ── */}
-      <div className="p-6 sm:p-8 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col gap-5">
+      <div className="p-6 sm:p-8 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col gap-5">
         <div className="flex items-center gap-3 border-b border-[#2A2A32] pb-4">
           <div className="w-9 h-9 rounded-xl bg-[#D62E1F]/10 border border-[#F24B3D]/30 flex items-center justify-center text-[#F24B3D]">
             <KeyRound className="w-4 h-4" />
@@ -206,7 +206,7 @@ export default function Settings({ onNavigate, onLogout }) {
       </div>
 
       {/* ── 2. NOTIFICATION PREFERENCES CARD ── */}
-      <div className="p-6 sm:p-8 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col gap-5">
+      <div className="p-6 sm:p-8 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col gap-5">
         <div className="flex items-center gap-3 border-b border-[#2A2A32] pb-4">
           <div className="w-9 h-9 rounded-xl bg-[#D62E1F]/10 border border-[#F24B3D]/30 flex items-center justify-center text-[#F24B3D]">
             <Bell className="w-4 h-4" />
@@ -265,7 +265,7 @@ export default function Settings({ onNavigate, onLogout }) {
       </div>
 
       {/* ── 3. DANGER ZONE / LOGOUT CARD ── */}
-      <div className="p-6 sm:p-8 rounded-2xl bg-[#16161A] border border-red-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="p-6 sm:p-8 rounded-lg bg-[#16161A] border border-red-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex flex-col gap-0.5">
           <span className="text-sm font-bold uppercase text-red-400" style={{ fontFamily: "'Barlow', sans-serif" }}>
             TERMINATE CLIENT SESSION

@@ -1490,7 +1490,7 @@ export default function SubscriptionBilling({ onNavigate }) {
           onClick={() => !busy && setReviewModal({ open: false, loading: false, preview: null, error: '' })}
         >
           <div
-            className="w-full max-w-lg rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto"
+            className="w-full max-w-lg rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 shadow-md space-y-4 max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
@@ -1659,7 +1659,7 @@ export default function SubscriptionBilling({ onNavigate }) {
       {/* ── SANDBOX TEST CONFIRMATION MODAL ── */}
       {sandboxOrder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
-          <div className="w-full max-w-md rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 shadow-xl space-y-4">
+          <div className="w-full max-w-md rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 shadow-md space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-semibold text-[var(--text-primary)]">Sandbox Test Payment</h3>
               <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-amber-50 text-[var(--warning)] border border-amber-200">
@@ -1700,7 +1700,7 @@ export default function SubscriptionBilling({ onNavigate }) {
           aria-modal="true"
           aria-labelledby="cancel-sub-title"
         >
-          <div className="w-full max-w-md rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 shadow-xl space-y-4">
+          <div className="w-full max-w-md rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 shadow-md space-y-4">
             <h3 id="cancel-sub-title" className="text-base font-semibold text-[var(--text-primary)]">
               Cancel Subscription
             </h3>
@@ -1762,7 +1762,7 @@ export default function SubscriptionBilling({ onNavigate }) {
           onClick={() => setSelectedTx(null)}
         >
           <div
-            className="w-full max-w-md rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 shadow-xl space-y-3 text-xs"
+            className="w-full max-w-md rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 shadow-md space-y-3 text-xs"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">

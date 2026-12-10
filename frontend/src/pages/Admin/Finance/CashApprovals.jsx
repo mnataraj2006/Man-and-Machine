@@ -152,16 +152,10 @@ export default function CashApprovals() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <span className="text-[11px] font-mono text-[#F24B3D] uppercase tracking-wider font-bold">
-            FINANCE / CASH DESK GOVERNANCE
-          </span>
-          <h1
-            className="text-2xl sm:text-3xl font-black uppercase text-white tracking-tight"
-            style={{ fontFamily: "'Barlow', sans-serif" }}
-          >
-            CASH PAYMENT APPROVALS.
+          <h1 className="text-xl sm:text-2xl font-semibold text-white tracking-tight">
+            Cash Payment Approvals
           </h1>
-          <p className="text-xs text-[#9CA0A8]">
+          <p className="text-xs sm:text-sm text-[#9CA0A8] mt-1">
             Cash desk purchases remain pending until explicitly verified and approved by an authorized Admin.
           </p>
         </div>
@@ -194,7 +188,7 @@ export default function CashApprovals() {
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="p-4 rounded-2xl bg-[#16161A] border border-amber-500/30 flex items-center justify-between">
+        <div className="p-4 rounded-lg bg-[#16161A] border border-amber-500/30 flex items-center justify-between">
           <div>
             <span className="text-[11px] font-mono uppercase text-amber-300 block">Pending Cash</span>
             <span className="text-2xl font-black text-white tabular-nums">{formatINR(summary.pendingAmount)}</span>
@@ -205,7 +199,7 @@ export default function CashApprovals() {
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-[#16161A] border border-emerald-500/30 flex items-center justify-between">
+        <div className="p-4 rounded-lg bg-[#16161A] border border-emerald-500/30 flex items-center justify-between">
           <div>
             <span className="text-[11px] font-mono uppercase text-emerald-300 block">Actual Collected Cash</span>
             <span className="text-2xl font-black text-white tabular-nums">{formatINR(summary.approvedAmount)}</span>
@@ -216,7 +210,7 @@ export default function CashApprovals() {
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-[#16161A] border border-rose-500/30 flex items-center justify-between">
+        <div className="p-4 rounded-lg bg-[#16161A] border border-rose-500/30 flex items-center justify-between">
           <div>
             <span className="text-[11px] font-mono uppercase text-rose-300 block">Rejected Cash</span>
             <span className="text-2xl font-black text-white tabular-nums">{formatINR(summary.rejectedAmount)}</span>
@@ -229,7 +223,7 @@ export default function CashApprovals() {
       </div>
 
       {/* Filters & Tabs */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-[#111114] p-4 rounded-2xl border border-[#1E1E24]">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-[#111114] p-4 rounded-lg border border-[#1E1E24]">
         <div className="flex flex-wrap items-center gap-2">
           {TABS.map((tab) => (
             <button
@@ -282,7 +276,7 @@ export default function CashApprovals() {
       )}
 
       {/* Table */}
-      <div className="rounded-2xl bg-[#111114] border border-[#1E1E24] overflow-hidden">
+      <div className="rounded-lg bg-[#111114] border border-[#1E1E24] overflow-hidden">
         {loading ? (
           <div className="p-8 text-center text-xs text-[#9CA0A8]">Loading cash desk transactions...</div>
         ) : payments.length === 0 ? (
@@ -393,11 +387,11 @@ export default function CashApprovals() {
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 "
           onClick={() => setRejectModalPayment(null)}
         >
           <div
-            className="w-full max-w-md bg-[#16161A] border border-[#2A2A32] rounded-2xl p-6 space-y-4 shadow-2xl"
+            className="w-full max-w-md bg-[#16161A] border border-[#2A2A32] rounded-lg p-6 space-y-4 shadow-lg"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between">

@@ -187,7 +187,7 @@ export default function TrainerLayout({ children, currentPath: propCurrentPath, 
       </aside>
 
       {/* Mobile & Tablet Top Bar */}
-      <header className="lg:hidden sticky top-0 z-30 bg-[#111114]/95 backdrop-blur-md border-b border-[#202027] px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <header className="lg:hidden sticky top-0 z-30 bg-[#111114] border-b border-[#202027] px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
         <NavigationProgress />
         <div className="flex items-center gap-2.5 min-w-0">
           <button

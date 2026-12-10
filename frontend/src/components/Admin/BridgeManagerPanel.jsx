@@ -183,7 +183,7 @@ export default function BridgeManagerPanel({ branches = [], devices = [], showTo
 
       {/* GymOS Connect Installer & Pairing Workflow */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="rounded-2xl border border-[#2B2B2B] bg-[#141414] p-5 space-y-3">
+        <div className="rounded-lg border border-[#2B2B2B] bg-[#141414] p-5 space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-bold text-white">1. Download GymOS Connect</h3>
             {releaseInfo && (
@@ -257,7 +257,7 @@ export default function BridgeManagerPanel({ branches = [], devices = [], showTo
           )}
         </div>
 
-        <div className="rounded-2xl border border-[#2B2B2B] bg-[#141414] p-5 space-y-3">
+        <div className="rounded-lg border border-[#2B2B2B] bg-[#141414] p-5 space-y-3">
           <h3 className="text-sm font-bold text-white">2. Connect New Computer (Pairing Code)</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -366,7 +366,7 @@ export default function BridgeManagerPanel({ branches = [], devices = [], showTo
       {showRegister && (
         <form
           onSubmit={handleRegister}
-          className="rounded-2xl border border-[#2B2B2B] bg-[#141414] p-5 space-y-4"
+          className="rounded-lg border border-[#2B2B2B] bg-[#141414] p-5 space-y-4"
         >
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
@@ -460,7 +460,7 @@ export default function BridgeManagerPanel({ branches = [], devices = [], showTo
         {bridges.map((b) => (
           <div
             key={b._id}
-            className="rounded-2xl border border-[#282828] bg-[#141414] p-5 flex flex-col gap-4"
+            className="rounded-lg border border-[#282828] bg-[#141414] p-5 flex flex-col gap-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
@@ -558,7 +558,7 @@ export default function BridgeManagerPanel({ branches = [], devices = [], showTo
         ))}
 
         {bridges.length === 0 && !loading && (
-          <div className="rounded-2xl border border-dashed border-[#2E2E2E] p-8 text-center text-xs text-[#888]">
+          <div className="rounded-lg border border-dashed border-[#2E2E2E] p-8 text-center text-xs text-[#888]">
             No ADMS bridges registered for this gym yet. Click &quot;Register Bridge&quot; to generate a secure installation credential.
           </div>
         )}
@@ -566,7 +566,7 @@ export default function BridgeManagerPanel({ branches = [], devices = [], showTo
 
       {bundleModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="w-full max-w-2xl rounded-2xl border border-[#2B2B2B] bg-[#141414] p-6 space-y-4 text-white">
+          <div className="w-full max-w-2xl rounded-lg border border-[#2B2B2B] bg-[#141414] p-6 space-y-4 text-white">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold uppercase">Bridge Windows Installer Bundle ({bundleModal.envFilename})</h3>
               <button

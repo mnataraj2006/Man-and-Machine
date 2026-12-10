@@ -69,7 +69,7 @@ export default function Profile() {
   };
 
   if (loading) {
-    return <div className="h-96 bg-[#111114] rounded-2xl animate-pulse" />;
+    return <div className="h-96 bg-[#111114] rounded-lg animate-pulse" />;
   }
 
   return (
@@ -80,7 +80,7 @@ export default function Profile() {
           COACHING CREDENTIALS
         </span>
         <h1
-          className="text-2xl sm:text-3xl font-black uppercase text-white tracking-tight"
+          className="text-xl sm:text-2xl font-semibold text-white tracking-tight"
           style={{ fontFamily: "'Barlow', sans-serif" }}
         >
           COACH PROFILE & SPECIALIZATION.
@@ -98,13 +98,13 @@ export default function Profile() {
       )}
 
       {/* ── FORM ── */}
-      <form onSubmit={handleSubmit} className="p-6 sm:p-8 rounded-2xl bg-[#111114] border border-[#2A2A32] flex flex-col gap-6">
+      <form onSubmit={handleSubmit} className="p-6 sm:p-8 rounded-lg bg-[#111114] border border-[#2A2A32] flex flex-col gap-6">
         <div className="flex items-center gap-4 pb-6 border-b border-[#2A2A32]">
           <TrainerAvatar
             src={profile?.profilePhoto?.url || profile?.profileImage || ''}
             name={form.name || user?.name || 'Coach'}
             size="lg"
-            rounded="rounded-2xl"
+            rounded="rounded-lg"
             lazy={false}
           />
           <div className="flex flex-col">

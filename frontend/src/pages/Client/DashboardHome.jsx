@@ -96,14 +96,14 @@ export default function DashboardHome({ onNavigate }) {
       <div className="flex flex-col gap-6 animate-pulse">
         <div className="h-10 bg-[#16161A] rounded-xl w-64" />
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="h-28 bg-[#16161A] rounded-2xl" />
-          <div className="h-28 bg-[#16161A] rounded-2xl" />
-          <div className="h-28 bg-[#16161A] rounded-2xl" />
-          <div className="h-28 bg-[#16161A] rounded-2xl" />
+          <div className="h-28 bg-[#16161A] rounded-lg" />
+          <div className="h-28 bg-[#16161A] rounded-lg" />
+          <div className="h-28 bg-[#16161A] rounded-lg" />
+          <div className="h-28 bg-[#16161A] rounded-lg" />
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 h-72 bg-[#16161A] rounded-2xl" />
-          <div className="h-72 bg-[#16161A] rounded-2xl" />
+          <div className="lg:col-span-2 h-72 bg-[#16161A] rounded-lg" />
+          <div className="h-72 bg-[#16161A] rounded-lg" />
         </div>
       </div>
     );
@@ -111,7 +111,7 @@ export default function DashboardHome({ onNavigate }) {
 
   if (error) {
     return (
-      <div className="p-6 rounded-2xl bg-[#16161A] border border-red-500/30 flex flex-col items-center justify-center text-center gap-4">
+      <div className="p-6 rounded-lg bg-[#16161A] border border-red-500/30 flex flex-col items-center justify-center text-center gap-4">
         <AlertCircle className="w-10 h-10 text-red-400" />
         <div className="flex flex-col gap-1">
           <span className="text-base font-bold text-[#F5F5F7] uppercase">Unable to Load Dashboard</span>
@@ -164,7 +164,7 @@ export default function DashboardHome({ onNavigate }) {
         {/* Stat 1: Monthly Attendance */}
         <div
           onClick={() => handleNav('/client/attendance')}
-          className="p-4 sm:p-5 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col justify-between hover:border-[#F24B3D]/40 transition-colors cursor-pointer"
+          className="p-4 sm:p-5 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col justify-between hover:border-[#F24B3D]/40 transition-colors cursor-pointer"
         >
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-mono text-[#9CA0A8] uppercase tracking-wider">MONTHLY VISITS</span>
@@ -184,7 +184,7 @@ export default function DashboardHome({ onNavigate }) {
         {isTrainerAssigned ? (
           <div
             onClick={() => handleNav('/client/workouts')}
-            className="p-4 sm:p-5 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col justify-between hover:border-[#F24B3D]/40 transition-colors cursor-pointer"
+            className="p-4 sm:p-5 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col justify-between hover:border-[#F24B3D]/40 transition-colors cursor-pointer"
           >
             <div className="flex items-center justify-between mb-2">
               <span className="text-[11px] font-mono text-[#9CA0A8] uppercase tracking-wider">WORKOUTS DONE</span>
@@ -200,7 +200,7 @@ export default function DashboardHome({ onNavigate }) {
             </div>
           </div>
         ) : (
-          <div className="p-4 sm:p-5 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col justify-between hover:border-[#F24B3D]/40 transition-colors">
+          <div className="p-4 sm:p-5 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col justify-between hover:border-[#F24B3D]/40 transition-colors">
             <div className="flex items-center justify-between mb-2">
               <span className="text-[11px] font-mono text-[#9CA0A8] uppercase tracking-wider">TRAINING TRACK</span>
               <div className="w-7 h-7 rounded-lg bg-[#D62E1F]/10 flex items-center justify-center text-[#F24B3D]">
@@ -221,7 +221,7 @@ export default function DashboardHome({ onNavigate }) {
         {/* Stat 3: Current Membership */}
         <div
           onClick={() => handleNav('/client/membership')}
-          className="p-4 sm:p-5 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col justify-between hover:border-[#F24B3D]/40 transition-colors cursor-pointer group"
+          className="p-4 sm:p-5 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col justify-between hover:border-[#F24B3D]/40 transition-colors cursor-pointer group"
         >
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-mono text-[#9CA0A8] uppercase tracking-wider">MEMBERSHIP</span>
@@ -254,7 +254,7 @@ export default function DashboardHome({ onNavigate }) {
         {/* Stat 4: Training Streak */}
         <div
           onClick={() => handleNav('/client/progress')}
-          className="p-4 sm:p-5 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col justify-between hover:border-[#F24B3D]/40 transition-colors cursor-pointer"
+          className="p-4 sm:p-5 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col justify-between hover:border-[#F24B3D]/40 transition-colors cursor-pointer"
         >
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-mono text-[#9CA0A8] uppercase tracking-wider">CURRENT STREAK</span>
@@ -273,7 +273,7 @@ export default function DashboardHome({ onNavigate }) {
 
       {/* ── BIOMETRIC REGISTRATION INVITATION CARD ── */}
       {bioStatus?.eligible && bioStatus?.enrollment?.status !== 'ENROLLED' && (
-        <div className="p-5 rounded-2xl bg-[#16161A] border border-[#F03B2E]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="p-5 rounded-lg bg-[#16161A] border border-[#F03B2E]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5">
             <div className="w-11 h-11 rounded-xl bg-[#F03B2E]/15 border border-[#F03B2E]/35 flex items-center justify-center text-[#F03B2E] shrink-0">
               <Fingerprint className="w-6 h-6" />
@@ -308,8 +308,7 @@ export default function DashboardHome({ onNavigate }) {
       {isTrainerAssigned ? (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left (2 Cols): Today's Workout Card */}
-          <div className="lg:col-span-2 p-6 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col justify-between shadow-[0_4px_24px_rgba(0,0,0,0.5)] relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-48 h-48 bg-[#D62E1F]/5 rounded-full blur-3xl pointer-events-none" />
+          <div className="lg:col-span-2 p-6 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col justify-between shadow-[0_4px_24px_rgba(0,0,0,0.5)] relative overflow-hidden">
 
             {todaysWorkout ? (
               <div className="flex flex-col gap-5">
@@ -377,7 +376,7 @@ export default function DashboardHome({ onNavigate }) {
             ) : (
               /* Empty State */
               <div className="py-8 sm:py-12 flex flex-col items-center justify-center text-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-[#1E1E24] border border-[#2A2A32] flex items-center justify-center text-[#F24B3D]">
+                <div className="w-12 h-12 rounded-lg bg-[#1E1E24] border border-[#2A2A32] flex items-center justify-center text-[#F24B3D]">
                   <Dumbbell className="w-6 h-6" />
                 </div>
                 <div className="flex flex-col gap-1">
@@ -404,7 +403,7 @@ export default function DashboardHome({ onNavigate }) {
           </div>
 
           {/* Right (1 Col): Weekly Activity Visualization */}
-          <div className="p-6 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col justify-between">
+          <div className="p-6 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col justify-between">
             <div className="flex flex-col gap-1 border-b border-[#2A2A32] pb-3">
               <span className="text-[11px] font-mono text-[#F24B3D] uppercase tracking-wider font-bold">
                 ATTENDANCE &amp; ACTIVITY
@@ -460,7 +459,7 @@ export default function DashboardHome({ onNavigate }) {
         /* Self-Trained Row 3: Weekly Attendance Matrix & Facility Privileges */
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left (2 Cols): Expanded Weekly Attendance Matrix */}
-          <div className="lg:col-span-2 p-6 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col justify-between shadow-[0_4px_24px_rgba(0,0,0,0.5)]">
+          <div className="lg:col-span-2 p-6 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col justify-between shadow-[0_4px_24px_rgba(0,0,0,0.5)]">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#2A2A32] pb-4">
               <div className="flex flex-col gap-0.5">
                 <span className="text-[11px] font-mono text-[#F24B3D] uppercase tracking-wider font-bold">
@@ -522,7 +521,7 @@ export default function DashboardHome({ onNavigate }) {
           </div>
 
           {/* Right (1 Col): Facility Operating Schedule & Rules */}
-          <div className="p-6 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col justify-between">
+          <div className="p-6 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col justify-between">
             <div className="flex flex-col gap-1 border-b border-[#2A2A32] pb-3">
               <span className="text-[11px] font-mono text-[#F24B3D] uppercase tracking-wider font-bold">
                 FACILITY PROTOCOLS
@@ -569,7 +568,7 @@ export default function DashboardHome({ onNavigate }) {
       {/* ── 4. MEMBERSHIP SUMMARY & ASSIGNED TRAINER ROW ── */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Membership Summary */}
-        <div className="p-6 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col justify-between">
+        <div className="p-6 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col justify-between">
           <div className="flex flex-col gap-1 border-b border-[#2A2A32] pb-3">
             <span className="text-[11px] font-mono text-[#F24B3D] uppercase tracking-wider font-bold">
               MEMBERSHIP INTEGRITY
@@ -613,7 +612,7 @@ export default function DashboardHome({ onNavigate }) {
             </div>
           ) : (
             <div className="py-6 flex flex-col items-center justify-center text-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-[#D62E1F]/10 border border-[#F24B3D]/20 flex items-center justify-center text-[#F24B3D]">
+              <div className="w-12 h-12 rounded-lg bg-[#D62E1F]/10 border border-[#F24B3D]/20 flex items-center justify-center text-[#F24B3D]">
                 <CreditCard className="w-6 h-6" />
               </div>
               <div className="flex flex-col gap-1">
@@ -648,7 +647,7 @@ export default function DashboardHome({ onNavigate }) {
 
         {/* Coached: Trainer Card | Self-Trained: Floor Privileges & Coaching Inquiry */}
         {isTrainerAssigned ? (
-          <div className="p-6 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col justify-between">
+          <div className="p-6 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col justify-between">
             <div className="flex flex-col gap-1 border-b border-[#2A2A32] pb-3">
               <span className="text-[11px] font-mono text-[#F24B3D] uppercase tracking-wider font-bold">
                 COACHING PARTNER
@@ -663,7 +662,7 @@ export default function DashboardHome({ onNavigate }) {
 
             {trainer ? (
               <div className="py-4 flex items-center gap-4">
-                <TrainerAvatar trainer={trainer} size="lg" rounded="rounded-2xl" />
+                <TrainerAvatar trainer={trainer} size="lg" rounded="rounded-lg" />
                 <div className="flex flex-col min-w-0">
                   <span className="text-sm font-bold uppercase text-[#F5F5F7] truncate">{trainer.name}</span>
                   {trainer.specialization && <span className="text-xs text-[#F24B3D] truncate">{trainer.specialization}</span>}
@@ -688,7 +687,7 @@ export default function DashboardHome({ onNavigate }) {
             </div>
           </div>
         ) : (
-          <div className="p-6 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col justify-between">
+          <div className="p-6 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col justify-between">
             <div className="flex flex-col gap-1 border-b border-[#2A2A32] pb-3">
               <span className="text-[11px] font-mono text-[#F24B3D] uppercase tracking-wider font-bold">
                 GYM PRIVILEGES
@@ -731,7 +730,7 @@ export default function DashboardHome({ onNavigate }) {
       </div>
 
       {/* ── 5. RECENT GENUINE ACTIVITY LEDGER ── */}
-      <div className="p-6 rounded-2xl bg-[#16161A] border border-[#2A2A32] flex flex-col gap-4">
+      <div className="p-6 rounded-lg bg-[#16161A] border border-[#2A2A32] flex flex-col gap-4">
         <div className="flex items-center justify-between border-b border-[#2A2A32] pb-3">
           <div className="flex flex-col">
             <span className="text-[11px] font-mono text-[#F24B3D] uppercase tracking-wider font-bold">

@@ -38,7 +38,7 @@ export default function Attendance({ onNavigate }) {
           FLOOR RECONCILIATION
         </span>
         <h1
-          className="text-2xl sm:text-3xl font-black uppercase text-white tracking-tight"
+          className="text-xl sm:text-2xl font-semibold text-white tracking-tight"
           style={{ fontFamily: "'Barlow', sans-serif" }}
         >
           ATTENDANCE & FLOOR ACTIVITY.
@@ -50,7 +50,7 @@ export default function Attendance({ onNavigate }) {
 
       {/* ── STATS CARDS ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="p-5 rounded-2xl bg-[#111114] border border-[#2A2A32] flex items-center justify-between">
+        <div className="p-5 rounded-lg bg-[#111114] border border-[#2A2A32] flex items-center justify-between">
           <div className="flex flex-col gap-1">
             <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">COACHING SESSIONS COMPLETED</span>
             <span
@@ -66,7 +66,7 @@ export default function Attendance({ onNavigate }) {
           </div>
         </div>
 
-        <div className="p-5 rounded-2xl bg-[#111114] border border-[#2A2A32] flex items-center justify-between">
+        <div className="p-5 rounded-lg bg-[#111114] border border-[#2A2A32] flex items-center justify-between">
           <div className="flex flex-col gap-1">
             <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">ATHLETE FACILITY CHECK-INS</span>
             <span
@@ -84,7 +84,7 @@ export default function Attendance({ onNavigate }) {
       </div>
 
       {/* ── CLIENT FACILITY ATTENDANCE LOG ── */}
-      <div className="p-6 rounded-2xl bg-[#111114] border border-[#2A2A32] flex flex-col gap-4">
+      <div className="p-6 rounded-lg bg-[#111114] border border-[#2A2A32] flex flex-col gap-4">
         <h2
           className="text-sm font-bold uppercase text-white"
           style={{ fontFamily: "'Barlow', sans-serif" }}

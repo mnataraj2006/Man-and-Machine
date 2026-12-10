@@ -702,7 +702,7 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
       {/* ================================================================= */}
       {detailData && (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex justify-end bg-black/70 "
           role="dialog"
           aria-modal="true"
           aria-label="Plan details"
@@ -818,7 +818,7 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
       {/* ================================================================= */}
       {duplicateModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Duplicate plan"
@@ -874,7 +874,7 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
       {/* ================================================================= */}
       {versionsData && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Plan version history"
@@ -935,7 +935,7 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
       {/* ================================================================= */}
       {statusConfirm && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Confirm plan status change"
@@ -970,7 +970,7 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
       {/* ================================================================= */}
       {deleteConfirm && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Confirm plan deletion"
@@ -997,7 +997,7 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
       {/* ================================================================= */}
       {showPricingPreview && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Public pricing page preview"

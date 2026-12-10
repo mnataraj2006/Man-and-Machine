@@ -684,7 +684,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
       <div className="space-y-6 min-w-0">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className="mm-page-title text-2xl sm:text-3xl">REPORTS &amp; ANALYTICS</h2>
+            <h2 className="mm-page-title text-xl sm:text-2xl">Reports &amp; Analytics</h2>
             <p className="text-xs sm:text-sm text-[#9CA0A8] mt-1">
               Real-time operational, financial, and branch intelligence (Asia/Kolkata).
             </p>
@@ -694,7 +694,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
         {/* 8 Summary KPIs */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {summaryCards.map((c, idx) => (
-            <div key={idx} className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4">
+            <div key={idx} className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4">
               <span className="text-[11px] font-mono uppercase tracking-wider text-[#9CA0A8] block">
                 {c.label}
               </span>
@@ -714,7 +714,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
                 key={cat.key}
                 type="button"
                 onClick={() => selectCategory(cat.key)}
-                className="text-left bg-[#16161A] hover:bg-[#1E1E24] border border-[#2A2A32] hover:border-[#F03B2E] rounded-2xl p-5 transition-all cursor-pointer flex items-start gap-4 group"
+                className="text-left bg-[#16161A] hover:bg-[#1E1E24] border border-[#2A2A32] hover:border-[#F03B2E] rounded-lg p-5 transition-all cursor-pointer flex items-start gap-4 group"
               >
                 <div className="w-11 h-11 rounded-xl bg-[#F03B2E]/10 border border-[#F03B2E]/30 flex items-center justify-center text-[#F03B2E] shrink-0 group-hover:bg-[#F03B2E] group-hover:text-white transition-colors">
                   <Icon className="w-5 h-5" />
@@ -811,14 +811,14 @@ export default function Reports({ initialCategory = null, onNavigate }) {
       </div>
 
       {/* Desktop Filter Bar */}
-      <div className="hidden lg:block bg-[#111114] border border-[#2A2A32] rounded-2xl p-4">
+      <div className="hidden lg:block bg-[#111114] border border-[#2A2A32] rounded-lg p-4">
         <FilterControls />
       </div>
 
       {/* Mobile Filter Drawer */}
       {mobileFilterOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end lg:hidden"
+          className="fixed inset-0 z-50 bg-black/80 flex items-end lg:hidden"
           onClick={() => setMobileFilterOpen(false)}
         >
           <div
@@ -848,14 +848,14 @@ export default function Reports({ initialCategory = null, onNavigate }) {
       )}
 
       {error && (
-        <div className="bg-[#F03B2E]/10 border border-[#F03B2E]/40 rounded-2xl p-4 flex items-center gap-3 text-xs text-[#FF493B]">
+        <div className="bg-[#F03B2E]/10 border border-[#F03B2E]/40 rounded-lg p-4 flex items-center gap-3 text-xs text-[#FF493B]">
           <AlertTriangle className="w-5 h-5 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {reportLoading ? (
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl py-16 text-center text-xs text-[#9CA0A8]">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg py-16 text-center text-xs text-[#9CA0A8]">
           Generating report from MongoDB...
         </div>
       ) : (
@@ -863,7 +863,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
           {/* KPI Strip */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             {meta.kpis.map((k, idx) => (
-              <div key={idx} className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-3.5">
+              <div key={idx} className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-3.5">
                 <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block truncate">{k.label}</span>
                 <span className="text-lg font-bold font-mono text-[#F5F5F7] mt-1 block">{k.value}</span>
               </div>
@@ -874,7 +874,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">{meta.charts}</div>
 
           {/* Detailed Table */}
-          <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl overflow-hidden">
+          <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg overflow-hidden">
             <div className="px-4 py-3 border-b border-[#2A2A32] bg-[#111114] flex items-center justify-between">
               <span className="text-xs font-mono uppercase font-bold text-[#9CA0A8] inline-flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-[#F03B2E]" />

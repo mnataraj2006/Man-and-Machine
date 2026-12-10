@@ -195,19 +195,19 @@ export default function Expenses() {
 
       {/* Expense Summary KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5">
           <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">Today&apos;s Expenses</span>
           <p className="text-2xl font-bold text-[#F5F5F7] mt-1" style={{ fontFamily: "'Barlow', sans-serif" }}>
             {formatINR(summary?.todayExpenses)}
           </p>
         </div>
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5">
           <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">This Month</span>
           <p className="text-2xl font-bold text-[#F24B3D] mt-1" style={{ fontFamily: "'Barlow', sans-serif" }}>
             {formatINR(summary?.monthExpenses)}
           </p>
         </div>
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5">
           <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">This Year</span>
           <p className="text-2xl font-bold text-[#F5F5F7] mt-1" style={{ fontFamily: "'Barlow', sans-serif" }}>
             {formatINR(summary?.yearExpenses)}
@@ -217,7 +217,7 @@ export default function Expenses() {
 
       {/* 3 Charts: Expenses by Category, Branch, Monthly */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 space-y-3">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-3">
           <h3 className="text-sm font-bold uppercase text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>
             Expenses by Category
           </h3>
@@ -240,7 +240,7 @@ export default function Expenses() {
           )}
         </div>
 
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 space-y-3">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-3">
           <h3 className="text-sm font-bold uppercase text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>
             Expenses by Branch
           </h3>
@@ -263,7 +263,7 @@ export default function Expenses() {
           )}
         </div>
 
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 space-y-3">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-3">
           <h3 className="text-sm font-bold uppercase text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>
             Monthly Expenses
           </h3>
@@ -294,7 +294,7 @@ export default function Expenses() {
           setPage(1);
           loadExpenses();
         }}
-        className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3"
+        className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3"
       >
         <div className="relative lg:col-span-2">
           <Search className="w-3.5 h-3.5 text-[#9CA0A8] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -327,12 +327,12 @@ export default function Expenses() {
 
       {/* Expense List */}
       {loading ? (
-        <div className="h-44 rounded-2xl bg-[#16161A] border border-[#2A2A32] animate-pulse" />
+        <div className="h-44 rounded-lg bg-[#16161A] border border-[#2A2A32] animate-pulse" />
       ) : expenses.length === 0 ? (
         <EmptyFinanceState title="No expenses recorded yet." subtitle="Record branch rent, electricity, equipment, or staff payouts using Add Expense." />
       ) : (
         <>
-          <div className="hidden lg:block bg-[#16161A] border border-[#2A2A32] rounded-2xl overflow-x-auto">
+          <div className="hidden lg:block bg-[#16161A] border border-[#2A2A32] rounded-lg overflow-x-auto">
             <table className="w-full text-xs text-left">
               <thead className="bg-[#111114] text-[11px] font-mono uppercase text-[#9CA0A8] border-b border-[#2A2A32]">
                 <tr>
@@ -377,7 +377,7 @@ export default function Expenses() {
 
           <div className="lg:hidden space-y-3">
             {expenses.map((e) => (
-              <div key={e._id} className="bg-[#16161A] border border-[#2A2A32] rounded-2xl p-4 space-y-2 text-xs">
+              <div key={e._id} className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4 space-y-2 text-xs">
                 <div className="flex justify-between items-start">
                   <div>
                     <span className="text-[11px] font-mono uppercase text-[#F24B3D] font-bold">{e.category}</span>
@@ -406,8 +406,8 @@ export default function Expenses() {
 
       {/* Create / Edit Expense Modal */}
       {formModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="w-full max-w-lg bg-[#16161A] border border-[#2A2A32] rounded-2xl overflow-hidden shadow-2xl my-auto">
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="w-full max-w-lg bg-[#16161A] border border-[#2A2A32] rounded-lg overflow-hidden shadow-lg my-auto">
             <div className="p-5 bg-[#111114] border-b border-[#2A2A32] flex items-center justify-between">
               <h3 className="text-base font-bold uppercase text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>
                 {editingExpense ? `Edit Expense (${editingExpense.expenseNumber})` : 'Record New Expense'}
@@ -493,8 +493,8 @@ export default function Expenses() {
 
       {/* Expense View & Audit Modal */}
       {viewExpense && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-[#16161A] border border-[#2A2A32] rounded-2xl p-5 space-y-4 text-xs">
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-4 text-xs">
             <div className="flex justify-between items-center border-b border-[#2A2A32] pb-3">
               <h3 className="text-base font-bold uppercase text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>
                 {viewExpense.expenseNumber || 'Expense Record'}
