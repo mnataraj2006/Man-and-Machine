@@ -53,6 +53,7 @@ router.get('/sessions/:id', migrationController.getSession);
 router.post('/sessions/:id/upload', upload.single('file'), migrationController.uploadSourceFile);
 router.post('/sessions/:id/restage', migrationController.restageSession);
 router.get('/sessions/:id/plans', migrationController.getSessionPlans);
+router.get('/sessions/:id/staff-options', migrationController.getSessionStaffOptions);
 router.get('/sessions/:id/errors.csv', migrationController.downloadErrorReport);
 router.post('/sessions/:id/device-users', migrationController.importDeviceUsersToSession);
 router.put('/sessions/:id/config', migrationController.updateMappingsAndConfig);

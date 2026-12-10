@@ -86,7 +86,28 @@ const computeCanonicalSourceIdentity = ({ category, normalized, occurrenceMap, s
   return { sourceIdentityKey: identityHash, fingerprint: rowFingerprint };
 };
 
-const applyMappingToRow = ({ rawRow, mapping = {}, category, dateFormat = 'AUTO' }) => {
+const normalizeEmploymentType = (val) => {
+  const clean = String(val || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
+  if (!clean) return 'FULL_TIME';
+  if (['FULL_TIME', 'FULLTIME', 'FT', 'PERMANENT'].includes(clean)) return 'FULL_TIME';
+  if (['PART_TIME', 'PARTTIME', 'PT'].includes(clean)) return 'PART_TIME';
+  if (['CONTRACT', 'CONTRACTOR', 'FREELANCE'].includes(clean)) return 'CONTRACT';
+  if (['TEMPORARY', 'TEMP'].includes(clean)) return 'TEMPORARY';
+  if (['INTERN', 'INTERNSHIP', 'TRAINEE'].includes(clean)) return 'INTERN';
+  return 'OTHER';
+};
+
+const normalizeEmployeeStatus = (val) => {
+  const clean = String(val || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
+  if (!clean || ['ACTIVE', 'WORKING', 'ENABLED'].includes(clean)) return 'ACTIVE';
+  if (['ON_LEAVE', 'LEAVE'].includes(clean)) return 'ON_LEAVE';
+  if (['RESIGNED', 'LEFT'].includes(clean)) return 'RESIGNED';
+  if (['TERMINATED', 'FIRED', 'DISMISSED'].includes(clean)) return 'TERMINATED';
+  if (['INACTIVE', 'DISABLED', 'ARCHIVED'].includes(clean)) return 'INACTIVE';
+  return 'ACTIVE';
+};
+
+const applyMappingToRow = ({ rawRow, mapping = {}, category, dateFormat = 'AUTO', sessionConfig = null }) => {
   const out = {};
   const stagedMetadata = {};
   for (const [srcCol, targetField] of Object.entries(mapping)) {
@@ -188,7 +209,28 @@ const applyMappingToRow = ({ rawRow, mapping = {}, category, dateFormat = 'AUTO'
     const vm = String(out.verificationMethod || 'UNKNOWN').trim().toUpperCase();
     out.verificationMethod = ['FACE', 'FINGERPRINT', 'PASSWORD', 'CARD', 'UNKNOWN', 'MANUAL'].includes(vm) ? vm : 'UNKNOWN';
   } else if (category === 'EMPLOYEES') {
+    out.legacyEmployeeId = String(out.legacyEmployeeId || '').trim();
+    out.address = String(out.address || '').trim();
+    out.branchName = String(out.branchName || '').trim();
+    out.deviceSerial = String(out.deviceSerial || '').trim();
+    out.deviceName = String(out.deviceName || '').trim();
+
+    const rawDept = String(out.department || '').trim();
+    const deptMap = sessionConfig?.departmentMappings || {};
+    out.department = (rawDept && deptMap[rawDept]) ? String(deptMap[rawDept]).trim() : rawDept;
+
+    const rawDesig = String(out.designation || '').trim();
+    const desigMap = sessionConfig?.designationMappings || {};
+    out.designation = (rawDesig && desigMap[rawDesig]) ? String(desigMap[rawDesig]).trim() : rawDesig;
+
+    if (out.gender) out.gender = normalizeGender(out.gender);
+    if (out.dateOfBirth) out.dateOfBirth = parseFlexibleDate(out.dateOfBirth, dateFormat);
     if (out.joiningDate) out.joiningDate = parseFlexibleDate(out.joiningDate, dateFormat) || new Date();
+    if (out.exitDate) out.exitDate = parseFlexibleDate(out.exitDate, dateFormat);
+    out.employmentType = normalizeEmploymentType(out.employmentType);
+    out.employmentStatus = normalizeEmployeeStatus(out.employmentStatus);
+    // Preserve biometricPin strictly as string with leading zeros
+    if (out.biometricPin !== undefined) out.biometricPin = String(out.biometricPin || '').trim();
   }
 
   return out;
@@ -234,8 +276,26 @@ const validateNormalizedRow = ({ category, normalized, scenario = 'SOFTWARE_ONLY
   } else if (category === 'EMPLOYEES') {
     if (!normalized.fullName) errors.push('Employee name is required.');
     if (!normalized.phone) errors.push('Employee phone is required.');
+    else {
+      const digits = String(normalized.phone).replace(/\D/g, '');
+      if (digits.length < 7 || digits.length > 15) {
+        errors.push(`Invalid phone number "${normalized.phone}".`);
+      }
+    }
+    if (normalized.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized.email)) {
+      errors.push(`Invalid email address "${normalized.email}".`);
+    }
     if (!normalized.department) errors.push('Department is required.');
     if (!normalized.designation) errors.push('Designation is required.');
+    if (normalized.dateOfBirth && new Date(normalized.dateOfBirth) > new Date()) {
+      errors.push('Date of birth cannot be in the future.');
+    }
+    if (normalized.joiningDate && normalized.exitDate && new Date(normalized.exitDate) < new Date(normalized.joiningDate)) {
+      errors.push('Exit date cannot be earlier than joining date.');
+    }
+    if (normalized.biometricPin && !/^[A-Za-z0-9_-]{1,32}$/.test(normalized.biometricPin)) {
+      errors.push(`Biometric PIN "${normalized.biometricPin}" must be 1–32 characters (letters, numbers, _ or -).`);
+    }
   } else if (category === 'BIOMETRIC_MAPPINGS') {
     if (!normalized.biometricPin) errors.push('Biometric PIN is required.');
   }
@@ -262,13 +322,13 @@ const stageAndReconcileSourceRows = async ({
       .select('_id clientId legacyMemberId name phone email branchId isDeleted status')
       .lean(),
     BiometricUserMapping.find({ tenantId, status: 'ACTIVE' })
-      .select('_id biometricUserId deviceId subjectType clientProfileId')
+      .select('_id biometricUserId deviceId subjectType clientProfileId employeeId')
       .lean(),
     TrainerProfile.find({ tenantId })
       .select('_id userId biometricUserId')
       .lean(),
     Employee.find({ tenantId })
-      .select('_id employeeId fullName biometricUserId')
+      .select('_id employeeId legacyEmployeeId fullName phone email biometricUserId assignedDeviceId')
       .lean(),
   ]);
 
@@ -309,14 +369,38 @@ const stageAndReconcileSourceRows = async ({
     ...existingEmployees.map((e) => String(e.biometricUserId || '').trim()).filter(Boolean),
   ]);
 
+  const memberPinSet = new Set([
+    ...existingClients.map((c) => String(c.clientId || '').trim()).filter(Boolean),
+    ...existingMappings
+      .filter((m) => (m.subjectType || 'CLIENT') === 'CLIENT')
+      .map((m) => String(m.biometricUserId || '').trim())
+      .filter(Boolean),
+  ]);
+
+  const empByLegacyId = new Map();
+  const empByPhone = new Map();
+  const empByEmail = new Map();
+  const empByPin = new Map();
+  for (const e of existingEmployees) {
+    if (e.legacyEmployeeId) empByLegacyId.set(String(e.legacyEmployeeId).trim().toUpperCase(), e);
+    if (e.employeeId) empByLegacyId.set(String(e.employeeId).trim().toUpperCase(), e);
+    if (e.phone) {
+      const p = normalizeIndianPhone(e.phone);
+      if (p) empByPhone.set(p, e);
+    }
+    if (e.email) empByEmail.set(String(e.email).trim().toLowerCase(), e);
+    if (e.biometricUserId) empByPin.set(String(e.biometricUserId).trim(), e);
+  }
+
   // Track source-internal duplicates & occurrence counts
   const seenSourcePins = new Map();
   const seenSourceLegacyIds = new Map();
+  const seenSourcePhones = new Map();
   const seenIdentityKeys = new Set();
   const occurrenceMap = new Map();
 
   const preNormalized = rows.map((rawRow, rowIdx) => {
-    const normalized = applyMappingToRow({ rawRow, mapping, category, dateFormat });
+    const normalized = applyMappingToRow({ rawRow, mapping, category, dateFormat, sessionConfig: session.config });
     const validationErrors = validateNormalizedRow({ category, normalized, scenario: session.scenario });
     const { sourceIdentityKey, fingerprint } = computeCanonicalSourceIdentity({
       category,
@@ -359,6 +443,7 @@ const stageAndReconcileSourceRows = async ({
     let matchStatus = 'NEW_MEMBER';
     const matchEvidence = [];
     let matchedClientProfileId = null;
+    let matchedEmployeeId = null;
     let matchedBiometricPin = normalized.biometricPin || '';
     let resolutionAction = 'PENDING';
 
@@ -504,8 +589,62 @@ const stageAndReconcileSourceRows = async ({
       if (matchStatus === 'VERIFIED_MATCH') {
         resolutionAction = session.config?.conflictPolicy === 'SKIP' ? 'SKIP' : 'LINK_EXISTING';
       }
+    } else if (category === 'EMPLOYEES') {
+      const pin = normalized.biometricPin || '';
+      const legId = String(normalized.legacyEmployeeId || '').trim().toUpperCase();
+      const phone = normalized.phone || '';
+      const email = normalized.email || '';
+
+      if (pin) {
+        if (seenSourcePins.has(pin)) {
+          validationStatus = 'DUPLICATE';
+          validationErrors.push(`Duplicate biometric PIN "${pin}" in source (first seen at row ${seenSourcePins.get(pin) + 1}).`);
+        } else {
+          seenSourcePins.set(pin, i);
+        }
+      }
+      if (legId) {
+        if (seenSourceLegacyIds.has(legId)) {
+          validationStatus = 'DUPLICATE';
+          validationErrors.push(`Duplicate Source Employee ID "${legId}" in file.`);
+        } else {
+          seenSourceLegacyIds.set(legId, i);
+        }
+      }
+      if (phone) {
+        if (seenSourcePhones.has(phone)) {
+          validationStatus = 'DUPLICATE';
+          validationErrors.push(`Duplicate phone "${phone}" in file (first seen at row ${seenSourcePhones.get(phone) + 1}).`);
+        } else {
+          seenSourcePhones.set(phone, i);
+        }
+      }
+
+      const existingByLeg = legId ? empByLegacyId.get(legId) : null;
+      const existingByPh = phone ? empByPhone.get(phone) : null;
+      const existingByEm = email ? empByEmail.get(email) : null;
+      const matchedEmp = existingByLeg || existingByPh || existingByEm || null;
+
+      if (pin && memberPinSet.has(pin)) {
+        matchStatus = 'PIN_CONFLICT';
+        resolutionAction = 'PENDING';
+        matchEvidence.push(`Biometric PIN "${pin}" is already assigned to a gym member. Member and employee PINs cannot collide.`);
+      } else if (pin && empByPin.has(pin) && (!matchedEmp || String(empByPin.get(pin)._id) !== String(matchedEmp._id))) {
+        const owner = empByPin.get(pin);
+        matchStatus = 'PIN_CONFLICT';
+        resolutionAction = 'PENDING';
+        matchEvidence.push(`Biometric PIN "${pin}" is already assigned to employee ${owner.fullName} (${owner.employeeId}).`);
+      } else if (matchedEmp) {
+        matchedEmployeeId = matchedEmp._id;
+        matchStatus = 'VERIFIED_MATCH';
+        resolutionAction = session.config?.conflictPolicy === 'SKIP' ? 'SKIP' : 'LINK_EXISTING';
+        matchEvidence.push(`Matches existing employee ${matchedEmp.fullName} (${matchedEmp.employeeId}).`);
+      } else if (!isPriorImported) {
+        matchStatus = 'NEW_MEMBER';
+        resolutionAction = validationStatus === 'VALID' ? 'CREATE_NEW' : 'SKIP';
+      }
     } else {
-      // MEMBERSHIPS / PAYMENTS / ATTENDANCE / TRAINERS / EMPLOYEES
+      // MEMBERSHIPS / PAYMENTS / ATTENDANCE / TRAINERS
       resolutionAction = validationStatus === 'VALID' ? 'CREATE_NEW' : 'SKIP';
       if (['MEMBERSHIPS', 'PAYMENTS', 'ATTENDANCE'].includes(category) && normalized.memberRef) {
         const ref = normalized.memberRef;
@@ -546,6 +685,7 @@ const stageAndReconcileSourceRows = async ({
       matchStatus,
       matchEvidence,
       matchedClientProfileId,
+      matchedEmployeeId,
       matchedBiometricPin,
       resolutionAction,
       batchNumber: Math.floor(i / BATCH_SIZE) + 1,

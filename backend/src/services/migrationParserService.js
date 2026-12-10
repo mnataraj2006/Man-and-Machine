@@ -532,13 +532,22 @@ const TEMPLATE_EXAMPLES = {
   },
   EMPLOYEES: {
     fullName: 'Karthik Desk',
+    legacyEmployeeId: 'EXT-EMP-01',
     phone: '9876522222',
     email: 'karthik.desk@gymos.local',
+    gender: 'MALE',
+    dateOfBirth: '1996-05-14',
+    address: '12 Anna Salai, Chennai',
+    branchName: 'Main Branch',
     department: 'Front Desk',
     designation: 'Receptionist',
-    biometricPin: '2002',
-    legacyEmployeeId: 'EMP-01',
     joiningDate: '2025-02-01',
+    employmentType: 'FULL_TIME',
+    employmentStatus: 'ACTIVE',
+    exitDate: '',
+    biometricPin: '00101',
+    deviceSerial: 'ESSL-X2008-01',
+    deviceName: 'Front Gate Terminal',
   },
   BIOMETRIC_MAPPINGS: {
     biometricPin: '1025',
@@ -574,12 +583,31 @@ const generateImportTemplate = async ({ category = 'MEMBERS', format = 'xlsx' })
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(category);
   ws.addRow(headers);
-  ws.addRow(exampleRow);
+  const exRow = ws.addRow(exampleRow);
+
+  // Format biometricPin, phone, and legacy ID columns as Text (@) so Excel preserves leading zeros
+  headers.forEach((h, idx) => {
+    if (['biometricPin', 'phone', 'legacyEmployeeId', 'legacyMemberId'].includes(h)) {
+      const col = ws.getColumn(idx + 1);
+      col.numFmt = '@';
+      const cell = exRow.getCell(idx + 1);
+      cell.numFmt = '@';
+      cell.value = example[h] !== undefined && example[h] !== null ? String(example[h]) : '';
+    }
+  });
 
   const guide = wb.addWorksheet('Field_Guide');
   guide.addRow(['Column', 'Label', 'Required', 'Notes']);
   for (const d of defs) {
-    guide.addRow([d.key, d.label, d.required ? 'YES' : 'NO', 'Dates: YYYY-MM-DD or DD/MM/YYYY']);
+    const note =
+      d.key === 'biometricPin'
+        ? 'Keep as Text to preserve leading zeros (e.g. 00101).'
+        : d.key === 'employmentType'
+          ? 'FULL_TIME, PART_TIME, CONTRACT, TEMPORARY, INTERN'
+          : d.key === 'employmentStatus'
+            ? 'ACTIVE, ON_LEAVE, INACTIVE, RESIGNED, TERMINATED'
+            : 'Dates: YYYY-MM-DD or DD/MM/YYYY';
+    guide.addRow([d.key, d.label, d.required ? 'YES' : 'NO', note]);
   }
 
   const buffer = await wb.xlsx.writeBuffer();

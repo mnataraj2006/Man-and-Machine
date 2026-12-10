@@ -96,6 +96,13 @@ export const migrationService = {
     return handleRes(res);
   },
 
+  getSessionStaffOptions: async (sessionId) => {
+    const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/staff-options`, {
+      headers: jsonHeaders(),
+    });
+    return handleRes(res);
+  },
+
   listPresets: async () => {
     const res = await fetch(`${BASE_URL}/migration/presets`, { headers: jsonHeaders() });
     return handleRes(res);

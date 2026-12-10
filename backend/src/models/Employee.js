@@ -50,6 +50,12 @@ const employeeSchema = new mongoose.Schema(
       uppercase: true,
       index: true,
     },
+    legacyEmployeeId: {
+      type: String,
+      trim: true,
+      default: '',
+      index: true,
+    },
 
     // Personal Information
     fullName: {

@@ -77,16 +77,20 @@ exports.getOverview = async (req, res) => {
 exports.createSession = async (req, res) => {
   try {
     const tenantId = getTenantId(req);
-    const { name, scenario = 'SOFTWARE_ONLY', branchId = null } = req.body;
+    const { name, scenario = 'SOFTWARE_ONLY', migrationType = 'MEMBERS', branchId = null } = req.body;
     if (!name || !String(name).trim()) {
       return res.status(400).json({ success: false, message: 'Migration session name is required.' });
     }
+    const cleanType = ['MEMBERS', 'STAFF'].includes(String(migrationType).toUpperCase())
+      ? String(migrationType).toUpperCase()
+      : 'MEMBERS';
     const targetBranchId = branchId || req.user?.branchId || null;
     const session = await MigrationSession.create({
       tenantId,
       branchId: targetBranchId,
       createdBy: req.user._id,
       name: String(name).trim(),
+      migrationType: cleanType,
       scenario,
       status: 'DRAFT',
       config: {
@@ -95,12 +99,54 @@ exports.createSession = async (req, res) => {
         dateFormat: 'AUTO',
         conflictPolicy: 'FLAG_REVIEW',
         preserveLegacyIds: true,
-        importHistoricalFinancials: true,
-        importHistoricalAttendance: true,
+        importHistoricalFinancials: cleanType === 'MEMBERS',
+        importHistoricalAttendance: cleanType === 'MEMBERS',
+        staffBiometricMode: 'IMPORT_ONLY',
       },
-      auditLogs: [{ action: 'SESSION_CREATED', actorUserId: req.user._id, timestamp: new Date(), details: { scenario } }],
+      auditLogs: [{ action: 'SESSION_CREATED', actorUserId: req.user._id, timestamp: new Date(), details: { scenario, migrationType: cleanType } }],
     });
     res.status(201).json({ success: true, session });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.getSessionStaffOptions = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const Employee = require('../models/Employee');
+    const session = await MigrationSession.findOne({ _id: req.params.id, tenantId }).lean();
+    if (!session) return res.status(404).json({ success: false, message: 'Migration session not found.' });
+
+    const [stagedRows, existingDepts, existingDesigs] = await Promise.all([
+      MigrationStagingRecord.find({ sessionId: session._id, tenantId, category: 'EMPLOYEES' })
+        .select('normalizedData')
+        .lean(),
+      Employee.distinct('department', { tenantId }),
+      Employee.distinct('designation', { tenantId }),
+    ]);
+
+    const deptSet = new Set();
+    const desigSet = new Set();
+    const branchSet = new Set();
+    for (const r of stagedRows) {
+      const d = r.normalizedData || {};
+      if (d.department) deptSet.add(String(d.department).trim());
+      if (d.designation) desigSet.add(String(d.designation).trim());
+      if (d.branchName) branchSet.add(String(d.branchName).trim());
+    }
+
+    res.json({
+      success: true,
+      extractedDepartments: Array.from(deptSet).sort((a, b) => a.localeCompare(b)),
+      extractedDesignations: Array.from(desigSet).sort((a, b) => a.localeCompare(b)),
+      extractedBranches: Array.from(branchSet).sort((a, b) => a.localeCompare(b)),
+      existingDepartments: existingDepts.filter(Boolean).sort((a, b) => a.localeCompare(b)),
+      existingDesignations: existingDesigs.filter(Boolean).sort((a, b) => a.localeCompare(b)),
+      departmentMappings: session.config?.departmentMappings || {},
+      designationMappings: session.config?.designationMappings || {},
+      branchMappings: session.config?.branchMappings || {},
+    });
   } catch (err) {
     res.status(err.statusCode || 500).json({ success: false, message: err.message });
   }
@@ -392,12 +438,12 @@ exports.listStagingRecords = async (req, res) => {
 exports.resolveConflict = async (req, res) => {
   try {
     const tenantId = getTenantId(req);
-    const { action, targetClientProfileId = null, correctedData = null } = req.body;
+    const { action, resolutionAction, targetClientProfileId = null, correctedData = null } = req.body;
     const record = await resolveStagingConflict({
       sessionId: req.params.id,
       recordId: req.params.recordId,
       tenantId,
-      action,
+      action: action || resolutionAction,
       targetClientProfileId,
       correctedData,
       actorUserId: req.user._id,
@@ -695,6 +741,12 @@ exports.restageSession = async (req, res) => {
         .select('rawRow')
         .lean();
       if (existingRows.length === 0) continue;
+      await MigrationStagingRecord.deleteMany({
+        sessionId: session._id,
+        tenantId,
+        sourceId: src.sourceId,
+        executionStatus: 'PENDING',
+      });
       const mapping = (session.columnMappings && session.columnMappings[src.sourceId]) || {};
       const staged = await stageAndReconcileSourceRows({
         session,

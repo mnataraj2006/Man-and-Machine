@@ -89,6 +89,12 @@ const migrationSessionSchema = new mongoose.Schema(
       trim: true,
       maxlength: 120,
     },
+    migrationType: {
+      type: String,
+      enum: ['MEMBERS', 'STAFF'],
+      default: 'MEMBERS',
+      index: true,
+    },
     scenario: {
       type: String,
       enum: MIGRATION_SCENARIOS,
@@ -139,6 +145,16 @@ const migrationSessionSchema = new mongoose.Schema(
       selectedDeviceIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'BiometricDevice' }],
       syncBiometricsAfterMigration: { type: Boolean, default: true },
       deviceReplacementMode: { type: Boolean, default: false },
+      staffBiometricMode: {
+        type: String,
+        enum: ['IMPORT_ONLY', 'LINK_EXISTING', 'CREATE_NEW'],
+        default: 'IMPORT_ONLY',
+      },
+      departmentMappings: { type: mongoose.Schema.Types.Mixed, default: {} },
+      designationMappings: { type: mongoose.Schema.Types.Mixed, default: {} },
+      createMissingDepartments: { type: Boolean, default: true },
+      createMissingDesignations: { type: Boolean, default: true },
+      staffBiometricConsentConfirmed: { type: Boolean, default: false },
     },
     biometricSyncSummary: {
       type: mongoose.Schema.Types.Mixed,

@@ -17,9 +17,11 @@ import {
   Search,
   Upload,
   Users,
+  UserCheck,
 } from 'lucide-react';
 import { migrationService } from '../../services/migrationService';
 import { useAdmin } from '../../components/Admin/AdminLayout';
+import StaffMigrationWizard from '../../components/Admin/StaffMigrationWizard.jsx';
 
 const STEPS = [
   { id: 1, title: '1. Upload Report' },
@@ -36,7 +38,8 @@ export default function MigrationCenter() {
   const { branches: adminBranches, selectedBranch } = useAdmin();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const [view, setView] = useState(searchParams.get('sessionId') ? 'wizard' : 'wizard'); // wizard | history | templates
+  const [view, setView] = useState(searchParams.get('sessionId') ? 'wizard' : 'entry'); // entry | wizard | staff_wizard | history | templates
+  const [staffSessionId, setStaffSessionId] = useState(null);
   const [step, setStep] = useState(1);
   const [sessions, setSessions] = useState([]);
   const [activeSession, setActiveSession] = useState(null);
@@ -497,7 +500,9 @@ export default function MigrationCenter() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {[
+            { id: 'entry', label: 'Overview' },
             { id: 'wizard', label: 'Migrate Members' },
+            { id: 'staff_wizard', label: 'Migrate Staff' },
             { id: 'history', label: 'History' },
             { id: 'templates', label: 'Sample Templates' },
           ].map((tab) => (
@@ -547,6 +552,154 @@ export default function MigrationCenter() {
           <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
           <span>{notice}</span>
         </div>
+      )}
+
+      {view === 'entry' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="bg-[#16161A] border border-[#2A2A32] rounded-[8px] p-5 flex flex-col justify-between gap-4">
+              <div className="space-y-2">
+                <div className="flex items-center gap-2.5">
+                  <Users className="w-5 h-5 text-[#F24B3D]" />
+                  <h2 className="text-base font-semibold text-[#F5F5F7]">Members</h2>
+                </div>
+                <p className="text-xs text-[#9CA0A8] leading-relaxed">
+                  Import existing member profiles, membership plans, historical payments, and biometric user mappings.
+                </p>
+                <div className="text-[11px] font-mono text-[#C2C5CC]">
+                  Supported: CSV, XLSX, XLS • Biometric Device Sync
+                </div>
+              </div>
+              <div className="flex items-center justify-between pt-2 border-t border-[#26262E]">
+                <button
+                  type="button"
+                  onClick={() => handleDownloadTemplate('MEMBERS', 'xlsx')}
+                  className="text-xs text-[#C2C5CC] hover:text-white inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Member Template
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setView('wizard')}
+                  className="h-9 px-4 rounded-[6px] bg-[#D62E1F] hover:bg-[#BD2417] text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  Start Member Migration
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="bg-[#16161A] border border-[#2A2A32] rounded-[8px] p-5 flex flex-col justify-between gap-4">
+              <div className="space-y-2">
+                <div className="flex items-center gap-2.5">
+                  <UserCheck className="w-5 h-5 text-[#F24B3D]" />
+                  <h2 className="text-base font-semibold text-[#F5F5F7]">Staff &amp; Employees</h2>
+                </div>
+                <p className="text-xs text-[#9CA0A8] leading-relaxed">
+                  Import existing employee profiles, branch/department/designation assignments, and biometric machine PIN mappings.
+                </p>
+                <div className="text-[11px] font-mono text-[#C2C5CC]">
+                  Supported: CSV, XLSX, XLS • Leading-Zero PIN Safe
+                </div>
+              </div>
+              <div className="flex items-center justify-between pt-2 border-t border-[#26262E]">
+                <button
+                  type="button"
+                  onClick={() => handleDownloadTemplate('EMPLOYEES', 'xlsx')}
+                  className="text-xs text-[#C2C5CC] hover:text-white inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Employee Template
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStaffSessionId(null);
+                    setView('staff_wizard');
+                  }}
+                  className="h-9 px-4 rounded-[6px] bg-[#D62E1F] hover:bg-[#BD2417] text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  Start Staff Migration
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-[#16161A] border border-[#2A2A32] rounded-[8px] p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-sm font-semibold text-[#F5F5F7]">
+                <History className="w-4 h-4 text-[#F24B3D]" />
+                <span>Recent Migration History</span>
+              </div>
+              {sessions.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setView('history')}
+                  className="text-xs text-[#F24B3D] hover:underline cursor-pointer"
+                >
+                  View all
+                </button>
+              )}
+            </div>
+            {sessions.length === 0 ? (
+              <p className="text-xs text-[#9CA0A8]">No migrations run yet. Choose Members or Staff &amp; Employees above to begin.</p>
+            ) : (
+              <div className="space-y-2">
+                {sessions.slice(0, 5).map((s) => {
+                  const isStaff = s.migrationType === 'STAFF' || (s.sources || []).some((src) => src.category === 'EMPLOYEES');
+                  return (
+                    <div key={s._id} className="p-3 rounded-[6px] bg-[#111114] border border-[#2A2A32] flex flex-wrap items-center justify-between gap-3 text-xs">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-medium ${isStaff ? 'bg-sky-500/10 text-sky-400 border border-sky-500/25' : 'bg-[#1E1E24] text-[#C2C5CC] border border-[#2A2A32]'}`}>
+                          {isStaff ? 'Staff & Employees' : 'Members'}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="font-medium text-[#F5F5F7] truncate">{s.name}</div>
+                          <div className="text-[11px] font-mono text-[#9CA0A8]">
+                            {s.status} • Imported: {s.progress?.succeeded || 0} • Skipped: {s.progress?.skipped || 0} • Failed: {s.progress?.failed || 0}
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isStaff) {
+                            setStaffSessionId(s._id);
+                            setView('staff_wizard');
+                          } else {
+                            setView('wizard');
+                            refreshActiveSession(s._id).then(() => {
+                              setStep(['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'ROLLED_BACK'].includes(s.status) ? 5 : 2);
+                            });
+                          }
+                        }}
+                        className="px-3 py-1.5 rounded-[6px] bg-[#1E1E24] text-[#F5F5F7] font-medium cursor-pointer"
+                      >
+                        Open
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {view === 'staff_wizard' && (
+        <StaffMigrationWizard
+          initialSessionId={staffSessionId}
+          branches={branches}
+          devices={devices}
+          defaultBranchId={selectedBranchId}
+          onBackToEntry={() => {
+            loadInitialData();
+            setView('entry');
+          }}
+          onDownloadTemplate={handleDownloadTemplate}
+        />
       )}
 
       {view === 'wizard' && (
@@ -1496,28 +1649,41 @@ export default function MigrationCenter() {
             <p className="text-xs text-[#9CA0A8]">No migration sessions yet.</p>
           ) : (
             <div className="space-y-2">
-              {sessions.map((s) => (
-                <div key={s._id} className="p-3.5 rounded-xl bg-[#111114] border border-[#2A2A32] flex flex-wrap items-center justify-between gap-3 text-xs">
-                  <div>
-                    <div className="font-bold text-[#F5F5F7]">{s.name}</div>
-                    <div className="text-[11px] font-mono text-[#9CA0A8]">
-                      {s.status} • Succeeded: {s.progress?.succeeded || 0} • Created: {new Date(s.createdAt).toLocaleString()}
+              {sessions.map((s) => {
+                const isStaff = s.migrationType === 'STAFF' || (s.sources || []).some((src) => src.category === 'EMPLOYEES');
+                return (
+                  <div key={s._id} className="p-3.5 rounded-[6px] bg-[#111114] border border-[#2A2A32] flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-medium ${isStaff ? 'bg-sky-500/10 text-sky-400 border border-sky-500/25' : 'bg-[#1E1E24] text-[#C2C5CC] border border-[#2A2A32]'}`}>
+                          {isStaff ? 'Staff & Employees' : 'Members'}
+                        </span>
+                        <span className="font-bold text-[#F5F5F7]">{s.name}</span>
+                      </div>
+                      <div className="text-[11px] font-mono text-[#9CA0A8]">
+                        {s.status} • Total: {s.progress?.total || 0} • Imported: {s.progress?.succeeded || 0} • Skipped: {s.progress?.skipped || 0} • Failed: {s.progress?.failed || 0} • {new Date(s.createdAt).toLocaleString()}
+                      </div>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isStaff) {
+                          setStaffSessionId(s._id);
+                          setView('staff_wizard');
+                        } else {
+                          setView('wizard');
+                          refreshActiveSession(s._id).then(() => {
+                            setStep(['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'ROLLED_BACK'].includes(s.status) ? 5 : 2);
+                          });
+                        }
+                      }}
+                      className="px-3 py-1.5 rounded-[6px] bg-[#1E1E24] text-[#F5F5F7] font-bold cursor-pointer"
+                    >
+                      Open
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setView('wizard');
-                      refreshActiveSession(s._id).then(() => {
-                        setStep(['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'ROLLED_BACK'].includes(s.status) ? 5 : 2);
-                      });
-                    }}
-                    className="px-3 py-1.5 rounded bg-[#1E1E24] text-[#F5F5F7] font-bold cursor-pointer"
-                  >
-                    Open
-                  </button>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

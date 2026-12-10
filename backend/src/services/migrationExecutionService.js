@@ -295,6 +295,12 @@ const generateMigrationPreview = async ({ sessionId, tenantId, actorUserId = nul
       summary.attendanceToImport += 1;
     } else if (['TRAINERS', 'EMPLOYEES'].includes(r.category)) {
       summary.staffToImport += 1;
+      if (r.category === 'EMPLOYEES') {
+        if (r.matchedEmployeeId) summary.existingMembers += 1;
+        else summary.newMembers += 1;
+        if (r.normalizedData?.biometricPin) summary.matchedBiometric += 1;
+        else summary.unmatchedBiometric += 1;
+      }
     }
   }
 
@@ -1188,21 +1194,224 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
             rec.createdTargetModel = 'Attendance';
             rec.createdTargetId = att._id;
           } else if (category === 'EMPLOYEES') {
-            const emp = await Employee.create({
-              tenantId,
-              branchId: destBranchId,
-              employeeId: d.legacyEmployeeId || undefined,
-              fullName: d.fullName,
-              phone: d.phone,
-              email: d.email || '',
-              department: d.department,
-              designation: d.designation,
-              biometricUserId: d.biometricPin || '',
-              joiningDate: d.joiningDate || new Date(),
-              employmentStatus: 'ACTIVE',
-            });
-            rec.createdTargetModel = 'Employee';
-            rec.createdTargetId = emp._id;
+            const employeeService = require('./employeeService');
+            const { startStaffBiometricEnrollment, allocateUniqueBiometricPin } = require('./biometricEnrollmentService');
+            const BiometricConsent = require('../models/BiometricConsent');
+            const BiometricDevice = require('../models/BiometricDevice');
+            const BiometricEnrollment = require('../models/BiometricEnrollment');
+            const BiometricUserMapping = require('../models/BiometricUserMapping');
+
+            const INACTIVE_STATUSES = ['INACTIVE', 'RESIGNED', 'TERMINATED'];
+            const empStatus = ['ACTIVE', 'INACTIVE', 'ON_LEAVE', 'RESIGNED', 'TERMINATED'].includes(d.employmentStatus)
+              ? d.employmentStatus
+              : 'ACTIVE';
+            const empType = ['FULL_TIME', 'PART_TIME', 'CONTRACT', 'TEMPORARY', 'INTERN', 'OTHER'].includes(d.employmentType)
+              ? d.employmentType
+              : 'FULL_TIME';
+            const staffBioMode = ['IMPORT_ONLY', 'LINK_EXISTING', 'CREATE_NEW'].includes(session.config?.staffBiometricMode)
+              ? session.config.staffBiometricMode
+              : 'IMPORT_ONLY';
+
+            // Resolve branch: mapped branchName -> branch lookup -> session destinationBranchId
+            let targetBranchId = destBranchId;
+            if (d.branchName) {
+              const mappedBranchId = session.config?.branchMappings?.[d.branchName];
+              if (mappedBranchId && mongoose.Types.ObjectId.isValid(String(mappedBranchId))) {
+                targetBranchId = mappedBranchId;
+              } else {
+                const matchedBr = await Branch.findOne({
+                  tenantId,
+                  $or: [
+                    { name: new RegExp(`^${String(d.branchName).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') },
+                    { city: new RegExp(`^${String(d.branchName).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') },
+                    { code: new RegExp(`^${String(d.branchName).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') },
+                  ],
+                }).select('_id').lean();
+                if (matchedBr) targetBranchId = matchedBr._id;
+              }
+            }
+
+            let emp = null;
+            if (rec.matchedEmployeeId && ['LINK_EXISTING', 'UPDATE_EXISTING'].includes(rec.resolutionAction)) {
+              emp = await Employee.findOne({ _id: rec.matchedEmployeeId, tenantId });
+              if (emp && rec.resolutionAction === 'UPDATE_EXISTING') {
+                if (d.fullName) emp.fullName = d.fullName;
+                if (d.phone) emp.phone = d.phone;
+                if (d.email) emp.email = d.email;
+                if (d.department) emp.department = d.department;
+                if (d.designation) emp.designation = d.designation;
+                if (d.address) emp.address = d.address;
+                if (d.gender) emp.gender = d.gender;
+                if (d.dateOfBirth) emp.dateOfBirth = new Date(d.dateOfBirth);
+                if (d.legacyEmployeeId && !emp.legacyEmployeeId) emp.legacyEmployeeId = d.legacyEmployeeId;
+                emp.employmentType = empType;
+                emp.employmentStatus = empStatus;
+                emp.exitDate = d.exitDate && INACTIVE_STATUSES.includes(empStatus) ? new Date(d.exitDate) : emp.exitDate;
+                emp.updatedBy = actorUserId || null;
+                await emp.save();
+              }
+            } else {
+              const nextCompanyEmpId = await employeeService.getNextEmployeeId({ tenantId });
+              emp = await Employee.create({
+                tenantId,
+                branchId: targetBranchId,
+                employeeId: nextCompanyEmpId,
+                legacyEmployeeId: d.legacyEmployeeId || '',
+                fullName: d.fullName,
+                phone: d.phone,
+                email: d.email || '',
+                gender: d.gender || '',
+                dateOfBirth: d.dateOfBirth ? new Date(d.dateOfBirth) : null,
+                address: d.address || '',
+                department: d.department,
+                designation: d.designation,
+                joiningDate: d.joiningDate ? new Date(d.joiningDate) : new Date(),
+                employmentType: empType,
+                employmentStatus: empStatus,
+                exitDate: d.exitDate && INACTIVE_STATUSES.includes(empStatus) ? new Date(d.exitDate) : null,
+                biometricConfigMode: staffBioMode === 'IMPORT_ONLY' ? 'CONFIGURE_LATER' : staffBioMode,
+                createdBy: actorUserId || null,
+                updatedBy: actorUserId || null,
+                statusHistory: [
+                  {
+                    action: 'CREATED',
+                    fromStatus: '',
+                    toStatus: empStatus,
+                    actorUserId: actorUserId || null,
+                    reason: `Imported via Staff Migration (${session.name})`,
+                  },
+                ],
+              });
+            }
+
+            if (emp) {
+              rec.createdTargetModel = 'Employee';
+              rec.createdTargetId = emp._id;
+
+              // Biometric assignment (never grant biometric access to inactive/resigned/terminated employees)
+              if (staffBioMode !== 'IMPORT_ONLY' && !INACTIVE_STATUSES.includes(emp.employmentStatus)) {
+                const selectedDevs = Array.isArray(session.config?.selectedDeviceIds) && session.config.selectedDeviceIds.length > 0
+                  ? await BiometricDevice.find({
+                      _id: { $in: session.config.selectedDeviceIds },
+                      tenantId,
+                      isDeleted: { $ne: true },
+                    }).lean()
+                  : [];
+
+                let targetDevs = selectedDevs.filter((dev) => String(dev.branchId) === String(emp.branchId));
+                if (d.deviceSerial || d.deviceName) {
+                  const rowDev = await BiometricDevice.findOne({
+                    tenantId,
+                    branchId: emp.branchId,
+                    isDeleted: { $ne: true },
+                    $or: [
+                      ...(d.deviceSerial ? [{ serialNumber: d.deviceSerial }] : []),
+                      ...(d.deviceName ? [{ deviceName: new RegExp(`^${String(d.deviceName).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }] : []),
+                    ],
+                  }).lean();
+                  if (rowDev) targetDevs = [rowDev];
+                }
+                if (targetDevs.length === 0 && selectedDevs.length > 0) {
+                  targetDevs = [selectedDevs[0]];
+                }
+
+                const primaryDev = targetDevs[0] || null;
+                let pin = String(d.biometricPin || '').trim();
+                if (staffBioMode === 'CREATE_NEW' && !pin && primaryDev) {
+                  pin = await allocateUniqueBiometricPin(primaryDev._id);
+                }
+
+                if (primaryDev && pin) {
+                  // Record biometric consent if confirmed by admin
+                  if (session.config?.staffBiometricConsentConfirmed && !emp.biometricConsentGranted) {
+                    const consent = await BiometricConsent.create({
+                      tenantId,
+                      subjectType: 'EMPLOYEE',
+                      employeeId: emp._id,
+                      branchId: emp.branchId,
+                      consentGiven: true,
+                      consentVersion: 'v1.0',
+                      purpose: 'Employee attendance verification and access control via branch biometric terminal.',
+                      consentedAt: new Date(),
+                      status: 'GRANTED',
+                    });
+                    emp.biometricConsentId = consent._id;
+                    emp.biometricConsentGranted = true;
+                  }
+
+                  if (staffBioMode === 'LINK_EXISTING') {
+                    for (const dev of targetDevs) {
+                      await BiometricUserMapping.findOneAndUpdate(
+                        { deviceId: dev._id, biometricUserId: pin },
+                        {
+                          tenantId,
+                          biometricUserId: pin,
+                          subjectType: 'EMPLOYEE',
+                          employeeId: emp._id,
+                          clientProfileId: null,
+                          userId: null,
+                          deviceId: dev._id,
+                          branchId: dev.branchId,
+                          status: 'ACTIVE',
+                        },
+                        { upsert: true, new: true }
+                      );
+                    }
+                    await BiometricEnrollment.findOneAndUpdate(
+                      { subjectType: 'EMPLOYEE', employeeId: emp._id, branchId: emp.branchId },
+                      {
+                        $set: {
+                          tenantId,
+                          subjectType: 'EMPLOYEE',
+                          employeeId: emp._id,
+                          branchId: emp.branchId,
+                          assignedDeviceId: primaryDev._id,
+                          biometricUserId: pin,
+                          enrollmentMethod: 'MANUAL_PHYSICAL',
+                          adminApprovalStatus: 'APPROVED',
+                          identityVerificationStatus: 'VERIFIED',
+                          status: 'DEVICE_USER_READY',
+                          deviceEnrollmentStatus: 'DEVICE_USER_SYNCED',
+                          lastVerifiedAt: new Date(),
+                        },
+                      },
+                      { upsert: true, new: true }
+                    );
+                    emp.biometricUserId = pin;
+                    emp.assignedDeviceId = primaryDev._id;
+                    emp.assignedDeviceIds = targetDevs.map((dev) => dev._id);
+                    emp.biometricConfigMode = 'LINK_EXISTING';
+                    emp.biometricEnrollmentStatus = 'LINKED';
+                    emp.biometricLinkedAt = emp.biometricLinkedAt || new Date();
+                    await emp.save();
+                  } else if (staffBioMode === 'CREATE_NEW') {
+                    emp.biometricUserId = pin;
+                    emp.assignedDeviceId = primaryDev._id;
+                    emp.assignedDeviceIds = targetDevs.map((dev) => dev._id);
+                    emp.biometricConfigMode = 'CREATE_NEW';
+                    emp.biometricEnrollmentStatus = 'PENDING_VERIFICATION';
+                    emp.biometricLinkedAt = emp.biometricLinkedAt || new Date();
+                    await emp.save();
+
+                    try {
+                      await startStaffBiometricEnrollment(
+                        {
+                          subjectType: 'EMPLOYEE',
+                          subjectId: emp._id,
+                          deviceId: primaryDev._id,
+                          biometricUserId: pin,
+                        },
+                        { _id: actorUserId, role: 'ADMIN', tenantId }
+                      );
+                    } catch (syncErr) {
+                      emp.biometricEnrollmentStatus = 'ERROR';
+                      emp.biometricError = syncErr.message || 'Biometric device sync failed.';
+                      await emp.save().catch(() => {});
+                    }
+                  }
+                }
+              }
+            }
           } else if (category === 'TRAINERS') {
             // Do not import passwords; create PENDING_ACTIVATION user + TrainerProfile
             const existingUser = await User.findOne({ email: d.email }).lean();

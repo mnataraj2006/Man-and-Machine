@@ -86,6 +86,11 @@ const migrationStagingRecordSchema = new mongoose.Schema(
       ref: 'ClientProfile',
       default: null,
     },
+    matchedEmployeeId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Employee',
+      default: null,
+    },
     matchedBiometricPin: {
       type: String,
       trim: true,
@@ -93,7 +98,7 @@ const migrationStagingRecordSchema = new mongoose.Schema(
     },
     resolutionAction: {
       type: String,
-      enum: ['PENDING', 'CREATE_NEW', 'LINK_EXISTING', 'CONFIRM_MATCH', 'REJECT_MATCH', 'PRESERVE_LEGACY', 'RESTORE_ARCHIVED', 'SKIP', 'DEFER'],
+      enum: ['PENDING', 'CREATE_NEW', 'LINK_EXISTING', 'UPDATE_EXISTING', 'CONFIRM_MATCH', 'REJECT_MATCH', 'PRESERVE_LEGACY', 'RESTORE_ARCHIVED', 'SKIP', 'DEFER'],
       default: 'PENDING',
     },
     resolvedBy: {
