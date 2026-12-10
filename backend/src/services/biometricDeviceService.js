@@ -4555,6 +4555,147 @@ const getDeviceLogsPaginated = async (deviceId, query = {}, adminUser = null) =>
   };
 };
 
+const getDashboardBiometricHealth = async ({ tenantId = null, branchId = 'ALL' } = {}) => {
+  const scope = { isDeleted: { $ne: true }, status: { $nin: ['DELETED', 'REPLACED'] } };
+  const tenantFilter = {};
+  if (tenantId && mongoose.Types.ObjectId.isValid(tenantId)) {
+    scope.tenantId = new mongoose.Types.ObjectId(tenantId);
+    tenantFilter.tenantId = new mongoose.Types.ObjectId(tenantId);
+  }
+  if (branchId && branchId !== 'ALL' && branchId !== 'all' && mongoose.Types.ObjectId.isValid(branchId)) {
+    scope.branchId = new mongoose.Types.ObjectId(branchId);
+  }
+
+  const BridgeRegistration = require('../models/BridgeRegistration');
+  const bridgeFilter = { ...tenantFilter, status: 'ACTIVE' };
+  if (scope.branchId) bridgeFilter.branchId = scope.branchId;
+
+  const [devices, admsStates, bridgeRegs, cmdCounts, syncJobCounts] = await Promise.all([
+    BiometricDevice.find(scope)
+      .select('deviceName devicePurpose branchId isActive status lastSeenAt lastDeviceHeartbeatAt lastSyncAt heartbeatTimeoutSeconds')
+      .populate('branchId', 'city name')
+      .lean(),
+    AdmsBridgeState.find(tenantFilter)
+      .sort({ lastBridgeHeartbeatAt: -1 })
+      .limit(5)
+      .select('lastBridgeHeartbeatAt queuePending queueFailed lastError')
+      .lean(),
+    BridgeRegistration.find(bridgeFilter)
+      .sort({ lastHeartbeatAt: -1 })
+      .limit(5)
+      .select('bridgeName lastHeartbeatAt lastSyncAt status')
+      .lean(),
+    BiometricDeviceCommand.aggregate([
+      { $match: { ...tenantFilter, ...(scope.branchId ? { branchId: scope.branchId } : {}), status: { $in: ['PENDING', 'DISPATCHED', 'FAILED'] } } },
+      {
+        $group: {
+          _id: null,
+          pending: { $sum: { $cond: [{ $in: ['$status', ['PENDING', 'DISPATCHED']] }, 1, 0] } },
+          failed: { $sum: { $cond: [{ $eq: ['$status', 'FAILED'] }, 1, 0] } },
+        },
+      },
+    ]),
+    BiometricDeviceSyncJob.aggregate([
+      { $match: { ...tenantFilter, ...(scope.branchId ? { branchId: scope.branchId } : {}), status: { $in: ['PENDING', 'IN_PROGRESS', 'FAILED'] } } },
+      {
+        $group: {
+          _id: null,
+          pending: { $sum: { $cond: [{ $in: ['$status', ['PENDING', 'IN_PROGRESS']] }, 1, 0] } },
+          failed: { $sum: { $cond: [{ $eq: ['$status', 'FAILED'] }, 1, 0] } },
+        },
+      },
+    ]),
+  ]);
+
+  const nowMs = Date.now();
+  let onlineDevices = 0;
+  let offlineDevices = 0;
+  let syncingDevices = 0;
+  let disabledDevices = 0;
+  let checkInDevices = 0;
+  let checkOutDevices = 0;
+  let lastSyncMs = 0;
+  const offlineDeviceList = [];
+
+  for (const d of devices) {
+    const effective = computeEffectiveStatus(d, nowMs);
+    if (d.devicePurpose === 'CHECK_OUT') checkOutDevices += 1;
+    else checkInDevices += 1;
+
+    if (effective === 'ONLINE') onlineDevices += 1;
+    else if (effective === 'SYNCING') syncingDevices += 1;
+    else if (effective === 'DISABLED') disabledDevices += 1;
+    else {
+      offlineDevices += 1;
+      offlineDeviceList.push({
+        id: String(d._id),
+        name: d.deviceName,
+        purpose: d.devicePurpose || 'CHECK_IN',
+        branchName: d.branchId?.city || d.branchId?.name || '',
+        lastSeenAt: d.lastDeviceHeartbeatAt || d.lastSeenAt || null,
+      });
+    }
+
+    if (d.lastSyncAt) {
+      const sMs = new Date(d.lastSyncAt).getTime();
+      if (sMs > lastSyncMs) lastSyncMs = sMs;
+    }
+  }
+
+  let newestBridgeHbMs = 0;
+  for (const s of admsStates) {
+    if (s.lastBridgeHeartbeatAt) {
+      const ms = new Date(s.lastBridgeHeartbeatAt).getTime();
+      if (ms > newestBridgeHbMs) newestBridgeHbMs = ms;
+    }
+  }
+  for (const b of bridgeRegs) {
+    if (b.lastHeartbeatAt) {
+      const ms = new Date(b.lastHeartbeatAt).getTime();
+      if (ms > newestBridgeHbMs) newestBridgeHbMs = ms;
+    }
+    if (b.lastSyncAt) {
+      const sMs = new Date(b.lastSyncAt).getTime();
+      if (sMs > lastSyncMs) lastSyncMs = sMs;
+    }
+  }
+
+  const hasBridgeConfigured = bridgeRegs.length > 0 || admsStates.length > 0 || devices.length > 0;
+  const bridgeElapsedMs = newestBridgeHbMs > 0 ? nowMs - newestBridgeHbMs : null;
+  const bridgeConnected = bridgeElapsedMs !== null && bridgeElapsedMs >= -60000 && bridgeElapsedMs <= 180_000;
+  const bridgeStatus = !hasBridgeConfigured
+    ? 'NOT_CONFIGURED'
+    : bridgeConnected
+      ? 'CONNECTED'
+      : 'DISCONNECTED';
+
+  const latestAdms = admsStates[0] || null;
+  const cmdPending = cmdCounts[0]?.pending || 0;
+  const cmdFailed = cmdCounts[0]?.failed || 0;
+  const jobPending = syncJobCounts[0]?.pending || 0;
+  const jobFailed = syncJobCounts[0]?.failed || 0;
+  const queuePending = typeof latestAdms?.queuePending === 'number' && latestAdms?.lastBridgeHeartbeatAt ? latestAdms.queuePending : 0;
+  const queueFailed = typeof latestAdms?.queueFailed === 'number' && latestAdms?.lastBridgeHeartbeatAt ? latestAdms.queueFailed : 0;
+
+  return {
+    totalDevices: devices.length,
+    onlineDevices,
+    offlineDevices,
+    syncingDevices,
+    disabledDevices,
+    checkInDevices,
+    checkOutDevices,
+    hasCheckOutDevice: checkOutDevices > 0,
+    bridgeStatus,
+    bridgeConnected,
+    lastBridgeHeartbeatAt: newestBridgeHbMs > 0 ? new Date(newestBridgeHbMs).toISOString() : null,
+    lastSyncAt: lastSyncMs > 0 ? new Date(lastSyncMs).toISOString() : null,
+    pendingSyncOperations: cmdPending + jobPending + queuePending,
+    failedSyncOperations: cmdFailed + jobFailed + queueFailed,
+    offlineDeviceList: offlineDeviceList.slice(0, 5),
+  };
+};
+
 module.exports = {
   computeEffectiveStatus,
   computeOperationalStatus,
@@ -4609,4 +4750,5 @@ module.exports = {
   reconcileDeviceMappings,
   getDeviceLogsPaginated,
   ensureBiometricDevicePartialIndexes,
+  getDashboardBiometricHealth,
 };

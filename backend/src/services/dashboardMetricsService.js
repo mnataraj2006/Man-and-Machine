@@ -181,8 +181,10 @@ async function computeConfiguredMetrics({ tenantId = null, branchId = null, enab
       facets.expiredUsers = [
         {
           $match: {
-            $or: [{ clientProfileId: { $ne: null } }, { userId: { $ne: null } }],
-            $or: [{ status: 'EXPIRED' }, { expiryDate: { $lt: w.now } }],
+            $and: [
+              { $or: [{ clientProfileId: { $ne: null } }, { userId: { $ne: null } }] },
+              { $or: [{ status: 'EXPIRED' }, { expiryDate: { $lt: w.now } }] },
+            ],
           },
         },
         { $group: { _id: { $ifNull: ['$clientProfileId', '$userId'] } } },
@@ -215,7 +217,7 @@ async function computeConfiguredMetrics({ tenantId = null, branchId = null, enab
   }
 
   if (needsClientProfileCount) {
-    tasks.totalClientProfiles = ClientProfile.countDocuments({ ...branchMatch });
+    tasks.totalClientProfiles = ClientProfile.countDocuments({ ...branchMatch, isDeleted: { $ne: true } });
   }
 
   if (needsUserAgg) {
@@ -351,19 +353,28 @@ async function computeConfiguredMetrics({ tenantId = null, branchId = null, enab
     const facets = {};
     if (kpiSet.has('presentMemberCount')) {
       facets.presentMemberCount = [
-        { $match: { $or: [{ subjectType: 'CLIENT' }, { subjectType: { $exists: false } }] } },
+        {
+          $match: {
+            $and: [
+              { $or: [{ subjectType: 'CLIENT' }, { subjectType: { $exists: false } }] },
+              { $or: [{ eventType: 'CHECK_IN' }, { eventType: { $exists: false } }, { eventType: 'UNKNOWN' }] },
+            ],
+          },
+        },
+        { $group: { _id: { $ifNull: ['$clientProfileId', { $ifNull: ['$userId', '$_id'] }] } } },
         { $count: 'count' },
       ];
     }
     if (kpiSet.has('presentStaffCount')) {
       facets.presentStaffCount = [
         { $match: { subjectType: { $in: ['EMPLOYEE', 'TRAINER'] } } },
+        { $group: { _id: { $ifNull: ['$employeeId', { $ifNull: ['$trainerProfileId', { $ifNull: ['$userId', '$_id'] }] }] } } },
         { $count: 'count' },
       ];
     }
     tasks.attendance = Attendance.aggregate([
       { $match: { ...branchMatch, date: { $gte: w.startOfToday, $lte: w.endOfToday } } },
-      { $project: { subjectType: 1 } },
+      { $project: { subjectType: 1, eventType: 1, clientProfileId: 1, userId: 1, employeeId: 1, trainerProfileId: 1 } },
       { $facet: facets },
     ]);
   }
@@ -421,9 +432,10 @@ async function computeConfiguredMetrics({ tenantId = null, branchId = null, enab
     })
       .sort({ expiryDate: 1 })
       .limit(limit)
-      .select('userId branchId expiryDate planName status')
+      .select('userId clientProfileId branchId expiryDate planName status')
       .populate('userId', 'name phone email')
-      .populate('branchId', 'city')
+      .populate('clientProfileId', 'name clientId legacyMemberId phone email')
+      .populate('branchId', 'city name')
       .lean();
   }
 
@@ -437,9 +449,10 @@ async function computeConfiguredMetrics({ tenantId = null, branchId = null, enab
     })
       .sort({ expiryDate: 1 })
       .limit(limit)
-      .select('userId branchId expiryDate planName status')
+      .select('userId clientProfileId branchId expiryDate planName status')
       .populate('userId', 'name phone email')
-      .populate('branchId', 'city')
+      .populate('clientProfileId', 'name clientId legacyMemberId phone email')
+      .populate('branchId', 'city name')
       .lean();
   }
 
@@ -579,6 +592,7 @@ async function computeConfiguredMetrics({ tenantId = null, branchId = null, enab
     const limit = rCfg.memberReminder.limit || 10;
     const since = new Date(w.startOfToday.getTime() - Math.max(1, rCfg.memberReminder.daysBefore ?? 1) * 86400000);
     reminderTasks.memberReminder = Notification.find({
+      ...(branchMatch.tenantId ? { tenantId: branchMatch.tenantId } : {}),
       category: { $in: ['MEMBERSHIP', 'PAYMENT', 'PAYMENTS', 'TRAINER'] },
       createdAt: { $gte: since },
     })
@@ -593,6 +607,7 @@ async function computeConfiguredMetrics({ tenantId = null, branchId = null, enab
     const limit = rCfg.generalReminder.limit || 10;
     const since = new Date(w.startOfToday.getTime() - Math.max(1, rCfg.generalReminder.daysBefore ?? 1) * 86400000);
     reminderTasks.generalReminder = Notification.find({
+      ...(branchMatch.tenantId ? { tenantId: branchMatch.tenantId } : {}),
       category: { $in: ['ANNOUNCEMENT', 'SYSTEM'] },
       createdAt: { $gte: since },
     })

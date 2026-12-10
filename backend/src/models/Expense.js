@@ -116,6 +116,8 @@ const expenseSchema = new mongoose.Schema(
 );
 
 expenseSchema.index({ branchId: 1, status: 1, expenseDate: -1 });
+expenseSchema.index({ tenantId: 1, status: 1, expenseDate: -1 });
+expenseSchema.index({ tenantId: 1, branchId: 1, status: 1, expenseDate: -1 });
 expenseSchema.index({ category: 1, status: 1 });
 
 expenseSchema.plugin(tenantPlugin, { compoundDateIndex: true });

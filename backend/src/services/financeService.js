@@ -913,6 +913,14 @@ const computeFinanceSummary = async ({ tenantId = null, branchId = 'ALL', startD
             { $match: { status: 'REFUNDED', ...paymentDateCond } },
             { $group: { _id: null, total: { $sum: { $ifNull: ['$amount', 0] } } } },
           ],
+          todayRefunds: [
+            { $match: { status: 'REFUNDED', date: { $gte: todayRange.start, $lte: todayRange.end } } },
+            { $group: { _id: null, total: { $sum: { $ifNull: ['$amount', 0] } } } },
+          ],
+          thisMonthRefunds: [
+            { $match: { status: 'REFUNDED', date: { $gte: monthRange.start, $lte: monthRange.end } } },
+            { $group: { _id: null, total: { $sum: { $ifNull: ['$amount', 0] } } } },
+          ],
           cashSummary: [
             { $match: { paymentMethod: 'CASH', status: { $in: ['PENDING_APPROVAL', 'PAID', 'REJECTED'] }, ...paymentDateCond } },
             { $group: { _id: '$status', count: { $sum: 1 }, amount: { $sum: { $ifNull: ['$amount', 0] } } } },
@@ -1018,6 +1026,9 @@ const computeFinanceSummary = async ({ tenantId = null, branchId = 'ALL', startD
   const thisYearCollection = roundMoney(pF.thisYearCollection?.[0]?.total || 0);
   const collectedRevenue = roundMoney(pF.collectedRevenue?.[0]?.total || 0);
   const refunds = roundMoney(pF.refunds?.[0]?.total || 0);
+  const todayRefunds = roundMoney(pF.todayRefunds?.[0]?.total || 0);
+  const thisMonthRefunds = roundMoney(pF.thisMonthRefunds?.[0]?.total || 0);
+  const netCollections = roundMoney(collectedRevenue - refunds);
 
   const grossRevenue = roundMoney(iF.activeSummary?.[0]?.total || 0);
   const totalInvoices = iF.activeSummary?.[0]?.count || 0;
@@ -1030,7 +1041,8 @@ const computeFinanceSummary = async ({ tenantId = null, branchId = 'ALL', startD
   const todayExpenses = roundMoney(eF.todayExpenses?.[0]?.total || 0);
 
   const netRevenue = roundMoney(collectedRevenue - refunds - totalExpenses);
-  const monthNetRevenue = roundMoney(thisMonthCollection - monthExpenses);
+  const monthNetRevenue = roundMoney(thisMonthCollection - thisMonthRefunds - monthExpenses);
+  const todayNetRevenue = roundMoney(todayCollection - todayRefunds - todayExpenses);
 
   const methodTotalsMap = {};
   for (const m of pF.methodPeriod || []) {
@@ -1087,14 +1099,18 @@ const computeFinanceSummary = async ({ tenantId = null, branchId = 'ALL', startD
     thisYearCollection,
     grossRevenue,
     collectedRevenue,
+    netCollections,
     pendingBalance,
     refunds,
+    todayRefunds,
+    thisMonthRefunds,
     totalExpenses,
     todayExpenses,
     monthExpenses,
     yearExpenses,
     netRevenue,
     monthNetRevenue,
+    todayNetRevenue,
     totalInvoices,
     pendingInvoicesCount,
     paymentMethodBreakdown,

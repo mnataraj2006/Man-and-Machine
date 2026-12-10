@@ -17,6 +17,9 @@ if (typeof window !== 'undefined') {
     invalidateRequestCachePrefix('admin:/attendance');
     invalidateRequestCachePrefix('admin:/dashboard');
   });
+  window.addEventListener('mm:dashboard-updated', () => {
+    invalidateRequestCachePrefix('admin:/dashboard');
+  });
 }
 
 class AdminService {
@@ -107,8 +110,17 @@ class AdminService {
   }
 
   // 1. Dashboard & KPIs
-  async getDashboardOverview(branchId = 'ALL', range = 'thisMonth') {
-    return this.request(`/dashboard?branchId=${branchId}&range=${range}`);
+  async getDashboardOverview(branchId = 'ALL', range = 'thisMonth', options = {}) {
+    const qs = buildQueryString({
+      branchId,
+      range,
+      startDate: options.startDate,
+      endDate: options.endDate,
+    });
+    return this.request(`/dashboard?${qs}`, {
+      signal: options.signal,
+      skipCache: options.skipCache,
+    });
   }
 
   // 2. Branch Management

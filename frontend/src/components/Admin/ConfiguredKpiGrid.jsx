@@ -14,10 +14,18 @@ import {
 import { DASHBOARD_WIDGET_DEFINITIONS } from '../../config/dashboardWidgetRegistry.js';
 
 const TONE_TEXT = {
-  emerald: 'text-emerald-400',
-  amber: 'text-amber-300',
-  accent: 'text-[#F24B3D]',
-  neutral: 'text-[#F5F5F7]',
+  emerald: 'text-[var(--success)]',
+  amber: 'text-[var(--warning)]',
+  accent: 'text-[var(--accent-primary)]',
+  neutral: 'text-[var(--text-primary)]',
+};
+
+const LABEL_OVERRIDES = {
+  'Active Member Count': 'Active Members',
+  'Present Member Count': "Today's Check-ins",
+  'Total Member Count': 'Total Members',
+  'Membership Expiry Count': 'Expired Memberships',
+  'Active Staff Count': 'Active Staff',
 };
 
 function getKpiIcon(def) {
@@ -47,12 +55,12 @@ export default function ConfiguredKpiGrid({
 
   if (enabledDefinitions.length === 0) {
     return (
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[var(--shadow-card)]">
         <div>
-          <p className="text-sm font-semibold text-[#F5F5F7]">
-            No Dashboard KPIs Enabled
+          <p className="text-sm font-semibold text-[var(--text-primary)]">
+            No dashboard metrics enabled
           </p>
-          <p className="text-xs text-[#9CA0A8] mt-0.5">
+          <p className="text-xs text-[var(--text-muted)] mt-0.5">
             Enable metrics in Settings &rarr; Value Configuration to display them here.
           </p>
         </div>
@@ -60,7 +68,7 @@ export default function ConfiguredKpiGrid({
           <button
             type="button"
             onClick={() => onNavigate('/admin/settings/value-configuration')}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#D62E1F] hover:bg-[#BD2417] text-white text-xs font-semibold cursor-pointer shrink-0 transition-colors"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-xs font-semibold cursor-pointer shrink-0 transition-colors"
           >
             <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Configure Values</span>
@@ -84,6 +92,9 @@ export default function ConfiguredKpiGrid({
             : Number(rawVal || 0).toLocaleString('en-IN');
         const clickable = Boolean(def.route && onNavigate);
         const El = clickable ? 'button' : 'div';
+        const displayLabel = LABEL_OVERRIDES[def.label] || def.label;
+        const isZeroWarning = Number(rawVal || 0) === 0 && (def.tone === 'amber' || def.tone === 'accent');
+        const valueColor = isZeroWarning ? 'text-[var(--text-primary)]' : (TONE_TEXT[def.tone] || TONE_TEXT.neutral);
 
         return (
           <El
@@ -91,22 +102,22 @@ export default function ConfiguredKpiGrid({
             type={clickable ? 'button' : undefined}
             data-kpi-key={def.key}
             onClick={clickable ? () => onNavigate(def.route) : undefined}
-            className={`text-left bg-[#16161A] border border-[#2A2A32] rounded-xl p-4 flex flex-col justify-between transition-colors ${
-              clickable ? 'hover:border-[#F24B3D]/60 hover:bg-[#1E1E24] cursor-pointer' : ''
+            className={`text-left bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4 flex flex-col justify-between shadow-[var(--shadow-card)] transition-colors ${
+              clickable ? 'hover:border-[var(--accent-primary)] hover:bg-[var(--bg-hover)] cursor-pointer' : ''
             }`}
           >
             <div className="flex items-center justify-between gap-2 w-full">
-              <span className="text-xs font-medium text-[#9CA0A8] truncate">
-                {def.label}
+              <span className="text-xs font-medium text-[var(--text-secondary)] truncate">
+                {displayLabel}
               </span>
-              <Icon className="w-4 h-4 text-[#9CA0A8] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <Icon className="w-4 h-4 text-[var(--text-muted)] shrink-0" strokeWidth={1.75} aria-hidden="true" />
             </div>
 
             <div className="mt-2.5 flex flex-col">
-              <span className={`mm-kpi-value ${TONE_TEXT[def.tone] || TONE_TEXT.neutral}`}>
+              <span className={`text-[28px] font-semibold leading-tight mm-tabular ${valueColor}`}>
                 {formattedVal}
               </span>
-              <span className="text-xs text-[#C2C5CC] mt-1 truncate">
+              <span className="text-xs text-[var(--text-muted)] mt-1 truncate">
                 {def.description}
               </span>
             </div>

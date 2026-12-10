@@ -17,7 +17,10 @@ const Exercise = require('../models/Exercise');
 const TrainerBooking = require('../models/TrainerBooking');
 const TrainingAppointment = require('../models/TrainingAppointment');
 const Invoice = require('../models/Invoice');
+const Employee = require('../models/Employee');
+const BiometricDevice = require('../models/BiometricDevice');
 const financeService = require('../services/financeService');
+const biometricDeviceService = require('../services/biometricDeviceService');
 const notificationService = require('../services/notificationService');
 const {
   processTrainerPhotoBuffer,
@@ -182,398 +185,849 @@ const getDateRangeFilter = (range, startDate, endDate, dateField = 'createdAt') 
 // 1. DASHBOARD & KPIS
 // ==========================================
 
+const resolveDashboardRangeWindow = (range = 'thisMonth', startDate = null, endDate = null) => {
+  const { dateStr: todayStr } = getKolkataDateParts();
+  const addDaysStr = (str, delta) => {
+    const d = new Date(`${str}T12:00:00+05:30`);
+    d.setUTCDate(d.getUTCDate() + delta);
+    return getKolkataDateParts(d).dateStr;
+  };
+  const toStart = (str) => new Date(`${str}T00:00:00+05:30`);
+  const toEnd = (str) => new Date(`${str}T23:59:59.999+05:30`);
+
+  if (range === 'today') {
+    const prevStr = addDaysStr(todayStr, -1);
+    return {
+      key: 'today',
+      label: 'Today',
+      startStr: todayStr,
+      endStr: todayStr,
+      start: toStart(todayStr),
+      end: toEnd(todayStr),
+      prevStart: toStart(prevStr),
+      prevEnd: toEnd(prevStr),
+      prevLabel: 'vs yesterday',
+      attendanceDays: 7,
+    };
+  }
+  if (range === '7days') {
+    const startStr = addDaysStr(todayStr, -6);
+    const prevEndStr = addDaysStr(startStr, -1);
+    const prevStartStr = addDaysStr(prevEndStr, -6);
+    return {
+      key: '7days',
+      label: 'Last 7 Days',
+      startStr,
+      endStr: todayStr,
+      start: toStart(startStr),
+      end: toEnd(todayStr),
+      prevStart: toStart(prevStartStr),
+      prevEnd: toEnd(prevEndStr),
+      prevLabel: 'vs prior 7 days',
+      attendanceDays: 7,
+    };
+  }
+  if (range === '30days') {
+    const startStr = addDaysStr(todayStr, -29);
+    const prevEndStr = addDaysStr(startStr, -1);
+    const prevStartStr = addDaysStr(prevEndStr, -29);
+    return {
+      key: '30days',
+      label: 'Last 30 Days',
+      startStr,
+      endStr: todayStr,
+      start: toStart(startStr),
+      end: toEnd(todayStr),
+      prevStart: toStart(prevStartStr),
+      prevEnd: toEnd(prevEndStr),
+      prevLabel: 'vs prior 30 days',
+      attendanceDays: 14,
+    };
+  }
+  if (range === 'lastMonth') {
+    const start = getKolkataStartOfMonth(1);
+    const end = getKolkataEndOfMonth(1);
+    const prevStart = getKolkataStartOfMonth(2);
+    const prevEnd = getKolkataEndOfMonth(2);
+    return {
+      key: 'lastMonth',
+      label: 'Last Month',
+      startStr: getKolkataDateParts(start).dateStr,
+      endStr: getKolkataDateParts(end).dateStr,
+      start,
+      end,
+      prevStart,
+      prevEnd,
+      prevLabel: 'vs prior month',
+      attendanceDays: 14,
+    };
+  }
+  if (range === 'custom' && startDate && endDate) {
+    const sStr = String(startDate).slice(0, 10);
+    const eStr = String(endDate).slice(0, 10);
+    const start = toStart(sStr);
+    const end = toEnd(eStr);
+    const spanDays = Math.max(1, Math.round((end.getTime() - start.getTime()) / 86400000));
+    const prevEndStr = addDaysStr(sStr, -1);
+    const prevStartStr = addDaysStr(prevEndStr, -(spanDays - 1));
+    return {
+      key: 'custom',
+      label: `${sStr} to ${eStr}`,
+      startStr: sStr,
+      endStr: eStr,
+      start,
+      end,
+      prevStart: toStart(prevStartStr),
+      prevEnd: toEnd(prevEndStr),
+      prevLabel: 'vs prior period',
+      attendanceDays: Math.min(30, Math.max(7, spanDays)),
+    };
+  }
+
+  // Default: thisMonth
+  const start = getKolkataStartOfMonth(0);
+  const end = getKolkataEndOfMonth(0);
+  const prevStart = getKolkataStartOfMonth(1);
+  const prevEnd = getKolkataEndOfMonth(1);
+  return {
+    key: 'thisMonth',
+    label: 'This Month',
+    startStr: getKolkataDateParts(start).dateStr,
+    endStr: getKolkataDateParts(end).dateStr,
+    start,
+    end,
+    prevStart,
+    prevEnd,
+    prevLabel: 'vs last month',
+    attendanceDays: 7,
+  };
+};
+
+const hasFinancialViewAccess = (reqUser) => {
+  if (!reqUser) return false;
+  if (['GYM_OWNER', 'ADMIN', 'GYM_ADMIN'].includes(reqUser.role)) return true;
+  const perms = reqUser.effectivePermissions || reqUser.customRole?.permissions || [];
+  if (!Array.isArray(perms)) return false;
+  return (
+    perms.includes('*') ||
+    perms.includes('finance.view') ||
+    perms.includes('payments.view') ||
+    perms.includes('reports.view')
+  );
+};
+
+const resolveMemberDisplay = (doc) => {
+  const cp = doc?.clientProfileId && typeof doc.clientProfileId === 'object' ? doc.clientProfileId : null;
+  const u = doc?.userId && typeof doc.userId === 'object' ? doc.userId : null;
+  const rawName = (cp?.name || u?.name || '').trim();
+  const memberCode = cp?.clientId || cp?.legacyMemberId || (cp?._id ? String(cp._id).slice(-6).toUpperCase() : u?._id ? String(u._id).slice(-6).toUpperCase() : '');
+  const clientProfileId = cp?._id ? String(cp._id) : null;
+  const userId = u?._id ? String(u._id) : null;
+  const isGenericOrMissing = !rawName || rawName.toLowerCase() === 'athlete' || rawName.toLowerCase() === 'client';
+  const displayName = !isGenericOrMissing
+    ? rawName
+    : memberCode
+      ? `Unnamed Member (${memberCode})`
+      : 'Unnamed Member';
+  return {
+    memberName: displayName,
+    memberCode,
+    hasMissingName: isGenericOrMissing,
+    clientProfileId,
+    userId,
+    phone: cp?.phone || u?.phone || '',
+    email: cp?.email || u?.email || '',
+  };
+};
+
 const getDashboardOverview = async (req, res, next) => {
   try {
-    const { branchId, range } = req.query;
+    const { branchId: reqBranchId, range = 'thisMonth', startDate = null, endDate = null } = req.query;
     const tenantId = getTenantId(req);
     const tenantFilter = getTenantFilter(req);
-    const cacheKey = `admin:dashboard:${tenantId || 'GLOBAL'}:${branchId || 'ALL'}:${range || 'thisMonth'}`;
+
+    // Enforce branch-scoped staff authorization
+    const userBranchId = req.user?.branchId?._id || req.user?.branchId || null;
+    const branchId = userBranchId ? String(userBranchId) : reqBranchId || 'ALL';
+
     if (branchId && branchId !== 'ALL' && branchId !== 'all' && mongoose.Types.ObjectId.isValid(branchId) && tenantId) {
       await assertBranchBelongsToTenant(branchId, tenantId);
     }
 
+    const canViewFinance = hasFinancialViewAccess(req.user);
+    const rangeWindow = resolveDashboardRangeWindow(range, startDate, endDate);
+    const cacheKey = `admin:dashboard:${tenantId || 'GLOBAL'}:${branchId}:${rangeWindow.key}:${rangeWindow.startStr}:${rangeWindow.endStr}:${canViewFinance ? 'fin' : 'nofin'}`;
+
     const payload = await dashboardCache.getOrSetCached(cacheKey, 45000, async () => {
-
-    const rawBranchFilter = getBranchFilter(branchId);
-    const branchFilter = { ...tenantFilter, ...rawBranchFilter };
-    const aggTenantFilter = tenantFilter.tenantId
-      ? { tenantId: new mongoose.Types.ObjectId(String(tenantFilter.tenantId)) }
-      : tenantFilter;
-    const aggBranchFilter = {
-      ...aggTenantFilter,
-      ...(rawBranchFilter.branchId ? { branchId: new mongoose.Types.ObjectId(rawBranchFilter.branchId) } : {}),
-    };
-    const now = new Date();
-    const startOfToday = getKolkataStartOfToday();
-    const endOfToday = getKolkataEndOfToday();
-    const startOfMonth = getKolkataStartOfMonth(0);
-    const startOfPrevMonth = getKolkataStartOfMonth(1);
-    const endOfPrevMonth = getKolkataEndOfMonth(1);
-    const sixMonthsStart = new Date(now.getFullYear(), now.getMonth() - 5, 1);
-    const sevenDaysStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
-    const in7Days = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-    const in30Days = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
-
-    const [
-      userFacetAgg,
-      membershipFacetAgg,
-      paymentFacetAgg,
-      attendanceFacetAgg,
-      financeSummary,
-      newEnquiries,
-      branches,
-      recentUsers,
-      recentTrainers,
-      recentPayments,
-      recentAttendances,
-      expiringIn7Days,
-      expiringIn30Days,
-      expiredList,
-      pendingPaymentsAlerts,
-      newEnquiriesAlerts,
-    ] = await Promise.all([
-      User.aggregate([
-        { $match: { ...aggTenantFilter, role: { $in: ['CLIENT', 'TRAINER'] } } },
-        { $project: { role: 1, status: 1, branchId: 1, createdAt: 1 } },
-        {
-          $facet: {
-            totalClients: [{ $match: { role: 'CLIENT', ...aggBranchFilter } }, { $count: 'count' }],
-            activeClients: [{ $match: { role: 'CLIENT', status: 'ACTIVE', ...aggBranchFilter } }, { $count: 'count' }],
-            totalTrainers: [{ $match: { role: 'TRAINER', ...aggBranchFilter } }, { $count: 'count' }],
-            activeTrainers: [{ $match: { role: 'TRAINER', status: 'ACTIVE', ...aggBranchFilter } }, { $count: 'count' }],
-            registrationsChartAgg: [
-              { $match: { role: 'CLIENT', ...aggBranchFilter, createdAt: { $gte: sixMonthsStart } } },
-              {
-                $group: {
-                  _id: { year: { $year: '$createdAt' }, month: { $month: '$createdAt' } },
-                  count: { $sum: 1 },
-                },
-              },
-            ],
-            branchClientAgg: [
-              { $match: { role: 'CLIENT' } },
-              { $group: { _id: '$branchId', count: { $sum: 1 } } },
-            ],
-          },
-        },
-      ]),
-      Membership.aggregate([
-        { $match: aggTenantFilter },
-        { $project: { userId: 1, branchId: 1, status: 1, startDate: 1, expiryDate: 1 } },
-        {
-          $facet: {
-            activeMemberUsers: [
-              {
-                $match: {
-                  ...aggBranchFilter,
-                  userId: { $ne: null },
-                  status: 'ACTIVE',
-                  startDate: { $lte: endOfToday },
-                  expiryDate: { $gte: now },
-                },
-              },
-              { $group: { _id: '$userId' } },
-            ],
-            expiredUsers: [
-              {
-                $match: {
-                  ...aggBranchFilter,
-                  userId: { $ne: null },
-                  $or: [{ status: 'EXPIRED' }, { expiryDate: { $lt: now } }],
-                },
-              },
-              { $group: { _id: '$userId' } },
-            ],
-            branchActiveAgg: [
-              { $match: { status: 'ACTIVE', expiryDate: { $gte: now } } },
-              { $group: { _id: '$branchId', count: { $sum: 1 } } },
-            ],
-            membershipDistAgg: [
-              { $match: aggBranchFilter },
-              { $group: { _id: '$status', count: { $sum: 1 } } },
-            ],
-          },
-        },
-      ]),
-      Payment.aggregate([
-        { $match: aggTenantFilter },
-        { $project: { branchId: 1, status: 1, date: 1, amount: 1 } },
-        {
-          $facet: {
-            prevMonthlyRevAgg: [
-              { $match: { ...aggBranchFilter, status: 'PAID', date: { $gte: startOfPrevMonth, $lte: endOfPrevMonth } } },
-              { $group: { _id: null, total: { $sum: { $ifNull: ['$amount', 0] } } } },
-            ],
-            revenueChartAgg: [
-              { $match: { ...aggBranchFilter, status: 'PAID', date: { $gte: sixMonthsStart } } },
-              {
-                $group: {
-                  _id: { year: { $year: '$date' }, month: { $month: '$date' } },
-                  revenue: { $sum: { $ifNull: ['$amount', 0] } },
-                },
-              },
-            ],
-            branchRevAgg: [
-              { $match: { status: 'PAID', date: { $gte: startOfMonth } } },
-              { $group: { _id: '$branchId', total: { $sum: { $ifNull: ['$amount', 0] } } } },
-            ],
-            paymentDistAgg: [
-              { $match: aggBranchFilter },
-              { $group: { _id: '$status', count: { $sum: 1 }, amount: { $sum: { $ifNull: ['$amount', 0] } } } },
-            ],
-          },
-        },
-      ]),
-      Attendance.aggregate([
-        { $match: { ...aggBranchFilter, date: { $gte: sevenDaysStart } } },
-        { $project: { date: 1 } },
-        {
-          $facet: {
-            todayCount: [{ $match: { date: { $gte: startOfToday } } }, { $count: 'count' }],
-            dailyAttendanceAgg: [
-              {
-                $group: {
-                  _id: { $dateToString: { format: '%Y-%m-%d', date: '$date' } },
-                  count: { $sum: 1 },
-                },
-              },
-            ],
-          },
-        },
-      ]),
-      financeService.computeFinanceSummary({ tenantId, branchId }),
-      Enquiry.countDocuments({ ...branchFilter, status: 'NEW' }),
-      Branch.find({ ...tenantFilter, isActive: true }).select('name city').lean(),
-      User.find({ role: 'CLIENT', ...branchFilter })
-        .sort({ createdAt: -1 })
-        .limit(4)
-        .select('name branchId createdAt')
-        .populate('branchId', 'city')
-        .lean(),
-      User.find({ role: 'TRAINER', ...branchFilter })
-        .sort({ createdAt: -1 })
-        .limit(3)
-        .select('name branchId createdAt')
-        .populate('branchId', 'city')
-        .lean(),
-      Payment.find(branchFilter)
-        .sort({ date: -1 })
-        .limit(4)
-        .select('amount description paymentMethod date userId branchId')
-        .populate('userId', 'name email')
-        .populate('branchId', 'city')
-        .lean(),
-      Attendance.find(branchFilter)
-        .sort({ date: -1 })
-        .limit(4)
-        .select('date checkInTime userId branchId')
-        .populate('userId', 'name')
-        .populate('branchId', 'city')
-        .lean(),
-      Membership.find({ ...branchFilter, status: 'ACTIVE', expiryDate: { $gte: now, $lte: in7Days } })
-        .sort({ expiryDate: 1 })
-        .limit(20)
-        .select('userId branchId expiryDate planName status')
-        .populate('userId', 'name phone email')
-        .populate('branchId', 'city')
-        .lean(),
-      Membership.find({ ...branchFilter, status: 'ACTIVE', expiryDate: { $gte: in7Days, $lte: in30Days } })
-        .sort({ expiryDate: 1 })
-        .limit(20)
-        .select('userId branchId expiryDate planName status')
-        .populate('userId', 'name phone email')
-        .populate('branchId', 'city')
-        .lean(),
-      Membership.find({ ...branchFilter, $or: [{ status: 'EXPIRED' }, { expiryDate: { $lt: now } }] })
-        .sort({ expiryDate: -1 })
-        .limit(6)
-        .select('userId branchId expiryDate planName status')
-        .populate('userId', 'name phone email')
-        .populate('branchId', 'city')
-        .lean(),
-      Payment.find({ ...branchFilter, status: 'PENDING' })
-        .sort({ date: -1 })
-        .limit(6)
-        .select('amount date description userId branchId status')
-        .populate('userId', 'name phone email')
-        .populate('branchId', 'city')
-        .lean(),
-      Enquiry.find({ ...branchFilter, status: 'NEW' })
-        .sort({ createdAt: -1 })
-        .limit(6)
-        .select('name phone email status branchId createdAt')
-        .populate('branchId', 'city')
-        .lean(),
-    ]);
-
-    const uFacet = userFacetAgg[0] || {};
-    const totalClients = uFacet.totalClients?.[0]?.count || 0;
-    const activeClients = uFacet.activeClients?.[0]?.count || 0;
-    const totalTrainers = uFacet.totalTrainers?.[0]?.count || 0;
-    const activeTrainers = uFacet.activeTrainers?.[0]?.count || 0;
-    const registrationsChartAgg = uFacet.registrationsChartAgg || [];
-    const branchClientAgg = uFacet.branchClientAgg || [];
-
-    const mFacet = membershipFacetAgg[0] || {};
-    const activeMemberUserIds = (mFacet.activeMemberUsers || []).map((x) => x._id);
-    const expiredUserIds = (mFacet.expiredUsers || []).map((x) => x._id);
-    const branchActiveAgg = mFacet.branchActiveAgg || [];
-    const membershipDistAgg = mFacet.membershipDistAgg || [];
-
-    const pFacet = paymentFacetAgg[0] || {};
-    const prevMonthlyRevAgg = pFacet.prevMonthlyRevAgg || [];
-    const revenueChartAgg = pFacet.revenueChartAgg || [];
-    const branchRevAgg = pFacet.branchRevAgg || [];
-    const paymentDistAgg = pFacet.paymentDistAgg || [];
-
-    const aFacet = attendanceFacetAgg[0] || {};
-    const todayAttendance = aFacet.todayCount?.[0]?.count || 0;
-    const dailyAttendanceAgg = aFacet.dailyAttendanceAgg || [];
-    const totalBranches = branches.length;
-
-    const validActiveMemberUserIds = activeMemberUserIds.filter(Boolean);
-    const activeMembers = validActiveMemberUserIds.length;
-    const activeUserSet = new Set(validActiveMemberUserIds.map((id) => id.toString()));
-    const expiredMemberships = expiredUserIds.filter((id) => id && !activeUserSet.has(id.toString())).length;
-    const prevMonthlyRevenue = prevMonthlyRevAgg[0]?.total || 0;
-    const pendingPaymentsCount = financeSummary.pendingInvoicesCount;
-    const pendingPaymentsTotal = financeSummary.pendingBalance;
-
-    const revMap = new Map(revenueChartAgg.map((r) => [`${r._id.year}-${r._id.month}`, r.revenue]));
-    const regMap = new Map(registrationsChartAgg.map((r) => [`${r._id.year}-${r._id.month}`, r.count]));
-
-    const revenueChart = [];
-    const registrationsChart = [];
-    for (let i = 5; i >= 0; i--) {
-      const dStart = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const key = `${dStart.getFullYear()}-${dStart.getMonth() + 1}`;
-      const monthLabel = dStart.toLocaleString('default', { month: 'short' });
-      revenueChart.push({
-        month: monthLabel,
-        year: dStart.getFullYear(),
-        revenue: revMap.get(key) || 0,
-      });
-      registrationsChart.push({
-        month: monthLabel,
-        year: dStart.getFullYear(),
-        count: regMap.get(key) || 0,
-      });
-    }
-
-    const attMap = new Map(dailyAttendanceAgg.map((a) => [a._id, a.count]));
-    const dailyAttendanceChart = [];
-    for (let i = 6; i >= 0; i--) {
-      const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
-      const dateStr = dayStart.toISOString().slice(0, 10);
-      dailyAttendanceChart.push({
-        day: dayStart.toLocaleDateString('default', { weekday: 'short' }),
-        date: dateStr,
-        count: attMap.get(dateStr) || 0,
-      });
-    }
-
-    const activeByBranch = new Map(branchActiveAgg.map((x) => [String(x._id), x.count]));
-    const clientsByBranch = new Map(branchClientAgg.map((x) => [String(x._id), x.count]));
-    const revByBranch = new Map(branchRevAgg.map((x) => [String(x._id), x.total]));
-    const branchComparison = branches.map((b) => {
-      const key = String(b._id);
-      return {
-        branchId: b._id,
-        city: b.city,
-        name: b.name,
-        activeCount: activeByBranch.get(key) || 0,
-        clientCount: clientsByBranch.get(key) || 0,
-        monthlyRevenue: revByBranch.get(key) || 0,
+      const rawBranchFilter = getBranchFilter(branchId);
+      const branchFilter = { ...tenantFilter, ...rawBranchFilter };
+      const aggTenantFilter = tenantFilter.tenantId
+        ? { tenantId: new mongoose.Types.ObjectId(String(tenantFilter.tenantId)) }
+        : tenantFilter;
+      const aggOnlyBranchFilter = rawBranchFilter.branchId
+        ? { branchId: new mongoose.Types.ObjectId(rawBranchFilter.branchId) }
+        : {};
+      const aggBranchFilter = {
+        ...aggTenantFilter,
+        ...aggOnlyBranchFilter,
       };
-    });
 
-    const memDistMap = new Map(membershipDistAgg.map((m) => [m._id, m.count]));
-    const membershipDistribution = ['ACTIVE', 'EXPIRED', 'PENDING', 'PAUSED', 'CANCELLED'].map((st) => ({
-      status: st,
-      count: memDistMap.get(st) || 0,
-    }));
+      const now = new Date();
+      const startOfToday = getKolkataStartOfToday();
+      const endOfToday = getKolkataEndOfToday();
+      const tomorrowBase = new Date(startOfToday.getTime() + 86400000);
+      const tomorrowStr = getKolkataDateParts(tomorrowBase).dateStr;
+      const startOfTomorrow = new Date(`${tomorrowStr}T00:00:00+05:30`);
+      const endOfTomorrow = new Date(`${tomorrowStr}T23:59:59.999+05:30`);
+      const in7Days = new Date(endOfToday.getTime() + 7 * 86400000);
+      const sixMonthsStart = getKolkataStartOfMonth(5);
 
-    const payDistMap = new Map(paymentDistAgg.map((p) => [p._id, p]));
-    const paymentDistribution = ['PAID', 'PENDING', 'FAILED', 'REFUNDED'].map((st) => {
-      const row = payDistMap.get(st);
-      return {
-        status: st,
-        count: row?.count || 0,
-        amount: row?.amount || 0,
-      };
-    });
+      const attDays = rangeWindow.attendanceDays || 7;
+      const attStartBase = new Date(startOfToday.getTime() - (attDays - 1) * 86400000);
+      const attStartStr = getKolkataDateParts(attStartBase).dateStr;
+      const attRangeStart = new Date(`${attStartStr}T00:00:00+05:30`);
 
-    const activities = [
-      ...recentUsers.map((u) => ({
-        id: u._id,
-        type: 'NEW_CLIENT',
-        title: 'New Client Registered',
-        description: `${u.name} registered at ${u.branchId?.city || 'HQ'} branch`,
-        timestamp: u.createdAt,
-      })),
-      ...recentTrainers.map((t) => ({
-        id: t._id,
-        type: 'TRAINER_ADDED',
-        title: 'Trainer Onboarded',
-        description: `${t.name} joined as Trainer at ${t.branchId?.city || 'HQ'} branch`,
-        timestamp: t.createdAt,
-      })),
-      ...recentPayments.map((p) => ({
-        id: p._id,
-        type: 'PAYMENT',
-        title: `Payment Received (₹${p.amount})`,
-        description: `${p.userId?.name || 'Client'} - ${p.description} (${p.paymentMethod})`,
-        timestamp: p.date,
-      })),
-      ...recentAttendances.map((a) => ({
-        id: a._id,
-        type: 'ATTENDANCE',
-        title: 'Check-in Recorded',
-        description: `${a.userId?.name || 'Athlete'} entered ${a.branchId?.city || 'gym'}`,
-        timestamp: a.checkInTime || a.date,
-      })),
-    ]
-      .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
-      .slice(0, 10);
-
-    const payload = {
-      success: true,
-      kpis: {
-        totalClients,
-        activeClients,
-        totalTrainers,
-        activeTrainers,
-        totalBranches,
-        todayAttendance,
-        activeMemberships: activeMembers,
-        activeMembers,
-        expiredMemberships,
-        monthlyRevenue: financeSummary.thisMonthCollection,
-        prevMonthlyRevenue,
-        pendingPayments: pendingPaymentsCount,
-        pendingPaymentsTotal,
-        monthlyExpenses: financeSummary.monthExpenses,
-        netRevenue: financeSummary.monthNetRevenue,
-        todayCollection: financeSummary.todayCollection,
+      const [
+        clientProfileAgg,
+        trainerAgg,
+        activeEmployees,
+        membershipFacetAgg,
+        paymentFacetAgg,
+        attendanceFacetAgg,
+        financeSummary,
+        biometricHealth,
         newEnquiries,
-      },
-      charts: {
-        revenueChart,
-        registrationsChart,
-        dailyAttendanceChart,
-        branchComparison,
-        membershipDistribution,
-        paymentDistribution,
-      },
-      activities,
-      alerts: {
-        expiringIn7Days,
-        expiringIn30Days,
-        expiredMemberships: expiredList,
-        pendingPayments: pendingPaymentsAlerts,
-        newEnquiries: newEnquiriesAlerts,
-      },
-    };
+        branches,
+        recentClients,
+        recentMemberships,
+        recentPayments,
+        recentAttendances,
+        recentDevices,
+        expiringIn7DaysRaw,
+        expiredListRaw,
+        pendingPaymentsAlerts,
+      ] = await Promise.all([
+        ClientProfile.aggregate([
+          { $match: { ...aggTenantFilter, isDeleted: { $ne: true } } },
+          { $project: { branchId: 1, status: 1, createdAt: 1 } },
+          {
+            $facet: {
+              totalMembers: [{ $match: aggOnlyBranchFilter }, { $count: 'count' }],
+              activeProfiles: [{ $match: { ...aggOnlyBranchFilter, status: 'ACTIVE' } }, { $count: 'count' }],
+              suspendedProfiles: [{ $match: { ...aggOnlyBranchFilter, status: 'SUSPENDED' } }, { $count: 'count' }],
+              todayRegistrations: [
+                { $match: { ...aggOnlyBranchFilter, createdAt: { $gte: startOfToday, $lte: endOfToday } } },
+                { $count: 'count' },
+              ],
+              periodRegistrations: [
+                { $match: { ...aggOnlyBranchFilter, createdAt: { $gte: rangeWindow.start, $lte: rangeWindow.end } } },
+                { $count: 'count' },
+              ],
+              branchClientAgg: [{ $group: { _id: '$branchId', count: { $sum: 1 } } }],
+            },
+          },
+        ]),
+        User.aggregate([
+          { $match: { ...aggBranchFilter, role: 'TRAINER' } },
+          { $project: { status: 1 } },
+          {
+            $facet: {
+              totalTrainers: [{ $count: 'count' }],
+              activeTrainers: [{ $match: { status: 'ACTIVE' } }, { $count: 'count' }],
+            },
+          },
+        ]),
+        Employee.countDocuments({ ...branchFilter, employmentStatus: 'ACTIVE' }),
+        Membership.aggregate([
+          { $match: aggTenantFilter },
+          { $project: { clientProfileId: 1, userId: 1, branchId: 1, status: 1, startDate: 1, expiryDate: 1 } },
+          {
+            $facet: {
+              activeMemberIds: [
+                {
+                  $match: {
+                    ...aggOnlyBranchFilter,
+                    $or: [{ clientProfileId: { $ne: null } }, { userId: { $ne: null } }],
+                    status: 'ACTIVE',
+                    startDate: { $lte: endOfToday },
+                    expiryDate: { $gte: now },
+                  },
+                },
+                { $group: { _id: { $ifNull: ['$clientProfileId', '$userId'] } } },
+              ],
+              expiredMemberIds: [
+                {
+                  $match: {
+                    ...aggOnlyBranchFilter,
+                    $and: [
+                      { $or: [{ clientProfileId: { $ne: null } }, { userId: { $ne: null } }] },
+                      { $or: [{ status: 'EXPIRED' }, { status: 'ACTIVE', expiryDate: { $lt: now } }] },
+                    ],
+                  },
+                },
+                { $group: { _id: { $ifNull: ['$clientProfileId', '$userId'] } } },
+              ],
+              expiringTodayCount: [
+                { $match: { ...aggOnlyBranchFilter, status: 'ACTIVE', expiryDate: { $gte: startOfToday, $lte: endOfToday } } },
+                { $count: 'count' },
+              ],
+              expiringTomorrowCount: [
+                { $match: { ...aggOnlyBranchFilter, status: 'ACTIVE', expiryDate: { $gte: startOfTomorrow, $lte: endOfTomorrow } } },
+                { $count: 'count' },
+              ],
+              expiring7DaysCount: [
+                { $match: { ...aggOnlyBranchFilter, status: 'ACTIVE', expiryDate: { $gte: startOfToday, $lte: in7Days } } },
+                { $count: 'count' },
+              ],
+              branchActiveAgg: [
+                { $match: { status: 'ACTIVE', startDate: { $lte: endOfToday }, expiryDate: { $gte: now } } },
+                { $group: { _id: '$branchId', count: { $sum: 1 } } },
+              ],
+              membershipDistAgg: [
+                { $match: aggOnlyBranchFilter },
+                {
+                  $project: {
+                    effectiveStatus: {
+                      $cond: [
+                        { $and: [{ $eq: ['$status', 'ACTIVE'] }, { $lt: ['$expiryDate', now] }] },
+                        'EXPIRED',
+                        '$status',
+                      ],
+                    },
+                  },
+                },
+                { $group: { _id: '$effectiveStatus', count: { $sum: 1 } } },
+              ],
+            },
+          },
+        ]),
+        Payment.aggregate([
+          { $match: aggTenantFilter },
+          { $project: { branchId: 1, status: 1, date: 1, amount: 1 } },
+          {
+            $facet: {
+              prevPeriodCollections: [
+                { $match: { ...aggOnlyBranchFilter, status: 'PAID', date: { $gte: rangeWindow.prevStart, $lte: rangeWindow.prevEnd } } },
+                { $group: { _id: null, total: { $sum: { $ifNull: ['$amount', 0] } } } },
+              ],
+              revenueChartAgg: [
+                { $match: { ...aggOnlyBranchFilter, status: 'PAID', date: { $gte: sixMonthsStart } } },
+                {
+                  $group: {
+                    _id: {
+                      year: { $year: { date: '$date', timezone: 'Asia/Kolkata' } },
+                      month: { $month: { date: '$date', timezone: 'Asia/Kolkata' } },
+                    },
+                    revenue: { $sum: { $ifNull: ['$amount', 0] } },
+                  },
+                },
+              ],
+              branchRevAgg: [
+                { $match: { status: 'PAID', date: { $gte: rangeWindow.start, $lte: rangeWindow.end } } },
+                { $group: { _id: '$branchId', total: { $sum: { $ifNull: ['$amount', 0] } } } },
+              ],
+            },
+          },
+        ]),
+        Attendance.aggregate([
+          { $match: { ...aggTenantFilter, date: { $gte: attRangeStart } } },
+          {
+            $project: {
+              branchId: 1,
+              subjectType: 1,
+              eventType: 1,
+              clientProfileId: 1,
+              userId: 1,
+              date: 1,
+              checkInTime: 1,
+              checkOutTime: 1,
+              eventTime: 1,
+            },
+          },
+          {
+            $facet: {
+              todayUniqueMembers: [
+                {
+                  $match: {
+                    ...aggOnlyBranchFilter,
+                    date: { $gte: startOfToday, $lte: endOfToday },
+                    $and: [
+                      { $or: [{ subjectType: 'CLIENT' }, { subjectType: { $exists: false } }] },
+                      { $or: [{ eventType: 'CHECK_IN' }, { eventType: { $exists: false } }, { eventType: 'UNKNOWN' }] },
+                    ],
+                  },
+                },
+                { $group: { _id: { $ifNull: ['$clientProfileId', { $ifNull: ['$userId', '$_id'] }] } } },
+                { $count: 'count' },
+              ],
+              todayCheckInEvents: [
+                {
+                  $match: {
+                    ...aggOnlyBranchFilter,
+                    date: { $gte: startOfToday, $lte: endOfToday },
+                    $and: [
+                      { $or: [{ subjectType: 'CLIENT' }, { subjectType: { $exists: false } }] },
+                      { $or: [{ eventType: 'CHECK_IN' }, { eventType: { $exists: false } }, { eventType: 'UNKNOWN' }] },
+                    ],
+                  },
+                },
+                { $count: 'count' },
+              ],
+              todayCheckOutEvents: [
+                {
+                  $match: {
+                    ...aggOnlyBranchFilter,
+                    date: { $gte: startOfToday, $lte: endOfToday },
+                    $and: [
+                      { $or: [{ subjectType: 'CLIENT' }, { subjectType: { $exists: false } }] },
+                      { $or: [{ eventType: 'CHECK_OUT' }, { checkOutTime: { $ne: null } }] },
+                    ],
+                  },
+                },
+                { $count: 'count' },
+              ],
+              todayLatestPerMember: [
+                {
+                  $match: {
+                    ...aggOnlyBranchFilter,
+                    date: { $gte: startOfToday, $lte: endOfToday },
+                    $or: [{ subjectType: 'CLIENT' }, { subjectType: { $exists: false } }],
+                  },
+                },
+                { $sort: { eventTime: -1, checkInTime: -1, _id: -1 } },
+                {
+                  $group: {
+                    _id: { $ifNull: ['$clientProfileId', { $ifNull: ['$userId', '$_id'] }] },
+                    latestEventType: { $first: '$eventType' },
+                    latestCheckOutTime: { $first: '$checkOutTime' },
+                  },
+                },
+                {
+                  $match: {
+                    latestEventType: { $ne: 'CHECK_OUT' },
+                    latestCheckOutTime: null,
+                  },
+                },
+                { $count: 'count' },
+              ],
+              dailyAttendanceAgg: [
+                {
+                  $match: {
+                    ...aggOnlyBranchFilter,
+                    date: { $gte: attRangeStart, $lte: endOfToday },
+                    $or: [{ subjectType: 'CLIENT' }, { subjectType: { $exists: false } }],
+                  },
+                },
+                {
+                  $group: {
+                    _id: {
+                      dateStr: { $dateToString: { format: '%Y-%m-%d', date: '$date', timezone: 'Asia/Kolkata' } },
+                      memberId: { $ifNull: ['$clientProfileId', { $ifNull: ['$userId', '$_id'] }] },
+                    },
+                    checkIns: {
+                      $sum: {
+                        $cond: [{ $ne: ['$eventType', 'CHECK_OUT'] }, 1, 0],
+                      },
+                    },
+                    checkOuts: {
+                      $sum: {
+                        $cond: [{ $or: [{ $eq: ['$eventType', 'CHECK_OUT'] }, { $ne: ['$checkOutTime', null] }] }, 1, 0],
+                      },
+                    },
+                  },
+                },
+                {
+                  $group: {
+                    _id: '$_id.dateStr',
+                    uniqueMembers: { $sum: { $cond: [{ $gt: ['$checkIns', 0] }, 1, 0] } },
+                    checkInEvents: { $sum: '$checkIns' },
+                    checkOutEvents: { $sum: '$checkOuts' },
+                  },
+                },
+              ],
+              branchAttendanceAgg: [
+                {
+                  $match: {
+                    date: { $gte: rangeWindow.start, $lte: rangeWindow.end },
+                    $and: [
+                      { $or: [{ subjectType: 'CLIENT' }, { subjectType: { $exists: false } }] },
+                      { $or: [{ eventType: 'CHECK_IN' }, { eventType: { $exists: false } }, { eventType: 'UNKNOWN' }] },
+                    ],
+                  },
+                },
+                { $group: { _id: '$branchId', count: { $sum: 1 } } },
+              ],
+            },
+          },
+        ]),
+        canViewFinance && tenantId
+          ? financeService.computeFinanceSummary({
+              tenantId,
+              branchId,
+              startDate: rangeWindow.startStr,
+              endDate: rangeWindow.endStr,
+            })
+          : Promise.resolve(null),
+        biometricDeviceService.getDashboardBiometricHealth({ tenantId, branchId }).catch(() => null),
+        Enquiry.countDocuments({ ...branchFilter, status: 'NEW' }),
+        Branch.find({ ...tenantFilter, isActive: true }).select('name city code').lean(),
+        ClientProfile.find({ ...branchFilter, isDeleted: { $ne: true } })
+          .sort({ createdAt: -1 })
+          .limit(4)
+          .select('name clientId branchId createdAt')
+          .populate('branchId', 'city name')
+          .lean(),
+        Membership.find(branchFilter)
+          .sort({ createdAt: -1 })
+          .limit(4)
+          .select('planName status clientProfileId userId branchId createdAt')
+          .populate('clientProfileId', 'name clientId')
+          .populate('userId', 'name')
+          .populate('branchId', 'city name')
+          .lean(),
+        canViewFinance
+          ? Payment.find({ ...branchFilter, status: { $in: ['PAID', 'REFUNDED'] } })
+              .sort({ date: -1 })
+              .limit(4)
+              .select('amount status description paymentMethod date userId clientProfileId branchId')
+              .populate('clientProfileId', 'name clientId')
+              .populate('userId', 'name')
+              .populate('branchId', 'city name')
+              .lean()
+          : Promise.resolve([]),
+        Attendance.find({
+          ...branchFilter,
+          $or: [{ subjectType: 'CLIENT' }, { subjectType: { $exists: false } }],
+        })
+          .sort({ eventTime: -1, checkInTime: -1, date: -1 })
+          .limit(5)
+          .select('date checkInTime checkOutTime eventTime eventType userId clientProfileId branchId')
+          .populate('clientProfileId', 'name clientId')
+          .populate('userId', 'name')
+          .populate('branchId', 'city name')
+          .lean(),
+        BiometricDevice.find({ ...branchFilter, isDeleted: { $ne: true }, status: { $ne: 'DELETED' } })
+          .sort({ updatedAt: -1 })
+          .limit(3)
+          .select('deviceName status isActive lastSeenAt branchId updatedAt')
+          .populate('branchId', 'city name')
+          .lean(),
+        Membership.find({ ...branchFilter, status: 'ACTIVE', expiryDate: { $gte: startOfToday, $lte: in7Days } })
+          .sort({ expiryDate: 1 })
+          .limit(10)
+          .select('userId clientProfileId branchId expiryDate planName status')
+          .populate('clientProfileId', 'name clientId legacyMemberId phone email')
+          .populate('userId', 'name phone email')
+          .populate('branchId', 'city name')
+          .lean(),
+        Membership.find({
+          ...branchFilter,
+          $or: [{ status: 'EXPIRED' }, { status: 'ACTIVE', expiryDate: { $lt: startOfToday } }],
+        })
+          .sort({ expiryDate: -1 })
+          .limit(10)
+          .select('userId clientProfileId branchId expiryDate planName status')
+          .populate('clientProfileId', 'name clientId legacyMemberId phone email')
+          .populate('userId', 'name phone email')
+          .populate('branchId', 'city name')
+          .lean(),
+        canViewFinance
+          ? Invoice.find({ ...branchFilter, status: { $in: ['PENDING', 'PARTIALLY_PAID'] }, balanceAmount: { $gt: 0 } })
+              .sort({ dueDate: 1, invoiceDate: -1 })
+              .limit(10)
+              .select('invoiceNumber balanceAmount dueDate clientId clientProfileId branchId')
+              .populate('clientProfileId', 'name clientId')
+              .populate('clientId', 'name')
+              .populate('branchId', 'city name')
+              .lean()
+          : Promise.resolve([]),
+      ]);
+
+      const cpFacet = clientProfileAgg[0] || {};
+      const totalClients = cpFacet.totalMembers?.[0]?.count || 0;
+      const activeProfiles = cpFacet.activeProfiles?.[0]?.count || 0;
+      const suspendedProfiles = cpFacet.suspendedProfiles?.[0]?.count || 0;
+      const todayRegistrations = cpFacet.todayRegistrations?.[0]?.count || 0;
+      const periodRegistrations = cpFacet.periodRegistrations?.[0]?.count || 0;
+      const branchClientAgg = cpFacet.branchClientAgg || [];
+
+      const tFacet = trainerAgg[0] || {};
+      const totalTrainers = tFacet.totalTrainers?.[0]?.count || 0;
+      const activeTrainers = tFacet.activeTrainers?.[0]?.count || 0;
+
+      const mFacet = membershipFacetAgg[0] || {};
+      const activeMemberIds = (mFacet.activeMemberIds || []).map((x) => x._id).filter(Boolean);
+      const expiredMemberIds = (mFacet.expiredMemberIds || []).map((x) => x._id).filter(Boolean);
+      const activeMembers = activeMemberIds.length;
+      const activeUserSet = new Set(activeMemberIds.map((id) => String(id)));
+      const expiredMemberships = expiredMemberIds.filter((id) => !activeUserSet.has(String(id))).length;
+      const expiringTodayCount = mFacet.expiringTodayCount?.[0]?.count || 0;
+      const expiringTomorrowCount = mFacet.expiringTomorrowCount?.[0]?.count || 0;
+      const expiring7DaysCount = mFacet.expiring7DaysCount?.[0]?.count || 0;
+      const branchActiveAgg = mFacet.branchActiveAgg || [];
+      const membershipDistAgg = mFacet.membershipDistAgg || [];
+
+      const pFacet = paymentFacetAgg[0] || {};
+      const prevPeriodCollections = pFacet.prevPeriodCollections?.[0]?.total || 0;
+      const revenueChartAgg = pFacet.revenueChartAgg || [];
+      const branchRevAgg = pFacet.branchRevAgg || [];
+
+      const aFacet = attendanceFacetAgg[0] || {};
+      const todayUniqueCheckIns = aFacet.todayUniqueMembers?.[0]?.count || 0;
+      const todayCheckInEvents = aFacet.todayCheckInEvents?.[0]?.count || 0;
+      const todayCheckOutEvents = aFacet.todayCheckOutEvents?.[0]?.count || 0;
+      const dailyAttendanceAgg = aFacet.dailyAttendanceAgg || [];
+      const branchAttendanceAgg = aFacet.branchAttendanceAgg || [];
+
+      // Only report currentlyInside when a CHECK_OUT device is configured or check-outs occurred today
+      const canCalculateOccupancy = Boolean(biometricHealth?.hasCheckOutDevice) || todayCheckOutEvents > 0;
+      const currentlyInside = canCalculateOccupancy ? aFacet.todayLatestPerMember?.[0]?.count || 0 : null;
+
+      // 6-Month Collections Trend (IST)
+      const revMap = new Map(revenueChartAgg.map((r) => [`${r._id.year}-${r._id.month}`, r.revenue]));
+      const { year: curYear, month: curMonth } = getKolkataDateParts(now);
+      const revenueChart = [];
+      for (let i = 5; i >= 0; i--) {
+        let m = curMonth - i;
+        let y = curYear;
+        while (m < 1) {
+          m += 12;
+          y -= 1;
+        }
+        const dSample = new Date(Date.UTC(y, m - 1, 15));
+        const monthLabel = dSample.toLocaleString('en-US', { month: 'short', timeZone: 'Asia/Kolkata' });
+        revenueChart.push({
+          month: monthLabel,
+          year: y,
+          revenue: canViewFinance ? revMap.get(`${y}-${m}`) || 0 : 0,
+        });
+      }
+
+      // Daily Attendance Trend (IST)
+      const attMap = new Map(dailyAttendanceAgg.map((a) => [a._id, a]));
+      const dailyAttendanceChart = [];
+      for (let i = attDays - 1; i >= 0; i--) {
+        const dayBase = new Date(startOfToday.getTime() - i * 86400000);
+        const { dateStr } = getKolkataDateParts(dayBase);
+        const row = attMap.get(dateStr);
+        dailyAttendanceChart.push({
+          day: dayBase.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'Asia/Kolkata' }),
+          dateLabel: dayBase.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }),
+          date: dateStr,
+          count: row?.uniqueMembers || 0,
+          checkInEvents: row?.checkInEvents || 0,
+          checkOutEvents: row?.checkOutEvents || 0,
+        });
+      }
+
+      // Branch Comparison
+      const activeByBranch = new Map(branchActiveAgg.map((x) => [String(x._id), x.count]));
+      const clientsByBranch = new Map(branchClientAgg.map((x) => [String(x._id), x.count]));
+      const revByBranch = new Map(branchRevAgg.map((x) => [String(x._id), x.total]));
+      const attByBranch = new Map(branchAttendanceAgg.map((x) => [String(x._id), x.count]));
+      const branchComparison = branches.map((b) => {
+        const key = String(b._id);
+        return {
+          branchId: b._id,
+          city: b.city || b.name,
+          name: b.name,
+          activeCount: activeByBranch.get(key) || 0,
+          clientCount: clientsByBranch.get(key) || 0,
+          attendanceCount: attByBranch.get(key) || 0,
+          monthlyRevenue: canViewFinance ? revByBranch.get(key) || 0 : null,
+        };
+      });
+
+      // Membership Status Distribution (mutually exclusive)
+      const memDistMap = new Map(membershipDistAgg.map((m) => [m._id, m.count]));
+      const membershipDistribution = [
+        { status: 'ACTIVE', label: 'Active', count: memDistMap.get('ACTIVE') || 0 },
+        { status: 'EXPIRED', label: 'Expired', count: memDistMap.get('EXPIRED') || 0 },
+        { status: 'FROZEN', label: 'Frozen', count: memDistMap.get('FROZEN') || 0 },
+        { status: 'PAUSED', label: 'Paused', count: memDistMap.get('PAUSED') || 0 },
+        { status: 'PENDING', label: 'Pending', count: (memDistMap.get('PENDING') || 0) + (memDistMap.get('PENDING_PAYMENT') || 0) },
+        { status: 'CANCELLED', label: 'Cancelled', count: memDistMap.get('CANCELLED') || 0 },
+      ];
+
+      // Normalize expiry & overdue lists with real member names
+      const formatMembershipReminder = (m) => {
+        const resolved = resolveMemberDisplay(m);
+        return {
+          _id: m._id,
+          memberName: resolved.memberName,
+          memberCode: resolved.memberCode,
+          hasMissingName: resolved.hasMissingName,
+          clientProfileId: resolved.clientProfileId,
+          userId: resolved.userId,
+          phone: resolved.phone,
+          planName: m.planName || 'Membership',
+          expiryDate: m.expiryDate,
+          status: m.status,
+          branchName: m.branchId?.city || m.branchId?.name || '',
+        };
+      };
+
+      const expiringIn7Days = expiringIn7DaysRaw.map(formatMembershipReminder);
+      const expiredMembershipsList = expiredListRaw.map(formatMembershipReminder);
+
+      // Recent Gym Events
+      const activities = [
+        ...recentClients.map((c) => ({
+          id: `client-${c._id}`,
+          type: 'MEMBER_REGISTERED',
+          title: 'Member registered',
+          memberName: c.name || (c.clientId ? `Unnamed Member (${c.clientId})` : 'Unnamed Member'),
+          description: `${c.name || 'New member'} joined`,
+          branchName: c.branchId?.city || c.branchId?.name || 'Main Branch',
+          timestamp: c.createdAt,
+          route: c.clientId ? `/admin/clients?search=${encodeURIComponent(c.clientId)}` : '/admin/clients',
+        })),
+        ...recentMemberships.map((m) => {
+          const resolved = resolveMemberDisplay(m);
+          return {
+            id: `mem-${m._id}`,
+            type: 'MEMBERSHIP_CREATED',
+            title: 'Membership assigned',
+            memberName: resolved.memberName,
+            description: `${resolved.memberName} • ${m.planName}`,
+            branchName: m.branchId?.city || m.branchId?.name || 'Main Branch',
+            timestamp: m.createdAt,
+            route: '/admin/memberships',
+          };
+        }),
+        ...recentPayments.map((p) => {
+          const resolved = resolveMemberDisplay(p);
+          const isRefund = p.status === 'REFUNDED';
+          return {
+            id: `pay-${p._id}`,
+            type: isRefund ? 'PAYMENT_REFUNDED' : 'PAYMENT_RECEIVED',
+            title: isRefund
+              ? `Refund processed (₹${Number(p.amount || 0).toLocaleString('en-IN')})`
+              : `Payment received (₹${Number(p.amount || 0).toLocaleString('en-IN')})`,
+            memberName: resolved.memberName,
+            description: `${resolved.memberName} • ${p.paymentMethod || 'Payment'}`,
+            branchName: p.branchId?.city || p.branchId?.name || 'Main Branch',
+            timestamp: p.date,
+            route: '/admin/payments',
+          };
+        }),
+        ...recentAttendances.map((a) => {
+          const resolved = resolveMemberDisplay(a);
+          const isOut = a.eventType === 'CHECK_OUT' || Boolean(a.checkOutTime);
+          return {
+            id: `att-${a._id}`,
+            type: isOut ? 'CHECK_OUT' : 'CHECK_IN',
+            title: isOut ? 'Member check-out' : 'Member check-in',
+            memberName: resolved.memberName,
+            description: `${resolved.memberName} ${isOut ? 'checked out' : 'checked in'}`,
+            branchName: a.branchId?.city || a.branchId?.name || 'Main Branch',
+            timestamp: a.eventTime || a.checkOutTime || a.checkInTime || a.date,
+            route: '/admin/attendance',
+          };
+        }),
+        ...recentDevices.map((d) => ({
+          id: `dev-${d._id}`,
+          type: 'DEVICE_STATUS',
+          title: `Biometric device ${d.status === 'ONLINE' ? 'online' : d.status?.toLowerCase() || 'updated'}`,
+          memberName: d.deviceName,
+          description: `${d.deviceName} (${d.status || 'OFFLINE'})`,
+          branchName: d.branchId?.city || d.branchId?.name || 'Main Branch',
+          timestamp: d.lastSeenAt || d.updatedAt,
+          route: '/admin/biometric',
+        })),
+      ]
+        .filter((a) => a.timestamp)
+        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
+        .slice(0, 10);
+
+      const periodCollections = canViewFinance ? financeSummary?.collectedRevenue ?? 0 : null;
+      const periodRefunds = canViewFinance ? financeSummary?.refunds ?? 0 : null;
+      const periodNetCollections = canViewFinance ? financeSummary?.netCollections ?? 0 : null;
+      const periodExpenses = canViewFinance ? financeSummary?.totalExpenses ?? 0 : null;
+      const periodNetOperatingIncome = canViewFinance ? financeSummary?.netRevenue ?? 0 : null;
+      const pendingPaymentsTotal = canViewFinance ? financeSummary?.pendingBalance ?? 0 : null;
+      const pendingPaymentsCount = canViewFinance ? financeSummary?.pendingInvoicesCount ?? 0 : null;
+
+      let collectionsChangePct = null;
+      if (canViewFinance && prevPeriodCollections > 0 && periodCollections !== null) {
+        collectionsChangePct = Math.round(((periodCollections - prevPeriodCollections) / prevPeriodCollections) * 100);
+      }
+
+      return {
+        success: true,
+        generatedAt: new Date().toISOString(),
+        period: {
+          key: rangeWindow.key,
+          label: rangeWindow.label,
+          startDate: rangeWindow.startStr,
+          endDate: rangeWindow.endStr,
+          prevLabel: rangeWindow.prevLabel,
+        },
+        permissions: {
+          canViewFinance,
+        },
+        kpis: {
+          totalClients,
+          activeProfiles,
+          suspendedProfiles,
+          activeMembers,
+          activeMemberships: activeMembers,
+          expiredMemberships,
+          todayAttendance: todayUniqueCheckIns,
+          todayUniqueCheckIns,
+          todayCheckInEvents,
+          todayCheckOutEvents,
+          currentlyInside,
+          totalTrainers,
+          activeTrainers,
+          activeEmployees,
+          totalBranches: branches.length,
+          todayRegistrations,
+          periodRegistrations,
+          newEnquiries,
+          // Financial metrics for selected period
+          periodCollections,
+          periodRefunds,
+          periodNetCollections,
+          periodExpenses,
+          periodNetOperatingIncome,
+          prevPeriodCollections: canViewFinance ? prevPeriodCollections : null,
+          collectionsChangePct,
+          pendingPayments: pendingPaymentsCount,
+          pendingPaymentsTotal,
+          // Backward-compatible aliases
+          monthlyRevenue: canViewFinance ? financeSummary?.thisMonthCollection ?? 0 : null,
+          monthlyExpenses: canViewFinance ? financeSummary?.monthExpenses ?? 0 : null,
+          netRevenue: canViewFinance ? financeSummary?.monthNetRevenue ?? 0 : null,
+          todayCollection: canViewFinance ? financeSummary?.todayCollection ?? 0 : null,
+        },
+        charts: {
+          revenueChart,
+          dailyAttendanceChart,
+          branchComparison,
+          membershipDistribution,
+        },
+        biometricHealth,
+        activities,
+        alerts: {
+          expiringTodayCount,
+          expiringTomorrowCount,
+          expiring7DaysCount,
+          expiredTotalCount: expiredMemberships,
+          expiringIn7Days,
+          expiredMemberships: expiredMembershipsList,
+          pendingPaymentsCount: pendingPaymentsCount || 0,
+          pendingPayments: pendingPaymentsAlerts.map((inv) => ({
+            _id: inv._id,
+            invoiceNumber: inv.invoiceNumber,
+            balanceAmount: inv.balanceAmount,
+            dueDate: inv.dueDate,
+            memberName: inv.clientProfileId?.name || inv.clientId?.name || 'Unnamed Member',
+            memberCode: inv.clientProfileId?.clientId || '',
+            branchName: inv.branchId?.city || inv.branchId?.name || '',
+          })),
+        },
+      };
     });
 
     res.status(200).json(payload);

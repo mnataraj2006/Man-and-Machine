@@ -44,6 +44,7 @@ export const AdminContext = createContext({
   setSelectedBranch: () => {},
   branches: [],
   refreshBranches: () => {},
+  hasFeature: () => true,
 });
 
 export const useAdmin = () => useContext(AdminContext);
@@ -234,6 +235,7 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
         setSelectedBranch,
         branches,
         refreshBranches: fetchBranches,
+        hasFeature,
       }}
     >
       <AttendanceNotificationProvider selectedBranch={selectedBranch} onNavigate={handleNav}>
@@ -399,11 +401,6 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
                 </div>
 
                 <NotificationBell onNavigate={handleNav} />
-
-                <div className="hidden xl:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#16161A] border border-[#2A2A32] text-[#C2C5CC] text-xs font-medium">
-                  <ShieldAlert className="w-3.5 h-3.5 text-[#F24B3D]" aria-hidden="true" />
-                  <span>Scope: {activeBranchName}</span>
-                </div>
               </div>
             </header>
 

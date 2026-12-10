@@ -197,6 +197,8 @@ const invoiceSchema = new mongoose.Schema(
 
 invoiceSchema.index({ branchId: 1, invoiceDate: -1 });
 invoiceSchema.index({ status: 1, balanceAmount: -1 });
+invoiceSchema.index({ tenantId: 1, status: 1, balanceAmount: -1 });
+invoiceSchema.index({ tenantId: 1, branchId: 1, status: 1, balanceAmount: -1 });
 invoiceSchema.index({ clientId: 1, invoiceDate: -1 });
 
 invoiceSchema.pre('save', function () {

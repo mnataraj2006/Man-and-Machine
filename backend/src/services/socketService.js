@@ -211,6 +211,12 @@ const emitClientAttendanceNotification = (payload) =>
 const emitAttendanceUpdated = (payload) =>
   emitToAuthorizedBranchRooms('attendance:updated', payload);
 
+/**
+ * Broadcast targeted dashboard invalidation/update events to authorized branch rooms.
+ */
+const emitDashboardUpdated = (payload) =>
+  emitToAuthorizedBranchRooms('dashboard:updated', payload);
+
 module.exports = {
   initSocketServer,
   getIO,
@@ -221,4 +227,5 @@ module.exports = {
   emitEmployeeAttendanceNotification,
   emitClientAttendanceNotification,
   emitAttendanceUpdated,
+  emitDashboardUpdated,
 };

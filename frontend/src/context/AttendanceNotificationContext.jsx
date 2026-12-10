@@ -285,11 +285,19 @@ export function AttendanceNotificationProvider({ children, selectedBranch = 'ALL
       }
       window.dispatchEvent(new CustomEvent('mm:attendance-updated', { detail: payload }));
     });
+    socket.on('dashboard:updated', (payload) => {
+      const activeBranch = selectedBranchRef.current;
+      if (activeBranch && activeBranch !== 'ALL' && payload?.branchId && String(payload.branchId) !== String(activeBranch)) {
+        return;
+      }
+      window.dispatchEvent(new CustomEvent('mm:dashboard-updated', { detail: payload }));
+    });
 
     return () => {
       socket.off('attendance:employee', handleIncomingNotification);
       socket.off('attendance:client', handleIncomingNotification);
       socket.off('attendance:updated');
+      socket.off('dashboard:updated');
       socket.disconnect();
       setSocketConnected(false);
     };
