@@ -15,14 +15,14 @@ export const DASHBOARD_WIDGET_DEFINITIONS = [
   { key: 'todayRenewalMembershipCount', label: "Today's Renewal Membership Count", category: 'membership', description: 'Membership renewals recorded today', format: 'number', tone: 'accent', route: '/admin/memberships' },
   { key: 'weekRenewalMembershipCount', label: "This Week's Renewal Membership Count", category: 'membership', description: 'Membership renewals recorded this week', format: 'number', tone: 'accent', route: '/admin/memberships' },
   { key: 'monthRenewalMembershipCount', label: "This Month's Renewal Membership Count", category: 'membership', description: 'Membership renewals recorded this month', format: 'number', tone: 'accent', route: '/admin/memberships' },
-  { key: 'activeMemberCount', label: 'Active Member Count', category: 'membership', description: 'Members with valid active membership pass', format: 'number', tone: 'emerald', route: '/admin/memberships' },
+  { key: 'activeMemberCount', label: 'Active Member Count', category: 'membership', description: 'Members with valid active membership pass', format: 'number', tone: 'emerald', route: '/admin/clients?membershipStatus=ACTIVE' },
   { key: 'inactiveMemberCount', label: 'Inactive Member Count', category: 'membership', description: 'Registered clients without an active pass', format: 'number', tone: 'amber', route: '/admin/clients' },
-  { key: 'presentMemberCount', label: 'Present Member Count', category: 'membership', description: 'Member check-ins recorded today', format: 'number', tone: 'accent', route: '/admin/attendance' },
+  { key: 'presentMemberCount', label: 'Present Member Count', category: 'membership', description: 'Member check-ins recorded today', format: 'number', tone: 'accent', route: '/admin/attendance?datePreset=TODAY&eventType=CHECK_IN' },
   { key: 'totalMemberCount', label: 'Total Member Count', category: 'membership', description: 'Total registered gym clients', format: 'number', tone: 'neutral', route: '/admin/clients' },
-  { key: 'membershipExpiryCount', label: 'Membership Expiry Count', category: 'membership', description: 'Expired members needing renewal', format: 'number', tone: 'amber', route: '/admin/memberships' },
-  { key: 'todayPlanExpiry', label: "Today's Plan Expiry", category: 'membership', description: 'Active plans expiring today', format: 'number', tone: 'amber', route: '/admin/memberships' },
-  { key: 'weekPlanExpiry', label: "This Week's Plan Expiry", category: 'membership', description: 'Active plans expiring this week', format: 'number', tone: 'amber', route: '/admin/memberships' },
-  { key: 'monthPlanExpiry', label: "This Month's Plan Expiry", category: 'membership', description: 'Active plans expiring this month', format: 'number', tone: 'amber', route: '/admin/memberships' },
+  { key: 'membershipExpiryCount', label: 'Membership Expiry Count', category: 'membership', description: 'Expired members needing renewal', format: 'number', tone: 'amber', route: '/admin/memberships?status=EXPIRED' },
+  { key: 'todayPlanExpiry', label: "Today's Plan Expiry", category: 'membership', description: 'Active plans expiring today', format: 'number', tone: 'amber', route: '/admin/memberships?status=EXPIRING_SOON' },
+  { key: 'weekPlanExpiry', label: "This Week's Plan Expiry", category: 'membership', description: 'Active plans expiring this week', format: 'number', tone: 'amber', route: '/admin/memberships?status=EXPIRING_SOON' },
+  { key: 'monthPlanExpiry', label: "This Month's Plan Expiry", category: 'membership', description: 'Active plans expiring this month', format: 'number', tone: 'amber', route: '/admin/memberships?status=EXPIRING_SOON' },
 
   // Finance (10)
   { key: 'todayCollection', label: "Today's Collection", category: 'finance', description: 'Confirmed paid collections today', format: 'currency', tone: 'emerald', route: '/admin/finance/collections/daily' },
@@ -42,7 +42,7 @@ export const DASHBOARD_WIDGET_DEFINITIONS = [
   { key: 'monthLeadCount', label: "This Month's Lead Count", category: 'leads_staff', description: 'New enquiries received this month', format: 'number', tone: 'neutral', route: '/admin/clients' },
   { key: 'leadReminderCount', label: 'Lead Reminder Count', category: 'leads_staff', description: 'Open enquiries due for follow-up', format: 'number', tone: 'amber', route: '/admin/clients' },
   { key: 'presentStaffCount', label: 'Present Staff Count', category: 'leads_staff', description: 'Employees & trainers checked in today', format: 'number', tone: 'emerald', route: '/admin/employees' },
-  { key: 'activeStaffCount', label: 'Active Staff Count', category: 'leads_staff', description: 'Total active employees & trainers', format: 'number', tone: 'neutral', route: '/admin/employees' },
+  { key: 'activeStaffCount', label: 'Active Staff Count', category: 'leads_staff', description: 'Total active employees & trainers', format: 'number', tone: 'neutral', route: '/admin/employees?status=ACTIVE' },
 ];
 
 export const REMINDER_LIST_DEFINITIONS = [

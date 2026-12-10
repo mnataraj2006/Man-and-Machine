@@ -99,11 +99,47 @@ const RouteFallback = () => (
 
 const PortalContentFallback = () => (
   <div className="space-y-4 animate-pulse py-2" aria-busy="true" aria-label="Loading view">
-    <div className="h-8 w-56 rounded-lg bg-[#16161A] border border-[#202027]" />
-    <div className="h-28 rounded-xl bg-[#16161A] border border-[#202027]" />
-    <div className="h-56 rounded-xl bg-[#16161A] border border-[#202027]" />
+    <div className="h-8 w-56 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)]" />
+    <div className="h-28 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)]" />
+    <div className="h-56 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)]" />
   </div>
 );
+
+class RouteErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, message: error?.message || 'Unable to render this page.' };
+  }
+
+  componentDidUpdate(prevProps) {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
+      this.setState({ hasError: false, message: '' });
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-5 space-y-3 text-red-900">
+          <p className="text-sm font-semibold">Failed to load page content</p>
+          <p className="text-xs text-red-800">{this.state.message}</p>
+          <button
+            type="button"
+            onClick={() => this.setState({ hasError: false, message: '' })}
+            className="px-3.5 py-1.5 rounded-md bg-white border border-red-200 text-xs font-semibold text-red-900 cursor-pointer"
+          >
+            Retry
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 function FeatureGate({ featureCode, featureLabel, portalType = 'admin', dashboardPath = '/admin/dashboard', onNavigate, children }) {
   const user = authService.getUser();
@@ -142,9 +178,11 @@ function AdminPortalShell({ onNavigate, onLogout }) {
 
   return (
     <AdminLayout currentPath={location.pathname} onNavigate={onNavigate} onLogout={onLogout}>
-      <Suspense key={location.pathname} fallback={<PortalContentFallback />}>
-        <Outlet />
-      </Suspense>
+      <RouteErrorBoundary resetKey={location.pathname}>
+        <Suspense key={location.pathname} fallback={<PortalContentFallback />}>
+          <Outlet />
+        </Suspense>
+      </RouteErrorBoundary>
     </AdminLayout>
   );
 }
@@ -465,6 +503,7 @@ export default function App() {
         <Route path="memberships" element={<AdminMemberships onNavigate={navigate} />} />
         <Route path="attendance" element={<AdminAttendance onNavigate={navigate} />} />
         <Route path="biometric/*" element={<FeatureGate featureCode="BIOMETRIC_INTEGRATION" featureLabel="Biometric Devices & Access" onNavigate={navigate}><AdminBiometricDevices onNavigate={navigate} /></FeatureGate>} />
+        <Route path="biometric-devices/*" element={<PreserveSearchRedirect to="/admin/biometric" />} />
         <Route path="migration" element={<AdminMigrationCenter />} />
         <Route path="payments" element={<AdminPayments onNavigate={navigate} />} />
         <Route path="finance" element={<FeatureGate featureCode="FINANCIAL_ANALYTICS" featureLabel="Finance & Invoices" onNavigate={navigate}><AdminFinanceSummary onNavigate={navigate} /></FeatureGate>} />

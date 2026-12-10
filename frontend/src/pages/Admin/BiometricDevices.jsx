@@ -146,7 +146,7 @@ export default function BiometricDevices({ onNavigate = null }) {
   const normalizedTab =
     rawTab === 'controllers'
       ? 'access-control'
-      : rawTab === 'bridges'
+      : rawTab === 'bridge' || rawTab === 'bridges' || rawTab === 'sync'
         ? 'diagnostics'
         : rawTab === 'manual' || rawTab === 'migration'
           ? 'enrollments'
@@ -156,6 +156,14 @@ export default function BiometricDevices({ onNavigate = null }) {
   const rawSub = searchParams.get('sub') || (rawTab === 'manual' ? 'manual' : rawTab === 'migration' ? 'migration' : 'requests');
   const activeTab = normalizedTab;
   const enrollmentSubTab = VALID_ENROLLMENT_SUBS.has(rawSub) ? rawSub : 'requests';
+  const rawDeviceStatus = String(searchParams.get('status') || 'ALL').toUpperCase();
+  const deviceStatusFilter = ['ONLINE', 'OFFLINE', 'SYNCING', 'ERROR'].includes(rawDeviceStatus) ? rawDeviceStatus : 'ALL';
+
+  const clearDeviceStatusFilter = useCallback(() => {
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('status');
+    setSearchParams(nextParams);
+  }, [searchParams, setSearchParams]);
 
   const setActiveTab = useCallback(
     (nextTab, nextSub = null) => {
@@ -1407,8 +1415,25 @@ export default function BiometricDevices({ onNavigate = null }) {
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {devices.map((d) => {
+          <div className="space-y-3">
+            {deviceStatusFilter !== 'ALL' && (
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-[#2A2A32] bg-[#16161A] px-3.5 py-2 text-xs">
+                <span className="text-[#C2C5CC]">
+                  Showing devices with status: <strong className="text-white">{deviceStatusFilter}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={clearDeviceStatusFilter}
+                  className="font-semibold text-[#F24B3D] hover:underline cursor-pointer"
+                >
+                  Show all devices
+                </button>
+              </div>
+            )}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {devices
+                .filter((d) => deviceStatusFilter === 'ALL' || d.effectiveStatus === deviceStatusFilter)
+                .map((d) => {
               const pill = getStatusPill(d.effectiveStatus);
               return (
                 <div
@@ -1624,6 +1649,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                 </div>
               );
             })}
+            </div>
           </div>
         )
       )}

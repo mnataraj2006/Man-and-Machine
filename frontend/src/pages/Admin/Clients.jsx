@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
   Search,
   Download,
@@ -55,19 +56,17 @@ export default function Clients({ onNavigate = null }) {
   const [pageSize, setPageSize] = useState(25);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
+  const [searchParams] = useSearchParams();
   const [summary, setSummary] = useState(null);
   const [sortBy, setSortBy] = useState('createdAt');
   const [sortOrder, setSortOrder] = useState('desc');
-  const [search, setSearch] = useState(() => {
-    try {
-      return new URLSearchParams(window.location.search).get('search') || '';
-    } catch {
-      return '';
-    }
-  });
-  const [appliedSearch, setAppliedSearch] = useState('');
+  const [search, setSearch] = useState(() => searchParams.get('search') || '');
+  const [appliedSearch, setAppliedSearch] = useState(() => searchParams.get('search') || '');
   const [branchFilter, setBranchFilter] = useState(selectedBranch);
-  const [membershipStatus, setMembershipStatus] = useState('ALL');
+  const [membershipStatus, setMembershipStatus] = useState(() => {
+    const ms = String(searchParams.get('membershipStatus') || '').toUpperCase();
+    return ['ACTIVE', 'EXPIRED', 'NONE', 'FROZEN', 'PAUSED', 'PENDING'].includes(ms) ? ms : 'ALL';
+  });
   const [accountStatus, setAccountStatus] = useState('ALL');
   const [trainerFilter, setTrainerFilter] = useState('ALL');
   const [biometricStatusFilter, setBiometricStatusFilter] = useState('ALL');
@@ -226,6 +225,21 @@ export default function Clients({ onNavigate = null }) {
   const [bioActionLoading, setBioActionLoading] = useState(false);
 
   const activeTrainers = trainersList.filter((t) => t.status === 'ACTIVE');
+
+  useEffect(() => {
+    const nextSearch = searchParams.get('search') || '';
+    const nextMsRaw = String(searchParams.get('membershipStatus') || '').toUpperCase();
+    const nextMs = ['ACTIVE', 'EXPIRED', 'NONE', 'FROZEN', 'PAUSED', 'PENDING'].includes(nextMsRaw) ? nextMsRaw : 'ALL';
+    if (nextSearch !== appliedSearch) {
+      setSearch(nextSearch);
+      setAppliedSearch(nextSearch);
+      setPage(1);
+    }
+    if (searchParams.has('membershipStatus') && nextMs !== membershipStatus) {
+      setMembershipStatus(nextMs);
+      setPage(1);
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     setBranchFilter(selectedBranch);

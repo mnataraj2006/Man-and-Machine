@@ -1,5 +1,17 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+
+const VALID_URL_STATUSES = new Set([
+  'ACTIVE',
+  'EXPIRING_SOON',
+  'EXPIRED',
+  'FROZEN',
+  'PAUSED',
+  'UPCOMING',
+  'PENDING',
+  'CANCELLED',
+  'PENDING_PAYMENT',
+]);
 import {
   Search,
   Plus,
@@ -253,11 +265,16 @@ export default function Memberships({ onNavigate }) {
   const [clientsList, setClientsList] = useState([]);
 
   // Filters, search, sort, pagination
-  const [searchInput, setSearchInput] = useState('');
-  const [appliedSearch, setAppliedSearch] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlStatusRaw = String(searchParams.get('status') || '').toUpperCase();
+  const initialUrlStatus = VALID_URL_STATUSES.has(urlStatusRaw) ? urlStatusRaw : 'ALL';
+  const initialUrlSearch = searchParams.get('search') || '';
+
+  const [searchInput, setSearchInput] = useState(initialUrlSearch);
+  const [appliedSearch, setAppliedSearch] = useState(initialUrlSearch);
   const [branchFilter, setBranchFilter] = useState(selectedBranch || 'ALL');
   const [planFilter, setPlanFilter] = useState('ALL');
-  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [statusFilter, setStatusFilterState] = useState(initialUrlStatus);
   const [paymentStatusFilter, setPaymentStatusFilter] = useState('ALL');
   const [startDateFrom, setStartDateFrom] = useState('');
   const [startDateTo, setStartDateTo] = useState('');
@@ -390,6 +407,37 @@ export default function Memberships({ onNavigate }) {
     setBranchFilter(selectedBranch || 'ALL');
     setPage(1);
   }, [selectedBranch]);
+
+  // Sync URL query params -> filter state (supports browser back/forward & deep links)
+  useEffect(() => {
+    const raw = String(searchParams.get('status') || '').toUpperCase();
+    const nextStatus = VALID_URL_STATUSES.has(raw) ? raw : 'ALL';
+    setStatusFilterState((prev) => {
+      if (prev !== nextStatus) {
+        setPage(1);
+        return nextStatus;
+      }
+      return prev;
+    });
+    const nextSearch = searchParams.get('search') || '';
+    if (nextSearch !== appliedSearch) {
+      setSearchInput(nextSearch);
+      setAppliedSearch(nextSearch);
+      setPage(1);
+    }
+  }, [searchParams]);
+
+  const setStatusFilter = useCallback(
+    (nextStatus) => {
+      const normalized = VALID_URL_STATUSES.has(nextStatus) ? nextStatus : 'ALL';
+      setStatusFilterState(normalized);
+      const nextParams = new URLSearchParams(searchParams);
+      if (normalized === 'ALL') nextParams.delete('status');
+      else nextParams.set('status', normalized);
+      setSearchParams(nextParams, { replace: true });
+    },
+    [searchParams, setSearchParams]
+  );
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -573,6 +621,10 @@ export default function Memberships({ onNavigate }) {
     setExpiryDateFrom('');
     setExpiryDateTo('');
     setPage(1);
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('status');
+    nextParams.delete('search');
+    setSearchParams(nextParams, { replace: true });
   };
 
   const handleSort = (colKey) => {

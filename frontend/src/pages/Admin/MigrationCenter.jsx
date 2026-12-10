@@ -1410,7 +1410,7 @@ export default function MigrationCenter() {
                     <Users className="w-4 h-4" />
                     <span>View Migrated Members</span>
                   </Link>
-                  <Link to="/admin/biometric-devices" className="min-h-[40px] px-4 py-2 rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-xs text-[#F5F5F7] font-bold uppercase inline-flex items-center gap-1.5">
+                  <Link to="/admin/biometric" className="min-h-[40px] px-4 py-2 rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-xs text-[#F5F5F7] font-bold uppercase inline-flex items-center gap-1.5">
                     <Fingerprint className="w-4 h-4" />
                     <span>View Biometric Devices</span>
                   </Link>

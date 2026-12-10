@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Plus,
   Download,
@@ -78,8 +78,12 @@ export default function Attendance() {
   const [timeZone, setTimeZone] = useState('Asia/Kolkata');
   const todayStr = useMemo(() => getDateInputStrInTz(new Date(), timeZone), [timeZone]);
 
+  const [searchParams] = useSearchParams();
   // Date & Range state
-  const [datePreset, setDatePreset] = useState('TODAY'); // TODAY | YESTERDAY | LAST_7 | THIS_MONTH | CUSTOM
+  const [datePreset, setDatePreset] = useState(() => {
+    const dp = String(searchParams.get('datePreset') || '').toUpperCase();
+    return ['TODAY', 'YESTERDAY', 'LAST_7', 'THIS_MONTH'].includes(dp) ? dp : 'TODAY';
+  }); // TODAY | YESTERDAY | LAST_7 | THIS_MONTH | CUSTOM
   const [date, setDate] = useState(() => getDateInputStrInTz(new Date(), 'Asia/Kolkata'));
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -87,7 +91,10 @@ export default function Attendance() {
   // Tabs & Filters
   const [activeTab, setActiveTab] = useState('ALL'); // ALL | MEMBERS | STAFF | UNMAPPED
   const [branchFilter, setBranchFilter] = useState(selectedBranch || 'ALL');
-  const [eventTypeFilter, setEventTypeFilter] = useState('ALL');
+  const [eventTypeFilter, setEventTypeFilter] = useState(() => {
+    const et = String(searchParams.get('eventType') || '').toUpperCase();
+    return ['CHECK_IN', 'CHECK_OUT'].includes(et) ? et : 'ALL';
+  });
   const [sourceFilter, setSourceFilter] = useState('ALL');
   const [deviceFilter, setDeviceFilter] = useState('ALL');
   const [correctionFilter, setCorrectionFilter] = useState('ALL');
@@ -622,7 +629,7 @@ export default function Attendance() {
               )}
               <button
                 type="button"
-                onClick={() => navigate('/admin/biometric-devices')}
+                onClick={() => navigate('/admin/biometric')}
                 className="text-[13px] font-medium text-[#D62E1F] hover:underline cursor-pointer"
               >
                 Manage Devices
@@ -1050,7 +1057,7 @@ export default function Attendance() {
             </button>
             <button
               type="button"
-              onClick={() => navigate('/admin/biometric-devices')}
+              onClick={() => navigate('/admin/biometric')}
               className="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-[14px] font-medium cursor-pointer"
             >
               Manage Biometric Devices
@@ -1358,7 +1365,7 @@ export default function Attendance() {
         onViewProfile={handleViewProfile}
         onViewDevice={() => {
           setDetailsDrawer({ open: false, record: null });
-          navigate('/admin/biometric-devices');
+          navigate('/admin/biometric');
         }}
         onViewHistory={handleViewHistory}
       />

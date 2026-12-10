@@ -24,6 +24,7 @@ import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
 import MembershipRenewalModal from '../../components/Admin/MembershipRenewalModal.jsx';
 import ConfiguredRemindersPanel from '../../components/Admin/ConfiguredRemindersPanel.jsx';
 import { DEFAULT_REMINDER_LISTS_CLIENT } from '../../config/dashboardWidgetRegistry.js';
+import { ADMIN_ROUTES, buildAdminUrl } from '../../config/adminRoutes.js';
 import adminService from '../../services/adminService.js';
 import whatsappService from '../../services/whatsappService.js';
 
@@ -320,7 +321,7 @@ export default function DashboardHome({ onNavigate }) {
         label: 'Memberships expiring today',
         count: alerts.expiringTodayCount,
         tone: 'warning',
-        route: '/admin/memberships',
+        route: buildAdminUrl(ADMIN_ROUTES.MEMBERSHIPS, { status: 'EXPIRING_SOON' }),
       });
     }
     if ((alerts.expiring7DaysCount || 0) > 0) {
@@ -329,7 +330,7 @@ export default function DashboardHome({ onNavigate }) {
         label: 'Memberships expiring within 7 days',
         count: alerts.expiring7DaysCount,
         tone: 'warning',
-        route: '/admin/memberships',
+        route: buildAdminUrl(ADMIN_ROUTES.MEMBERSHIPS, { status: 'EXPIRING_SOON' }),
       });
     }
     if ((alerts.expiredTotalCount || 0) > 0) {
@@ -338,7 +339,7 @@ export default function DashboardHome({ onNavigate }) {
         label: 'Expired memberships requiring renewal',
         count: alerts.expiredTotalCount,
         tone: 'danger',
-        route: '/admin/memberships',
+        route: buildAdminUrl(ADMIN_ROUTES.MEMBERSHIPS, { status: 'EXPIRED' }),
       });
     }
     if (canViewFinance && (alerts.pendingPaymentsCount || 0) > 0) {
@@ -347,7 +348,7 @@ export default function DashboardHome({ onNavigate }) {
         label: `Outstanding payment invoices (${formatCurrency(kpis.pendingPaymentsTotal)})`,
         count: alerts.pendingPaymentsCount,
         tone: 'warning',
-        route: '/admin/finance/invoices',
+        route: ADMIN_ROUTES.FINANCE_INVOICES,
       });
     }
     if (hasBiometricFeature && (bio?.offlineDevices || 0) > 0) {
@@ -356,7 +357,7 @@ export default function DashboardHome({ onNavigate }) {
         label: 'Offline biometric devices',
         count: bio.offlineDevices,
         tone: 'danger',
-        route: '/admin/biometric',
+        route: buildAdminUrl(ADMIN_ROUTES.BIOMETRIC, { tab: 'devices', status: 'OFFLINE' }),
       });
     }
     if (hasBiometricFeature && (bio?.failedSyncOperations || 0) > 0) {
@@ -365,7 +366,7 @@ export default function DashboardHome({ onNavigate }) {
         label: 'Biometric synchronization failures',
         count: bio.failedSyncOperations,
         tone: 'danger',
-        route: '/admin/biometric?tab=sync',
+        route: buildAdminUrl(ADMIN_ROUTES.BIOMETRIC, { tab: 'sync' }),
       });
     }
     return rows;
@@ -575,7 +576,7 @@ export default function DashboardHome({ onNavigate }) {
               {/* 2. Active Members */}
               <button
                 type="button"
-                onClick={() => onNavigate?.('/admin/memberships?status=ACTIVE')}
+                onClick={() => onNavigate?.(buildAdminUrl(ADMIN_ROUTES.CLIENTS, { membershipStatus: 'ACTIVE' }))}
                 className="text-left bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] hover:border-[var(--accent-primary)] rounded-lg p-4 shadow-[var(--shadow-card)] transition-colors cursor-pointer flex flex-col justify-between"
               >
                 <div className="flex items-center justify-between w-full">
@@ -595,7 +596,7 @@ export default function DashboardHome({ onNavigate }) {
               {/* 3. Today's Check-ins */}
               <button
                 type="button"
-                onClick={() => onNavigate?.('/admin/attendance')}
+                onClick={() => onNavigate?.(buildAdminUrl(ADMIN_ROUTES.ATTENDANCE, { datePreset: 'TODAY', eventType: 'CHECK_IN' }))}
                 className="text-left bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] hover:border-[var(--accent-primary)] rounded-lg p-4 shadow-[var(--shadow-card)] transition-colors cursor-pointer flex flex-col justify-between"
               >
                 <div className="flex items-center justify-between w-full">
@@ -1280,7 +1281,7 @@ export default function DashboardHome({ onNavigate }) {
 
             <button
               type="button"
-              onClick={() => onNavigate?.('/admin/employees')}
+              onClick={() => onNavigate?.(buildAdminUrl(ADMIN_ROUTES.EMPLOYEES, { status: 'ACTIVE' }))}
               className="p-4 text-left hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
             >
               <div className="text-xs font-medium text-[var(--text-secondary)]">Active Employees</div>

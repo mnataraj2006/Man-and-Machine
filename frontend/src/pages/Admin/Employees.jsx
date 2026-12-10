@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Users,
   UserCheck,
@@ -48,10 +49,14 @@ export default function Employees({ onNavigate }) {
   const [feedback, setFeedback] = useState(null);
 
   // Filters & pagination
+  const [searchParams] = useSearchParams();
   const [search, setSearch] = useState('');
   const [branchFilter, setBranchFilter] = useState(selectedBranch || 'ALL');
   const [departmentFilter, setDepartmentFilter] = useState('ALL');
-  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState(() => {
+    const st = String(searchParams.get('status') || '').toUpperCase();
+    return ['ACTIVE', 'INACTIVE', 'SUSPENDED'].includes(st) ? st : 'ALL';
+  });
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
