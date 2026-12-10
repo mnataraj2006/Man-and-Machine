@@ -434,6 +434,14 @@ const stageAndReconcileSourceRows = async ({
 
   // Cross-session duplicate detection: only treat prior processed records as Existing Match
   // if the target profile STILL exists and is NOT deleted!
+  const existingMembershipClientIds = category === 'MEMBERS'
+    ? new Set(
+        (await Membership.distinct('clientProfileId', { tenantId, status: { $ne: 'CANCELLED' } }))
+          .filter(Boolean)
+          .map((id) => String(id))
+      )
+    : new Set();
+
   const allKeys = preNormalized.map((x) => x.sourceIdentityKey);
   const priorProcessedDocs = allKeys.length > 0
     ? await MigrationStagingRecord.find({
@@ -666,8 +674,18 @@ const stageAndReconcileSourceRows = async ({
         }
       }
 
-      if (matchStatus === 'VERIFIED_MATCH') {
-        resolutionAction = session.config?.conflictPolicy === 'SKIP' ? 'SKIP' : 'LINK_EXISTING';
+      if (matchStatus === 'VERIFIED_MATCH' || matchStatus === 'SUGGESTED_MATCH') {
+        const hasRowMembershipData = Boolean(
+          normalized.planName || normalized.expiryDate || normalized.startDate || normalized.joiningDate
+        );
+        const memberMissingMembership =
+          matchedClientProfileId && !existingMembershipClientIds.has(String(matchedClientProfileId));
+        if (memberMissingMembership && hasRowMembershipData) {
+          resolutionAction = 'LINK_EXISTING';
+          matchEvidence.push('Missing membership on existing profile — will restore membership without duplicating member.');
+        } else if (matchStatus === 'VERIFIED_MATCH') {
+          resolutionAction = session.config?.conflictPolicy === 'SKIP' ? 'SKIP' : 'LINK_EXISTING';
+        }
       }
     } else if (category === 'EMPLOYEES') {
       const pin = normalized.biometricPin || '';

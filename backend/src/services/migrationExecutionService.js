@@ -290,7 +290,10 @@ const generateMigrationPreview = async ({ sessionId, tenantId, actorUserId = nul
       else if (r.matchedClientProfileId) summary.existingMembers += 1;
       if (r.normalizedData?.biometricPin) summary.matchedBiometric += 1;
       else summary.unmatchedBiometric += 1;
-      if (r.normalizedData?.planName && r.normalizedData?.startDate && r.normalizedData?.expiryDate) {
+      if (
+        (r.normalizedData?.planName || r.normalizedData?.expiryDate) &&
+        (r.normalizedData?.startDate || r.normalizedData?.joiningDate || r.normalizedData?.expiryDate)
+      ) {
         summary.membershipsToImport += 1;
       }
     } else if (r.category === 'BIOMETRIC_MAPPINGS') {
@@ -841,32 +844,39 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
               rec.createdTargetId = targetProfile._id;
             }
 
-            // Combined membership creation when report includes Membership Plan + Start Date + Expiry Date
-            if (d.planName && d.startDate && d.expiryDate) {
-              const normPlanKey = String(d.planName).trim().replace(/\s+/g, ' ').toUpperCase();
-              const planCfg = session.config?.planMappings?.[normPlanKey] || session.config?.planMappings?.[d.planName];
+            // Combined membership creation when report includes plan or membership dates
+            const rawStartDate = d.startDate || d.joiningDate || null;
+            const rawExpiryDate = d.expiryDate || null;
+            const hasMembershipPayload = Boolean(
+              d.planName ||
+              (rawStartDate && rawExpiryDate) ||
+              (rawExpiryDate && d.membershipDuration)
+            );
+            if (hasMembershipPayload) {
+              const effectivePlanInput = String(d.planName || 'Imported Membership').trim().replace(/\s+/g, ' ');
+              const normPlanKey = effectivePlanInput.toUpperCase();
+              const planCfg =
+                session.config?.planMappings?.[normPlanKey] ||
+                (d.planName ? session.config?.planMappings?.[d.planName] : null);
               const skipPlan = planCfg && typeof planCfg === 'object' && planCfg.action === 'SKIP';
               if (!skipPlan) {
                 let resolvedPlan = null;
                 if (typeof planCfg === 'string') {
                   resolvedPlan = plans.find((p) => String(p._id) === planCfg) || null;
-                } else if (planCfg && typeof planCfg === 'object') {
-                  if (planCfg.targetPlanId) {
-                    resolvedPlan = plans.find((p) => String(p._id) === String(planCfg.targetPlanId)) || null;
-                  }
+                } else if (planCfg && typeof planCfg === 'object' && planCfg.targetPlanId) {
+                  resolvedPlan = plans.find((p) => String(p._id) === String(planCfg.targetPlanId)) || null;
                 }
                 if (!resolvedPlan) {
                   const targetName =
-                    (planCfg && typeof planCfg === 'object' && planCfg.targetPlanName) ||
-                    String(d.planName).trim().replace(/\s+/g, ' ');
+                    (planCfg && typeof planCfg === 'object' && planCfg.targetPlanName) || effectivePlanInput;
                   resolvedPlan = planByName.get(targetName.toLowerCase()) || null;
                   if (!resolvedPlan) {
                     const { classifyPlanType } = require('../utils/planClassification');
-                    const inferredDays = Math.max(
-                      1,
-                      Math.round((new Date(d.expiryDate).getTime() - new Date(d.startDate).getTime()) / 86400000) || 30
-                    );
-                    const finalDurationDays = Number(planCfg?.durationDays || inferredDays);
+                    const inferredDays =
+                      rawStartDate && rawExpiryDate
+                        ? Math.max(1, Math.round((new Date(rawExpiryDate).getTime() - new Date(rawStartDate).getTime()) / 86400000) || 30)
+                        : 30;
+                    const finalDurationDays = Number(planCfg?.durationDays || d.membershipDuration || inferredDays);
                     const rawCfgPrice = planCfg?.price;
                     const hasExplicitPrice =
                       rawCfgPrice !== undefined && rawCfgPrice !== null && rawCfgPrice !== '' && Number(rawCfgPrice) >= 0;
@@ -894,50 +904,74 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                   }
                 }
 
-                const resolvedPlanName = resolvedPlan.name;
-                const memCanonicalKey = rec.sourceIdentityKey || rec.fingerprint;
-                const memIdempotencyKey = memCanonicalKey ? `mig-mem:${memCanonicalKey}` : undefined;
-                const existingMem = await Membership.findOne({
-                  tenantId,
-                  $or: [
-                    ...(memIdempotencyKey ? [{ idempotencyKey: memIdempotencyKey }] : []),
-                    {
-                      clientProfileId: targetProfile._id,
-                      planName: resolvedPlanName,
-                      startDate: d.startDate,
-                      expiryDate: d.expiryDate,
-                    },
-                  ],
-                }).lean();
+                const fallbackDays = Number(d.membershipDuration || resolvedPlan.durationDays || 30);
+                const resolvedStartDate = rawStartDate
+                  ? new Date(rawStartDate)
+                  : rawExpiryDate
+                    ? new Date(new Date(rawExpiryDate).getTime() - fallbackDays * 86400000)
+                    : null;
+                const resolvedExpiryDate = rawExpiryDate
+                  ? new Date(rawExpiryDate)
+                  : resolvedStartDate
+                    ? new Date(resolvedStartDate.getTime() + fallbackDays * 86400000)
+                    : null;
 
-                if (!existingMem) {
-                  const memStatus = d.membershipStatus || (new Date(d.expiryDate) < new Date() ? 'EXPIRED' : 'ACTIVE');
-                  const recordTrainerUserId = targetProfile.trainerId || resolveTargetTrainerUserId(d);
-                  const memDuration =
-                    d.membershipDuration ||
-                    Math.max(1, Math.round((new Date(d.expiryDate).getTime() - new Date(d.startDate).getTime()) / 86400000) || resolvedPlan.durationDays || 30);
-                  const fin = buildMigratedMembershipFinancials(d, resolvedPlan, { defaultPaidToAmount: false });
-                  const createdMem = await Membership.create({
+                if (
+                  resolvedStartDate &&
+                  resolvedExpiryDate &&
+                  !Number.isNaN(resolvedStartDate.getTime()) &&
+                  !Number.isNaN(resolvedExpiryDate.getTime())
+                ) {
+                  const resolvedPlanName = resolvedPlan.name;
+                  const memCanonicalKey = rec.sourceIdentityKey || rec.fingerprint;
+                  const memIdempotencyKey = memCanonicalKey ? `mig-mem:${targetProfile._id}:${memCanonicalKey}` : undefined;
+                  const existingMem = await Membership.findOne({
                     tenantId,
-                    branchId: targetProfile.branchId || destBranchId,
                     clientProfileId: targetProfile._id,
-                    userId: targetProfile.userId || null,
-                    planId: resolvedPlan._id,
-                    planName: resolvedPlanName,
-                    startDate: d.startDate,
-                    expiryDate: d.expiryDate,
-                    durationDays: memDuration,
-                    status: memStatus,
-                    trainerId: recordTrainerUserId || null,
-                    trainingPreference: recordTrainerUserId ? 'PERSONAL_TRAINER' : 'SELF_TRAINED',
-                    paymentMethod: d.paymentMethod || 'CASH',
-                    ...(memIdempotencyKey ? { idempotencyKey: memIdempotencyKey } : {}),
-                    ...fin,
-                  });
-                  rec.previousSnapshot = {
-                    ...(rec.previousSnapshot || {}),
-                    createdMembershipId: createdMem._id,
-                  };
+                    status: { $ne: 'CANCELLED' },
+                    $or: [
+                      ...(memIdempotencyKey ? [{ idempotencyKey: memIdempotencyKey }] : []),
+                      {
+                        planName: resolvedPlanName,
+                        startDate: resolvedStartDate,
+                        expiryDate: resolvedExpiryDate,
+                      },
+                    ],
+                  }).lean();
+
+                  if (!existingMem) {
+                    const isExpiredByDate = resolvedExpiryDate < new Date();
+                    let memStatus = d.membershipStatus || (isExpiredByDate ? 'EXPIRED' : 'ACTIVE');
+                    if (isExpiredByDate && memStatus === 'ACTIVE') {
+                      memStatus = 'EXPIRED';
+                    }
+                    const recordTrainerUserId = targetProfile.trainerId || resolveTargetTrainerUserId(d);
+                    const memDuration =
+                      d.membershipDuration ||
+                      Math.max(1, Math.round((resolvedExpiryDate.getTime() - resolvedStartDate.getTime()) / 86400000) || resolvedPlan.durationDays || 30);
+                    const fin = buildMigratedMembershipFinancials(d, resolvedPlan, { defaultPaidToAmount: false });
+                    const createdMem = await Membership.create({
+                      tenantId,
+                      branchId: targetProfile.branchId || destBranchId,
+                      clientProfileId: targetProfile._id,
+                      userId: targetProfile.userId || null,
+                      planId: resolvedPlan._id,
+                      planName: resolvedPlanName,
+                      startDate: resolvedStartDate,
+                      expiryDate: resolvedExpiryDate,
+                      durationDays: memDuration,
+                      status: memStatus,
+                      trainerId: recordTrainerUserId || null,
+                      trainingPreference: recordTrainerUserId ? 'PERSONAL_TRAINER' : 'SELF_TRAINED',
+                      paymentMethod: d.paymentMethod || 'CASH',
+                      ...(memIdempotencyKey ? { idempotencyKey: memIdempotencyKey } : {}),
+                      ...fin,
+                    });
+                    rec.previousSnapshot = {
+                      ...(rec.previousSnapshot || {}),
+                      createdMembershipId: createdMem._id,
+                    };
+                  }
                 }
               }
             }
