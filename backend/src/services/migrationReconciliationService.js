@@ -335,7 +335,7 @@ const stageAndReconcileSourceRows = async ({
       .select('_id userId biometricUserId')
       .lean(),
     Employee.find({ tenantId })
-      .select('_id employeeId legacyEmployeeId fullName phone email biometricUserId assignedDeviceId')
+      .select('_id employeeId legacyEmployeeId fullName phone email biometricUserId assignedDeviceId branchId department designation isDeleted employmentStatus')
       .lean(),
     BiometricDeviceCommand.find({
       tenantId,
@@ -461,10 +461,13 @@ const stageAndReconcileSourceRows = async ({
     const key = d.sourceIdentityKey;
     const tid = d.createdTargetId ? String(d.createdTargetId) : null;
     if (d.category === 'EMPLOYEES' || d.createdTargetModel === 'Employee') {
-      if (tid && employeeByIdMap.has(tid)) {
-        priorLiveTargetByKey.set(key, employeeByIdMap.get(tid));
-      } else {
+      const emp = tid ? employeeByIdMap.get(tid) : null;
+      if (!emp) {
         priorPermanentlyDeletedKeys.add(key);
+      } else if (emp.isDeleted) {
+        priorSoftDeletedByKey.set(key, emp);
+      } else {
+        priorLiveTargetByKey.set(key, emp);
       }
     } else if (d.category === 'MEMBERS' || d.createdTargetModel === 'ClientProfile') {
       const prof = tid ? clientByIdMap.get(tid) : null;
@@ -723,7 +726,11 @@ const stageAndReconcileSourceRows = async ({
       const existingByEm = email ? empByEmail.get(email) : null;
       const matchedEmp = existingByLeg || existingByPh || existingByEm || null;
 
-      if (pin && memberPinSet.has(pin)) {
+      if (pin && pendingDeletePins.has(pin)) {
+        matchStatus = 'PIN_CONFLICT';
+        resolutionAction = 'PENDING';
+        matchEvidence.push(`Biometric cleanup pending on device for PIN "${pin}". Complete deletion before re-importing.`);
+      } else if (pin && memberPinSet.has(pin)) {
         matchStatus = 'PIN_CONFLICT';
         resolutionAction = 'PENDING';
         matchEvidence.push(`Biometric PIN "${pin}" is already assigned to a gym member. Member and employee PINs cannot collide.`);
@@ -734,12 +741,34 @@ const stageAndReconcileSourceRows = async ({
         matchEvidence.push(`Biometric PIN "${pin}" is already assigned to employee ${owner.fullName} (${owner.employeeId}).`);
       } else if (matchedEmp) {
         matchedEmployeeId = matchedEmp._id;
-        matchStatus = 'VERIFIED_MATCH';
-        resolutionAction = session.config?.conflictPolicy === 'SKIP' ? 'SKIP' : 'LINK_EXISTING';
-        matchEvidence.push(`Matches existing employee ${matchedEmp.fullName} (${matchedEmp.employeeId}).`);
-      } else if (!isPriorImported) {
+        if (matchedEmp.isDeleted) {
+          matchStatus = 'ARCHIVED_MATCH';
+          resolutionAction = 'PENDING';
+          matchEvidence.push(`Deleted Employee — Recoverable employee ${matchedEmp.fullName} (${matchedEmp.employeeId}) exists.`);
+        } else {
+          matchStatus = 'VERIFIED_MATCH';
+          const staffBioMode = session.config?.staffBiometricMode || 'IMPORT_ONLY';
+          const isIncompleteEmp =
+            !matchedEmp.department ||
+            !matchedEmp.designation ||
+            !matchedEmp.branchId ||
+            (staffBioMode !== 'IMPORT_ONLY' && pin && !matchedEmp.biometricUserId);
+          if (isIncompleteEmp || session.config?.conflictPolicy === 'UPDATE_EXISTING') {
+            resolutionAction = 'UPDATE_EXISTING';
+            matchEvidence.push(
+              isIncompleteEmp
+                ? `Existing employee ${matchedEmp.fullName} (${matchedEmp.employeeId}) has missing fields/biometric mapping — will repair safely.`
+                : `Existing employee ${matchedEmp.fullName} (${matchedEmp.employeeId}) — will update mapped fields.`
+            );
+          } else {
+            resolutionAction = session.config?.conflictPolicy === 'SKIP' ? 'SKIP' : 'LINK_EXISTING';
+            matchEvidence.push(`Matches existing employee ${matchedEmp.fullName} (${matchedEmp.employeeId}).`);
+          }
+        }
+      } else if (!isPriorImported && !softDeletedPrior) {
         matchStatus = 'NEW_MEMBER';
         resolutionAction = validationStatus === 'VALID' ? 'CREATE_NEW' : 'SKIP';
+        matchEvidence.push('New Employee — No existing profile found.');
       }
     } else {
       // MEMBERSHIPS / PAYMENTS / ATTENDANCE / TRAINERS

@@ -333,7 +333,7 @@ const FIELD_DEFINITIONS = {
   ],
   EMPLOYEES: [
     { key: 'fullName', label: 'Full Name', group: FIELD_GROUPS.MEMBER, required: true, aliases: ['name', 'fullname', 'full_name', 'employee_name', 'staff_name'] },
-    { key: 'legacyEmployeeId', label: 'Source Employee ID', group: FIELD_GROUPS.ORGANIZATION, required: false, aliases: ['employee_id', 'emp_id', 'staff_id', 'external_employee_id', 'legacy_id', 'emp_code'] },
+    { key: 'legacyEmployeeId', label: 'Source Employee ID', group: FIELD_GROUPS.ORGANIZATION, required: false, aliases: ['employee_id', 'emp_id', 'staff_id', 'external_employee_id', 'legacy_id', 'emp_code', 'employee_code', 'user_id'] },
     { key: 'phone', label: 'Phone Number', group: FIELD_GROUPS.MEMBER, required: true, aliases: ['phone', 'phone_number', 'mobile', 'mobile_no', 'mobile_number', 'contact', 'contact_no'] },
     { key: 'email', label: 'Email Address', group: FIELD_GROUPS.MEMBER, required: false, aliases: ['email', 'email_id', 'email_address', 'mail'] },
     { key: 'gender', label: 'Gender', group: FIELD_GROUPS.MEMBER, required: false, aliases: ['gender', 'sex'] },

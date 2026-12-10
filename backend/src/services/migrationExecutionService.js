@@ -1262,6 +1262,8 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
             const staffBioMode = ['IMPORT_ONLY', 'LINK_EXISTING', 'CREATE_NEW'].includes(session.config?.staffBiometricMode)
               ? session.config.staffBiometricMode
               : 'IMPORT_ONLY';
+            const mappedDepartment = (d.department && session.config?.departmentMappings?.[d.department]) || d.department || '';
+            const mappedDesignation = (d.designation && session.config?.designationMappings?.[d.designation]) || d.designation || '';
 
             // Resolve branch: mapped branchName -> branch lookup -> session destinationBranchId
             let targetBranchId = destBranchId;
@@ -1283,23 +1285,40 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
             }
 
             let emp = null;
+            let empAction = 'CREATED';
             if (rec.matchedEmployeeId && ['LINK_EXISTING', 'UPDATE_EXISTING'].includes(rec.resolutionAction)) {
               emp = await Employee.findOne({ _id: rec.matchedEmployeeId, tenantId });
-              if (emp && rec.resolutionAction === 'UPDATE_EXISTING') {
+              if (!emp) throw new Error('Matched Employee profile not found.');
+              empAction = rec.resolutionAction === 'UPDATE_EXISTING' ? 'UPDATED' : 'LINKED';
+              if (rec.resolutionAction === 'UPDATE_EXISTING') {
                 if (d.fullName) emp.fullName = d.fullName;
                 if (d.phone) emp.phone = d.phone;
                 if (d.email) emp.email = d.email;
-                if (d.department) emp.department = d.department;
-                if (d.designation) emp.designation = d.designation;
+                if (mappedDepartment) emp.department = mappedDepartment;
+                if (mappedDesignation) emp.designation = mappedDesignation;
+                if (targetBranchId && !emp.branchId) emp.branchId = targetBranchId;
                 if (d.address) emp.address = d.address;
                 if (d.gender) emp.gender = d.gender;
                 if (d.dateOfBirth) emp.dateOfBirth = new Date(d.dateOfBirth);
+                if (d.joiningDate && !emp.joiningDate) emp.joiningDate = new Date(d.joiningDate);
                 if (d.legacyEmployeeId && !emp.legacyEmployeeId) emp.legacyEmployeeId = d.legacyEmployeeId;
-                emp.employmentType = empType;
-                emp.employmentStatus = empStatus;
+                if (d.employmentType) emp.employmentType = empType;
+                if (d.employmentStatus) emp.employmentStatus = empStatus;
                 emp.exitDate = d.exitDate && INACTIVE_STATUSES.includes(empStatus) ? new Date(d.exitDate) : emp.exitDate;
                 emp.updatedBy = actorUserId || null;
                 await emp.save();
+              } else {
+                // LINK_EXISTING: safely complete missing fields without overwriting existing data
+                let dirty = false;
+                if (!emp.branchId && targetBranchId) { emp.branchId = targetBranchId; dirty = true; }
+                if (!emp.department && mappedDepartment) { emp.department = mappedDepartment; dirty = true; }
+                if (!emp.designation && mappedDesignation) { emp.designation = mappedDesignation; dirty = true; }
+                if (!emp.joiningDate && d.joiningDate) { emp.joiningDate = new Date(d.joiningDate); dirty = true; }
+                if (!emp.legacyEmployeeId && d.legacyEmployeeId) { emp.legacyEmployeeId = d.legacyEmployeeId; dirty = true; }
+                if (dirty) {
+                  emp.updatedBy = actorUserId || null;
+                  await emp.save();
+                }
               }
             } else {
               const nextCompanyEmpId = await employeeService.getNextEmployeeId({ tenantId });
@@ -1314,13 +1333,16 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                 gender: d.gender || '',
                 dateOfBirth: d.dateOfBirth ? new Date(d.dateOfBirth) : null,
                 address: d.address || '',
-                department: d.department,
-                designation: d.designation,
+                department: mappedDepartment,
+                designation: mappedDesignation,
                 joiningDate: d.joiningDate ? new Date(d.joiningDate) : new Date(),
                 employmentType: empType,
                 employmentStatus: empStatus,
                 exitDate: d.exitDate && INACTIVE_STATUSES.includes(empStatus) ? new Date(d.exitDate) : null,
                 biometricConfigMode: staffBioMode === 'IMPORT_ONLY' ? 'CONFIGURE_LATER' : staffBioMode,
+                ...(staffBioMode === 'IMPORT_ONLY' && d.biometricPin
+                  ? { migrationMetadata: { sourceBiometricPin: String(d.biometricPin).trim() } }
+                  : {}),
                 createdBy: actorUserId || null,
                 updatedBy: actorUserId || null,
                 statusHistory: [
@@ -1338,6 +1360,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
             if (emp) {
               rec.createdTargetModel = 'Employee';
               rec.createdTargetId = emp._id;
+              rec.previousSnapshot = { ...(rec.previousSnapshot || {}), actionType: empAction };
 
               // Biometric assignment (never grant biometric access to inactive/resigned/terminated employees)
               if (staffBioMode !== 'IMPORT_ONLY' && !INACTIVE_STATUSES.includes(emp.employmentStatus)) {
@@ -1445,15 +1468,17 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                     await emp.save();
 
                     try {
-                      await startStaffBiometricEnrollment(
-                        {
-                          subjectType: 'EMPLOYEE',
-                          subjectId: emp._id,
-                          deviceId: primaryDev._id,
-                          biometricUserId: pin,
-                        },
-                        { _id: actorUserId, role: 'ADMIN', tenantId }
-                      );
+                      for (const dev of targetDevs) {
+                        await startStaffBiometricEnrollment(
+                          {
+                            subjectType: 'EMPLOYEE',
+                            subjectId: emp._id,
+                            deviceId: dev._id,
+                            biometricUserId: pin,
+                          },
+                          { _id: actorUserId, role: 'ADMIN', tenantId }
+                        );
+                      }
                     } catch (syncErr) {
                       emp.biometricEnrollmentStatus = 'ERROR';
                       emp.biometricError = syncErr.message || 'Biometric device sync failed.';
@@ -1767,18 +1792,30 @@ const executeMigrationRollback = async ({ sessionId, tenantId, actorUserId }) =>
 };
 
 const computeSessionBiometricSyncSummary = async ({ sessionId, tenantId }) => {
-  const clientRecs = await MigrationStagingRecord.find({
-    sessionId,
-    tenantId,
-    executionStatus: 'PROCESSED',
-    createdTargetModel: 'ClientProfile',
-    createdTargetId: { $ne: null },
-  })
-    .select('createdTargetId')
-    .lean();
+  const [clientRecs, employeeRecs] = await Promise.all([
+    MigrationStagingRecord.find({
+      sessionId,
+      tenantId,
+      executionStatus: 'PROCESSED',
+      createdTargetModel: 'ClientProfile',
+      createdTargetId: { $ne: null },
+    })
+      .select('createdTargetId')
+      .lean(),
+    MigrationStagingRecord.find({
+      sessionId,
+      tenantId,
+      executionStatus: 'PROCESSED',
+      createdTargetModel: 'Employee',
+      createdTargetId: { $ne: null },
+    })
+      .select('createdTargetId')
+      .lean(),
+  ]);
 
   const clientIds = clientRecs.map((r) => r.createdTargetId);
-  if (clientIds.length === 0) {
+  const employeeIds = employeeRecs.map((r) => r.createdTargetId);
+  if (clientIds.length === 0 && employeeIds.length === 0) {
     return {
       totalAssociations: 0,
       queued: 0,
@@ -1792,12 +1829,17 @@ const computeSessionBiometricSyncSummary = async ({ sessionId, tenantId }) => {
     };
   }
 
+  const orTargetFilter = [
+    ...(clientIds.length > 0 ? [{ clientProfileId: { $in: clientIds } }] : []),
+    ...(employeeIds.length > 0 ? [{ employeeId: { $in: employeeIds } }] : []),
+  ];
+
   const [mappings, syncJobs, enrollments] = await Promise.all([
-    BiometricUserMapping.countDocuments({ tenantId, clientProfileId: { $in: clientIds }, status: 'ACTIVE' }),
-    BiometricDeviceSyncJob.find({ clientProfileId: { $in: clientIds } })
+    BiometricUserMapping.countDocuments({ tenantId, status: 'ACTIVE', $or: orTargetFilter }),
+    BiometricDeviceSyncJob.find({ $or: orTargetFilter })
       .select('status responseStatus')
       .lean(),
-    BiometricEnrollment.find({ tenantId, clientProfileId: { $in: clientIds } })
+    BiometricEnrollment.find({ tenantId, $or: orTargetFilter })
       .select('status enrollmentOrigin')
       .lean(),
   ]);
@@ -1806,7 +1848,9 @@ const computeSessionBiometricSyncSummary = async ({ sessionId, tenantId }) => {
   const synchronizing = syncJobs.filter((j) => j.status === 'SENT').length;
   const acknowledged = syncJobs.filter((j) => ['ACKNOWLEDGED', 'VERIFIED'].includes(j.status)).length;
   const failed = syncJobs.filter((j) => j.status === 'FAILED').length;
-  const existingRetained = enrollments.filter((e) => e.enrollmentOrigin === 'MIGRATED_EXISTING').length;
+  const existingRetained = enrollments.filter(
+    (e) => e.enrollmentOrigin === 'MIGRATED_EXISTING' || e.status === 'DEVICE_USER_READY'
+  ).length;
   const physicalEnrollmentRequired = enrollments.filter((e) =>
     ['AWAITING_PHYSICAL_ENROLLMENT', 'EXISTING_ENROLLMENT_AWAITING_VERIFICATION', 'DEVICE_USER_READY'].includes(e.status)
   ).length;
@@ -1839,35 +1883,54 @@ const computeSessionBiometricSyncSummary = async ({ sessionId, tenantId }) => {
 };
 
 const retrySessionBiometricSync = async ({ sessionId, tenantId, actorUserId = null }) => {
-  const clientRecs = await MigrationStagingRecord.find({
-    sessionId,
-    tenantId,
-    executionStatus: 'PROCESSED',
-    createdTargetModel: 'ClientProfile',
-    createdTargetId: { $ne: null },
-  })
-    .select('createdTargetId')
-    .lean();
+  const [clientRecs, employeeRecs] = await Promise.all([
+    MigrationStagingRecord.find({
+      sessionId,
+      tenantId,
+      executionStatus: 'PROCESSED',
+      createdTargetModel: 'ClientProfile',
+      createdTargetId: { $ne: null },
+    })
+      .select('createdTargetId')
+      .lean(),
+    MigrationStagingRecord.find({
+      sessionId,
+      tenantId,
+      executionStatus: 'PROCESSED',
+      createdTargetModel: 'Employee',
+      createdTargetId: { $ne: null },
+    })
+      .select('createdTargetId')
+      .lean(),
+  ]);
   const clientIds = clientRecs.map((r) => r.createdTargetId);
-  const failedJobs = await BiometricDeviceSyncJob.find({
-    tenantId,
-    clientProfileId: { $in: clientIds },
-    status: 'FAILED',
-  }).lean();
+  const employeeIds = employeeRecs.map((r) => r.createdTargetId);
+  const orTargetFilter = [
+    ...(clientIds.length > 0 ? [{ clientProfileId: { $in: clientIds } }] : []),
+    ...(employeeIds.length > 0 ? [{ employeeId: { $in: employeeIds } }] : []),
+  ];
+  const failedJobs = orTargetFilter.length > 0
+    ? await BiometricDeviceSyncJob.find({
+        tenantId,
+        status: 'FAILED',
+        $or: orTargetFilter,
+      }).lean()
+    : [];
 
   let retriedCount = 0;
   for (const job of failedJobs) {
-    const [enrollment, device, clientProfile] = await Promise.all([
+    const [enrollment, device, clientProfile, employee] = await Promise.all([
       BiometricEnrollment.findById(job.enrollmentId),
       BiometricDevice.findById(job.deviceId),
-      ClientProfile.findById(job.clientProfileId).lean(),
+      job.clientProfileId ? ClientProfile.findById(job.clientProfileId).lean() : null,
+      job.employeeId ? Employee.findById(job.employeeId).lean() : null,
     ]);
-    if (!enrollment || !device || !clientProfile) continue;
+    if (!enrollment || !device || (!clientProfile && !employee)) continue;
     try {
       await syncEnrollmentDeviceUser({
         enrollment,
         device,
-        clientProfile,
+        clientProfile: clientProfile || employee,
         adminUser: actorUserId ? { _id: actorUserId } : null,
         forceRetry: true,
         remoteAdapter: admsRemoteAdapter,

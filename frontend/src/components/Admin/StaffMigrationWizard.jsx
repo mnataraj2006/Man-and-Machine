@@ -964,9 +964,9 @@ export default function StaffMigrationWizard({
             <div className="h-full bg-[#D62E1F] transition-all" style={{ width: `${pct}%` }} />
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
             <div className="p-3 rounded-[6px] bg-[#111114] border border-[#2A2A32]">
-              <span className="text-[#9CA0A8] block">Imported</span>
+              <span className="text-[#9CA0A8] block">Imported / Updated</span>
               <span className="text-lg font-bold text-emerald-400">{progress.succeeded || 0}</span>
             </div>
             <div className="p-3 rounded-[6px] bg-[#111114] border border-[#2A2A32]">
@@ -978,10 +978,44 @@ export default function StaffMigrationWizard({
               <span className="text-lg font-bold text-red-400">{progress.failed || 0}</span>
             </div>
             <div className="p-3 rounded-[6px] bg-[#111114] border border-[#2A2A32]">
-              <span className="text-[#9CA0A8] block">Biometric Sync Pending</span>
-              <span className="text-lg font-bold text-sky-400">{biometricSyncSummary?.pending || 0}</span>
+              <span className="text-[#9CA0A8] block">Biometric Linked</span>
+              <span className="text-lg font-bold text-cyan-400">{biometricSyncSummary?.totalAssociations || 0}</span>
+            </div>
+            <div className="p-3 rounded-[6px] bg-[#111114] border border-[#2A2A32]">
+              <span className="text-[#9CA0A8] block">Sync Pending</span>
+              <span className="text-lg font-bold text-sky-400">
+                {(biometricSyncSummary?.queued || 0) + (biometricSyncSummary?.synchronizing || 0)}
+              </span>
+            </div>
+            <div className="p-3 rounded-[6px] bg-[#111114] border border-[#2A2A32]">
+              <span className="text-[#9CA0A8] block">Sync Confirmed / Failed</span>
+              <span className="text-lg font-bold text-[#F5F5F7]">
+                {biometricSyncSummary?.acknowledged || 0} /{' '}
+                <span className="text-red-400">{biometricSyncSummary?.failed || 0}</span>
+              </span>
             </div>
           </div>
+
+          {(biometricSyncSummary?.failed || 0) > 0 && session && (
+            <div className="flex items-center justify-between p-3 rounded-[6px] bg-red-500/10 border border-red-500/30 text-xs text-red-200">
+              <span>{biometricSyncSummary.failed} biometric device synchronization job(s) failed.</span>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await migrationService.retryBiometricSync(session._id);
+                    await loadSessionState(session._id);
+                    setNotice('Retried failed biometric synchronization jobs.');
+                  } catch (err) {
+                    setError(err.message || 'Retry failed.');
+                  }
+                }}
+                className="h-8 px-3 rounded-[6px] bg-red-600 hover:bg-red-500 text-white font-medium cursor-pointer"
+              >
+                Retry Failed Sync
+              </button>
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
             <button
