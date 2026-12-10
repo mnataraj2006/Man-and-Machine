@@ -70,7 +70,7 @@ export default function SearchableCreatableSelect({
       {label && (
         <label
           htmlFor={id}
-          className="block text-xs font-medium text-[#C2C5CC] mb-1.5"
+          className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5"
         >
           {label}
           {required && <span className="text-[#F24B3D] ml-0.5">*</span>}
@@ -88,27 +88,27 @@ export default function SearchableCreatableSelect({
           setOpen((prev) => !prev);
           setTimeout(() => inputRef.current?.focus(), 20);
         }}
-        className={`w-full min-h-[40px] px-3 py-2 rounded-[6px] bg-[#111114] border text-left text-sm flex items-center justify-between gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D]/45 disabled:opacity-50 ${
+        className={`w-full min-h-[40px] px-3 py-2 rounded-[6px] bg-[var(--bg-secondary)] border text-left text-sm flex items-center justify-between gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D]/45 disabled:opacity-50 ${
           error
-            ? 'border-red-500/70 text-[#F5F5F7]'
+            ? 'border-red-500/70 text-[var(--text-primary)]'
             : open
-              ? 'border-[#F24B3D] text-[#F5F5F7]'
-              : 'border-[#2A2A32] hover:border-[#3A3A46] text-[#F5F5F7]'
+              ? 'border-[var(--accent-primary)] text-[var(--text-primary)]'
+              : 'border-[var(--border-primary)] hover:border-[var(--text-muted)] text-[var(--text-primary)]'
         }`}
       >
-        <span className={value ? 'text-[#F5F5F7] truncate' : 'text-[#9CA0A8] truncate'}>
+        <span className={value ? 'text-[var(--text-primary)] truncate' : 'text-[var(--text-muted)] truncate'}>
           {value || placeholder}
         </span>
-        <ChevronDown className={`w-4 h-4 text-[#9CA0A8] shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`w-4 h-4 text-[var(--text-muted)] shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
         <div
           role="listbox"
-          className="absolute z-40 mt-1.5 w-full rounded-[6px] bg-[#16161A] border border-[#2A2A32] shadow-xl overflow-hidden"
+          className="absolute z-40 mt-1.5 w-full rounded-[6px] bg-[var(--bg-card)] border border-[var(--border-primary)] shadow-xl overflow-hidden"
         >
-          <div className="p-2 border-b border-[#26262E] flex items-center gap-2 bg-[#111114]">
-            <Search className="w-3.5 h-3.5 text-[#9CA0A8] shrink-0" />
+          <div className="p-2 border-b border-[var(--border-secondary)] flex items-center gap-2 bg-[var(--bg-secondary)]">
+            <Search className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
             <input
               ref={inputRef}
               type="text"
@@ -127,7 +127,7 @@ export default function SearchableCreatableSelect({
                 }
               }}
               placeholder={allowCreate ? 'Search or type new...' : 'Search...'}
-              className="w-full bg-transparent text-xs text-[#F5F5F7] placeholder:text-[#9CA0A8] focus:outline-none"
+              className="w-full bg-transparent text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
             />
           </div>
 
@@ -143,12 +143,12 @@ export default function SearchableCreatableSelect({
                   onClick={() => handleSelect(opt)}
                   className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between gap-2 transition-colors ${
                     selected
-                      ? 'bg-[#D62E1F]/15 text-[#F5F5F7] font-medium'
-                      : 'text-[#C2C5CC] hover:bg-[#1E1E24] hover:text-[#F5F5F7]'
+                      ? 'bg-[var(--accent-soft)] text-[var(--text-primary)] font-medium'
+                      : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   <span className="truncate">{opt}</span>
-                  {selected && <Check className="w-3.5 h-3.5 text-[#F24B3D] shrink-0" />}
+                  {selected && <Check className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />}
                 </button>
               );
             })}
@@ -157,7 +157,7 @@ export default function SearchableCreatableSelect({
               <button
                 type="button"
                 onClick={() => handleSelect(trimmedQuery)}
-                className="w-full px-3 py-2 text-left text-xs flex items-center gap-2 text-[#F24B3D] hover:bg-[#1E1E24] border-t border-[#26262E] font-medium"
+                className="w-full px-3 py-2 text-left text-xs flex items-center gap-2 text-[var(--accent-primary)] hover:bg-[var(--bg-hover)] border-t border-[var(--border-secondary)] font-medium"
               >
                 <Plus className="w-3.5 h-3.5 shrink-0" />
                 <span>Create &ldquo;{trimmedQuery}&rdquo;</span>
@@ -165,7 +165,7 @@ export default function SearchableCreatableSelect({
             )}
 
             {filtered.length === 0 && !canCreate && (
-              <div className="px-3 py-3 text-xs text-[#9CA0A8] text-center">
+              <div className="px-3 py-3 text-xs text-[var(--text-muted)] text-center">
                 No matching options
               </div>
             )}
