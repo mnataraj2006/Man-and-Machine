@@ -33,8 +33,8 @@ class SaasBillingService {
   }
 
   // Tenant Billing Portal
-  getOverview() {
-    return this.request('/overview');
+  getOverview(options = {}) {
+    return this.request('/overview', { signal: options.signal });
   }
 
   getPlans() {
@@ -124,8 +124,24 @@ class SaasBillingService {
     return this.request('/checkout/verify', { method: 'POST', body: JSON.stringify(payload) });
   }
 
+  completeSandboxPayment(payload) {
+    return this.request('/checkout/sandbox-complete', { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  previewPlanChange(payload) {
+    return this.request('/plan-change/preview', { method: 'POST', body: JSON.stringify(payload) });
+  }
+
   requestPlanChange(payload) {
     return this.request('/plan-change', { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  withdrawScheduledChanges() {
+    return this.request('/withdraw-scheduled', { method: 'POST', body: JSON.stringify({}) });
+  }
+
+  updateBillingProfile(payload) {
+    return this.request('/profile', { method: 'PUT', body: JSON.stringify(payload) });
   }
 
   cancelSubscription(payload) {

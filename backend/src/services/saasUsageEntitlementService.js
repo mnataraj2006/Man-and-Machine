@@ -519,10 +519,10 @@ async function reconcileTenantUsage(tenantId) {
 
   const [activeMembers, branches, trainers, employees, admins, biometricDevices, accessControllers, existing] =
     await Promise.all([
-      ClientProfile.countDocuments({ tenantId: tId, status: 'ACTIVE' }),
+      ClientProfile.countDocuments({ tenantId: tId, isDeleted: { $ne: true }, status: 'ACTIVE' }),
       Branch.countDocuments({ tenantId: tId, isActive: true }),
       User.countDocuments({ tenantId: tId, role: 'TRAINER', status: { $in: ['ACTIVE', 'PENDING_ACTIVATION', 'PENDING'] } }),
-      Employee.countDocuments({ tenantId: tId, status: 'ACTIVE' }),
+      Employee.countDocuments({ tenantId: tId, employmentStatus: 'ACTIVE' }),
       User.countDocuments({
         tenantId: tId,
         role: { $in: ['ADMIN', 'GYM_OWNER', 'GYM_ADMIN', 'BRANCH_MANAGER', 'ACCOUNTANT', 'RECEPTIONIST'] },
@@ -966,6 +966,7 @@ module.exports = {
   validateFeatureCombination,
   reconcileTenantUsage,
   getOrReconcileUsage,
+  normalizeLimits,
   getTenantEntitlements,
   assertFeatureEntitled,
   assertWithinPlanLimit,

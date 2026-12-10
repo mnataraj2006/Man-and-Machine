@@ -1020,7 +1020,7 @@ function computeIndianGst(taxableAmount, customerState = '', billingConfig = nul
   };
 }
 
-async function createInvoiceForOrder({ tenant, subscription, plan, billingInterval, periodStart, periodEnd, subtotal, discountAmount, taxableAmount }) {
+async function createInvoiceForOrder({ tenant, subscription, plan, billingInterval, periodStart, periodEnd, subtotal, discountAmount, taxableAmount, isSandboxOrder = false }) {
   const config = await SaasBillingConfig.getConfig();
   const invoiceNumber = await SaasBillingConfig.allocateNextInvoiceNumber();
   const taxBreakdown = computeIndianGst(taxableAmount, tenant.state, config);
@@ -1034,6 +1034,8 @@ async function createInvoiceForOrder({ tenant, subscription, plan, billingInterv
     billingInterval,
     periodStart,
     periodEnd,
+    environment: isSandboxOrder ? 'SANDBOX' : 'LIVE',
+    isTestInvoice: Boolean(isSandboxOrder),
     sellerInfo: config.sellerInfo || {},
     customerInfo: {
       name: tenant.name,
@@ -1094,7 +1096,14 @@ async function createBillingCheckoutOrder(tenantId, { planId = null, billingInte
 
   const interval = String(billingInterval || sub?.billingInterval || 'MONTHLY').toUpperCase();
   if (!INTERVAL_MONTHS[interval]) {
-    const err = new Error('Invalid billingInterval. Use MONTHLY, QUARTERLY, or ANNUAL.');
+    const err = new Error('Invalid billingInterval. Use MONTHLY, QUARTERLY, HALF_YEARLY, or ANNUAL.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const isSamePlanRenewal = Boolean(sub && String(sub.planId) === String(plan._id));
+  if (plan.status !== 'PUBLISHED' && !isSamePlanRenewal) {
+    const err = new Error('Selected subscription plan is not currently available for purchase.');
     err.statusCode = 400;
     throw err;
   }
@@ -1125,6 +1134,7 @@ async function createBillingCheckoutOrder(tenantId, { planId = null, billingInte
 
   const periodStart = now;
   const periodEnd = addMonths(now, INTERVAL_MONTHS[interval]);
+  const isSandboxMode = paymentGateway.getConfiguredProvider() === 'SANDBOX' || Boolean(tenant.isTestTenant);
 
   const invoice = await createInvoiceForOrder({
     tenant,
@@ -1136,6 +1146,7 @@ async function createBillingCheckoutOrder(tenantId, { planId = null, billingInte
     subtotal: basePrice,
     discountAmount,
     taxableAmount,
+    isSandboxOrder: isSandboxMode,
   });
 
   const amountPaise = Math.round(invoice.totalAmount * 100);
@@ -1243,6 +1254,12 @@ async function finalizeCapturedPayment({ payment, providerPaymentId, signature =
 
   await syncTenantSubscriptionSnapshot(sub.tenantId, sub, targetPlan?.name || '');
   await entitlementService.reconcileTenantUsage(sub.tenantId);
+  entitlementService.invalidateEntitlementCache(sub.tenantId);
+  try {
+    require('../utils/dashboardCache').invalidateAdminDashboards(sub.tenantId);
+  } catch {
+    // non-fatal
+  }
 
   await notifyTenantOwners(sub.tenantId, {
     eventKey: `payment-${payment._id}`,
@@ -1431,6 +1448,140 @@ async function processWebhook({ rawBody, signature, payload, provider = 'SANDBOX
   }
 }
 
+function classifyPlanAction({ sub, currentPlan, targetPlan, targetInterval, hasOutstandingInvoice = false }) {
+  if (!sub || !currentPlan) {
+    return { actionType: 'SUBSCRIBE', label: 'Subscribe' };
+  }
+  const samePlan = String(currentPlan._id) === String(targetPlan._id);
+  const sameInterval = String(sub.billingInterval || 'MONTHLY').toUpperCase() === String(targetInterval || 'MONTHLY').toUpperCase();
+
+  if (samePlan) {
+    if (hasOutstandingInvoice && ['PAST_DUE', 'GRACE_PERIOD', 'SUSPENDED'].includes(sub.status)) {
+      return { actionType: 'PAYMENT_REQUIRED', label: 'Pay Outstanding Invoice' };
+    }
+    if (sub.status === 'CANCELLED' || sub.cancelAtPeriodEnd) {
+      return { actionType: 'RESUME', label: 'Resume Subscription' };
+    }
+    if (['EXPIRED', 'SUSPENDED', 'PAST_DUE', 'GRACE_PERIOD', 'TRIALING'].includes(sub.status)) {
+      return { actionType: 'RENEW', label: sub.status === 'TRIALING' ? 'Activate Plan' : 'Renew Subscription' };
+    }
+    if (!sameInterval) {
+      return { actionType: 'CHANGE_BILLING_CYCLE', label: 'Change Billing Cycle' };
+    }
+    return { actionType: 'CURRENT_PLAN', label: 'Current Plan' };
+  }
+
+  const curOrder = Number(currentPlan.sortOrder ?? 0);
+  const tgtOrder = Number(targetPlan.sortOrder ?? 0);
+  const curMonthly = Number(currentPlan.pricing?.monthly ?? 0);
+  const tgtMonthly = Number(targetPlan.pricing?.monthly ?? 0);
+
+  const isUpgrade = tgtOrder > curOrder || (tgtOrder === curOrder && tgtMonthly > curMonthly);
+  if (isUpgrade) {
+    return { actionType: 'UPGRADE', label: 'Upgrade Plan' };
+  }
+  return { actionType: 'DOWNGRADE', label: 'Downgrade Plan' };
+}
+
+function validateUsageAgainstLimits(usage = {}, rawLimits = {}) {
+  const limits = entitlementService.normalizeLimits(rawLimits);
+  const checks = [
+    { resource: 'branches', label: 'Branches', current: Number(usage.branches || 0), limit: limits.maxBranches, route: '/admin/branches' },
+    { resource: 'activeMembers', label: 'Registered Members', current: Number(usage.activeMembers || 0), limit: limits.maxActiveMembers, route: '/admin/clients' },
+    { resource: 'employees', label: 'Employees', current: Number(usage.employees || 0), limit: limits.maxEmployees, route: '/admin/employees' },
+    { resource: 'trainers', label: 'Trainers', current: Number(usage.trainers || 0), limit: limits.maxTrainers, route: '/admin/trainers' },
+    { resource: 'biometricDevices', label: 'Biometric Devices', current: Number(usage.biometricDevices || 0), limit: limits.maxBiometricDevices, route: '/admin/biometric' },
+  ];
+  const exceededLimits = checks.filter((c) => c.limit >= 0 && c.current > c.limit);
+  return { eligible: exceededLimits.length === 0, exceededLimits, checks };
+}
+
+async function previewPlanChange(tenantId, { targetPlanId, billingInterval = null } = {}) {
+  const [tenant, ent, targetPlan, config] = await Promise.all([
+    Tenant.findById(tenantId).lean(),
+    entitlementService.getTenantEntitlements(tenantId, { bypassCache: true }),
+    SaasPlan.findById(targetPlanId).lean(),
+    SaasBillingConfig.getConfig(),
+  ]);
+  if (!tenant) {
+    const err = new Error('Tenant not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (!targetPlan) {
+    const err = new Error('Target SaaS plan not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const sub = ent.subscription;
+  const currentPlan = ent.plan;
+  const interval = String(billingInterval || sub?.billingInterval || 'MONTHLY').toUpperCase();
+  if (!INTERVAL_MONTHS[interval]) {
+    const err = new Error('Invalid billingInterval. Use MONTHLY, QUARTERLY, HALF_YEARLY, or ANNUAL.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const classification = classifyPlanAction({
+    sub,
+    currentPlan,
+    targetPlan,
+    targetInterval: interval,
+  });
+
+  const { basePrice, discountAmount, taxableAmount } = computePlanAmount(targetPlan, interval, {
+    discountPercent: sub?.discountPercent || 0,
+    customPriceOverride: sub && String(sub.planId) === String(targetPlan._id) ? sub.customPriceOverride : null,
+  });
+  const taxBreakdown = computeIndianGst(taxableAmount, tenant.state, config);
+  const totalPayable = Math.round((taxableAmount + taxBreakdown.totalTax) * 100) / 100;
+
+  const currentFeatures = new Set(currentPlan?.enabledFeatures || ent.features || []);
+  const targetFeatures = new Set(targetPlan.enabledFeatures || []);
+  const newlyUnlockedFeatures = [...targetFeatures].filter((f) => !currentFeatures.has(f));
+  const removedFeatures = [...currentFeatures].filter((f) => !targetFeatures.has(f));
+
+  const limitValidation = validateUsageAgainstLimits(ent.usage, targetPlan.limits);
+  const now = new Date();
+  const isScheduledDowngrade = classification.actionType === 'DOWNGRADE' && sub?.status === 'ACTIVE';
+  const effectiveDate = isScheduledDowngrade && sub.currentPeriodEnd ? new Date(sub.currentPeriodEnd) : now;
+  const periodBase =
+    !isScheduledDowngrade && sub?.status === 'ACTIVE' && sub.currentPeriodEnd && new Date(sub.currentPeriodEnd) > now
+      ? new Date(sub.currentPeriodEnd)
+      : effectiveDate;
+  const newPeriodEnd = addMonths(periodBase, INTERVAL_MONTHS[interval]);
+
+  return {
+    actionType: classification.actionType,
+    actionLabel: classification.label,
+    eligible: classification.actionType === 'DOWNGRADE' ? limitValidation.eligible : true,
+    exceededLimits: classification.actionType === 'DOWNGRADE' ? limitValidation.exceededLimits : [],
+    limitChecks: limitValidation.checks,
+    currentPlan: currentPlan ? { _id: currentPlan._id, name: currentPlan.name, code: currentPlan.code } : null,
+    targetPlan: { _id: targetPlan._id, name: targetPlan.name, code: targetPlan.code, limits: targetPlan.limits },
+    currentBillingInterval: sub?.billingInterval || null,
+    targetBillingInterval: interval,
+    currentPeriodEnd: sub?.currentPeriodEnd || null,
+    effectiveDate,
+    newPeriodStart: periodBase,
+    newPeriodEnd,
+    isScheduledDowngrade,
+    pricing: {
+      currency: targetPlan.pricing?.currency || 'INR',
+      subtotal: basePrice,
+      discountAmount,
+      taxableAmount,
+      taxBreakdown,
+      totalPayable,
+      prorationSupported: false,
+      prorationPolicy: 'Upgrades activate immediately and extend your billing cycle from the current period end; downgrades take effect at the end of the current paid period.',
+    },
+    newlyUnlockedFeatures,
+    removedFeatures,
+  };
+}
+
 async function requestPlanChange(tenantId, { targetPlanId, billingInterval = null, mode = 'AUTO' }, adminUser = null) {
   const sub = await SaasSubscription.findOne({ tenantId }).sort({ createdAt: -1 }).populate('planId');
   if (!sub) {
@@ -1442,30 +1593,56 @@ async function requestPlanChange(tenantId, { targetPlanId, billingInterval = nul
     err.statusCode = 404;
     throw err;
   }
-
-  const currentMonthly = Number(sub.planId?.pricing?.monthly || 0);
-  const targetMonthly = Number(targetPlan.pricing?.monthly || 0);
-  const isDowngrade = targetMonthly < currentMonthly || mode === 'SCHEDULED';
-
-  if (isDowngrade && sub.status === 'ACTIVE') {
-    sub.scheduledPlanId = targetPlan._id;
-    sub.scheduledBillingInterval = billingInterval || sub.billingInterval;
-    sub.planChangeHistory.push({
-      fromPlanId: sub.planId?._id || null,
-      toPlanId: targetPlan._id,
-      action: 'SCHEDULED_DOWNGRADE',
-      reason: 'Scheduled downgrade for end of current billing period',
-      actorUserId: adminUser?._id || null,
-      effectiveAt: sub.currentPeriodEnd || new Date(),
-    });
-    await sub.save();
-    return { scheduled: true, subscription: sub, targetPlan };
+  if (targetPlan.status !== 'PUBLISHED' && String(sub.planId?._id || sub.planId) !== String(targetPlan._id)) {
+    const err = new Error('Target SaaS plan is not currently published.');
+    err.statusCode = 400;
+    throw err;
   }
 
-  // Upgrade or trial conversion creates a checkout order
+  const interval = String(billingInterval || sub.billingInterval || 'MONTHLY').toUpperCase();
+  const classification = classifyPlanAction({
+    sub,
+    currentPlan: sub.planId,
+    targetPlan,
+    targetInterval: interval,
+  });
+  const isDowngrade = classification.actionType === 'DOWNGRADE' || mode === 'SCHEDULED';
+
+  if (isDowngrade) {
+    const ent = await entitlementService.getTenantEntitlements(tenantId, { bypassCache: true });
+    const limitCheck = validateUsageAgainstLimits(ent.usage, targetPlan.limits);
+    if (!limitCheck.eligible) {
+      const summary = limitCheck.exceededLimits
+        .map((c) => `${c.label}: ${c.current} used vs ${c.limit} allowed`)
+        .join('; ');
+      const err = new Error(`Cannot downgrade to ${targetPlan.name} because current usage exceeds plan limits (${summary}).`);
+      err.statusCode = 409;
+      err.code = 'DOWNGRADE_LIMIT_EXCEEDED';
+      err.exceededLimits = limitCheck.exceededLimits;
+      throw err;
+    }
+
+    if (sub.status === 'ACTIVE') {
+      sub.scheduledPlanId = targetPlan._id;
+      sub.scheduledBillingInterval = interval;
+      sub.planChangeHistory.push({
+        fromPlanId: sub.planId?._id || null,
+        toPlanId: targetPlan._id,
+        action: 'SCHEDULED_DOWNGRADE',
+        reason: 'Scheduled downgrade for end of current billing period',
+        actorUserId: adminUser?._id || null,
+        effectiveAt: sub.currentPeriodEnd || new Date(),
+      });
+      await sub.save();
+      entitlementService.invalidateEntitlementCache(tenantId);
+      return { scheduled: true, subscription: sub, targetPlan };
+    }
+  }
+
+  // Upgrade, cycle change, or trial conversion creates a checkout order
   return createBillingCheckoutOrder(
     tenantId,
-    { planId: targetPlan._id, billingInterval: billingInterval || sub.billingInterval },
+    { planId: targetPlan._id, billingInterval: interval },
     adminUser
   );
 }
@@ -1499,6 +1676,7 @@ async function cancelSubscription(tenantId, { immediate = false, reason = '' } =
   });
   await sub.save();
   await syncTenantSubscriptionSnapshot(tenantId, sub, sub.planId?.name || '');
+  entitlementService.invalidateEntitlementCache(tenantId);
 
   await notifyTenantOwners(tenantId, {
     eventKey: `cancel-${sub._id}-${Date.now()}`,
@@ -1751,12 +1929,104 @@ async function processRefund(paymentId, { amount = null, reason = '' } = {}, adm
   return payment;
 }
 
+async function withdrawScheduledChanges(tenantId, adminUser = null) {
+  const sub = await SaasSubscription.findOne({ tenantId }).sort({ createdAt: -1 }).populate('planId');
+  if (!sub) {
+    const err = new Error('Subscription not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  const prevStatus = sub.status;
+  sub.cancelAtPeriodEnd = false;
+  sub.scheduledPlanId = null;
+  sub.scheduledBillingInterval = null;
+  if (sub.status === 'CANCELLED' && sub.currentPeriodEnd && new Date(sub.currentPeriodEnd) > new Date()) {
+    assertValidTransition(prevStatus, 'ACTIVE');
+    sub.status = 'ACTIVE';
+  }
+  sub.auditLogs.push({
+    action: 'SCHEDULED_CHANGES_WITHDRAWN',
+    previousStatus: prevStatus,
+    newStatus: sub.status,
+    reason: 'Scheduled cancellation or plan change withdrawn by gym administrator',
+    actorUserId: adminUser?._id || null,
+  });
+  await sub.save();
+  await syncTenantSubscriptionSnapshot(tenantId, sub, sub.planId?.name || '');
+  entitlementService.invalidateEntitlementCache(tenantId);
+  return sub;
+}
+
+async function completeSandboxPayment(tenantId, { orderId }, adminUser = null) {
+  if (!paymentGateway.isSandboxPaymentsAllowed()) {
+    const err = new Error('Sandbox payments are disabled in this environment.');
+    err.statusCode = 403;
+    throw err;
+  }
+  if (!orderId) {
+    const err = new Error('orderId is required.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const payment = await SaasPayment.findOne({ providerOrderId: orderId });
+  if (!payment) {
+    const err = new Error('Payment order not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (String(payment.tenantId) !== String(tenantId)) {
+    const err = new Error('Forbidden: payment order belongs to a different gym tenant.');
+    err.statusCode = 403;
+    throw err;
+  }
+  if (payment.environment !== 'SANDBOX' && payment.provider !== 'SANDBOX') {
+    const err = new Error('Only sandbox orders can be completed via sandbox confirmation.');
+    err.statusCode = 403;
+    throw err;
+  }
+  const paymentId = `pay_sbx_${crypto.randomBytes(6).toString('hex')}`;
+  const signature = paymentGateway.computeOrderPaymentSignature(orderId, paymentId);
+  return verifyAndCapturePayment(tenantId, { orderId, paymentId, signature }, adminUser);
+}
+
+async function updateBillingProfile(tenantId, payload = {}, adminUser = null) {
+  const tenant = await Tenant.findById(tenantId);
+  if (!tenant) {
+    const err = new Error('Tenant not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  const allowedFields = ['name', 'contactEmail', 'contactPhone', 'address', 'city', 'state', 'country', 'gstin'];
+  for (const field of allowedFields) {
+    if (payload[field] !== undefined) {
+      tenant[field] = typeof payload[field] === 'string' ? payload[field].trim() : payload[field];
+    }
+  }
+  await tenant.save();
+  return {
+    name: tenant.name,
+    contactEmail: tenant.contactEmail || '',
+    contactPhone: tenant.contactPhone || '',
+    address: tenant.address || '',
+    city: tenant.city || '',
+    state: tenant.state || '',
+    country: tenant.country || 'India',
+    gstin: tenant.gstin || '',
+    isTestTenant: Boolean(tenant.isTestTenant),
+  };
+}
+
 async function getTenantBillingOverview(tenantId) {
-  const [entitlements, plans, payments, invoices] = await Promise.all([
-    entitlementService.getTenantEntitlements(tenantId),
+  const [entitlements, plans, payments, invoices, tenant, registry, billingConfig] = await Promise.all([
+    entitlementService.getTenantEntitlements(tenantId, { bypassCache: true }),
     listPlans({ publicOnly: true }),
-    SaasPayment.find({ tenantId }).sort({ createdAt: -1 }).limit(30).lean(),
-    SaasInvoice.find({ tenantId }).sort({ issuedAt: -1 }).limit(30).lean(),
+    SaasPayment.find({ tenantId }).sort({ createdAt: -1 }).limit(100).lean(),
+    SaasInvoice.find({ tenantId }).sort({ issuedAt: -1 }).limit(100).lean(),
+    Tenant.findById(tenantId)
+      .select('name contactEmail contactPhone address city state country gstin isTestTenant')
+      .lean(),
+    entitlementService.getFeatureRegistryList(),
+    SaasBillingConfig.getConfig(),
   ]);
 
   let trialDaysRemaining = null;
@@ -1766,11 +2036,93 @@ async function getTenantBillingOverview(tenantId) {
   }
 
   const outstandingInvoices = invoices.filter((inv) => ['ISSUED', 'OVERDUE'].includes(inv.status));
+  const sub = entitlements.subscription || null;
+  const currentPlan = entitlements.plan || null;
+
+  let scheduledPlan = null;
+  if (sub?.scheduledPlanId) {
+    scheduledPlan =
+      plans.find((p) => String(p._id) === String(sub.scheduledPlanId)) ||
+      (await SaasPlan.findById(sub.scheduledPlanId).select('name code').lean());
+  }
+
+  const planActions = {};
+  const intervals = ['MONTHLY', 'QUARTERLY', 'HALF_YEARLY', 'ANNUAL'];
+  for (const p of plans) {
+    planActions[String(p._id)] = {};
+    for (const intv of intervals) {
+      planActions[String(p._id)][intv] = classifyPlanAction({
+        sub,
+        currentPlan,
+        targetPlan: p,
+        targetInterval: intv,
+        hasOutstandingInvoice: outstandingInvoices.length > 0,
+      });
+    }
+  }
+
+  let currentContractPrice = null;
+  if (sub && currentPlan) {
+    if (sub.planSnapshot?.agreedPrice > 0) {
+      currentContractPrice = {
+        amount: sub.planSnapshot.agreedPrice,
+        currency: sub.planSnapshot.currency || currentPlan.pricing?.currency || 'INR',
+      };
+    } else {
+      const computed = computePlanAmount(currentPlan, sub.billingInterval || 'MONTHLY', {
+        discountPercent: sub.discountPercent || 0,
+        customPriceOverride: sub.customPriceOverride,
+      });
+      currentContractPrice = {
+        amount: computed.taxableAmount,
+        currency: currentPlan.pricing?.currency || 'INR',
+      };
+    }
+  }
+
+  const featureCatalog = (registry || [])
+    .filter((f) => f.supportedByCode !== false && f.isActive !== false)
+    .map((f) => ({
+      key: f.key,
+      displayName: f.displayName,
+      description: f.description,
+      category: f.category,
+      configType: f.configType,
+      dependsOn: f.dependsOn || [],
+    }));
 
   return {
     entitlements,
     trialDaysRemaining,
+    currentPlan,
+    scheduledPlan,
+    currentContractPrice,
+    autoRenewalSupported: false,
     availablePlans: plans,
+    planActions,
+    featureCatalog,
+    billingProfile: tenant
+      ? {
+          name: tenant.name || '',
+          contactEmail: tenant.contactEmail || '',
+          contactPhone: tenant.contactPhone || '',
+          address: tenant.address || '',
+          city: tenant.city || '',
+          state: tenant.state || '',
+          country: tenant.country || 'India',
+          gstin: tenant.gstin || '',
+          isTestTenant: Boolean(tenant.isTestTenant),
+        }
+      : null,
+    paymentConfig: {
+      mode: paymentGateway.getPaymentMode(),
+      provider: paymentGateway.getConfiguredProvider(),
+      sandboxTestingEnabled: paymentGateway.isSandboxPaymentsAllowed(),
+    },
+    taxConfig: {
+      gstEnabled: Boolean(billingConfig?.taxConfig?.gstEnabled),
+      gstRatePercent: Number(billingConfig?.taxConfig?.gstRatePercent || 0),
+    },
     payments,
     invoices,
     outstandingInvoices,
@@ -1917,6 +2269,10 @@ module.exports = {
   verifyAndCapturePayment,
   processWebhook,
   requestPlanChange,
+  previewPlanChange,
+  withdrawScheduledChanges,
+  completeSandboxPayment,
+  updateBillingProfile,
   cancelSubscription,
   suspendSubscription,
   reactivateSubscription,

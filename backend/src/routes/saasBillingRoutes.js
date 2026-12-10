@@ -52,7 +52,11 @@ router.get('/overview', ...requireBillingManage, saasBillingController.getBillin
 router.post('/trial/start', ...requireBillingManage, saasBillingController.startTrial);
 router.post('/checkout/order', ...requireBillingManage, saasBillingController.createCheckoutOrder);
 router.post('/checkout/verify', ...requireBillingManage, saasBillingController.verifyCheckoutPayment);
+router.post('/checkout/sandbox-complete', ...requireBillingManage, saasBillingController.completeSandboxPayment);
+router.post('/plan-change/preview', ...requireBillingManage, saasBillingController.previewPlanChange);
 router.post('/plan-change', ...requireBillingManage, saasBillingController.requestPlanChange);
+router.post('/withdraw-scheduled', ...requireBillingManage, saasBillingController.withdrawScheduledChanges);
+router.put('/profile', ...requireBillingManage, saasBillingController.updateBillingProfile);
 router.post('/cancel', ...requireBillingManage, saasBillingController.cancelMySubscription);
 router.get('/invoices/:id', ...requireBillingManage, saasBillingController.getInvoice);
 router.get('/invoices/:id/download', ...requireBillingManage, saasBillingController.downloadInvoice);

@@ -382,23 +382,25 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
               </div>
 
               <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                <div className="relative flex items-center">
-                  <Building className="w-3.5 h-3.5 text-[#F24B3D] absolute left-2.5 sm:left-3 pointer-events-none" aria-hidden="true" />
-                  <select
-                    aria-label="Filter by branch"
-                    value={selectedBranch}
-                    onChange={(e) => setSelectedBranch(e.target.value)}
-                    className="max-w-[120px] sm:max-w-[220px] pl-7 sm:pl-8 pr-7 py-2 min-h-[40px] bg-[#16161A] text-[#F5F5F7] text-xs font-medium rounded-lg border border-[#2A2A32] hover:border-[#F24B3D] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] appearance-none cursor-pointer transition-colors truncate"
-                  >
-                    <option value="ALL">All Branches (HQ &amp; Outlets)</option>
-                    {branches.map((b) => (
-                      <option key={b._id} value={b._id}>
-                        {b.city} Branch ({b.name})
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="w-3.5 h-3.5 text-[#9CA0A8] absolute right-2 pointer-events-none" aria-hidden="true" />
-                </div>
+                {currentPath !== '/admin/settings/billing' && (
+                  <div className="relative flex items-center">
+                    <Building className="w-3.5 h-3.5 text-[#F24B3D] absolute left-2.5 sm:left-3 pointer-events-none" aria-hidden="true" />
+                    <select
+                      aria-label="Filter by branch"
+                      value={selectedBranch}
+                      onChange={(e) => setSelectedBranch(e.target.value)}
+                      className="max-w-[120px] sm:max-w-[220px] pl-7 sm:pl-8 pr-7 py-2 min-h-[40px] bg-[#16161A] text-[#F5F5F7] text-xs font-medium rounded-lg border border-[#2A2A32] hover:border-[#F24B3D] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D] appearance-none cursor-pointer transition-colors truncate"
+                    >
+                      <option value="ALL">All Branches (HQ &amp; Outlets)</option>
+                      {branches.map((b) => (
+                        <option key={b._id} value={b._id}>
+                          {b.city} Branch ({b.name})
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-3.5 h-3.5 text-[#9CA0A8] absolute right-2 pointer-events-none" aria-hidden="true" />
+                  </div>
+                )}
 
                 <NotificationBell onNavigate={handleNav} />
               </div>

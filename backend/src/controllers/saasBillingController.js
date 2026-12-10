@@ -484,6 +484,53 @@ const cancelPublicRegistrationPayment = async (req, res, next) => {
   }
 };
 
+const previewPlanChange = async (req, res, next) => {
+  try {
+    const tenantId = getTenantIdFromReq(req);
+    const preview = await saasSubscriptionService.previewPlanChange(tenantId, {
+      targetPlanId: req.body?.targetPlanId,
+      billingInterval: req.body?.billingInterval,
+    });
+    res.status(200).json({ success: true, preview });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const withdrawScheduledChanges = async (req, res, next) => {
+  try {
+    const tenantId = getTenantIdFromReq(req);
+    const subscription = await saasSubscriptionService.withdrawScheduledChanges(tenantId, req.user);
+    res.status(200).json({ success: true, subscription });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const completeSandboxPayment = async (req, res, next) => {
+  try {
+    const tenantId = getTenantIdFromReq(req);
+    const result = await saasSubscriptionService.completeSandboxPayment(
+      tenantId,
+      { orderId: req.body?.orderId },
+      req.user
+    );
+    res.status(200).json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const updateBillingProfile = async (req, res, next) => {
+  try {
+    const tenantId = getTenantIdFromReq(req);
+    const billingProfile = await saasSubscriptionService.updateBillingProfile(tenantId, req.body, req.user);
+    res.status(200).json({ success: true, billingProfile });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   getBillingOverview,
   getPublicPlans,
@@ -496,6 +543,10 @@ module.exports = {
   createCheckoutOrder,
   verifyCheckoutPayment,
   requestPlanChange,
+  previewPlanChange,
+  withdrawScheduledChanges,
+  completeSandboxPayment,
+  updateBillingProfile,
   cancelMySubscription,
   getInvoice,
   downloadInvoice,
