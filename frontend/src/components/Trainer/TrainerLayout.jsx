@@ -22,6 +22,7 @@ import trainerService from '../../services/trainerService.js';
 import DashboardMobileDrawer from '../UI/DashboardMobileDrawer.jsx';
 import TrainerAvatar from '../UI/TrainerAvatar.jsx';
 import BrandLogo from '../Brand/BrandLogo.jsx';
+import { NavigationProgress } from '../UI/LoadingSystem.jsx';
 
 export default function TrainerLayout({ children, currentPath: propCurrentPath, onNavigate, onLogout }) {
   const location = useLocation();
@@ -187,6 +188,7 @@ export default function TrainerLayout({ children, currentPath: propCurrentPath, 
 
       {/* Mobile & Tablet Top Bar */}
       <header className="lg:hidden sticky top-0 z-30 bg-[#111114]/95 backdrop-blur-md border-b border-[#202027] px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
+        <NavigationProgress />
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"

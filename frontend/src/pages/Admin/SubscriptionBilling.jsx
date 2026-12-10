@@ -22,6 +22,7 @@ import {
 import saasBillingService from '../../services/saasBillingService';
 import authService from '../../services/auth.js';
 import { DEFAULT_SAAS_BRAND } from '../../config/branding.js';
+import { PageSkeleton, BackgroundRefreshIndicator, ContentReveal, LoadingButton } from '../../components/UI/LoadingSystem.jsx';
 
 const INTERVAL_META = {
   MONTHLY: { label: 'Monthly', unit: 'month', months: 1, field: 'monthly' },
@@ -399,20 +400,11 @@ export default function SubscriptionBilling({ onNavigate }) {
   const hasFailedPayment = (overview?.payments || [])[0]?.status === 'FAILED';
 
   if (loading && !overview) {
-    return (
-      <div className="space-y-6 animate-pulse" aria-busy="true" aria-label="Loading subscription and billing">
-        <div className="h-20 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)]" />
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 h-56 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)]" />
-          <div className="h-56 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)]" />
-        </div>
-        <div className="h-72 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)]" />
-      </div>
-    );
+    return <PageSkeleton hasStats={true} statCount={3} rows={5} cols={4} />;
   }
 
   return (
-    <div className="space-y-6">
+    <ContentReveal className="space-y-6">
       {/* ── SECTION A: PAGE HEADER ── */}
       <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4 sm:p-5 shadow-[var(--shadow-card)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -430,6 +422,7 @@ export default function SubscriptionBilling({ onNavigate }) {
                 Sandbox — Test subscription
               </span>
             )}
+            <BackgroundRefreshIndicator active={refreshing && Boolean(overview)} label="Updating…" />
           </div>
           <p className="text-[13px] text-[var(--text-secondary)] mt-1">
             Manage your {DEFAULT_SAAS_BRAND.appName} subscription, plan usage and billing history.
@@ -1644,18 +1637,18 @@ export default function SubscriptionBilling({ onNavigate }) {
                   >
                     Cancel
                   </button>
-                  <button
+                  <LoadingButton
                     type="button"
-                    disabled={busy || !reviewModal.preview.eligible}
+                    loading={busy}
+                    loadingText={reviewModal.preview.isScheduledDowngrade ? 'Scheduling…' : 'Preparing…'}
+                    disabled={!reviewModal.preview.eligible}
                     onClick={handleConfirmPlanAction}
-                    className="h-9 px-4 rounded-lg bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                    className="h-9 px-4 rounded-lg bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-xs font-semibold cursor-pointer"
                   >
-                    {busy
-                      ? 'Processing...'
-                      : reviewModal.preview.isScheduledDowngrade
-                        ? 'Schedule Downgrade'
-                        : 'Proceed to Payment'}
-                  </button>
+                    {reviewModal.preview.isScheduledDowngrade
+                      ? 'Schedule Downgrade'
+                      : 'Proceed to Payment'}
+                  </LoadingButton>
                 </div>
               </div>
             ) : null}
@@ -1813,6 +1806,6 @@ export default function SubscriptionBilling({ onNavigate }) {
           </div>
         </div>
       )}
-    </div>
+    </ContentReveal>
   );
 }

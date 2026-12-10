@@ -36,6 +36,7 @@ import adminService from '../../services/adminService.js';
 import { getTenantBrand, applyTenantTheme, DEFAULT_SAAS_BRAND } from '../../config/branding.js';
 import DashboardMobileDrawer from '../UI/DashboardMobileDrawer.jsx';
 import BrandLogo from '../Brand/BrandLogo.jsx';
+import { NavigationProgress } from '../UI/LoadingSystem.jsx';
 import { AttendanceNotificationProvider } from '../../context/AttendanceNotificationContext.jsx';
 import NotificationBell from './NotificationBell.jsx';
 
@@ -404,6 +405,7 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
 
                 <NotificationBell onNavigate={handleNav} />
               </div>
+              <NavigationProgress />
             </header>
 
             <main className="flex-1 p-3 sm:p-6 lg:p-8 overflow-y-auto overflow-x-hidden">

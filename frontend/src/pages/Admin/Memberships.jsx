@@ -46,6 +46,7 @@ import {
 } from 'lucide-react';
 import adminService from '../../services/adminService.js';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
+import { SkeletonTable } from '../../components/UI/LoadingSystem.jsx';
 import PortalActionMenu from '../../components/Common/PortalActionMenu.jsx';
 import useMediaQuery from '../../hooks/useMediaQuery.js';
 import MembershipRenewalModal from '../../components/Admin/MembershipRenewalModal.jsx';
@@ -1721,8 +1722,12 @@ export default function Memberships({ onNavigate }) {
               Retry
             </button>
           </div>
-        ) : loading ? (
-          <div className="py-16 text-center text-[14px] text-slate-500">Loading memberships...</div>
+        ) : loading && memberships.length === 0 ? (
+          <SkeletonTable
+            rows={8}
+            headers={['Member', 'Plan', 'Branch', 'Start Date', 'Expiry Date', 'Status']}
+            className="border-0 rounded-none"
+          />
         ) : memberships.length === 0 ? (
           <div className="py-16 text-center space-y-3">
             <div className="text-[16px] font-semibold text-slate-900">No memberships found</div>

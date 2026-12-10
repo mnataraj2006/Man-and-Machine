@@ -32,6 +32,7 @@ import {
 import biometricService from '../../services/biometricService.js';
 import adminService from '../../services/adminService.js';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
+import { SkeletonCard } from '../../components/UI/LoadingSystem.jsx';
 import AccessControllersPanel from '../../components/Admin/AccessControllersPanel.jsx';
 import BiometricOnboardingWizard from '../../components/Admin/BiometricOnboardingWizard.jsx';
 import BiometricDeviceSetupWizard from '../../components/Admin/BiometricDeviceSetupWizard.jsx';
@@ -1362,8 +1363,10 @@ export default function BiometricDevices({ onNavigate = null }) {
 
       {activeTab === 'devices' && (
         loading ? (
-          <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl py-12 text-center text-xs text-[#9CA0A8]">
-            Loading biometric hardware status...
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" role="status" aria-busy="true" aria-label="Loading biometric devices">
+            <SkeletonCard />
+            <SkeletonCard />
+            <SkeletonCard />
           </div>
         ) : devices.length === 0 ? (
           <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl py-12 px-4 text-center space-y-3">

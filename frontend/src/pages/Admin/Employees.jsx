@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
+import { SkeletonTable } from '../../components/UI/LoadingSystem.jsx';
 import TrainerAvatar, { resolveMediaUrl } from '../../components/UI/TrainerAvatar.jsx';
 import EmployeeFormModal from '../../components/Admin/EmployeeFormModal.jsx';
 import EmployeeStatusModal from '../../components/Admin/EmployeeStatusModal.jsx';
@@ -278,8 +279,12 @@ export default function Employees({ onNavigate }) {
 
       {/* TABLE */}
       <div className="bg-[#16161A] border border-[#2A2A32] rounded-2xl overflow-hidden">
-        {loading ? (
-          <div className="p-10 text-center text-xs text-[#9CA0A8]">Loading employees...</div>
+        {loading && employees.length === 0 ? (
+          <SkeletonTable
+            rows={6}
+            headers={['Employee', 'Role & Department', 'Branch', 'Biometric', 'Status', 'Actions']}
+            className="border-0 rounded-none"
+          />
         ) : employees.length === 0 ? (
           <div className="p-12 text-center space-y-3">
             <Users className="w-10 h-10 text-[#454545] mx-auto" />

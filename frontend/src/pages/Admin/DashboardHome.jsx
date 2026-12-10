@@ -25,6 +25,7 @@ import MembershipRenewalModal from '../../components/Admin/MembershipRenewalModa
 import ConfiguredRemindersPanel from '../../components/Admin/ConfiguredRemindersPanel.jsx';
 import { DEFAULT_REMINDER_LISTS_CLIENT } from '../../config/dashboardWidgetRegistry.js';
 import { ADMIN_ROUTES, buildAdminUrl } from '../../config/adminRoutes.js';
+import { DashboardSkeleton, BackgroundRefreshIndicator, ContentReveal } from '../../components/UI/LoadingSystem.jsx';
 import adminService from '../../services/adminService.js';
 import whatsappService from '../../services/whatsappService.js';
 
@@ -416,6 +417,7 @@ export default function DashboardHome({ onNavigate }) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <BackgroundRefreshIndicator active={refreshing && Boolean(data)} label="Updating…" />
             {canManageClients && (
               <button
                 type="button"
@@ -525,24 +527,9 @@ export default function DashboardHome({ onNavigate }) {
       )}
 
       {loading && !data ? (
-        <div className="space-y-6 animate-pulse" aria-busy="true" aria-label="Loading dashboard metrics">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {[1, 2, 3, 4].map((n) => (
-              <div key={n} className="h-28 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)]" />
-            ))}
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {[1, 2, 3, 4].map((n) => (
-              <div key={n} className="h-28 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)]" />
-            ))}
-          </div>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="h-64 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)]" />
-            <div className="h-64 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)]" />
-          </div>
-        </div>
+        <DashboardSkeleton />
       ) : (
-        <>
+        <ContentReveal className="space-y-6">
           {/* ── SECTION B: PRIMARY BUSINESS KPIS ── */}
           <section aria-labelledby="primary-kpis-heading">
             <div className="flex items-center justify-between mb-3">
@@ -1355,7 +1342,7 @@ export default function DashboardHome({ onNavigate }) {
               </button>
             </div>
           )}
-        </>
+        </ContentReveal>
       )}
 
       {/* ── MEMBER SEARCH MODAL FOR RENEW MEMBERSHIP ── */}

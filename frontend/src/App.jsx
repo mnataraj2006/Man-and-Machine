@@ -88,20 +88,13 @@ const TrainerSettings = lazy(() => import('./pages/Trainer/Settings.jsx'));
 import authService from './services/auth.js';
 import { useTheme } from './context/ThemeContext.jsx';
 import { DEFAULT_SAAS_BRAND } from './config/branding.js';
+import { BrandedLoader, PageSkeleton } from './components/UI/LoadingSystem.jsx';
 
-const RouteFallback = () => (
-  <div className="min-h-screen bg-[#09090B] p-6 flex flex-col gap-4 animate-pulse">
-    <div className="h-9 w-52 bg-[#16161A] rounded-lg" />
-    <div className="h-24 bg-[#16161A] rounded-xl" />
-    <div className="h-64 bg-[#16161A] rounded-xl" />
-  </div>
-);
+const RouteFallback = () => <BrandedLoader message="Preparing your workspace" />;
 
 const PortalContentFallback = () => (
-  <div className="space-y-4 animate-pulse py-2" aria-busy="true" aria-label="Loading view">
-    <div className="h-8 w-56 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)]" />
-    <div className="h-28 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)]" />
-    <div className="h-56 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)]" />
+  <div className="py-1">
+    <PageSkeleton />
   </div>
 );
 

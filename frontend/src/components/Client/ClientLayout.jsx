@@ -24,6 +24,7 @@ import { getTenantBrand, applyTenantTheme } from '../../config/branding.js';
 import clientService from '../../services/clientService.js';
 import DashboardMobileDrawer from '../UI/DashboardMobileDrawer.jsx';
 import BrandLogo from '../Brand/BrandLogo.jsx';
+import { NavigationProgress } from '../UI/LoadingSystem.jsx';
 
 export default function ClientLayout({ children, currentPath, onNavigate, onLogout }) {
   const { resolvedTheme } = useTheme();
@@ -245,6 +246,7 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
       {/* Main Viewport */}
       <div className="flex-1 flex flex-col min-w-0 min-h-screen">
         <header className="h-16 px-3 sm:px-6 lg:px-8 bg-[#09090B]/95 backdrop-blur-md border-b border-[#202027] flex items-center justify-between gap-2 sticky top-0 z-30">
+          <NavigationProgress />
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <button
               type="button"
