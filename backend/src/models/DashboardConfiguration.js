@@ -74,6 +74,34 @@ const daysAfterReminderSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const DEFAULT_CHARTS = Object.freeze({
+  revenueTrend: true,
+  membershipStatus: true,
+  attendanceTrend: true,
+  branchComparison: true,
+  order: ['revenueTrend', 'membershipStatus', 'attendanceTrend', 'branchComparison'],
+});
+
+const DEFAULT_SECTIONS = Object.freeze({
+  financialOverview: true,
+  actionRequired: true,
+  biometricHealth: true,
+  recentActivity: true,
+  staffSummary: true,
+});
+
+const DEFAULT_KPI_ORDER = Object.freeze([
+  'totalMemberCount',
+  'activeMemberCount',
+  'presentMemberCount',
+  'membershipExpiryCount',
+  'monthCollection',
+  'pendingBalance',
+  'activeStaffCount',
+]);
+
+const DEFAULT_REMINDER_ORDER = Object.freeze(Object.keys(DEFAULT_REMINDER_LISTS));
+
 const auditEntrySchema = new mongoose.Schema(
   {
     updatedBy: {
@@ -174,6 +202,33 @@ const dashboardConfigurationSchema = new mongoose.Schema(
         default: () => ({ ...DEFAULT_REMINDER_LISTS.leadReminder }),
       },
     },
+    kpiOrder: {
+      type: [String],
+      default: () => [...DEFAULT_KPI_ORDER],
+    },
+    charts: {
+      revenueTrend: { type: Boolean, default: true },
+      membershipStatus: { type: Boolean, default: true },
+      attendanceTrend: { type: Boolean, default: true },
+      branchComparison: { type: Boolean, default: true },
+      order: { type: [String], default: () => [...DEFAULT_CHARTS.order] },
+    },
+    sections: {
+      financialOverview: { type: Boolean, default: true },
+      actionRequired: { type: Boolean, default: true },
+      biometricHealth: { type: Boolean, default: true },
+      recentActivity: { type: Boolean, default: true },
+      staffSummary: { type: Boolean, default: true },
+    },
+    reminderOrder: {
+      type: [String],
+      default: () => [...DEFAULT_REMINDER_ORDER],
+    },
+    activePreset: {
+      type: String,
+      enum: ['recommended', 'operations', 'finance', 'minimal', 'custom'],
+      default: 'recommended',
+    },
     updatedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
@@ -191,6 +246,10 @@ const dashboardConfigurationSchema = new mongoose.Schema(
 
 dashboardConfigurationSchema.statics.DEFAULT_DASHBOARD_VALUES = DEFAULT_DASHBOARD_VALUES;
 dashboardConfigurationSchema.statics.DEFAULT_REMINDER_LISTS = DEFAULT_REMINDER_LISTS;
+dashboardConfigurationSchema.statics.DEFAULT_CHARTS = DEFAULT_CHARTS;
+dashboardConfigurationSchema.statics.DEFAULT_SECTIONS = DEFAULT_SECTIONS;
+dashboardConfigurationSchema.statics.DEFAULT_KPI_ORDER = DEFAULT_KPI_ORDER;
+dashboardConfigurationSchema.statics.DEFAULT_REMINDER_ORDER = DEFAULT_REMINDER_ORDER;
 
 dashboardConfigurationSchema.plugin(tenantPlugin);
 

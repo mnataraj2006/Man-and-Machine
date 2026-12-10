@@ -46,12 +46,19 @@ function getKpiIcon(def) {
 
 export default function ConfiguredKpiGrid({
   dashboardValues = {},
+  kpiOrder = [],
   values = {},
   onNavigate,
+  hasFeature = () => true,
 }) {
-  const enabledDefinitions = DASHBOARD_WIDGET_DEFINITIONS.filter(
-    (def) => Boolean(dashboardValues?.[def.key])
-  );
+  const defByKey = new Map(DASHBOARD_WIDGET_DEFINITIONS.map((d) => [d.key, d]));
+  const orderedKeys = [
+    ...kpiOrder.filter((k) => defByKey.has(k)),
+    ...DASHBOARD_WIDGET_DEFINITIONS.map((d) => d.key).filter((k) => !kpiOrder.includes(k)),
+  ];
+  const enabledDefinitions = orderedKeys
+    .map((k) => defByKey.get(k))
+    .filter((def) => def && Boolean(dashboardValues?.[def.key]) && (!def.requiredFeature || hasFeature(def.requiredFeature)));
 
   if (enabledDefinitions.length === 0) {
     return (
@@ -71,7 +78,7 @@ export default function ConfiguredKpiGrid({
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-xs font-semibold cursor-pointer shrink-0 transition-colors"
           >
             <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Configure Values</span>
+            <span>Customize Dashboard</span>
           </button>
         )}
       </div>

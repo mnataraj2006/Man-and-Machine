@@ -4,10 +4,32 @@ const Branch = require('../models/Branch');
 const dashboardCache = require('../utils/dashboardCache');
 const { getTenantId, assertSameTenant } = require('../utils/tenantContext');
 
-const { DEFAULT_DASHBOARD_VALUES, DEFAULT_REMINDER_LISTS } = DashboardConfiguration;
+const {
+  DEFAULT_DASHBOARD_VALUES,
+  DEFAULT_REMINDER_LISTS,
+  DEFAULT_CHARTS = {
+    revenueTrend: true,
+    membershipStatus: true,
+    attendanceTrend: true,
+    branchComparison: true,
+    order: ['revenueTrend', 'membershipStatus', 'attendanceTrend', 'branchComparison'],
+  },
+  DEFAULT_SECTIONS = {
+    financialOverview: true,
+    actionRequired: true,
+    biometricHealth: true,
+    recentActivity: true,
+    staffSummary: true,
+  },
+  DEFAULT_KPI_ORDER = ['totalMemberCount', 'activeMemberCount', 'presentMemberCount', 'membershipExpiryCount'],
+  DEFAULT_REMINDER_ORDER = Object.keys(DEFAULT_REMINDER_LISTS),
+} = DashboardConfiguration;
 
 const KPI_KEYS = Object.keys(DEFAULT_DASHBOARD_VALUES);
 const REMINDER_KEYS = Object.keys(DEFAULT_REMINDER_LISTS);
+const CHART_KEYS = ['revenueTrend', 'membershipStatus', 'attendanceTrend', 'branchComparison'];
+const SECTION_KEYS = ['financialOverview', 'actionRequired', 'biometricHealth', 'recentActivity', 'staffSummary'];
+const VALID_PRESETS = ['recommended', 'operations', 'finance', 'minimal', 'custom'];
 
 const REMINDER_WINDOW_FIELD = {
   membershipExpiry: 'daysBefore',
@@ -36,9 +58,9 @@ function getConfigCacheKey(scopeKey) {
   return `admin:config:${scopeKey}`;
 }
 
-function invalidateConfigCache(scopeKey) {
-  dashboardCache.invalidatePrefix(`admin:config:${scopeKey}`);
-  dashboardCache.invalidateAdminDashboards();
+function invalidateConfigCache(scopeKey, tenantId = null) {
+  dashboardCache.invalidatePrefix(`admin:config:${scopeKey}`, tenantId);
+  dashboardCache.invalidateAdminDashboards(tenantId);
 }
 
 /**
@@ -217,6 +239,65 @@ function validateAndNormalizePayload(payload, baseConfig = null) {
     }
   }
 
+  const nextKpiOrder = Array.isArray(payload.kpiOrder)
+    ? [...new Set(payload.kpiOrder.filter((k) => KPI_KEYS.includes(k)))]
+    : Array.isArray(baseConfig?.kpiOrder) && baseConfig.kpiOrder.length > 0
+      ? baseConfig.kpiOrder
+      : [...DEFAULT_KPI_ORDER];
+
+  const nextReminderOrder = Array.isArray(payload.reminderOrder)
+    ? [...new Set(payload.reminderOrder.filter((k) => REMINDER_KEYS.includes(k)))]
+    : Array.isArray(baseConfig?.reminderOrder) && baseConfig.reminderOrder.length > 0
+      ? baseConfig.reminderOrder
+      : [...DEFAULT_REMINDER_ORDER];
+
+  const baseCharts = baseConfig?.charts || DEFAULT_CHARTS;
+  const nextCharts = {
+    revenueTrend: Boolean(baseCharts.revenueTrend ?? true),
+    membershipStatus: Boolean(baseCharts.membershipStatus ?? true),
+    attendanceTrend: Boolean(baseCharts.attendanceTrend ?? true),
+    branchComparison: Boolean(baseCharts.branchComparison ?? true),
+    order: Array.isArray(baseCharts.order) && baseCharts.order.length > 0 ? baseCharts.order : [...CHART_KEYS],
+  };
+  if (payload.charts && typeof payload.charts === 'object' && !Array.isArray(payload.charts)) {
+    for (const ck of CHART_KEYS) {
+      if (payload.charts[ck] !== undefined) {
+        if (typeof payload.charts[ck] !== 'boolean') errors.push(`charts.${ck} must be a boolean.`);
+        else nextCharts[ck] = payload.charts[ck];
+      }
+    }
+    if (Array.isArray(payload.charts.order)) {
+      const validOrder = [...new Set(payload.charts.order.filter((k) => CHART_KEYS.includes(k)))];
+      for (const ck of CHART_KEYS) {
+        if (!validOrder.includes(ck)) validOrder.push(ck);
+      }
+      nextCharts.order = validOrder;
+    }
+  }
+
+  const baseSections = baseConfig?.sections || DEFAULT_SECTIONS;
+  const nextSections = {
+    financialOverview: Boolean(baseSections.financialOverview ?? true),
+    actionRequired: Boolean(baseSections.actionRequired ?? true),
+    biometricHealth: Boolean(baseSections.biometricHealth ?? true),
+    recentActivity: Boolean(baseSections.recentActivity ?? true),
+    staffSummary: Boolean(baseSections.staffSummary ?? true),
+  };
+  if (payload.sections && typeof payload.sections === 'object' && !Array.isArray(payload.sections)) {
+    for (const sk of SECTION_KEYS) {
+      if (payload.sections[sk] !== undefined) {
+        if (typeof payload.sections[sk] !== 'boolean') errors.push(`sections.${sk} must be a boolean.`);
+        else nextSections[sk] = payload.sections[sk];
+      }
+    }
+  }
+
+  const nextPreset = VALID_PRESETS.includes(payload.activePreset)
+    ? payload.activePreset
+    : VALID_PRESETS.includes(baseConfig?.activePreset)
+      ? baseConfig.activePreset
+      : 'recommended';
+
   if (errors.length > 0) {
     throw createHttpError(errors[0], 400, errors);
   }
@@ -243,6 +324,11 @@ function validateAndNormalizePayload(payload, baseConfig = null) {
   return {
     dashboardValues: nextDashboardValues,
     reminderLists: nextReminderLists,
+    kpiOrder: nextKpiOrder,
+    charts: nextCharts,
+    sections: nextSections,
+    reminderOrder: nextReminderOrder,
+    activePreset: nextPreset,
     changedKeys,
   };
 }
@@ -264,12 +350,49 @@ function serializeConfig(doc) {
     };
   }
 
+  const kpiOrder = Array.isArray(doc?.kpiOrder) && doc.kpiOrder.length > 0
+    ? doc.kpiOrder.filter((k) => KPI_KEYS.includes(k))
+    : [...DEFAULT_KPI_ORDER];
+
+  const reminderOrder = Array.isArray(doc?.reminderOrder) && doc.reminderOrder.length > 0
+    ? doc.reminderOrder.filter((k) => REMINDER_KEYS.includes(k))
+    : [...DEFAULT_REMINDER_ORDER];
+  for (const rk of REMINDER_KEYS) {
+    if (!reminderOrder.includes(rk)) reminderOrder.push(rk);
+  }
+
+  const charts = {
+    revenueTrend: Boolean(doc?.charts?.revenueTrend ?? DEFAULT_CHARTS.revenueTrend),
+    membershipStatus: Boolean(doc?.charts?.membershipStatus ?? DEFAULT_CHARTS.membershipStatus),
+    attendanceTrend: Boolean(doc?.charts?.attendanceTrend ?? DEFAULT_CHARTS.attendanceTrend),
+    branchComparison: Boolean(doc?.charts?.branchComparison ?? DEFAULT_CHARTS.branchComparison),
+    order: Array.isArray(doc?.charts?.order) && doc.charts.order.length > 0
+      ? doc.charts.order.filter((k) => CHART_KEYS.includes(k))
+      : [...CHART_KEYS],
+  };
+  for (const ck of CHART_KEYS) {
+    if (!charts.order.includes(ck)) charts.order.push(ck);
+  }
+
+  const sections = {
+    financialOverview: Boolean(doc?.sections?.financialOverview ?? DEFAULT_SECTIONS.financialOverview),
+    actionRequired: Boolean(doc?.sections?.actionRequired ?? DEFAULT_SECTIONS.actionRequired),
+    biometricHealth: Boolean(doc?.sections?.biometricHealth ?? DEFAULT_SECTIONS.biometricHealth),
+    recentActivity: Boolean(doc?.sections?.recentActivity ?? DEFAULT_SECTIONS.recentActivity),
+    staffSummary: Boolean(doc?.sections?.staffSummary ?? DEFAULT_SECTIONS.staffSummary),
+  };
+
   return {
     _id: doc?._id || null,
     branchId: doc?.branchId || null,
     scopeKey: doc?.scopeKey || 'GLOBAL',
     dashboardValues,
     reminderLists,
+    kpiOrder,
+    charts,
+    sections,
+    reminderOrder,
+    activePreset: doc?.activePreset || 'recommended',
     updatedBy: doc?.updatedBy || null,
     createdAt: doc?.createdAt || null,
     updatedAt: doc?.updatedAt || null,
@@ -327,10 +450,27 @@ async function updateConfiguration({ reqUser, requestedBranchId = null, payload 
   );
 
   const existing = await DashboardConfiguration.findOne({ scopeKey }).lean();
-  const { dashboardValues, reminderLists, changedKeys } = validateAndNormalizePayload(
-    payload,
-    existing
-  );
+  if (
+    payload?.expectedUpdatedAt &&
+    existing?.updatedAt &&
+    new Date(existing.updatedAt).getTime() > new Date(payload.expectedUpdatedAt).getTime() + 1000
+  ) {
+    throw createHttpError(
+      'Another administrator updated this dashboard configuration. Reload to review the latest settings before saving.',
+      409
+    );
+  }
+
+  const {
+    dashboardValues,
+    reminderLists,
+    kpiOrder,
+    charts,
+    sections,
+    reminderOrder,
+    activePreset,
+    changedKeys,
+  } = validateAndNormalizePayload(payload, existing);
 
   const auditEntry = {
     updatedBy: reqUser._id || null,
@@ -348,6 +488,11 @@ async function updateConfiguration({ reqUser, requestedBranchId = null, payload 
         scopeKey,
         dashboardValues,
         reminderLists,
+        kpiOrder,
+        charts,
+        sections,
+        reminderOrder,
+        activePreset,
         updatedBy: reqUser._id || null,
       },
       $push: {
@@ -361,7 +506,7 @@ async function updateConfiguration({ reqUser, requestedBranchId = null, payload 
   );
 
   const serialized = serializeConfig(doc);
-  invalidateConfigCache(scopeKey);
+  invalidateConfigCache(scopeKey, tenantId);
   dashboardCache.setCached(getConfigCacheKey(scopeKey), serialized, CONFIG_CACHE_TTL_MS);
 
   return { config: serialized, changedKeys, isBranchRestricted };
@@ -389,6 +534,11 @@ async function resetConfiguration({ reqUser, requestedBranchId = null }) {
         scopeKey,
         dashboardValues: { ...DEFAULT_DASHBOARD_VALUES },
         reminderLists: JSON.parse(JSON.stringify(DEFAULT_REMINDER_LISTS)),
+        kpiOrder: [...DEFAULT_KPI_ORDER],
+        charts: { ...DEFAULT_CHARTS, order: [...DEFAULT_CHARTS.order] },
+        sections: { ...DEFAULT_SECTIONS },
+        reminderOrder: [...DEFAULT_REMINDER_ORDER],
+        activePreset: 'recommended',
         updatedBy: reqUser._id || null,
       },
       $push: {
@@ -402,7 +552,7 @@ async function resetConfiguration({ reqUser, requestedBranchId = null }) {
   );
 
   const serialized = serializeConfig(doc);
-  invalidateConfigCache(scopeKey);
+  invalidateConfigCache(scopeKey, tenantId);
   dashboardCache.setCached(getConfigCacheKey(scopeKey), serialized, CONFIG_CACHE_TTL_MS);
 
   return { config: serialized, isBranchRestricted };

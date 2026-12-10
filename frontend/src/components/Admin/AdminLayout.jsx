@@ -127,7 +127,7 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
         { label: 'Setup & Onboarding', path: '/admin/onboarding', icon: SlidersHorizontal },
         { label: 'Migration Center', path: '/admin/migration', icon: ClipboardList },
         { label: 'Gym Configuration', path: '/admin/settings/tenant', icon: SlidersHorizontal },
-        { label: 'Value Configuration', path: '/admin/settings/value-configuration', icon: SlidersHorizontal },
+        { label: 'Dashboard Customization', path: '/admin/settings/value-configuration', icon: SlidersHorizontal },
         { label: 'Platform Support', path: '/admin/support', icon: MessageSquare },
         { label: 'Settings', path: '/admin/settings', icon: Settings },
       ],

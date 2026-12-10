@@ -132,12 +132,19 @@ function formatReminderItem(key, item) {
 
 export default function ConfiguredRemindersPanel({
   reminderConfig = {},
+  reminderOrder = [],
   reminders = {},
   onNavigate,
+  hasFeature = () => true,
 }) {
-  const enabledDefinitions = REMINDER_LIST_DEFINITIONS.filter(
-    (def) => Boolean(reminderConfig?.[def.key]?.enabled)
-  );
+  const defByKey = new Map(REMINDER_LIST_DEFINITIONS.map((d) => [d.key, d]));
+  const orderedKeys = [
+    ...reminderOrder.filter((k) => defByKey.has(k)),
+    ...REMINDER_LIST_DEFINITIONS.map((d) => d.key).filter((k) => !reminderOrder.includes(k)),
+  ];
+  const enabledDefinitions = orderedKeys
+    .map((k) => defByKey.get(k))
+    .filter((def) => def && Boolean(reminderConfig?.[def.key]?.enabled) && (!def.requiredFeature || hasFeature(def.requiredFeature)));
 
   return (
     <div
@@ -158,7 +165,7 @@ export default function ConfiguredRemindersPanel({
             className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--accent-primary)] cursor-pointer"
           >
             <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Configure Lists</span>
+            <span>Customize Reminders</span>
           </button>
         )}
       </div>

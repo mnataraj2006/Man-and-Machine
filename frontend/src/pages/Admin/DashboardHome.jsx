@@ -19,9 +19,11 @@ import {
   Clock,
   Activity,
   Building2,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
 import MembershipRenewalModal from '../../components/Admin/MembershipRenewalModal.jsx';
+import ConfiguredKpiGrid from '../../components/Admin/ConfiguredKpiGrid.jsx';
 import ConfiguredRemindersPanel from '../../components/Admin/ConfiguredRemindersPanel.jsx';
 import { DEFAULT_REMINDER_LISTS_CLIENT } from '../../config/dashboardWidgetRegistry.js';
 import { ADMIN_ROUTES, buildAdminUrl } from '../../config/adminRoutes.js';
@@ -298,6 +300,19 @@ export default function DashboardHome({ onNavigate }) {
   const alerts = data?.alerts || {};
   const bio = data?.biometricHealth || null;
   const canViewFinance = hasFinanceFeature && data?.permissions?.canViewFinance !== false;
+  const savedCfg = configuredSummary?.configuration || null;
+  const cfgCharts = savedCfg?.charts || { revenueTrend: true, membershipStatus: true, attendanceTrend: true, branchComparison: true };
+  const cfgSections = savedCfg?.sections || { financialOverview: true, actionRequired: true, biometricHealth: true, recentActivity: true, staffSummary: true };
+  const extraConfiguredValues = useMemo(() => {
+    const dv = savedCfg?.dashboardValues || {};
+    const primaryKeys = new Set(['totalMemberCount', 'activeMemberCount', 'presentMemberCount', 'membershipExpiryCount']);
+    const out = {};
+    for (const [k, v] of Object.entries(dv)) {
+      if (v && !primaryKeys.has(k)) out[k] = true;
+    }
+    return out;
+  }, [savedCfg]);
+  const hasExtraConfiguredKpis = Object.keys(extraConfiguredValues).length > 0;
 
   const revenueChart = charts.revenueChart || [];
   const hasRevenueData = revenueChart.some((r) => (r.revenue || 0) > 0);
@@ -442,6 +457,16 @@ export default function DashboardHome({ onNavigate }) {
                 <span>Renew Membership</span>
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => onNavigate?.(ADMIN_ROUTES.VALUE_CONFIGURATION)}
+              className="h-9 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-medium bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] border border-[var(--border-primary)] cursor-pointer transition-colors"
+              title="Customize dashboard widgets, charts, and reminders"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Customize</span>
+            </button>
 
             <button
               type="button"
@@ -632,8 +657,21 @@ export default function DashboardHome({ onNavigate }) {
             </div>
           </section>
 
+          {/* Additional Configured KPIs from Dashboard Customization */}
+          {hasExtraConfiguredKpis && (
+            <section aria-label="Custom configured metrics">
+              <ConfiguredKpiGrid
+                dashboardValues={extraConfiguredValues}
+                kpiOrder={savedCfg?.kpiOrder || []}
+                values={configuredSummary?.values || {}}
+                onNavigate={onNavigate}
+                hasFeature={hasFeature}
+              />
+            </section>
+          )}
+
           {/* ── SECTION C: FINANCIAL OVERVIEW ── */}
-          {canViewFinance && (
+          {canViewFinance && cfgSections.financialOverview !== false && (
             <section aria-labelledby="financial-overview-heading">
               <div className="flex items-center justify-between mb-3">
                 <h3 id="financial-overview-heading" className="text-base font-semibold text-[var(--text-primary)]">
@@ -723,6 +761,7 @@ export default function DashboardHome({ onNavigate }) {
           )}
 
           {/* ── SECTION D: ACTION REQUIRED & EXPIRY REMINDERS ── */}
+          {cfgSections.actionRequired !== false && (
           <section aria-labelledby="action-required-heading" className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 shadow-[var(--shadow-card)] flex flex-col justify-between">
               <div>
@@ -860,10 +899,13 @@ export default function DashboardHome({ onNavigate }) {
               )}
             </div>
           </section>
+          )}
 
           {/* ── SECTION E: BUSINESS ANALYTICS (2x2 GRID) ── */}
+          {(cfgCharts.revenueTrend !== false || cfgCharts.membershipStatus !== false || cfgCharts.attendanceTrend !== false || cfgCharts.branchComparison !== false) && (
           <section aria-labelledby="analytics-heading" className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* 1. Collections Trend */}
+            {cfgCharts.revenueTrend !== false && (
             <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 shadow-[var(--shadow-card)] flex flex-col justify-between">
               <div className="flex items-center justify-between mb-4">
                 <div>
@@ -912,8 +954,10 @@ export default function DashboardHome({ onNavigate }) {
                 </div>
               )}
             </div>
+            )}
 
             {/* 2. Membership Status (Donut Chart) */}
+            {cfgCharts.membershipStatus !== false && (
             <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 shadow-[var(--shadow-card)] flex flex-col justify-between">
               <div className="flex items-center justify-between mb-4">
                 <div>
@@ -951,8 +995,10 @@ export default function DashboardHome({ onNavigate }) {
                 </div>
               )}
             </div>
+            )}
 
             {/* 3. Daily Attendance Trend */}
+            {cfgCharts.attendanceTrend !== false && (
             <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 shadow-[var(--shadow-card)] flex flex-col justify-between">
               <div className="flex items-center justify-between mb-4">
                 <div>
@@ -995,8 +1041,10 @@ export default function DashboardHome({ onNavigate }) {
                 </div>
               )}
             </div>
+            )}
 
             {/* 4. Branch Comparison (or Single Branch Overview) */}
+            {cfgCharts.branchComparison !== false && (
             <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 shadow-[var(--shadow-card)] flex flex-col justify-between">
               <div className="flex items-center justify-between mb-4">
                 <div>
@@ -1072,10 +1120,12 @@ export default function DashboardHome({ onNavigate }) {
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             </div>
+            )}
           </section>
+          )}
 
           {/* ── SECTION F: BIOMETRIC & GYMOS CONNECT HEALTH ── */}
-          {hasBiometricFeature && bio && (
+          {hasBiometricFeature && bio && cfgSections.biometricHealth !== false && (
             <section
               aria-labelledby="biometric-health-heading"
               className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 shadow-[var(--shadow-card)]"
@@ -1185,7 +1235,9 @@ export default function DashboardHome({ onNavigate }) {
           )}
 
           {/* ── SECTION G: RECENT ACTIVITY & EXTRA REMINDERS ── */}
+          {(cfgSections.recentActivity !== false || hasExtraRemindersEnabled) && (
           <section aria-labelledby="recent-activity-heading" className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {cfgSections.recentActivity !== false && (
             <div
               className={`${
                 hasExtraRemindersEnabled ? 'lg:col-span-1' : 'lg:col-span-3'
@@ -1235,19 +1287,24 @@ export default function DashboardHome({ onNavigate }) {
                 </div>
               )}
             </div>
+            )}
 
             {hasExtraRemindersEnabled && (
-              <div className="lg:col-span-2">
+              <div className={cfgSections.recentActivity !== false ? 'lg:col-span-2' : 'lg:col-span-3'}>
                 <ConfiguredRemindersPanel
                   reminderConfig={extraReminderConfig}
+                  reminderOrder={savedCfg?.reminderOrder || []}
                   reminders={configuredSummary?.reminders || {}}
                   onNavigate={onNavigate}
+                  hasFeature={hasFeature}
                 />
               </div>
             )}
           </section>
+          )}
 
           {/* ── SECTION H: STAFF & OPERATIONAL SUMMARY ── */}
+          {cfgSections.staffSummary !== false && (
           <section
             aria-label="Staff and operational summary"
             className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg shadow-[var(--shadow-card)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-secondary)] grid grid-cols-2 lg:grid-cols-4 overflow-hidden"
@@ -1304,6 +1361,7 @@ export default function DashboardHome({ onNavigate }) {
               <div className="text-xs text-[var(--text-muted)] mt-0.5">Pending follow-up</div>
             </button>
           </section>
+          )}
 
           {/* Conditional WhatsApp Summary (only when feature enabled & active) */}
           {hasWhatsappFeature && whatsappSummary && (whatsappSummary.messagesToday > 0 || whatsappSummary.delivered > 0) && (
