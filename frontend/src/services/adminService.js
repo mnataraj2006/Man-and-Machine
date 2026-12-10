@@ -236,6 +236,33 @@ class AdminService {
       body: JSON.stringify(payload),
     });
     invalidateRequestCachePrefix('admin:/clients');
+    invalidateRequestCachePrefix('admin:/memberships');
+    invalidateRequestCachePrefix('admin:/dashboard');
+    invalidateRequestCachePrefix('admin:/reports');
+    return res;
+  }
+
+  async bulkRestoreDeletedMembers(payload = {}) {
+    const res = await this.request('/clients/bulk-restore', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    invalidateRequestCachePrefix('admin:/clients');
+    invalidateRequestCachePrefix('admin:/memberships');
+    invalidateRequestCachePrefix('admin:/dashboard');
+    invalidateRequestCachePrefix('admin:/reports');
+    return res;
+  }
+
+  async bulkPermanentDeleteMembers(payload = {}) {
+    const res = await this.request('/clients/bulk-permanent-delete', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    invalidateRequestCachePrefix('admin:/clients');
+    invalidateRequestCachePrefix('admin:/memberships');
+    invalidateRequestCachePrefix('admin:/dashboard');
+    invalidateRequestCachePrefix('admin:/reports');
     return res;
   }
 

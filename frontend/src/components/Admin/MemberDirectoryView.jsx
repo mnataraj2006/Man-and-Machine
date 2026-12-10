@@ -635,6 +635,9 @@ export default function MemberDirectoryView({
     );
   };
 
+  const [deletedTabCount, setDeletedTabCount] = useState(null);
+  const effectiveDeletedCount = deletedTabCount !== null ? deletedTabCount : (summary?.deletedMembers ?? 0);
+
   return (
     <div
       className="bg-white text-slate-900 rounded-xl border border-slate-200 p-4 sm:p-6 space-y-5 min-w-0"
@@ -686,18 +689,25 @@ export default function MemberDirectoryView({
         </div>
       </div>
 
-      {/* ── DIRECTORY VIEW TABS (ACTIVE vs DELETED) ── */}
+      {/* ── DIRECTORY VIEW TABS (MEMBERS vs DELETED) ── */}
       <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
         <button
           type="button"
           onClick={() => setDirectoryTab('ACTIVE')}
-          className={`px-3.5 py-1.5 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer ${
+          className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer ${
             directoryTab === 'ACTIVE'
               ? 'bg-slate-900 text-white'
               : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
           }`}
         >
-          Active Members
+          <span>Members</span>
+          <span
+            className={`px-1.5 py-0.5 rounded text-[11px] font-mono ${
+              directoryTab === 'ACTIVE' ? 'bg-white/15 text-white' : 'bg-slate-200 text-slate-700'
+            }`}
+          >
+            {summary?.totalMembers ?? 0}
+          </span>
         </button>
         <button
           type="button"
@@ -705,14 +715,21 @@ export default function MemberDirectoryView({
             setOpenRowMenuId(null);
             setDirectoryTab('DELETED');
           }}
-          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer ${
+          className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer ${
             directoryTab === 'DELETED'
               ? 'bg-[#D62E1F] text-white'
               : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
           }`}
         >
           <Trash2 className="w-3.5 h-3.5" />
-          Deleted Members
+          <span>Deleted Members</span>
+          <span
+            className={`px-1.5 py-0.5 rounded text-[11px] font-mono ${
+              directoryTab === 'DELETED' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
+            }`}
+          >
+            {effectiveDeletedCount}
+          </span>
         </button>
       </div>
 
@@ -742,6 +759,7 @@ export default function MemberDirectoryView({
         <DeletedMembersPanel
           branches={branches}
           onMemberRestored={onMemberRestored}
+          onDeletedCountChange={(cnt) => setDeletedTabCount(cnt)}
           onFeedback={onFeedback}
           userRole={userRole}
         />

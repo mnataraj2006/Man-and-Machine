@@ -209,8 +209,23 @@ async function computeConfiguredMetrics({ tenantId = null, branchId = null, enab
       ];
     }
 
+    const { getOperationalMemberScope } = require('./memberStatsService');
+    const metricMemberScope = await getOperationalMemberScope({
+      tenantId: branchMatch?.tenantId || null,
+      branchId: branchMatch?.branchId || null,
+    });
+    const metricOwnerMatch =
+      metricMemberScope.validUserIds.length > 0 || metricMemberScope.validProfileIds.length > 0
+        ? {
+            $or: [
+              ...(metricMemberScope.validUserIds.length > 0 ? [{ userId: { $in: metricMemberScope.validUserIds } }] : []),
+              ...(metricMemberScope.validProfileIds.length > 0 ? [{ clientProfileId: { $in: metricMemberScope.validProfileIds } }] : []),
+            ],
+          }
+        : { _id: null };
+
     tasks.membership = Membership.aggregate([
-      { $match: branchMatch },
+      { $match: { ...branchMatch, ...metricOwnerMatch } },
       { $project: { clientProfileId: 1, userId: 1, status: 1, startDate: 1, expiryDate: 1, createdAt: 1 } },
       { $facet: facets },
     ]);

@@ -681,18 +681,21 @@ async function getDeletedMembers({ tenantId, adminUser, query = {} }) {
   const members = items.map((m) => {
     const pinCmds = m.clientId ? cmdsByPin.get(m.clientId) || [] : [];
     const hasFailed = pinCmds.some((c) => c.status === 'FAILED');
-    const hasPending = pinCmds.some((c) => c.status === 'PENDING' || c.status === 'SENT');
+    const hasSent = pinCmds.some((c) => c.status === 'SENT');
+    const hasPending = pinCmds.some((c) => c.status === 'PENDING');
     const hasAck = pinCmds.some((c) => c.status === 'ACKNOWLEDGED' || c.status === 'COMPLETED');
     const liveBioStatus =
       pinCmds.length === 0
         ? m.biometricRemovalStatus || 'NONE'
         : hasFailed
           ? 'FAILED'
-          : hasPending
-            ? (hasAck ? 'PARTIAL' : 'PENDING')
-            : hasAck
-              ? 'ACKNOWLEDGED'
-              : m.biometricRemovalStatus || 'NONE';
+          : hasSent
+            ? 'REMOVING'
+            : hasPending
+              ? (hasAck ? 'PARTIAL' : 'PENDING')
+              : hasAck
+                ? 'ACKNOWLEDGED'
+                : m.biometricRemovalStatus || 'NONE';
 
     return {
       id: String(m._id),
@@ -856,8 +859,330 @@ async function retryBiometricDeletion({ tenantId, adminUser, memberId }) {
   return { retriedCount, biometricRemovalStatus: retriedCount > 0 ? 'PENDING' : profile.biometricRemovalStatus };
 }
 
+async function resolveDeletedTargetProfiles({
+  tenantId,
+  adminUser,
+  memberIds = [],
+  selectAllMatching = false,
+  filters = {},
+}) {
+  const tenantFilter = buildTenantFilter(tenantId);
+  const adminBranch = getAdminBranchId(adminUser);
+
+  if (selectAllMatching) {
+    const query = { ...tenantFilter, isDeleted: true };
+    if (adminBranch) {
+      query.branchId = new mongoose.Types.ObjectId(adminBranch);
+    } else if (filters.branchId && filters.branchId !== 'ALL' && mongoose.Types.ObjectId.isValid(filters.branchId)) {
+      query.branchId = new mongoose.Types.ObjectId(filters.branchId);
+    }
+
+    if (filters.deletedFrom || filters.deletedTo) {
+      query.deletedAt = {};
+      if (filters.deletedFrom) query.deletedAt.$gte = new Date(filters.deletedFrom);
+      if (filters.deletedTo) {
+        const end = new Date(filters.deletedTo);
+        end.setHours(23, 59, 59, 999);
+        query.deletedAt.$lte = end;
+      }
+    }
+
+    if (filters.search && String(filters.search).trim()) {
+      const rx = new RegExp(escapeRegex(String(filters.search).trim()), 'i');
+      query.$or = [{ name: rx }, { clientId: rx }, { phone: rx }, { email: rx }];
+    }
+
+    return ClientProfile.find(query).lean();
+  }
+
+  const validIds = (Array.isArray(memberIds) ? memberIds : [])
+    .filter((id) => mongoose.Types.ObjectId.isValid(String(id)))
+    .map((id) => new mongoose.Types.ObjectId(String(id)));
+
+  if (validIds.length === 0) {
+    const err = new Error('Select at least one valid deleted member.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  // Only match soft-deleted members; check if any active IDs were passed to return an explicit error
+  const allMatched = await ClientProfile.find({
+    ...tenantFilter,
+    $or: [{ _id: { $in: validIds } }, { userId: { $in: validIds } }],
+  }).lean();
+
+  if (adminBranch) {
+    const unauthorized = allMatched.some((p) => p.branchId && String(p.branchId) !== adminBranch);
+    if (unauthorized) {
+      const err = new Error('Forbidden: cannot operate on deleted members belonging to another branch.');
+      err.statusCode = 403;
+      throw err;
+    }
+  }
+
+  const nonDeleted = allMatched.filter((p) => !p.isDeleted);
+  if (nonDeleted.length > 0) {
+    const err = new Error(
+      `Permanent deletion is only allowed for already soft-deleted members (${nonDeleted.length} active member(s) were included).`
+    );
+    err.statusCode = 400;
+    throw err;
+  }
+
+  return allMatched.filter((p) => p.isDeleted);
+}
+
+async function restoreSingleProfile({ profile, tenantId, adminUser, reason = '', isBulk = false }) {
+  const tenantFilter = buildTenantFilter(tenantId);
+  const restoredStatus =
+    profile.preDeletionStatus && profile.preDeletionStatus !== 'INACTIVE'
+      ? profile.preDeletionStatus
+      : 'ACTIVE';
+  const biometricReenrollmentRequired = ['PENDING', 'REMOVING', 'PARTIAL', 'ACKNOWLEDGED', 'VERIFIED', 'FAILED'].includes(
+    profile.biometricRemovalStatus
+  );
+
+  // Detect if clientId / PIN was reassigned while this member was deleted
+  let pinConflict = false;
+  if (profile.clientId) {
+    const [dupProfile, activeMapping] = await Promise.all([
+      ClientProfile.exists({
+        ...tenantFilter,
+        clientId: profile.clientId,
+        isDeleted: { $ne: true },
+        _id: { $ne: profile._id },
+      }),
+      BiometricUserMapping.exists({
+        ...tenantFilter,
+        biometricUserId: profile.clientId,
+        status: 'ACTIVE',
+        userId: { $nin: [profile._id, profile.userId].filter(Boolean) },
+      }),
+    ]);
+    pinConflict = Boolean(dupProfile || activeMapping);
+  }
+
+  await ClientProfile.updateOne(
+    { _id: profile._id, ...tenantFilter },
+    {
+      $set: {
+        isDeleted: false,
+        deletedAt: null,
+        deletedBy: null,
+        deletionReason: '',
+        status: restoredStatus,
+        preDeletionStatus: '',
+      },
+    }
+  );
+
+  if (profile.userId) {
+    await User.updateOne(
+      { _id: profile.userId, role: 'CLIENT', ...tenantFilter },
+      { $set: { isDeleted: false, deletedAt: null, status: restoredStatus === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVE' } }
+    );
+  }
+
+  await PlatformAuditLog.create({
+    actorUserId: adminUser?._id || null,
+    actorRole: adminUser?.role || 'ADMIN',
+    action: isBulk ? 'MEMBER_BULK_RESTORE' : 'MEMBER_RESTORE',
+    targetEntity: 'ClientProfile',
+    targetId: String(profile._id),
+    tenantId: tenantId || profile.tenantId || null,
+    previousState: { isDeleted: true, clientId: profile.clientId },
+    newState: {
+      isDeleted: false,
+      clientId: profile.clientId,
+      status: restoredStatus,
+      biometricReenrollmentRequired: biometricReenrollmentRequired || pinConflict,
+      pinConflict,
+      result: 'SUCCESS',
+    },
+    reason: String(reason || '').trim() || 'Restored by administrator',
+  });
+
+  return {
+    id: String(profile._id),
+    clientId: profile.clientId,
+    name: profile.name,
+    status: restoredStatus,
+    biometricReenrollmentRequired: biometricReenrollmentRequired || pinConflict,
+    pinConflict,
+  };
+}
+
+async function bulkRestoreMembers({
+  tenantId,
+  adminUser,
+  memberIds = [],
+  selectAllMatching = false,
+  filters = {},
+  reason = '',
+}) {
+  const profiles = await resolveDeletedTargetProfiles({
+    tenantId,
+    adminUser,
+    memberIds,
+    selectAllMatching,
+    filters,
+  });
+
+  if (profiles.length === 0) {
+    return { restoredCount: 0, skippedCount: 0, failedCount: 0, conflictCount: 0, results: [] };
+  }
+
+  let restoredCount = 0;
+  let skippedCount = 0;
+  let failedCount = 0;
+  let conflictCount = 0;
+  const results = [];
+
+  for (const profile of profiles) {
+    if (!profile.isDeleted) {
+      skippedCount += 1;
+      results.push({ id: String(profile._id), clientId: profile.clientId, name: profile.name, status: 'SKIPPED', reason: 'Not deleted' });
+      continue;
+    }
+    try {
+      const out = await restoreSingleProfile({ profile, tenantId, adminUser, reason, isBulk: true });
+      restoredCount += 1;
+      if (out.pinConflict) conflictCount += 1;
+      results.push({ ...out, status: 'RESTORED' });
+    } catch (err) {
+      failedCount += 1;
+      results.push({
+        id: String(profile._id),
+        clientId: profile.clientId,
+        name: profile.name,
+        status: 'FAILED',
+        error: err.message || 'Restore failed',
+      });
+    }
+  }
+
+  return { restoredCount, skippedCount, failedCount, conflictCount, results };
+}
+
+async function executeSafePermanentDeleteForProfile({ profile, tenantId, adminUser, reason = '', isBulk = false }) {
+  const tenantFilter = buildTenantFilter(tenantId);
+  const now = new Date();
+  const ownerIdList = [profile._id, ...(profile.userId ? [profile.userId] : [])];
+
+  // Ensure pending device cleanup commands complete before removing profile/mapping
+  const pendingBioCount = profile.clientId
+    ? await BiometricDeviceCommand.countDocuments({
+        ...tenantFilter,
+        targetPin: profile.clientId,
+        accessControlAction: 'DELETE_USER',
+        status: { $in: ['PENDING', 'SENT'] },
+      })
+    : 0;
+
+  if (pendingBioCount > 0) {
+    return {
+      status: 'SKIPPED_PENDING_BIOMETRIC',
+      id: String(profile._id),
+      clientId: profile.clientId,
+      name: profile.name,
+      reason: 'Biometric device deletion command is still pending acknowledgement.',
+    };
+  }
+
+  const BiometricDeviceSyncJob = require('../models/BiometricDeviceSyncJob');
+  const BiometricConsent = require('../models/BiometricConsent');
+  const Notification = require('../models/Notification');
+
+  // 1. Ensure no non-terminal membership remains active/upcoming for this permanently deleted member
+  await Membership.updateMany(
+    {
+      ...tenantFilter,
+      $or: [
+        { clientProfileId: profile._id },
+        ...(profile.userId ? [{ userId: profile.userId }] : []),
+      ],
+      status: { $in: ['ACTIVE', 'PENDING_PAYMENT', 'FROZEN', 'PAUSED', 'UPCOMING'] },
+    },
+    {
+      $set: {
+        status: 'CANCELLED',
+        renewalRequested: false,
+        cancelledAt: now,
+        cancellationReason: 'Member permanently deleted',
+      },
+    }
+  );
+
+  // 2. Clean up operational biometric & notification records (prevent ghost users or delayed re-creation)
+  await Promise.all([
+    BiometricEnrollment.deleteMany({
+      ...tenantFilter,
+      $or: [{ clientProfileId: profile._id }, ...(profile.userId ? [{ userId: profile.userId }] : [])],
+    }),
+    BiometricUserMapping.deleteMany({
+      ...tenantFilter,
+      $or: [
+        { clientProfileId: profile._id },
+        { userId: { $in: ownerIdList } },
+      ],
+    }),
+    BiometricDeviceSyncJob.deleteMany({
+      ...tenantFilter,
+      $or: [
+        { clientProfileId: profile._id },
+        ...(profile.userId ? [{ userId: profile.userId }] : []),
+      ],
+      status: { $in: ['PENDING', 'SENT', 'FAILED'] },
+    }),
+    BiometricDeviceCommand.updateMany(
+      {
+        ...tenantFilter,
+        ...(profile.clientId ? { targetPin: profile.clientId } : { _id: null }),
+        accessControlAction: { $ne: 'DELETE_USER' },
+        status: { $in: ['PENDING', 'SENT'] },
+      },
+      { $set: { status: 'CANCELLED' } }
+    ),
+    BiometricConsent.deleteMany({
+      ...tenantFilter,
+      employeeId: null,
+      $or: [{ clientProfileId: profile._id }, ...(profile.userId ? [{ userId: profile.userId }] : [])],
+    }),
+    profile.userId ? Notification.deleteMany({ userId: profile.userId }) : Promise.resolve(),
+  ]);
+
+  // 3. Delete member profile & client User account (Payment, Invoice, Attendance, PlatformAuditLog preserved)
+  await ClientProfile.deleteOne({ _id: profile._id, ...tenantFilter });
+  if (profile.userId) {
+    await User.deleteOne({ _id: profile.userId, role: 'CLIENT', ...tenantFilter });
+  }
+
+  await PlatformAuditLog.create({
+    actorUserId: adminUser?._id || null,
+    actorRole: adminUser?.role || 'ADMIN',
+    action: isBulk ? 'MEMBER_BULK_PERMANENT_DELETE' : 'MEMBER_PERMANENT_DELETE',
+    targetEntity: 'ClientProfile',
+    targetId: String(profile._id),
+    tenantId: tenantId || profile.tenantId || null,
+    previousState: {
+      clientId: profile.clientId,
+      branchId: profile.branchId ? String(profile.branchId) : null,
+      name: profile.name,
+    },
+    newState: { permanentlyDeleted: true, clientId: profile.clientId, historicalRecordsPreserved: true },
+    reason: String(reason || '').trim() || 'Permanent deletion by authorized administrator',
+  });
+
+  return {
+    status: 'DELETED',
+    id: String(profile._id),
+    clientId: profile.clientId,
+    name: profile.name,
+  };
+}
+
 async function permanentDeleteMember({ tenantId, adminUser, memberId, confirmationText, reason = '' }) {
-  if (!['SUPER_ADMIN', 'ADMIN'].includes(String(adminUser?.role || '').toUpperCase())) {
+  if (!['SUPER_ADMIN', 'ADMIN', 'GYM_OWNER', 'GYM_ADMIN'].includes(String(adminUser?.role || '').toUpperCase())) {
     const err = new Error('Forbidden: only authorized administrators can perform permanent deletion.');
     err.statusCode = 403;
     throw err;
@@ -887,39 +1212,15 @@ async function permanentDeleteMember({ tenantId, adminUser, memberId, confirmati
     throw err;
   }
 
-  const ownerFilter = {
-    ...tenantFilter,
-    $or: [{ clientProfileId: profile._id }, ...(profile.userId ? [{ clientId: profile.userId }, { userId: profile.userId }] : [])],
-  };
+  const outcome = await executeSafePermanentDeleteForProfile({
+    profile,
+    tenantId,
+    adminUser,
+    reason,
+    isBulk: false,
+  });
 
-  const [paymentCount, invoiceCount, attendanceCount, pendingBioCount] = await Promise.all([
-    Payment.countDocuments({
-      ...tenantFilter,
-      $or: [{ clientProfileId: profile._id }, ...(profile.userId ? [{ clientId: profile.userId }] : [])],
-    }),
-    Invoice.countDocuments({
-      ...tenantFilter,
-      $or: [{ clientProfileId: profile._id }, ...(profile.userId ? [{ clientId: profile.userId }] : [])],
-    }),
-    Attendance.countDocuments(ownerFilter),
-    profile.clientId
-      ? BiometricDeviceCommand.countDocuments({
-          ...tenantFilter,
-          targetPin: profile.clientId,
-          accessControlAction: 'DELETE_USER',
-          status: { $in: ['PENDING', 'SENT'] },
-        })
-      : Promise.resolve(0),
-  ]);
-
-  if (paymentCount > 0 || invoiceCount > 0 || attendanceCount > 0) {
-    const err = new Error(
-      'Permanent deletion blocked: this member has retained financial (payments/invoices) or attendance records. Keep archived to preserve accounting and audit compliance.'
-    );
-    err.statusCode = 409;
-    throw err;
-  }
-  if (pendingBioCount > 0) {
+  if (outcome.status === 'SKIPPED_PENDING_BIOMETRIC') {
     const err = new Error(
       'Permanent deletion blocked: biometric device deletion commands are still pending acknowledgement.'
     );
@@ -927,28 +1228,107 @@ async function permanentDeleteMember({ tenantId, adminUser, memberId, confirmati
     throw err;
   }
 
-  await BiometricEnrollment.deleteMany({
-    ...tenantFilter,
-    $or: [{ clientProfileId: profile._id }, ...(profile.userId ? [{ userId: profile.userId }] : [])],
-  });
-  await ClientProfile.deleteOne({ _id: profile._id, ...tenantFilter });
-  if (profile.userId) {
-    await User.deleteOne({ _id: profile.userId, role: 'CLIENT', ...tenantFilter });
+  return { permanentlyDeleted: true, clientId: profile.clientId };
+}
+
+async function bulkPermanentDeleteMembers({
+  tenantId,
+  adminUser,
+  memberIds = [],
+  selectAllMatching = false,
+  filters = {},
+  confirmationText = '',
+  expectedCount = null,
+  reason = '',
+}) {
+  if (!['SUPER_ADMIN', 'ADMIN', 'GYM_OWNER', 'GYM_ADMIN'].includes(String(adminUser?.role || '').toUpperCase())) {
+    const err = new Error('Forbidden: only authorized administrators can perform permanent deletion.');
+    err.statusCode = 403;
+    throw err;
   }
 
-  await PlatformAuditLog.create({
-    actorUserId: adminUser?._id || null,
-    actorRole: adminUser?.role || 'ADMIN',
-    action: 'MEMBER_PERMANENT_DELETE',
-    targetEntity: 'ClientProfile',
-    targetId: String(profile._id),
-    tenantId: tenantId || profile.tenantId || null,
-    previousState: { clientId: profile.clientId, branchId: profile.branchId ? String(profile.branchId) : null },
-    newState: { permanentlyDeleted: true, clientId: profile.clientId },
-    reason: String(reason || '').trim() || 'Permanent deletion by authorized administrator',
+  const profiles = await resolveDeletedTargetProfiles({
+    tenantId,
+    adminUser,
+    memberIds,
+    selectAllMatching,
+    filters,
   });
 
-  return { permanentlyDeleted: true, clientId: profile.clientId };
+  if (profiles.length === 0) {
+    return {
+      deletedCount: 0,
+      skippedCount: 0,
+      pendingBiometricCount: 0,
+      failedCount: 0,
+      results: [],
+    };
+  }
+
+  const approvedCount = expectedCount !== null && expectedCount !== undefined ? Number(expectedCount) : profiles.length;
+  if (profiles.length !== approvedCount) {
+    const err = new Error(
+      `Selection changed (${profiles.length} found vs ${approvedCount} confirmed). Please review and confirm again.`
+    );
+    err.statusCode = 409;
+    throw err;
+  }
+
+  const requiredPhrase = `DELETE ${approvedCount} MEMBERS`;
+  if (String(confirmationText || '').trim() !== requiredPhrase) {
+    const err = new Error(`Type "${requiredPhrase}" to confirm permanent deletion.`);
+    err.statusCode = 400;
+    throw err;
+  }
+
+  let deletedCount = 0;
+  let skippedCount = 0;
+  let pendingBiometricCount = 0;
+  let failedCount = 0;
+  const results = [];
+
+  // Process in safe chunks of 50
+  const CHUNK_SIZE = 50;
+  for (let i = 0; i < profiles.length; i += CHUNK_SIZE) {
+    const chunk = profiles.slice(i, i + CHUNK_SIZE);
+    for (const profile of chunk) {
+      try {
+        const outcome = await executeSafePermanentDeleteForProfile({
+          profile,
+          tenantId,
+          adminUser,
+          reason,
+          isBulk: true,
+        });
+        if (outcome.status === 'DELETED') {
+          deletedCount += 1;
+        } else if (outcome.status === 'SKIPPED_PENDING_BIOMETRIC') {
+          skippedCount += 1;
+          pendingBiometricCount += 1;
+        } else {
+          skippedCount += 1;
+        }
+        results.push(outcome);
+      } catch (err) {
+        failedCount += 1;
+        results.push({
+          status: 'FAILED',
+          id: String(profile._id),
+          clientId: profile.clientId,
+          name: profile.name,
+          error: err.message || 'Permanent deletion failed',
+        });
+      }
+    }
+  }
+
+  return {
+    deletedCount,
+    skippedCount,
+    pendingBiometricCount,
+    failedCount,
+    results,
+  };
 }
 
 module.exports = {
@@ -956,6 +1336,8 @@ module.exports = {
   softDeleteMembers,
   getDeletedMembers,
   restoreMember,
+  bulkRestoreMembers,
   retryBiometricDeletion,
   permanentDeleteMember,
+  bulkPermanentDeleteMembers,
 };

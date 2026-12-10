@@ -66,6 +66,8 @@ router.post('/clients', adminController.createClient);
 router.get('/clients/deleted', adminController.getDeletedMembersList);
 router.post('/clients/delete-preview', adminController.previewMemberDeletion);
 router.post('/clients/bulk-delete', adminController.bulkDeleteMembers);
+router.post('/clients/bulk-restore', adminController.bulkRestoreDeletedMembers);
+router.post('/clients/bulk-permanent-delete', adminController.bulkPermanentDeleteMembersHandler);
 router.post('/clients/bulk-assign-trainer', adminController.bulkAssignTrainer);
 router.post('/clients/bulk-archive', adminController.bulkArchiveMembers);
 router.post('/clients/bulk-biometric-sync', adminController.bulkSyncBiometricMembers);

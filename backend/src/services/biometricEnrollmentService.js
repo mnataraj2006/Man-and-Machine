@@ -52,7 +52,7 @@ const getEnrollmentOverview = async (query = {}) => {
     failedCount,
     devices,
   ] = await Promise.all([
-    ClientProfile.countDocuments(branchFilter),
+    ClientProfile.countDocuments({ ...branchFilter, isDeleted: { $ne: true } }),
     BiometricEnrollment.countDocuments({ ...branchFilter, status: 'ENROLLED' }),
     BiometricEnrollment.countDocuments({
       ...branchFilter,

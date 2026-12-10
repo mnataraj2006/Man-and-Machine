@@ -387,6 +387,21 @@ const getDashboardOverview = async (req, res, next) => {
       const attStartStr = getKolkataDateParts(attStartBase).dateStr;
       const attRangeStart = new Date(`${attStartStr}T00:00:00+05:30`);
 
+      const { getOperationalMemberScope } = require('../services/memberStatsService');
+      const dashMemberScope = await getOperationalMemberScope({
+        tenantId: req.tenantId || null,
+        branchId: aggOnlyBranchFilter.branchId || null,
+      });
+      const validMemberOwnerMatch =
+        dashMemberScope.validUserIds.length > 0 || dashMemberScope.validProfileIds.length > 0
+          ? {
+              $or: [
+                ...(dashMemberScope.validUserIds.length > 0 ? [{ userId: { $in: dashMemberScope.validUserIds } }] : []),
+                ...(dashMemberScope.validProfileIds.length > 0 ? [{ clientProfileId: { $in: dashMemberScope.validProfileIds } }] : []),
+              ],
+            }
+          : { _id: null };
+
       const [
         clientProfileAgg,
         trainerAgg,
@@ -439,7 +454,7 @@ const getDashboardOverview = async (req, res, next) => {
         ]),
         Employee.countDocuments({ ...branchFilter, employmentStatus: 'ACTIVE' }),
         Membership.aggregate([
-          { $match: aggTenantFilter },
+          { $match: { ...aggTenantFilter, ...validMemberOwnerMatch } },
           { $project: { clientProfileId: 1, userId: 1, branchId: 1, status: 1, startDate: 1, expiryDate: 1 } },
           {
             $facet: {
@@ -712,7 +727,7 @@ const getDashboardOverview = async (req, res, next) => {
           .select('deviceName status isActive lastSeenAt branchId updatedAt')
           .populate('branchId', 'city name')
           .lean(),
-        Membership.find({ ...branchFilter, status: 'ACTIVE', expiryDate: { $gte: startOfToday, $lte: in7Days } })
+        Membership.find({ ...branchFilter, ...validMemberOwnerMatch, status: 'ACTIVE', expiryDate: { $gte: startOfToday, $lte: in7Days } })
           .sort({ expiryDate: 1 })
           .limit(10)
           .select('userId clientProfileId branchId expiryDate planName status')
@@ -722,6 +737,7 @@ const getDashboardOverview = async (req, res, next) => {
           .lean(),
         Membership.find({
           ...branchFilter,
+          ...validMemberOwnerMatch,
           $or: [{ status: 'EXPIRED' }, { status: 'ACTIVE', expiryDate: { $lt: startOfToday } }],
         })
           .sort({ expiryDate: -1 })
@@ -1860,10 +1876,7 @@ const getClients = async (req, res, next) => {
       pageMappings,
       pageLastAttendance,
       pageOutstandingInvoices,
-      totalUsersInScope,
-      totalWalkInsInScope,
-      activeMemDocs,
-      allMemKeysDocs,
+      dirStats,
     ] = await Promise.all([
       allPageProfileIds.length > 0
         ? BiometricEnrollment.find({ clientProfileId: { $in: allPageProfileIds } })
@@ -1895,23 +1908,11 @@ const getClients = async (req, res, next) => {
             { $group: { _id: '$clientProfileId', outstandingAmount: { $sum: '$balanceDue' } } },
           ])
         : Promise.resolve([]),
-      User.countDocuments(baseUserScope),
-      ClientProfile.countDocuments(baseWalkInScope),
-      Membership.find({
-        ...tenantMatch,
-        ...(baseUserScope.branchId ? { branchId: baseUserScope.branchId } : {}),
-        status: 'ACTIVE',
-        startDate: { $lte: endOfToday },
-        expiryDate: { $gte: now },
-      })
-        .select('userId clientProfileId expiryDate')
-        .lean(),
-      Membership.find({
-        ...tenantMatch,
-        ...(baseUserScope.branchId ? { branchId: baseUserScope.branchId } : {}),
-      })
-        .select('userId clientProfileId')
-        .lean(),
+      require('../services/memberStatsService').computeOperationalMemberStats({
+        tenantId: req.tenantId || null,
+        branchId: baseUserScope.branchId || null,
+        now,
+      }),
     ]);
 
     const bioEnrByProfile = new Map();
@@ -1959,26 +1960,7 @@ const getClients = async (req, res, next) => {
       return { biometricStatus: 'NOT_CONFIGURED', biometricDeviceCount: 0 };
     };
 
-    const activeMemberKeys = new Set();
-    const expiringSoonKeys = new Set();
-    for (const m of activeMemDocs) {
-      const key = m.userId ? `U:${m.userId}` : m.clientProfileId ? `P:${m.clientProfileId}` : null;
-      if (!key) continue;
-      activeMemberKeys.add(key);
-      if (new Date(m.expiryDate) <= sevenDaysFromNow) {
-        expiringSoonKeys.add(key);
-      }
-    }
-    const anyMemKeys = new Set();
-    for (const m of allMemKeysDocs) {
-      const key = m.userId ? `U:${m.userId}` : m.clientProfileId ? `P:${m.clientProfileId}` : null;
-      if (key) anyMemKeys.add(key);
-    }
-    const totalMembersInScope = totalUsersInScope + totalWalkInsInScope;
-    const activeMembersCount = activeMemberKeys.size;
-    const expiringSoonCount = expiringSoonKeys.size;
-    const noMembershipCount = Math.max(0, totalMembersInScope - anyMemKeys.size);
-    const expiredMembersCount = Math.max(0, anyMemKeys.size - activeMembersCount);
+    // Operational summary from centralized memberStatsService (excludes deleted/orphaned records)
 
     const pagedClients = pageItems.map((item) => {
       const isUser = item.source === 'USER';
@@ -2081,11 +2063,12 @@ const getClients = async (req, res, next) => {
       success: true,
       ...paginationMeta,
       summary: {
-        totalMembers: totalMembersInScope,
-        activeMembers: activeMembersCount,
-        expiringSoon: expiringSoonCount,
-        expiredMembers: expiredMembersCount,
-        noMembership: noMembershipCount,
+        totalMembers: dirStats.totalMembers,
+        activeMembers: dirStats.activeMembers,
+        expiringSoon: dirStats.expiringSoon,
+        expiredMembers: dirStats.expiredMembers,
+        noMembership: dirStats.noMembership,
+        deletedMembers: dirStats.deletedMembers,
       },
       clients: pagedClients,
     });
@@ -4666,6 +4649,20 @@ const getClientMemberships = async (req, res, next) => {
     }
     const now = new Date();
     const boundaries = getTodayBoundariesInTz(branchTz, now);
+
+    const { getOperationalMemberScope } = require('../services/memberStatsService');
+    const memMemberScope = await getOperationalMemberScope({
+      tenantId: req.tenantId || null,
+      branchId: baseScopeQuery.branchId || null,
+    });
+    if (memMemberScope.validUserIds.length > 0 || memMemberScope.validProfileIds.length > 0) {
+      baseScopeQuery.$or = [
+        ...(memMemberScope.validUserIds.length > 0 ? [{ userId: { $in: memMemberScope.validUserIds } }] : []),
+        ...(memMemberScope.validProfileIds.length > 0 ? [{ clientProfileId: { $in: memMemberScope.validProfileIds } }] : []),
+      ];
+    } else {
+      baseScopeQuery._id = null;
+    }
 
     const andConditions = [baseScopeQuery];
 
@@ -7797,6 +7794,7 @@ const deleteSingleMember = async (req, res, next) => {
     if (result.deletedCount === 0 && result.skippedCount === 0) {
       return res.status(404).json({ success: false, message: 'Member not found.' });
     }
+    dashboardCache.invalidateAdminDashboards(tenantId);
     res.status(200).json({
       success: true,
       message:
@@ -7823,6 +7821,7 @@ const bulkDeleteMembers = async (req, res, next) => {
       filters,
       reason,
     });
+    dashboardCache.invalidateAdminDashboards(tenantId);
     res.status(200).json({
       success: true,
       message: `${result.deletedCount} member(s) deleted${
@@ -7861,6 +7860,7 @@ const restoreDeletedMember = async (req, res, next) => {
       memberId: req.params.id,
       reason,
     });
+    dashboardCache.invalidateAdminDashboards(tenantId);
     res.status(200).json({
       success: true,
       message: restored.biometricReenrollmentRequired
@@ -7907,9 +7907,71 @@ const permanentDeleteMemberHandler = async (req, res, next) => {
       confirmationText,
       reason,
     });
+    dashboardCache.invalidateAdminDashboards(tenantId);
     res.status(200).json({
       success: true,
       message: `Member #${result.clientId} permanently deleted.`,
+      ...result,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const bulkRestoreDeletedMembers = async (req, res, next) => {
+  try {
+    const memberDeletionService = require('../services/memberDeletionService');
+    const tenantId = requireTenantId(req);
+    const { memberIds = [], selectAllMatching = false, filters = {}, reason = '' } = req.body || {};
+    const result = await memberDeletionService.bulkRestoreMembers({
+      tenantId,
+      adminUser: req.user,
+      memberIds,
+      selectAllMatching: Boolean(selectAllMatching),
+      filters,
+      reason,
+    });
+    dashboardCache.invalidateAdminDashboards(tenantId);
+    res.status(200).json({
+      success: true,
+      message: `${result.restoredCount} member(s) restored${
+        result.conflictCount ? ` (${result.conflictCount} with biometric PIN conflict requiring re-enrollment)` : ''
+      }${result.failedCount ? `, ${result.failedCount} failed` : ''}.`,
+      ...result,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const bulkPermanentDeleteMembersHandler = async (req, res, next) => {
+  try {
+    const memberDeletionService = require('../services/memberDeletionService');
+    const tenantId = requireTenantId(req);
+    const {
+      memberIds = [],
+      selectAllMatching = false,
+      filters = {},
+      confirmationText = '',
+      expectedCount = null,
+      reason = '',
+    } = req.body || {};
+    const result = await memberDeletionService.bulkPermanentDeleteMembers({
+      tenantId,
+      adminUser: req.user,
+      memberIds,
+      selectAllMatching: Boolean(selectAllMatching),
+      filters,
+      confirmationText,
+      expectedCount,
+      reason,
+    });
+    dashboardCache.invalidateAdminDashboards(tenantId);
+    res.status(200).json({
+      success: true,
+      message: `${result.deletedCount} member(s) permanently deleted${
+        result.pendingBiometricCount ? `, ${result.pendingBiometricCount} skipped (pending biometric cleanup)` : ''
+      }${result.failedCount ? `, ${result.failedCount} failed` : ''}.`,
       ...result,
     });
   } catch (err) {
@@ -8004,6 +8066,8 @@ module.exports = {
   bulkDeleteMembers,
   getDeletedMembersList,
   restoreDeletedMember,
+  bulkRestoreDeletedMembers,
   retryMemberBiometricDeletion,
   permanentDeleteMemberHandler,
+  bulkPermanentDeleteMembersHandler,
 };

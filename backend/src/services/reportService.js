@@ -158,7 +158,7 @@ const getReportsSummary = async (query, reqUser) => {
     monthExpensesAgg,
     newLeads,
   ] = await Promise.all([
-    ClientProfile.countDocuments(branchCond),
+    ClientProfile.countDocuments({ ...branchCond, isDeleted: { $ne: true } }),
     Membership.countDocuments({
       ...branchCond,
       status: 'ACTIVE',
@@ -242,7 +242,7 @@ const getMemberReport = async (query, reqUser) => {
   const trainerObjId = toObjectId(query.trainerId);
   const { page, limit, skip } = parsePagination(query);
 
-  const baseMatch = { ...tenantCond };
+  const baseMatch = { ...tenantCond, isDeleted: { $ne: true } };
   if (branchObjId) baseMatch.branchId = branchObjId;
   if (trainerObjId) baseMatch.trainerId = trainerObjId;
 
