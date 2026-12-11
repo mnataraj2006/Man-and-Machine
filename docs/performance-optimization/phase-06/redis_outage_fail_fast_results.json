@@ -1,8 +1,0 @@
-{
-  "verified": true,
-  "producerMaxRetriesPerRequest": 2,
-  "producerEnableOfflineQueue": false,
-  "details": {
-    "status": "PASS"
-  }
-}

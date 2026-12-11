@@ -1,6 +1,0 @@
-{
-  "jobName": "RENEWAL_REMINDER",
-  "revalidatesMembershipExpiryBeforeSend": true,
-  "skipReasonIfRenewed": "ALREADY_RENEWED",
-  "verifiedInIntegrationTest": true
-}

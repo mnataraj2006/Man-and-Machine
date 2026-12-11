@@ -7,6 +7,7 @@ dist/
 **/dist/
 .vite/
 **/.vite/
+dist-installer/
 
 # Environment files
 .env
@@ -15,46 +16,45 @@ dist/
 !.env.example
 !**/.env.example
 
-# Logs
+# Logs and runtime data
 *.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+gymos-connect/data/
+gymos-connect/logs/
 
-# OS metadata
+# OS & Editor metadata
 .DS_Store
 Thumbs.db
-
-# IDE / Editor
 .vscode/
 .idea/
 *.swp
 *.swo
 
-# Test coverage and Playwright artifacts
+# Test coverage, evidence, dumps & backups
 coverage/
 test-results/
 **/test-results/
 playwright-report/
 **/playwright-report/
 redis-binaries/
-
-# Backup and installer artifacts
 *.before-*
-dist-installer/
-performance-testing/k6/results/
+*.bak
+*.dump
+*.archive
+backend/backups/
+*-test-summary.json
 
-# Local ADMS bridge and GymOS Connect runtime data
-ManAndMachine-ADMS-Bridge/data/
-ManAndMachine-ADMS-Bridge/logs/
-gymos-connect/data/
-gymos-connect/logs/
-*.sqlite
-*.sqlite-shm
-*.sqlite-wal
-
-# Local performance reports and archives
-GYMOS_ADVANCED_LATENCY_OPTIMIZATION/
-GYMOS_ADVANCED_LATENCY_OPTIMIZATION.zip
-GYMOS_CONNECT_INTEGRATION_ACCEPTANCE/
-GYMOS_CONNECT_INTEGRATION_ACCEPTANCE.zip
+# Prevent temporary reports, archives, screenshots, and agent artifacts
+GYMOS_*.md
+GYMOS_*.zip
+GYMOS_*/
+*_VERIFICATION.json
+.agent/
+.impeccable/
+screenshots/
+*.png.tmp

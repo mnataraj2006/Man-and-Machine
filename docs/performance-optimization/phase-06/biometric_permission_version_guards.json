@@ -1,6 +1,0 @@
-{
-  "model": "BiometricEnrollment",
-  "guardField": "permissionVersion",
-  "staleReason": "STALE_PERMISSION_VERSION",
-  "verifiedInIntegrationTest": true
-}

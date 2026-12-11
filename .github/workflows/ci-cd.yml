@@ -20,15 +20,13 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Install backend, bridge & GymOS Connect dependencies
+      - name: Install backend & GymOS Connect dependencies
         run: |
           npm --prefix backend ci
-          npm --prefix ManAndMachine-ADMS-Bridge ci
           npm --prefix gymos-connect ci
 
-      - name: Run ADMS Bridge & GymOS Connect unit tests
+      - name: Run GymOS Connect unit tests
         run: |
-          node --test ManAndMachine-ADMS-Bridge/tests/bridge.test.js
           npm --prefix gymos-connect test
 
       - name: Backend Startup Smoke Test (fail-fast)

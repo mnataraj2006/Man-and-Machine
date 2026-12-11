@@ -1,7 +1,0 @@
-{
-  "durationSec": null,
-  "totalRequests": null,
-  "errors": null,
-  "eventLoopP95Ms": null,
-  "reason": "30-minute staging soak was not executed in this local verification pass; a 30-second local endurance run was executed instead (see endurance_30s_results.json)."
-}

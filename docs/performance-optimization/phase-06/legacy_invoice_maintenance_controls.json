@@ -1,8 +1,0 @@
-{
-  "file": "backend/src/services/legacyInvoiceMaintenanceService.js",
-  "enabledEnvVar": "ENABLE_LEGACY_INVOICE_SYNC",
-  "defaultEnabled": false,
-  "supportsDryRun": true,
-  "supportsTenantScoping": true,
-  "adminEndpoint": "POST /api/platform/maintenance/legacy-invoice-sync"
-}
