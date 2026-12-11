@@ -4,7 +4,7 @@
    ========================================================================== */
 
 :root,
-[data-theme="dark"] {
+html[data-theme="dark"] {
   color-scheme: dark;
 
   --bg-primary: #09090B;
@@ -58,7 +58,7 @@
   --mm-red-hover: var(--accent-hover);
 }
 
-[data-theme="light"] {
+html[data-theme="light"] {
   color-scheme: light;
 
   --bg-primary: #F4F6F8;
@@ -500,12 +500,12 @@ html[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
    ========================================================================== */
 
 :root,
-[data-theme="dark"] {
+html[data-theme="dark"] {
   --skeleton-base: #1E1E24;
   --skeleton-highlight: #2A2A32;
 }
 
-[data-theme="light"] {
+html[data-theme="light"] {
   --skeleton-base: #E8EBEF;
   --skeleton-highlight: #F7F8FA;
 }
@@ -616,27 +616,51 @@ html[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
    ========================================================================== */
 .mm-dashboard-theme .bg-\[\#D62E1F\],
 .mm-dashboard-theme .bg-\[\#EB3E2E\],
-.mm-dashboard-theme .bg-\[\#F03B2E\] {
+.mm-dashboard-theme .bg-\[\#F03B2E\],
+.mm-dashboard-theme .bg-\[\#FF493B\],
+.mm-dashboard-theme .bg-\[\#CE281D\],
+.mm-dashboard-theme .bg-\[\#C8281D\] {
   background-color: var(--accent-solid) !important;
   color: var(--accent-foreground, #FFFFFF) !important;
 }
 
 .mm-dashboard-theme .hover\:bg-\[\#FF493B\]:hover,
-.mm-dashboard-theme .hover\:bg-\[\#BD2417\]:hover {
+.mm-dashboard-theme .hover\:bg-\[\#BD2417\]:hover,
+.mm-dashboard-theme .hover\:bg-\[\#B52115\]:hover,
+.mm-dashboard-theme .hover\:bg-\[\#D62E1F\]:hover,
+.mm-dashboard-theme .hover\:bg-\[\#EB3E2E\]:hover,
+.mm-dashboard-theme .hover\:bg-\[\#F03B2E\]:hover {
   background-color: var(--accent-hover) !important;
 }
 
 .mm-dashboard-theme .bg-\[\#D62E1F\]\/10,
-.mm-dashboard-theme .bg-\[\#D62E1F\]\/15 {
+.mm-dashboard-theme .bg-\[\#D62E1F\]\/15,
+.mm-dashboard-theme .bg-\[\#D62E1F\]\/20,
+.mm-dashboard-theme .bg-\[\#F03B2E\]\/10,
+.mm-dashboard-theme .bg-\[\#F03B2E\]\/15,
+.mm-dashboard-theme .bg-\[\#F03B2E\]\/20,
+.mm-dashboard-theme .bg-\[\#F24B3D\]\/10,
+.mm-dashboard-theme .bg-\[\#F24B3D\]\/15,
+.mm-dashboard-theme .hover\:bg-\[\#D62E1F\]\/15:hover,
+.mm-dashboard-theme .hover\:bg-\[\#F03B2E\]\/20:hover,
+.mm-dashboard-theme .hover\:bg-\[\#F03B2E\]\/25:hover {
   background-color: var(--accent-soft) !important;
 }
 
 .mm-dashboard-theme .text-\[\#F24B3D\],
-.mm-dashboard-theme .text-\[\#D62E1F\] {
+.mm-dashboard-theme .text-\[\#D62E1F\],
+.mm-dashboard-theme .text-\[\#EB3E2E\],
+.mm-dashboard-theme .text-\[\#F03B2E\],
+.mm-dashboard-theme .text-\[\#FF493B\],
+.mm-dashboard-theme .text-\[\#FF6A5E\],
+.mm-dashboard-theme .text-\[\#EB3E2E\]\/90 {
   color: var(--accent-primary) !important;
 }
 
-.mm-dashboard-theme .hover\:text-\[\#F24B3D\]:hover {
+.mm-dashboard-theme .hover\:text-\[\#F24B3D\]:hover,
+.mm-dashboard-theme .hover\:text-\[\#FF493B\]:hover,
+.mm-dashboard-theme .hover\:text-\[\#F03B2E\]:hover,
+.mm-dashboard-theme .hover\:text-\[\#D62E1F\]:hover {
   color: var(--accent-primary) !important;
 }
 
@@ -645,12 +669,32 @@ html[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
 .mm-dashboard-theme .border-\[\#F24B3D\]\/35,
 .mm-dashboard-theme .border-\[\#F24B3D\]\/40,
 .mm-dashboard-theme .border-\[\#F24B3D\]\/45,
-.mm-dashboard-theme .focus\:border-\[\#F24B3D\]:focus {
+.mm-dashboard-theme .border-\[\#D62E1F\],
+.mm-dashboard-theme .border-\[\#D62E1F\]\/30,
+.mm-dashboard-theme .border-\[\#D62E1F\]\/40,
+.mm-dashboard-theme .border-\[\#EB3E2E\],
+.mm-dashboard-theme .border-\[\#F03B2E\],
+.mm-dashboard-theme .border-\[\#F03B2E\]\/40,
+.mm-dashboard-theme .hover\:border-\[\#F24B3D\]:hover,
+.mm-dashboard-theme .hover\:border-\[\#F24B3D\]\/45:hover,
+.mm-dashboard-theme .hover\:border-\[\#D62E1F\]:hover,
+.mm-dashboard-theme .hover\:border-\[\#F03B2E\]\/40:hover,
+.mm-dashboard-theme .focus\:border-\[\#F24B3D\]:focus,
+.mm-dashboard-theme .focus\:border-\[\#D62E1F\]:focus {
   border-color: var(--accent-primary) !important;
 }
 
-.mm-dashboard-theme .focus-visible\:ring-\[\#F24B3D\]:focus-visible {
+.mm-dashboard-theme .focus-visible\:ring-\[\#F24B3D\]:focus-visible,
+.mm-dashboard-theme .focus\:ring-\[\#D62E1F\]:focus,
+.mm-dashboard-theme .focus\:ring-\[\#D62E1F\]\/25:focus,
+.mm-dashboard-theme .ring-\[\#D62E1F\] {
   --tw-ring-color: var(--accent-primary) !important;
+}
+
+.mm-dashboard-theme .selection\:bg-\[\#D62E1F\]::selection,
+.mm-dashboard-theme.selection\:bg-\[\#D62E1F\]::selection {
+  background-color: var(--accent-solid) !important;
+  color: var(--accent-foreground, #FFFFFF) !important;
 }
 
 /* Dark-mode surface token mapping so Midnight / Blue / Green / Copper / Violet apply cleanly */

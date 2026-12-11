@@ -2,7 +2,7 @@ import React from 'react';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import { getChartTheme } from '../../utils/chartTheme.js';
 
-const PALETTE = ['#F03B2E', '#10B981', '#F59E0B', '#3B82F6', '#8B5CF6', '#EC4899', '#14B8A6'];
+const PALETTE = ['var(--accent-primary)', '#10B981', '#F59E0B', '#3B82F6', '#8B5CF6', '#EC4899', '#14B8A6'];
 
 export function EmptyChartState() {
   return (
@@ -63,8 +63,8 @@ export function TrendAreaChart({ title, data = [], valuePrefix = '' }) {
         <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet" className="w-full h-36 sm:h-44">
           <defs>
             <linearGradient id={`grad-${title.replace(/\s+/g, '')}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#F03B2E" stopOpacity="0.38" />
-              <stop offset="100%" stopColor="#F03B2E" stopOpacity="0.02" />
+              <stop offset="0%" stopColor="var(--accent-primary)" stopOpacity="0.38" />
+              <stop offset="100%" stopColor="var(--accent-primary)" stopOpacity="0.02" />
             </linearGradient>
           </defs>
 
@@ -72,11 +72,11 @@ export function TrendAreaChart({ title, data = [], valuePrefix = '' }) {
           <line x1={padX} y1={height / 2} x2={width - padX} y2={height / 2} stroke={theme.grid} strokeDasharray="3 3" strokeWidth="1" />
 
           {areaPath && <path d={areaPath} fill={`url(#grad-${title.replace(/\s+/g, '')})`} />}
-          {points.length > 1 && <path d={linePath} fill="none" stroke="#F03B2E" strokeWidth="2.5" strokeLinejoin="round" />}
+          {points.length > 1 && <path d={linePath} fill="none" stroke="var(--accent-primary)" strokeWidth="2.5" strokeLinejoin="round" />}
 
           {points.map((p, idx) => (
             <g key={idx}>
-              <circle cx={p.x} cy={p.y} r="3.5" fill="#F03B2E" stroke="#16161A" strokeWidth="1.5">
+              <circle cx={p.x} cy={p.y} r="3.5" fill="var(--accent-primary)" stroke="var(--bg-card)" strokeWidth="1.5">
                 <title>{`${p.label}: ${valuePrefix}${Number(p.value).toLocaleString('en-IN')}`}</title>
               </circle>
             </g>

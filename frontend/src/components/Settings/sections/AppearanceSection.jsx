@@ -159,7 +159,9 @@ export default function AppearanceSection() {
   }, [customHexInput, resolvedTheme]);
 
   const handleApplyPreset = async () => {
-    await updateAppearance({ preset: previewPreset });
+    setHexError('');
+    setCustomHexInput('');
+    await updateAppearance({ preset: previewPreset, customAccentColor: '' });
   };
 
   const handleApplyCustomAccent = async (hex) => {
@@ -270,7 +272,11 @@ export default function AppearanceSection() {
       {/* 2. Theme Collection & Live Preview */}
       <SettingsCard
         title="Theme Collection"
-        description="Select a curated workspace palette and preview it live before applying."
+        description={
+          appearance.customAccentColor
+            ? `Custom accent ${appearance.customAccentColor} is currently overriding preset accents. Applying a new theme will reset it.`
+            : 'Select a curated workspace palette and preview it live before applying.'
+        }
         action={
           hasPendingPreset && (
             <button type="button" onClick={handleApplyPreset} className={btnPrimaryCls}>
@@ -283,7 +289,7 @@ export default function AppearanceSection() {
         <MiniWorkspacePreview
           mode={resolvedTheme}
           presetId={previewPreset}
-          customAccent={customHexInput}
+          customAccent={hasPendingPreset ? '' : customHexInput}
           sidebarAppearance={appearance.sidebarAppearance}
         />
 

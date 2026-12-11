@@ -85,6 +85,31 @@ const persistCachedThemeForUser = (user, theme) => {
   }
 };
 
+const persistCachedAppearanceForUser = (user, appearance) => {
+  const normalized = normalizeAppearance(appearance);
+  const id = getUserId(user);
+  if (id) {
+    try {
+      const map = JSON.parse(localStorage.getItem(USER_APPEARANCE_MAP_KEY) || '{}');
+      map[id] = normalized;
+      localStorage.setItem(USER_APPEARANCE_MAP_KEY, JSON.stringify(map));
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+
+  try {
+    const rawUser = localStorage.getItem(USER_KEY);
+    if (rawUser) {
+      const parsed = JSON.parse(rawUser);
+      parsed.preferences = { ...(parsed.preferences || {}), appearance: normalized };
+      localStorage.setItem(USER_KEY, JSON.stringify(parsed));
+    }
+  } catch {
+    // ignore storage errors
+  }
+};
+
 const ThemeContext = createContext({
   theme: 'dark',
   resolvedTheme: 'dark',
@@ -209,15 +234,7 @@ export function ThemeProvider({ children }) {
       if (data?.preferences?.appearance) {
         const nextApp = normalizeAppearance(data.preferences.appearance);
         setAppearanceState(nextApp);
-        try {
-          const map = JSON.parse(localStorage.getItem(USER_APPEARANCE_MAP_KEY) || '{}');
-          if (userId) {
-            map[userId] = nextApp;
-            localStorage.setItem(USER_APPEARANCE_MAP_KEY, JSON.stringify(map));
-          }
-        } catch {
-          // ignore
-        }
+        persistCachedAppearanceForUser(currentUser, nextApp);
       }
     } catch {
       // Keep local cached user preference if offline/transient error
@@ -302,16 +319,8 @@ export function ThemeProvider({ children }) {
       setError(null);
       setSaveStatus(null);
       setAppearanceState(next);
-
-      try {
-        const rawUser = localStorage.getItem(USER_KEY);
-        if (rawUser) {
-          const parsed = JSON.parse(rawUser);
-          parsed.preferences = { ...(parsed.preferences || {}), appearance: next };
-          localStorage.setItem(USER_KEY, JSON.stringify(parsed));
-        }
-      } catch {
-        // ignore
+      if (currentUser) {
+        persistCachedAppearanceForUser(currentUser, next);
       }
 
       if (!authService.isAuthenticated()) return;
@@ -321,9 +330,15 @@ export function ThemeProvider({ children }) {
         const res = await settingsService.updatePreferences({ appearance: next });
         const confirmed = normalizeAppearance(res?.preferences?.appearance || next);
         setAppearanceState(confirmed);
+        if (currentUser) {
+          persistCachedAppearanceForUser(currentUser, confirmed);
+        }
         setSaveStatus('Appearance preference saved.');
       } catch (err) {
         setAppearanceState(previous);
+        if (currentUser) {
+          persistCachedAppearanceForUser(currentUser, previous);
+        }
         setError(err.message || 'Unable to save appearance preference.');
       } finally {
         setIsSaving(false);

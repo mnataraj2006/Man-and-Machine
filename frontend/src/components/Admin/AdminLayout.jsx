@@ -277,7 +277,6 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
     >
       <AttendanceNotificationProvider selectedBranch={selectedBranch} onNavigate={handleNav}>
         <div
-          data-theme={resolvedTheme}
           className="mm-dashboard-theme min-h-screen bg-[#09090B] text-[#F5F5F7] flex selection:bg-[#D62E1F] selection:text-white antialiased"
         >
           {/* Desktop Persistent Sidebar */}

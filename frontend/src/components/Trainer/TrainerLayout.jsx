@@ -115,7 +115,7 @@ export default function TrainerLayout({ children, currentPath: propCurrentPath, 
   }, [tenantBrand.appName, tenantBrand.faviconUrl, activeTrainerNav?.label, currentPath]);
 
   return (
-    <div data-theme={resolvedTheme} className="mm-dashboard-theme min-h-screen bg-[#09090B] text-[#F5F5F7] flex flex-col lg:flex-row antialiased selection:bg-[#D62E1F] selection:text-white">
+    <div className="mm-dashboard-theme min-h-screen bg-[#09090B] text-[#F5F5F7] flex flex-col lg:flex-row antialiased selection:bg-[#D62E1F] selection:text-white">
       {/* Desktop Persistent Sidebar */}
       <aside className="hidden lg:flex flex-col w-64 bg-[#111114] border-r border-[#2A2A32] shrink-0 sticky top-0 h-screen z-30 select-none">
         <div className="px-5 py-4 border-b border-[#202027] flex items-center">

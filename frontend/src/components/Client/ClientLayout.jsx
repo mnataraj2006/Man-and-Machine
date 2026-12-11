@@ -161,7 +161,7 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
   }, [tenantBrand.appName, tenantBrand.faviconUrl, activeClientNav?.label, portalBadge, activePath]);
 
   return (
-    <div data-theme={resolvedTheme} className="mm-dashboard-theme min-h-screen bg-[#09090B] text-[#F5F5F7] flex selection:bg-[#D62E1F] selection:text-white antialiased">
+    <div className="mm-dashboard-theme min-h-screen bg-[#09090B] text-[#F5F5F7] flex selection:bg-[#D62E1F] selection:text-white antialiased">
       {/* Desktop Persistent Sidebar */}
       <aside className="hidden lg:flex w-64 bg-[#111114] border-r border-[#2A2A32] flex-col justify-between shrink-0 sticky top-0 h-screen z-40 overflow-y-auto">
         <div className="flex flex-col">

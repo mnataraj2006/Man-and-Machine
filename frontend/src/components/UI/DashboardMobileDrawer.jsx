@@ -49,7 +49,6 @@ export default function DashboardMobileDrawer({
       aria-modal="true"
       aria-label={`${portalLabel} navigation menu`}
       aria-hidden={!isOpen}
-      data-theme={resolvedTheme}
       className={`mm-dashboard-theme lg:hidden fixed inset-0 z-50 flex ${
         isOpen
           ? 'visible pointer-events-auto transition-[visibility] duration-0'

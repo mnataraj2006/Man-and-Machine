@@ -95,7 +95,6 @@ export default function PlatformLayout({ activeSection, onSelectSection, onNavig
 
   return (
     <div
-      data-theme={resolvedTheme}
       className="mm-dashboard-theme min-h-screen bg-[#09090B] text-[#F5F5F7] flex flex-col lg:flex-row antialiased selection:bg-[#D62E1F] selection:text-white"
     >
       {/* Desktop Persistent Sidebar (>= 1024px) */}
