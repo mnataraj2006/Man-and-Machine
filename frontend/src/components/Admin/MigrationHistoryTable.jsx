@@ -79,7 +79,7 @@ export default function MigrationHistoryTable({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search migration name or branch..."
-            className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-md text-slate-800 placeholder-slate-400 focus:outline-none focus:border-red-600"
+            className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-md text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[var(--accent-primary)]"
           />
         </div>
 

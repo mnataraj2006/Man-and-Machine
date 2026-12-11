@@ -551,7 +551,7 @@ export default function MigrationCenter() {
             onClick={() => {
               setView('wizard');
             }}
-            className="px-3.5 py-2 rounded-md bg-red-600 hover:bg-red-700 text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-2 rounded-md bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-xs font-medium text-[var(--accent-foreground)] inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5" />
             <span>Start Member Migration</span>
@@ -613,7 +613,7 @@ export default function MigrationCenter() {
             onClick={() => setView(tab.id)}
             className={`px-3.5 py-2 text-xs font-medium border-b-2 transition-colors cursor-pointer ${
               view === tab.id
-                ? 'border-red-600 text-red-600'
+                ? 'border-[var(--accent-primary)] text-[var(--accent-primary)]'
                 : 'border-transparent text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -641,7 +641,7 @@ export default function MigrationCenter() {
             <div className="bg-white border border-slate-200 rounded-lg p-5 flex flex-col justify-between gap-4">
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2">
-                  <Users className="w-4 h-4 text-red-600" />
+                  <Users className="w-4 h-4 text-[var(--accent-primary)]" />
                   <h2 className="text-sm font-semibold text-slate-900">Member Migration</h2>
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed">
@@ -660,7 +660,7 @@ export default function MigrationCenter() {
                 <button
                   type="button"
                   onClick={() => setView('wizard')}
-                  className="px-3.5 py-1.5 rounded-md bg-red-600 hover:bg-red-700 text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-md bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-xs font-medium text-[var(--accent-foreground)] inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <span>Start Migration</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -671,7 +671,7 @@ export default function MigrationCenter() {
             <div className="bg-white border border-slate-200 rounded-lg p-5 flex flex-col justify-between gap-4">
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2">
-                  <UserCheck className="w-4 h-4 text-red-600" />
+                  <UserCheck className="w-4 h-4 text-[var(--accent-primary)]" />
                   <h2 className="text-sm font-semibold text-slate-900">Staff Migration</h2>
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed">
@@ -693,7 +693,7 @@ export default function MigrationCenter() {
                     setStaffSessionId(null);
                     setView('staff_wizard');
                   }}
-                  className="px-3.5 py-1.5 rounded-md bg-red-600 hover:bg-red-700 text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-md bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-xs font-medium text-[var(--accent-foreground)] inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <span>Start Migration</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -709,7 +709,7 @@ export default function MigrationCenter() {
                 <button
                   type="button"
                   onClick={() => setView('history')}
-                  className="text-xs font-medium text-red-600 hover:underline cursor-pointer"
+                  className="text-xs font-medium text-[var(--accent-primary)] hover:underline cursor-pointer"
                 >
                   View all history
                 </button>
@@ -761,7 +761,7 @@ export default function MigrationCenter() {
                   onClick={() => setStep(st.id)}
                   className={`px-3 py-2 rounded-md text-xs font-medium text-left flex items-center gap-2 cursor-pointer border disabled:opacity-40 ${
                     step === st.id
-                      ? 'bg-red-50 border-red-600 text-red-700'
+                      ? 'bg-[var(--accent-soft)] border-[var(--accent-primary)] text-[var(--accent-primary)]'
                       : st.id < step
                         ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
                         : 'bg-slate-50 border-slate-200 text-slate-500'
@@ -770,7 +770,7 @@ export default function MigrationCenter() {
                   <span
                     className={`w-5 h-5 rounded-full text-[11px] font-semibold inline-flex items-center justify-center shrink-0 ${
                       step === st.id
-                        ? 'bg-red-600 text-white'
+                        ? 'bg-[var(--accent-solid)] text-[var(--accent-foreground)]'
                         : st.id < step
                           ? 'bg-emerald-600 text-white'
                           : 'bg-slate-200 text-slate-600'
@@ -1564,7 +1564,7 @@ export default function MigrationCenter() {
                   disabled={busy || executionAvailability?.available === false}
                   onClick={handleConfirmAndMigrate}
                   title={executionAvailability?.available === false ? (executionAvailability?.userMessage || 'Migration service temporarily unavailable') : ''}
-                  className="px-5 py-2 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-medium inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 rounded-md bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-xs font-medium inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <Play className="w-3.5 h-3.5" />
                   <span>{busy ? 'Starting Migration...' : 'Confirm & Start Migration'}</span>

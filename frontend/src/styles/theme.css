@@ -617,6 +617,7 @@ html[data-theme="light"] {
 .mm-dashboard-theme .bg-\[\#D62E1F\],
 .mm-dashboard-theme .bg-\[\#EB3E2E\],
 .mm-dashboard-theme .bg-\[\#F03B2E\],
+.mm-dashboard-theme .bg-\[\#F24B3D\],
 .mm-dashboard-theme .bg-\[\#FF493B\],
 .mm-dashboard-theme .bg-\[\#CE281D\],
 .mm-dashboard-theme .bg-\[\#C8281D\] {
@@ -633,15 +634,19 @@ html[data-theme="light"] {
   background-color: var(--accent-hover) !important;
 }
 
+.mm-dashboard-theme .bg-\[\#D62E1F\]\/5,
 .mm-dashboard-theme .bg-\[\#D62E1F\]\/10,
+.mm-dashboard-theme .bg-\[\#D62E1F\]\/12,
 .mm-dashboard-theme .bg-\[\#D62E1F\]\/15,
 .mm-dashboard-theme .bg-\[\#D62E1F\]\/20,
 .mm-dashboard-theme .bg-\[\#F03B2E\]\/10,
+.mm-dashboard-theme .bg-\[\#F03B2E\]\/12,
 .mm-dashboard-theme .bg-\[\#F03B2E\]\/15,
 .mm-dashboard-theme .bg-\[\#F03B2E\]\/20,
 .mm-dashboard-theme .bg-\[\#F24B3D\]\/10,
 .mm-dashboard-theme .bg-\[\#F24B3D\]\/15,
 .mm-dashboard-theme .hover\:bg-\[\#D62E1F\]\/15:hover,
+.mm-dashboard-theme .hover\:bg-\[\#F03B2E\]\/15:hover,
 .mm-dashboard-theme .hover\:bg-\[\#F03B2E\]\/20:hover,
 .mm-dashboard-theme .hover\:bg-\[\#F03B2E\]\/25:hover {
   background-color: var(--accent-soft) !important;
@@ -669,26 +674,46 @@ html[data-theme="light"] {
 .mm-dashboard-theme .border-\[\#F24B3D\]\/35,
 .mm-dashboard-theme .border-\[\#F24B3D\]\/40,
 .mm-dashboard-theme .border-\[\#F24B3D\]\/45,
+.mm-dashboard-theme .border-\[\#F24B3D\]\/50,
+.mm-dashboard-theme .border-\[\#F24B3D\]\/60,
 .mm-dashboard-theme .border-\[\#D62E1F\],
 .mm-dashboard-theme .border-\[\#D62E1F\]\/30,
 .mm-dashboard-theme .border-\[\#D62E1F\]\/40,
 .mm-dashboard-theme .border-\[\#EB3E2E\],
 .mm-dashboard-theme .border-\[\#F03B2E\],
+.mm-dashboard-theme .border-\[\#F03B2E\]\/25,
+.mm-dashboard-theme .border-\[\#F03B2E\]\/30,
 .mm-dashboard-theme .border-\[\#F03B2E\]\/40,
 .mm-dashboard-theme .hover\:border-\[\#F24B3D\]:hover,
+.mm-dashboard-theme .hover\:border-\[\#F24B3D\]\/30:hover,
+.mm-dashboard-theme .hover\:border-\[\#F24B3D\]\/40:hover,
 .mm-dashboard-theme .hover\:border-\[\#F24B3D\]\/45:hover,
+.mm-dashboard-theme .hover\:border-\[\#F24B3D\]\/50:hover,
+.mm-dashboard-theme .hover\:border-\[\#F24B3D\]\/60:hover,
 .mm-dashboard-theme .hover\:border-\[\#D62E1F\]:hover,
+.mm-dashboard-theme .hover\:border-\[\#F03B2E\]:hover,
 .mm-dashboard-theme .hover\:border-\[\#F03B2E\]\/40:hover,
 .mm-dashboard-theme .focus\:border-\[\#F24B3D\]:focus,
+.mm-dashboard-theme .focus\:border-\[\#F03B2E\]:focus,
 .mm-dashboard-theme .focus\:border-\[\#D62E1F\]:focus {
   border-color: var(--accent-primary) !important;
 }
 
 .mm-dashboard-theme .focus-visible\:ring-\[\#F24B3D\]:focus-visible,
+.mm-dashboard-theme .focus-visible\:ring-\[\#F24B3D\]\/45:focus-visible,
+.mm-dashboard-theme .focus-visible\:ring-\[\#F03B2E\]:focus-visible,
 .mm-dashboard-theme .focus\:ring-\[\#D62E1F\]:focus,
+.mm-dashboard-theme .focus\:ring-\[\#D62E1F\]\/20:focus,
 .mm-dashboard-theme .focus\:ring-\[\#D62E1F\]\/25:focus,
+.mm-dashboard-theme .focus\:ring-\[\#F24B3D\]\/45:focus,
 .mm-dashboard-theme .ring-\[\#D62E1F\] {
   --tw-ring-color: var(--accent-primary) !important;
+}
+
+.mm-dashboard-theme .accent-\[\#D62E1F\],
+.mm-dashboard-theme .accent-\[\#F03B2E\],
+.mm-dashboard-theme .accent-\[\#F24B3D\] {
+  accent-color: var(--accent-solid) !important;
 }
 
 .mm-dashboard-theme .selection\:bg-\[\#D62E1F\]::selection,

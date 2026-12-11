@@ -321,7 +321,7 @@ export default function MigrationResultsPanel({
               </span>
             </div>
             <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-              <div className="h-full bg-red-600 transition-all" style={{ width: `${pct}%` }} />
+              <div className="h-full bg-[var(--accent-solid)] transition-all" style={{ width: `${pct}%` }} />
             </div>
           </div>
         )}
@@ -393,7 +393,7 @@ export default function MigrationResultsPanel({
                 <button
                   type="button"
                   onClick={() => setFailedModalOpen(true)}
-                  className="px-3 py-1.5 rounded-md bg-red-600 hover:bg-red-700 text-xs font-medium text-white cursor-pointer"
+                  className="px-3 py-1.5 rounded-md bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-xs font-medium text-[var(--accent-foreground)] cursor-pointer"
                 >
                   Resolve Failed Imports ({failedCount})
                 </button>
@@ -508,7 +508,7 @@ export default function MigrationResultsPanel({
                 type="button"
                 disabled={retryingSync}
                 onClick={handleRetryFailedSync}
-                className="px-3 py-1.5 rounded-md bg-red-600 hover:bg-red-700 disabled:opacity-60 text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-3 py-1.5 rounded-md bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] disabled:opacity-60 text-xs font-medium text-[var(--accent-foreground)] inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <RotateCw className={`w-3.5 h-3.5 ${retryingSync ? 'animate-spin' : ''}`} />
                 <span>
@@ -529,7 +529,7 @@ export default function MigrationResultsPanel({
         <div className="flex flex-wrap items-center gap-2">
           <Link
             to={isStaff ? '/admin/employees' : '/admin/clients'}
-            className="px-3 py-1.5 rounded-md bg-red-600 hover:bg-red-700 text-xs font-medium text-white inline-flex items-center gap-1.5"
+            className="px-3 py-1.5 rounded-md bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-xs font-medium text-[var(--accent-foreground)] inline-flex items-center gap-1.5"
           >
             <Users className="w-3.5 h-3.5" />
             <span>{isStaff ? 'View Migrated Staff' : 'View Migrated Members'}</span>
@@ -598,7 +598,7 @@ export default function MigrationResultsPanel({
                   setRollbackBusy(false);
                 }
               }}
-              className="px-3 py-1.5 rounded-md bg-red-600 hover:bg-red-700 text-white font-medium cursor-pointer"
+              className="px-3 py-1.5 rounded-md bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] font-medium cursor-pointer"
             >
               Confirm Rollback
             </button>
@@ -627,7 +627,7 @@ export default function MigrationResultsPanel({
                 }}
                 className={`px-3 py-2 text-xs font-medium border-b-2 transition-colors cursor-pointer ${
                   activeTab === tab.id
-                    ? 'border-red-600 text-red-600'
+                    ? 'border-[var(--accent-primary)] text-[var(--accent-primary)]'
                     : 'border-transparent text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -643,7 +643,7 @@ export default function MigrationResultsPanel({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search records..."
-              className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-md text-slate-800 focus:outline-none focus:bg-white focus:border-red-600"
+              className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-md text-slate-800 focus:outline-none focus:bg-white focus:border-[var(--accent-primary)]"
             />
           </div>
         </div>

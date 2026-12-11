@@ -978,7 +978,7 @@ export default function StaffMigrationWizard({
             <button
               type="button"
               onClick={onBackToEntry}
-              className="px-4 py-2 rounded-md bg-red-600 hover:bg-red-700 text-xs font-medium text-white cursor-pointer"
+              className="px-4 py-2 rounded-md bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-xs font-medium text-[var(--accent-foreground)] cursor-pointer"
             >
               Back to Migration Center
             </button>

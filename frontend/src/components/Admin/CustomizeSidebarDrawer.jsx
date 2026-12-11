@@ -227,7 +227,7 @@ export default function CustomizeSidebarDrawer({
               onClick={() => setScope('PERSONAL')}
               className={`px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer border ${
                 scope === 'PERSONAL'
-                  ? 'bg-red-600 border-red-600 text-white'
+                  ? 'bg-[var(--accent-solid)] border-[var(--accent-solid)] text-[var(--accent-foreground)]'
                   : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
               }`}
             >
@@ -239,7 +239,7 @@ export default function CustomizeSidebarDrawer({
                 onClick={() => setScope('GYM_DEFAULT')}
                 className={`px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer border ${
                   scope === 'GYM_DEFAULT'
-                    ? 'bg-red-600 border-red-600 text-white'
+                    ? 'bg-[var(--accent-solid)] border-[var(--accent-solid)] text-[var(--accent-foreground)]'
                     : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
                 }`}
               >
@@ -452,7 +452,7 @@ export default function CustomizeSidebarDrawer({
                                 onClick={() => togglePin(itemId)}
                                 className={`p-1 rounded border cursor-pointer ${
                                   isPinned
-                                    ? 'bg-red-50 border-red-200 text-red-600'
+                                    ? 'bg-[var(--accent-soft)] border-[var(--accent-primary)]/40 text-[var(--accent-primary)]'
                                     : 'bg-white border-slate-200 text-slate-500 hover:text-slate-800'
                                 }`}
                                 title={isPinned ? 'Unpin from Favorites' : 'Pin to Favorites'}
@@ -504,7 +504,7 @@ export default function CustomizeSidebarDrawer({
                     const Icon = item.icon;
                     return (
                       <div key={item.id} className="px-2 py-1.5 rounded flex items-center gap-2 text-slate-800 bg-red-50/50">
-                        <Icon className="w-3.5 h-3.5 text-red-600" />
+                        <Icon className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
                         <span className="font-medium truncate">{item.label}</span>
                       </div>
                     );
@@ -542,7 +542,7 @@ export default function CustomizeSidebarDrawer({
                       <button
                         type="button"
                         onClick={() => toggleHide(item.id)}
-                        className="text-[10px] text-red-600 hover:underline cursor-pointer"
+                        className="text-[10px] text-[var(--accent-primary)] hover:underline cursor-pointer"
                       >
                         Restore
                       </button>
@@ -568,7 +568,7 @@ export default function CustomizeSidebarDrawer({
             type="button"
             disabled={saving}
             onClick={handleSave}
-            className="px-4 py-2 rounded-md bg-red-600 hover:bg-red-700 disabled:opacity-50 text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer"
+            className="px-4 py-2 rounded-md bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] disabled:opacity-50 text-xs font-medium text-[var(--accent-foreground)] inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Save className="w-3.5 h-3.5" />
             <span>{saving ? 'Saving...' : 'Save Layout'}</span>
