@@ -91,6 +91,20 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
     limit: 25,
   });
   const [ticketsData, setTicketsData] = useState({ items: [] });
+  const [showNewCase, setShowNewCase] = useState(false);
+  const [supportTenants, setSupportTenants] = useState([]);
+  const [caseForm, setCaseForm] = useState({
+    tenantId: '',
+    contactPerson: '',
+    contactChannel: 'PHONE',
+    category: 'GENERAL',
+    priority: 'MEDIUM',
+    status: 'OPEN',
+    assignedToUserId: '',
+    description: '',
+    internalNote: '',
+    resolutionDetails: '',
+  });
   const [platformUsers, setPlatformUsers] = useState([]);
   const [announcementsData, setAnnouncementsData] = useState(null);
   const [announcementsError, setAnnouncementsError] = useState('');
@@ -195,8 +209,14 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
         setDevicesData(res);
         setDevicesRefreshedAt(new Date());
       } else if (section === 'support') {
-        const res = await platformService.listSupportTickets({ limit: 30 });
+        const [res, tRes, uRes] = await Promise.all([
+          platformService.listSupportTickets({ limit: 30 }),
+          platformService.listTenants({ limit: 100 }).catch(() => ({ items: [] })),
+          platformService.listPlatformUsers().catch(() => ({ users: [] })),
+        ]);
         setTicketsData(res);
+        setSupportTenants(tRes.items || []);
+        setPlatformUsers(uRes.users || []);
       } else if (section === 'users') {
         const res = await platformService.listPlatformUsers();
         setPlatformUsers(res.users || []);
@@ -690,20 +710,192 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h1 className="mm-page-title">Customer Support Tickets</h1>
+                <h1 className="mm-page-title">Internal Support Case Management</h1>
                 <p className="text-xs text-[#9CA0A8] mt-0.5">
-                  Manage tenant support escalations; internal notes remain private from gyms.
+                  Log and track customer assistance cases from phone calls, WhatsApp, or email. Internal notes remain private from gyms.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={loadSection}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A2A32] bg-[#16161A] px-3.5 py-2 text-xs font-semibold text-[#C2C5CC] hover:text-white cursor-pointer"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
-                Refresh
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowNewCase((v) => !v)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#D62E1F] hover:bg-[#BD2417] px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Log Support Case</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={loadSection}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A2A32] bg-[#16161A] px-3.5 py-2 text-xs font-semibold text-[#C2C5CC] hover:text-white cursor-pointer"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+                  Refresh
+                </button>
+              </div>
             </div>
+
+            {showNewCase && (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  try {
+                    await platformService.createSupportTicket(caseForm);
+                    setShowNewCase(false);
+                    setCaseForm({
+                      tenantId: '',
+                      contactPerson: '',
+                      contactChannel: 'PHONE',
+                      category: 'GENERAL',
+                      priority: 'MEDIUM',
+                      status: 'OPEN',
+                      assignedToUserId: '',
+                      description: '',
+                      internalNote: '',
+                      resolutionDetails: '',
+                    });
+                    showNotice('success', 'Internal support case logged.');
+                    await loadSection();
+                  } catch (err) {
+                    showNotice('error', err.message || 'Failed to log support case.');
+                  }
+                }}
+                className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3 text-xs"
+              >
+                <div className="font-semibold text-sm text-[#F5F5F7]">Log New Support Case</div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[#9CA0A8] mb-1">Gym / Tenant *</label>
+                    <select
+                      required
+                      value={caseForm.tenantId}
+                      onChange={(e) => setCaseForm((f) => ({ ...f, tenantId: e.target.value }))}
+                      className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white"
+                    >
+                      <option value="">Select gym...</option>
+                      {supportTenants.map((tn) => (
+                        <option key={tn._id} value={tn._id}>
+                          {tn.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[#9CA0A8] mb-1">Contact Person</label>
+                    <input
+                      value={caseForm.contactPerson}
+                      onChange={(e) => setCaseForm((f) => ({ ...f, contactPerson: e.target.value }))}
+                      placeholder="Gym owner or admin name"
+                      className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[#9CA0A8] mb-1">Contact Channel</label>
+                    <select
+                      value={caseForm.contactChannel}
+                      onChange={(e) => setCaseForm((f) => ({ ...f, contactChannel: e.target.value }))}
+                      className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white"
+                    >
+                      <option value="PHONE">Phone</option>
+                      <option value="WHATSAPP">WhatsApp</option>
+                      <option value="EMAIL">Email</option>
+                      <option value="OTHER">Other</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[#9CA0A8] mb-1">Category</label>
+                    <select
+                      value={caseForm.category}
+                      onChange={(e) => setCaseForm((f) => ({ ...f, category: e.target.value }))}
+                      className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white"
+                    >
+                      <option value="BIOMETRIC">Biometric Devices &amp; Connect</option>
+                      <option value="MIGRATION">Member &amp; Staff Migration</option>
+                      <option value="ATTENDANCE">Attendance Issues</option>
+                      <option value="BILLING">Subscription &amp; Billing</option>
+                      <option value="ACCOUNT_ACCESS">Account Assistance</option>
+                      <option value="TECHNICAL">Technical Problems</option>
+                      <option value="FEATURE_REQUEST">Feature Suggestions</option>
+                      <option value="GENERAL">General</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[#9CA0A8] mb-1">Priority</label>
+                    <select
+                      value={caseForm.priority}
+                      onChange={(e) => setCaseForm((f) => ({ ...f, priority: e.target.value }))}
+                      className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white"
+                    >
+                      <option value="LOW">Low</option>
+                      <option value="MEDIUM">Medium</option>
+                      <option value="HIGH">High</option>
+                      <option value="URGENT">Urgent</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[#9CA0A8] mb-1">Assigned Support Personnel</label>
+                    <select
+                      value={caseForm.assignedToUserId}
+                      onChange={(e) => setCaseForm((f) => ({ ...f, assignedToUserId: e.target.value }))}
+                      className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white"
+                    >
+                      <option value="">Assign to me</option>
+                      {platformUsers.map((pu) => (
+                        <option key={pu._id} value={pu._id}>
+                          {pu.name} ({pu.role})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-[#9CA0A8] mb-1">Issue Description *</label>
+                  <textarea
+                    required
+                    rows={2}
+                    value={caseForm.description}
+                    onChange={(e) => setCaseForm((f) => ({ ...f, description: e.target.value }))}
+                    placeholder="Summary of the customer's issue..."
+                    className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] p-2.5 text-white"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[#9CA0A8] mb-1">Internal Note (Private)</label>
+                    <input
+                      value={caseForm.internalNote}
+                      onChange={(e) => setCaseForm((f) => ({ ...f, internalNote: e.target.value }))}
+                      placeholder="Internal troubleshooting notes..."
+                      className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[#9CA0A8] mb-1">Resolution Details</label>
+                    <input
+                      value={caseForm.resolutionDetails}
+                      onChange={(e) => setCaseForm((f) => ({ ...f, resolutionDetails: e.target.value }))}
+                      placeholder="Steps taken or final resolution..."
+                      className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white"
+                    />
+                  </div>
+                </div>
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowNewCase(false)}
+                    className="rounded-lg border border-[#2A2A32] px-3 py-1.5 text-[#C2C5CC] cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-[#D62E1F] px-4 py-1.5 font-semibold text-white cursor-pointer"
+                  >
+                    Save Case
+                  </button>
+                </div>
+              </form>
+            )}
 
             {(ticketsData.items || []).length === 0 && (
               <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-8 text-center text-xs text-[#9CA0A8]">
@@ -721,8 +913,13 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
                         {t.subject}
                       </div>
                       <div className="text-xs text-[#9CA0A8]">
-                        Tenant: <strong className="text-[#C2C5CC]">{t.tenantId?.name || '—'}</strong> • Priority: {t.priority} • Category: {t.category}
+                        Tenant: <strong className="text-[#C2C5CC]">{t.tenantId?.name || '—'}</strong> • Channel: {t.contactChannel || 'PORTAL'} {t.contactPerson ? `(${t.contactPerson})` : ''} • Priority: {t.priority} • Category: {t.category}
                       </div>
+                      {t.resolutionDetails && (
+                        <div className="text-xs text-emerald-300 mt-1">
+                          Resolution: {t.resolutionDetails}
+                        </div>
+                      )}
                     </div>
                     <select
                       aria-label={`Status for ${t.ticketNumber}`}

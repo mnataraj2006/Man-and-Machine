@@ -5,6 +5,43 @@ const { protect, authorize } = require('../middleware/authMiddleware');
 
 router.use(protect, authorize('GYM_OWNER', 'GYM_ADMIN', 'ADMIN'));
 
+router.get('/contact-info', async (req, res, next) => {
+  try {
+    const PlatformSettings = require('../models/PlatformSettings');
+    const Tenant = require('../models/Tenant');
+    const tenantId = req.tenantId || req.user?.tenantId?._id || req.user?.tenantId;
+    const [settings, tenant] = await Promise.all([
+      PlatformSettings.getSettings(),
+      tenantId ? Tenant.findById(tenantId).select('name').lean() : null,
+    ]);
+    const sc = settings?.supportConfig || {};
+    const phone = String(settings?.supportPhone || '').trim();
+    const whatsappNumber = String(sc.whatsappNumber || '').trim();
+    const email = String(settings?.supportEmail || '').trim();
+
+    res.status(200).json({
+      success: true,
+      gymName: tenant?.name || '',
+      support: {
+        brandName: settings?.businessName || 'GymOS',
+        phoneEnabled: Boolean(sc.phoneEnabled && phone),
+        phone,
+        whatsappEnabled: Boolean(sc.whatsappEnabled && whatsappNumber),
+        whatsappNumber,
+        emailEnabled: Boolean(sc.emailEnabled && email),
+        email,
+        businessDays: sc.businessDays || '',
+        openingHour: sc.openingHour || '',
+        closingHour: sc.closingHour || '',
+        timezone: sc.timezone || 'Asia/Kolkata',
+        availabilityMessage: sc.availabilityMessage || '',
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.get('/tickets', async (req, res, next) => {
   try {
     const tenantId = req.tenantId || req.user?.tenantId?._id || req.user?.tenantId;

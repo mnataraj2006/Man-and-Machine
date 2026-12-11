@@ -204,6 +204,10 @@ class PlatformService {
     return this.request(`/support/tickets${qs ? `?${qs}` : ''}`);
   }
 
+  createSupportTicket(payload) {
+    return this.request('/support/tickets', { method: 'POST', body: JSON.stringify(payload) });
+  }
+
   replySupportTicket(id, payload) {
     return this.request(`/support/tickets/${id}/reply`, { method: 'POST', body: JSON.stringify(payload) });
   }

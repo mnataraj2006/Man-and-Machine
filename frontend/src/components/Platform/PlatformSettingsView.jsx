@@ -10,6 +10,7 @@ import {
   Database,
   ExternalLink,
   History,
+  LifeBuoy,
   Lock,
   Monitor,
   Moon,
@@ -37,6 +38,7 @@ const CATEGORIES = [
   { id: 'integrations', label: 'Integrations', icon: Plug },
   { id: 'payments', label: 'Payment & Sandbox', icon: CreditCard },
   { id: 'defaults', label: 'Platform Defaults', icon: Sliders },
+  { id: 'support', label: 'Support Settings', icon: LifeBuoy },
   { id: 'features', label: 'Features & Modules', icon: Sparkles },
   { id: 'maintenance', label: 'Maintenance', icon: Wrench },
   { id: 'retention', label: 'Data & Retention', icon: Database },
@@ -58,6 +60,17 @@ function normalizeDraft(s) {
     businessName: s.businessName || `${DEFAULT_SAAS_BRAND.appName} SaaS`,
     supportEmail: s.supportEmail || '',
     supportPhone: s.supportPhone || '',
+    supportConfig: {
+      phoneEnabled: Boolean(s.supportConfig?.phoneEnabled),
+      whatsappEnabled: Boolean(s.supportConfig?.whatsappEnabled),
+      whatsappNumber: s.supportConfig?.whatsappNumber || '',
+      emailEnabled: Boolean(s.supportConfig?.emailEnabled),
+      businessDays: s.supportConfig?.businessDays || 'Monday – Saturday',
+      openingHour: s.supportConfig?.openingHour || '09:00',
+      closingHour: s.supportConfig?.closingHour || '19:00',
+      timezone: s.supportConfig?.timezone || 'Asia/Kolkata',
+      availabilityMessage: s.supportConfig?.availabilityMessage || '',
+    },
     defaultCurrency: s.defaultCurrency || 'INR',
     supportedCurrencies: Array.isArray(s.supportedCurrencies) ? s.supportedCurrencies : ['INR', 'USD'],
     general: {
@@ -232,8 +245,17 @@ export default function PlatformSettingsView({
 
   const validateDraft = (d) => {
     if (!d.businessName.trim()) return 'Platform display name is required.';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.supportEmail.trim())) {
+    if (d.supportEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.supportEmail.trim())) {
       return 'Please enter a valid support email address.';
+    }
+    if (d.supportConfig?.emailEnabled && !d.supportEmail.trim()) {
+      return 'Support email address is required when Email Support is enabled.';
+    }
+    if (d.supportConfig?.phoneEnabled && !d.supportPhone.trim()) {
+      return 'Support phone number is required when Phone Support is enabled.';
+    }
+    if (d.supportConfig?.whatsappEnabled && !d.supportConfig?.whatsappNumber?.trim()) {
+      return 'WhatsApp number is required when WhatsApp Support is enabled.';
     }
     if (d.general.websiteUrl.trim()) {
       const u = d.general.websiteUrl.trim();
@@ -510,6 +532,164 @@ export default function PlatformSettingsView({
 
         <div className="lg:col-span-9 rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-5 text-xs">
           {/* 1. GENERAL */}
+          {activeTab === 'support' && (
+            <div className="space-y-5 text-xs">
+              <div>
+                <h2 className="text-sm font-bold uppercase text-[#F5F5F7]">Customer Support Channels &amp; Hours</h2>
+                <p className="text-[#9CA0A8] mt-0.5">
+                  Configure direct phone, WhatsApp, and email support shown to all registered gyms on their Help &amp; Support page.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-2.5">
+                  <label className="flex items-center justify-between cursor-pointer">
+                    <span className="font-semibold text-[#F5F5F7]">Phone Support</span>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(draft.supportConfig?.phoneEnabled)}
+                      onChange={(e) =>
+                        setDraft((d) => ({
+                          ...d,
+                          supportConfig: { ...d.supportConfig, phoneEnabled: e.target.checked },
+                        }))
+                      }
+                    />
+                  </label>
+                  <input
+                    value={draft.supportPhone}
+                    onChange={(e) => setDraft((d) => ({ ...d, supportPhone: e.target.value }))}
+                    placeholder="+91 98765 43210"
+                    className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white"
+                  />
+                </div>
+
+                <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-2.5">
+                  <label className="flex items-center justify-between cursor-pointer">
+                    <span className="font-semibold text-[#F5F5F7]">WhatsApp Support</span>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(draft.supportConfig?.whatsappEnabled)}
+                      onChange={(e) =>
+                        setDraft((d) => ({
+                          ...d,
+                          supportConfig: { ...d.supportConfig, whatsappEnabled: e.target.checked },
+                        }))
+                      }
+                    />
+                  </label>
+                  <input
+                    value={draft.supportConfig?.whatsappNumber || ''}
+                    onChange={(e) =>
+                      setDraft((d) => ({
+                        ...d,
+                        supportConfig: { ...d.supportConfig, whatsappNumber: e.target.value },
+                      }))
+                    }
+                    placeholder="+91 98765 43210"
+                    className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white"
+                  />
+                </div>
+
+                <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-2.5">
+                  <label className="flex items-center justify-between cursor-pointer">
+                    <span className="font-semibold text-[#F5F5F7]">Email Support</span>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(draft.supportConfig?.emailEnabled)}
+                      onChange={(e) =>
+                        setDraft((d) => ({
+                          ...d,
+                          supportConfig: { ...d.supportConfig, emailEnabled: e.target.checked },
+                        }))
+                      }
+                    />
+                  </label>
+                  <input
+                    type="email"
+                    value={draft.supportEmail}
+                    onChange={(e) => setDraft((d) => ({ ...d, supportEmail: e.target.value }))}
+                    placeholder="support@yourdomain.com"
+                    className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Business Days</label>
+                  <input
+                    value={draft.supportConfig?.businessDays || ''}
+                    onChange={(e) =>
+                      setDraft((d) => ({
+                        ...d,
+                        supportConfig: { ...d.supportConfig, businessDays: e.target.value },
+                      }))
+                    }
+                    placeholder="Monday – Saturday"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Opening Hour</label>
+                  <input
+                    value={draft.supportConfig?.openingHour || ''}
+                    onChange={(e) =>
+                      setDraft((d) => ({
+                        ...d,
+                        supportConfig: { ...d.supportConfig, openingHour: e.target.value },
+                      }))
+                    }
+                    placeholder="09:00"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Closing Hour</label>
+                  <input
+                    value={draft.supportConfig?.closingHour || ''}
+                    onChange={(e) =>
+                      setDraft((d) => ({
+                        ...d,
+                        supportConfig: { ...d.supportConfig, closingHour: e.target.value },
+                      }))
+                    }
+                    placeholder="19:00"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Support Timezone</label>
+                  <input
+                    value={draft.supportConfig?.timezone || ''}
+                    onChange={(e) =>
+                      setDraft((d) => ({
+                        ...d,
+                        supportConfig: { ...d.supportConfig, timezone: e.target.value },
+                      }))
+                    }
+                    placeholder="Asia/Kolkata"
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
+                  />
+                </div>
+                <div className="sm:col-span-2 lg:col-span-4">
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Availability Message</label>
+                  <input
+                    value={draft.supportConfig?.availabilityMessage || ''}
+                    onChange={(e) =>
+                      setDraft((d) => ({
+                        ...d,
+                        supportConfig: { ...d.supportConfig, availabilityMessage: e.target.value },
+                      }))
+                    }
+                    placeholder="Our team responds to calls and WhatsApp messages during business hours."
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
           {activeTab === 'general' && (
             <div className="space-y-4">
               <div>

@@ -29,7 +29,18 @@ const supportTicketSchema = new mongoose.Schema(
     createdByUserId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: true,
+      default: null,
+    },
+    contactPerson: {
+      type: String,
+      trim: true,
+      default: '',
+      maxlength: 120,
+    },
+    contactChannel: {
+      type: String,
+      enum: ['PHONE', 'WHATSAPP', 'EMAIL', 'PORTAL', 'OTHER'],
+      default: 'PORTAL',
     },
     subject: {
       type: String,
@@ -45,7 +56,7 @@ const supportTicketSchema = new mongoose.Schema(
     },
     category: {
       type: String,
-      enum: ['GENERAL', 'BILLING', 'TECHNICAL', 'BIOMETRIC', 'ACCOUNT_ACCESS', 'FEATURE_REQUEST', 'BUG_REPORT'],
+      enum: ['GENERAL', 'BILLING', 'TECHNICAL', 'BIOMETRIC', 'MIGRATION', 'ATTENDANCE', 'ACCOUNT_ACCESS', 'FEATURE_REQUEST', 'BUG_REPORT'],
       default: 'GENERAL',
       index: true,
     },
@@ -66,6 +77,12 @@ const supportTicketSchema = new mongoose.Schema(
       ref: 'User',
       default: null,
       index: true,
+    },
+    resolutionDetails: {
+      type: String,
+      trim: true,
+      default: '',
+      maxlength: 5000,
     },
     messages: {
       type: [ticketMessageSchema],

@@ -129,7 +129,7 @@ export const DEFAULT_ADMIN_NAV_GROUPS = [
         path: '/admin/settings/value-configuration',
         icon: SlidersHorizontal,
       },
-      { id: 'platform_support', label: 'Platform Support', path: '/admin/support', icon: MessageSquare },
+      { id: 'platform_support', label: 'Help & Support', path: '/admin/support', icon: MessageSquare },
       { id: 'settings', label: 'Settings', path: '/admin/settings', icon: Settings, essential: true },
     ],
   },

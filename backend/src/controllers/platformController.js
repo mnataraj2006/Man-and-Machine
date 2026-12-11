@@ -201,6 +201,15 @@ const revokeBridge = async (req, res, next) => {
   }
 };
 
+const createSupportTicket = async (req, res, next) => {
+  try {
+    const ticket = await supportTicketService.createPlatformCase(req.user, req.body || {}, req);
+    res.status(201).json({ success: true, ticket });
+  } catch (err) {
+    next(err);
+  }
+};
+
 const listSupportTickets = async (req, res, next) => {
   try {
     const data = await supportTicketService.listAllTickets(req.query);
@@ -683,6 +692,7 @@ module.exports = {
   enableDevice,
   disableDevice,
   revokeBridge,
+  createSupportTicket,
   listSupportTickets,
   replySupportTicket,
   updateSupportTicket,

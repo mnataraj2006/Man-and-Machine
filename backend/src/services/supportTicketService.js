@@ -149,7 +149,84 @@ async function replyAsPlatform(ticketId, actor, { body, isInternalNote = false }
   return ticket;
 }
 
-async function updateTicketMeta(ticketId, actor, { status, priority, assignedToUserId }, req = null) {
+async function createPlatformCase(actor, payload = {}, req = null) {
+  const {
+    tenantId,
+    contactPerson = '',
+    subject,
+    description,
+    category = 'GENERAL',
+    contactChannel = 'PHONE',
+    priority = 'MEDIUM',
+    status = 'OPEN',
+    assignedToUserId = null,
+    internalNote = '',
+    resolutionDetails = '',
+  } = payload;
+
+  if (!tenantId) {
+    const err = new Error('Gym / tenant selection is required.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!description || !String(description).trim()) {
+    const err = new Error('Issue description is required.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const cleanDesc = String(description).trim();
+  const cleanSubject = String(subject || '').trim() || cleanDesc.slice(0, 80);
+  const ticketNumber = `TKT-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+
+  const messages = [];
+  if (internalNote && String(internalNote).trim()) {
+    messages.push({
+      senderUserId: actor._id,
+      senderRole: actor.role,
+      senderName: actor.name || actor.role,
+      body: String(internalNote).trim(),
+      isInternalNote: true,
+    });
+  }
+
+  const ticket = await SupportTicket.create({
+    ticketNumber,
+    tenantId,
+    createdByUserId: actor._id,
+    contactPerson: String(contactPerson || '').trim(),
+    contactChannel: ['PHONE', 'WHATSAPP', 'EMAIL', 'PORTAL', 'OTHER'].includes(contactChannel)
+      ? contactChannel
+      : 'PHONE',
+    subject: cleanSubject,
+    description: cleanDesc,
+    category,
+    priority,
+    status: ['OPEN', 'IN_PROGRESS', 'WAITING_FOR_CUSTOMER', 'RESOLVED', 'CLOSED'].includes(status) ? status : 'OPEN',
+    assignedToUserId: assignedToUserId || actor._id,
+    resolutionDetails: String(resolutionDetails || '').trim(),
+    messages,
+  });
+
+  await recordAuditLog({
+    actorUserId: actor._id,
+    actorRole: actor.role,
+    action: 'SUPPORT_CASE_CREATED',
+    targetEntity: 'SupportTicket',
+    targetId: ticket._id,
+    tenantId,
+    req,
+  });
+
+  return ticket;
+}
+
+async function updateTicketMeta(
+  ticketId,
+  actor,
+  { status, priority, assignedToUserId, resolutionDetails, contactPerson, contactChannel },
+  req = null
+) {
   const ticket = await SupportTicket.findById(ticketId);
   if (!ticket) {
     const err = new Error('Support ticket not found.');
@@ -160,6 +237,9 @@ async function updateTicketMeta(ticketId, actor, { status, priority, assignedToU
   if (status) ticket.status = status;
   if (priority) ticket.priority = priority;
   if (assignedToUserId !== undefined) ticket.assignedToUserId = assignedToUserId || null;
+  if (resolutionDetails !== undefined) ticket.resolutionDetails = String(resolutionDetails || '').trim();
+  if (contactPerson !== undefined) ticket.contactPerson = String(contactPerson || '').trim();
+  if (contactChannel !== undefined) ticket.contactChannel = contactChannel;
   await ticket.save();
 
   await recordAuditLog({
@@ -184,6 +264,7 @@ module.exports = {
   getTenantTicketById,
   replyAsTenant,
   listAllTickets,
+  createPlatformCase,
   replyAsPlatform,
   updateTicketMeta,
 };

@@ -2809,16 +2809,51 @@ async function updatePlatformSettings(data, actor, req = null) {
   }
 
   if (data.supportEmail !== undefined) {
-    if (!isValidEmailAddress(data.supportEmail)) {
+    const cleanEmail = String(data.supportEmail || '').trim().toLowerCase();
+    if (cleanEmail && !isValidEmailAddress(cleanEmail)) {
       const err = new Error('Please enter a valid support email address.');
       err.statusCode = 400;
       throw err;
     }
-    settings.supportEmail = String(data.supportEmail).trim().toLowerCase();
+    settings.supportEmail = cleanEmail;
   }
 
   if (data.supportPhone !== undefined) {
     settings.supportPhone = String(data.supportPhone || '').trim().slice(0, 30);
+  }
+
+  if (data.supportConfig && typeof data.supportConfig === 'object') {
+    const sc = data.supportConfig;
+    const prevSc = settings.supportConfig || {};
+    settings.supportConfig = {
+      phoneEnabled: sc.phoneEnabled !== undefined ? Boolean(sc.phoneEnabled) : Boolean(prevSc.phoneEnabled),
+      whatsappEnabled: sc.whatsappEnabled !== undefined ? Boolean(sc.whatsappEnabled) : Boolean(prevSc.whatsappEnabled),
+      whatsappNumber:
+        sc.whatsappNumber !== undefined
+          ? String(sc.whatsappNumber || '').trim().slice(0, 30)
+          : String(prevSc.whatsappNumber || ''),
+      emailEnabled: sc.emailEnabled !== undefined ? Boolean(sc.emailEnabled) : Boolean(prevSc.emailEnabled),
+      businessDays:
+        sc.businessDays !== undefined
+          ? String(sc.businessDays || '').trim().slice(0, 80)
+          : String(prevSc.businessDays || 'Monday – Saturday'),
+      openingHour:
+        sc.openingHour !== undefined
+          ? String(sc.openingHour || '').trim().slice(0, 20)
+          : String(prevSc.openingHour || '09:00'),
+      closingHour:
+        sc.closingHour !== undefined
+          ? String(sc.closingHour || '').trim().slice(0, 20)
+          : String(prevSc.closingHour || '19:00'),
+      timezone:
+        sc.timezone !== undefined
+          ? String(sc.timezone || '').trim().slice(0, 60)
+          : String(prevSc.timezone || 'Asia/Kolkata'),
+      availabilityMessage:
+        sc.availabilityMessage !== undefined
+          ? String(sc.availabilityMessage || '').trim().slice(0, 240)
+          : String(prevSc.availabilityMessage || ''),
+    };
   }
 
   if (data.defaultCurrency !== undefined) {

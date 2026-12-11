@@ -61,6 +61,7 @@ router.post('/bridges/:id/revoke', requirePlatformPermission('MANAGE_DEVICE_FLEE
 
 // Support Tickets
 router.get('/support/tickets', requirePlatformPermission('MANAGE_SUPPORT'), platformController.listSupportTickets);
+router.post('/support/tickets', requirePlatformPermission('MANAGE_SUPPORT'), platformController.createSupportTicket);
 router.post('/support/tickets/:id/reply', requirePlatformPermission('MANAGE_SUPPORT'), platformController.replySupportTicket);
 router.patch('/support/tickets/:id', requirePlatformPermission('MANAGE_SUPPORT'), platformController.updateSupportTicket);
 
