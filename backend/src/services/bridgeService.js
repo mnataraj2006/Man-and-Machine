@@ -14,7 +14,7 @@ const entitlementService = require('./saasUsageEntitlementService');
 const BRIDGE_ONLINE_THRESHOLD_MS = 180 * 1000;
 const PAIRING_CODE_TTL_MS = 10 * 60 * 1000;
 const PAIRING_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const CURRENT_CONNECT_VERSION = '2.0.8';
+const CURRENT_CONNECT_VERSION = '2.0.9';
 
 function hashBridgeCredential(token) {
   return crypto.createHash('sha256').update(String(token || '')).digest('hex');
@@ -718,14 +718,14 @@ function getReleaseMetadata() {
   const manualPdfPath = path.resolve(__dirname, '../../../GymOS-Connect-User-Manual.pdf');
   const quickStartPdfPath = path.resolve(__dirname, '../../../GymOS-Connect-Quick-Start.pdf');
   const defaultReleaseUrl =
-    'https://github.com/mnataraj2006/Man-and-Machine/releases/download/gymos-connect-v2.0.8/GymOS-Connect-Setup.exe';
+    'https://github.com/mnataraj2006/Man-and-Machine/releases/download/gymos-connect-v2.0.9/GymOS-Connect-Setup.exe';
   const externalDownloadUrl =
     String(process.env.GYMOS_CONNECT_DOWNLOAD_URL || '').trim() || (!existingPath ? defaultReleaseUrl : '');
 
-  let sizeBytes = Number(process.env.GYMOS_CONNECT_INSTALLER_SIZE_BYTES || 0) || (!existingPath ? 127417046 : 0);
+  let sizeBytes = Number(process.env.GYMOS_CONNECT_INSTALLER_SIZE_BYTES || 0) || (!existingPath ? 127417480 : 0);
   let sha256 =
     String(process.env.GYMOS_CONNECT_INSTALLER_SHA256 || '').trim() ||
-    (!existingPath ? '27db50643e5918d56a8282fe43b6cd60b065669e0d495ad88cbd392f6a4d9e80' : null);
+    (!existingPath ? '0c70a290822a1c09cb0b0c05c0cabad1b658ebf24355627b2881385b42573c1e' : null);
   if (existingPath) {
     const stat = fs.statSync(existingPath);
     sizeBytes = stat.size;

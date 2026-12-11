@@ -55,14 +55,14 @@ const admsRemoteAdapter = async ({ device, biometricUserId, name, syncJob = null
     deviceId: device._id,
     commandType: ALLOWED_REMOTE_USER_COMMAND,
     targetPin: cleanPin,
-    status: { $in: ['PENDING', 'SENT', 'ACKNOWLEDGED'] },
+    status: { $in: ['PENDING', 'SENT'] },
   }).sort({ createdAt: -1 });
 
   if (existingActiveCmd) {
     return {
       ok: true,
       queued: existingActiveCmd.status === 'PENDING' || existingActiveCmd.status === 'SENT',
-      acknowledged: existingActiveCmd.status === 'ACKNOWLEDGED',
+      acknowledged: false,
       verified: false,
       reusedCommand: true,
       commandId: existingActiveCmd.commandId,

@@ -371,6 +371,33 @@ function createRequestHandler({
               cloudSync: true,
               cloudError: '__CLEAR__',
             });
+            const bodyStr = String(cloudRes.body || '').trim();
+            if (bodyStr && bodyStr !== 'OK') {
+              const cmdLines = bodyStr
+                .split(/\r?\n/)
+                .map((l) => l.trim())
+                .filter((l) => l.startsWith('C:'));
+              const parsedCmds = cmdLines.slice(0, 20).map((l) => {
+                const rest = l.slice(2);
+                const colonIdx = rest.indexOf(':');
+                const cmdId = colonIdx >= 0 ? rest.slice(0, colonIdx) : '';
+                const payload = colonIdx >= 0 ? rest.slice(colonIdx + 1) : rest;
+                const cmdType = payload.split(/\s+/)[0] || 'CMD';
+                const pinMatch = payload.match(/\bPIN=([^\t\s]+)/i);
+                return {
+                  id: cmdId,
+                  type: cmdType,
+                  ...(pinMatch ? { pin: pinMatch[1] } : {}),
+                };
+              });
+              logger.info('Forwarded ADMS commands to device', {
+                sn: validSn,
+                ip: validIp,
+                commandCount: cmdLines.length,
+                bytes: Buffer.byteLength(bodyStr, 'utf8'),
+                commands: parsedCmds,
+              });
+            }
             return sendText(res, cloudRes.statusCode, cloudRes.body);
           }
 
@@ -403,6 +430,26 @@ function createRequestHandler({
           });
 
           const cloudRes = await renderClient.forwardDeviceCmd(queryString, rawBody, { deviceIp: validIp });
+          const ackLines = String(rawBody || '')
+            .split(/\r?\n/)
+            .map((l) => l.trim())
+            .filter(Boolean)
+            .slice(0, 25)
+            .map((l) => {
+              const p = new URLSearchParams(l.replace(/\t/g, '&'));
+              return {
+                id: p.get('ID') || p.get('id') || '',
+                returnCode: p.get('Return') || p.get('return') || '',
+                cmd: p.get('CMD') || p.get('cmd') || '',
+              };
+            });
+          logger.info('Forwarded device command acknowledgement to Render', {
+            sn: validSn,
+            ip: validIp,
+            ackCount: ackLines.length,
+            acks: ackLines,
+            cloudStatus: cloudRes.statusCode,
+          });
           if (cloudRes.ok) {
             queue.recordDeviceActivity({
               deviceSerial: validSn,

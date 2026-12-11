@@ -5404,7 +5404,10 @@ const reconcileDeviceCommandQueue = async (deviceId, adminUser = null) => {
             status: 'AWAITING_PHYSICAL_ENROLLMENT',
             deviceEnrollmentStatus: 'AWAITING_PHYSICAL',
           });
-        } else if (enr.status === 'EXISTING_ENROLLMENT_VERIFIED' || enr.enrollmentOrigin === 'MIGRATED_EXISTING') {
+        } else if (
+          ['EXISTING_ENROLLMENT_VERIFIED', 'DEVICE_USER_READY'].includes(enr.status) ||
+          enr.enrollmentOrigin === 'MIGRATED_EXISTING'
+        ) {
           enr.enrollmentOrigin = 'MIGRATED_NEW';
           enr.existingEnrollmentVerificationStatus = 'UNKNOWN';
           enr.status = 'AWAITING_PHYSICAL_ENROLLMENT';
