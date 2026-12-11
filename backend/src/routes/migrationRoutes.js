@@ -70,6 +70,7 @@ router.post('/sessions/:id/biometric-sync/retry', migrationController.retryBiome
 router.get('/sessions/:id/failed-records', migrationController.listFailedRecords);
 router.patch('/sessions/:id/failed-records/:recordId', migrationController.updateAndResolveFailedRecord);
 router.post('/sessions/:id/retry-failed-imports', migrationController.retryFailedImports);
+router.post('/sessions/:id/recover-staff', migrationController.recoverStaffMigration);
 router.post('/sessions/:id/pause', migrationController.pauseSession);
 router.post('/sessions/:id/cancel', migrationController.cancelSession);
 router.get('/sessions/:id/rollback/preview', migrationController.previewRollback);

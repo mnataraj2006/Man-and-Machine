@@ -34,6 +34,7 @@ const {
   retrySessionBiometricSync,
   getSessionBiometricSyncDetails,
   retryFailedMigrationRecords,
+  recoverStaffMigrationSession,
 } = require('../services/migrationExecutionService');
 const {
   getMigrationExecutionAvailability,
@@ -1179,6 +1180,20 @@ exports.retryFailedImports = async (req, res) => {
       tenantId,
       recordIds,
       retryAllEligible: Boolean(retryAllEligible),
+      actorUserId: req.user._id,
+    });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.recoverStaffMigration = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const result = await recoverStaffMigrationSession({
+      sessionId: req.params.id,
+      tenantId,
       actorUserId: req.user._id,
     });
     res.json({ success: true, ...result });

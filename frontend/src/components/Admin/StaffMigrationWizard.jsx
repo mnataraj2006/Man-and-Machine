@@ -38,12 +38,14 @@ const STAFF_TARGET_FIELDS = [
   { key: 'dateOfBirth', label: 'Date of Birth', group: 'Personal' },
   { key: 'address', label: 'Residential Address', group: 'Personal' },
   { key: 'branchName', label: 'Branch', group: 'Employment' },
-  { key: 'department', label: 'Department (Required)', group: 'Employment' },
-  { key: 'designation', label: 'Designation (Required)', group: 'Employment' },
+  { key: 'department', label: 'Department', group: 'Employment' },
+  { key: 'designation', label: 'Designation / Title', group: 'Employment' },
+  { key: 'employeeRole', label: 'Employee Role', group: 'Employment' },
   { key: 'joiningDate', label: 'Joining Date', group: 'Employment' },
   { key: 'employmentType', label: 'Employment Type', group: 'Employment' },
   { key: 'employmentStatus', label: 'Employment Status', group: 'Employment' },
   { key: 'exitDate', label: 'Exit Date', group: 'Employment' },
+  { key: 'salary', label: 'Salary', group: 'Employment' },
   { key: 'biometricPin', label: 'Biometric Machine PIN', group: 'Biometric' },
   { key: 'deviceSerial', label: 'Biometric Device Serial', group: 'Biometric' },
   { key: 'deviceName', label: 'Biometric Device Name', group: 'Biometric' },
@@ -157,15 +159,21 @@ export default function StaffMigrationWizard({
       setStagingStats(stgRes.stats || null);
       setStagingTotalPages(stgRes.totalPages || 1);
       setBiometricSyncSummary(syncRes?.biometricSyncSummary || s.biometricSyncSummary || null);
+      return s;
     } catch (err) {
       setError(err.message || 'Failed to load staff migration session.');
+      return null;
     }
   }, [stagingPage, stagingFilter, stagingSearch]);
 
   useEffect(() => {
     if (initialSessionId) {
-      loadSessionState(initialSessionId).then(() => {
-        setStep(2);
+      loadSessionState(initialSessionId).then((s) => {
+        setStep(
+          ['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'ROLLED_BACK', 'RUNNING'].includes(s?.status)
+            ? 5
+            : 2
+        );
       });
     }
   }, [initialSessionId, loadSessionState]);
@@ -288,7 +296,7 @@ export default function StaffMigrationWizard({
           destinationBranchId: destinationBranchId || null,
           staffBiometricMode,
           selectedDeviceIds,
-          syncBiometricsAfterMigration: staffBiometricMode === 'CREATE_NEW',
+          syncBiometricsAfterMigration: staffBiometricMode !== 'IMPORT_ONLY',
           staffBiometricConsentConfirmed: consentConfirmed,
           departmentMappings,
           designationMappings,
@@ -948,7 +956,27 @@ export default function StaffMigrationWizard({
             biometricSyncSummary={biometricSyncSummary}
             onRefreshSession={loadSessionState}
           />
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                setError('');
+                try {
+                  const res = await migrationService.recoverStaffSession(session._id);
+                  setNotice(res.message || 'Staff migration recovery completed.');
+                  await loadSessionState(session._id);
+                } catch (err) {
+                  setError(err.message || 'Recovery failed.');
+                } finally {
+                  setBusy(false);
+                }
+              }}
+              className="px-3.5 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+            >
+              Recover Unprocessed / Sync Jobs
+            </button>
             <button
               type="button"
               onClick={onBackToEntry}

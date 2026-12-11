@@ -2669,6 +2669,7 @@ const startStaffBiometricEnrollment = async (
   const now = new Date();
   if (!enrollment) {
     enrollment = new BiometricEnrollment({
+      tenantId: subject.doc.tenantId || adminUser?.tenantId || null,
       subjectType: subject.subjectType,
       [subject.subjectField]: subject.subjectId,
       userId: subject.userId,
@@ -2709,6 +2710,7 @@ const startStaffBiometricEnrollment = async (
   await BiometricUserMapping.findOneAndUpdate(
     { deviceId: device._id, biometricUserId: candidateBioId },
     {
+      tenantId: subject.doc.tenantId || adminUser?.tenantId || null,
       biometricUserId: candidateBioId,
       subjectType: subject.subjectType,
       clientProfileId: null,

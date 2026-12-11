@@ -218,13 +218,25 @@ const applyMappingToRow = ({ rawRow, mapping = {}, category, dateFormat = 'AUTO'
     out.deviceSerial = String(out.deviceSerial || '').trim();
     out.deviceName = String(out.deviceName || '').trim();
 
+    const rawRole = String(out.employeeRole || '').trim();
+    out.employeeRole = rawRole;
+
     const rawDept = String(out.department || '').trim();
     const deptMap = sessionConfig?.departmentMappings || {};
-    out.department = (rawDept && deptMap[rawDept]) ? String(deptMap[rawDept]).trim() : rawDept;
+    const resolvedDept = (rawDept && deptMap[rawDept]) ? String(deptMap[rawDept]).trim() : rawDept;
+    out.department =
+      resolvedDept ||
+      (/trainer|coach|instructor/i.test(rawRole) ? 'Training' : 'General');
 
     const rawDesig = String(out.designation || '').trim();
     const desigMap = sessionConfig?.designationMappings || {};
-    out.designation = (rawDesig && desigMap[rawDesig]) ? String(desigMap[rawDesig]).trim() : rawDesig;
+    const resolvedDesig = (rawDesig && desigMap[rawDesig]) ? String(desigMap[rawDesig]).trim() : rawDesig;
+    out.designation = resolvedDesig || rawRole || 'Staff';
+
+    if (out.salary !== undefined && out.salary !== '') {
+      const parsedSalary = normalizeCurrency(out.salary);
+      out.salary = Number.isFinite(parsedSalary) ? parsedSalary : null;
+    }
 
     if (out.gender) out.gender = normalizeGender(out.gender);
     if (out.dateOfBirth) out.dateOfBirth = parseFlexibleDate(out.dateOfBirth, dateFormat);
@@ -291,8 +303,6 @@ const validateNormalizedRow = ({ category, normalized, scenario = 'SOFTWARE_ONLY
     if (normalized.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized.email)) {
       errors.push(`Invalid email address "${normalized.email}".`);
     }
-    if (!normalized.department) errors.push('Department is required.');
-    if (!normalized.designation) errors.push('Designation is required.');
     if (normalized.dateOfBirth && new Date(normalized.dateOfBirth) > new Date()) {
       errors.push('Date of birth cannot be in the future.');
     }

@@ -83,6 +83,15 @@ export const migrationService = {
     return handleRes(res);
   },
 
+  recoverStaffSession: async (sessionId) => {
+    const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/recover-staff`, {
+      method: 'POST',
+      headers: jsonHeaders(),
+      body: JSON.stringify({}),
+    });
+    return handleRes(res);
+  },
+
   retryBiometricSync: async (sessionId) => {
     const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/biometric-sync/retry`, {
       method: 'POST',
