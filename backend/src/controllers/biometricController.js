@@ -355,7 +355,7 @@ const reconcileDeviceQueue = async (req, res, next) => {
     const result = await biometricDeviceService.reconcileDeviceCommandQueue(req.params.id, req.user);
     res.status(200).json({
       success: true,
-      message: `Reconciled queue: ${result.supersededDuplicates} duplicate(s) superseded, ${result.cancelledObsolete} obsolete cancelled, ${result.reconciledExisting} existing verified. ${result.remainingPending} pending.`,
+      message: `Reconciled queue: ${result.purgedStaleDiscoveries || 0} stale discovery purged, ${result.repairedMappingsQueued || 0} missing user(s) queued, ${result.supersededDuplicates} duplicate(s) superseded, ${result.cancelledObsolete} obsolete cancelled. ${result.remainingPending} pending.`,
       ...result,
     });
   } catch (err) {

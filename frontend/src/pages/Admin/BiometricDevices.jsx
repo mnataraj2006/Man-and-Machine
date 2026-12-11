@@ -3308,7 +3308,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
                       <div className="p-2.5 rounded-xl bg-[#16161A] border border-[#2A2A32]">
                         <span className="text-[11px] text-[#9CA0A8] block">Pending</span>
                         <span className="font-mono font-bold text-amber-400">{deviceCommandsData.counts.pending}</span>
@@ -3316,6 +3316,17 @@ export default function BiometricDevices({ onNavigate = null }) {
                       <div className="p-2.5 rounded-xl bg-[#16161A] border border-[#2A2A32]">
                         <span className="text-[11px] text-[#9CA0A8] block">Sent</span>
                         <span className="font-mono font-bold text-sky-400">{deviceCommandsData.counts.sent}</span>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-[#16161A] border border-[#2A2A32]">
+                        <span className="text-[11px] text-[#9CA0A8] block">Acknowledged</span>
+                        <span className="font-mono font-bold text-indigo-400">
+                          {deviceCommandsData.counts.acknowledged ?? 0}
+                        </span>
+                        {(deviceCommandsData.counts.acknowledgedDeletes || 0) > 0 && (
+                          <span className="text-[10px] text-[#9CA0A8] block">
+                            {deviceCommandsData.counts.acknowledgedUserSync || 0} sync / {deviceCommandsData.counts.acknowledgedDeletes} del
+                          </span>
+                        )}
                       </div>
                       <div className="p-2.5 rounded-xl bg-[#16161A] border border-[#2A2A32]">
                         <span className="text-[11px] text-[#9CA0A8] block">Completed</span>
