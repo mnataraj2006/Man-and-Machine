@@ -8040,6 +8040,7 @@ const sanitizeSidebarLayoutPayload = (raw) => {
     pinnedIds: cleanIdList(raw.pinnedIds, 50),
     hiddenIds: cleanIdList(raw.hiddenIds, 100),
     collapsedGroupIds: cleanIdList(raw.collapsedGroupIds, 30),
+    expandedMenuIds: cleanIdList(raw.expandedMenuIds, 30),
     groupOrder: cleanIdList(raw.groupOrder, 30),
     groups,
     updatedAt: new Date().toISOString(),

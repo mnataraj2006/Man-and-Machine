@@ -50,10 +50,7 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
   const [selectedBranch, setSelectedBranch] = useState('ALL');
   const [branches, setBranches] = useState([]);
   const [user, setUser] = useState(authService.getUser());
-  const [financeOpen, setFinanceOpen] = useState(() => currentPath.startsWith('/admin/finance'));
   const [customizeOpen, setCustomizeOpen] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
-  const [collapsedOverride, setCollapsedOverride] = useState({});
 
   const cacheKey = user?._id ? `mm_sidebar_prefs_${user._id}` : null;
   const [sidebarPrefsState, setSidebarPrefsState] = useState(() => {
@@ -71,12 +68,6 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
       ),
     };
   });
-
-  useEffect(() => {
-    if (currentPath.startsWith('/admin/finance')) {
-      setFinanceOpen(true);
-    }
-  }, [currentPath]);
 
   useEffect(() => {
     let cancelled = false;
@@ -111,6 +102,54 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
         gymDefaultPrefs: sidebarPrefsState.gymDefault,
       }),
     [user, sidebarPrefsState.personal, sidebarPrefsState.gymDefault]
+  );
+
+  const persistPersonalLayout = useCallback(
+    (updater) => {
+      setSidebarPrefsState((prev) => {
+        const base = resolveAdminSidebar({
+          user,
+          personalPrefs: prev.personal,
+          gymDefaultPrefs: prev.gymDefault,
+        }).normalizedLayout;
+        const nextPersonal = updater(base);
+        const nextState = { ...prev, personal: nextPersonal };
+        try {
+          if (cacheKey) localStorage.setItem(cacheKey, JSON.stringify(nextState));
+        } catch {}
+        adminService.updatePersonalSidebarPreferences(nextPersonal).catch(() => {});
+        return nextState;
+      });
+    },
+    [user, cacheKey]
+  );
+
+  const toggleGroupCollapse = useCallback(
+    (groupId) => {
+      persistPersonalLayout((base) => {
+        const current = Array.isArray(base.collapsedGroupIds) ? base.collapsedGroupIds : [];
+        const isCollapsed = current.includes(groupId);
+        const collapsedGroupIds = isCollapsed
+          ? current.filter((id) => id !== groupId)
+          : [...current, groupId];
+        return { ...base, collapsedGroupIds };
+      });
+    },
+    [persistPersonalLayout]
+  );
+
+  const toggleMenuExpanded = useCallback(
+    (menuId) => {
+      persistPersonalLayout((base) => {
+        const current = Array.isArray(base.expandedMenuIds) ? base.expandedMenuIds : [];
+        const isExpanded = current.includes(menuId);
+        const expandedMenuIds = isExpanded
+          ? current.filter((id) => id !== menuId)
+          : [...current, menuId];
+        return { ...base, expandedMenuIds };
+      });
+    },
+    [persistPersonalLayout]
   );
 
   const allNavItems = resolvedSidebar.allAuthorizedItems;
@@ -156,6 +195,13 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
     }
     return currentPath === item.path || currentPath.startsWith(`${item.path}/`);
   };
+
+  const savedExpandedMenus = resolvedSidebar.normalizedLayout.expandedMenuIds || [];
+  const financeOpen =
+    savedExpandedMenus.includes('finance') || currentPath.startsWith('/admin/finance');
+  const moreOpen =
+    savedExpandedMenus.includes('more') ||
+    resolvedSidebar.hiddenItems.some((item) => isNavItemActive(item));
 
   const handleNav = (path) => {
     setMobileMenuOpen(false);
@@ -282,16 +328,15 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
               )}
 
               {resolvedSidebar.visibleGroups.map((group) => {
-                const isCollapsed =
-                  collapsedOverride[group.id] !== undefined ? collapsedOverride[group.id] : group.collapsed;
+                const containsActiveRoute = group.items.some((item) => isNavItemActive(item));
+                const isCollapsed = group.collapsed && !containsActiveRoute;
                 return (
                 <div key={group.id} className="space-y-1">
                   <button
                     type="button"
-                    onClick={() =>
-                      setCollapsedOverride((prev) => ({ ...prev, [group.id]: !isCollapsed }))
-                    }
-                    className="w-full px-3 py-0.5 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#9CA0A8] hover:text-[#F5F5F7] cursor-pointer"
+                    onClick={() => toggleGroupCollapse(group.id)}
+                    aria-expanded={!isCollapsed}
+                    className="w-full px-3 py-0.5 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#9CA0A8] hover:text-[#F5F5F7] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] rounded"
                   >
                     <span>{group.group}</span>
                     {isCollapsed ? (
@@ -310,7 +355,7 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
                         <div key={item.path} className="space-y-1">
                           <button
                             type="button"
-                            onClick={() => setFinanceOpen((prev) => !prev)}
+                            onClick={() => toggleMenuExpanded('finance')}
                             aria-expanded={financeOpen}
                             className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors cursor-pointer ${
                               isActive
@@ -381,8 +426,9 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
                 <div className="pt-2 border-t border-[#202027] space-y-1">
                   <button
                     type="button"
-                    onClick={() => setMoreOpen((prev) => !prev)}
-                    className="w-full px-3 py-1.5 flex items-center justify-between text-xs font-medium text-[#9CA0A8] hover:text-[#F5F5F7] rounded-lg hover:bg-[#1E1E24] cursor-pointer"
+                    onClick={() => toggleMenuExpanded('more')}
+                    aria-expanded={moreOpen}
+                    className="w-full px-3 py-1.5 flex items-center justify-between text-xs font-medium text-[#9CA0A8] hover:text-[#F5F5F7] rounded-lg hover:bg-[#1E1E24] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D]"
                   >
                     <span className="flex items-center gap-2">
                       <MoreHorizontal className="w-4 h-4" />
@@ -419,10 +465,18 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
               <button
                 type="button"
                 onClick={() => setCustomizeOpen(true)}
-                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-[#C2C5CC] hover:text-white hover:bg-[#1E1E24] border border-[#24242C] transition-colors cursor-pointer"
+                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] ${
+                  customizeOpen
+                    ? 'bg-[#D62E1F] text-white font-semibold shadow-sm'
+                    : 'text-[#C2C5CC] hover:text-[#F5F5F7] hover:bg-[#1E1E24]'
+                }`}
               >
-                <SlidersHorizontal className="w-3.5 h-3.5 text-[#F24B3D]" aria-hidden="true" />
-                <span>Customize Sidebar</span>
+                <SlidersHorizontal
+                  className={`w-4 h-4 shrink-0 ${customizeOpen ? 'text-white' : 'text-[#9CA0A8]'}`}
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span className="truncate">Customize Sidebar</span>
               </button>
               <div className="flex items-center gap-2.5 overflow-hidden">
                 <div className="w-8 h-8 rounded-full bg-[#D62E1F]/15 border border-[#F24B3D]/40 flex items-center justify-center text-[#F24B3D] font-bold text-xs shrink-0">
@@ -541,7 +595,6 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
                 } catch {}
                 return next;
               });
-              setCollapsedOverride({});
             }}
           />
         </div>

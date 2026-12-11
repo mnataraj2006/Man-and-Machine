@@ -171,6 +171,7 @@ export function buildDefaultLayoutObject(authorizedGroups) {
     pinnedIds: [],
     hiddenIds: [],
     collapsedGroupIds: [],
+    expandedMenuIds: [],
     groupOrder: authorizedGroups.map((g) => g.id),
     groups,
   };
@@ -252,11 +253,22 @@ export function normalizeLayoutAgainstAuthorized({ layout, authorizedGroups }) {
     ? Array.from(new Set(layout.collapsedGroupIds.filter((gId) => validGroupIds.includes(gId))))
     : [];
 
+  const expandedMenuIds = Array.isArray(layout.expandedMenuIds)
+    ? Array.from(
+        new Set(
+          layout.expandedMenuIds
+            .map((id) => String(id || '').trim())
+            .filter((id) => itemById.has(id) || id === 'more')
+        )
+      )
+    : [];
+
   return {
     version: 1,
     pinnedIds,
     hiddenIds,
     collapsedGroupIds,
+    expandedMenuIds,
     groupOrder,
     groups,
   };
