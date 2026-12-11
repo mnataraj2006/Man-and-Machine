@@ -895,11 +895,17 @@ exports.getBranchesAndDevices = async (req, res) => {
   try {
     const Branch = require('../models/Branch');
     const BridgeRegistration = require('../models/BridgeRegistration');
+    const { getDeviceConnectivityInfo } = require('../services/biometricDeviceService');
     const tenantId = getTenantId(req);
 
     const [branches, devices, bridges] = await Promise.all([
       Branch.find({ tenantId }).select('_id name city branchCode code').lean(),
-      BiometricDevice.find({ tenantId, isActive: { $ne: false } }).lean(),
+      BiometricDevice.find({
+        tenantId,
+        isDeleted: { $ne: true },
+        status: { $nin: ['DELETED', 'REPLACED'] },
+        isActive: { $ne: false },
+      }).lean(),
       BridgeRegistration.find({ tenantId, status: { $ne: 'REVOKED' } })
         .select('branchId bridgeName status lastHeartbeatAt')
         .lean(),
@@ -913,8 +919,7 @@ exports.getBranchesAndDevices = async (req, res) => {
     const enrichedDevices = devices.map((d) => {
       const cap = getDeviceDiscoveryCapabilityMatrix(d);
       const bridge = bridgeByBranch.get(String(d.branchId)) || null;
-      const lastHb = d.lastHeartbeatAt ? new Date(d.lastHeartbeatAt).getTime() : 0;
-      const isOnline = d.status === 'ONLINE' || (lastHb > 0 && Date.now() - lastHb < 5 * 60 * 1000);
+      const conn = getDeviceConnectivityInfo(d, bridge);
       return {
         _id: String(d._id),
         branchId: String(d.branchId),
@@ -923,9 +928,14 @@ exports.getBranchesAndDevices = async (req, res) => {
         manufacturer: d.manufacturer,
         model: d.model,
         devicePurpose: d.devicePurpose || 'CHECK_IN',
-        connectionStatus: isOnline ? 'ONLINE' : 'OFFLINE',
-        lastHeartbeatAt: d.lastHeartbeatAt || null,
-        gymosConnectAvailable: Boolean(bridge && bridge.status === 'ONLINE'),
+        status: conn.effectiveStatus,
+        effectiveStatus: conn.effectiveStatus,
+        connectivityState: conn.connectivityState,
+        connectionStatus: conn.effectiveStatus,
+        isOnline: conn.isOnline,
+        lastSeenAt: conn.lastSeenAt,
+        lastHeartbeatAt: conn.lastHeartbeatAt,
+        gymosConnectAvailable: conn.bridgeOnline,
         bridgeName: bridge?.bridgeName || null,
         capability: cap,
         discoveredUsersCount: (d.discoveredUsers || []).length,
@@ -934,13 +944,18 @@ exports.getBranchesAndDevices = async (req, res) => {
 
     res.json({
       success: true,
-      branches: branches.map((b) => ({
-        _id: String(b._id),
-        name: b.name,
-        city: b.city || '',
-        code: b.branchCode || b.code || '',
-        gymosConnectOnline: Boolean(bridgeByBranch.get(String(b._id))?.status === 'ONLINE'),
-      })),
+      branches: branches.map((b) => {
+        const br = bridgeByBranch.get(String(b._id));
+        const brHbMs = br?.lastHeartbeatAt ? new Date(br.lastHeartbeatAt).getTime() : 0;
+        const brOnline = Boolean(br && br.status === 'ONLINE' && (!brHbMs || Date.now() - brHbMs <= 5 * 60 * 1000));
+        return {
+          _id: String(b._id),
+          name: b.name,
+          city: b.city || '',
+          code: b.branchCode || b.code || '',
+          gymosConnectOnline: brOnline,
+        };
+      }),
       devices: enrichedDevices,
     });
   } catch (err) {

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { migrationService } from '../../services/migrationService.js';
 import MigrationResultsPanel from './MigrationResultsPanel.jsx';
+import DeviceConnectivityBadge from './DeviceConnectivityBadge.jsx';
 
 const STAFF_STEPS = [
   { id: 1, title: '1. Upload File' },
@@ -714,10 +715,7 @@ export default function StaffMigrationWizard({
                             <div className="text-xs font-semibold text-[#F5F5F7]">{d.deviceName}</div>
                             <div className="text-[11px] text-[#9CA0A8]">{d.model || 'Biometric Terminal'}</div>
                           </div>
-                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium ${isOnline ? 'bg-emerald-500/10 text-emerald-400' : 'bg-amber-500/10 text-amber-400'}`}>
-                            {isOnline ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
-                            {isOnline ? 'Online' : 'Offline'}
-                          </span>
+                          <DeviceConnectivityBadge device={d} />
                         </div>
                         {staffBiometricMode === 'LINK_EXISTING' && (
                           <button

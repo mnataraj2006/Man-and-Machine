@@ -9,7 +9,7 @@ const BiometricUserMapping = require('../models/BiometricUserMapping');
 const BiometricDeviceLog = require('../models/BiometricDeviceLog');
 const Attendance = require('../models/Attendance');
 const ClientSequence = require('../models/ClientSequence');
-const { assertAdminBranchAccess } = require('./biometricDeviceService');
+const { assertAdminBranchAccess, getDeviceConnectivityInfo } = require('./biometricDeviceService');
 const {
   getTenantId,
   getTenantFilter,
@@ -825,19 +825,34 @@ const listEmployees = async (query = {}, adminUser = null) => {
     Employee.countDocuments(filter),
     Employee.find(filter)
       .populate('branchId', 'name city code')
-      .populate('assignedDeviceId', 'deviceName model serialNumber status lastSeenAt')
+      .populate('assignedDeviceId', 'deviceName model serialNumber status isActive lastSeenAt lastDeviceHeartbeatAt heartbeatTimeoutSeconds')
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
       .lean(),
   ]);
 
+  const enrichedEmployees = employees.map((emp) => {
+    if (!emp.assignedDeviceId) return emp;
+    const conn = getDeviceConnectivityInfo(emp.assignedDeviceId);
+    return {
+      ...emp,
+      assignedDeviceId: {
+        ...emp.assignedDeviceId,
+        status: conn.effectiveStatus,
+        effectiveStatus: conn.effectiveStatus,
+        connectivityState: conn.connectivityState,
+        lastHeartbeatAt: conn.lastHeartbeatAt,
+      },
+    };
+  });
+
   return {
     total,
     page,
     limit,
     totalPages: Math.max(1, Math.ceil(total / limit)),
-    employees,
+    employees: enrichedEmployees,
   };
 };
 
@@ -850,7 +865,7 @@ const getEmployeeById = async (id, adminUser = null) => {
 
   const employee = await Employee.findById(id)
     .populate('branchId', 'name city code')
-    .populate('assignedDeviceId', 'deviceName model serialNumber status lastSeenAt')
+    .populate('assignedDeviceId', 'deviceName model serialNumber status isActive lastSeenAt lastDeviceHeartbeatAt heartbeatTimeoutSeconds')
     .populate('deactivatedBy', 'name email')
     .populate('reactivatedBy', 'name email')
     .populate('statusHistory.actorUserId', 'name email')
@@ -883,6 +898,17 @@ const getEmployeeById = async (id, adminUser = null) => {
       biometricLogs: [],
     })),
   ]);
+
+  if (employee.assignedDeviceId) {
+    const conn = getDeviceConnectivityInfo(employee.assignedDeviceId);
+    employee.assignedDeviceId = {
+      ...employee.assignedDeviceId,
+      status: conn.effectiveStatus,
+      effectiveStatus: conn.effectiveStatus,
+      connectivityState: conn.connectivityState,
+      lastHeartbeatAt: conn.lastHeartbeatAt,
+    };
+  }
 
   return {
     employee,
@@ -1082,7 +1108,7 @@ const createEmployee = async (payload = {}, photoFile = null, adminUser = null) 
 
   const populated = await Employee.findById(employee._id)
     .populate('branchId', 'name city code')
-    .populate('assignedDeviceId', 'deviceName model serialNumber status lastSeenAt')
+    .populate('assignedDeviceId', 'deviceName model serialNumber status isActive lastSeenAt lastDeviceHeartbeatAt heartbeatTimeoutSeconds')
     .populate('assignedDeviceIds', 'deviceName model serialNumber status lastSeenAt')
     .lean();
 
@@ -1256,7 +1282,7 @@ const updateEmployee = async (id, payload = {}, photoFile = null, adminUser = nu
 
   return Employee.findById(employee._id)
     .populate('branchId', 'name city code')
-    .populate('assignedDeviceId', 'deviceName model serialNumber status lastSeenAt')
+    .populate('assignedDeviceId', 'deviceName model serialNumber status isActive lastSeenAt lastDeviceHeartbeatAt heartbeatTimeoutSeconds')
     .populate('assignedDeviceIds', 'deviceName model serialNumber status lastSeenAt')
     .lean();
 };

@@ -24,6 +24,7 @@ import { useAdmin } from '../../components/Admin/AdminLayout';
 import StaffMigrationWizard from '../../components/Admin/StaffMigrationWizard.jsx';
 import MigrationResultsPanel from '../../components/Admin/MigrationResultsPanel.jsx';
 import MigrationHistoryTable from '../../components/Admin/MigrationHistoryTable.jsx';
+import DeviceConnectivityBadge, { resolveDeviceConnectivity } from '../../components/Admin/DeviceConnectivityBadge.jsx';
 import { formatMigrationStatus, toneClasses } from '../../utils/migrationStatus.js';
 
 const STEPS = [
@@ -121,6 +122,40 @@ export default function MigrationCenter() {
   useEffect(() => {
     loadInitialData();
   }, [loadInitialData]);
+
+  useEffect(() => {
+    if (step === 3) {
+      migrationService.getBranchesAndDevices()
+        .then((bd) => {
+          if (bd?.devices) setDevices(bd.devices);
+        })
+        .catch(() => {});
+    }
+  }, [step]);
+
+  useEffect(() => {
+    const onDeviceStatus = (e) => {
+      const detail = e?.detail;
+      if (!detail?.deviceId) return;
+      setDevices((prev) =>
+        prev.map((d) =>
+          String(d._id) === String(detail.deviceId)
+            ? {
+                ...d,
+                status: detail.effectiveStatus || d.status,
+                effectiveStatus: detail.effectiveStatus || d.effectiveStatus,
+                connectivityState: detail.connectivityState || d.connectivityState,
+                connectionStatus: detail.effectiveStatus || d.connectionStatus,
+                lastSeenAt: detail.lastSeenAt || d.lastSeenAt,
+                lastHeartbeatAt: detail.lastHeartbeatAt || d.lastHeartbeatAt,
+              }
+            : d
+        )
+      );
+    };
+    window.addEventListener('mm:device-status-updated', onDeviceStatus);
+    return () => window.removeEventListener('mm:device-status-updated', onDeviceStatus);
+  }, []);
 
   const refreshActiveSession = useCallback(async (id, overrides = {}) => {
     const sid = id || activeSession?._id || searchParams.get('sessionId');
@@ -1407,17 +1442,13 @@ export default function MigrationCenter() {
                               <input type="checkbox" checked={checked} readOnly />
                               <span className="font-semibold text-xs text-[#F5F5F7]">{d.deviceName}</span>
                             </div>
-                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                              d.connectionStatus === 'ONLINE' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'
-                            }`}>
-                              {d.connectionStatus}
-                            </span>
+                            <DeviceConnectivityBadge device={d} />
                           </div>
                           <div className="text-[11px] text-[#9CA0A8] font-mono">
                             SN: {d.serialNumber} • {d.devicePurpose} • {d.model}
                           </div>
                           <div className="flex items-center justify-between text-[11px] text-[#9CA0A8]">
-                            <span>Last heartbeat: {d.lastHeartbeatAt ? new Date(d.lastHeartbeatAt).toLocaleString() : 'Never'}</span>
+                            <span>Last communication: {d.lastHeartbeatAt || d.lastSeenAt ? new Date(d.lastHeartbeatAt || d.lastSeenAt).toLocaleString() : 'Never'}</span>
                             {d.capability?.supportsUserEnumeration && (
                               <button
                                 type="button"
@@ -1505,7 +1536,7 @@ export default function MigrationCenter() {
                     ? 'None (database-only import; devices can be synced later)'
                     : `${selectedDeviceIds.length} device(s) — ${branchDevices
                         .filter((d) => selectedDeviceIds.includes(d._id))
-                        .map((d) => `${d.deviceName} (${d.connectionStatus})`)
+                        .map((d) => `${d.deviceName} (${resolveDeviceConnectivity(d).label})`)
                         .join(', ')}`}
                 </div>
                 <div>

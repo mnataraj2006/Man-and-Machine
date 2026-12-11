@@ -82,8 +82,19 @@ const computeIpTelemetry = (device) => {
   };
 };
 
+const getLatestDeviceHeartbeatAt = (device) => {
+  if (!device) return null;
+  const candidates = [device.lastSeenAt, device.lastDeviceHeartbeatAt, device.lastHeartbeatAt]
+    .filter(Boolean)
+    .map((v) => new Date(v))
+    .filter((d) => !Number.isNaN(d.getTime()));
+  if (candidates.length === 0) return null;
+  candidates.sort((a, b) => b.getTime() - a.getTime());
+  return candidates[0];
+};
+
 /**
- * Compute real device status from isActive + lastSeenAt heartbeat window.
+ * Compute real device status from isActive + lastSeenAt/lastDeviceHeartbeatAt heartbeat window.
  * Never returns ONLINE unless device actually communicated within heartbeatTimeoutSeconds.
  */
 const computeEffectiveStatus = (device, nowMs = Date.now()) => {
@@ -94,13 +105,46 @@ const computeEffectiveStatus = (device, nowMs = Date.now()) => {
   if (device.status === 'SYNCING') return 'SYNCING';
 
   const timeoutMs = Math.max(device.heartbeatTimeoutSeconds || 180, 300) * 1000;
-  if (device.lastSeenAt) {
-    const elapsed = nowMs - new Date(device.lastSeenAt).getTime();
+  const latestHb = getLatestDeviceHeartbeatAt(device);
+  if (latestHb) {
+    const elapsed = nowMs - latestHb.getTime();
     if (elapsed >= -60000 && elapsed <= timeoutMs) return 'ONLINE';
   }
 
+  if (device.status === 'CONNECTING') return 'CONNECTING';
   if (device.status === 'ERROR' && device.errorMessage) return 'ERROR';
   return 'OFFLINE';
+};
+
+const getDeviceConnectivityInfo = (device, bridge = null, nowMs = Date.now()) => {
+  const effectiveStatus = computeEffectiveStatus(device, nowMs);
+  const latestHb = getLatestDeviceHeartbeatAt(device);
+  const bridgeHbMs = bridge?.lastHeartbeatAt ? new Date(bridge.lastHeartbeatAt).getTime() : 0;
+  const bridgeOnline = Boolean(
+    bridge &&
+    bridge.status === 'ONLINE' &&
+    (!bridgeHbMs || nowMs - bridgeHbMs <= 5 * 60 * 1000)
+  );
+
+  let connectivityState = 'OFFLINE';
+  if (effectiveStatus === 'DISABLED' || effectiveStatus === 'REPLACED' || effectiveStatus === 'DELETED') {
+    connectivityState = 'DISABLED';
+  } else if (effectiveStatus === 'ONLINE' || effectiveStatus === 'SYNCING') {
+    connectivityState = 'ONLINE';
+  } else if (effectiveStatus === 'CONNECTING') {
+    connectivityState = 'CONNECTING';
+  } else if (!latestHb && device?.status !== 'ERROR') {
+    connectivityState = 'UNKNOWN';
+  }
+
+  return {
+    effectiveStatus,
+    connectivityState,
+    isOnline: effectiveStatus === 'ONLINE' || effectiveStatus === 'SYNCING',
+    lastSeenAt: device?.lastSeenAt || latestHb || null,
+    lastHeartbeatAt: latestHb,
+    bridgeOnline,
+  };
 };
 
 const computeHealthIndicator = (effectiveStatus) => {
@@ -2542,6 +2586,22 @@ const handleAdmsHeartbeat = async (
 
   // Log heartbeat when transitioning from offline and trigger access reconciliation
   if (wasOffline && effectiveAfter === 'ONLINE') {
+    try {
+      const socketService = require('./socketService');
+      const io = socketService.getIO();
+      if (io && device.tenantId) {
+        io.to(`tenant:${String(device.tenantId)}`).emit('biometric:device-status', {
+          deviceId: String(device._id),
+          serialNumber: device.serialNumber,
+          effectiveStatus: effectiveAfter,
+          connectivityState: 'ONLINE',
+          lastSeenAt: observedDate.toISOString(),
+          lastHeartbeatAt: observedDate.toISOString(),
+        });
+      }
+    } catch {
+      // non-fatal
+    }
     await logDeviceEvent({
       deviceId: device._id,
       branchId: device.branchId,
@@ -4757,4 +4817,6 @@ module.exports = {
   getDeviceLogsPaginated,
   ensureBiometricDevicePartialIndexes,
   getDashboardBiometricHealth,
+  getLatestDeviceHeartbeatAt,
+  getDeviceConnectivityInfo,
 };

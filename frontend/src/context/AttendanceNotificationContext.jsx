@@ -292,12 +292,16 @@ export function AttendanceNotificationProvider({ children, selectedBranch = 'ALL
       }
       window.dispatchEvent(new CustomEvent('mm:dashboard-updated', { detail: payload }));
     });
+    socket.on('biometric:device-status', (payload) => {
+      window.dispatchEvent(new CustomEvent('mm:device-status-updated', { detail: payload }));
+    });
 
     return () => {
       socket.off('attendance:employee', handleIncomingNotification);
       socket.off('attendance:client', handleIncomingNotification);
       socket.off('attendance:updated');
       socket.off('dashboard:updated');
+      socket.off('biometric:device-status');
       socket.disconnect();
       setSocketConnected(false);
     };

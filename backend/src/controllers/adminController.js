@@ -724,7 +724,7 @@ const getDashboardOverview = async (req, res, next) => {
         BiometricDevice.find({ ...branchFilter, isDeleted: { $ne: true }, status: { $ne: 'DELETED' } })
           .sort({ updatedAt: -1 })
           .limit(3)
-          .select('deviceName status isActive lastSeenAt branchId updatedAt')
+          .select('deviceName status isActive lastSeenAt lastDeviceHeartbeatAt heartbeatTimeoutSeconds branchId updatedAt')
           .populate('branchId', 'city name')
           .lean(),
         Membership.find({ ...branchFilter, ...validMemberOwnerMatch, status: 'ACTIVE', expiryDate: { $gte: startOfToday, $lte: in7Days } })
@@ -941,16 +941,21 @@ const getDashboardOverview = async (req, res, next) => {
             route: '/admin/attendance',
           };
         }),
-        ...recentDevices.map((d) => ({
-          id: `dev-${d._id}`,
-          type: 'DEVICE_STATUS',
-          title: `Biometric device ${d.status === 'ONLINE' ? 'online' : d.status?.toLowerCase() || 'updated'}`,
-          memberName: d.deviceName,
-          description: `${d.deviceName} (${d.status || 'OFFLINE'})`,
-          branchName: d.branchId?.city || d.branchId?.name || 'Main Branch',
-          timestamp: d.lastSeenAt || d.updatedAt,
-          route: '/admin/biometric',
-        })),
+        ...recentDevices.map((d) => {
+          const { getDeviceConnectivityInfo } = require('../services/biometricDeviceService');
+          const conn = getDeviceConnectivityInfo(d);
+          const eff = conn.effectiveStatus;
+          return {
+            id: `dev-${d._id}`,
+            type: 'DEVICE_STATUS',
+            title: `Biometric device ${eff === 'ONLINE' ? 'online' : eff.toLowerCase()}`,
+            memberName: d.deviceName,
+            description: `${d.deviceName} (${eff})`,
+            branchName: d.branchId?.city || d.branchId?.name || 'Main Branch',
+            timestamp: conn.lastHeartbeatAt || d.updatedAt,
+            route: '/admin/biometric',
+          };
+        }),
       ]
         .filter((a) => a.timestamp)
         .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))

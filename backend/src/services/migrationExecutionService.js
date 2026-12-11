@@ -2191,14 +2191,15 @@ const retrySessionBiometricSync = async ({ sessionId, tenantId, actorUserId = nu
       if (br.branchId) bridgeByBranch.set(String(br.branchId), br);
     }
 
+    const { getDeviceConnectivityInfo } = require('./biometricDeviceService');
     const deviceStatuses = [];
     const deviceAvailability = new Map();
     for (const dev of devices) {
       const bridge = bridgeByBranch.get(String(dev.branchId)) || null;
-      const lastHb = dev.lastHeartbeatAt ? new Date(dev.lastHeartbeatAt).getTime() : 0;
-      const devOnline = dev.status === 'ONLINE' || (lastHb > 0 && Date.now() - lastHb < 5 * 60 * 1000);
-      const bridgeOnline = Boolean(bridge && bridge.status === 'ONLINE');
-      const isDisabled = !dev.isActive || ['DISABLED', 'REPLACED'].includes(dev.status);
+      const conn = getDeviceConnectivityInfo(dev, bridge);
+      const devOnline = conn.isOnline;
+      const bridgeOnline = conn.bridgeOnline;
+      const isDisabled = conn.connectivityState === 'DISABLED';
       let availError = '';
       if (isDisabled) {
         availError = `Device ${dev.deviceName} is disabled or replaced.`;
@@ -2210,7 +2211,9 @@ const retrySessionBiometricSync = async ({ sessionId, tenantId, actorUserId = nu
         deviceId: String(dev._id),
         deviceName: dev.deviceName,
         serialNumber: dev.serialNumber,
-        connectionStatus: devOnline ? 'ONLINE' : 'OFFLINE',
+        connectionStatus: conn.effectiveStatus,
+        connectivityState: conn.connectivityState,
+        lastHeartbeatAt: conn.lastHeartbeatAt,
         gymosConnectOnline: bridgeOnline,
         available: !availError,
         error: availError,
