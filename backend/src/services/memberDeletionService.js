@@ -456,6 +456,122 @@ async function queueBiometricCleanupForMember({ profile, tenantId, adminUser, no
   };
 }
 
+async function softDeleteSingleProfile({
+  profile,
+  tenantId,
+  adminUser,
+  reason = '',
+  isBulk = false,
+  now = new Date(),
+}) {
+  if (profile.isDeleted) {
+    return {
+      id: String(profile._id),
+      clientId: profile.clientId,
+      name: profile.name,
+      status: 'SKIPPED',
+      reason: 'Already deleted',
+    };
+  }
+
+  const cleanReason = String(reason || '').trim() || 'Deleted by administrator';
+  const tenantFilter = buildTenantFilter(tenantId);
+
+  const bioCleanup = await queueBiometricCleanupForMember({
+    profile,
+    tenantId,
+    adminUser,
+    now,
+  });
+
+  // Soft-delete ClientProfile (preserving clientId, historical references, and audit metadata)
+  await ClientProfile.updateOne(
+    { _id: profile._id, ...tenantFilter },
+    {
+      $set: {
+        isDeleted: true,
+        deletedAt: now,
+        deletedBy: adminUser?._id || null,
+        deletionReason: cleanReason,
+        preDeletionStatus: profile.status || 'ACTIVE',
+        status: 'INACTIVE',
+        trainerId: null,
+        biometricRemovalStatus: bioCleanup.biometricRemovalStatus,
+        biometricRemovalUpdatedAt: now,
+        biometricRemovalSummary: bioCleanup.summary,
+      },
+    }
+  );
+
+  // Disable login & revoke active JWTs if linked User exists
+  if (profile.userId) {
+    await User.updateOne(
+      { _id: profile.userId, role: 'CLIENT', ...tenantFilter },
+      {
+        $set: {
+          isDeleted: true,
+          deletedAt: now,
+          status: 'INACTIVE',
+        },
+        $inc: { tokenVersion: 1 },
+      }
+    );
+  }
+
+  // Cancel active/frozen/upcoming/pending memberships; preserve historical payments, invoices & attendance
+  await Membership.updateMany(
+    {
+      ...tenantFilter,
+      $or: [
+        { clientProfileId: profile._id },
+        ...(profile.userId ? [{ userId: profile.userId }] : []),
+      ],
+      status: { $in: ['ACTIVE', 'PENDING_PAYMENT', 'FROZEN', 'PAUSED', 'UPCOMING'] },
+    },
+    {
+      $set: {
+        status: 'CANCELLED',
+        renewalRequested: false,
+        cancelledAt: now,
+        cancellationReason: `Member deleted: ${cleanReason}`,
+      },
+    }
+  );
+
+  await PlatformAuditLog.create({
+    actorUserId: adminUser?._id || null,
+    actorRole: adminUser?.role || 'ADMIN',
+    action: isBulk ? 'MEMBER_BULK_DELETE' : 'MEMBER_DELETE',
+    targetEntity: 'ClientProfile',
+    targetId: String(profile._id),
+    tenantId: tenantId || profile.tenantId || null,
+    previousState: {
+      clientId: profile.clientId,
+      branchId: profile.branchId ? String(profile.branchId) : null,
+      status: profile.status,
+      isDeleted: false,
+    },
+    newState: {
+      clientId: profile.clientId,
+      branchId: profile.branchId ? String(profile.branchId) : null,
+      isDeleted: true,
+      biometricRemovalStatus: bioCleanup.biometricRemovalStatus,
+      queuedCommands: bioCleanup.summary?.queuedCommands || 0,
+      operationType: isBulk ? 'BULK' : 'INDIVIDUAL',
+      result: 'SUCCESS',
+    },
+    reason: cleanReason,
+  });
+
+  return {
+    id: String(profile._id),
+    clientId: profile.clientId,
+    name: profile.name,
+    status: 'DELETED',
+    biometricRemovalStatus: bioCleanup.biometricRemovalStatus,
+  };
+}
+
 async function softDeleteMembers({
   tenantId,
   adminUser,
@@ -482,8 +598,6 @@ async function softDeleteMembers({
   }
 
   const now = new Date();
-  const cleanReason = String(reason || '').trim() || 'Deleted by administrator';
-  const tenantFilter = buildTenantFilter(tenantId);
   const isBulk = profiles.length > 1 || selectAllMatching;
 
   let deletedCount = 0;
@@ -492,113 +606,21 @@ async function softDeleteMembers({
   const results = [];
 
   for (const profile of profiles) {
-    if (profile.isDeleted) {
-      skippedCount += 1;
-      results.push({
-        id: String(profile._id),
-        clientId: profile.clientId,
-        name: profile.name,
-        status: 'SKIPPED',
-        reason: 'Already deleted',
-      });
-      continue;
-    }
-
     try {
-      const bioCleanup = await queueBiometricCleanupForMember({
+      const outcome = await softDeleteSingleProfile({
         profile,
         tenantId,
         adminUser,
+        reason,
+        isBulk,
         now,
       });
-
-      // Soft-delete ClientProfile (preserving clientId, historical references, and audit metadata)
-      await ClientProfile.updateOne(
-        { _id: profile._id, ...tenantFilter },
-        {
-          $set: {
-            isDeleted: true,
-            deletedAt: now,
-            deletedBy: adminUser?._id || null,
-            deletionReason: cleanReason,
-            preDeletionStatus: profile.status || 'ACTIVE',
-            status: 'INACTIVE',
-            trainerId: null,
-            biometricRemovalStatus: bioCleanup.biometricRemovalStatus,
-            biometricRemovalUpdatedAt: now,
-            biometricRemovalSummary: bioCleanup.summary,
-          },
-        }
-      );
-
-      // Disable login & revoke active JWTs if linked User exists
-      if (profile.userId) {
-        await User.updateOne(
-          { _id: profile.userId, role: 'CLIENT', ...tenantFilter },
-          {
-            $set: {
-              isDeleted: true,
-              deletedAt: now,
-              status: 'INACTIVE',
-            },
-            $inc: { tokenVersion: 1 },
-          }
-        );
+      if (outcome.status === 'SKIPPED') {
+        skippedCount += 1;
+      } else {
+        deletedCount += 1;
       }
-
-      // Cancel active/frozen/upcoming/pending memberships; preserve historical payments, invoices & attendance
-      await Membership.updateMany(
-        {
-          ...tenantFilter,
-          $or: [
-            { clientProfileId: profile._id },
-            ...(profile.userId ? [{ userId: profile.userId }] : []),
-          ],
-          status: { $in: ['ACTIVE', 'PENDING_PAYMENT', 'FROZEN', 'PAUSED', 'UPCOMING'] },
-        },
-        {
-          $set: {
-            status: 'CANCELLED',
-            renewalRequested: false,
-            cancelledAt: now,
-            cancellationReason: `Member deleted: ${cleanReason}`,
-          },
-        }
-      );
-
-      await PlatformAuditLog.create({
-        actorUserId: adminUser?._id || null,
-        actorRole: adminUser?.role || 'ADMIN',
-        action: isBulk ? 'MEMBER_BULK_DELETE' : 'MEMBER_DELETE',
-        targetEntity: 'ClientProfile',
-        targetId: String(profile._id),
-        tenantId: tenantId || profile.tenantId || null,
-        previousState: {
-          clientId: profile.clientId,
-          branchId: profile.branchId ? String(profile.branchId) : null,
-          status: profile.status,
-          isDeleted: false,
-        },
-        newState: {
-          clientId: profile.clientId,
-          branchId: profile.branchId ? String(profile.branchId) : null,
-          isDeleted: true,
-          biometricRemovalStatus: bioCleanup.biometricRemovalStatus,
-          queuedCommands: bioCleanup.summary?.queuedCommands || 0,
-          operationType: isBulk ? 'BULK' : 'INDIVIDUAL',
-          result: 'SUCCESS',
-        },
-        reason: cleanReason,
-      });
-
-      deletedCount += 1;
-      results.push({
-        id: String(profile._id),
-        clientId: profile.clientId,
-        name: profile.name,
-        status: 'DELETED',
-        biometricRemovalStatus: bioCleanup.biometricRemovalStatus,
-      });
+      results.push(outcome);
     } catch (err) {
       failedCount += 1;
       results.push({
@@ -1151,7 +1173,18 @@ async function executeSafePermanentDeleteForProfile({ profile, tenantId, adminUs
     profile.userId ? Notification.deleteMany({ userId: profile.userId }) : Promise.resolve(),
   ]);
 
-  // 3. Delete member profile & client User account (Payment, Invoice, Attendance, PlatformAuditLog preserved)
+  // 3. Release identity reservations owned by this profile so permanent deletion avoids false migration ID collisions
+  const IdentityReservation = require('../models/IdentityReservation');
+  await IdentityReservation.updateMany(
+    {
+      ...tenantFilter,
+      targetId: profile._id,
+      status: { $in: ['RESERVED', 'COMMITTED'] },
+    },
+    { $set: { status: 'RELEASED', releasedAt: now } }
+  );
+
+  // 4. Delete member profile & client User account (Payment, Invoice, Attendance, PlatformAuditLog preserved)
   await ClientProfile.deleteOne({ _id: profile._id, ...tenantFilter });
   if (profile.userId) {
     await User.deleteOne({ _id: profile.userId, role: 'CLIENT', ...tenantFilter });
@@ -1334,6 +1367,10 @@ async function bulkPermanentDeleteMembers({
 module.exports = {
   getMemberDeletionPreview,
   softDeleteMembers,
+  softDeleteSingleProfile,
+  resolveTargetProfiles,
+  resolveDeletedTargetProfiles,
+  executeSafePermanentDeleteForProfile,
   getDeletedMembers,
   restoreMember,
   bulkRestoreMembers,

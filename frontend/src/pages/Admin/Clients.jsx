@@ -40,6 +40,7 @@ import BiometricAccessModal from '../../components/Admin/BiometricAccessModal.js
 import MembershipRenewalModal from '../../components/Admin/MembershipRenewalModal.jsx';
 import MemberDirectoryView from '../../components/Admin/MemberDirectoryView.jsx';
 import MemberDeleteConfirmModal from '../../components/Admin/MemberDeleteConfirmModal.jsx';
+import BulkDeletionProgressModal, { ACTIVE_BULK_DELETE_STORAGE_KEY } from '../../components/Admin/BulkDeletionProgressModal.jsx';
 import { mapBiometricUiState } from '../../utils/biometricStatus.js';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
 
@@ -580,6 +581,36 @@ export default function Clients({ onNavigate = null }) {
     }
   };
 
+  const [activeBulkDeleteJob, setActiveBulkDeleteJob] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const stored = sessionStorage.getItem(ACTIVE_BULK_DELETE_STORAGE_KEY);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (parsed?.jobId && parsed?.operation === 'SOFT_DELETE') {
+            const res = await adminService.getBulkDeletionJobStatus(parsed.jobId);
+            if (!cancelled && res?.job && ['QUEUED', 'RUNNING'].includes(res.job.status)) {
+              setActiveBulkDeleteJob(res.job);
+              return;
+            }
+          }
+        }
+        const activeRes = await adminService.getActiveBulkDeletionJob('SOFT_DELETE');
+        if (!cancelled && activeRes?.job) {
+          setActiveBulkDeleteJob(activeRes.job);
+        }
+      } catch {
+        // ignore reconnect errors
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const [deleteModal, setDeleteModal] = useState({
     open: false,
     memberIds: [],
@@ -657,8 +688,14 @@ export default function Clients({ onNavigate = null }) {
       setSelectedClientId(null);
       setClientDetailData(null);
       setActionSheetClient(null);
-      showFeedback('success', res.message || 'Member(s) deleted safely.');
-      await fetchClients();
+      if (res?.async && res?.job) {
+        setActiveBulkDeleteJob(res.job);
+        showFeedback('success', res.message || 'Deletion started successfully.');
+      } else {
+        window.dispatchEvent(new CustomEvent('mm:clear-member-selection'));
+        showFeedback('success', res.message || 'Member(s) deleted safely.');
+        await fetchClients();
+      }
     } catch (err) {
       setDeleteModal((prev) => ({
         ...prev,
@@ -4037,6 +4074,23 @@ export default function Clients({ onNavigate = null }) {
         submitError={deleteModal.submitError}
         onClose={() => setDeleteModal((prev) => ({ ...prev, open: false }))}
         onConfirm={handleConfirmMemberDeletion}
+      />
+
+      <BulkDeletionProgressModal
+        job={activeBulkDeleteJob}
+        onClose={() => setActiveBulkDeleteJob(null)}
+        onComplete={async (completedJob) => {
+          window.dispatchEvent(new CustomEvent('mm:clear-member-selection'));
+          adminService.invalidateMemberCaches();
+          await fetchClients();
+          if (completedJob.status === 'COMPLETED') {
+            showFeedback('success', `All ${completedJob.succeeded} member(s) deleted successfully.`);
+          } else if (completedJob.status === 'PARTIAL_FAILURE') {
+            showFeedback('error', `${completedJob.succeeded} deleted, ${completedJob.failed} failed.`);
+          } else {
+            showFeedback('error', completedJob.errorMessage || 'Bulk deletion failed.');
+          }
+        }}
       />
     </div>
   );

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import adminService from '../../services/adminService.js';
 import useMediaQuery from '../../hooks/useMediaQuery.js';
+import BulkDeletionProgressModal, { ACTIVE_BULK_DELETE_STORAGE_KEY } from './BulkDeletionProgressModal.jsx';
 
 function formatDateTime(val) {
   if (!val) return '—';
@@ -92,6 +93,35 @@ export default function DeletedMembersPanel({
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [selectAllMatching, setSelectAllMatching] = useState(false);
   const selectAllCheckboxRef = useRef(null);
+  const [activePermDeleteJob, setActivePermDeleteJob] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const stored = sessionStorage.getItem(ACTIVE_BULK_DELETE_STORAGE_KEY);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (parsed?.jobId && parsed?.operation === 'PERMANENT_DELETE') {
+            const res = await adminService.getBulkDeletionJobStatus(parsed.jobId);
+            if (!cancelled && res?.job && ['QUEUED', 'RUNNING'].includes(res.job.status)) {
+              setActivePermDeleteJob(res.job);
+              return;
+            }
+          }
+        }
+        const activeRes = await adminService.getActiveBulkDeletionJob('PERMANENT_DELETE');
+        if (!cancelled && activeRes?.job) {
+          setActivePermDeleteJob(activeRes.job);
+        }
+      } catch {
+        // ignore reconnect errors
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Single restore
   const [restoreTarget, setRestoreTarget] = useState(null);
@@ -330,13 +360,18 @@ export default function DeletedMembersPanel({
       setBulkPermOpen(false);
       setBulkPermConfirmText('');
       setBulkPermReason('');
-      clearSelection();
-      onFeedback?.(
-        res.pendingBiometricCount > 0 || res.failedCount > 0 ? 'error' : 'success',
-        res.message || `${res.deletedCount || 0} member(s) permanently deleted.`
-      );
-      await fetchDeleted();
-      onMemberRestored?.();
+      if (res?.async && res?.job) {
+        setActivePermDeleteJob(res.job);
+        onFeedback?.('success', res.message || 'Permanent deletion started.');
+      } else {
+        clearSelection();
+        onFeedback?.(
+          res.pendingBiometricCount > 0 || res.failedCount > 0 ? 'error' : 'success',
+          res.message || `${res.deletedCount || 0} member(s) permanently deleted.`
+        );
+        await fetchDeleted();
+        onMemberRestored?.();
+      }
     } catch (err) {
       setBulkPermError(err.message || 'Bulk permanent deletion failed.');
     } finally {
@@ -980,6 +1015,31 @@ export default function DeletedMembersPanel({
           </form>
         </div>
       )}
+      <BulkDeletionProgressModal
+        job={activePermDeleteJob}
+        onClose={() => setActivePermDeleteJob(null)}
+        onComplete={async (completedJob) => {
+          clearSelection();
+          adminService.invalidateMemberCaches();
+          await fetchDeleted();
+          onMemberRestored?.();
+          if (completedJob.status === 'COMPLETED' && completedJob.failed === 0) {
+            onFeedback?.(
+              'success',
+              `All ${completedJob.succeeded} member(s) permanently deleted.`
+            );
+          } else {
+            onFeedback?.(
+              'error',
+              `${completedJob.succeeded} deleted, ${completedJob.failed} failed${
+                completedJob.pendingBiometricCount
+                  ? `, ${completedJob.pendingBiometricCount} pending biometric cleanup`
+                  : ''
+              }.`
+            );
+          }
+        }}
+      />
     </div>
   );
 }

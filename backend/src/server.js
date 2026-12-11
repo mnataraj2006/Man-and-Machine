@@ -540,6 +540,8 @@ const startServer = async () => {
       if (qCfg.processRole !== 'api') {
         const { startMigrationFallbackWorker } = require('./services/migrationJobRunnerService');
         startMigrationFallbackWorker();
+        const { startBulkDeletionFallbackScheduler } = require('./services/bulkMemberDeletionJobService');
+        startBulkDeletionFallbackScheduler();
       }
     });
 

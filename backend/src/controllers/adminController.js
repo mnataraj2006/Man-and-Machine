@@ -7810,23 +7810,22 @@ const deleteSingleMember = async (req, res, next) => {
 
 const bulkDeleteMembers = async (req, res, next) => {
   try {
-    const memberDeletionService = require('../services/memberDeletionService');
+    const bulkMemberDeletionJobService = require('../services/bulkMemberDeletionJobService');
     const tenantId = requireTenantId(req);
     const { memberIds = [], selectAllMatching = false, filters = {}, reason = '' } = req.body || {};
-    const result = await memberDeletionService.softDeleteMembers({
+    const result = await bulkMemberDeletionJobService.enqueueBulkDeletionJob({
       tenantId,
       adminUser: req.user,
+      operation: 'SOFT_DELETE',
       memberIds,
       selectAllMatching: Boolean(selectAllMatching),
       filters,
       reason,
     });
-    dashboardCache.invalidateAdminDashboards(tenantId);
-    res.status(200).json({
+    res.status(result.empty ? 200 : 202).json({
       success: true,
-      message: `${result.deletedCount} member(s) deleted${
-        result.skippedCount ? `, ${result.skippedCount} skipped` : ''
-      }${result.failedCount ? `, ${result.failedCount} failed` : ''}.`,
+      async: !result.empty,
+      jobId: result.job?.jobId || null,
       ...result,
     });
   } catch (err) {
@@ -7946,7 +7945,7 @@ const bulkRestoreDeletedMembers = async (req, res, next) => {
 
 const bulkPermanentDeleteMembersHandler = async (req, res, next) => {
   try {
-    const memberDeletionService = require('../services/memberDeletionService');
+    const bulkMemberDeletionJobService = require('../services/bulkMemberDeletionJobService');
     const tenantId = requireTenantId(req);
     const {
       memberIds = [],
@@ -7956,9 +7955,10 @@ const bulkPermanentDeleteMembersHandler = async (req, res, next) => {
       expectedCount = null,
       reason = '',
     } = req.body || {};
-    const result = await memberDeletionService.bulkPermanentDeleteMembers({
+    const result = await bulkMemberDeletionJobService.enqueueBulkDeletionJob({
       tenantId,
       adminUser: req.user,
+      operation: 'PERMANENT_DELETE',
       memberIds,
       selectAllMatching: Boolean(selectAllMatching),
       filters,
@@ -7966,12 +7966,56 @@ const bulkPermanentDeleteMembersHandler = async (req, res, next) => {
       expectedCount,
       reason,
     });
-    dashboardCache.invalidateAdminDashboards(tenantId);
-    res.status(200).json({
+    res.status(result.empty ? 200 : 202).json({
       success: true,
-      message: `${result.deletedCount} member(s) permanently deleted${
-        result.pendingBiometricCount ? `, ${result.pendingBiometricCount} skipped (pending biometric cleanup)` : ''
-      }${result.failedCount ? `, ${result.failedCount} failed` : ''}.`,
+      async: !result.empty,
+      jobId: result.job?.jobId || null,
+      ...result,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getActiveBulkDeletionJobHandler = async (req, res, next) => {
+  try {
+    const bulkMemberDeletionJobService = require('../services/bulkMemberDeletionJobService');
+    const tenantId = requireTenantId(req);
+    const operation = req.query?.operation ? String(req.query.operation).toUpperCase() : null;
+    const job = await bulkMemberDeletionJobService.getActiveBulkDeletionJob({ tenantId, operation });
+    res.status(200).json({ success: true, job });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getBulkDeletionJobStatusHandler = async (req, res, next) => {
+  try {
+    const bulkMemberDeletionJobService = require('../services/bulkMemberDeletionJobService');
+    const tenantId = requireTenantId(req);
+    const job = await bulkMemberDeletionJobService.getBulkDeletionJobStatus({
+      jobId: req.params.jobId,
+      tenantId,
+    });
+    res.status(200).json({ success: true, job });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const retryFailedBulkDeletionHandler = async (req, res, next) => {
+  try {
+    const bulkMemberDeletionJobService = require('../services/bulkMemberDeletionJobService');
+    const tenantId = requireTenantId(req);
+    const result = await bulkMemberDeletionJobService.retryFailedBulkDeletionRecords({
+      jobId: req.params.jobId,
+      tenantId,
+      adminUser: req.user,
+    });
+    res.status(result.empty ? 200 : 202).json({
+      success: true,
+      async: !result.empty,
+      jobId: result.job?.jobId || null,
       ...result,
     });
   } catch (err) {
@@ -8070,4 +8114,7 @@ module.exports = {
   retryMemberBiometricDeletion,
   permanentDeleteMemberHandler,
   bulkPermanentDeleteMembersHandler,
+  getActiveBulkDeletionJobHandler,
+  getBulkDeletionJobStatusHandler,
+  retryFailedBulkDeletionHandler,
 };

@@ -254,6 +254,15 @@ export default function MemberDirectoryView({
   const colMenuRef = useRef(null);
 
   useEffect(() => {
+    const clear = () => {
+      setSelectedIds([]);
+      setSelectAllMatching(false);
+    };
+    window.addEventListener('mm:clear-member-selection', clear);
+    return () => window.removeEventListener('mm:clear-member-selection', clear);
+  }, []);
+
+  useEffect(() => {
     try {
       localStorage.setItem(`${storageKeyPrefix}_view`, viewMode);
     } catch {}

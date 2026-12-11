@@ -192,13 +192,27 @@ async function run() {
       }))
     );
 
+    const waitForBulkJob = async (jobId, token) => {
+      for (let i = 0; i < 60; i++) {
+        const res = await api(`/api/admin/clients/bulk-delete-jobs/${jobId}`, { token });
+        if (res.status === 200 && res.data?.job && !['QUEUED', 'RUNNING'].includes(res.data.job.status)) {
+          return res.data.job;
+        }
+        await new Promise((r) => setTimeout(r, 150));
+      }
+      throw new Error(`Timed out waiting for bulk deletion job ${jobId}`);
+    };
+
     const softDeleteAll = await api('/api/admin/clients/bulk-delete', {
       method: 'POST',
       token: tokenA,
       body: { selectAllMatching: true, filters: {}, reason: 'Clear all test members' },
     });
-    assert.strictEqual(softDeleteAll.status, 200);
-    assert.strictEqual(softDeleteAll.data.deletedCount, 243);
+    assert.strictEqual(softDeleteAll.status, 202);
+    assert.ok(softDeleteAll.data.jobId);
+    const softDeleteJob = await waitForBulkJob(softDeleteAll.data.jobId, tokenA);
+    assert.strictEqual(softDeleteJob.status, 'COMPLETED');
+    assert.strictEqual(softDeleteJob.succeeded, 243);
 
     // Verify Members page stats are ALL ZERO while deletedMembers === 243!
     const statsAllDeleted = await api('/api/admin/clients', { token: tokenA });
@@ -240,7 +254,7 @@ async function run() {
       body: { memberIds: [pExpired._id], confirmationText: 'DELETE 1 MEMBERS', expectedCount: 1 },
     });
     assert.strictEqual(crossTenantTry.status, 200); // resolves 0 profiles in Tenant B's scope!
-    assert.strictEqual(crossTenantTry.data.deletedCount, 0);
+    assert.strictEqual(crossTenantTry.data.job.succeeded, 0);
 
     // 7. Verify branch-scoped admin cannot delete another branch's deleted member
     const branch2Deleted = await ClientProfile.create({
@@ -296,9 +310,11 @@ async function run() {
       token: tokenA,
       body: { selectAllMatching: true, filters: {}, confirmationText: 'DELETE 243 MEMBERS', expectedCount: 243 },
     });
-    assert.strictEqual(bulkPerm1.status, 200);
-    assert.strictEqual(bulkPerm1.data.deletedCount, 242);
-    assert.strictEqual(bulkPerm1.data.pendingBiometricCount, 1);
+    assert.strictEqual(bulkPerm1.status, 202);
+    const bulkPermJob1 = await waitForBulkJob(bulkPerm1.data.jobId, tokenA);
+    assert.strictEqual(bulkPermJob1.status, 'COMPLETED');
+    assert.strictEqual(bulkPermJob1.succeeded, 242);
+    assert.strictEqual(bulkPermJob1.pendingBiometricCount, 1);
 
     // Acknowledge pending biometric command, then delete the last 1!
     await BiometricDeviceCommand.updateOne({ _id: pendingCmd._id }, { $set: { status: 'ACKNOWLEDGED', completedAt: new Date() } });
@@ -307,8 +323,10 @@ async function run() {
       token: tokenA,
       body: { selectAllMatching: true, filters: {}, confirmationText: 'DELETE 1 MEMBERS', expectedCount: 1 },
     });
-    assert.strictEqual(bulkPerm2.status, 200);
-    assert.strictEqual(bulkPerm2.data.deletedCount, 1);
+    assert.strictEqual(bulkPerm2.status, 202);
+    const bulkPermJob2 = await waitForBulkJob(bulkPerm2.data.jobId, tokenA);
+    assert.strictEqual(bulkPermJob2.status, 'COMPLETED');
+    assert.strictEqual(bulkPermJob2.succeeded, 1);
 
     // Final verification: Members = 0, Deleted Members = 0, Expired = 0, Historical Payment & Attendance preserved!
     const finalStats = await api('/api/admin/clients', { token: tokenA });

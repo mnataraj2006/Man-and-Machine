@@ -196,14 +196,40 @@ class AdminService {
     return res;
   }
 
+  invalidateMemberCaches() {
+    invalidateRequestCachePrefix('admin:/clients');
+    invalidateRequestCachePrefix('admin:/memberships');
+    invalidateRequestCachePrefix('admin:/dashboard');
+    invalidateRequestCachePrefix('admin:/reports');
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('mm:dashboard-updated'));
+    }
+  }
+
   async bulkDeleteMembers(payload) {
     const res = await this.request('/clients/bulk-delete', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
-    invalidateRequestCachePrefix('admin:/clients');
-    invalidateRequestCachePrefix('admin:/memberships');
-    invalidateRequestCachePrefix('admin:/dashboard');
+    this.invalidateMemberCaches();
+    return res;
+  }
+
+  async getActiveBulkDeletionJob(operation = null) {
+    const qs = operation ? `?operation=${encodeURIComponent(operation)}` : '';
+    return this.request(`/clients/bulk-delete-jobs/active${qs}`, { skipCache: true });
+  }
+
+  async getBulkDeletionJobStatus(jobId) {
+    return this.request(`/clients/bulk-delete-jobs/${encodeURIComponent(jobId)}`, { skipCache: true });
+  }
+
+  async retryBulkDeletionJob(jobId) {
+    const res = await this.request(`/clients/bulk-delete-jobs/${encodeURIComponent(jobId)}/retry`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+    this.invalidateMemberCaches();
     return res;
   }
 

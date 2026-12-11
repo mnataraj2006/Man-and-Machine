@@ -105,9 +105,21 @@ function registerAllProcessors() {
     return outboxService.processOutboxBatch({ limit: Number(job.data?.limit) || 20 });
   });
 
-  // 7. Controlled Maintenance (Legacy Invoice Backfill)
+  // 7. Controlled Maintenance (Legacy Invoice Backfill & Bulk Member Deletion)
   registerProcessor(QUEUE_NAMES.MAINTENANCE, async (job) => {
-    const { operation = 'LEGACY_INVOICE_SYNC', dryRun = true, tenantId = null, batchSize = 50 } = job.data || {};
+    const {
+      operation = 'LEGACY_INVOICE_SYNC',
+      dryRun = true,
+      tenantId = null,
+      batchSize = 50,
+      bulkDeletionJobId = null,
+    } = job.data || {};
+    if (operation === 'BULK_MEMBER_DELETION' && bulkDeletionJobId && tenantId) {
+      return runWithSystemTenantContext(tenantId, 'bullmq-bulk-member-deletion', async () => {
+        const bulkJobService = require('../../services/bulkMemberDeletionJobService');
+        return bulkJobService.claimAndProcessJob(bulkDeletionJobId, `bullmq:${job.id}`);
+      });
+    }
     if (operation === 'LEGACY_INVOICE_SYNC') {
       const legacyMaintenance = require('../../services/legacyInvoiceMaintenanceService');
       return legacyMaintenance.runLegacyInvoiceBackfill({ dryRun, tenantId, batchSize });
