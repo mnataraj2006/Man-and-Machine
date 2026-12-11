@@ -38,7 +38,7 @@ const CATEGORIES = [
   { id: 'integrations', label: 'Integrations', icon: Plug },
   { id: 'payments', label: 'Payment & Sandbox', icon: CreditCard },
   { id: 'defaults', label: 'Platform Defaults', icon: Sliders },
-  { id: 'support', label: 'Support Settings', icon: LifeBuoy },
+  { id: 'support', label: 'Customer Support', icon: LifeBuoy },
   { id: 'features', label: 'Features & Modules', icon: Sparkles },
   { id: 'maintenance', label: 'Maintenance', icon: Wrench },
   { id: 'retention', label: 'Data & Retention', icon: Database },

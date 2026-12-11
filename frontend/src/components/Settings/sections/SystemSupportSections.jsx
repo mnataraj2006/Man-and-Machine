@@ -469,7 +469,7 @@ export function HelpSupportSection({ onNavigate }) {
   }
 
   const phone = support?.phoneEnabled && support?.phone ? support.phone : '';
-  const whatsapp = support?.whatsappEnabled && support?.whatsapp ? support.whatsapp : '';
+  const whatsapp = support?.whatsappEnabled && support?.whatsappNumber ? support.whatsappNumber : '';
   const email = support?.emailEnabled && support?.email ? support.email : '';
   const waDigits = String(whatsapp).replace(/\D/g, '');
   const waHref = waDigits
@@ -482,7 +482,7 @@ export function HelpSupportSection({ onNavigate }) {
     <div className="space-y-5">
       <SettingsSectionHeader
         title="Help & Support"
-        description="Reach the GymOS support team directly by phone, WhatsApp, or email."
+        description="Connect directly with the GymOS support team by phone, WhatsApp, or email."
         action={
           onNavigate && (
             <button type="button" onClick={() => onNavigate('/admin/support')} className={btnSecondaryCls}>
@@ -551,13 +551,13 @@ export function HelpSupportSection({ onNavigate }) {
           </div>
         )}
 
-        {(support?.businessDays || support?.openingTime || support?.availabilityMessage) && (
+        {(support?.businessDays || support?.openingHour || support?.availabilityMessage) && (
           <div className="pt-2 flex items-start gap-2.5 text-xs text-[var(--text-muted)]">
             <Clock className="w-4 h-4 shrink-0 mt-0.5" />
             <div>
               {support.businessDays && <span className="font-medium text-[var(--text-secondary)]">{support.businessDays}</span>}
-              {support.openingTime && support.closingTime && (
-                <span> · {support.openingTime} – {support.closingTime} ({support.timezone || 'IST'})</span>
+              {support.openingHour && support.closingHour && (
+                <span> · {support.openingHour} – {support.closingHour} ({support.timezone || 'Asia/Kolkata'})</span>
               )}
               {support.availabilityMessage && <p className="mt-0.5">{support.availabilityMessage}</p>}
             </div>

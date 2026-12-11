@@ -3,9 +3,9 @@ const router = express.Router();
 const supportTicketService = require('../services/supportTicketService');
 const { protect, authorize } = require('../middleware/authMiddleware');
 
-router.use(protect, authorize('GYM_OWNER', 'GYM_ADMIN', 'ADMIN'));
+const PORTAL_SUPPORT_ROLES = ['GYM_OWNER', 'GYM_ADMIN', 'ADMIN', 'BRANCH_MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'];
 
-router.get('/contact-info', async (req, res, next) => {
+router.get('/contact-info', protect, authorize(...PORTAL_SUPPORT_ROLES), async (req, res, next) => {
   try {
     const PlatformSettings = require('../models/PlatformSettings');
     const Tenant = require('../models/Tenant');
@@ -19,11 +19,12 @@ router.get('/contact-info', async (req, res, next) => {
     const whatsappNumber = String(sc.whatsappNumber || '').trim();
     const email = String(settings?.supportEmail || '').trim();
 
+    res.set('Cache-Control', 'no-store');
     res.status(200).json({
       success: true,
       gymName: tenant?.name || '',
       support: {
-        brandName: settings?.businessName || 'GymOS',
+        brandName: 'GymOS',
         phoneEnabled: Boolean(sc.phoneEnabled && phone),
         phone,
         whatsappEnabled: Boolean(sc.whatsappEnabled && whatsappNumber),
@@ -41,6 +42,8 @@ router.get('/contact-info', async (req, res, next) => {
     next(err);
   }
 });
+
+router.use(protect, authorize('GYM_OWNER', 'GYM_ADMIN', 'ADMIN'));
 
 router.get('/tickets', async (req, res, next) => {
   try {
