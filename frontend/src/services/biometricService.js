@@ -353,6 +353,10 @@ class BiometricService {
     return this.request(`/bridges/${id}/replace`, { method: 'POST', body: JSON.stringify(payload) });
   }
 
+  reconcileDeviceQueue(deviceId) {
+    return this.request(`/devices/${deviceId}/reconcile-queue`, { method: 'POST' });
+  }
+
   async verifyEnrollmentStatus(payload) {
     return this.request('/enrollments/verify', {
       method: 'POST',

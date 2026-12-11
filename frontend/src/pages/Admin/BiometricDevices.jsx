@@ -1055,6 +1055,22 @@ export default function BiometricDevices({ onNavigate = null }) {
     }
   };
 
+  const handleReconcileQueue = async () => {
+    if (!selectedDeviceId) return;
+    setQueueCmdBusy(true);
+    try {
+      const res = await biometricService.reconcileDeviceQueue(selectedDeviceId);
+      showToast('success', res.message || 'Command queue reconciled.');
+      fetchDeviceCommands(selectedDeviceId);
+      fetchDeviceDetail(selectedDeviceId);
+      fetchDevices();
+    } catch (err) {
+      showToast('error', err.message || 'Failed to reconcile command queue');
+    } finally {
+      setQueueCmdBusy(false);
+    }
+  };
+
   const handleCancelCommand = async (cmdId) => {
     try {
       await biometricService.cancelDeviceCommand(cmdId);
@@ -3281,6 +3297,14 @@ export default function BiometricDevices({ onNavigate = null }) {
                             {c.label}
                           </button>
                         ))}
+                        <button
+                          type="button"
+                          disabled={queueCmdBusy}
+                          onClick={handleReconcileQueue}
+                          className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#D62E1F] hover:bg-[#BD2417] text-white font-bold uppercase cursor-pointer disabled:opacity-50"
+                        >
+                          {queueCmdBusy ? 'Reconciling...' : 'Reconcile & Deduplicate Queue'}
+                        </button>
                       </div>
                     </div>
 

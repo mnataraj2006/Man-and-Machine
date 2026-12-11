@@ -79,6 +79,7 @@ function formatBridgeForUi(doc, nowMs = Date.now()) {
   const connected = plain.status === 'ACTIVE' && Boolean(lastHbMs && nowMs - lastHbMs <= BRIDGE_ONLINE_THRESHOLD_MS);
   return {
     ...plain,
+    appVersion: plain.softwareVersion || plain.installerVersion || null,
     connected,
     connectionStatus:
       plain.status === 'REVOKED'

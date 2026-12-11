@@ -350,6 +350,19 @@ const getDeviceCommands = async (req, res, next) => {
   }
 };
 
+const reconcileDeviceQueue = async (req, res, next) => {
+  try {
+    const result = await biometricDeviceService.reconcileDeviceCommandQueue(req.params.id, req.user);
+    res.status(200).json({
+      success: true,
+      message: `Reconciled queue: ${result.supersededDuplicates} duplicate(s) superseded, ${result.cancelledObsolete} obsolete cancelled, ${result.reconciledExisting} existing verified. ${result.remainingPending} pending.`,
+      ...result,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 const queueDeviceCommand = async (req, res, next) => {
   try {
     const command = await biometricDeviceService.queueDeviceCommand(req.params.id, req.body, req.user);
@@ -741,6 +754,7 @@ module.exports = {
   getMigrationPreview,
   bulkMapMigration,
   getDeviceCommands,
+  reconcileDeviceQueue,
   queueDeviceCommand,
   cancelDeviceCommand,
   retryEnrollmentSync,

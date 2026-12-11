@@ -749,11 +749,11 @@ const getDeviceReplacePreview = async (id, adminUser) => {
       }),
       BiometricDeviceCommand.countDocuments({
         deviceId: device._id,
-        status: { $in: ['PENDING', 'SENT', 'ACKNOWLEDGED'] },
+        status: { $in: ['PENDING', 'SENT'] },
       }),
       BiometricDeviceSyncJob.countDocuments({
         deviceId: device._id,
-        status: { $in: ['PENDING', 'SENT', 'ACKNOWLEDGED'] },
+        status: { $in: ['PENDING', 'SENT'] },
       }),
       Attendance.countDocuments({ deviceId: device._id }),
     ]);
@@ -774,7 +774,7 @@ const getDeviceReplacePreview = async (id, adminUser) => {
     associatedMembersCount: Math.max(activeMappingsCount, enrollmentsCount),
     pendingCommandsCount,
     pendingSyncJobsCount,
-    pendingSyncCount: pendingCommandsCount + pendingSyncJobsCount,
+    pendingSyncCount: Math.max(pendingCommandsCount, pendingSyncJobsCount),
     historicalAttendanceCount,
     requiresPhysicalEnrollmentNote: true,
   };
@@ -3191,7 +3191,7 @@ const getDevicesOverview = async (query = {}) => {
     Attendance.find({
       ...(filter.tenantId ? { tenantId: filter.tenantId } : {}),
       ...(filter.branchId ? { branchId: filter.branchId } : {}),
-      source: 'BIOMETRIC_ADMS',
+      ...(deviceIds.length > 0 ? { deviceId: { $in: deviceIds } } : { source: 'BIOMETRIC_ADMS' }),
       checkInTime: { $gte: todayRange.start, $lte: todayRange.end },
     })
       .select('deviceId')
@@ -3414,9 +3414,9 @@ const getDeviceDetails = async (id) => {
     })
       .select('faceEnrollmentStatus fingerprintEnrollmentStatus')
       .lean(),
-    BiometricDeviceCommand.countDocuments({ deviceId: device._id, status: { $in: ['PENDING', 'SENT', 'ACKNOWLEDGED'] } }),
+    BiometricDeviceCommand.countDocuments({ deviceId: device._id, status: { $in: ['PENDING', 'SENT'] } }),
     BiometricDeviceCommand.countDocuments({ deviceId: device._id, status: 'FAILED' }),
-    BiometricDeviceSyncJob.countDocuments({ deviceId: device._id, status: { $in: ['PENDING', 'SENT', 'ACKNOWLEDGED'] } }),
+    BiometricDeviceSyncJob.countDocuments({ deviceId: device._id, status: { $in: ['PENDING', 'SENT'] } }),
     BiometricDeviceSyncJob.countDocuments({ deviceId: device._id, status: 'FAILED' }),
     resolveBridgeConnectivityState({
       tenantId: device.tenantId,
@@ -3451,7 +3451,7 @@ const getDeviceDetails = async (id) => {
       attendanceToday: todayCount,
       attendanceThisMonth: monthCount,
       mappedMembersCount: activeMappingCount,
-      pendingSyncCount: pendingCommandsCount + pendingSyncJobsCount,
+      pendingSyncCount: Math.max(pendingCommandsCount, pendingSyncJobsCount),
       failedSyncCount: failedCommandsCount + failedSyncJobsCount,
       bridgeStatus: {
         available: bridgeAvailable,
@@ -3809,6 +3809,19 @@ const queueDeviceCommand = async (
     throw err;
   }
 
+  if (!isTestCommand) {
+    const existingActive = await BiometricDeviceCommand.findOne({
+      deviceId: device._id,
+      commandType: normalizedType,
+      targetPin: targetPin || '',
+      commandPayload,
+      status: { $in: ['PENDING', 'SENT'] },
+    }).sort({ createdAt: -1 });
+    if (existingActive) {
+      return existingActive;
+    }
+  }
+
   const cmd = await BiometricDeviceCommand.create({
     tenantId: device.tenantId || null,
     deviceId: device._id,
@@ -3905,12 +3918,14 @@ const getDeviceCommands = async (deviceId, query = {}, adminUser = null) => {
     BiometricDeviceCommand.find({ deviceId: device._id }).select('status').lean(),
   ]);
 
-  const counts = { pending: 0, sent: 0, completed: 0, failed: 0, total: allStatuses.length };
+  const counts = { pending: 0, sent: 0, acknowledged: 0, completed: 0, failed: 0, cancelled: 0, total: allStatuses.length };
   for (const c of allStatuses) {
     if (c.status === 'PENDING') counts.pending += 1;
-    else if (c.status === 'SENT' || c.status === 'ACKNOWLEDGED') counts.sent += 1;
+    else if (c.status === 'SENT') counts.sent += 1;
+    else if (c.status === 'ACKNOWLEDGED') counts.acknowledged += 1;
     else if (c.status === 'COMPLETED') counts.completed += 1;
     else if (c.status === 'FAILED' || c.status === 'EXPIRED') counts.failed += 1;
+    else if (['CANCELLED', 'SUPERSEDED'].includes(c.status)) counts.cancelled += 1;
   }
 
   return { counts, commands };
@@ -4034,16 +4049,36 @@ const dispatchPendingCommandsForDevice = async (snOrDevice) => {
     }
   }
 
-  // Dispatch up to 5 PENDING allowlisted commands
-  const pending = await BiometricDeviceCommand.find({
+  // Dispatch up to 20 PENDING allowlisted commands, prioritized by operational urgency
+  const rawPending = await BiometricDeviceCommand.find({
     deviceId: device._id,
     status: 'PENDING',
   })
     .sort({ createdAt: 1 })
-    .limit(5);
+    .limit(60);
 
+  const priorityRank = (c) => {
+    if (c.commandType === ALLOWED_DELETE_USER_COMMAND || c.accessControlAction === 'REVOKE_ACCESS') return 0;
+    if (c.commandType === ALLOWED_REMOTE_USER_COMMAND) return 1;
+    if (c.commandType === 'DATA_QUERY_USERINFO') return 2;
+    return 3;
+  };
+  const pending = rawPending
+    .slice()
+    .sort((a, b) => priorityRank(a) - priorityRank(b) || new Date(a.createdAt) - new Date(b.createdAt))
+    .slice(0, 20);
+
+  const dispatchedKeys = new Set();
   const commandLines = [];
   for (const cmd of pending) {
+    const dedupeKey = `${cmd.commandType}:${cmd.targetPin || ''}:${cmd.commandPayload || ''}`;
+    if (dispatchedKeys.has(dedupeKey)) {
+      await BiometricDeviceCommand.updateOne(
+        { _id: cmd._id, status: 'PENDING' },
+        { $set: { status: 'SUPERSEDED', error: 'Deduplicated identical pending command.' } }
+      ).catch(() => {});
+      continue;
+    }
     const isReadOnly = Boolean(ALLOWED_READ_ONLY_COMMANDS[cmd.commandType]);
     const isRemoteUser = cmd.commandType === ALLOWED_REMOTE_USER_COMMAND;
     const isDeleteUser = cmd.commandType === ALLOWED_DELETE_USER_COMMAND;
@@ -4092,6 +4127,7 @@ const dispatchPendingCommandsForDevice = async (snOrDevice) => {
       { new: true }
     );
     if (locked) {
+      dispatchedKeys.add(dedupeKey);
       commandLines.push(`C:${locked.commandId}:${locked.commandPayload}`);
       if (['REVOKE_ACCESS', 'RESTORE_ACCESS'].includes(locked.accessControlAction) && locked.targetPin) {
         await BiometricEnrollment.updateOne(
@@ -4177,6 +4213,13 @@ const handleAdmsDeviceCmdResponse = async (sn, rawBody) => {
       : 'FAILED';
     cmd.error = isSuccess ? '' : `Device returned error code ${returnCode}`;
     await cmd.save();
+
+    if (isSuccess) {
+      await BiometricDevice.updateOne(
+        { _id: device._id },
+        { $set: { lastSyncAt: now, lastSeenAt: now } }
+      ).catch(() => {});
+    }
 
     if (cmd.commandType === ALLOWED_DELETE_USER_COMMAND && cmd.accessControlAction === 'DELETE_USER' && cmd.targetPin) {
       await BiometricEnrollment.updateMany(
@@ -5092,6 +5135,144 @@ const bulkVerifyEnrollments = async (
   };
 };
 
+const reconcileDeviceCommandQueue = async (deviceId, adminUser = null) => {
+  const device = await BiometricDevice.findById(deviceId);
+  if (!device || device.isDeleted || device.status === 'DELETED') {
+    const err = new Error('Biometric device not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  assertAdminBranchAccess(adminUser, device.branchId);
+  assertSameTenant(adminUser, device.tenantId, 'Biometric device');
+
+  const now = new Date();
+  const pendingCmds = await BiometricDeviceCommand.find({
+    deviceId: device._id,
+    status: { $in: ['PENDING', 'SENT'] },
+  })
+    .sort({ createdAt: -1 })
+    .lean();
+
+  const activeMappings = await BiometricUserMapping.find({
+    deviceId: device._id,
+    status: 'ACTIVE',
+  })
+    .select('biometricUserId subjectType clientProfileId employeeId')
+    .lean();
+  const activePins = new Set(activeMappings.map((m) => String(m.biometricUserId || '').trim()).filter(Boolean));
+  const discoveredByPin = new Map(
+    (device.discoveredUsers || []).map((u) => [String(u.pin || u.biometricUserId || '').trim(), u])
+  );
+
+  const seenKeys = new Map();
+  const duplicateIds = [];
+  const obsoleteIds = [];
+  const reconciledCmds = [];
+
+  for (const cmd of pendingCmds) {
+    const pin = String(cmd.targetPin || '').trim();
+    const key = `${cmd.commandType}:${pin}:${cmd.commandPayload || ''}`;
+
+    // 1. Reconcile DATA_UPDATE_USERINFO if user is already verified on device
+    if (cmd.commandType === ALLOWED_REMOTE_USER_COMMAND && pin && discoveredByPin.has(pin)) {
+      reconciledCmds.push(cmd);
+      continue;
+    }
+
+    // 2. Mark obsolete non-delete user commands if PIN has no active mapping
+    if (
+      [ALLOWED_REMOTE_USER_COMMAND, 'DATA_QUERY_USERINFO'].includes(cmd.commandType) &&
+      pin &&
+      !cmd.isTestCommand &&
+      !activePins.has(pin)
+    ) {
+      obsoleteIds.push(cmd._id);
+      continue;
+    }
+
+    // 3. Deduplicate identical PENDING/SENT commands (keep newest)
+    if (seenKeys.has(key) && cmd.status === 'PENDING') {
+      duplicateIds.push(cmd._id);
+      continue;
+    }
+    seenKeys.set(key, cmd._id);
+  }
+
+  if (duplicateIds.length > 0) {
+    await BiometricDeviceCommand.updateMany(
+      { _id: { $in: duplicateIds }, status: 'PENDING' },
+      {
+        $set: {
+          status: 'SUPERSEDED',
+          completedAt: now,
+          error: 'Superseded duplicate command during queue reconciliation.',
+        },
+      }
+    );
+  }
+
+  if (obsoleteIds.length > 0) {
+    await BiometricDeviceCommand.updateMany(
+      { _id: { $in: obsoleteIds }, status: { $in: ['PENDING', 'SENT'] } },
+      {
+        $set: {
+          status: 'CANCELLED',
+          completedAt: now,
+          error: 'Cancelled obsolete command: no active user mapping owns this PIN.',
+        },
+      }
+    );
+  }
+
+  for (const rcmd of reconciledCmds) {
+    await BiometricDeviceCommand.updateOne(
+      { _id: rcmd._id, status: { $in: ['PENDING', 'SENT'] } },
+      {
+        $set: {
+          status: 'COMPLETED',
+          acknowledgedAt: rcmd.acknowledgedAt || now,
+          completedAt: now,
+          response: 'Reconciled against existing device user discovery.',
+          error: '',
+        },
+      }
+    );
+    if (rcmd.syncJobId) {
+      await updateLinkedSyncJobOnCommandState(rcmd, {
+        jobStatus: 'VERIFIED',
+        enrollmentSyncStatus: 'VERIFIED',
+        enrollmentStatus: 'DEVICE_USER_READY',
+        failureReason: '',
+        responseStatus: 'EXISTING_DEVICE_USER_MATCHED',
+      });
+    }
+  }
+
+  const [remainingPending, remainingSent] = await Promise.all([
+    BiometricDeviceCommand.countDocuments({ deviceId: device._id, status: 'PENDING' }),
+    BiometricDeviceCommand.countDocuments({ deviceId: device._id, status: 'SENT' }),
+  ]);
+
+  await logDeviceEvent({
+    deviceId: device._id,
+    branchId: device.branchId,
+    category: 'ADMIN_ACTION',
+    status: 'SUCCESS',
+    action: 'RECONCILE_COMMAND_QUEUE',
+    message: `Queue reconciled: ${duplicateIds.length} duplicate(s) superseded, ${obsoleteIds.length} obsolete cancelled, ${reconciledCmds.length} existing device user(s) verified. Remaining: ${remainingPending} pending, ${remainingSent} sent.`,
+    actorUserId: adminUser?._id || null,
+  });
+
+  return {
+    totalInspected: pendingCmds.length,
+    supersededDuplicates: duplicateIds.length,
+    cancelledObsolete: obsoleteIds.length,
+    reconciledExisting: reconciledCmds.length,
+    remainingPending,
+    remainingSent,
+  };
+};
+
 module.exports = {
   computeEffectiveStatus,
   computeOperationalStatus,
@@ -5151,4 +5332,5 @@ module.exports = {
   getDeviceConnectivityInfo,
   verifyAndReconcileEnrollment,
   bulkVerifyEnrollments,
+  reconcileDeviceCommandQueue,
 };

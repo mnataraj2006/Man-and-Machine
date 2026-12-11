@@ -173,7 +173,12 @@ export default function GymOsConnectHub({
   );
 
   const activeBridges = useMemo(() => scopedBridges.filter((b) => b.status === 'ACTIVE'), [scopedBridges]);
-  const installedVersion = state.primaryBridge?.bridgeVersion || state.primaryBridge?.appVersion || null;
+  const installedVersion =
+    state.primaryBridge?.softwareVersion ||
+    state.primaryBridge?.installerVersion ||
+    state.primaryBridge?.bridgeVersion ||
+    state.primaryBridge?.appVersion ||
+    null;
   const latestVersion = releaseInfo?.version || null;
   const updateAvailable = Boolean(installedVersion && latestVersion && installedVersion !== latestVersion);
 
