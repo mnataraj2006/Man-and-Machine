@@ -49,6 +49,8 @@ const namesRoughlyMatch = (a, b) => {
 
 const admsRemoteAdapter = async ({ device, biometricUserId, name, syncJob = null, adminUser = null }) => {
   const cleanPin = String(biometricUserId || '').trim();
+  const spec = findSupportedModel(device?.manufacturer, device?.model);
+  const allowLeadingZeros = Boolean(device?.capabilities?.allowLeadingZeros || spec?.pinConstraints?.allowLeadingZeros);
   const existingActiveCmd = await BiometricDeviceCommand.findOne({
     deviceId: device._id,
     commandType: ALLOWED_REMOTE_USER_COMMAND,
@@ -76,6 +78,7 @@ const admsRemoteAdapter = async ({ device, biometricUserId, name, syncJob = null
       pin: cleanPin,
       name,
       syncJobId: syncJob?._id || null,
+      allowLeadingZeros,
     },
     adminUser
   );

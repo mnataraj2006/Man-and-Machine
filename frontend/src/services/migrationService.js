@@ -43,6 +43,46 @@ export const migrationService = {
     return handleRes(res);
   },
 
+  listBiometricSyncRecords: async (sessionId, params = {}) => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') qs.set(k, String(v));
+    });
+    const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/biometric-sync/records?${qs.toString()}`, {
+      headers: jsonHeaders(),
+    });
+    return handleRes(res);
+  },
+
+  listFailedRecords: async (sessionId, params = {}) => {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') qs.set(k, String(v));
+    });
+    const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/failed-records?${qs.toString()}`, {
+      headers: jsonHeaders(),
+    });
+    return handleRes(res);
+  },
+
+  updateFailedRecord: async (sessionId, recordId, payload) => {
+    const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/failed-records/${recordId}`, {
+      method: 'PATCH',
+      headers: jsonHeaders(),
+      body: JSON.stringify(payload),
+    });
+    return handleRes(res);
+  },
+
+  retryFailedImports: async (sessionId, payload = {}) => {
+    const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/retry-failed-imports`, {
+      method: 'POST',
+      headers: jsonHeaders(),
+      body: JSON.stringify(payload),
+    });
+    return handleRes(res);
+  },
+
   retryBiometricSync: async (sessionId) => {
     const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/biometric-sync/retry`, {
       method: 'POST',
@@ -109,7 +149,10 @@ export const migrationService = {
   },
 
   downloadErrorReportUrl: (sessionId) =>
-    `${BASE_URL}/migration/sessions/${encodeURIComponent(sessionId)}/errors.csv`,
+    `${BASE_URL}/migration/sessions/${encodeURIComponent(sessionId)}/errors.csv?scope=failed`,
+
+  downloadFullReportUrl: (sessionId) =>
+    `${BASE_URL}/migration/sessions/${encodeURIComponent(sessionId)}/errors.csv?scope=all`,
 
   updateConfig: async (sessionId, payload) => {
     const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/config`, {

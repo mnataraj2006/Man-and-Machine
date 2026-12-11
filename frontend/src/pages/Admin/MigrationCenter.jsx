@@ -22,21 +22,25 @@ import {
 import { migrationService } from '../../services/migrationService';
 import { useAdmin } from '../../components/Admin/AdminLayout';
 import StaffMigrationWizard from '../../components/Admin/StaffMigrationWizard.jsx';
+import MigrationResultsPanel from '../../components/Admin/MigrationResultsPanel.jsx';
+import MigrationHistoryTable from '../../components/Admin/MigrationHistoryTable.jsx';
+import { formatMigrationStatus, toneClasses } from '../../utils/migrationStatus.js';
 
 const STEPS = [
-  { id: 1, title: '1. Upload Report' },
-  { id: 2, title: '2. Review Members' },
-  { id: 3, title: '3. Select Branch & Devices' },
-  { id: 4, title: '4. Review & Migrate' },
-  { id: 5, title: '5. Results' },
+  { id: 1, title: 'Upload file' },
+  { id: 2, title: 'Map and review records' },
+  { id: 3, title: 'Select branch and devices' },
+  { id: 4, title: 'Review and confirm' },
+  { id: 5, title: 'Migration results' },
 ];
 
 const CATEGORIES = ['MEMBERS', 'MEMBERSHIPS', 'PAYMENTS', 'ATTENDANCE', 'TRAINERS', 'EMPLOYEES'];
 const TOKEN_KEY = 'mm_auth_token';
 
 export default function MigrationCenter() {
-  const { branches: adminBranches, selectedBranch } = useAdmin();
+  const { branches: adminBranches, selectedBranch, user } = useAdmin();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [advancedMenuOpen, setAdvancedMenuOpen] = useState(false);
 
   const [view, setView] = useState(searchParams.get('sessionId') ? 'wizard' : 'entry'); // entry | wizard | staff_wizard | history | templates
   const [staffSessionId, setStaffSessionId] = useState(null);
@@ -492,131 +496,161 @@ export default function MigrationCenter() {
   const pct = prog.total > 0 ? Math.min(100, Math.round((prog.processed / prog.total) * 100)) : 0;
   const syncStats = biometricSyncSummary || activeSession?.biometricSyncSummary || {};
 
+  const canRepairIds = ['GYM_OWNER', 'GYM_ADMIN', 'ADMIN'].includes(user?.role || 'ADMIN');
+
   return (
-    <div className="space-y-6">
+    <div className="bg-slate-50 text-slate-900 rounded-lg border border-slate-200 p-5 sm:p-6 space-y-5">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
         <div>
-          <span className="text-[11px] font-mono uppercase tracking-wider text-[#9CA0A8] block">
-            Guided Gym Onboarding & Biometric Sync
-          </span>
-          <h1 className="font-display text-2xl font-bold uppercase text-[#F5F5F7]">
+          <h1 className="text-xl font-semibold text-slate-900 tracking-tight">
             Migration Center
           </h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Import member and staff records, reconcile biometric PINs, and manage device synchronization.
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {[
-            { id: 'entry', label: 'Overview' },
-            { id: 'wizard', label: 'Migrate Members' },
-            { id: 'staff_wizard', label: 'Migrate Staff' },
-            { id: 'history', label: 'History' },
-            { id: 'templates', label: 'Sample Templates' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setView(tab.id)}
-              className={`min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-bold uppercase tracking-wider cursor-pointer border ${
-                view === tab.id
-                  ? 'bg-[#F03B2E] border-[#F03B2E] text-white'
-                  : 'bg-[#16161A] border-[#2A2A32] text-[#F5F5F7] hover:bg-[#1E1E24]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
           <button
             type="button"
-            onClick={async () => {
-              setLegacyRecoveryOpen(true);
-              setLegacyRecoveryLoading(true);
-              try {
-                const res = await migrationService.previewLegacyIdRecovery(selectedBranchId);
-                setLegacyRecoveryData(res);
-                setLegacyRecoverySelected((res.items || []).filter((i) => i.conflictStatus === 'READY').map((i) => i.profileId));
-              } catch (err) {
-                setError(err.message || 'Failed to load legacy ID recovery preview.');
-              } finally {
-                setLegacyRecoveryLoading(false);
-              }
+            onClick={() => {
+              setView('wizard');
             }}
-            className="min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-bold uppercase tracking-wider cursor-pointer border bg-[#16161A] border-[#2A2A32] text-amber-300 hover:bg-[#1E1E24]"
+            className="px-3.5 py-2 rounded-md bg-red-600 hover:bg-red-700 text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer"
           >
-            Repair Migrated IDs
+            <Upload className="w-3.5 h-3.5" />
+            <span>Start Member Migration</span>
           </button>
+
+          {canRepairIds && (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setAdvancedMenuOpen((o) => !o)}
+                className="px-3 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>Advanced Actions</span>
+                <ChevronDown className="w-3.5 h-3.5" />
+              </button>
+              {advancedMenuOpen && (
+                <div className="absolute right-0 mt-1.5 w-56 bg-white border border-slate-200 rounded-md shadow-lg z-30 py-1">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setAdvancedMenuOpen(false);
+                      if (!window.confirm('Run dry-run scan to repair previously migrated Member IDs and biometric PINs?')) {
+                        return;
+                      }
+                      setLegacyRecoveryOpen(true);
+                      setLegacyRecoveryLoading(true);
+                      try {
+                        const res = await migrationService.previewLegacyIdRecovery(selectedBranchId);
+                        setLegacyRecoveryData(res);
+                        setLegacyRecoverySelected((res.items || []).filter((i) => i.conflictStatus === 'READY').map((i) => i.profileId));
+                      } catch (err) {
+                        setError(err.message || 'Failed to load legacy ID recovery preview.');
+                      } finally {
+                        setLegacyRecoveryLoading(false);
+                      }
+                    }}
+                    className="w-full text-left px-3 py-2 text-xs text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    Repair Migrated IDs
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
+      {/* Navigation */}
+      <div className="flex flex-wrap items-center gap-1 border-b border-slate-200">
+        {[
+          { id: 'entry', label: 'Overview' },
+          { id: 'wizard', label: 'Migrate Members' },
+          { id: 'staff_wizard', label: 'Migrate Staff' },
+          { id: 'history', label: 'Migration History' },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setView(tab.id)}
+            className={`px-3.5 py-2 text-xs font-medium border-b-2 transition-colors cursor-pointer ${
+              view === tab.id
+                ? 'border-red-600 text-red-600'
+                : 'border-transparent text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
       {error && (
-        <div className="p-4 rounded-xl bg-red-950/95 border-2 border-red-500 text-sm font-medium text-red-50 shadow-lg flex items-center gap-2.5" role="alert">
-          <AlertTriangle className="w-5 h-5 text-red-400 shrink-0" />
+        <div className="px-4 py-3 rounded-md bg-red-50 border border-red-200 text-xs font-medium text-red-800 flex items-center gap-2.5" role="alert">
+          <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
           <span>{error}</span>
         </div>
       )}
       {notice && (
-        <div className="p-4 rounded-xl bg-emerald-950/95 border border-emerald-500 text-sm font-medium text-emerald-50 shadow-lg flex items-center gap-2.5">
-          <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+        <div className="px-4 py-3 rounded-md bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-800 flex items-center gap-2.5">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           <span>{notice}</span>
         </div>
       )}
 
       {view === 'entry' && (
-        <div className="space-y-6">
+        <div className="space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="bg-[#16161A] border border-[#2A2A32] rounded-[8px] p-5 flex flex-col justify-between gap-4">
-              <div className="space-y-2">
-                <div className="flex items-center gap-2.5">
-                  <Users className="w-5 h-5 text-[#F24B3D]" />
-                  <h2 className="text-base font-semibold text-[#F5F5F7]">Members</h2>
+            <div className="bg-white border border-slate-200 rounded-lg p-5 flex flex-col justify-between gap-4">
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2">
+                  <Users className="w-4 h-4 text-red-600" />
+                  <h2 className="text-sm font-semibold text-slate-900">Member Migration</h2>
                 </div>
-                <p className="text-xs text-[#9CA0A8] leading-relaxed">
-                  Import existing member profiles, membership plans, historical payments, and biometric user mappings.
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Import member profiles, membership details, payment records and existing biometric PIN mappings.
                 </p>
-                <div className="text-[11px] font-mono text-[#C2C5CC]">
-                  Supported: CSV, XLSX, XLS • Biometric Device Sync
-                </div>
               </div>
-              <div className="flex items-center justify-between pt-2 border-t border-[#26262E]">
+              <div className="flex items-center justify-between pt-3 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => handleDownloadTemplate('MEMBERS', 'xlsx')}
-                  className="text-xs text-[#C2C5CC] hover:text-white inline-flex items-center gap-1 cursor-pointer"
+                  className="text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  Member Template
+                  <span>Download Template</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setView('wizard')}
-                  className="h-9 px-4 rounded-[6px] bg-[#D62E1F] hover:bg-[#BD2417] text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-md bg-red-600 hover:bg-red-700 text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  Start Member Migration
+                  <span>Start Migration</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
 
-            <div className="bg-[#16161A] border border-[#2A2A32] rounded-[8px] p-5 flex flex-col justify-between gap-4">
-              <div className="space-y-2">
-                <div className="flex items-center gap-2.5">
-                  <UserCheck className="w-5 h-5 text-[#F24B3D]" />
-                  <h2 className="text-base font-semibold text-[#F5F5F7]">Staff &amp; Employees</h2>
+            <div className="bg-white border border-slate-200 rounded-lg p-5 flex flex-col justify-between gap-4">
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2">
+                  <UserCheck className="w-4 h-4 text-red-600" />
+                  <h2 className="text-sm font-semibold text-slate-900">Staff Migration</h2>
                 </div>
-                <p className="text-xs text-[#9CA0A8] leading-relaxed">
-                  Import existing employee profiles, branch/department/designation assignments, and biometric machine PIN mappings.
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Import employee and trainer information, department, designation, branch assignments and biometric PIN mappings.
                 </p>
-                <div className="text-[11px] font-mono text-[#C2C5CC]">
-                  Supported: CSV, XLSX, XLS • Leading-Zero PIN Safe
-                </div>
               </div>
-              <div className="flex items-center justify-between pt-2 border-t border-[#26262E]">
+              <div className="flex items-center justify-between pt-3 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => handleDownloadTemplate('EMPLOYEES', 'xlsx')}
-                  className="text-xs text-[#C2C5CC] hover:text-white inline-flex items-center gap-1 cursor-pointer"
+                  className="text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  Employee Template
+                  <span>Download Template</span>
                 </button>
                 <button
                   type="button"
@@ -624,72 +658,43 @@ export default function MigrationCenter() {
                     setStaffSessionId(null);
                     setView('staff_wizard');
                   }}
-                  className="h-9 px-4 rounded-[6px] bg-[#D62E1F] hover:bg-[#BD2417] text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-md bg-red-600 hover:bg-red-700 text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  Start Staff Migration
+                  <span>Start Migration</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
           </div>
 
-          <div className="bg-[#16161A] border border-[#2A2A32] rounded-[8px] p-5 space-y-3">
+          <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-sm font-semibold text-[#F5F5F7]">
-                <History className="w-4 h-4 text-[#F24B3D]" />
-                <span>Recent Migration History</span>
-              </div>
+              <h3 className="text-sm font-semibold text-slate-900">Recent Migrations</h3>
               {sessions.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setView('history')}
-                  className="text-xs text-[#F24B3D] hover:underline cursor-pointer"
+                  className="text-xs font-medium text-red-600 hover:underline cursor-pointer"
                 >
-                  View all
+                  View all history
                 </button>
               )}
             </div>
-            {sessions.length === 0 ? (
-              <p className="text-xs text-[#9CA0A8]">No migrations run yet. Choose Members or Staff &amp; Employees above to begin.</p>
-            ) : (
-              <div className="space-y-2">
-                {sessions.slice(0, 5).map((s) => {
-                  const isStaff = s.migrationType === 'STAFF' || (s.sources || []).some((src) => src.category === 'EMPLOYEES');
-                  return (
-                    <div key={s._id} className="p-3 rounded-[6px] bg-[#111114] border border-[#2A2A32] flex flex-wrap items-center justify-between gap-3 text-xs">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-medium ${isStaff ? 'bg-sky-500/10 text-sky-400 border border-sky-500/25' : 'bg-[#1E1E24] text-[#C2C5CC] border border-[#2A2A32]'}`}>
-                          {isStaff ? 'Staff & Employees' : 'Members'}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="font-medium text-[#F5F5F7] truncate">{s.name}</div>
-                          <div className="text-[11px] font-mono text-[#9CA0A8]">
-                            {s.status} • Imported: {s.progress?.succeeded || 0} • Skipped: {s.progress?.skipped || 0} • Failed: {s.progress?.failed || 0}
-                          </div>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (isStaff) {
-                            setStaffSessionId(s._id);
-                            setView('staff_wizard');
-                          } else {
-                            setView('wizard');
-                            refreshActiveSession(s._id).then(() => {
-                              setStep(['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'ROLLED_BACK'].includes(s.status) ? 5 : 2);
-                            });
-                          }
-                        }}
-                        className="px-3 py-1.5 rounded-[6px] bg-[#1E1E24] text-[#F5F5F7] font-medium cursor-pointer"
-                      >
-                        Open
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+            <MigrationHistoryTable
+              sessions={sessions.slice(0, 5)}
+              branches={branches}
+              onOpenSession={(s, isStaff) => {
+                if (isStaff) {
+                  setStaffSessionId(s._id);
+                  setView('staff_wizard');
+                } else {
+                  setView('wizard');
+                  refreshActiveSession(s._id).then(() => {
+                    setStep(['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'ROLLED_BACK'].includes(s.status) ? 5 : 2);
+                  });
+                }
+              }}
+            />
           </div>
         </div>
       )}
@@ -710,8 +715,8 @@ export default function MigrationCenter() {
 
       {view === 'wizard' && (
         <div className="space-y-5">
-          {/* 5-Step Progress Bar */}
-          <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-3">
+          {/* 5-Step Compact Progress Stepper */}
+          <div className="bg-white border border-slate-200 rounded-lg p-3">
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
               {STEPS.map((st) => (
                 <button
@@ -719,15 +724,26 @@ export default function MigrationCenter() {
                   type="button"
                   disabled={st.id > 1 && !activeSession}
                   onClick={() => setStep(st.id)}
-                  className={`px-3 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider text-center cursor-pointer border disabled:opacity-40 ${
+                  className={`px-3 py-2 rounded-md text-xs font-medium text-left flex items-center gap-2 cursor-pointer border disabled:opacity-40 ${
                     step === st.id
-                      ? 'bg-[#F03B2E] border-[#F03B2E] text-white'
+                      ? 'bg-red-50 border-red-600 text-red-700'
                       : st.id < step
-                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                        : 'bg-[#111114] border-[#2A2A32] text-[#9CA0A8]'
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                        : 'bg-slate-50 border-slate-200 text-slate-500'
                   }`}
                 >
-                  {st.title}
+                  <span
+                    className={`w-5 h-5 rounded-full text-[11px] font-semibold inline-flex items-center justify-center shrink-0 ${
+                      step === st.id
+                        ? 'bg-red-600 text-white'
+                        : st.id < step
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-slate-200 text-slate-600'
+                    }`}
+                  >
+                    {st.id < step ? '✓' : st.id}
+                  </span>
+                  <span className="truncate">{st.title}</span>
                 </button>
               ))}
             </div>
@@ -1445,49 +1461,71 @@ export default function MigrationCenter() {
             </div>
           )}
 
-          {/* STEP 4: REVIEW & MIGRATE */}
+          {/* STEP 4: REVIEW & CONFIRM */}
           {step === 4 && activeSession && (
-            <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-6 space-y-5">
+            <div className="bg-white border border-slate-200 rounded-lg p-6 space-y-5">
               <div>
-                <h2 className="font-display text-lg font-bold uppercase text-[#F5F5F7]">Confirm Migration</h2>
-                <p className="text-xs text-[#9CA0A8] mt-1">
-                  New continuous sequential GymOS Member IDs will be allocated automatically for all new members. Original IDs from your report are preserved for reference.
+                <h2 className="text-base font-semibold text-slate-900">Review and confirm migration</h2>
+                <p className="text-xs text-slate-500 mt-1">
+                  Verify record counts, branch assignment, and biometric device synchronization actions before starting.
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                <div className="p-3.5 rounded-lg bg-[#111114] border border-[#2A2A32]">
-                  <span className="text-[#9CA0A8] block">Members to Import</span>
-                  <strong className="text-lg text-[#F5F5F7]">{preview?.newMembers ?? counts.newMems}</strong>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+                <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
+                  <span className="text-slate-500 block">Total detected</span>
+                  <strong className="text-lg text-slate-900">{preview?.totalRecords ?? counts.total}</strong>
                 </div>
-                <div className="p-3.5 rounded-lg bg-[#111114] border border-[#2A2A32]">
-                  <span className="text-[#9CA0A8] block">Existing Reconciled</span>
-                  <strong className="text-lg text-[#F5F5F7]">{preview?.existingMembers ?? counts.existing}</strong>
+                <div className="p-3 rounded-md bg-emerald-50/70 border border-emerald-200">
+                  <span className="text-emerald-700 block">Valid records</span>
+                  <strong className="text-lg text-emerald-800">{preview?.validRecords ?? counts.newMems + counts.existing}</strong>
                 </div>
-                <div className="p-3.5 rounded-lg bg-[#111114] border border-[#2A2A32]">
-                  <span className="text-[#9CA0A8] block">Memberships</span>
-                  <strong className="text-lg text-[#F5F5F7]">{preview?.membershipsToImport ?? 0}</strong>
+                <div className="p-3 rounded-md bg-red-50/70 border border-red-200">
+                  <span className="text-red-700 block">Invalid records</span>
+                  <strong className="text-lg text-red-800">{preview?.invalidRecords ?? counts.invalid}</strong>
                 </div>
-                <div className="p-3.5 rounded-lg bg-[#111114] border border-[#2A2A32]">
-                  <span className="text-[#9CA0A8] block">Plans</span>
-                  <strong className="text-lg text-[#F5F5F7]">{extractedPlans.length}</strong>
+                <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
+                  <span className="text-slate-500 block">Existing records</span>
+                  <strong className="text-lg text-slate-900">{preview?.existingMembers ?? counts.existing}</strong>
+                </div>
+                <div className="p-3 rounded-md bg-amber-50/70 border border-amber-200">
+                  <span className="text-amber-800 block">Duplicate records</span>
+                  <strong className="text-lg text-amber-900">{preview?.duplicateRecords ?? 0}</strong>
                 </div>
               </div>
 
-              <div className="p-4 rounded-xl bg-[#111114] border border-[#2A2A32] space-y-2 text-xs">
-                <div><strong>Destination Branch:</strong> {branches.find((b) => b._id === selectedBranchId)?.name || 'Selected Branch'}</div>
-                <div><strong>GymOS Member ID Allocation:</strong> Automatic continuous sequential IDs (source IDs preserved as external reference)</div>
+              <div className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-2 text-xs text-slate-700">
                 <div>
-                  <strong>Biometric Devices:</strong>{' '}
-                  {!syncBiometrics || selectedDeviceIds.length === 0
-                    ? 'Skipped (Member-only migration — devices can be synced later)'
-                    : `${selectedDeviceIds.length} device(s) selected (${branchDevices.filter((d) => selectedDeviceIds.includes(d._id)).map((d) => `${d.deviceName} [${d.connectionStatus}]`).join(', ')})`}
+                  <strong>Selected branch:</strong>{' '}
+                  {branches.find((b) => b._id === selectedBranchId)?.name || 'Selected Branch'}
                 </div>
-                <div><strong>Existing Biometric Enrollments:</strong> Preserved safely without overwriting fingerprints or face templates.</div>
+                <div>
+                  <strong>Selected biometric devices:</strong>{' '}
+                  {!syncBiometrics || selectedDeviceIds.length === 0
+                    ? 'None (database-only import; devices can be synced later)'
+                    : `${selectedDeviceIds.length} device(s) — ${branchDevices
+                        .filter((d) => selectedDeviceIds.includes(d._id))
+                        .map((d) => `${d.deviceName} (${d.connectionStatus})`)
+                        .join(', ')}`}
+                </div>
+                <div>
+                  <strong>Expected import actions:</strong>{' '}
+                  Create {preview?.newMembers ?? counts.newMems} new member(s), reconcile {preview?.existingMembers ?? counts.existing} existing member(s), import {preview?.membershipsToImport ?? 0} membership(s) and {preview?.paymentsToImport ?? 0} payment(s), preserving original Member IDs and biometric PINs.
+                </div>
+                <div>
+                  <strong>Expected biometric synchronization actions:</strong>{' '}
+                  {!syncBiometrics || selectedDeviceIds.length === 0
+                    ? 'No device commands will be queued.'
+                    : 'Reconcile existing device users without overwriting fingerprints/face templates, and queue missing device users for synchronization.'}
+                </div>
               </div>
 
               <div className="flex justify-between pt-2">
-                <button type="button" onClick={() => setStep(3)} className="min-h-[42px] px-4 rounded-lg bg-[#1E1E24] text-xs text-[#F5F5F7] cursor-pointer">
+                <button
+                  type="button"
+                  onClick={() => setStep(3)}
+                  className="px-4 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+                >
                   ← Back
                 </button>
                 <button
@@ -1495,9 +1533,9 @@ export default function MigrationCenter() {
                   disabled={busy || executionAvailability?.available === false}
                   onClick={handleConfirmAndMigrate}
                   title={executionAvailability?.available === false ? (executionAvailability?.userMessage || 'Migration service temporarily unavailable') : ''}
-                  className="min-h-[44px] px-6 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold uppercase inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-medium inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
-                  <Play className="w-4 h-4" />
+                  <Play className="w-3.5 h-3.5" />
                   <span>{busy ? 'Starting Migration...' : 'Confirm & Start Migration'}</span>
                 </button>
               </div>
@@ -1506,198 +1544,45 @@ export default function MigrationCenter() {
 
           {/* STEP 5: RESULTS */}
           {step === 5 && activeSession && (
-            <div className="space-y-5">
-              <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-6 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 className="font-display text-lg font-bold uppercase text-[#F5F5F7]">
-                      Migration Results
-                    </h2>
-                    <span className="text-xs font-mono text-[#9CA0A8]">
-                      Database Status: <strong className="text-[#F5F5F7]">{activeSession.status}</strong> • Biometric Sync: <strong className="text-[#F5F5F7]">{syncStats.status || 'NOT_STARTED'}</strong>
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => refreshActiveSession(activeSession._id)}
-                    className="min-h-[36px] px-3 rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-xs text-[#F5F5F7] inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    <span>Refresh</span>
-                  </button>
-                </div>
-
-                {activeSession.status === 'RUNNING' && (
-                  <div className="space-y-1.5">
-                    <div className="flex justify-between text-xs font-mono">
-                      <span>{prog.stage}</span>
-                      <span>{prog.processed || 0} / {prog.total || 0} ({pct}%)</span>
-                    </div>
-                    <div className="w-full h-2.5 bg-[#111114] rounded-full overflow-hidden">
-                      <div className="h-full bg-[#F03B2E]" style={{ width: `${pct}%` }} />
-                    </div>
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {/* Member Database Migration */}
-                  <div className="p-4 rounded-xl bg-[#111114] border border-[#2A2A32] space-y-3">
-                    <div className="text-xs font-bold uppercase text-[#F5F5F7]">Member Database Migration</div>
-                    <div className="grid grid-cols-2 gap-2 text-xs">
-                      <div className="p-2.5 rounded bg-[#16161A]">Imported / Reconciled: <strong>{prog.succeeded || 0}</strong></div>
-                      <div className="p-2.5 rounded bg-[#16161A]">Skipped Duplicates: <strong>{prog.skipped || 0}</strong></div>
-                      <div className="p-2.5 rounded bg-[#16161A]">Failed Records: <strong>{prog.failed || 0}</strong></div>
-                      <div className="p-2.5 rounded bg-[#16161A]">Total Processed: <strong>{prog.processed || 0}</strong></div>
-                    </div>
-                  </div>
-
-                  {/* Biometric Synchronization */}
-                  <div className="p-4 rounded-xl bg-[#111114] border border-[#2A2A32] space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="text-xs font-bold uppercase text-[#F5F5F7]">Biometric Synchronization</div>
-                      {syncStats.status === 'PENDING_SYNC' && (
-                        <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">PENDING DEVICE SYNC</span>
-                      )}
-                    </div>
-                    <div className="grid grid-cols-2 gap-2 text-xs">
-                      <div className="p-2.5 rounded bg-[#16161A]">Device Associations: <strong>{syncStats.totalAssociations || 0}</strong></div>
-                      <div className="p-2.5 rounded bg-[#16161A]">Queued / Sending: <strong>{(syncStats.queued || 0) + (syncStats.synchronizing || 0)}</strong></div>
-                      <div className="p-2.5 rounded bg-[#16161A]">Acknowledged: <strong>{syncStats.acknowledged || 0}</strong></div>
-                      <div className="p-2.5 rounded bg-[#16161A]">Failed: <strong>{syncStats.failed || 0}</strong></div>
-                      <div className="p-2.5 rounded bg-[#16161A]">Existing Retained: <strong>{syncStats.existingRetained || 0}</strong></div>
-                      <div className="p-2.5 rounded bg-[#16161A]">Physical Enroll Pending: <strong>{syncStats.physicalEnrollmentRequired || 0}</strong></div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap gap-2.5 pt-2">
-                  <Link to="/admin/clients" className="min-h-[40px] px-4 py-2 rounded-lg bg-[#F03B2E] text-white text-xs font-bold uppercase inline-flex items-center gap-1.5">
-                    <Users className="w-4 h-4" />
-                    <span>View Migrated Members</span>
-                  </Link>
-                  <Link to="/admin/biometric" className="min-h-[40px] px-4 py-2 rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-xs text-[#F5F5F7] font-bold uppercase inline-flex items-center gap-1.5">
-                    <Fingerprint className="w-4 h-4" />
-                    <span>View Biometric Devices</span>
-                  </Link>
-                  {syncStats.failed > 0 && (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={async () => {
-                        await migrationService.retryBiometricSync(activeSession._id);
-                        await refreshActiveSession(activeSession._id);
-                        setNotice('Retried failed biometric synchronization jobs.');
-                      }}
-                      className="min-h-[40px] px-4 py-2 rounded-lg bg-amber-600 text-white text-xs font-bold uppercase cursor-pointer"
-                    >
-                      Retry Failed Synchronization
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={handleDownloadErrorsCsv}
-                    className="min-h-[40px] px-4 py-2 rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-xs text-[#F5F5F7] inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Download className="w-4 h-4" />
-                    <span>Download Migration Report</span>
-                  </button>
-                  {['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED'].includes(activeSession.status) && (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={async () => {
-                        const res = await migrationService.previewRollback(activeSession._id);
-                        setRollbackPreview(res.preview);
-                      }}
-                      className="min-h-[40px] px-4 py-2 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 inline-flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <RotateCcw className="w-4 h-4" />
-                      <span>Rollback Migration</span>
-                    </button>
-                  )}
-                </div>
-
-                {rollbackPreview && (
-                  <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs space-y-2">
-                    <div className="font-bold text-rose-200">
-                      Rollback Preview: {rollbackPreview.eligibleForRollback} migration-created record(s) eligible for removal.
-                    </div>
-                    <div className="text-rose-300">{rollbackPreview.note}</div>
-                    {rollbackPreview.blockedClientsWithPostMigrationActivity > 0 ? (
-                      <div className="text-amber-300">
-                        Blocked: {rollbackPreview.blockedClientsWithPostMigrationActivity} member(s) already have post-migration attendance or payments.
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={async () => {
-                          await migrationService.executeRollback(activeSession._id);
-                          setRollbackPreview(null);
-                          await refreshActiveSession(activeSession._id);
-                          setNotice('Migration rolled back cleanly.');
-                        }}
-                        className="px-4 py-2 rounded bg-rose-600 text-white font-bold uppercase cursor-pointer"
-                      >
-                        Confirm Rollback
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
+            <MigrationResultsPanel
+              session={activeSession}
+              biometricSyncSummary={syncStats}
+              onRefreshSession={refreshActiveSession}
+              onPauseSession={async () => {
+                await migrationService.pauseSession(activeSession._id);
+                await refreshActiveSession(activeSession._id);
+              }}
+              onCancelSession={async () => {
+                await migrationService.cancelSession(activeSession._id);
+                await refreshActiveSession(activeSession._id);
+              }}
+              busy={busy}
+            />
           )}
         </div>
       )}
 
       {/* HISTORY */}
       {view === 'history' && (
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-5 space-y-3">
-          <div className="flex items-center gap-2 text-sm font-bold uppercase text-[#F5F5F7]">
-            <History className="w-4 h-4 text-[#F03B2E]" />
-            <span>Past Migration Sessions</span>
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-slate-900">Migration History</h2>
           </div>
-          {sessions.length === 0 ? (
-            <p className="text-xs text-[#9CA0A8]">No migration sessions yet.</p>
-          ) : (
-            <div className="space-y-2">
-              {sessions.map((s) => {
-                const isStaff = s.migrationType === 'STAFF' || (s.sources || []).some((src) => src.category === 'EMPLOYEES');
-                return (
-                  <div key={s._id} className="p-3.5 rounded-[6px] bg-[#111114] border border-[#2A2A32] flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-medium ${isStaff ? 'bg-sky-500/10 text-sky-400 border border-sky-500/25' : 'bg-[#1E1E24] text-[#C2C5CC] border border-[#2A2A32]'}`}>
-                          {isStaff ? 'Staff & Employees' : 'Members'}
-                        </span>
-                        <span className="font-bold text-[#F5F5F7]">{s.name}</span>
-                      </div>
-                      <div className="text-[11px] font-mono text-[#9CA0A8]">
-                        {s.status} • Total: {s.progress?.total || 0} • Imported: {s.progress?.succeeded || 0} • Skipped: {s.progress?.skipped || 0} • Failed: {s.progress?.failed || 0} • {new Date(s.createdAt).toLocaleString()}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (isStaff) {
-                          setStaffSessionId(s._id);
-                          setView('staff_wizard');
-                        } else {
-                          setView('wizard');
-                          refreshActiveSession(s._id).then(() => {
-                            setStep(['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'ROLLED_BACK'].includes(s.status) ? 5 : 2);
-                          });
-                        }
-                      }}
-                      className="px-3 py-1.5 rounded-[6px] bg-[#1E1E24] text-[#F5F5F7] font-bold cursor-pointer"
-                    >
-                      Open
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+          <MigrationHistoryTable
+            sessions={sessions}
+            branches={branches}
+            onOpenSession={(s, isStaff) => {
+              if (isStaff) {
+                setStaffSessionId(s._id);
+                setView('staff_wizard');
+              } else {
+                setView('wizard');
+                refreshActiveSession(s._id).then(() => {
+                  setStep(['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'ROLLED_BACK'].includes(s.status) ? 5 : 2);
+                });
+              }
+            }}
+          />
         </div>
       )}
 

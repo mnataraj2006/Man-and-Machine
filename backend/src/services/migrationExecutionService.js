@@ -63,7 +63,7 @@ const acquireExecutionLease = async ({ sessionId, tenantId, ownerId }) => {
     {
       _id: sessionId,
       tenantId,
-      status: { $in: ['APPROVED', 'PAUSED', 'PARTIALLY_COMPLETED', 'RUNNING'] },
+      status: { $in: ['APPROVED', 'PAUSED', 'PARTIALLY_COMPLETED', 'FAILED', 'RUNNING'] },
       $or: [
         { 'executionLease.ownerId': null },
         { 'executionLease.ownerId': { $exists: false } },
@@ -204,6 +204,85 @@ const emitMigrationProgress = (tenantId, sessionId, payload) => {
   } catch {
     // Non-fatal in standalone worker or test environment
   }
+};
+
+const classifyStagingFailure = ({ errorMessage = '', validationErrors = [], matchStatus = '', matchEvidence = [], record = null, sessionRecentErrors = [] } = {}) => {
+  let reason = String(errorMessage || '').trim();
+  if (!reason && Array.isArray(validationErrors) && validationErrors.length > 0) {
+    reason = validationErrors.filter(Boolean).join('; ');
+  }
+  if (!reason && Array.isArray(matchEvidence) && matchEvidence.length > 0 && ['EXISTING_CONFLICT', 'PIN_CONFLICT', 'DEVICE_CONFLICT', 'MANUAL_REVIEW'].includes(matchStatus)) {
+    reason = matchEvidence.filter(Boolean).join('; ');
+  }
+  if (!reason && record && Array.isArray(sessionRecentErrors) && sessionRecentErrors.length > 0) {
+    const rowPrefix = `Row ${Number(record.rowIndex || 0) + 1} (`;
+    const matched = sessionRecentErrors.find((e) => typeof e === 'string' && e.startsWith(rowPrefix));
+    if (matched) reason = matched;
+  }
+  if (!reason) {
+    reason = 'Original failure reason was not recorded.';
+  }
+
+  const lower = reason.toLowerCase();
+  let affectedField = 'record';
+  let suggestedResolution = 'Review the record details, correct invalid fields, and retry import.';
+  let retryEligible = true;
+
+  if (lower.includes('member id') || lower.includes('clientid') || lower.includes('legacymemberid')) {
+    affectedField = 'legacyMemberId';
+    suggestedResolution = 'Update the Member ID to a unique value or link to the existing member record.';
+  } else if (lower.includes('biometric pin') || lower.includes('pin ')) {
+    affectedField = 'biometricPin';
+    suggestedResolution = 'Assign a unique numeric biometric PIN or resolve the PIN conflict.';
+  } else if (lower.includes('phone')) {
+    affectedField = 'phone';
+    suggestedResolution = 'Enter a valid 10-digit phone number or link to the existing profile.';
+  } else if (lower.includes('email')) {
+    affectedField = 'email';
+    suggestedResolution = 'Enter a valid unique email address.';
+  } else if (lower.includes('date of birth') || lower.includes('dob')) {
+    affectedField = 'dateOfBirth';
+    suggestedResolution = 'Provide a valid date in YYYY-MM-DD or DD/MM/YYYY format.';
+  } else if (lower.includes('start date') || lower.includes('startdate')) {
+    affectedField = 'startDate';
+    suggestedResolution = 'Provide a valid membership start date.';
+  } else if (lower.includes('expiry') || lower.includes('end date')) {
+    affectedField = 'expiryDate';
+    suggestedResolution = 'Provide a valid membership expiry date after the start date.';
+  } else if (lower.includes('date')) {
+    affectedField = 'joiningDate';
+    suggestedResolution = 'Provide a valid date in YYYY-MM-DD or DD/MM/YYYY format.';
+  } else if (lower.includes('branch')) {
+    affectedField = 'branchName';
+    suggestedResolution = 'Assign a valid active branch or map the branch name.';
+  } else if (lower.includes('plan')) {
+    affectedField = 'planName';
+    suggestedResolution = 'Map or enter a valid membership plan name.';
+  } else if (lower.includes('member not found') || lower.includes('reference')) {
+    affectedField = 'memberRef';
+    suggestedResolution = 'Ensure the referenced member exists or update the Member Reference ID.';
+  } else if (lower.includes('department')) {
+    affectedField = 'department';
+    suggestedResolution = 'Provide or map a valid department.';
+  } else if (lower.includes('designation')) {
+    affectedField = 'designation';
+    suggestedResolution = 'Provide or map a valid designation.';
+  } else if (lower.includes('name')) {
+    affectedField = 'fullName';
+    suggestedResolution = 'Provide a non-empty full name.';
+  } else if (lower.includes('duplicate')) {
+    affectedField = 'duplicate';
+    suggestedResolution = 'Skip duplicate row or update the identifying ID/phone before retrying.';
+  } else if (reason === 'Original failure reason was not recorded.') {
+    suggestedResolution = 'Review the row data below, verify required fields (name, phone, ID, dates), and retry.';
+  }
+
+  return {
+    failureReason: reason,
+    affectedField,
+    suggestedResolution,
+    retryEligible,
+  };
 };
 
 /**
@@ -602,7 +681,15 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
             ? await ClientProfile.findOne({ _id: rec.matchedClientProfileId, tenantId }).lean()
             : await resolveMemberProfile(d.memberRef);
           if (!profile) {
-            queueStagingUpdate(rec._id, { executionStatus: 'FAILED', executionError: `Member not found for payment reference "${d.memberRef}".` });
+            const payErr = `Member not found for payment reference "${d.memberRef}".`;
+            const classified = classifyStagingFailure({ errorMessage: payErr, record: rec });
+            queueStagingUpdate(rec._id, {
+              executionStatus: 'FAILED',
+              executionError: classified.failureReason,
+              affectedField: classified.affectedField,
+              suggestedResolution: classified.suggestedResolution,
+              retryEligible: classified.retryEligible,
+            });
             batchFailed += 1;
             continue;
           }
@@ -668,7 +755,15 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
             ? await ClientProfile.findOne({ _id: rec.matchedClientProfileId, tenantId }).lean()
             : await resolveMemberProfile(d.memberRef);
           if (!profile) {
-            queueStagingUpdate(rec._id, { executionStatus: 'FAILED', executionError: `Member not found for attendance reference "${d.memberRef}".` });
+            const attErr = `Member not found for attendance reference "${d.memberRef}".`;
+            const classified = classifyStagingFailure({ errorMessage: attErr, record: rec });
+            queueStagingUpdate(rec._id, {
+              executionStatus: 'FAILED',
+              executionError: classified.failureReason,
+              affectedField: classified.affectedField,
+              suggestedResolution: classified.suggestedResolution,
+              retryEligible: classified.retryEligible,
+            });
             batchFailed += 1;
             continue;
           }
@@ -1521,9 +1616,13 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
           });
           batchSucceeded += 1;
         } catch (rowErr) {
+          const classified = classifyStagingFailure({ errorMessage: rowErr.message, record: rec });
           queueStagingUpdate(rec._id, {
             executionStatus: 'FAILED',
-            executionError: rowErr.message,
+            executionError: classified.failureReason,
+            affectedField: classified.affectedField,
+            suggestedResolution: classified.suggestedResolution,
+            retryEligible: classified.retryEligible,
           });
           batchFailed += 1;
           if (batchErrors.length < 10) batchErrors.push(`Row ${rec.rowIndex + 1} (${category}): ${rowErr.message}`);
@@ -1572,7 +1671,8 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
   }
 
   // Post-execution database & financial reconciliation
-  const [processedCount, failedCount, skippedCount, createdPaymentRecs] = await Promise.all([
+  const [totalStagingCount, processedCount, failedCount, skippedCount, createdPaymentRecs] = await Promise.all([
+    MigrationStagingRecord.countDocuments({ sessionId: session._id, tenantId }),
     MigrationStagingRecord.countDocuments({ sessionId: session._id, tenantId, executionStatus: 'PROCESSED' }),
     MigrationStagingRecord.countDocuments({ sessionId: session._id, tenantId, executionStatus: 'FAILED' }),
     MigrationStagingRecord.countDocuments({ sessionId: session._id, tenantId, executionStatus: 'SKIPPED' }),
@@ -1601,14 +1701,17 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
   }
 
   const biometricSyncSummary = await computeSessionBiometricSyncSummary({ sessionId: session._id, tenantId });
-  const finalStatus =
-    failedCount > 0 || Math.abs(financialDiscrepancy) > 0.01
+  const isEmptyExecution = processedCount === 0 && failedCount === 0 && skippedCount === 0;
+  const finalStatus = isEmptyExecution
+    ? 'FAILED'
+    : failedCount > 0 || Math.abs(financialDiscrepancy) > 0.01
       ? processedCount > 0
         ? 'PARTIALLY_COMPLETED'
         : 'FAILED'
       : 'COMPLETED';
-  const finalStage =
-    biometricSyncSummary.queued > 0 || biometricSyncSummary.synchronizing > 0
+  const finalStage = isEmptyExecution
+    ? 'EMPTY_MIGRATION'
+    : biometricSyncSummary.queued > 0 || biometricSyncSummary.synchronizing > 0
       ? 'BIOMETRIC_SYNC_PENDING'
       : finalStatus;
 
@@ -1618,6 +1721,11 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
       $set: {
         status: finalStatus,
         'progress.stage': finalStage,
+        'progress.total': totalStagingCount,
+        'progress.processed': processedCount + failedCount + skippedCount,
+        'progress.succeeded': processedCount,
+        'progress.failed': failedCount,
+        'progress.skipped': skippedCount,
         'progress.completedAt': new Date(),
         'executionLease.ownerId': null,
         'executionLease.expiresAt': null,
@@ -1819,11 +1927,13 @@ const computeSessionBiometricSyncSummary = async ({ sessionId, tenantId }) => {
     return {
       totalAssociations: 0,
       queued: 0,
+      processing: 0,
       synchronizing: 0,
       acknowledged: 0,
       failed: 0,
       existingRetained: 0,
       physicalEnrollmentRequired: 0,
+      unknownEnrollmentStatus: 0,
       identityReconciliationRequired: 0,
       status: 'NOT_STARTED',
     };
@@ -1836,23 +1946,35 @@ const computeSessionBiometricSyncSummary = async ({ sessionId, tenantId }) => {
 
   const [mappings, syncJobs, enrollments] = await Promise.all([
     BiometricUserMapping.countDocuments({ tenantId, status: 'ACTIVE', $or: orTargetFilter }),
-    BiometricDeviceSyncJob.find({ $or: orTargetFilter })
+    BiometricDeviceSyncJob.find({ tenantId, $or: orTargetFilter })
       .select('status responseStatus')
       .lean(),
     BiometricEnrollment.find({ tenantId, $or: orTargetFilter })
-      .select('status enrollmentOrigin')
+      .select('status enrollmentOrigin existingEnrollmentVerificationStatus faceEnrollmentStatus fingerprintEnrollmentStatus')
       .lean(),
   ]);
 
   const queued = syncJobs.filter((j) => j.status === 'PENDING').length;
-  const synchronizing = syncJobs.filter((j) => j.status === 'SENT').length;
+  const processing = syncJobs.filter((j) => j.status === 'SENT').length;
   const acknowledged = syncJobs.filter((j) => ['ACKNOWLEDGED', 'VERIFIED'].includes(j.status)).length;
   const failed = syncJobs.filter((j) => j.status === 'FAILED').length;
   const existingRetained = enrollments.filter(
-    (e) => e.enrollmentOrigin === 'MIGRATED_EXISTING' || e.status === 'DEVICE_USER_READY'
+    (e) =>
+      e.enrollmentOrigin === 'MIGRATED_EXISTING' ||
+      e.status === 'EXISTING_ENROLLMENT_VERIFIED' ||
+      e.status === 'DEVICE_USER_READY'
   ).length;
-  const physicalEnrollmentRequired = enrollments.filter((e) =>
-    ['AWAITING_PHYSICAL_ENROLLMENT', 'EXISTING_ENROLLMENT_AWAITING_VERIFICATION', 'DEVICE_USER_READY'].includes(e.status)
+  const physicalEnrollmentRequired = enrollments.filter(
+    (e) =>
+      e.enrollmentOrigin !== 'MIGRATED_EXISTING' &&
+      ['AWAITING_PHYSICAL_ENROLLMENT', 'DEVICE_USER_READY'].includes(e.status) &&
+      e.faceEnrollmentStatus !== 'ENROLLED' &&
+      e.fingerprintEnrollmentStatus !== 'ENROLLED'
+  ).length;
+  const unknownEnrollmentStatus = enrollments.filter(
+    (e) =>
+      e.status === 'EXISTING_ENROLLMENT_AWAITING_VERIFICATION' ||
+      ['UNKNOWN', 'AWAITING_VERIFICATION_SCAN'].includes(e.existingEnrollmentVerificationStatus)
   ).length;
   const identityReconciliationRequired = syncJobs.filter((j) =>
     ['IDENTITY_UNVERIFIED', 'IDENTITY_CONFLICT'].includes(j.responseStatus)
@@ -1861,9 +1983,9 @@ const computeSessionBiometricSyncSummary = async ({ sessionId, tenantId }) => {
   let status = 'NOT_STARTED';
   if (mappings === 0 && syncJobs.length === 0) {
     status = 'NOT_STARTED';
-  } else if (failed > 0 && queued === 0 && synchronizing === 0) {
-    status = 'PARTIAL_FAILURE';
-  } else if (queued > 0 || synchronizing > 0) {
+  } else if (failed > 0 && queued === 0 && processing === 0) {
+    status = acknowledged > 0 || existingRetained > 0 ? 'PARTIAL_FAILURE' : 'FAILED';
+  } else if (queued > 0 || processing > 0) {
     status = 'PENDING_SYNC';
   } else {
     status = 'COMPLETED';
@@ -1872,17 +1994,260 @@ const computeSessionBiometricSyncSummary = async ({ sessionId, tenantId }) => {
   return {
     totalAssociations: mappings,
     queued,
-    synchronizing,
+    processing,
+    synchronizing: processing,
     acknowledged,
     failed,
     existingRetained,
     physicalEnrollmentRequired,
+    unknownEnrollmentStatus,
     identityReconciliationRequired,
     status,
   };
 };
 
+const activeBiometricRetrySessions = new Set();
+
 const retrySessionBiometricSync = async ({ sessionId, tenantId, actorUserId = null }) => {
+  const lockKey = `${String(tenantId)}:${String(sessionId)}`;
+  if (activeBiometricRetrySessions.has(lockKey)) {
+    const summary = await computeSessionBiometricSyncSummary({ sessionId, tenantId });
+    return {
+      alreadyInProgress: true,
+      eligibleCount: summary.failed,
+      acceptedCount: 0,
+      rejectedCount: 0,
+      retriedCount: 0,
+      queued: summary.queued,
+      processing: summary.processing,
+      acknowledged: summary.acknowledged,
+      failed: summary.failed,
+      deviceStatuses: [],
+      failureReasons: [],
+      message: 'Synchronization retry is already in progress for this session.',
+      biometricSyncSummary: summary,
+    };
+  }
+
+  activeBiometricRetrySessions.add(lockKey);
+  try {
+    const BridgeRegistration = require('../models/BridgeRegistration');
+    const [clientRecs, employeeRecs] = await Promise.all([
+      MigrationStagingRecord.find({
+        sessionId,
+        tenantId,
+        executionStatus: 'PROCESSED',
+        createdTargetModel: 'ClientProfile',
+        createdTargetId: { $ne: null },
+      })
+        .select('createdTargetId')
+        .lean(),
+      MigrationStagingRecord.find({
+        sessionId,
+        tenantId,
+        executionStatus: 'PROCESSED',
+        createdTargetModel: 'Employee',
+        createdTargetId: { $ne: null },
+      })
+        .select('createdTargetId')
+        .lean(),
+    ]);
+    const clientIds = clientRecs.map((r) => r.createdTargetId);
+    const employeeIds = employeeRecs.map((r) => r.createdTargetId);
+    const orTargetFilter = [
+      ...(clientIds.length > 0 ? [{ clientProfileId: { $in: clientIds } }] : []),
+      ...(employeeIds.length > 0 ? [{ employeeId: { $in: employeeIds } }] : []),
+    ];
+
+    const failedJobs = orTargetFilter.length > 0
+      ? await BiometricDeviceSyncJob.find({
+          tenantId,
+          status: 'FAILED',
+          $or: orTargetFilter,
+        }).lean()
+      : [];
+
+    if (failedJobs.length === 0) {
+      const biometricSyncSummary = await computeSessionBiometricSyncSummary({ sessionId, tenantId });
+      await MigrationSession.updateOne({ _id: sessionId, tenantId }, { $set: { biometricSyncSummary } });
+      return {
+        eligibleCount: 0,
+        acceptedCount: 0,
+        rejectedCount: 0,
+        retriedCount: 0,
+        queued: biometricSyncSummary.queued,
+        processing: biometricSyncSummary.processing,
+        acknowledged: biometricSyncSummary.acknowledged,
+        failed: biometricSyncSummary.failed,
+        deviceStatuses: [],
+        failureReasons: [],
+        message: 'No eligible failed synchronization records found.',
+        biometricSyncSummary,
+      };
+    }
+
+    const deviceIds = Array.from(new Set(failedJobs.map((j) => String(j.deviceId)).filter(Boolean)));
+    const [devices, bridges] = await Promise.all([
+      BiometricDevice.find({ _id: { $in: deviceIds }, tenantId }).lean(),
+      BridgeRegistration.find({ tenantId, status: { $ne: 'REVOKED' } })
+        .select('branchId bridgeName status lastHeartbeatAt')
+        .lean(),
+    ]);
+
+    const deviceMap = new Map(devices.map((d) => [String(d._id), d]));
+    const bridgeByBranch = new Map();
+    for (const br of bridges) {
+      if (br.branchId) bridgeByBranch.set(String(br.branchId), br);
+    }
+
+    const deviceStatuses = [];
+    const deviceAvailability = new Map();
+    for (const dev of devices) {
+      const bridge = bridgeByBranch.get(String(dev.branchId)) || null;
+      const lastHb = dev.lastHeartbeatAt ? new Date(dev.lastHeartbeatAt).getTime() : 0;
+      const devOnline = dev.status === 'ONLINE' || (lastHb > 0 && Date.now() - lastHb < 5 * 60 * 1000);
+      const bridgeOnline = Boolean(bridge && bridge.status === 'ONLINE');
+      const isDisabled = !dev.isActive || ['DISABLED', 'REPLACED'].includes(dev.status);
+      let availError = '';
+      if (isDisabled) {
+        availError = `Device ${dev.deviceName} is disabled or replaced.`;
+      } else if (!devOnline && !bridgeOnline && bridges.length > 0) {
+        availError = `Device ${dev.deviceName} is offline. Check GymOS Connect.`;
+      }
+      deviceAvailability.set(String(dev._id), { dev, devOnline, bridgeOnline, availError });
+      deviceStatuses.push({
+        deviceId: String(dev._id),
+        deviceName: dev.deviceName,
+        serialNumber: dev.serialNumber,
+        connectionStatus: devOnline ? 'ONLINE' : 'OFFLINE',
+        gymosConnectOnline: bridgeOnline,
+        available: !availError,
+        error: availError,
+      });
+    }
+
+    let acceptedCount = 0;
+    let rejectedCount = 0;
+    const failureReasonCounts = new Map();
+    const recordFailure = (reason) => {
+      const msg = String(reason || 'Synchronization retry failed.').trim();
+      failureReasonCounts.set(msg, (failureReasonCounts.get(msg) || 0) + 1);
+    };
+
+    const actorObj = actorUserId ? { _id: actorUserId, tenantId } : null;
+
+    for (const job of failedJobs) {
+      const devInfo = deviceAvailability.get(String(job.deviceId));
+      if (!devInfo || devInfo.availError) {
+        rejectedCount += 1;
+        recordFailure(devInfo?.availError || 'Target biometric device not found.');
+        continue;
+      }
+
+      const [enrollment, device, clientProfile, employee] = await Promise.all([
+        BiometricEnrollment.findById(job.enrollmentId),
+        BiometricDevice.findById(job.deviceId),
+        job.clientProfileId ? ClientProfile.findById(job.clientProfileId).lean() : null,
+        job.employeeId ? Employee.findById(job.employeeId).lean() : null,
+      ]);
+
+      if (!enrollment || !device || (!clientProfile && !employee)) {
+        rejectedCount += 1;
+        recordFailure('Enrollment, device, or target profile record could not be found.');
+        continue;
+      }
+
+      // Prevent duplicate active jobs for same enrollment+device+PIN
+      const activeExisting = await BiometricDeviceSyncJob.findOne({
+        enrollmentId: enrollment._id,
+        deviceId: device._id,
+        biometricUserId: enrollment.biometricUserId,
+        status: { $in: ['PENDING', 'SENT', 'ACKNOWLEDGED', 'VERIFIED'] },
+      }).lean();
+      if (activeExisting) {
+        acceptedCount += 1;
+        continue;
+      }
+
+      try {
+        const res = await syncEnrollmentDeviceUser({
+          enrollment,
+          device,
+          clientProfile: clientProfile || employee,
+          adminUser: actorObj,
+          forceRetry: true,
+          remoteAdapter: admsRemoteAdapter,
+        });
+        if (res?.job?.status === 'FAILED') {
+          rejectedCount += 1;
+          recordFailure(res.job.failureReason || 'Device sync failed.');
+        } else {
+          acceptedCount += 1;
+        }
+      } catch (err) {
+        rejectedCount += 1;
+        recordFailure(err.message);
+      }
+    }
+
+    const biometricSyncSummary = await computeSessionBiometricSyncSummary({ sessionId, tenantId });
+    await MigrationSession.updateOne(
+      { _id: sessionId, tenantId },
+      {
+        $set: { biometricSyncSummary },
+        $push: {
+          auditLogs: {
+            action: 'BIOMETRIC_SYNC_RETRY',
+            actorUserId,
+            timestamp: new Date(),
+            details: {
+              eligibleCount: failedJobs.length,
+              acceptedCount,
+              rejectedCount,
+            },
+          },
+        },
+      }
+    );
+
+    const failureReasons = Array.from(failureReasonCounts.entries()).map(([reason, count]) => ({ reason, count }));
+    let message = '';
+    if (acceptedCount === 0 && rejectedCount > 0) {
+      const topReason = failureReasons[0]?.reason || 'Synchronization retry failed.';
+      message = topReason;
+    } else if (acceptedCount > 0 && rejectedCount === 0) {
+      message = `${acceptedCount} synchronization job${acceptedCount === 1 ? '' : 's'} queued successfully.`;
+    } else {
+      message = `Retry queued ${acceptedCount} of ${failedJobs.length} jobs; ${rejectedCount} failed.`;
+    }
+
+    return {
+      eligibleCount: failedJobs.length,
+      acceptedCount,
+      rejectedCount,
+      retriedCount: acceptedCount,
+      queued: biometricSyncSummary.queued,
+      processing: biometricSyncSummary.processing,
+      acknowledged: biometricSyncSummary.acknowledged,
+      failed: biometricSyncSummary.failed,
+      deviceStatuses,
+      failureReasons,
+      message,
+      biometricSyncSummary,
+    };
+  } finally {
+    activeBiometricRetrySessions.delete(lockKey);
+  }
+};
+
+const getSessionBiometricSyncDetails = async ({
+  sessionId,
+  tenantId,
+  search = '',
+  status = 'ALL',
+  page = 1,
+  limit = 25,
+}) => {
   const [clientRecs, employeeRecs] = await Promise.all([
     MigrationStagingRecord.find({
       sessionId,
@@ -1905,53 +2270,164 @@ const retrySessionBiometricSync = async ({ sessionId, tenantId, actorUserId = nu
   ]);
   const clientIds = clientRecs.map((r) => r.createdTargetId);
   const employeeIds = employeeRecs.map((r) => r.createdTargetId);
+  if (clientIds.length === 0 && employeeIds.length === 0) {
+    return { records: [], total: 0, page: 1, totalPages: 1 };
+  }
+
   const orTargetFilter = [
     ...(clientIds.length > 0 ? [{ clientProfileId: { $in: clientIds } }] : []),
     ...(employeeIds.length > 0 ? [{ employeeId: { $in: employeeIds } }] : []),
   ];
-  const failedJobs = orTargetFilter.length > 0
-    ? await BiometricDeviceSyncJob.find({
-        tenantId,
-        status: 'FAILED',
-        $or: orTargetFilter,
-      }).lean()
-    : [];
 
-  let retriedCount = 0;
-  for (const job of failedJobs) {
-    const [enrollment, device, clientProfile, employee] = await Promise.all([
-      BiometricEnrollment.findById(job.enrollmentId),
-      BiometricDevice.findById(job.deviceId),
-      job.clientProfileId ? ClientProfile.findById(job.clientProfileId).lean() : null,
-      job.employeeId ? Employee.findById(job.employeeId).lean() : null,
-    ]);
-    if (!enrollment || !device || (!clientProfile && !employee)) continue;
-    try {
-      await syncEnrollmentDeviceUser({
-        enrollment,
-        device,
-        clientProfile: clientProfile || employee,
-        adminUser: actorUserId ? { _id: actorUserId } : null,
-        forceRetry: true,
-        remoteAdapter: admsRemoteAdapter,
-      });
-      retriedCount += 1;
-    } catch {
-      // keep failed if still conflicting
-    }
+  const filter = { tenantId, $or: orTargetFilter };
+  if (status && status !== 'ALL') {
+    if (status === 'SYNCHRONIZED') filter.status = { $in: ['ACKNOWLEDGED', 'VERIFIED'] };
+    else if (status === 'QUEUED') filter.status = 'PENDING';
+    else if (status === 'PROCESSING') filter.status = 'SENT';
+    else filter.status = status;
+  }
+  if (search && String(search).trim()) {
+    const rx = new RegExp(String(search).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    filter.$and = [{ $or: orTargetFilter }, { $or: [{ clientName: rx }, { biometricUserId: rx }, { failureReason: rx }] }];
+    delete filter.$or;
   }
 
-  const biometricSyncSummary = await computeSessionBiometricSyncSummary({ sessionId, tenantId });
-  await MigrationSession.updateOne(
-    { _id: sessionId, tenantId },
-    { $set: { biometricSyncSummary } }
+  const pageSize = Math.min(200, Math.max(1, Number(limit) || 25));
+  const skip = (Math.max(1, Number(page) || 1) - 1) * pageSize;
+
+  const [jobs, total] = await Promise.all([
+    BiometricDeviceSyncJob.find(filter)
+      .sort({ updatedAt: -1 })
+      .skip(skip)
+      .limit(pageSize)
+      .populate('deviceId', 'deviceName serialNumber status')
+      .populate('enrollmentId', 'status enrollmentOrigin existingEnrollmentVerificationStatus faceEnrollmentStatus fingerprintEnrollmentStatus')
+      .lean(),
+    BiometricDeviceSyncJob.countDocuments(filter),
+  ]);
+
+  const records = jobs.map((j) => ({
+    _id: String(j._id),
+    subjectType: j.subjectType || 'CLIENT',
+    name: j.clientName || 'Unknown',
+    biometricUserId: j.biometricUserId,
+    deviceName: j.deviceId?.deviceName || 'Unknown device',
+    deviceSerial: j.deviceId?.serialNumber || '',
+    deviceStatus: j.deviceId?.status || 'UNKNOWN',
+    operation: j.operation,
+    syncStatus: j.status,
+    responseStatus: j.responseStatus || '',
+    failureReason: j.failureReason || '',
+    attemptCount: j.attemptCount || 0,
+    alreadyPresentOnDevice: Boolean(j.alreadyPresentOnDevice),
+    enrollmentStatus: j.enrollmentId?.status || 'UNKNOWN',
+    enrollmentOrigin: j.enrollmentId?.enrollmentOrigin || '',
+    updatedAt: j.updatedAt,
+  }));
+
+  return {
+    records,
+    total,
+    page: Math.max(1, Number(page) || 1),
+    totalPages: Math.max(1, Math.ceil(total / pageSize)),
+  };
+};
+
+const retryFailedMigrationRecords = async ({
+  sessionId,
+  tenantId,
+  recordIds = [],
+  retryAllEligible = false,
+  actorUserId = null,
+}) => {
+  const session = await MigrationSession.findOne({ _id: sessionId, tenantId });
+  if (!session) {
+    const err = new Error('Migration session not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (session.status === 'RUNNING') {
+    const err = new Error('Migration execution is currently running.');
+    err.statusCode = 409;
+    throw err;
+  }
+
+  const filter = {
+    sessionId: session._id,
+    tenantId,
+    executionStatus: { $in: ['FAILED', 'PENDING'] },
+    validationStatus: 'VALID',
+  };
+  if (!retryAllEligible && Array.isArray(recordIds) && recordIds.length > 0) {
+    filter._id = { $in: recordIds.filter((id) => mongoose.Types.ObjectId.isValid(id)) };
+  } else if (!retryAllEligible) {
+    return {
+      retriedCount: 0,
+      succeededCount: 0,
+      failedCount: 0,
+      message: 'No failed records selected for retry.',
+      session,
+    };
+  }
+
+  const targetRecords = await MigrationStagingRecord.find(filter).select('_id').lean();
+  if (targetRecords.length === 0) {
+    return {
+      retriedCount: 0,
+      succeededCount: 0,
+      failedCount: 0,
+      message: 'No eligible failed records found to retry. Resolve validation issues first.',
+      session,
+    };
+  }
+
+  await MigrationStagingRecord.updateMany(
+    { _id: { $in: targetRecords.map((r) => r._id) }, tenantId, executionStatus: { $ne: 'PROCESSED' } },
+    {
+      $set: {
+        executionStatus: 'PENDING',
+        executionError: '',
+        affectedField: '',
+        suggestedResolution: '',
+      },
+    }
   );
-  return { retriedCount, biometricSyncSummary };
+
+  // Ensure session is in a leaseable state before running executeMigrationSession
+  if (!['APPROVED', 'PAUSED', 'PARTIALLY_COMPLETED', 'FAILED'].includes(session.status)) {
+    session.status = 'PARTIALLY_COMPLETED';
+    await session.save();
+  }
+
+  const updatedSession = await executeMigrationSession({
+    sessionId: session._id,
+    tenantId,
+    actorUserId,
+    batchSize: 200,
+  });
+
+  const retriedIds = targetRecords.map((r) => r._id);
+  const [succeededAfter, failedAfter] = await Promise.all([
+    MigrationStagingRecord.countDocuments({ _id: { $in: retriedIds }, tenantId, executionStatus: 'PROCESSED' }),
+    MigrationStagingRecord.countDocuments({ _id: { $in: retriedIds }, tenantId, executionStatus: 'FAILED' }),
+  ]);
+
+  return {
+    retriedCount: targetRecords.length,
+    succeededCount: succeededAfter,
+    failedCount: failedAfter,
+    message:
+      failedAfter === 0
+        ? `Retried ${targetRecords.length} record${targetRecords.length === 1 ? '' : 's'}: all succeeded.`
+        : `Retried ${targetRecords.length} records: ${succeededAfter} succeeded, ${failedAfter} still failed.`,
+    session: updatedSession,
+  };
 };
 
 module.exports = {
   VALID_TRANSITIONS,
   assertValidTransition,
+  classifyStagingFailure,
   generateMigrationPreview,
   approveMigrationSession,
   executeMigrationSession,
@@ -1959,4 +2435,6 @@ module.exports = {
   executeMigrationRollback,
   computeSessionBiometricSyncSummary,
   retrySessionBiometricSync,
+  getSessionBiometricSyncDetails,
+  retryFailedMigrationRecords,
 };

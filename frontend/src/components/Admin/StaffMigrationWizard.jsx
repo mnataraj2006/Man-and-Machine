@@ -18,6 +18,7 @@ import {
   Search,
 } from 'lucide-react';
 import { migrationService } from '../../services/migrationService.js';
+import MigrationResultsPanel from './MigrationResultsPanel.jsx';
 
 const STAFF_STEPS = [
   { id: 1, title: '1. Upload File' },
@@ -940,98 +941,20 @@ export default function StaffMigrationWizard({
       )}
 
       {/* STEP 5: PROGRESS & FINAL REPORT */}
-      {step === 5 && (
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-[8px] p-5 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-base font-semibold text-[#F5F5F7]">Staff migration progress &amp; report</h2>
-              <p className="text-xs text-[#9CA0A8]">
-                Status: <span className="font-mono text-[#F5F5F7]">{session?.status}</span> • Stage:{' '}
-                <span className="font-mono">{progress.stage || 'COMPLETE'}</span>
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => session && loadSessionState(session._id)}
-              className="h-8 px-3 rounded-[6px] bg-[#1E1E24] border border-[#2A2A32] text-xs text-[#F5F5F7] inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              Refresh
-            </button>
-          </div>
-
-          <div className="w-full h-2.5 rounded-full bg-[#111114] overflow-hidden">
-            <div className="h-full bg-[#D62E1F] transition-all" style={{ width: `${pct}%` }} />
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
-            <div className="p-3 rounded-[6px] bg-[#111114] border border-[#2A2A32]">
-              <span className="text-[#9CA0A8] block">Imported / Updated</span>
-              <span className="text-lg font-bold text-emerald-400">{progress.succeeded || 0}</span>
-            </div>
-            <div className="p-3 rounded-[6px] bg-[#111114] border border-[#2A2A32]">
-              <span className="text-[#9CA0A8] block">Skipped</span>
-              <span className="text-lg font-bold text-amber-400">{progress.skipped || 0}</span>
-            </div>
-            <div className="p-3 rounded-[6px] bg-[#111114] border border-[#2A2A32]">
-              <span className="text-[#9CA0A8] block">Failed</span>
-              <span className="text-lg font-bold text-red-400">{progress.failed || 0}</span>
-            </div>
-            <div className="p-3 rounded-[6px] bg-[#111114] border border-[#2A2A32]">
-              <span className="text-[#9CA0A8] block">Biometric Linked</span>
-              <span className="text-lg font-bold text-cyan-400">{biometricSyncSummary?.totalAssociations || 0}</span>
-            </div>
-            <div className="p-3 rounded-[6px] bg-[#111114] border border-[#2A2A32]">
-              <span className="text-[#9CA0A8] block">Sync Pending</span>
-              <span className="text-lg font-bold text-sky-400">
-                {(biometricSyncSummary?.queued || 0) + (biometricSyncSummary?.synchronizing || 0)}
-              </span>
-            </div>
-            <div className="p-3 rounded-[6px] bg-[#111114] border border-[#2A2A32]">
-              <span className="text-[#9CA0A8] block">Sync Confirmed / Failed</span>
-              <span className="text-lg font-bold text-[#F5F5F7]">
-                {biometricSyncSummary?.acknowledged || 0} /{' '}
-                <span className="text-red-400">{biometricSyncSummary?.failed || 0}</span>
-              </span>
-            </div>
-          </div>
-
-          {(biometricSyncSummary?.failed || 0) > 0 && session && (
-            <div className="flex items-center justify-between p-3 rounded-[6px] bg-red-500/10 border border-red-500/30 text-xs text-red-200">
-              <span>{biometricSyncSummary.failed} biometric device synchronization job(s) failed.</span>
-              <button
-                type="button"
-                onClick={async () => {
-                  try {
-                    await migrationService.retryBiometricSync(session._id);
-                    await loadSessionState(session._id);
-                    setNotice('Retried failed biometric synchronization jobs.');
-                  } catch (err) {
-                    setError(err.message || 'Retry failed.');
-                  }
-                }}
-                className="h-8 px-3 rounded-[6px] bg-red-600 hover:bg-red-500 text-white font-medium cursor-pointer"
-              >
-                Retry Failed Sync
-              </button>
-            </div>
-          )}
-
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-            <button
-              type="button"
-              onClick={handleDownloadErrors}
-              className="h-9 px-3.5 rounded-[6px] bg-[#1E1E24] border border-[#2A2A32] text-xs font-medium text-[#F5F5F7] inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" />
-              Download Report (CSV)
-            </button>
+      {step === 5 && session && (
+        <div className="space-y-4">
+          <MigrationResultsPanel
+            session={session}
+            biometricSyncSummary={biometricSyncSummary}
+            onRefreshSession={loadSessionState}
+          />
+          <div className="flex justify-end">
             <button
               type="button"
               onClick={onBackToEntry}
-              className="h-9 px-4 rounded-[6px] bg-[#D62E1F] text-xs font-medium text-white cursor-pointer"
+              className="px-4 py-2 rounded-md bg-red-600 hover:bg-red-700 text-xs font-medium text-white cursor-pointer"
             >
-              Done
+              Back to Migration Center
             </button>
           </div>
         </div>

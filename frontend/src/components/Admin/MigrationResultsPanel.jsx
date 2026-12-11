@@ -1,0 +1,822 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Download,
+  Fingerprint,
+  RefreshCw,
+  RotateCcw,
+  RotateCw,
+  Search,
+  Users,
+} from 'lucide-react';
+import { migrationService } from '../../services/migrationService';
+import {
+  formatBiometricSyncStatus,
+  formatMigrationStatus,
+  toneClasses,
+} from '../../utils/migrationStatus';
+import MigrationFailedRecordsModal from './MigrationFailedRecordsModal';
+
+const TOKEN_KEY = 'mm_auth_token';
+
+const RESULT_TABS = [
+  { id: 'ALL', label: 'All records' },
+  { id: 'PROCESSED', label: 'Successful' },
+  { id: 'FAILED', label: 'Failed imports' },
+  { id: 'SKIPPED', label: 'Skipped' },
+  { id: 'BIOMETRIC', label: 'Biometric synchronization' },
+];
+
+export default function MigrationResultsPanel({
+  session,
+  biometricSyncSummary: externalSyncSummary = null,
+  onRefreshSession,
+  onPauseSession,
+  onCancelSession,
+  busy: parentBusy = false,
+}) {
+  const [syncSummary, setSyncSummary] = useState(
+    externalSyncSummary || session?.biometricSyncSummary || {}
+  );
+  const [activeTab, setActiveTab] = useState('ALL');
+  const [search, setSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalRecords, setTotalRecords] = useState(0);
+  const [tabRecords, setTabRecords] = useState([]);
+  const [tabLoading, setTabLoading] = useState(false);
+
+  const [failedModalOpen, setFailedModalOpen] = useState(false);
+  const [retryingImports, setRetryingImports] = useState(false);
+  const [retryingSync, setRetryingSync] = useState(false);
+  const [syncFeedback, setSyncFeedback] = useState(null); // { tone, message, details }
+  const [importFeedback, setImportFeedback] = useState(null);
+  const [rollbackPreview, setRollbackPreview] = useState(null);
+  const [rollbackBusy, setRollbackBusy] = useState(false);
+
+  useEffect(() => {
+    setSyncSummary(externalSyncSummary || session?.biometricSyncSummary || {});
+  }, [externalSyncSummary, session?.biometricSyncSummary]);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setPage(1);
+      setAppliedSearch(search.trim());
+    }, 250);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  const loadTabRecords = useCallback(async () => {
+    if (!session?._id) return;
+    setTabLoading(true);
+    try {
+      if (activeTab === 'BIOMETRIC') {
+        const res = await migrationService.listBiometricSyncRecords(session._id, {
+          page,
+          limit: 20,
+          ...(appliedSearch ? { search: appliedSearch } : {}),
+        });
+        setTabRecords(res.records || []);
+        setTotalRecords(res.total || 0);
+        setTotalPages(res.totalPages || 1);
+      } else {
+        const params = {
+          page,
+          limit: 20,
+          ...(appliedSearch ? { search: appliedSearch } : {}),
+        };
+        if (activeTab !== 'ALL') {
+          params.executionStatus = activeTab;
+        }
+        const res = await migrationService.listStagingRecords(session._id, params);
+        setTabRecords(res.records || []);
+        setTotalRecords(res.total || 0);
+        setTotalPages(res.totalPages || 1);
+      }
+    } catch {
+      setTabRecords([]);
+    } finally {
+      setTabLoading(false);
+    }
+  }, [session?._id, activeTab, page, appliedSearch]);
+
+  useEffect(() => {
+    loadTabRecords();
+  }, [loadTabRecords]);
+
+  // Auto-refresh biometric sync progress while queued or processing > 0
+  useEffect(() => {
+    if (!session?._id) return;
+    const queued = Number(syncSummary?.queued || 0);
+    const processing = Number(syncSummary?.processing ?? syncSummary?.synchronizing ?? 0);
+    if (queued === 0 && processing === 0) return;
+
+    const timer = setInterval(async () => {
+      try {
+        const res = await migrationService.getBiometricSyncStatus(session._id);
+        if (res?.biometricSyncSummary) {
+          const next = res.biometricSyncSummary;
+          setSyncSummary(next);
+          const nextQ = Number(next.queued || 0);
+          const nextP = Number(next.processing ?? next.synchronizing ?? 0);
+          if (nextQ === 0 && nextP === 0) {
+            setSyncFeedback({
+              tone: next.failed > 0 ? 'warning' : 'success',
+              message: `Retry completed: ${next.acknowledged || 0} successful, ${next.failed || 0} failed.`,
+            });
+            loadTabRecords();
+          } else {
+            const totalActive = (next.acknowledged || 0) + (next.failed || 0) + nextQ + nextP;
+            const doneCount = (next.acknowledged || 0) + (next.failed || 0);
+            setSyncFeedback({
+              tone: 'info',
+              message: `Synchronization in progress: ${doneCount} of ${totalActive} processed.`,
+            });
+          }
+        }
+      } catch {
+        // ignore transient poll errors
+      }
+    }, 3000);
+
+    return () => clearInterval(timer);
+  }, [session?._id, syncSummary?.queued, syncSummary?.processing, syncSummary?.synchronizing, loadTabRecords]);
+
+  if (!session) return null;
+
+  const isStaff = session.migrationType === 'STAFF';
+  const prog = session.progress || {};
+  const totalCount = Number(prog.total || 0);
+  const processedCount = Number(prog.processed || 0);
+  const succeededCount = Number(prog.succeeded || 0);
+  const skippedCount = Number(prog.skipped || 0);
+  const failedCount = Number(prog.failed || 0);
+  const pct = totalCount > 0 ? Math.min(100, Math.round((processedCount / totalCount) * 100)) : 0;
+
+  const statusBadge = formatMigrationStatus(session);
+  const syncBadge = formatBiometricSyncStatus(syncSummary);
+
+  const canRollback = ['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED'].includes(session.status);
+  const rollbackDisabledReason =
+    session.status === 'ROLLED_BACK'
+      ? 'This migration has already been rolled back.'
+      : session.status === 'RUNNING'
+        ? 'Cannot roll back while migration is running.'
+        : !canRollback
+          ? 'Rollback is only available after migration execution finishes.'
+          : '';
+
+  const handleRetryFailedSync = async () => {
+    if (retryingSync) return;
+    setRetryingSync(true);
+    setSyncFeedback({
+      tone: 'info',
+      message: 'Submitting synchronization retry…',
+    });
+    try {
+      const res = await migrationService.retryBiometricSync(session._id);
+      if (res.biometricSyncSummary) {
+        setSyncSummary(res.biometricSyncSummary);
+      }
+      const next = res.biometricSyncSummary || {};
+      const queuedNow = Number(res.queued ?? next.queued ?? 0);
+      const procNow = Number(res.processing ?? next.processing ?? 0);
+      const ackNow = Number(res.acknowledged ?? next.acknowledged ?? 0);
+      const failNow = Number(res.failed ?? next.failed ?? 0);
+
+      let tone = 'success';
+      if (res.eligibleCount === 0) tone = 'neutral';
+      else if (res.acceptedCount === 0 && res.rejectedCount > 0) tone = 'danger';
+      else if (res.rejectedCount > 0 || failNow > 0) tone = 'warning';
+
+      setSyncFeedback({
+        tone,
+        message:
+          res.message ||
+          (queuedNow + procNow > 0
+            ? `${res.acceptedCount || queuedNow + procNow} synchronization jobs queued successfully.`
+            : `Retry completed: ${ackNow} successful, ${failNow} failed.`),
+        details: res.failureReasons || [],
+      });
+      await loadTabRecords();
+      if (onRefreshSession) await onRefreshSession(session._id);
+    } catch (err) {
+      setSyncFeedback({
+        tone: 'danger',
+        message: `Retry could not be started: ${err.message || 'Unknown error'}`,
+      });
+    } finally {
+      setRetryingSync(false);
+    }
+  };
+
+  const handleRetryAllFailedImports = async () => {
+    if (retryingImports || failedCount === 0) return;
+    setRetryingImports(true);
+    setImportFeedback({ tone: 'info', message: 'Retrying eligible failed import records…' });
+    try {
+      const res = await migrationService.retryFailedImports(session._id, {
+        retryAllEligible: true,
+      });
+      setImportFeedback({
+        tone: res.failedCount > 0 ? 'warning' : 'success',
+        message: res.message || 'Retry completed.',
+      });
+      if (onRefreshSession) await onRefreshSession(session._id);
+      await loadTabRecords();
+    } catch (err) {
+      setImportFeedback({
+        tone: 'danger',
+        message: `Retry failed: ${err.message}`,
+      });
+    } finally {
+      setRetryingImports(false);
+    }
+  };
+
+  const handleDownloadFullReport = async () => {
+    const token = localStorage.getItem(TOKEN_KEY);
+    const res = await fetch(migrationService.downloadFullReportUrl(session._id), {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) return;
+    const blob = await res.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `migration-report-${session._id}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
+  };
+
+  const syncProcessingCount = Number(syncSummary?.processing ?? syncSummary?.synchronizing ?? 0);
+
+  return (
+    <div className="space-y-5">
+      {/* Top Status & Running Controls */}
+      <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2.5">
+              <h2 className="text-base font-semibold text-slate-900">{session.name}</h2>
+              <span
+                className={`px-2.5 py-0.5 rounded-full text-xs font-medium border ${toneClasses(
+                  statusBadge.tone
+                )}`}
+              >
+                {statusBadge.label}
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {isStaff ? 'Staff & Employee Migration' : 'Member Migration'} • Created{' '}
+              {new Date(session.createdAt).toLocaleString()}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            {session.status === 'RUNNING' && onPauseSession && (
+              <button
+                type="button"
+                disabled={parentBusy}
+                onClick={onPauseSession}
+                className="px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+              >
+                Pause
+              </button>
+            )}
+            {['RUNNING', 'PAUSED'].includes(session.status) && onCancelSession && (
+              <button
+                type="button"
+                disabled={parentBusy}
+                onClick={onCancelSession}
+                className="px-3 py-1.5 rounded-md border border-red-200 bg-red-50 hover:bg-red-100 text-xs font-medium text-red-700 cursor-pointer"
+              >
+                Cancel
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                if (onRefreshSession) onRefreshSession(session._id);
+                loadTabRecords();
+              }}
+              className="px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Refresh</span>
+            </button>
+          </div>
+        </div>
+
+        {session.status === 'RUNNING' && (
+          <div className="space-y-1.5">
+            <div className="flex justify-between text-xs text-slate-600">
+              <span>{prog.stage || 'Processing...'}</span>
+              <span className="font-mono">
+                {processedCount} / {totalCount} ({pct}%)
+              </span>
+            </div>
+            <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div className="h-full bg-red-600 transition-all" style={{ width: `${pct}%` }} />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Independent Summaries: Database Migration vs Biometric Synchronization */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* 1. Database Migration Summary */}
+        <div className="bg-white border border-slate-200 rounded-lg p-5 flex flex-col justify-between space-y-4">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-slate-900">
+                {isStaff ? 'Staff Database Migration' : 'Member Database Migration'}
+              </h3>
+              <span
+                className={`px-2 py-0.5 rounded text-[11px] font-medium border ${toneClasses(
+                  statusBadge.tone
+                )}`}
+              >
+                {statusBadge.label}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+              <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200/80">
+                <div className="text-slate-500">Total records</div>
+                <div className="text-base font-semibold text-slate-900 mt-0.5">{totalCount || processedCount}</div>
+              </div>
+              <div className="p-2.5 rounded-md bg-emerald-50/60 border border-emerald-200/80">
+                <div className="text-emerald-700">Imported / Reconciled</div>
+                <div className="text-base font-semibold text-emerald-800 mt-0.5">{succeededCount}</div>
+              </div>
+              <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200/80">
+                <div className="text-slate-500">Skipped</div>
+                <div className="text-base font-semibold text-slate-900 mt-0.5">{skippedCount}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFailedModalOpen(true)}
+                className={`p-2.5 rounded-md border text-left transition-colors cursor-pointer ${
+                  failedCount > 0
+                    ? 'bg-red-50 border-red-200 hover:bg-red-100/70'
+                    : 'bg-slate-50 border-slate-200/80 hover:bg-slate-100'
+                }`}
+              >
+                <div className={failedCount > 0 ? 'text-red-700 font-medium underline' : 'text-slate-500'}>
+                  Failed records {failedCount > 0 ? '→' : ''}
+                </div>
+                <div className={`text-base font-semibold mt-0.5 ${failedCount > 0 ? 'text-red-700' : 'text-slate-900'}`}>
+                  {failedCount}
+                </div>
+              </button>
+              <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200/80">
+                <div className="text-slate-500">Import progress</div>
+                <div className="text-base font-semibold text-slate-900 mt-0.5">{pct}%</div>
+              </div>
+            </div>
+
+            {importFeedback && (
+              <div className={`px-3 py-2 rounded-md border text-xs ${toneClasses(importFeedback.tone)}`}>
+                {importFeedback.message}
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100">
+            {failedCount > 0 ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setFailedModalOpen(true)}
+                  className="px-3 py-1.5 rounded-md bg-red-600 hover:bg-red-700 text-xs font-medium text-white cursor-pointer"
+                >
+                  Resolve Failed Imports ({failedCount})
+                </button>
+                <button
+                  type="button"
+                  disabled={retryingImports}
+                  onClick={handleRetryAllFailedImports}
+                  className="px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RotateCw className={`w-3.5 h-3.5 ${retryingImports ? 'animate-spin' : ''}`} />
+                  <span>Retry Failed Imports</span>
+                </button>
+              </>
+            ) : (
+              <span className="text-xs text-slate-500">
+                All eligible import records processed cleanly.
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* 2. Biometric Synchronization Summary */}
+        <div className="bg-white border border-slate-200 rounded-lg p-5 flex flex-col justify-between space-y-4">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-slate-900">Biometric Synchronization</h3>
+              <span
+                className={`px-2 py-0.5 rounded text-[11px] font-medium border ${toneClasses(
+                  syncBadge.tone
+                )}`}
+              >
+                {syncBadge.label}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+              <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200/80">
+                <div className="text-slate-500">Associations</div>
+                <div className="text-base font-semibold text-slate-900 mt-0.5">
+                  {syncSummary.totalAssociations || 0}
+                </div>
+              </div>
+              <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200/80">
+                <div className="text-slate-500">Existing retained</div>
+                <div className="text-base font-semibold text-slate-900 mt-0.5">
+                  {syncSummary.existingRetained || 0}
+                </div>
+              </div>
+              <div className="p-2.5 rounded-md bg-emerald-50/60 border border-emerald-200/80">
+                <div className="text-emerald-700">Synchronized</div>
+                <div className="text-base font-semibold text-emerald-800 mt-0.5">
+                  {syncSummary.acknowledged || 0}
+                </div>
+              </div>
+              <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200/80">
+                <div className="text-slate-500">Queued / Processing</div>
+                <div className="text-base font-semibold text-slate-900 mt-0.5">
+                  {(syncSummary.queued || 0) + syncProcessingCount}
+                </div>
+              </div>
+              <div
+                className={`p-2.5 rounded-md border ${
+                  (syncSummary.failed || 0) > 0
+                    ? 'bg-red-50 border-red-200'
+                    : 'bg-slate-50 border-slate-200/80'
+                }`}
+              >
+                <div className={(syncSummary.failed || 0) > 0 ? 'text-red-700' : 'text-slate-500'}>
+                  Failed syncs
+                </div>
+                <div
+                  className={`text-base font-semibold mt-0.5 ${
+                    (syncSummary.failed || 0) > 0 ? 'text-red-700' : 'text-slate-900'
+                  }`}
+                >
+                  {syncSummary.failed || 0}
+                </div>
+              </div>
+              <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200/80">
+                <div className="text-slate-500">Physical enroll req.</div>
+                <div className="text-base font-semibold text-slate-900 mt-0.5">
+                  {syncSummary.physicalEnrollmentRequired || 0}
+                </div>
+              </div>
+              <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200/80 col-span-2">
+                <div className="text-slate-500">Unknown enrollment status</div>
+                <div className="text-base font-semibold text-slate-900 mt-0.5">
+                  {syncSummary.unknownEnrollmentStatus || 0}
+                </div>
+              </div>
+            </div>
+
+            {syncFeedback && (
+              <div className={`px-3 py-2 rounded-md border text-xs space-y-1 ${toneClasses(syncFeedback.tone)}`}>
+                <div className="font-medium">{syncFeedback.message}</div>
+                {Array.isArray(syncFeedback.details) && syncFeedback.details.length > 0 && (
+                  <ul className="list-disc pl-4 space-y-0.5 text-[11px]">
+                    {syncFeedback.details.slice(0, 4).map((d, idx) => (
+                      <li key={idx}>
+                        {d.reason} ({d.count})
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100">
+            {(syncSummary.failed || 0) > 0 ? (
+              <button
+                type="button"
+                disabled={retryingSync}
+                onClick={handleRetryFailedSync}
+                className="px-3 py-1.5 rounded-md bg-red-600 hover:bg-red-700 disabled:opacity-60 text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <RotateCw className={`w-3.5 h-3.5 ${retryingSync ? 'animate-spin' : ''}`} />
+                <span>
+                  {retryingSync ? 'Retrying Synchronization…' : 'Retry Failed Synchronization'}
+                </span>
+              </button>
+            ) : (
+              <span className="text-xs text-slate-500">
+                No failed biometric synchronization jobs.
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Contextual Actions Bar */}
+      <div className="bg-white border border-slate-200 rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to={isStaff ? '/admin/employees' : '/admin/clients'}
+            className="px-3 py-1.5 rounded-md bg-red-600 hover:bg-red-700 text-xs font-medium text-white inline-flex items-center gap-1.5"
+          >
+            <Users className="w-3.5 h-3.5" />
+            <span>{isStaff ? 'View Migrated Staff' : 'View Migrated Members'}</span>
+          </Link>
+          <Link
+            to="/admin/biometric"
+            className="px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5"
+          >
+            <Fingerprint className="w-3.5 h-3.5" />
+            <span>View Biometric Devices</span>
+          </Link>
+          <button
+            type="button"
+            onClick={handleDownloadFullReport}
+            className="px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Download Migration Report</span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={!canRollback || rollbackBusy}
+            title={rollbackDisabledReason}
+            onClick={async () => {
+              setRollbackBusy(true);
+              try {
+                const res = await migrationService.previewRollback(session._id);
+                setRollbackPreview(res.preview);
+              } finally {
+                setRollbackBusy(false);
+              }
+            }}
+            className="px-3 py-1.5 rounded-md border border-red-200 bg-red-50 hover:bg-red-100 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-medium text-red-700 inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Rollback Migration</span>
+          </button>
+          {rollbackDisabledReason && (
+            <span className="text-[11px] text-slate-500">{rollbackDisabledReason}</span>
+          )}
+        </div>
+      </div>
+
+      {rollbackPreview && (
+        <div className="bg-red-50 border border-red-200 rounded-lg p-4 space-y-2.5 text-xs text-red-900">
+          <div className="font-semibold">Confirm Migration Rollback</div>
+          <p>
+            Eligible records to roll back: <strong>{rollbackPreview.eligibleCount || 0}</strong>.
+            Records with subsequent attendance or financial activity may be preserved for audit safety.
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={rollbackBusy}
+              onClick={async () => {
+                setRollbackBusy(true);
+                try {
+                  await migrationService.executeRollback(session._id);
+                  setRollbackPreview(null);
+                  if (onRefreshSession) await onRefreshSession(session._id);
+                  await loadTabRecords();
+                } finally {
+                  setRollbackBusy(false);
+                }
+              }}
+              className="px-3 py-1.5 rounded-md bg-red-600 hover:bg-red-700 text-white font-medium cursor-pointer"
+            >
+              Confirm Rollback
+            </button>
+            <button
+              type="button"
+              onClick={() => setRollbackPreview(null)}
+              className="px-3 py-1.5 rounded-md border border-slate-300 bg-white text-slate-700 cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Detailed Result Tabs */}
+      <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+        <div className="px-4 pt-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1">
+            {RESULT_TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  setPage(1);
+                }}
+                className={`px-3 py-2 text-xs font-medium border-b-2 transition-colors cursor-pointer ${
+                  activeTab === tab.id
+                    ? 'border-red-600 text-red-600'
+                    : 'border-transparent text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative w-full sm:w-64 pb-2 sm:pb-1">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search records..."
+              className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-md text-slate-800 focus:outline-none focus:bg-white focus:border-red-600"
+            />
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          {activeTab === 'BIOMETRIC' ? (
+            <table className="w-full text-left border-collapse text-xs">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <tr>
+                  <th className="py-2.5 px-3 font-medium">Name</th>
+                  <th className="py-2.5 px-3 font-medium">Type</th>
+                  <th className="py-2.5 px-3 font-medium">Biometric PIN</th>
+                  <th className="py-2.5 px-3 font-medium">Device</th>
+                  <th className="py-2.5 px-3 font-medium">Sync Status</th>
+                  <th className="py-2.5 px-3 font-medium">Enrollment Status</th>
+                  <th className="py-2.5 px-3 font-medium">Failure Reason</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {tabLoading ? (
+                  <tr>
+                    <td colSpan={7} className="py-8 text-center text-slate-500">
+                      Loading biometric sync records...
+                    </td>
+                  </tr>
+                ) : tabRecords.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="py-8 text-center text-slate-500">
+                      No biometric synchronization records found.
+                    </td>
+                  </tr>
+                ) : (
+                  tabRecords.map((r) => (
+                    <tr key={r._id} className="hover:bg-slate-50">
+                      <td className="py-2.5 px-3 font-medium text-slate-900">{r.name}</td>
+                      <td className="py-2.5 px-3 text-slate-600">{r.subjectType}</td>
+                      <td className="py-2.5 px-3 font-mono text-slate-700">{r.biometricUserId}</td>
+                      <td className="py-2.5 px-3 text-slate-700">{r.deviceName}</td>
+                      <td className="py-2.5 px-3">
+                        <span
+                          className={`inline-flex px-2 py-0.5 rounded text-[11px] font-medium border ${
+                            ['ACKNOWLEDGED', 'VERIFIED'].includes(r.syncStatus)
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : r.syncStatus === 'FAILED'
+                                ? 'bg-red-50 text-red-700 border-red-200'
+                                : 'bg-blue-50 text-blue-700 border-blue-200'
+                          }`}
+                        >
+                          {r.syncStatus}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 text-slate-600">{r.enrollmentStatus}</td>
+                      <td className="py-2.5 px-3 text-red-700 max-w-xs">{r.failureReason || '—'}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          ) : (
+            <table className="w-full text-left border-collapse text-xs">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <tr>
+                  <th className="py-2.5 px-3 font-medium">Row</th>
+                  <th className="py-2.5 px-3 font-medium">Category</th>
+                  <th className="py-2.5 px-3 font-medium">Name</th>
+                  <th className="py-2.5 px-3 font-medium">Original ID</th>
+                  <th className="py-2.5 px-3 font-medium">Biometric PIN</th>
+                  <th className="py-2.5 px-3 font-medium">Phone</th>
+                  <th className="py-2.5 px-3 font-medium">Status</th>
+                  <th className="py-2.5 px-3 font-medium">Details / Error</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {tabLoading ? (
+                  <tr>
+                    <td colSpan={8} className="py-8 text-center text-slate-500">
+                      Loading records...
+                    </td>
+                  </tr>
+                ) : tabRecords.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="py-8 text-center text-slate-500">
+                      No records match this filter.
+                    </td>
+                  </tr>
+                ) : (
+                  tabRecords.map((r) => {
+                    const d = r.normalizedData || {};
+                    return (
+                      <tr key={r._id} className="hover:bg-slate-50">
+                        <td className="py-2.5 px-3 font-mono text-slate-600">#{(r.rowIndex || 0) + 1}</td>
+                        <td className="py-2.5 px-3 text-slate-600">{r.category}</td>
+                        <td className="py-2.5 px-3 font-medium text-slate-900">{d.fullName || '—'}</td>
+                        <td className="py-2.5 px-3 font-mono text-slate-700">
+                          {d.legacyMemberId || d.legacyEmployeeId || d.memberRef || '—'}
+                        </td>
+                        <td className="py-2.5 px-3 font-mono text-slate-700">{d.biometricPin || '—'}</td>
+                        <td className="py-2.5 px-3 text-slate-600">{d.phone || '—'}</td>
+                        <td className="py-2.5 px-3">
+                          <span
+                            className={`inline-flex px-2 py-0.5 rounded text-[11px] font-medium border ${
+                              r.executionStatus === 'PROCESSED'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : r.executionStatus === 'FAILED'
+                                  ? 'bg-red-50 text-red-700 border-red-200'
+                                  : 'bg-slate-100 text-slate-700 border-slate-200'
+                            }`}
+                          >
+                            {r.executionStatus === 'PROCESSED'
+                              ? 'Imported'
+                              : r.executionStatus === 'FAILED'
+                                ? 'Failed'
+                                : r.executionStatus === 'SKIPPED'
+                                  ? 'Skipped'
+                                  : 'Pending'}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 text-slate-600 max-w-xs">
+                          {r.executionStatus === 'FAILED' ? (
+                            <span className="text-red-700">
+                              {r.executionError ||
+                                (r.validationErrors || []).join('; ') ||
+                                'Original failure reason was not recorded.'}
+                            </span>
+                          ) : (
+                            (r.matchEvidence || []).slice(0, 1).join('; ') || '—'
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        {/* Pagination */}
+        <div className="px-4 py-2.5 border-t border-slate-200 bg-slate-50/70 flex items-center justify-between text-xs text-slate-600">
+          <div>
+            Page {page} of {totalPages} ({totalRecords} records)
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="px-2.5 py-1 rounded border border-slate-300 bg-white disabled:opacity-50 cursor-pointer"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              disabled={page >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="px-2.5 py-1 rounded border border-slate-300 bg-white disabled:opacity-50 cursor-pointer"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <MigrationFailedRecordsModal
+        open={failedModalOpen}
+        sessionId={session._id}
+        migrationType={session.migrationType || 'MEMBERS'}
+        onClose={() => setFailedModalOpen(false)}
+        onCompleted={async () => {
+          if (onRefreshSession) await onRefreshSession(session._id);
+          await loadTabRecords();
+        }}
+      />
+    </div>
+  );
+}

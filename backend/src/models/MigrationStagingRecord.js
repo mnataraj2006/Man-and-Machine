@@ -121,6 +121,20 @@ const migrationStagingRecordSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    affectedField: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    suggestedResolution: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    retryEligible: {
+      type: Boolean,
+      default: true,
+    },
     createdTargetModel: {
       type: String,
       trim: true,

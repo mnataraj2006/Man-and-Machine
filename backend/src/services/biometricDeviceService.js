@@ -3388,16 +3388,17 @@ const FORBIDDEN_COMMAND_PATTERNS = [
 
 const CONTROL_CHAR_RE = /[\r\n\t\0]/;
 const STRICT_NUMERIC_PIN_RE = /^[1-9]\d{0,8}$/;
+const LEADING_ZERO_NUMERIC_PIN_RE = /^(?!0+$)\d{1,9}$/;
 const APPROVED_ACCESS_CONFIGS = Object.freeze({
   1: { grp: 1, tz: '0000000100000000' },
   2: { grp: 2, tz: '0000000000000000' },
   0: { grp: 0, tz: '0000000000000000' },
 });
 const STRICT_DATA_UPDATE_USERINFO_PAYLOAD_RE =
-  /^DATA UPDATE USERINFO PIN=[1-9]\d{0,8}\tName=[A-Za-z0-9 ._-]{1,24}\tPrivilege=0\tCard=\tPasswd=\t(?:Grp=1|Grp=1\tTZ=0000000100000000|Grp=(?:0|2)\tTZ=0000000000000000)$/;
+  /^DATA UPDATE USERINFO PIN=(?!0+(?:\t|$))\d{1,9}\tName=[A-Za-z0-9 ._-]{1,24}\tPrivilege=0\tCard=\tPasswd=\t(?:Grp=1|Grp=1\tTZ=0000000100000000|Grp=(?:0|2)\tTZ=0000000000000000)$/;
 const STRICT_DATA_DELETE_USERINFO_PAYLOAD_RE = /^DATA DELETE USERINFO PIN=[1-9]\d{0,8}$/;
 
-const validateNumericPin = (pin) => {
+const validateNumericPin = (pin, { allowLeadingZeros = false } = {}) => {
   const raw = String(pin ?? '');
   if (CONTROL_CHAR_RE.test(raw)) {
     const err = new Error('Invalid biometric PIN: control characters are not allowed.');
@@ -3405,8 +3406,13 @@ const validateNumericPin = (pin) => {
     throw err;
   }
   const clean = raw.trim();
-  if (!STRICT_NUMERIC_PIN_RE.test(clean)) {
-    const err = new Error('Invalid biometric PIN: must be a positive 1-9 digit integer.');
+  const re = allowLeadingZeros ? LEADING_ZERO_NUMERIC_PIN_RE : STRICT_NUMERIC_PIN_RE;
+  if (!re.test(clean)) {
+    const err = new Error(
+      allowLeadingZeros
+        ? 'Invalid biometric PIN: must be a 1-9 digit non-zero numeric value.'
+        : 'Invalid biometric PIN: must be a positive 1-9 digit integer.'
+    );
     err.statusCode = 400;
     throw err;
   }
@@ -3434,8 +3440,8 @@ const sanitizeDeviceUserName = (name) => {
   return cleaned;
 };
 
-const buildDataUpdateUserInfoPayload = ({ pin, name, grp = 1, tz = null }) => {
-  const cleanPin = validateNumericPin(pin);
+const buildDataUpdateUserInfoPayload = ({ pin, name, grp = 1, tz = null, allowLeadingZeros = false }) => {
+  const cleanPin = validateNumericPin(pin, { allowLeadingZeros });
   const cleanName = sanitizeDeviceUserName(name);
   const numericGrp = Number(grp);
   if (![0, 1, 2].includes(numericGrp)) {
@@ -3528,7 +3534,7 @@ const updateLinkedSyncJobOnCommandState = async (cmd, { jobStatus, enrollmentSyn
 
 const queueDeviceCommand = async (
   deviceId,
-  { commandType, rawCommand = '', pin = '', name = '', syncJobId = null, isTestCommand = false } = {},
+  { commandType, rawCommand = '', pin = '', name = '', syncJobId = null, isTestCommand = false, allowLeadingZeros = false } = {},
   adminUser = null
 ) => {
   const normalizedType = String(commandType || '').trim().toUpperCase();
@@ -3553,7 +3559,7 @@ const queueDeviceCommand = async (
       err.statusCode = 403;
       throw err;
     }
-    const built = buildDataUpdateUserInfoPayload({ pin, name });
+    const built = buildDataUpdateUserInfoPayload({ pin, name, allowLeadingZeros });
     commandPayload = built.payload;
     targetPin = built.cleanPin;
   } else {

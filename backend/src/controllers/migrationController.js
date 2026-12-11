@@ -24,6 +24,7 @@ const {
   importDiscoveredDeviceUsersToSession,
 } = require('../services/migrationDeviceDiscoveryService');
 const {
+  classifyStagingFailure,
   generateMigrationPreview,
   approveMigrationSession,
   executeMigrationSession,
@@ -31,6 +32,8 @@ const {
   executeMigrationRollback,
   computeSessionBiometricSyncSummary,
   retrySessionBiometricSync,
+  getSessionBiometricSyncDetails,
+  retryFailedMigrationRecords,
 } = require('../services/migrationExecutionService');
 const {
   getMigrationExecutionAvailability,
@@ -320,6 +323,7 @@ exports.listStagingRecords = async (req, res) => {
       category,
       matchStatus,
       validationStatus,
+      executionStatus,
       classification,
       search,
       sortBy = 'rowIndex',
@@ -332,6 +336,7 @@ exports.listStagingRecords = async (req, res) => {
     if (category) filter.category = category;
     if (matchStatus) filter.matchStatus = matchStatus;
     if (validationStatus) filter.validationStatus = validationStatus;
+    if (executionStatus) filter.executionStatus = executionStatus;
 
     if (classification && classification !== 'ALL') {
       switch (String(classification).toUpperCase()) {
@@ -777,39 +782,108 @@ exports.restageSession = async (req, res) => {
 exports.downloadErrorReport = async (req, res) => {
   try {
     const tenantId = getTenantId(req);
-    const records = await MigrationStagingRecord.find({
-      sessionId: req.params.id,
-      tenantId,
-      $or: [
+    const scope = String(req.query.scope || 'failed').toLowerCase();
+    const session = await MigrationSession.findOne({ _id: req.params.id, tenantId })
+      .populate('branchId', 'name code')
+      .lean();
+    if (!session) return res.status(404).json({ success: false, message: 'Migration session not found.' });
+
+    const baseFilter = { sessionId: req.params.id, tenantId };
+    if (scope !== 'all') {
+      baseFilter.$or = [
         { validationStatus: { $in: ['INVALID', 'DUPLICATE'] } },
         { executionStatus: 'FAILED' },
         { matchStatus: { $in: ['EXISTING_CONFLICT', 'PIN_CONFLICT', 'DEVICE_CONFLICT', 'MANUAL_REVIEW'] }, resolutionAction: 'PENDING' },
-      ],
-    })
-      .sort({ rowIndex: 1 })
-      .lean();
+      ];
+    }
 
-    const headers = ['Row', 'Category', 'ValidationStatus', 'MatchStatus', 'ExecutionStatus', 'Errors', 'MemberName', 'LegacyMemberId', 'Phone'];
-    const lines = [headers.join(',')];
+    const [records, syncSummary, syncDetails] = await Promise.all([
+      MigrationStagingRecord.find(baseFilter).sort({ rowIndex: 1 }).lean(),
+      computeSessionBiometricSyncSummary({ sessionId: session._id, tenantId }),
+      getSessionBiometricSyncDetails({ sessionId: session._id, tenantId, page: 1, limit: 200 }).catch(() => ({ records: [] })),
+    ]);
+
+    const syncByPin = new Map();
+    for (const sr of syncDetails.records || []) {
+      if (sr.biometricUserId && !syncByPin.has(sr.biometricUserId)) {
+        syncByPin.set(sr.biometricUserId, sr);
+      }
+    }
+
+    const csvEscape = (v) => `"${String(neutralizeFormulaForExport(v ?? '')).replace(/"/g, '""')}"`;
+    const lines = [];
+
+    if (scope === 'all') {
+      lines.push(['Migration Report', session.name, `Type: ${session.migrationType || 'MEMBERS'}`, `Status: ${session.status}`, `Branch: ${session.branchId?.name || 'Default'}`, `Generated: ${new Date().toISOString()}`].map(csvEscape).join(','));
+      lines.push(['Summary', `Total: ${session.progress?.total || records.length}`, `Imported/Reconciled: ${session.progress?.succeeded || 0}`, `Skipped: ${session.progress?.skipped || 0}`, `Failed: ${session.progress?.failed || 0}`, `Biometric Associations: ${syncSummary.totalAssociations || 0}`, `Biometric Synchronized: ${syncSummary.acknowledged || 0}`, `Biometric Failed: ${syncSummary.failed || 0}`].map(csvEscape).join(','));
+      lines.push('');
+    }
+
+    const headers = [
+      'Row',
+      'Category',
+      'Name',
+      'OriginalId',
+      'BiometricPIN',
+      'Phone',
+      'Email',
+      'ValidationStatus',
+      'MatchStatus',
+      'ExecutionStatus',
+      'FailureReason',
+      'AffectedField',
+      'SuggestedResolution',
+      'RetryEligible',
+      'BiometricSyncStatus',
+      'BiometricDevice',
+      'BiometricError',
+    ];
+    lines.push(headers.join(','));
+
     for (const r of records) {
       const d = r.normalizedData || {};
-      const errText = [...(r.validationErrors || []), r.executionError || '', ...(r.matchEvidence || [])].filter(Boolean).join('; ');
+      const isFailed = r.executionStatus === 'FAILED' || ['INVALID', 'DUPLICATE'].includes(r.validationStatus);
+      const classified = isFailed
+        ? classifyStagingFailure({
+            errorMessage: r.executionError,
+            validationErrors: r.validationErrors,
+            matchStatus: r.matchStatus,
+            matchEvidence: r.matchEvidence,
+            record: r,
+            sessionRecentErrors: session.progress?.recentErrors || [],
+          })
+        : { failureReason: '', affectedField: '', suggestedResolution: '', retryEligible: false };
+
+      const pin = String(d.biometricPin || d.legacyMemberId || '').trim();
+      const bioInfo = pin ? syncByPin.get(pin) : null;
+
       const cols = [
         r.rowIndex + 1,
         r.category,
+        d.fullName || '',
+        d.legacyMemberId || d.legacyEmployeeId || d.memberRef || '',
+        d.biometricPin || '',
+        d.phone || '',
+        d.email || '',
         r.validationStatus,
         r.matchStatus,
         r.executionStatus,
-        errText,
-        d.fullName || '',
-        d.legacyMemberId || '',
-        d.phone || '',
-      ].map((v) => `"${String(neutralizeFormulaForExport(v)).replace(/"/g, '""')}"`);
+        r.executionStatus === 'PROCESSED' ? '' : classified.failureReason,
+        r.affectedField || classified.affectedField,
+        r.suggestedResolution || classified.suggestedResolution,
+        isFailed ? (r.retryEligible !== false ? 'Yes' : 'No') : 'N/A',
+        bioInfo?.syncStatus || '',
+        bioInfo?.deviceName || '',
+        bioInfo?.failureReason || '',
+      ].map(csvEscape);
       lines.push(cols.join(','));
     }
 
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="migration-errors-${req.params.id}.csv"`);
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="migration-${scope === 'all' ? 'report' : 'errors'}-${req.params.id}.csv"`
+    );
     res.send(lines.join('\n'));
   } catch (err) {
     res.status(err.statusCode || 500).json({ success: false, message: err.message });
@@ -889,6 +963,222 @@ exports.retryBiometricSync = async (req, res) => {
     const result = await retrySessionBiometricSync({
       sessionId: req.params.id,
       tenantId,
+      actorUserId: req.user._id,
+    });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.listBiometricSyncRecords = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const { search = '', status = 'ALL', page = 1, limit = 25 } = req.query;
+    const result = await getSessionBiometricSyncDetails({
+      sessionId: req.params.id,
+      tenantId,
+      search,
+      status,
+      page,
+      limit,
+    });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.listFailedRecords = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const { search = '', page = 1, limit = 25 } = req.query;
+    const session = await MigrationSession.findOne({ _id: req.params.id, tenantId }).lean();
+    if (!session) return res.status(404).json({ success: false, message: 'Migration session not found.' });
+
+    const baseOr = [
+      { executionStatus: 'FAILED' },
+      { validationStatus: { $in: ['INVALID', 'DUPLICATE'] }, executionStatus: { $ne: 'SKIPPED' } },
+      {
+        matchStatus: { $in: ['EXISTING_CONFLICT', 'PIN_CONFLICT', 'DEVICE_CONFLICT', 'MANUAL_REVIEW'] },
+        resolutionAction: 'PENDING',
+        executionStatus: { $ne: 'PROCESSED' },
+      },
+    ];
+    const filter = { sessionId: session._id, tenantId, $or: baseOr };
+    if (search && String(search).trim()) {
+      const rx = new RegExp(String(search).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      filter.$and = [
+        { $or: baseOr },
+        {
+          $or: [
+            { 'normalizedData.fullName': rx },
+            { 'normalizedData.legacyMemberId': rx },
+            { 'normalizedData.legacyEmployeeId': rx },
+            { 'normalizedData.biometricPin': rx },
+            { 'normalizedData.phone': rx },
+            { executionError: rx },
+            { validationErrors: rx },
+          ],
+        },
+      ];
+      delete filter.$or;
+    }
+
+    const pageSize = Math.min(200, Math.max(1, Number(limit) || 25));
+    const pageNum = Math.max(1, Number(page) || 1);
+    const skip = (pageNum - 1) * pageSize;
+
+    const [records, total, allEligibleDocs] = await Promise.all([
+      MigrationStagingRecord.find(filter).sort({ rowIndex: 1 }).skip(skip).limit(pageSize).lean(),
+      MigrationStagingRecord.countDocuments(filter),
+      MigrationStagingRecord.find({ sessionId: session._id, tenantId, $or: baseOr, retryEligible: { $ne: false } })
+        .select('_id')
+        .limit(5000)
+        .lean(),
+    ]);
+
+    const recentErrors = session.progress?.recentErrors || [];
+    const formatted = records.map((r) => {
+      const d = r.normalizedData || {};
+      const classified = classifyStagingFailure({
+        errorMessage: r.executionError,
+        validationErrors: r.validationErrors,
+        matchStatus: r.matchStatus,
+        matchEvidence: r.matchEvidence,
+        record: r,
+        sessionRecentErrors: recentErrors,
+      });
+      return {
+        _id: String(r._id),
+        rowNumber: r.rowIndex + 1,
+        category: r.category,
+        name: d.fullName || [d.firstName, d.lastName].filter(Boolean).join(' ').trim() || 'Unnamed record',
+        originalId: d.legacyMemberId || d.legacyEmployeeId || d.memberRef || '',
+        biometricPin: d.biometricPin || '',
+        phone: d.phone || '',
+        email: d.email || '',
+        branchName: d.branchName || '',
+        failureReason: classified.failureReason,
+        affectedField: r.affectedField || classified.affectedField,
+        suggestedResolution: r.suggestedResolution || classified.suggestedResolution,
+        retryEligible: r.retryEligible !== false,
+        executionStatus: r.executionStatus,
+        validationStatus: r.validationStatus,
+        matchStatus: r.matchStatus,
+        normalizedData: d,
+      };
+    });
+
+    res.json({
+      success: true,
+      records: formatted,
+      total,
+      page: pageNum,
+      limit: pageSize,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+      allEligibleIds: allEligibleDocs.map((d) => String(d._id)),
+    });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.updateAndResolveFailedRecord = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const { updates = {}, retryNow = false } = req.body || {};
+    const record = await MigrationStagingRecord.findOne({
+      _id: req.params.recordId,
+      sessionId: req.params.id,
+      tenantId,
+    });
+    if (!record) return res.status(404).json({ success: false, message: 'Staging record not found.' });
+    if (record.executionStatus === 'PROCESSED') {
+      return res.status(409).json({ success: false, message: 'Already processed records cannot be modified here.' });
+    }
+
+    const nextData = { ...(record.normalizedData || {}) };
+    const allowedFields = [
+      'fullName',
+      'phone',
+      'email',
+      'legacyMemberId',
+      'legacyEmployeeId',
+      'biometricPin',
+      'dateOfBirth',
+      'joiningDate',
+      'startDate',
+      'expiryDate',
+      'branchName',
+      'planName',
+      'department',
+      'designation',
+      'memberRef',
+      'amount',
+    ];
+    for (const key of allowedFields) {
+      if (updates[key] !== undefined) {
+        nextData[key] = typeof updates[key] === 'string' ? updates[key].trim() : updates[key];
+      }
+    }
+
+    const errors = [];
+    if (['MEMBERS', 'EMPLOYEES', 'TRAINERS'].includes(record.category) && !nextData.fullName) {
+      errors.push('Full name is required.');
+    }
+    if (nextData.phone) {
+      const digits = String(nextData.phone).replace(/\D/g, '');
+      if (digits.length < 10 || digits.length > 15) {
+        errors.push(`Invalid phone number "${nextData.phone}".`);
+      }
+    }
+    if (nextData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(nextData.email))) {
+      errors.push(`Invalid email address "${nextData.email}".`);
+    }
+
+    record.normalizedData = nextData;
+    record.markModified('normalizedData');
+    record.validationErrors = errors;
+    record.validationStatus = errors.length === 0 ? 'VALID' : 'INVALID';
+    record.executionStatus = errors.length === 0 ? 'PENDING' : 'FAILED';
+    record.executionError = errors.join('; ');
+    record.affectedField = errors.length === 0 ? '' : 'record';
+    record.suggestedResolution = errors.length === 0 ? '' : 'Fix the validation error and retry.';
+    record.retryEligible = true;
+    if (['EXISTING_CONFLICT', 'PIN_CONFLICT', 'DEVICE_CONFLICT', 'MANUAL_REVIEW'].includes(record.matchStatus) && errors.length === 0) {
+      record.resolutionAction = 'CREATE_NEW';
+    }
+    record.resolvedBy = req.user._id;
+    record.resolvedAt = new Date();
+    await record.save();
+
+    if (retryNow && errors.length === 0) {
+      const retryRes = await retryFailedMigrationRecords({
+        sessionId: req.params.id,
+        tenantId,
+        recordIds: [String(record._id)],
+        actorUserId: req.user._id,
+      });
+      const updatedRec = await MigrationStagingRecord.findById(record._id).lean();
+      return res.json({ success: true, record: updatedRec, retryResult: retryRes });
+    }
+
+    res.json({ success: true, record });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.retryFailedImports = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const { recordIds = [], retryAllEligible = false } = req.body || {};
+    const result = await retryFailedMigrationRecords({
+      sessionId: req.params.id,
+      tenantId,
+      recordIds,
+      retryAllEligible: Boolean(retryAllEligible),
       actorUserId: req.user._id,
     });
     res.json({ success: true, ...result });
