@@ -359,14 +359,54 @@ router.get('/devices/:deviceId/discovered-users', async (req, res, next) => {
 router.get('/migration/sessions', async (req, res, next) => {
   try {
     const MigrationSession = require('../models/MigrationSession');
-    const sessions = await MigrationSession.find({
+    const { computeSessionBiometricSyncSummary } = require('../services/migrationExecutionService');
+    const executedStatuses = new Set(['RUNNING', 'PARTIALLY_COMPLETED', 'COMPLETED', 'FAILED', 'APPROVED']);
+    const rawSessions = await MigrationSession.find({
       tenantId: req.bridgeTenantId,
-      status: { $in: ['DRAFT', 'UPLOADING', 'DISCOVERING', 'MAPPING', 'REVIEW_REQUIRED', 'READY'] },
+      status: {
+        $in: [
+          'RUNNING',
+          'PARTIALLY_COMPLETED',
+          'COMPLETED',
+          'FAILED',
+          'APPROVED',
+          'READY',
+          'REVIEW_REQUIRED',
+          'MAPPING',
+          'DISCOVERING',
+          'UPLOADING',
+          'DRAFT',
+        ],
+      },
     })
-      .select('_id name scenario status createdAt')
-      .sort({ createdAt: -1 })
+      .select('_id name category scenario status biometricSyncSummary executionSummary createdAt updatedAt')
+      .sort({ updatedAt: -1, createdAt: -1 })
       .limit(20)
       .lean();
+
+    // Prioritize executed/synchronizing sessions over draft mapping sessions
+    const prioritized = [
+      ...rawSessions.filter((s) => executedStatuses.has(s.status)),
+      ...rawSessions.filter((s) => !executedStatuses.has(s.status)),
+    ].slice(0, 20);
+
+    const sessions = await Promise.all(
+      prioritized.map(async (s) => {
+        if (!executedStatuses.has(s.status)) {
+          return s;
+        }
+        try {
+          const liveSummary = await computeSessionBiometricSyncSummary({
+            sessionId: s._id,
+            tenantId: req.bridgeTenantId,
+          });
+          return { ...s, biometricSyncSummary: liveSummary };
+        } catch {
+          return s;
+        }
+      })
+    );
+
     res.status(200).json({ success: true, sessions });
   } catch (err) {
     next(err);

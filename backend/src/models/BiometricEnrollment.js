@@ -13,6 +13,8 @@ const enrollmentHistorySchema = new mongoose.Schema(
   { _id: false }
 );
 
+const ENROLLMENT_ORIGINS = Object.freeze(['NEW_ENROLLMENT', 'MIGRATED_EXISTING', 'MIGRATED_NEW']);
+
 const biometricEnrollmentSchema = new mongoose.Schema(
   {
     subjectType: {
@@ -78,7 +80,7 @@ const biometricEnrollmentSchema = new mongoose.Schema(
     },
     enrollmentOrigin: {
       type: String,
-      enum: ['NEW_ENROLLMENT', 'MIGRATED_EXISTING'],
+      enum: ENROLLMENT_ORIGINS,
       default: 'NEW_ENROLLMENT',
     },
     existingEnrollmentVerificationStatus: {
@@ -317,5 +319,6 @@ biometricEnrollmentSchema.index({ status: 1, desiredAccessState: 1, accessSyncSt
 biometricEnrollmentSchema.plugin(tenantPlugin, { compoundDateIndex: true });
 
 const BiometricEnrollment = mongoose.model('BiometricEnrollment', biometricEnrollmentSchema);
+BiometricEnrollment.ENROLLMENT_ORIGINS = ENROLLMENT_ORIGINS;
 
 module.exports = BiometricEnrollment;

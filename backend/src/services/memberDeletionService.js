@@ -1173,16 +1173,15 @@ async function executeSafePermanentDeleteForProfile({ profile, tenantId, adminUs
     profile.userId ? Notification.deleteMany({ userId: profile.userId }) : Promise.resolve(),
   ]);
 
-  // 3. Release identity reservations owned by this profile so permanent deletion avoids false migration ID collisions
+  // 3. Delete identity reservations owned by this profile so permanent deletion avoids false migration ID/PIN collisions
   const IdentityReservation = require('../models/IdentityReservation');
-  await IdentityReservation.updateMany(
-    {
-      ...tenantFilter,
-      targetId: profile._id,
-      status: { $in: ['RESERVED', 'COMMITTED'] },
-    },
-    { $set: { status: 'RELEASED', releasedAt: now } }
-  );
+  await IdentityReservation.deleteMany({
+    ...tenantFilter,
+    $or: [
+      { targetId: profile._id },
+      ...(profile.clientId ? [{ numericId: profile.clientId, status: 'RELEASED' }] : []),
+    ],
+  });
 
   // 4. Delete member profile & client User account (Payment, Invoice, Attendance, PlatformAuditLog preserved)
   await ClientProfile.deleteOne({ _id: profile._id, ...tenantFilter });

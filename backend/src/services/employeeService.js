@@ -2070,9 +2070,34 @@ const permanentDeleteEmployee = async (id, adminUser = null) => {
   }
 
   // Clean up obsolete non-statutory references safely without touching other employees or members
+  const IdentityReservation = require('../models/IdentityReservation');
+  const BiometricDeviceSyncJob = require('../models/BiometricDeviceSyncJob');
+  const BiometricDeviceCommand = require('../models/BiometricDeviceCommand');
   await Promise.all([
     BiometricEnrollment.deleteMany({ employeeId: employee._id }),
-    BiometricUserMapping.deleteMany({ employeeId: employee._id, status: { $ne: 'ACTIVE' } }),
+    BiometricUserMapping.deleteMany({ employeeId: employee._id }),
+    BiometricDeviceSyncJob.deleteMany({
+      employeeId: employee._id,
+      status: { $in: ['PENDING', 'SENT', 'FAILED'] },
+    }),
+    employee.biometricUserId
+      ? BiometricDeviceCommand.updateMany(
+          {
+            tenantId: employee.tenantId,
+            targetPin: employee.biometricUserId,
+            accessControlAction: { $ne: 'DELETE_USER' },
+            status: { $in: ['PENDING', 'SENT'] },
+          },
+          { $set: { status: 'CANCELLED' } }
+        )
+      : Promise.resolve(),
+    IdentityReservation.deleteMany({
+      tenantId: employee.tenantId,
+      $or: [
+        { targetId: employee._id },
+        ...(employee.biometricUserId ? [{ numericId: employee.biometricUserId, status: 'RELEASED' }] : []),
+      ],
+    }),
     StaffInvitation.deleteMany({ employeeId: employee._id }),
     AttendanceNotification.deleteMany({ employeeId: employee._id }),
   ]);

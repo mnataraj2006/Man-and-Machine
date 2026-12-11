@@ -128,6 +128,111 @@ const getMaxExistingNumericIdInTenant = async (tenantId, session = null) => {
   return maxNum;
 };
 
+const isOwnerRecordAlive = async ({ subjectType, clientProfileId, employeeId, targetId, session = null }) => {
+  const attach = (q) => (session ? q.session(session) : q);
+  if (clientProfileId) {
+    return Boolean(await attach(mongoose.model('ClientProfile').exists({ _id: clientProfileId })));
+  }
+  if (employeeId) {
+    return Boolean(await attach(mongoose.model('Employee').exists({ _id: employeeId })));
+  }
+  if (targetId) {
+    if (subjectType === 'EMPLOYEE') {
+      return Boolean(await attach(mongoose.model('Employee').exists({ _id: targetId })));
+    }
+    if (subjectType === 'TRAINER') {
+      return Boolean(await attach(mongoose.model('TrainerProfile').exists({ _id: targetId })));
+    }
+    const [c, e, t] = await Promise.all([
+      attach(mongoose.model('ClientProfile').exists({ _id: targetId })),
+      attach(mongoose.model('Employee').exists({ _id: targetId })),
+      attach(mongoose.model('TrainerProfile').exists({ _id: targetId })),
+    ]);
+    return Boolean(c || e || t);
+  }
+  return false;
+};
+
+/**
+ * Safely cleans up genuinely obsolete IdentityReservation, BiometricUserMapping, and
+ * BiometricEnrollment records for a candidate PIN/ID whose owner was permanently deleted
+ * or whose migration reservation was released/abandoned.
+ */
+const reconcileStalePinOwnership = async ({ tenantId, candidateId, session = null }) => {
+  const cleanId = String(candidateId ?? '').trim();
+  if (!cleanId) return { releasedReservations: 0, removedOrphanMappings: 0, removedOrphanEnrollments: 0 };
+  const tenantObjId = normalizeTenantObjectId(tenantId);
+  const scopeFilter = tenantObjId ? { tenantId: tenantObjId } : { tenantId: null };
+  const attach = (q) => (session ? q.session(session) : q);
+  const opts = session ? { session } : {};
+
+  let releasedReservations = 0;
+  let removedOrphanMappings = 0;
+  let removedOrphanEnrollments = 0;
+
+  const [reservations, mappings, enrollments] = await Promise.all([
+    attach(IdentityReservation.find({ ...scopeFilter, numericId: cleanId }).lean()),
+    attach(mongoose.model('BiometricUserMapping').find({ ...scopeFilter, biometricUserId: cleanId }).lean()),
+    attach(mongoose.model('BiometricEnrollment').find({ ...scopeFilter, biometricUserId: cleanId }).lean()),
+  ]);
+
+  for (const resv of reservations) {
+    let stale = resv.status === 'RELEASED';
+    if (!stale && resv.targetId) {
+      stale = !(await isOwnerRecordAlive({
+        subjectType: resv.subjectType,
+        targetId: resv.targetId,
+        session,
+      }));
+    } else if (!stale && resv.sessionId && !resv.targetId) {
+      const migSession = await attach(
+        mongoose.model('MigrationSession').findById(resv.sessionId).select('status').lean()
+      );
+      if (!migSession || ['FAILED', 'CANCELLED', 'ROLLED_BACK', 'COMPLETED'].includes(migSession.status)) {
+        stale = true;
+      }
+    }
+    if (stale) {
+      const del = await IdentityReservation.deleteOne({ _id: resv._id }, opts);
+      releasedReservations += del.deletedCount || 0;
+    }
+  }
+
+  for (const mapDoc of mappings) {
+    const hasRef = Boolean(mapDoc.clientProfileId || mapDoc.employeeId);
+    const alive = hasRef
+      ? await isOwnerRecordAlive({
+          subjectType: mapDoc.subjectType,
+          clientProfileId: mapDoc.clientProfileId,
+          employeeId: mapDoc.employeeId,
+          session,
+        })
+      : false;
+    if (!alive) {
+      const del = await mongoose.model('BiometricUserMapping').deleteOne({ _id: mapDoc._id }, opts);
+      removedOrphanMappings += del.deletedCount || 0;
+    }
+  }
+
+  for (const enrDoc of enrollments) {
+    const hasRef = Boolean(enrDoc.clientProfileId || enrDoc.employeeId);
+    const alive = hasRef
+      ? await isOwnerRecordAlive({
+          subjectType: enrDoc.subjectType,
+          clientProfileId: enrDoc.clientProfileId,
+          employeeId: enrDoc.employeeId,
+          session,
+        })
+      : false;
+    if (!alive) {
+      const del = await mongoose.model('BiometricEnrollment').deleteOne({ _id: enrDoc._id }, opts);
+      removedOrphanEnrollments += del.deletedCount || 0;
+    }
+  }
+
+  return { releasedReservations, removedOrphanMappings, removedOrphanEnrollments };
+};
+
 /**
  * Checks whether a candidate numeric Member ID is already used by any member,
  * trainer, employee, or biometric mapping within the tenant.
@@ -159,27 +264,98 @@ const findTenantIdCollisions = async ({ tenantId, candidateId, excludeClientProf
     enrollmentFilter.clientProfileId = { $ne: excludeClientProfileId };
   }
 
-  const mappingFilter = { ...scopeFilter, biometricUserId: cleanId };
+  const mappingFilter = { ...scopeFilter, biometricUserId: cleanId, status: 'ACTIVE' };
   if (excludeClientProfileId) {
     mappingFilter.clientProfileId = { $ne: excludeClientProfileId };
   }
 
   const [clientHit, mappingHit, enrollmentHit, trainerHit, employeeHit, reservationHit] = await Promise.all([
-    attachSession(ClientProfile.findOne(clientFilter).select('_id clientId name').lean()),
-    attachSession(BiometricUserMapping.findOne(mappingFilter).select('_id subjectType deviceId biometricUserId').lean()),
-    attachSession(BiometricEnrollment.findOne(enrollmentFilter).select('_id subjectType assignedDeviceId biometricUserId').lean()),
+    attachSession(ClientProfile.findOne(clientFilter).select('_id clientId name isDeleted').lean()),
+    attachSession(
+      BiometricUserMapping.findOne(mappingFilter)
+        .select('_id subjectType deviceId biometricUserId clientProfileId employeeId')
+        .lean()
+    ),
+    attachSession(
+      BiometricEnrollment.findOne(enrollmentFilter)
+        .select('_id subjectType assignedDeviceId biometricUserId clientProfileId employeeId')
+        .lean()
+    ),
     attachSession(TrainerProfile.findOne({ ...scopeFilter, biometricUserId: cleanId }).select('_id userId biometricUserId').lean()),
-    attachSession(Employee.findOne({ ...scopeFilter, biometricUserId: cleanId }).select('_id employeeId name biometricUserId').lean()),
-    attachSession(IdentityReservation.findOne({ ...scopeFilter, numericId: cleanId }).select('_id subjectType status').lean()),
+    attachSession(
+      Employee.findOne({ ...scopeFilter, biometricUserId: cleanId, status: { $ne: 'DELETED' } })
+        .select('_id employeeId fullName name biometricUserId isDeleted')
+        .lean()
+    ),
+    attachSession(
+      IdentityReservation.findOne({
+        ...scopeFilter,
+        numericId: cleanId,
+        status: { $in: ['RESERVED', 'COMMITTED'] },
+      })
+        .select('_id subjectType status targetId sessionId')
+        .lean()
+    ),
   ]);
 
   const conflicts = [];
-  if (clientHit) conflicts.push({ type: 'CLIENT', id: clientHit._id, label: clientHit.name || clientHit.clientId });
-  if (mappingHit) conflicts.push({ type: `BIOMETRIC_MAPPING_${mappingHit.subjectType}`, id: mappingHit._id, deviceId: mappingHit.deviceId });
-  if (enrollmentHit) conflicts.push({ type: `BIOMETRIC_ENROLLMENT_${enrollmentHit.subjectType}`, id: enrollmentHit._id, deviceId: enrollmentHit.assignedDeviceId });
+  if (clientHit) {
+    conflicts.push({
+      type: clientHit.isDeleted ? 'DELETED_CLIENT' : 'CLIENT',
+      id: clientHit._id,
+      label: clientHit.name || clientHit.clientId,
+      isDeleted: Boolean(clientHit.isDeleted),
+    });
+  }
+  if (mappingHit) {
+    const mapAlive = await isOwnerRecordAlive({
+      subjectType: mappingHit.subjectType,
+      clientProfileId: mappingHit.clientProfileId,
+      employeeId: mappingHit.employeeId,
+      session,
+    });
+    if (mapAlive) {
+      conflicts.push({ type: `BIOMETRIC_MAPPING_${mappingHit.subjectType}`, id: mappingHit._id, deviceId: mappingHit.deviceId });
+    }
+  }
+  if (enrollmentHit) {
+    const enrAlive = await isOwnerRecordAlive({
+      subjectType: enrollmentHit.subjectType,
+      clientProfileId: enrollmentHit.clientProfileId,
+      employeeId: enrollmentHit.employeeId,
+      session,
+    });
+    if (enrAlive) {
+      conflicts.push({ type: `BIOMETRIC_ENROLLMENT_${enrollmentHit.subjectType}`, id: enrollmentHit._id, deviceId: enrollmentHit.assignedDeviceId });
+    }
+  }
   if (trainerHit) conflicts.push({ type: 'TRAINER', id: trainerHit._id });
-  if (employeeHit) conflicts.push({ type: 'EMPLOYEE', id: employeeHit._id, label: employeeHit.name || employeeHit.employeeId });
-  if (reservationHit && !excludeClientProfileId) conflicts.push({ type: `RESERVATION_${reservationHit.subjectType}`, id: reservationHit._id });
+  if (employeeHit) {
+    conflicts.push({
+      type: employeeHit.isDeleted ? 'DELETED_EMPLOYEE' : 'EMPLOYEE',
+      id: employeeHit._id,
+      label: employeeHit.fullName || employeeHit.name || employeeHit.employeeId,
+      isDeleted: Boolean(employeeHit.isDeleted),
+    });
+  }
+  if (reservationHit && !excludeClientProfileId) {
+    let resvAlive = true;
+    if (reservationHit.targetId) {
+      resvAlive = await isOwnerRecordAlive({
+        subjectType: reservationHit.subjectType,
+        targetId: reservationHit.targetId,
+        session,
+      });
+    } else if (reservationHit.sessionId) {
+      const migSession = await attachSession(
+        mongoose.model('MigrationSession').findById(reservationHit.sessionId).select('status').lean()
+      );
+      resvAlive = Boolean(migSession && !['FAILED', 'CANCELLED', 'ROLLED_BACK', 'COMPLETED'].includes(migSession.status));
+    }
+    if (resvAlive) {
+      conflicts.push({ type: `RESERVATION_${reservationHit.subjectType}`, id: reservationHit._id });
+    }
+  }
 
   return conflicts;
 };
@@ -201,6 +377,9 @@ const reserveSpecificMemberId = async ({
   if (!isValidNumericMemberId(cleanId) || isReservedMemberId(cleanId)) {
     return { reserved: false, reasonCode: 'INVALID_OR_RESERVED_ID' };
   }
+
+  // Clean up any stale/released/orphaned reservations or mappings before checking live collisions
+  await reconcileStalePinOwnership({ tenantId: tenantObjId, candidateId: cleanId, session });
 
   // First check legacy/unreserved records
   const conflicts = await findTenantIdCollisions({ tenantId: tenantObjId, candidateId: cleanId, session });
@@ -378,6 +557,7 @@ module.exports = {
   isReservedMemberId,
   getMaxExistingNumericIdInTenant,
   findTenantIdCollisions,
+  reconcileStalePinOwnership,
   allocateNextMemberId,
   reserveSpecificMemberId,
   commitIdentityReservation,

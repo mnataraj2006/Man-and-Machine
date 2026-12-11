@@ -869,6 +869,10 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
               let preservedClientId = null;
 
               if (isImportedNumeric) {
+                await memberIdService.reconcileStalePinOwnership({
+                  tenantId,
+                  candidateId: rawImportedId,
+                });
                 const collisions = await memberIdService.findTenantIdCollisions({
                   tenantId,
                   candidateId: rawImportedId,
@@ -884,6 +888,10 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                 memberIdService.isValidNumericMemberId(effectivePin) &&
                 !memberIdService.isReservedMemberId(effectivePin)
               ) {
+                await memberIdService.reconcileStalePinOwnership({
+                  tenantId,
+                  candidateId: effectivePin,
+                });
                 const pinCollisions = await memberIdService.findTenantIdCollisions({
                   tenantId,
                   candidateId: effectivePin,
@@ -2049,23 +2057,28 @@ const computeSessionBiometricSyncSummary = async ({ sessionId, tenantId }) => {
   const processing = syncJobs.filter((j) => j.status === 'SENT').length;
   const acknowledged = syncJobs.filter((j) => ['ACKNOWLEDGED', 'VERIFIED'].includes(j.status)).length;
   const failed = syncJobs.filter((j) => j.status === 'FAILED').length;
+  const isEnrolledPhysical = (e) =>
+    e.faceEnrollmentStatus === 'ENROLLED' || e.fingerprintEnrollmentStatus === 'ENROLLED';
   const existingRetained = enrollments.filter(
     (e) =>
       e.enrollmentOrigin === 'MIGRATED_EXISTING' ||
       e.status === 'EXISTING_ENROLLMENT_VERIFIED' ||
-      e.status === 'DEVICE_USER_READY'
-  ).length;
-  const physicalEnrollmentRequired = enrollments.filter(
-    (e) =>
-      e.enrollmentOrigin !== 'MIGRATED_EXISTING' &&
-      ['AWAITING_PHYSICAL_ENROLLMENT', 'DEVICE_USER_READY'].includes(e.status) &&
-      e.faceEnrollmentStatus !== 'ENROLLED' &&
-      e.fingerprintEnrollmentStatus !== 'ENROLLED'
+      e.status === 'DEVICE_USER_READY' ||
+      isEnrolledPhysical(e)
   ).length;
   const unknownEnrollmentStatus = enrollments.filter(
     (e) =>
-      e.status === 'EXISTING_ENROLLMENT_AWAITING_VERIFICATION' ||
-      ['UNKNOWN', 'AWAITING_VERIFICATION_SCAN'].includes(e.existingEnrollmentVerificationStatus)
+      !isEnrolledPhysical(e) &&
+      (e.status === 'EXISTING_ENROLLMENT_AWAITING_VERIFICATION' ||
+        ['UNKNOWN', 'AWAITING_VERIFICATION_SCAN'].includes(e.existingEnrollmentVerificationStatus))
+  ).length;
+  const physicalEnrollmentRequired = enrollments.filter(
+    (e) =>
+      !isEnrolledPhysical(e) &&
+      e.enrollmentOrigin !== 'MIGRATED_EXISTING' &&
+      e.status !== 'EXISTING_ENROLLMENT_AWAITING_VERIFICATION' &&
+      !['UNKNOWN', 'AWAITING_VERIFICATION_SCAN'].includes(e.existingEnrollmentVerificationStatus) &&
+      ['AWAITING_PHYSICAL_ENROLLMENT', 'DEVICE_USER_READY'].includes(e.status)
   ).length;
   const identityReconciliationRequired = syncJobs.filter((j) =>
     ['IDENTITY_UNVERIFIED', 'IDENTITY_CONFLICT'].includes(j.responseStatus)
@@ -2122,6 +2135,9 @@ const retrySessionBiometricSync = async ({ sessionId, tenantId, actorUserId = nu
 
   activeBiometricRetrySessions.add(lockKey);
   try {
+    const sessionDoc = await MigrationSession.findOne({ _id: sessionId, tenantId })
+      .select('config')
+      .lean();
     const BridgeRegistration = require('../models/BridgeRegistration');
     const [clientRecs, employeeRecs] = await Promise.all([
       MigrationStagingRecord.find({
@@ -2131,7 +2147,7 @@ const retrySessionBiometricSync = async ({ sessionId, tenantId, actorUserId = nu
         createdTargetModel: 'ClientProfile',
         createdTargetId: { $ne: null },
       })
-        .select('createdTargetId')
+        .select('createdTargetId normalizedData')
         .lean(),
       MigrationStagingRecord.find({
         sessionId,
@@ -2140,7 +2156,7 @@ const retrySessionBiometricSync = async ({ sessionId, tenantId, actorUserId = nu
         createdTargetModel: 'Employee',
         createdTargetId: { $ne: null },
       })
-        .select('createdTargetId')
+        .select('createdTargetId normalizedData')
         .lean(),
     ]);
     const clientIds = clientRecs.map((r) => r.createdTargetId);
@@ -2149,6 +2165,121 @@ const retrySessionBiometricSync = async ({ sessionId, tenantId, actorUserId = nu
       ...(clientIds.length > 0 ? [{ clientProfileId: { $in: clientIds } }] : []),
       ...(employeeIds.length > 0 ? [{ employeeId: { $in: employeeIds } }] : []),
     ];
+
+    // Repair missing BiometricEnrollment / BiometricDeviceSyncJob records for PROCESSED records
+    // (e.g. from prior MIGRATED_NEW enum validation failures) before retrying failed jobs.
+    const selectedDevIds = Array.isArray(sessionDoc?.config?.selectedDeviceIds)
+      ? sessionDoc.config.selectedDeviceIds.filter((id) => mongoose.Types.ObjectId.isValid(id))
+      : [];
+    if (selectedDevIds.length > 0 && (clientRecs.length > 0 || employeeRecs.length > 0)) {
+      const targetDevices = await BiometricDevice.find({
+        _id: { $in: selectedDevIds },
+        tenantId,
+        isActive: { $ne: false },
+      }).lean();
+      if (targetDevices.length > 0) {
+        const devByBranch = new Map();
+        for (const td of targetDevices) {
+          const bKey = String(td.branchId || '');
+          if (!devByBranch.has(bKey)) devByBranch.set(bKey, []);
+          devByBranch.get(bKey).push(td);
+        }
+        const clientProfilesMap = clientIds.length > 0
+          ? new Map(
+              (await ClientProfile.find({ _id: { $in: clientIds }, tenantId })
+                .select('_id name clientId branchId')
+                .lean()).map((c) => [String(c._id), c])
+            )
+          : new Map();
+
+        for (const crec of clientRecs) {
+          const cp = clientProfilesMap.get(String(crec.createdTargetId));
+          if (!cp) continue;
+          const branchDevs = devByBranch.get(String(cp.branchId || '')) || targetDevices;
+          const pinToMap = String(crec.normalizedData?.biometricPin || cp.clientId || '').trim();
+          if (!pinToMap) continue;
+          for (const td of branchDevs) {
+            const discovered = Array.isArray(td.discoveredUsers) ? td.discoveredUsers : [];
+            const phys = discovered.find(
+              (u) => String(u.pin || u.biometricUserId || '').trim() === pinToMap
+            );
+            await BiometricUserMapping.updateOne(
+              { deviceId: td._id, biometricUserId: pinToMap },
+              {
+                $setOnInsert: {
+                  tenantId,
+                  biometricUserId: pinToMap,
+                  subjectType: 'CLIENT',
+                  clientProfileId: cp._id,
+                  deviceId: td._id,
+                  branchId: td.branchId || cp.branchId,
+                  status: 'ACTIVE',
+                  mappingType: pinToMap === cp.clientId ? 'UNIFIED' : 'LEGACY_MISMATCH',
+                },
+              },
+              { upsert: true }
+            ).catch(() => {});
+
+            const enr = await BiometricEnrollment.findOneAndUpdate(
+              { clientProfileId: cp._id, branchId: td.branchId || cp.branchId },
+              {
+                $setOnInsert: {
+                  tenantId,
+                  subjectType: 'CLIENT',
+                  clientProfileId: cp._id,
+                  branchId: td.branchId || cp.branchId,
+                  assignedDeviceId: td._id,
+                  biometricUserId: pinToMap,
+                  enrollmentOrigin: crec.normalizedData?.biometricPin || phys ? 'MIGRATED_EXISTING' : 'MIGRATED_NEW',
+                  existingEnrollmentVerificationStatus: phys ? 'VERIFIED' : 'UNKNOWN',
+                  status: phys
+                    ? 'EXISTING_ENROLLMENT_VERIFIED'
+                    : crec.normalizedData?.biometricPin
+                      ? 'EXISTING_ENROLLMENT_AWAITING_VERIFICATION'
+                      : 'AWAITING_PHYSICAL_ENROLLMENT',
+                  deviceEnrollmentStatus: phys ? 'DEVICE_VERIFIED' : 'AWAITING_PHYSICAL',
+                  faceEnrollmentStatus: (phys?.faceEnrolled || phys?.hasFace) ? 'ENROLLED' : 'NOT_ENROLLED',
+                  fingerprintEnrollmentStatus: (phys?.fingerprintEnrolled || phys?.hasFingerprint) ? 'ENROLLED' : 'NOT_ENROLLED',
+                  consentStatus: 'PENDING',
+                  accessState: phys ? 'ALLOWED' : 'PENDING',
+                  mappingType: pinToMap === cp.clientId ? 'UNIFIED' : 'LEGACY_MISMATCH',
+                },
+              },
+              { upsert: true, returnDocument: 'after' }
+            ).catch(() => null);
+
+            if (enr && !phys) {
+              const existingJob = await BiometricDeviceSyncJob.findOne({
+                deviceId: td._id,
+                biometricUserId: pinToMap,
+                clientProfileId: cp._id,
+              }).lean();
+              if (!existingJob) {
+                await BiometricDeviceSyncJob.create({
+                  tenantId,
+                  enrollmentId: enr._id,
+                  subjectType: 'CLIENT',
+                  clientProfileId: cp._id,
+                  clientName: cp.name,
+                  deviceId: td._id,
+                  branchId: td.branchId || cp.branchId,
+                  biometricUserId: pinToMap,
+                  operation: 'CREATE_DEVICE_USER',
+                  status: 'FAILED',
+                  failureReason: 'Queued for migration synchronization retry.',
+                  createdBy: actorUserId || null,
+                }).catch(() => {});
+              } else if (!existingJob.enrollmentId) {
+                await BiometricDeviceSyncJob.updateOne(
+                  { _id: existingJob._id },
+                  { $set: { enrollmentId: enr._id } }
+                ).catch(() => {});
+              }
+            }
+          }
+        }
+      }
+    }
 
     const failedJobs = orTargetFilter.length > 0
       ? await BiometricDeviceSyncJob.find({
@@ -2464,7 +2595,9 @@ const retryFailedMigrationRecords = async ({
     };
   }
 
-  const targetRecords = await MigrationStagingRecord.find(filter).select('_id').lean();
+  const targetRecords = await MigrationStagingRecord.find(filter)
+    .select('_id normalizedData matchStatus')
+    .lean();
   if (targetRecords.length === 0) {
     return {
       retriedCount: 0,
@@ -2473,6 +2606,19 @@ const retryFailedMigrationRecords = async ({
       message: 'No eligible failed records found to retry. Resolve validation issues first.',
       session,
     };
+  }
+
+  // Safely release any stale/orphaned PIN or ID reservations before retrying failed records
+  for (const trec of targetRecords) {
+    const candidates = new Set(
+      [
+        String(trec.normalizedData?.legacyMemberId || '').trim(),
+        String(trec.normalizedData?.biometricPin || '').trim(),
+      ].filter(Boolean)
+    );
+    for (const cand of candidates) {
+      await memberIdService.reconcileStalePinOwnership({ tenantId, candidateId: cand });
+    }
   }
 
   await MigrationStagingRecord.updateMany(

@@ -26,7 +26,7 @@ const identityReservationSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['RESERVED', 'COMMITTED'],
+      enum: ['RESERVED', 'COMMITTED', 'RELEASED'],
       default: 'RESERVED',
     },
     sessionId: {
