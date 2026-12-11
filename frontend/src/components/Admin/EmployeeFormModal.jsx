@@ -356,9 +356,7 @@ export default function EmployeeFormModal({
     if (!fullName || fullName.length < 2) {
       errs.fullName = 'Full name must be at least 2 characters.';
     }
-    if (!phone) {
-      errs.phone = 'Phone number is required.';
-    } else if (phoneDigits.length < 7 || phoneDigits.length > 15 || !/^[+\d\s()-]{7,25}$/.test(phone)) {
+    if (phone && (phoneDigits.length < 7 || phoneDigits.length > 15 || !/^[+\d\s()-]{7,25}$/.test(phone))) {
       errs.phone = 'Enter a valid phone number (7–15 digits).';
     }
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -638,7 +636,7 @@ export default function EmployeeFormModal({
 
               <div>
                 <label htmlFor="emp-phone" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
-                  Phone number <span className="text-[var(--accent-primary)]">*</span>
+                  Phone number
                 </label>
                 <input
                   id="emp-phone"

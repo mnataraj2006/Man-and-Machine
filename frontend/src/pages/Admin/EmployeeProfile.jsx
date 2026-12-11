@@ -282,7 +282,7 @@ export default function EmployeeProfile({ employeeId, onNavigate }) {
           <div className="space-y-3 text-xs">
             <div className="flex items-center gap-2.5 text-[#D4D4D4]">
               <Phone className="w-4 h-4 text-[#F24B3D] shrink-0" />
-              <span>{employee.phone || '—'}</span>
+              <span>{employee.phone || 'Not provided'}</span>
             </div>
             <div className="flex items-center gap-2.5 text-[#D4D4D4]">
               <Mail className="w-4 h-4 text-[#F24B3D] shrink-0" />

@@ -293,8 +293,7 @@ const validateNormalizedRow = ({ category, normalized, scenario = 'SOFTWARE_ONLY
     if (!normalized.email) errors.push('Trainer email is required.');
   } else if (category === 'EMPLOYEES') {
     if (!normalized.fullName) errors.push('Employee name is required.');
-    if (!normalized.phone) errors.push('Employee phone is required.');
-    else {
+    if (normalized.phone) {
       const digits = String(normalized.phone).replace(/\D/g, '');
       if (digits.length < 7 || digits.length > 15) {
         errors.push(`Invalid phone number "${normalized.phone}".`);

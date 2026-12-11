@@ -1445,7 +1445,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                 employeeId: nextCompanyEmpId,
                 legacyEmployeeId: d.legacyEmployeeId || '',
                 fullName: d.fullName,
-                phone: d.phone,
+                phone: String(d.phone || '').trim(),
                 email: d.email || '',
                 gender: d.gender || '',
                 dateOfBirth: d.dateOfBirth ? new Date(d.dateOfBirth) : null,
@@ -2577,6 +2577,29 @@ const retryFailedMigrationRecords = async ({
     throw err;
   }
 
+  if (session.category === 'EMPLOYEES') {
+    const stalePhoneRecords = await MigrationStagingRecord.find({
+      sessionId: session._id,
+      tenantId,
+      category: 'EMPLOYEES',
+      executionStatus: { $in: ['FAILED', 'PENDING'] },
+      validationStatus: 'INVALID',
+      ...(Array.isArray(recordIds) && recordIds.length > 0 && !retryAllEligible
+        ? { _id: { $in: recordIds.filter((id) => mongoose.Types.ObjectId.isValid(id)) } }
+        : {}),
+    });
+    for (const srec of stalePhoneRecords) {
+      const filteredErrs = (srec.validationErrors || []).filter(
+        (e) => !/employee phone is required|phone number is required/i.test(String(e || ''))
+      );
+      if (filteredErrs.length !== (srec.validationErrors || []).length) {
+        srec.validationErrors = filteredErrs;
+        srec.validationStatus = filteredErrs.length === 0 ? 'VALID' : 'INVALID';
+        await srec.save();
+      }
+    }
+  }
+
   const filter = {
     sessionId: session._id,
     tenantId,
@@ -2701,7 +2724,7 @@ const recoverStaffMigrationSession = async ({ sessionId, tenantId, actorUserId =
       changed = true;
     }
     const remainingErrors = (rec.validationErrors || []).filter(
-      (e) => !/department is required|designation is required/i.test(String(e || ''))
+      (e) => !/department is required|designation is required|employee phone is required|phone number is required/i.test(String(e || ''))
     );
     if (changed || rec.executionStatus === 'FAILED') {
       rec.normalizedData = d;

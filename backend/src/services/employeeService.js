@@ -131,14 +131,12 @@ const validateEmployeeFields = (payload = {}, { isEdit = false } = {}) => {
     errors.push('Full name is required.');
   }
 
-  if (payload.phone !== undefined) {
-    const ph = String(payload.phone || '').trim();
+  if (payload.phone !== undefined && String(payload.phone || '').trim()) {
+    const ph = String(payload.phone).trim();
     const digits = ph.replace(/\D/g, '');
-    if (!ph || digits.length < 7 || digits.length > 15 || !/^[+\d\s()-]{7,25}$/.test(ph)) {
+    if (digits.length < 7 || digits.length > 15 || !/^[+\d\s()-]{7,25}$/.test(ph)) {
       errors.push('Please enter a valid phone number (7–15 digits).');
     }
-  } else if (!isEdit) {
-    errors.push('Phone number is required.');
   }
 
   if (payload.email !== undefined && String(payload.email || '').trim()) {
@@ -1002,8 +1000,8 @@ const createEmployee = async (payload = {}, photoFile = null, adminUser = null) 
   const designation = String(payload.designation || '').trim();
   const branchId = payload.branchId;
 
-  if (!fullName || !phone || !department || !designation || !branchId) {
-    const err = new Error('Full name, phone number, department, designation, and branch are required.');
+  if (!fullName || !department || !designation || !branchId) {
+    const err = new Error('Full name, department, designation, and branch are required.');
     err.statusCode = 400;
     throw err;
   }
@@ -1208,7 +1206,7 @@ const updateEmployee = async (id, payload = {}, photoFile = null, adminUser = nu
   if (payload.fullName !== undefined) employee.fullName = String(payload.fullName).trim();
   if (payload.gender !== undefined) employee.gender = payload.gender;
   if (payload.dateOfBirth !== undefined) employee.dateOfBirth = payload.dateOfBirth ? new Date(payload.dateOfBirth) : null;
-  if (payload.phone !== undefined) employee.phone = String(payload.phone).trim();
+  if (payload.phone !== undefined) employee.phone = String(payload.phone || '').trim();
   if (payload.email !== undefined) employee.email = String(payload.email || '').trim().toLowerCase();
   if (payload.address !== undefined) employee.address = String(payload.address || '').trim();
   if (payload.department !== undefined) employee.department = String(payload.department).trim();

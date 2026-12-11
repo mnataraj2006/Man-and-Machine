@@ -537,7 +537,7 @@ export default function Employees({ onNavigate }) {
                             >
                               {emp.fullName}
                             </button>
-                            <div className="text-[11px] text-[#9CA0A8]">{emp.phone}</div>
+                            <div className="text-[11px] text-[#9CA0A8]">{emp.phone || 'Not provided'}</div>
                           </div>
                         </div>
                       </td>

@@ -33,7 +33,7 @@ const STAFF_TARGET_FIELDS = [
   { key: '__IGNORE__', label: 'Ignore column', group: 'Other' },
   { key: 'fullName', label: 'Full Name (Required)', group: 'Personal' },
   { key: 'legacyEmployeeId', label: 'Source Employee ID', group: 'Personal' },
-  { key: 'phone', label: 'Phone Number (Required)', group: 'Personal' },
+  { key: 'phone', label: 'Phone Number', group: 'Personal' },
   { key: 'email', label: 'Email Address', group: 'Personal' },
   { key: 'gender', label: 'Gender', group: 'Personal' },
   { key: 'dateOfBirth', label: 'Date of Birth', group: 'Personal' },
@@ -889,7 +889,7 @@ export default function StaffMigrationWizard({
                       <td className="py-2.5 px-3 font-mono text-[#9CA0A8]">#{r.rowIndex + 1}</td>
                       <td className="py-2.5 px-3">
                         <div className="font-medium text-[#F5F5F7]">{d.fullName || '—'}</div>
-                        <div className="text-[11px] text-[#9CA0A8]">{d.phone || '—'}</div>
+                        <div className="text-[11px] text-[#9CA0A8]">{d.phone || 'Not provided'}</div>
                       </td>
                       <td className="py-2.5 px-3 text-[#C2C5CC]">
                         {d.department || '—'} • {d.designation || '—'}
