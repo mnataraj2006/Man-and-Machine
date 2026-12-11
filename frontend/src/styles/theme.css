@@ -724,6 +724,159 @@ html[data-theme="light"] {
   border-color: var(--border-secondary);
 }
 
+/* Dark-mode scrollbar styling */
+html[data-theme="dark"] body {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+}
+html[data-theme="dark"] ::-webkit-scrollbar-track {
+  background: var(--bg-primary);
+}
+html[data-theme="dark"] ::-webkit-scrollbar-thumb {
+  background: #2E323D;
+}
+html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
+  background: #434957;
+}
+
+/* Dark-mode mapping for light-first Tailwind surfaces, text, borders, inputs, tables & badges */
+[data-theme="dark"] .mm-dashboard-theme .bg-white,
+[data-theme="dark"] .mm-dashboard-theme .bg-white\/95,
+[data-theme="dark"] .mm-dashboard-theme .bg-white\/90,
+[data-theme="dark"] .mm-dashboard-theme .bg-white\/80 {
+  background-color: var(--bg-card);
+}
+[data-theme="dark"] .mm-dashboard-theme .bg-slate-50,
+[data-theme="dark"] .mm-dashboard-theme .bg-slate-50\/40,
+[data-theme="dark"] .mm-dashboard-theme .bg-slate-50\/50,
+[data-theme="dark"] .mm-dashboard-theme .bg-slate-50\/60,
+[data-theme="dark"] .mm-dashboard-theme .bg-slate-50\/80,
+[data-theme="dark"] .mm-dashboard-theme .bg-gray-50,
+[data-theme="dark"] .mm-dashboard-theme .bg-gray-50\/60 {
+  background-color: var(--bg-elevated);
+}
+[data-theme="dark"] .mm-dashboard-theme .bg-slate-100,
+[data-theme="dark"] .mm-dashboard-theme .bg-slate-200,
+[data-theme="dark"] .mm-dashboard-theme .bg-gray-100,
+[data-theme="dark"] .mm-dashboard-theme .bg-gray-200 {
+  background-color: var(--bg-muted);
+}
+[data-theme="dark"] .mm-dashboard-theme .hover\:bg-white:hover,
+[data-theme="dark"] .mm-dashboard-theme .hover\:bg-slate-50:hover,
+[data-theme="dark"] .mm-dashboard-theme .hover\:bg-slate-100:hover,
+[data-theme="dark"] .mm-dashboard-theme .hover\:bg-gray-50:hover,
+[data-theme="dark"] .mm-dashboard-theme .hover\:bg-gray-100:hover {
+  background-color: var(--bg-hover);
+}
+[data-theme="dark"] .mm-dashboard-theme .text-slate-900,
+[data-theme="dark"] .mm-dashboard-theme .text-slate-800,
+[data-theme="dark"] .mm-dashboard-theme .text-gray-900,
+[data-theme="dark"] .mm-dashboard-theme .text-gray-800,
+[data-theme="dark"] .mm-dashboard-theme .text-black {
+  color: var(--text-primary);
+}
+[data-theme="dark"] .mm-dashboard-theme .text-slate-700,
+[data-theme="dark"] .mm-dashboard-theme .text-slate-600,
+[data-theme="dark"] .mm-dashboard-theme .text-gray-700,
+[data-theme="dark"] .mm-dashboard-theme .text-gray-600 {
+  color: var(--text-secondary);
+}
+[data-theme="dark"] .mm-dashboard-theme .text-slate-500,
+[data-theme="dark"] .mm-dashboard-theme .text-slate-400,
+[data-theme="dark"] .mm-dashboard-theme .text-gray-500,
+[data-theme="dark"] .mm-dashboard-theme .text-gray-400 {
+  color: var(--text-muted);
+}
+[data-theme="dark"] .mm-dashboard-theme .hover\:text-slate-900:hover,
+[data-theme="dark"] .mm-dashboard-theme .hover\:text-slate-800:hover,
+[data-theme="dark"] .mm-dashboard-theme .hover\:text-gray-900:hover {
+  color: var(--text-primary);
+}
+[data-theme="dark"] .mm-dashboard-theme .border-slate-200,
+[data-theme="dark"] .mm-dashboard-theme .border-slate-300,
+[data-theme="dark"] .mm-dashboard-theme .border-gray-200,
+[data-theme="dark"] .mm-dashboard-theme .border-gray-300 {
+  border-color: var(--border-primary);
+}
+[data-theme="dark"] .mm-dashboard-theme .border-slate-100,
+[data-theme="dark"] .mm-dashboard-theme .border-gray-100 {
+  border-color: var(--border-secondary);
+}
+[data-theme="dark"] .mm-dashboard-theme .divide-slate-200 > :not([hidden]) ~ :not([hidden]),
+[data-theme="dark"] .mm-dashboard-theme .divide-gray-200 > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--border-primary);
+}
+[data-theme="dark"] .mm-dashboard-theme .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+[data-theme="dark"] .mm-dashboard-theme .divide-gray-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--border-secondary);
+}
+[data-theme="dark"] .mm-dashboard-theme input::placeholder,
+[data-theme="dark"] .mm-dashboard-theme textarea::placeholder {
+  color: var(--text-muted);
+}
+[data-theme="dark"] .mm-dashboard-theme table thead {
+  background-color: var(--bg-elevated);
+}
+[data-theme="dark"] .mm-dashboard-theme table tbody tr:hover {
+  background-color: var(--bg-hover);
+}
+
+/* Dark-mode semantic status badge adaptations (preserve green/red/amber/info meaning without harsh white pills) */
+[data-theme="dark"] .mm-dashboard-theme .bg-emerald-50 {
+  background-color: rgba(16, 185, 129, 0.14);
+}
+[data-theme="dark"] .mm-dashboard-theme .text-emerald-700,
+[data-theme="dark"] .mm-dashboard-theme .text-emerald-800 {
+  color: #34D399;
+}
+[data-theme="dark"] .mm-dashboard-theme .border-emerald-200 {
+  border-color: rgba(16, 185, 129, 0.32);
+}
+[data-theme="dark"] .mm-dashboard-theme .bg-red-50,
+[data-theme="dark"] .mm-dashboard-theme .bg-rose-50 {
+  background-color: rgba(239, 68, 68, 0.14);
+}
+[data-theme="dark"] .mm-dashboard-theme .text-red-700,
+[data-theme="dark"] .mm-dashboard-theme .text-red-800,
+[data-theme="dark"] .mm-dashboard-theme .text-rose-700 {
+  color: #F87171;
+}
+[data-theme="dark"] .mm-dashboard-theme .border-red-200,
+[data-theme="dark"] .mm-dashboard-theme .border-rose-200 {
+  border-color: rgba(239, 68, 68, 0.32);
+}
+[data-theme="dark"] .mm-dashboard-theme .bg-amber-50 {
+  background-color: rgba(245, 158, 11, 0.14);
+}
+[data-theme="dark"] .mm-dashboard-theme .text-amber-700,
+[data-theme="dark"] .mm-dashboard-theme .text-amber-800 {
+  color: #FBBF24;
+}
+[data-theme="dark"] .mm-dashboard-theme .border-amber-200 {
+  border-color: rgba(245, 158, 11, 0.32);
+}
+[data-theme="dark"] .mm-dashboard-theme .bg-blue-50,
+[data-theme="dark"] .mm-dashboard-theme .bg-sky-50 {
+  background-color: rgba(59, 130, 246, 0.14);
+}
+[data-theme="dark"] .mm-dashboard-theme .text-blue-700,
+[data-theme="dark"] .mm-dashboard-theme .text-sky-700 {
+  color: #60A5FA;
+}
+[data-theme="dark"] .mm-dashboard-theme .border-blue-200,
+[data-theme="dark"] .mm-dashboard-theme .border-sky-200 {
+  border-color: rgba(59, 130, 246, 0.32);
+}
+[data-theme="dark"] .mm-dashboard-theme .bg-indigo-50 {
+  background-color: rgba(99, 102, 241, 0.14);
+}
+[data-theme="dark"] .mm-dashboard-theme .text-indigo-700 {
+  color: #818CF8;
+}
+[data-theme="dark"] .mm-dashboard-theme .border-indigo-200 {
+  border-color: rgba(99, 102, 241, 0.32);
+}
+
 /* Sidebar Appearance (Match Theme / Light Sidebar / Dark Sidebar) */
 .mm-dashboard-theme aside {
   background-color: var(--sidebar-bg, var(--bg-sidebar)) !important;

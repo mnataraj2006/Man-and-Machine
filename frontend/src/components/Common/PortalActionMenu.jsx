@@ -194,9 +194,7 @@ export default function PortalActionMenu({
   }, [open, canRenderPortal, onOpenChange, focusTriggerButton]);
 
   const themeClass =
-    theme === 'dark'
-      ? 'rounded-xl bg-[#16161A] shadow-lg border border-[#2A2A32] py-1.5 text-left transition-opacity duration-75'
-      : 'rounded-xl bg-white shadow-md border border-slate-200 py-1.5 text-left transition-opacity duration-75';
+    'mm-dashboard-theme rounded-xl bg-[var(--bg-card)] text-[var(--text-primary)] shadow-lg border border-[var(--border-primary)] py-1.5 text-left transition-opacity duration-75';
 
   return (
     <div

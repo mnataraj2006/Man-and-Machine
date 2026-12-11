@@ -17,12 +17,12 @@
   --mm-text-secondary: #C2C5CC;
   --mm-text-muted: #9CA0A8;
 
-  /* Brand Crimson Accent (Kinetic Red) */
-  --mm-red: #D62E1F;          /* Primary solid fill with #FFFFFF text (4.88:1 AA) */
-  --mm-red-alt: #F24B3D;      /* Brand text/icon accent on dark #16161A (4.8:1 AA) */
-  --mm-red-hover: #BD2417;
-  --mm-red-tint: rgba(214, 46, 31, 0.14);
-  --mm-red-border: rgba(242, 75, 61, 0.42);
+  /* Brand Crimson Accent (Kinetic Red — bridged to theme tokens in theme.css) */
+  --mm-red: var(--accent-solid, #D62E1F);
+  --mm-red-alt: var(--accent-primary, #F24B3D);
+  --mm-red-hover: var(--accent-hover, #BD2417);
+  --mm-red-tint: var(--accent-soft, rgba(214, 46, 31, 0.14));
+  --mm-red-border: var(--accent-primary, rgba(242, 75, 61, 0.42));
 
   /* Structural Dividers & Borders */
   --mm-border: #2A2A32;
@@ -63,8 +63,8 @@
   /* Elevation & Focus */
   --mm-shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06);
   --mm-shadow-elevated: 0 8px 24px rgba(15, 23, 42, 0.14);
-  --mm-shadow-red: 0 2px 10px rgba(214, 46, 31, 0.18);
-  --mm-focus-ring: 0 0 0 3px rgba(242, 75, 61, 0.45);
+  --mm-shadow-red: 0 2px 10px var(--accent-soft, rgba(214, 46, 31, 0.18));
+  --mm-focus-ring: 0 0 0 3px var(--accent-soft, rgba(242, 75, 61, 0.45));
 
   /* Motion (Purposeful & Restrained) */
   --mm-ease: cubic-bezier(0.22, 1, 0.36, 1);

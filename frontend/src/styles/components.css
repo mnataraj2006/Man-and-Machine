@@ -10,7 +10,7 @@
   justify-content: center;
   gap: 8px;
   background-color: var(--mm-red);
-  color: #FFFFFF;
+  color: var(--accent-foreground, #FFFFFF);
   font-family: var(--mm-font-body);
   font-size: 13px;
   font-weight: 600;
@@ -179,7 +179,7 @@
 }
 
 [data-theme="light"] .mm-table tbody tr:hover {
-  background-color: #F8FAFC;
+  background-color: var(--bg-hover, #F8FAFC);
 }
 
 .mm-num-cell {
