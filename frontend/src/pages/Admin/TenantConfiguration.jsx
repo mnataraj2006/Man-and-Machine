@@ -16,8 +16,8 @@ const TABS = [
   { key: 'documents', label: 'Documents', icon: FileText },
 ];
 
-export default function TenantConfiguration() {
-  const [activeTab, setActiveTab] = useState('general');
+export default function TenantConfiguration({ embedded = false, initialTab = 'general' }) {
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState(null);
@@ -247,11 +247,13 @@ export default function TenantConfiguration() {
   if (loading) return <div className="p-6 text-sm text-[#A0A0A0]">Loading tenant configuration...</div>;
 
   return (
-    <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-[#F5F5F7]">Gym Configuration & White-Label Settings</h1>
-        <p className="text-xs text-[#A0A0A0] mt-1">Manage your gym identity, branding, localization, branches, finance, and notifications.</p>
-      </div>
+    <div className={embedded ? 'space-y-5' : 'p-4 sm:p-6 max-w-6xl mx-auto space-y-6'}>
+      {!embedded && (
+        <div>
+          <h1 className="text-2xl font-bold text-[#F5F5F7]">Gym Configuration &amp; White-Label Settings</h1>
+          <p className="text-xs text-[#A0A0A0] mt-1">Manage your gym identity, branding, localization, branches, finance, and notifications.</p>
+        </div>
+      )}
 
       {err && <div className="p-3 rounded-xl bg-[#D62E1F]/10 border border-[#F24B3D]/30 text-xs text-[#F24B3D]">{err}</div>}
       {msg && <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-400">{msg}</div>}

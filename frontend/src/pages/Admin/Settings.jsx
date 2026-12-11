@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import AppearanceSettings from '../../components/Settings/AppearanceSettings.jsx';
+import TenantConfiguration from './TenantConfiguration.jsx';
 import {
   Settings as SettingsIcon,
   ShieldAlert,
@@ -21,6 +23,8 @@ import { useAttendanceNotifications } from '../../context/AttendanceNotification
 
 export default function Settings({ onNavigate }) {
   const { branches } = useAdmin();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get('tab') === 'gym-config' ? 'gym-config' : 'general';
   const {
     permissionState,
     desktopEnabled,
@@ -85,17 +89,50 @@ export default function Settings({ onNavigate }) {
   return (
     <div className="space-y-6 max-w-4xl">
       {/* ── HEADER ── */}
-      <div>
-        <h2
-          className="text-xl sm:text-2xl font-bold uppercase tracking-tight text-[#F5F5F7]"
-          style={{ fontFamily: "'Barlow', sans-serif" }}
-        >
-          ADMIN SETTINGS &amp; SYSTEM ENVIRONMENT
-        </h2>
-        <p className="text-xs text-[#9CA0A8]">
-          Manage security access credentials, multi-branch network parameters, and system infrastructure.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2
+            className="text-xl sm:text-2xl font-bold uppercase tracking-tight text-[#F5F5F7]"
+            style={{ fontFamily: "'Barlow', sans-serif" }}
+          >
+            ADMIN SETTINGS &amp; SYSTEM ENVIRONMENT
+          </h2>
+          <p className="text-xs text-[#9CA0A8]">
+            Manage security access credentials, gym branding, localization, and system infrastructure.
+          </p>
+        </div>
       </div>
+
+      {/* ── CONSOLIDATED SETTINGS TABS ── */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#2A2A32] pb-3">
+        <button
+          type="button"
+          onClick={() => setSearchParams({}, { replace: true })}
+          className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+            activeTab === 'general'
+              ? 'bg-[#D62E1F] text-white'
+              : 'bg-[#16161A] text-[#C2C5CC] border border-[#2A2A32] hover:text-white'
+          }`}
+        >
+          General, Security &amp; Appearance
+        </button>
+        <button
+          type="button"
+          onClick={() => setSearchParams({ tab: 'gym-config' }, { replace: true })}
+          className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+            activeTab === 'gym-config'
+              ? 'bg-[#D62E1F] text-white'
+              : 'bg-[#16161A] text-[#C2C5CC] border border-[#2A2A32] hover:text-white'
+          }`}
+        >
+          Gym Profile, Branding &amp; Defaults
+        </button>
+      </div>
+
+      {activeTab === 'gym-config' ? (
+        <TenantConfiguration embedded />
+      ) : (
+        <>
 
       {error && <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs">{error}</div>}
       {success && <div className="p-3 rounded-xl bg-green-500/10 border border-green-500/30 text-green-400 text-xs">{success}</div>}
@@ -322,6 +359,8 @@ export default function Settings({ onNavigate }) {
           </div>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 }

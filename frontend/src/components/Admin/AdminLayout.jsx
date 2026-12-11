@@ -1,39 +1,30 @@
-import React, { useState, useEffect, useCallback, createContext, useContext } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, createContext, useContext } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import {
   LayoutDashboard,
-  Building2,
-  Users,
-  Dumbbell,
-  CreditCard,
-  ClipboardList,
-  CalendarCheck,
-  Receipt,
-  Megaphone,
-  MessageCircle,
   Settings,
   LogOut,
   Menu,
   X,
   ChevronDown,
+  ChevronRight,
   Building,
   ShieldAlert,
-  Wallet,
-  FileText,
-  Calendar,
-  TrendingUp,
-  BarChart3,
-  ArrowDownRight,
-  PieChart,
   SlidersHorizontal,
-  Fingerprint,
-  Briefcase,
-  MessageSquare,
+  Pin,
+  PinOff,
+  MoreHorizontal,
 } from 'lucide-react';
 import authService from '../../services/auth.js';
 import adminService from '../../services/adminService.js';
 import { getTenantBrand, applyTenantTheme, DEFAULT_SAAS_BRAND } from '../../config/branding.js';
+import {
+  FINANCE_SUB_ITEMS,
+  hasAdminFeature,
+  resolveAdminSidebar,
+} from '../../config/adminNavigation.js';
+import CustomizeSidebarDrawer from './CustomizeSidebarDrawer.jsx';
 import DashboardMobileDrawer from '../UI/DashboardMobileDrawer.jsx';
 import BrandLogo from '../Brand/BrandLogo.jsx';
 import { NavigationProgress } from '../UI/LoadingSystem.jsx';
@@ -60,6 +51,26 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
   const [branches, setBranches] = useState([]);
   const [user, setUser] = useState(authService.getUser());
   const [financeOpen, setFinanceOpen] = useState(() => currentPath.startsWith('/admin/finance'));
+  const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [collapsedOverride, setCollapsedOverride] = useState({});
+
+  const cacheKey = user?._id ? `mm_sidebar_prefs_${user._id}` : null;
+  const [sidebarPrefsState, setSidebarPrefsState] = useState(() => {
+    try {
+      if (cacheKey) {
+        const raw = localStorage.getItem(cacheKey);
+        if (raw) return JSON.parse(raw);
+      }
+    } catch {}
+    return {
+      personal: user?.preferences?.sidebarPreferences || null,
+      gymDefault: null,
+      canManageGymDefault: ['GYM_OWNER', 'ADMIN', 'GYM_ADMIN', 'SUPER_ADMIN'].includes(
+        String(user?.role || '').toUpperCase()
+      ),
+    };
+  });
 
   useEffect(() => {
     if (currentPath.startsWith('/admin/finance')) {
@@ -67,78 +78,43 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
     }
   }, [currentPath]);
 
-  const financeSubItems = [
-    { label: 'Cash Approvals', path: '/admin/finance/cash-approvals', icon: Wallet },
-    { label: 'All Invoices', path: '/admin/finance/invoices', icon: FileText },
-    { label: "Today's Invoices", path: '/admin/finance/invoices/today', icon: Calendar },
-    { label: 'Day-wise Collections', path: '/admin/finance/collections/daily', icon: TrendingUp },
-    { label: 'Month-wise Collections', path: '/admin/finance/collections/monthly', icon: BarChart3 },
-    { label: 'Expenses', path: '/admin/finance/expenses', icon: ArrowDownRight },
-    { label: 'Summary', path: '/admin/finance/summary', icon: PieChart },
-    { label: 'Finance Config', path: '/admin/finance/config', icon: SlidersHorizontal },
-  ];
+  useEffect(() => {
+    let cancelled = false;
+    adminService
+      .getSidebarPreferences()
+      .then((res) => {
+        if (cancelled || !res) return;
+        const next = {
+          personal: res.personal || null,
+          gymDefault: res.gymDefault || null,
+          canManageGymDefault: Boolean(res.canManageGymDefault),
+        };
+        setSidebarPrefsState(next);
+        try {
+          if (cacheKey) localStorage.setItem(cacheKey, JSON.stringify(next));
+        } catch {}
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [cacheKey]);
 
-  const entitlements = user?.entitlements || null;
-  const hasFeature = (featureKey) => {
-    if (!featureKey) return true;
-    if (!entitlements || entitlements.isLegacyUnassigned) return true;
-    return Array.isArray(entitlements.features) && entitlements.features.includes(featureKey);
-  };
+  const financeSubItems = FINANCE_SUB_ITEMS;
+  const hasFeature = (featureKey) => hasAdminFeature(user, featureKey);
 
-  const navGroups = [
-    {
-      group: 'Operations',
-      items: [
-        { label: 'Dashboard', path: '/admin/dashboard', icon: LayoutDashboard },
-        { label: 'Members', path: '/admin/clients', icon: Users },
-        { label: 'Membership Plans', path: '/admin/membership-plans', icon: ClipboardList },
-        { label: 'Memberships', path: '/admin/memberships', icon: CreditCard },
-        { label: 'Attendance', path: '/admin/attendance', icon: CalendarCheck },
-        { label: 'Biometric Devices', path: '/admin/biometric', icon: Fingerprint, featureKey: 'BIOMETRIC_INTEGRATION' },
-      ],
-    },
-    {
-      group: 'Finance & Reporting',
-      items: [
-        { label: 'Payments', path: '/admin/payments', icon: Receipt },
-        { label: 'Finance', path: '/admin/finance', icon: Wallet, featureKey: 'FINANCIAL_ANALYTICS', children: financeSubItems },
-        { label: 'Reports', path: '/admin/reports', icon: BarChart3, featureKey: 'ADVANCED_REPORTS' },
-        ...((['GYM_OWNER', 'ADMIN'].includes(user?.role) ||
-          (Array.isArray(user?.effectivePermissions) && user.effectivePermissions.includes('subscription.manage')) ||
-          (Array.isArray(user?.customRole?.permissions) && user.customRole.permissions.includes('subscription.manage')))
-          ? [{ label: 'Subscription & Billing', path: '/admin/settings/billing', icon: CreditCard }]
-          : []),
-      ],
-    },
-    {
-      group: 'Team & Locations',
-      items: [
-        { label: 'Branches', path: '/admin/branches', icon: Building2 },
-        { label: 'Trainers', path: '/admin/trainers', icon: Dumbbell, featureKey: 'TRAINER_MANAGEMENT' },
-        { label: 'Employees', path: '/admin/employees', icon: Briefcase, featureKey: 'EMPLOYEE_MANAGEMENT' },
-      ],
-    },
-    {
-      group: 'Engagement & Setup',
-      items: [
-        { label: 'Announcements', path: '/admin/notifications', icon: Megaphone },
-        { label: 'WhatsApp', path: '/admin/settings/whatsapp', icon: MessageCircle, featureKey: 'WHATSAPP_NOTIFICATIONS' },
-        { label: 'Communication Settings', path: '/admin/settings/sms', icon: MessageSquare },
-        { label: 'Setup & Onboarding', path: '/admin/onboarding', icon: SlidersHorizontal },
-        { label: 'Migration Center', path: '/admin/migration', icon: ClipboardList },
-        { label: 'Gym Configuration', path: '/admin/settings/tenant', icon: SlidersHorizontal },
-        { label: 'Dashboard Customization', path: '/admin/settings/value-configuration', icon: SlidersHorizontal },
-        { label: 'Platform Support', path: '/admin/support', icon: MessageSquare },
-        { label: 'Settings', path: '/admin/settings', icon: Settings },
-      ],
-    },
-  ];
+  const resolvedSidebar = useMemo(
+    () =>
+      resolveAdminSidebar({
+        user,
+        personalPrefs: sidebarPrefsState.personal,
+        gymDefaultPrefs: sidebarPrefsState.gymDefault,
+      }),
+    [user, sidebarPrefsState.personal, sidebarPrefsState.gymDefault]
+  );
 
-  const filteredGroups = navGroups
-    .map((g) => ({ ...g, items: g.items.filter((i) => hasFeature(i.featureKey)) }))
-    .filter((g) => g.items.length > 0);
-  const allNavItems = navGroups.flatMap((g) => g.items);
-  const navItems = filteredGroups.flatMap((g) => g.items);
+  const allNavItems = resolvedSidebar.allAuthorizedItems;
+  const navItems = [...resolvedSidebar.pinnedItems, ...resolvedSidebar.visibleGroups.flatMap((g) => g.items)];
 
   const fetchBranches = async () => {
     try {
@@ -256,13 +232,75 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
               />
             </div>
 
-            <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5" aria-label="Admin navigation">
-              {filteredGroups.map((group) => (
-                <div key={group.group} className="space-y-1">
-                  <div className="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#9CA0A8]">
-                    {group.group}
+            <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-4" aria-label="Admin navigation">
+              {/* Pinned Favorites Section (only rendered when user has pinned items) */}
+              {resolvedSidebar.pinnedItems.length > 0 && (
+                <div className="space-y-1 pb-2 border-b border-[#202027]">
+                  <div className="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#9CA0A8] flex items-center justify-between">
+                    <span>Favorites</span>
+                    <Pin className="w-3 h-3 text-[#F24B3D]" />
                   </div>
-                  {group.items.map((item) => {
+                  {resolvedSidebar.pinnedItems.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = isNavItemActive(item);
+                    return (
+                      <div key={item.id} className="group relative flex items-center">
+                        <button
+                          type="button"
+                          onClick={() => handleNav(item.path)}
+                          aria-current={isActive ? 'page' : undefined}
+                          className={`w-full flex items-center gap-2.5 px-3 py-2 pr-8 rounded-lg text-[13px] font-medium transition-colors cursor-pointer ${
+                            isActive
+                              ? 'bg-[#D62E1F] text-white font-semibold shadow-sm'
+                              : 'text-[#C2C5CC] hover:text-[#F5F5F7] hover:bg-[#1E1E24]'
+                          }`}
+                        >
+                          <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-[#9CA0A8]'}`} strokeWidth={1.75} aria-hidden="true" />
+                          <span className="truncate">{item.label}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async (e) => {
+                            e.stopPropagation();
+                            const nextLayout = {
+                              ...resolvedSidebar.normalizedLayout,
+                              pinnedIds: resolvedSidebar.normalizedLayout.pinnedIds.filter((id) => id !== item.id),
+                            };
+                            setSidebarPrefsState((prev) => ({ ...prev, personal: nextLayout }));
+                            adminService.updatePersonalSidebarPreferences(nextLayout).catch(() => {});
+                          }}
+                          title="Unpin"
+                          aria-label={`Unpin ${item.label}`}
+                          className="absolute right-1.5 opacity-0 group-hover:opacity-100 p-1 rounded text-[#9CA0A8] hover:text-white cursor-pointer"
+                        >
+                          <PinOff className="w-3 h-3" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {resolvedSidebar.visibleGroups.map((group) => {
+                const isCollapsed =
+                  collapsedOverride[group.id] !== undefined ? collapsedOverride[group.id] : group.collapsed;
+                return (
+                <div key={group.id} className="space-y-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCollapsedOverride((prev) => ({ ...prev, [group.id]: !isCollapsed }))
+                    }
+                    className="w-full px-3 py-0.5 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#9CA0A8] hover:text-[#F5F5F7] cursor-pointer"
+                  >
+                    <span>{group.group}</span>
+                    {isCollapsed ? (
+                      <ChevronRight className="w-3 h-3" />
+                    ) : (
+                      <ChevronDown className="w-3 h-3" />
+                    )}
+                  </button>
+                  {!isCollapsed && group.items.map((item) => {
                     const Icon = item.icon;
                     const hasChildren = Array.isArray(item.children) && item.children.length > 0;
                     const isActive = isNavItemActive(item);
@@ -335,11 +373,57 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
                     );
                   })}
                 </div>
-              ))}
+                );
+              })}
+
+              {/* Hidden Items ("More" section) */}
+              {resolvedSidebar.hiddenItems.length > 0 && (
+                <div className="pt-2 border-t border-[#202027] space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => setMoreOpen((prev) => !prev)}
+                    className="w-full px-3 py-1.5 flex items-center justify-between text-xs font-medium text-[#9CA0A8] hover:text-[#F5F5F7] rounded-lg hover:bg-[#1E1E24] cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <MoreHorizontal className="w-4 h-4" />
+                      <span>More ({resolvedSidebar.hiddenItems.length})</span>
+                    </span>
+                    <ChevronDown className={`w-3.5 h-3.5 transition-transform ${moreOpen ? 'rotate-180' : ''}`} />
+                  </button>
+                  {moreOpen &&
+                    resolvedSidebar.hiddenItems.map((item) => {
+                      const Icon = item.icon;
+                      const isActive = isNavItemActive(item);
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => handleNav(item.path)}
+                          className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                            isActive
+                              ? 'bg-[#D62E1F] text-white font-semibold'
+                              : 'text-[#9CA0A8] hover:text-[#F5F5F7] hover:bg-[#1E1E24]'
+                          }`}
+                        >
+                          <Icon className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">{item.label}</span>
+                        </button>
+                      );
+                    })}
+                </div>
+              )}
             </nav>
 
-            {/* User Profile & Logout */}
-            <div className="p-4 border-t border-[#202027] bg-[#111114] flex flex-col gap-3 shrink-0">
+            {/* Permanent Customize Sidebar + User Profile & Logout */}
+            <div className="p-3 border-t border-[#202027] bg-[#111114] flex flex-col gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setCustomizeOpen(true)}
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-[#C2C5CC] hover:text-white hover:bg-[#1E1E24] border border-[#24242C] transition-colors cursor-pointer"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5 text-[#F24B3D]" aria-hidden="true" />
+                <span>Customize Sidebar</span>
+              </button>
               <div className="flex items-center gap-2.5 overflow-hidden">
                 <div className="w-8 h-8 rounded-full bg-[#D62E1F]/15 border border-[#F24B3D]/40 flex items-center justify-center text-[#F24B3D] font-bold text-xs shrink-0">
                   {user?.name ? user.name[0].toUpperCase() : 'A'}
@@ -437,6 +521,28 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
                 </div>
               </div>
             }
+          />
+
+          <CustomizeSidebarDrawer
+            open={customizeOpen}
+            user={user}
+            personalPrefs={sidebarPrefsState.personal}
+            gymDefaultPrefs={sidebarPrefsState.gymDefault}
+            canManageGymDefault={sidebarPrefsState.canManageGymDefault}
+            onClose={() => setCustomizeOpen(false)}
+            onSaved={({ scope, layout }) => {
+              setSidebarPrefsState((prev) => {
+                const next =
+                  scope === 'GYM_DEFAULT'
+                    ? { ...prev, gymDefault: layout }
+                    : { ...prev, personal: layout };
+                try {
+                  if (cacheKey) localStorage.setItem(cacheKey, JSON.stringify(next));
+                } catch {}
+                return next;
+              });
+              setCollapsedOverride({});
+            }}
           />
         </div>
       </AttendanceNotificationProvider>

@@ -781,6 +781,24 @@ class AdminService {
     return this.request('/settings');
   }
 
+  async getSidebarPreferences() {
+    return this.request('/sidebar-preferences', { skipCache: true });
+  }
+
+  async updatePersonalSidebarPreferences(layout) {
+    return this.request('/sidebar-preferences/personal', {
+      method: 'PUT',
+      body: JSON.stringify({ layout }),
+    });
+  }
+
+  async updateGymDefaultSidebarPreferences(layout) {
+    return this.request('/sidebar-preferences/gym-default', {
+      method: 'PUT',
+      body: JSON.stringify({ layout }),
+    });
+  }
+
   async changeAdminPassword(data) {
     return this.request('/settings/password', {
       method: 'PUT',

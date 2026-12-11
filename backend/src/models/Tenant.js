@@ -139,6 +139,10 @@ const tenantSchema = new mongoose.Schema(
       invoiceFooter: { type: String, trim: true, default: 'Thank you for training with us.' },
       receiptFooter: { type: String, trim: true, default: 'Computer generated receipt.' },
     },
+    sidebarDefaultPreferences: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
     auditLogs: [
       {
         section: { type: String, trim: true },

@@ -8008,6 +8008,120 @@ const getBulkDeletionJobStatusHandler = async (req, res, next) => {
   }
 };
 
+const sanitizeSidebarLayoutPayload = (raw) => {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    const err = new Error('Invalid sidebar preferences payload.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const cleanIdList = (arr, max = 100) =>
+    Array.isArray(arr)
+      ? Array.from(
+          new Set(
+            arr
+              .map((v) => String(v || '').trim())
+              .filter((v) => /^[a-z0-9_-]{1,64}$/i.test(v))
+          )
+        ).slice(0, max)
+      : [];
+
+  const groups = {};
+  if (raw.groups && typeof raw.groups === 'object' && !Array.isArray(raw.groups)) {
+    for (const [gId, items] of Object.entries(raw.groups)) {
+      const cleanGroupId = String(gId || '').trim();
+      if (!/^[a-z0-9_-]{1,64}$/i.test(cleanGroupId)) continue;
+      groups[cleanGroupId] = cleanIdList(items, 100);
+    }
+  }
+
+  return {
+    version: 1,
+    pinnedIds: cleanIdList(raw.pinnedIds, 50),
+    hiddenIds: cleanIdList(raw.hiddenIds, 100),
+    collapsedGroupIds: cleanIdList(raw.collapsedGroupIds, 30),
+    groupOrder: cleanIdList(raw.groupOrder, 30),
+    groups,
+    updatedAt: new Date().toISOString(),
+  };
+};
+
+const getSidebarPreferences = async (req, res, next) => {
+  try {
+    const User = require('../models/User');
+    const Tenant = require('../models/Tenant');
+    const tenantId = requireTenantId(req);
+
+    const [userDoc, tenantDoc] = await Promise.all([
+      User.findById(req.user._id).select('preferences role customRole').lean(),
+      Tenant.findById(tenantId).select('sidebarDefaultPreferences').lean(),
+    ]);
+
+    const role = String(userDoc?.role || req.user?.role || '').toUpperCase();
+    const canManageGymDefault = ['GYM_OWNER', 'ADMIN', 'GYM_ADMIN', 'SUPER_ADMIN'].includes(role);
+
+    res.status(200).json({
+      success: true,
+      personal: userDoc?.preferences?.sidebarPreferences || null,
+      gymDefault: tenantDoc?.sidebarDefaultPreferences || null,
+      canManageGymDefault,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const updatePersonalSidebarPreferences = async (req, res, next) => {
+  try {
+    const User = require('../models/User');
+    const sanitized = sanitizeSidebarLayoutPayload(req.body?.layout ?? null);
+    const updated = await User.findByIdAndUpdate(
+      req.user._id,
+      { $set: { 'preferences.sidebarPreferences': sanitized } },
+      { returnDocument: 'after' }
+    ).select('preferences');
+
+    res.status(200).json({
+      success: true,
+      personal: updated?.preferences?.sidebarPreferences || null,
+      message: sanitized
+        ? 'Personal sidebar layout saved.'
+        : 'Personal sidebar reset to gym default.',
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const updateGymDefaultSidebarPreferences = async (req, res, next) => {
+  try {
+    const Tenant = require('../models/Tenant');
+    const tenantId = requireTenantId(req);
+    const role = String(req.user?.role || '').toUpperCase();
+    if (!['GYM_OWNER', 'ADMIN', 'GYM_ADMIN', 'SUPER_ADMIN'].includes(role)) {
+      const err = new Error('Forbidden: only gym owners or administrators can update the gym-wide default sidebar.');
+      err.statusCode = 403;
+      throw err;
+    }
+    const sanitized = sanitizeSidebarLayoutPayload(req.body?.layout ?? null);
+    const updated = await Tenant.findByIdAndUpdate(
+      tenantId,
+      { $set: { sidebarDefaultPreferences: sanitized } },
+      { returnDocument: 'after' }
+    ).select('sidebarDefaultPreferences');
+
+    res.status(200).json({
+      success: true,
+      gymDefault: updated?.sidebarDefaultPreferences || null,
+      message: sanitized
+        ? 'Gym-wide default sidebar layout saved.'
+        : 'Gym-wide default sidebar reset to standard GymOS layout.',
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 const retryFailedBulkDeletionHandler = async (req, res, next) => {
   try {
     const bulkMemberDeletionJobService = require('../services/bulkMemberDeletionJobService');
@@ -8122,4 +8236,7 @@ module.exports = {
   getActiveBulkDeletionJobHandler,
   getBulkDeletionJobStatusHandler,
   retryFailedBulkDeletionHandler,
+  getSidebarPreferences,
+  updatePersonalSidebarPreferences,
+  updateGymDefaultSidebarPreferences,
 };

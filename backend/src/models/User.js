@@ -167,6 +167,10 @@ const userSchema = new mongoose.Schema(
         enum: ['dark', 'light', 'system'],
         default: 'dark',
       },
+      sidebarPreferences: {
+        type: mongoose.Schema.Types.Mixed,
+        default: null,
+      },
     },
     // Consent is deliberately stored with the client identity, not with a provider account.
     whatsappOptIn: { type: Boolean, default: false },
@@ -240,6 +244,7 @@ userSchema.methods.toSafeObject = function () {
     activationUsedAt: this.activationUsedAt,
     preferences: {
       theme: this.preferences?.theme || 'dark',
+      sidebarPreferences: this.preferences?.sidebarPreferences || null,
     },
     createdAt: this.createdAt,
     updatedAt: this.updatedAt,

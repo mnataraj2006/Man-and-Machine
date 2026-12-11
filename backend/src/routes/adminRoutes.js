@@ -185,6 +185,9 @@ router.post('/enquiries/:id/convert', adminController.convertEnquiryToClient);
 // 12. Settings
 router.get('/settings', adminController.getSettings);
 router.put('/settings/password', adminController.changeAdminPassword);
+router.get('/sidebar-preferences', adminController.getSidebarPreferences);
+router.put('/sidebar-preferences/personal', adminController.updatePersonalSidebarPreferences);
+router.put('/sidebar-preferences/gym-default', adminController.updateGymDefaultSidebarPreferences);
 router.get('/settings/value-configuration', valueConfigController.getValueConfiguration);
 router.put('/settings/value-configuration', valueConfigController.updateValueConfiguration);
 router.post('/settings/value-configuration/reset', valueConfigController.resetValueConfiguration);
