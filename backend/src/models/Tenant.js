@@ -183,6 +183,18 @@ const tenantSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.Mixed,
       default: null,
     },
+    defaultAppearance: {
+      theme: { type: String, enum: ['dark', 'light', 'system'], default: 'dark' },
+      preset: {
+        type: String,
+        enum: ['classic', 'executive-blue', 'forest-green', 'midnight', 'graphite', 'copper', 'royal-violet'],
+        default: 'classic',
+      },
+      customAccentColor: { type: String, trim: true, default: '' },
+      sidebarAppearance: { type: String, enum: ['match', 'light', 'dark'], default: 'match' },
+      density: { type: String, enum: ['comfortable', 'compact'], default: 'comfortable' },
+      fontSize: { type: String, enum: ['small', 'default', 'large'], default: 'default' },
+    },
     auditLogs: [
       {
         section: { type: String, trim: true },

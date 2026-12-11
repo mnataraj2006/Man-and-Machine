@@ -183,6 +183,13 @@ const userSchema = new mongoose.Schema(
         default: '',
       },
       appearance: {
+        preset: {
+          type: String,
+          enum: ['classic', 'executive-blue', 'forest-green', 'midnight', 'graphite', 'copper', 'royal-violet'],
+          default: 'classic',
+        },
+        customAccentColor: { type: String, trim: true, default: '' },
+        sidebarAppearance: { type: String, enum: ['match', 'light', 'dark'], default: 'match' },
         density: { type: String, enum: ['comfortable', 'compact'], default: 'comfortable' },
         sidebarCollapsed: { type: Boolean, default: false },
         reducedMotion: { type: Boolean, default: false },
@@ -286,6 +293,9 @@ userSchema.methods.toSafeObject = function () {
       language: this.preferences?.language || 'en',
       timezone: this.preferences?.timezone || '',
       appearance: {
+        preset: this.preferences?.appearance?.preset || 'classic',
+        customAccentColor: this.preferences?.appearance?.customAccentColor || '',
+        sidebarAppearance: this.preferences?.appearance?.sidebarAppearance || 'match',
         density: this.preferences?.appearance?.density || 'comfortable',
         sidebarCollapsed: Boolean(this.preferences?.appearance?.sidebarCollapsed),
         reducedMotion: Boolean(this.preferences?.appearance?.reducedMotion),

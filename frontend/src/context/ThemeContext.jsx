@@ -1,9 +1,13 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import authService from '../services/auth.js';
 import settingsService from '../services/settingsService.js';
+import { applyThemeTokensToRoot } from '../config/themePresets.js';
 
 export const ALLOWED_THEMES = ['dark', 'light', 'system'];
 export const DEFAULT_APPEARANCE = {
+  preset: 'classic',
+  customAccentColor: '',
+  sidebarAppearance: 'match',
   density: 'comfortable',
   sidebarCollapsed: false,
   reducedMotion: false,
@@ -14,6 +18,9 @@ const USER_APPEARANCE_MAP_KEY = 'mm_user_appearance';
 const USER_KEY = 'mm_auth_user';
 
 const normalizeAppearance = (val = {}) => ({
+  preset: typeof val?.preset === 'string' && val.preset ? val.preset : 'classic',
+  customAccentColor: typeof val?.customAccentColor === 'string' ? val.customAccentColor : '',
+  sidebarAppearance: ['match', 'light', 'dark'].includes(val?.sidebarAppearance) ? val.sidebarAppearance : 'match',
   density: val?.density === 'compact' ? 'compact' : 'comfortable',
   sidebarCollapsed: Boolean(val?.sidebarCollapsed),
   reducedMotion: Boolean(val?.reducedMotion),
@@ -87,8 +94,11 @@ const ThemeContext = createContext({
   saveStatus: null,
   error: null,
   appearance: DEFAULT_APPEARANCE,
+  gymDefaultAppearance: null,
   setTheme: async () => {},
   updateAppearance: async () => {},
+  resetAppearance: async () => {},
+  restoreGymDefault: async () => {},
   setRoutePath: () => {},
   syncFromAuth: () => {},
 });
@@ -102,9 +112,20 @@ export function ThemeProvider({ children }) {
   const [systemTheme, setSystemTheme] = useState(getSystemTheme);
   const [authUser, setAuthUser] = useState(() => authService.getUser());
   const [theme, setThemeState] = useState(() => getCachedThemeForUser(authService.getUser()));
-  const [appearance, setAppearanceState] = useState(() =>
-    normalizeAppearance(authService.getUser()?.preferences?.appearance)
-  );
+  const [appearance, setAppearanceState] = useState(() => {
+    const u = authService.getUser();
+    const uid = getUserId(u);
+    if (uid) {
+      try {
+        const map = JSON.parse(localStorage.getItem(USER_APPEARANCE_MAP_KEY) || '{}');
+        if (map[uid]) return normalizeAppearance(map[uid]);
+      } catch {
+        // ignore
+      }
+    }
+    return normalizeAppearance(u?.preferences?.appearance);
+  });
+  const [gymDefaultAppearance, setGymDefaultAppearance] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState(null);
   const [error, setError] = useState(null);
@@ -141,6 +162,14 @@ export function ThemeProvider({ children }) {
     root.dataset.density = appearance.density;
     root.dataset.fontSize = appearance.fontSize;
     root.dataset.reducedMotion = appearance.reducedMotion ? 'true' : 'false';
+    applyThemeTokensToRoot({
+      root,
+      active: isDashboardRoute || isPlatformPortal,
+      resolvedTheme: effective,
+      presetId: appearance.preset,
+      customAccentColor: appearance.customAccentColor,
+      sidebarAppearance: appearance.sidebarAppearance,
+    });
   }, [isDashboardRoute, routePath, resolvedTheme, appearance]);
 
   // Sync from localStorage auth user and remote MongoDB /api/settings
@@ -174,6 +203,9 @@ export function ThemeProvider({ children }) {
       const serverTheme = normalizeTheme(data?.preferences?.theme);
       setThemeState(serverTheme);
       persistCachedThemeForUser(currentUser, serverTheme);
+      if (data?.gymDefaultAppearance !== undefined) {
+        setGymDefaultAppearance(data.gymDefaultAppearance);
+      }
       if (data?.preferences?.appearance) {
         const nextApp = normalizeAppearance(data.preferences.appearance);
         setAppearanceState(nextApp);
@@ -300,6 +332,28 @@ export function ThemeProvider({ children }) {
     [appearance, authUser]
   );
 
+  const resetAppearance = useCallback(async () => {
+    await setTheme('dark');
+    await updateAppearance(DEFAULT_APPEARANCE);
+  }, [setTheme, updateAppearance]);
+
+  const restoreGymDefault = useCallback(async () => {
+    if (!gymDefaultAppearance) {
+      await resetAppearance();
+      return;
+    }
+    if (gymDefaultAppearance.theme) {
+      await setTheme(gymDefaultAppearance.theme);
+    }
+    await updateAppearance({
+      preset: gymDefaultAppearance.preset || 'classic',
+      customAccentColor: gymDefaultAppearance.customAccentColor || '',
+      sidebarAppearance: gymDefaultAppearance.sidebarAppearance || 'match',
+      density: gymDefaultAppearance.density || 'comfortable',
+      fontSize: gymDefaultAppearance.fontSize || 'default',
+    });
+  }, [gymDefaultAppearance, resetAppearance, setTheme, updateAppearance]);
+
   const value = useMemo(
     () => ({
       theme,
@@ -310,12 +364,15 @@ export function ThemeProvider({ children }) {
       saveStatus,
       error,
       appearance,
+      gymDefaultAppearance,
       setTheme,
       updateAppearance,
+      resetAppearance,
+      restoreGymDefault,
       setRoutePath,
       syncFromAuth,
     }),
-    [theme, resolvedTheme, systemTheme, isDashboardRoute, isSaving, saveStatus, error, appearance, setTheme, updateAppearance, syncFromAuth]
+    [theme, resolvedTheme, systemTheme, isDashboardRoute, isSaving, saveStatus, error, appearance, gymDefaultAppearance, setTheme, updateAppearance, resetAppearance, restoreGymDefault, syncFromAuth]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

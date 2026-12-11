@@ -452,6 +452,38 @@ const updateTenantSection = async (tenantId, section, payload = {}, adminUser = 
       break;
     }
 
+    case 'workspace-appearance': {
+      if (!['GYM_OWNER', 'ADMIN', 'GYM_ADMIN'].includes(adminUser?.role)) {
+        const err = new Error('Only gym owners or administrators can update gym-wide default appearance.');
+        err.statusCode = 403;
+        throw err;
+      }
+      const p = payload || {};
+      const ALLOWED_THEMES = ['dark', 'light', 'system'];
+      const ALLOWED_PRESETS = ['classic', 'executive-blue', 'forest-green', 'midnight', 'graphite', 'copper', 'royal-violet'];
+      const ALLOWED_SIDEBAR = ['match', 'light', 'dark'];
+      const prev = tenant.defaultAppearance || {};
+      const next = {
+        theme: ALLOWED_THEMES.includes(p.theme) ? p.theme : prev.theme || 'dark',
+        preset: ALLOWED_PRESETS.includes(p.preset) ? p.preset : prev.preset || 'classic',
+        customAccentColor:
+          p.customAccentColor !== undefined
+            ? HEX_COLOR_RE.test(String(p.customAccentColor || '').trim())
+              ? String(p.customAccentColor).trim().toUpperCase()
+              : ''
+            : prev.customAccentColor || '',
+        sidebarAppearance: ALLOWED_SIDEBAR.includes(p.sidebarAppearance)
+          ? p.sidebarAppearance
+          : prev.sidebarAppearance || 'match',
+        density: ['comfortable', 'compact'].includes(p.density) ? p.density : prev.density || 'comfortable',
+        fontSize: ['small', 'default', 'large'].includes(p.fontSize) ? p.fontSize : prev.fontSize || 'default',
+      };
+      tenant.defaultAppearance = next;
+      pushAuditLog(tenant, 'workspace-appearance', `Updated gym default appearance (${next.preset}, ${next.theme})`, adminUser?._id);
+      await tenant.save();
+      break;
+    }
+
     default: {
       const err = new Error(`Unknown configuration section "${section}".`);
       err.statusCode = 400;

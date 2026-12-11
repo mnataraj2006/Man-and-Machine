@@ -1,11 +1,17 @@
 const User = require('../models/User');
 
 const ALLOWED_THEMES = ['dark', 'light', 'system'];
+const ALLOWED_PRESETS = ['classic', 'executive-blue', 'forest-green', 'midnight', 'graphite', 'copper', 'royal-violet'];
+const ALLOWED_SIDEBAR_APPEARANCE = ['match', 'light', 'dark'];
 const ALLOWED_DENSITIES = ['comfortable', 'compact'];
 const ALLOWED_FONT_SIZES = ['small', 'default', 'large'];
 const ALLOWED_LANGUAGES = ['en', 'ta'];
+const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
 
 const DEFAULT_APPEARANCE = {
+  preset: 'classic',
+  customAccentColor: '',
+  sidebarAppearance: 'match',
   density: 'comfortable',
   sidebarCollapsed: false,
   reducedMotion: false,
@@ -39,18 +45,43 @@ function isValidTimezone(tz) {
   }
 }
 
-function buildNormalizedPreferences(prefs = {}) {
-  const theme = ALLOWED_THEMES.includes(prefs?.theme) ? prefs.theme : 'dark';
+function buildNormalizedPreferences(prefs = {}, gymDefault = null) {
+  const gApp = gymDefault || {};
+  const theme = ALLOWED_THEMES.includes(prefs?.theme)
+    ? prefs.theme
+    : ALLOWED_THEMES.includes(gApp.theme)
+    ? gApp.theme
+    : 'dark';
   const language = ALLOWED_LANGUAGES.includes(prefs?.language) ? prefs.language : 'en';
   const timezone = typeof prefs?.timezone === 'string' ? prefs.timezone.trim() : '';
   const appearance = {
+    preset: ALLOWED_PRESETS.includes(prefs?.appearance?.preset)
+      ? prefs.appearance.preset
+      : ALLOWED_PRESETS.includes(gApp.preset)
+      ? gApp.preset
+      : DEFAULT_APPEARANCE.preset,
+    customAccentColor:
+      typeof prefs?.appearance?.customAccentColor === 'string' && HEX_COLOR_RE.test(prefs.appearance.customAccentColor)
+        ? prefs.appearance.customAccentColor.toUpperCase()
+        : typeof gApp.customAccentColor === 'string' && HEX_COLOR_RE.test(gApp.customAccentColor) && !prefs?.appearance?.preset
+        ? gApp.customAccentColor.toUpperCase()
+        : '',
+    sidebarAppearance: ALLOWED_SIDEBAR_APPEARANCE.includes(prefs?.appearance?.sidebarAppearance)
+      ? prefs.appearance.sidebarAppearance
+      : ALLOWED_SIDEBAR_APPEARANCE.includes(gApp.sidebarAppearance)
+      ? gApp.sidebarAppearance
+      : DEFAULT_APPEARANCE.sidebarAppearance,
     density: ALLOWED_DENSITIES.includes(prefs?.appearance?.density)
       ? prefs.appearance.density
+      : ALLOWED_DENSITIES.includes(gApp.density)
+      ? gApp.density
       : DEFAULT_APPEARANCE.density,
     sidebarCollapsed: Boolean(prefs?.appearance?.sidebarCollapsed),
     reducedMotion: Boolean(prefs?.appearance?.reducedMotion),
     fontSize: ALLOWED_FONT_SIZES.includes(prefs?.appearance?.fontSize)
       ? prefs.appearance.fontSize
+      : ALLOWED_FONT_SIZES.includes(gApp.fontSize)
+      ? gApp.fontSize
       : DEFAULT_APPEARANCE.fontSize,
   };
   const n = prefs?.notifications || {};
@@ -86,10 +117,17 @@ function buildNormalizedPreferences(prefs = {}) {
  */
 const getUserSettings = async (req, res, next) => {
   try {
-    const preferences = buildNormalizedPreferences(req.user?.preferences || {});
+    let gymDefault = null;
+    if (req.user?.tenantId) {
+      const Tenant = require('../models/Tenant');
+      const tenant = await Tenant.findById(req.user.tenantId).select('defaultAppearance').lean();
+      gymDefault = tenant?.defaultAppearance || null;
+    }
+    const preferences = buildNormalizedPreferences(req.user?.preferences || {}, gymDefault);
     res.status(200).json({
       success: true,
       preferences,
+      gymDefaultAppearance: gymDefault,
     });
   } catch (err) {
     next(err);
@@ -143,6 +181,25 @@ const updateUserSettings = async (req, res, next) => {
 
     if (incoming.appearance && typeof incoming.appearance === 'object') {
       const app = incoming.appearance;
+      if (app.preset !== undefined) {
+        if (!ALLOWED_PRESETS.includes(app.preset)) {
+          return res.status(400).json({ success: false, message: 'Invalid theme preset.' });
+        }
+        updates['preferences.appearance.preset'] = app.preset;
+      }
+      if (app.customAccentColor !== undefined) {
+        const cleanHex = String(app.customAccentColor || '').trim();
+        if (cleanHex !== '' && !HEX_COLOR_RE.test(cleanHex)) {
+          return res.status(400).json({ success: false, message: 'Custom accent color must be a valid #RRGGBB hex code.' });
+        }
+        updates['preferences.appearance.customAccentColor'] = cleanHex ? cleanHex.toUpperCase() : '';
+      }
+      if (app.sidebarAppearance !== undefined) {
+        if (!ALLOWED_SIDEBAR_APPEARANCE.includes(app.sidebarAppearance)) {
+          return res.status(400).json({ success: false, message: 'Invalid sidebarAppearance. Allowed: match, light, dark.' });
+        }
+        updates['preferences.appearance.sidebarAppearance'] = app.sidebarAppearance;
+      }
       if (app.density !== undefined) {
         if (!ALLOWED_DENSITIES.includes(app.density)) {
           return res.status(400).json({ success: false, message: 'Invalid density. Allowed: comfortable, compact.' });

@@ -3,8 +3,8 @@ import { useSearchParams } from 'react-router-dom';
 import { ChevronRight, Search, X } from 'lucide-react';
 import authService from '../../services/auth.js';
 import { getAuthorizedSettingsCategories } from '../../components/Settings/SettingsRegistry.js';
+import AppearanceSection from '../../components/Settings/sections/AppearanceSection.jsx';
 import {
-  AppearanceSection,
   MyAccountSection,
   NotificationsSection,
   SecuritySection,

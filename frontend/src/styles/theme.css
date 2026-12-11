@@ -608,3 +608,107 @@ html[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
+
+/* ==========================================================================
+   CENTRALIZED THEME PRESET & ACCENT OVERRIDES (.mm-dashboard-theme)
+   Applies across both light and dark modes without altering semantic
+   success/warning/error status colors.
+   ========================================================================== */
+.mm-dashboard-theme .bg-\[\#D62E1F\],
+.mm-dashboard-theme .bg-\[\#EB3E2E\],
+.mm-dashboard-theme .bg-\[\#F03B2E\] {
+  background-color: var(--accent-solid) !important;
+  color: var(--accent-foreground, #FFFFFF) !important;
+}
+
+.mm-dashboard-theme .hover\:bg-\[\#FF493B\]:hover,
+.mm-dashboard-theme .hover\:bg-\[\#BD2417\]:hover {
+  background-color: var(--accent-hover) !important;
+}
+
+.mm-dashboard-theme .bg-\[\#D62E1F\]\/10,
+.mm-dashboard-theme .bg-\[\#D62E1F\]\/15 {
+  background-color: var(--accent-soft) !important;
+}
+
+.mm-dashboard-theme .text-\[\#F24B3D\],
+.mm-dashboard-theme .text-\[\#D62E1F\] {
+  color: var(--accent-primary) !important;
+}
+
+.mm-dashboard-theme .hover\:text-\[\#F24B3D\]:hover {
+  color: var(--accent-primary) !important;
+}
+
+.mm-dashboard-theme .border-\[\#F24B3D\],
+.mm-dashboard-theme .border-\[\#F24B3D\]\/30,
+.mm-dashboard-theme .border-\[\#F24B3D\]\/35,
+.mm-dashboard-theme .border-\[\#F24B3D\]\/40,
+.mm-dashboard-theme .border-\[\#F24B3D\]\/45,
+.mm-dashboard-theme .focus\:border-\[\#F24B3D\]:focus {
+  border-color: var(--accent-primary) !important;
+}
+
+.mm-dashboard-theme .focus-visible\:ring-\[\#F24B3D\]:focus-visible {
+  --tw-ring-color: var(--accent-primary) !important;
+}
+
+/* Dark-mode surface token mapping so Midnight / Blue / Green / Copper / Violet apply cleanly */
+[data-theme="dark"] .mm-dashboard-theme {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+}
+[data-theme="dark"] .mm-dashboard-theme .bg-\[\#09090B\] {
+  background-color: var(--bg-primary);
+}
+[data-theme="dark"] .mm-dashboard-theme .bg-\[\#111114\] {
+  background-color: var(--bg-secondary);
+}
+[data-theme="dark"] .mm-dashboard-theme .bg-\[\#16161A\],
+[data-theme="dark"] .mm-dashboard-theme .bg-\[\#141414\] {
+  background-color: var(--bg-card);
+}
+[data-theme="dark"] .mm-dashboard-theme .bg-\[\#1E1E24\] {
+  background-color: var(--bg-elevated);
+}
+[data-theme="dark"] .mm-dashboard-theme .border-\[\#2A2A32\],
+[data-theme="dark"] .mm-dashboard-theme .border-\[\#2A2A2A\] {
+  border-color: var(--border-primary);
+}
+[data-theme="dark"] .mm-dashboard-theme .border-\[\#1E1E24\],
+[data-theme="dark"] .mm-dashboard-theme .border-\[\#202027\] {
+  border-color: var(--border-secondary);
+}
+
+/* Sidebar Appearance (Match Theme / Light Sidebar / Dark Sidebar) */
+.mm-dashboard-theme aside {
+  background-color: var(--sidebar-bg, var(--bg-sidebar)) !important;
+  border-color: var(--sidebar-border, var(--border-primary)) !important;
+  color: var(--sidebar-text, var(--text-primary));
+}
+.mm-dashboard-theme aside > div {
+  background-color: transparent !important;
+  border-color: var(--sidebar-border, var(--border-primary)) !important;
+}
+[data-sidebar-theme="light"] .mm-dashboard-theme aside .text-\[\#F5F5F7\],
+[data-sidebar-theme="light"] .mm-dashboard-theme aside .text-\[\#C2C5CC\] {
+  color: #1E293B !important;
+}
+[data-sidebar-theme="light"] .mm-dashboard-theme aside .text-\[\#9CA0A8\],
+[data-sidebar-theme="light"] .mm-dashboard-theme aside .text-\[\#6E737D\] {
+  color: #64748B !important;
+}
+[data-sidebar-theme="light"] .mm-dashboard-theme aside .hover\:bg-\[\#1E1E24\]:hover {
+  background-color: #F1F5F9 !important;
+}
+[data-sidebar-theme="dark"] .mm-dashboard-theme aside .text-\[\#F5F5F7\],
+[data-sidebar-theme="dark"] .mm-dashboard-theme aside .text-\[\#C2C5CC\] {
+  color: #F5F5F7 !important;
+}
+[data-sidebar-theme="dark"] .mm-dashboard-theme aside .text-\[\#9CA0A8\],
+[data-sidebar-theme="dark"] .mm-dashboard-theme aside .text-\[\#6E737D\] {
+  color: #9CA0A8 !important;
+}
+[data-sidebar-theme="dark"] .mm-dashboard-theme aside .hover\:bg-\[\#1E1E24\]:hover {
+  background-color: #1E1E24 !important;
+}
