@@ -580,8 +580,18 @@ const stageAndReconcileSourceRows = async ({
         const clientByPinMapping = livePinClientIds.length === 1
           ? clientByIdMap.get(livePinClientIds[0])
           : null;
-        const clientByDirectId = (pin && byClientId.get(pin)) || (legId && byClientId.get(legId)) || null;
-        const clientByLegacy = legId ? byLegacyId.get(legId) : null;
+        const normLegKey = legId ? legId.toUpperCase() : '';
+        const stripLeadingZeros = (v) => String(v || '').trim().replace(/^0+(?=\d)/, '');
+        const clientByDirectId =
+          (pin && byClientId.get(pin)) ||
+          (legId && byClientId.get(legId)) ||
+          (pin && /^\d+$/.test(pin) && byClientId.get(stripLeadingZeros(pin))) ||
+          (legId && /^\d+$/.test(legId) && byClientId.get(stripLeadingZeros(legId))) ||
+          null;
+        const clientByLegacy =
+          (normLegKey && byLegacyId.get(normLegKey)) ||
+          (legId && /^\d+$/.test(legId) && byLegacyId.get(stripLeadingZeros(legId))) ||
+          null;
         const phoneMatches = phone ? (byPhone.get(phone) || []) : [];
         const emailMatches = email ? (byEmail.get(email) || []) : [];
 

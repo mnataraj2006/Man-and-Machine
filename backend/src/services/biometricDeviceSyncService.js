@@ -221,6 +221,7 @@ const syncEnrollmentDeviceUser = async ({
     if (!alreadyMappedToThisSubject && !hasDeviceName) {
       const unverifiedReason = `Device user PIN ${cleanBioId} exists on ${device.deviceName} without a user name. Admin verification is required before marking DEVICE_USER_READY.`;
       const pendingJob = await BiometricDeviceSyncJob.create({
+        tenantId: device.tenantId || enrollment.tenantId || null,
         enrollmentId: enrollment._id,
         ...jobSubjectFields,
         deviceId: device._id,
@@ -260,6 +261,7 @@ const syncEnrollmentDeviceUser = async ({
       const conflictReason = `Existing device user "${discovered.name}" for PIN ${cleanBioId} on ${device.deviceName} does not match ${resolvedSubjectName}.`;
       const prevStatus = enrollment.status;
       const failedJob = await BiometricDeviceSyncJob.create({
+        tenantId: device.tenantId || enrollment.tenantId || null,
         enrollmentId: enrollment._id,
         ...jobSubjectFields,
         deviceId: device._id,
@@ -294,6 +296,7 @@ const syncEnrollmentDeviceUser = async ({
     }
 
     const verifiedJob = await BiometricDeviceSyncJob.create({
+      tenantId: device.tenantId || enrollment.tenantId || null,
       enrollmentId: enrollment._id,
       ...jobSubjectFields,
       deviceId: device._id,
@@ -349,6 +352,7 @@ const syncEnrollmentDeviceUser = async ({
 
   if (!job) {
     job = new BiometricDeviceSyncJob({
+      tenantId: device.tenantId || enrollment.tenantId || null,
       enrollmentId: enrollment._id,
       ...jobSubjectFields,
       deviceId: device._id,

@@ -824,7 +824,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
           if (category === 'MEMBERS') {
             let targetProfile = null;
             const biometricMode = session.config?.biometricMode || 'MEMBER_ONLY';
-            const rawPin = String(d.biometricPin || '').trim();
+            const rawPin = String(d.biometricPin || d.proposedBiometricPin || '').trim();
             const effectivePin =
               rawPin ||
               (biometricMode === 'SAME_AS_MEMBER_ID' && d.legacyMemberId && memberIdService.isValidNumericMemberId(d.legacyMemberId)
@@ -878,9 +878,44 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                   candidateId: rawImportedId,
                 });
                 if (collisions.length > 0) {
-                  throw new Error(
-                    `Imported Member ID "${rawImportedId}" conflicts with existing ${collisions[0].type} (${collisions[0].label || collisions[0].id}).`
-                  );
+                  const clientHit = collisions.find((c) => c.type === 'CLIENT');
+                  let reconciledExisting = null;
+                  if (clientHit && resolvedFullName) {
+                    const candidateExisting = await ClientProfile.findOne({ _id: clientHit.id, tenantId, isDeleted: { $ne: true } });
+                    if (candidateExisting) {
+                      const normTokens = (s) =>
+                        String(s || '')
+                          .toLowerCase()
+                          .replace(/[^a-z0-9\s]/g, ' ')
+                          .split(/\s+/)
+                          .filter((t) => t.length >= 2);
+                      const impTokens = normTokens(resolvedFullName);
+                      const exTokens = normTokens(candidateExisting.name);
+                      const samePerson =
+                        String(candidateExisting.name || '').trim().toLowerCase() === resolvedFullName.trim().toLowerCase() ||
+                        (impTokens.length > 0 && exTokens.length > 0 && impTokens.some((t) => exTokens.includes(t)));
+                      if (samePerson) {
+                        reconciledExisting = candidateExisting;
+                      }
+                    }
+                  }
+                  if (reconciledExisting) {
+                    if (!reconciledExisting.legacyMemberId && d.legacyMemberId) reconciledExisting.legacyMemberId = d.legacyMemberId;
+                    if (!reconciledExisting.email && d.email) reconciledExisting.email = d.email;
+                    if (!reconciledExisting.phone && d.phone) reconciledExisting.phone = d.phone;
+                    if (effectivePin && !reconciledExisting.biometricMappingStatus) {
+                      reconciledExisting.biometricMappingStatus = 'MAPPED';
+                    }
+                    await reconciledExisting.save();
+                    targetProfile = reconciledExisting;
+                    rec.matchStatus = 'VERIFIED_MATCH';
+                    rec.matchedClientProfileId = reconciledExisting._id;
+                    rec.resolutionAction = 'LINK_EXISTING';
+                  } else {
+                    throw new Error(
+                      `Imported Member ID "${rawImportedId}" conflicts with existing ${collisions[0].type} (${collisions[0].label || collisions[0].id}).`
+                    );
+                  }
                 }
                 preservedClientId = rawImportedId;
               } else if (
@@ -901,7 +936,8 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                 }
               }
 
-              targetProfile = await ClientProfile.create({
+              if (!targetProfile) {
+                targetProfile = await ClientProfile.create({
                 tenantId,
                 branchId: recordBranchId,
                 ...(preservedClientId ? { clientId: preservedClientId } : {}),
@@ -936,6 +972,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                 registrationSource: 'ADMIN_REGISTERED',
                 accountAccessStatus: 'NOT_CREATED',
               });
+              }
 
               if (preservedClientId) {
                 await memberIdService
@@ -2043,20 +2080,32 @@ const computeSessionBiometricSyncSummary = async ({ sessionId, tenantId }) => {
     ...(employeeIds.length > 0 ? [{ employeeId: { $in: employeeIds } }] : []),
   ];
 
-  const [mappings, syncJobs, enrollments] = await Promise.all([
+  const [mappings, rawSyncJobs, enrollments] = await Promise.all([
     BiometricUserMapping.countDocuments({ tenantId, status: 'ACTIVE', $or: orTargetFilter }),
     BiometricDeviceSyncJob.find({ tenantId, $or: orTargetFilter })
-      .select('status responseStatus')
+      .select('deviceId biometricUserId status responseStatus createdAt updatedAt')
+      .sort({ updatedAt: -1, createdAt: -1 })
       .lean(),
     BiometricEnrollment.find({ tenantId, $or: orTargetFilter })
       .select('status enrollmentOrigin existingEnrollmentVerificationStatus faceEnrollmentStatus fingerprintEnrollmentStatus')
       .lean(),
   ]);
 
+  // Deduplicate jobs per (deviceId, biometricUserId) so retries/historical commands never inflate counts
+  const syncJobsByAssoc = new Map();
+  for (const j of rawSyncJobs) {
+    const key = `${String(j.deviceId || '')}:${String(j.biometricUserId || '').trim()}`;
+    if (!syncJobsByAssoc.has(key)) {
+      syncJobsByAssoc.set(key, j);
+    }
+  }
+  const syncJobs = Array.from(syncJobsByAssoc.values());
+
   const queued = syncJobs.filter((j) => j.status === 'PENDING').length;
   const processing = syncJobs.filter((j) => j.status === 'SENT').length;
   const acknowledged = syncJobs.filter((j) => ['ACKNOWLEDGED', 'VERIFIED'].includes(j.status)).length;
   const failed = syncJobs.filter((j) => j.status === 'FAILED').length;
+  const unprocessed = Math.max(0, mappings - syncJobs.length);
   const isEnrolledPhysical = (e) =>
     e.faceEnrollmentStatus === 'ENROLLED' || e.fingerprintEnrollmentStatus === 'ENROLLED';
   const existingRetained = enrollments.filter(
@@ -2091,6 +2140,8 @@ const computeSessionBiometricSyncSummary = async ({ sessionId, tenantId }) => {
     status = acknowledged > 0 || existingRetained > 0 ? 'PARTIAL_FAILURE' : 'FAILED';
   } else if (queued > 0 || processing > 0) {
     status = 'PENDING_SYNC';
+  } else if (unprocessed > 0 || (acknowledged === 0 && existingRetained === 0 && mappings > 0)) {
+    status = 'SYNC_INCOMPLETE';
   } else {
     status = 'COMPLETED';
   }
@@ -2102,6 +2153,7 @@ const computeSessionBiometricSyncSummary = async ({ sessionId, tenantId }) => {
     synchronizing: processing,
     acknowledged,
     failed,
+    unprocessed,
     existingRetained,
     physicalEnrollmentRequired,
     unknownEnrollmentStatus,
@@ -2166,11 +2218,29 @@ const retrySessionBiometricSync = async ({ sessionId, tenantId, actorUserId = nu
       ...(employeeIds.length > 0 ? [{ employeeId: { $in: employeeIds } }] : []),
     ];
 
+    // Repair any BiometricDeviceSyncJob records for these targets that were saved with tenantId: null
+    if (orTargetFilter.length > 0 && tenantId) {
+      await BiometricDeviceSyncJob.updateMany(
+        { tenantId: null, $or: orTargetFilter },
+        { $set: { tenantId } }
+      ).catch(() => {});
+    }
+
     // Repair missing BiometricEnrollment / BiometricDeviceSyncJob records for PROCESSED records
-    // (e.g. from prior MIGRATED_NEW enum validation failures) before retrying failed jobs.
-    const selectedDevIds = Array.isArray(sessionDoc?.config?.selectedDeviceIds)
-      ? sessionDoc.config.selectedDeviceIds.filter((id) => mongoose.Types.ObjectId.isValid(id))
+    // (including associations where BiometricUserMapping exists without a corresponding sync job).
+    const activeMappingsForTargets = orTargetFilter.length > 0
+      ? await BiometricUserMapping.find({ tenantId, status: 'ACTIVE', $or: orTargetFilter })
+          .select('deviceId clientProfileId employeeId biometricUserId')
+          .lean()
       : [];
+    const selectedDevIds = Array.from(
+      new Set([
+        ...(Array.isArray(sessionDoc?.config?.selectedDeviceIds)
+          ? sessionDoc.config.selectedDeviceIds.filter((id) => mongoose.Types.ObjectId.isValid(id)).map(String)
+          : []),
+        ...activeMappingsForTargets.map((m) => String(m.deviceId)).filter(Boolean),
+      ])
+    );
     if (selectedDevIds.length > 0 && (clientRecs.length > 0 || employeeRecs.length > 0)) {
       const targetDevices = await BiometricDevice.find({
         _id: { $in: selectedDevIds },

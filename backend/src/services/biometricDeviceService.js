@@ -5027,18 +5027,20 @@ const verifyAndReconcileEnrollment = async (
   if (device.isActive && device.status !== 'DISABLED' && device.communicationProtocol === 'ADMS') {
     const existingCmd = await BiometricDeviceCommand.findOne({
       deviceId: device._id,
-      commandText: { $regex: new RegExp(`USERINFO\\s+PIN=${pin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') },
+      commandType: 'DATA_QUERY_USERINFO',
+      targetPin: pin,
       status: { $in: ['PENDING', 'SENT'] },
     }).lean();
     if (!existingCmd) {
-      const cmdId = Math.floor(100000 + Math.random() * 899999);
+      const cmdId = String(Math.floor(100000 + Math.random() * 899999));
       await BiometricDeviceCommand.create({
         tenantId: device.tenantId,
         branchId: device.branchId,
         deviceId: device._id,
         commandId: cmdId,
-        commandText: `DATA QUERY USERINFO PIN=${pin}`,
-        commandType: 'QUERY_USERINFO',
+        commandType: 'DATA_QUERY_USERINFO',
+        commandPayload: `DATA QUERY USERINFO PIN=${pin}`,
+        targetPin: pin,
         status: 'PENDING',
         createdBy: adminUser?._id || null,
       });

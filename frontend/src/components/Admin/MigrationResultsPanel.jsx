@@ -503,7 +503,9 @@ export default function MigrationResultsPanel({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100">
-            {(syncSummary.failed || 0) > 0 ? (
+            {(syncSummary.failed || 0) > 0 ||
+            (syncSummary.unprocessed || 0) > 0 ||
+            syncSummary.status === 'SYNC_INCOMPLETE' ? (
               <button
                 type="button"
                 disabled={retryingSync}
@@ -512,7 +514,11 @@ export default function MigrationResultsPanel({
               >
                 <RotateCw className={`w-3.5 h-3.5 ${retryingSync ? 'animate-spin' : ''}`} />
                 <span>
-                  {retryingSync ? 'Retrying Synchronization…' : 'Retry Failed Synchronization'}
+                  {retryingSync
+                    ? 'Retrying Synchronization…'
+                    : (syncSummary.failed || 0) > 0
+                      ? 'Retry Failed Synchronization'
+                      : 'Resume / Repair Synchronization'}
                 </span>
               </button>
             ) : (

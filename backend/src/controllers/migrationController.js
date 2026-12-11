@@ -801,13 +801,17 @@ exports.downloadErrorReport = async (req, res) => {
     const [records, syncSummary, syncDetails] = await Promise.all([
       MigrationStagingRecord.find(baseFilter).sort({ rowIndex: 1 }).lean(),
       computeSessionBiometricSyncSummary({ sessionId: session._id, tenantId }),
-      getSessionBiometricSyncDetails({ sessionId: session._id, tenantId, page: 1, limit: 200 }).catch(() => ({ records: [] })),
+      getSessionBiometricSyncDetails({ sessionId: session._id, tenantId, page: 1, limit: 10000 }).catch(() => ({ records: [] })),
     ]);
 
     const syncByPin = new Map();
+    const syncByTargetId = new Map();
     for (const sr of syncDetails.records || []) {
       if (sr.biometricUserId && !syncByPin.has(sr.biometricUserId)) {
         syncByPin.set(sr.biometricUserId, sr);
+      }
+      if (sr.clientProfileId && !syncByTargetId.has(String(sr.clientProfileId))) {
+        syncByTargetId.set(String(sr.clientProfileId), sr);
       }
     }
 
@@ -855,15 +859,23 @@ exports.downloadErrorReport = async (req, res) => {
           })
         : { failureReason: '', affectedField: '', suggestedResolution: '', retryEligible: false };
 
-      const pin = String(d.biometricPin || d.legacyMemberId || '').trim();
-      const bioInfo = pin ? syncByPin.get(pin) : null;
+      const resolvedPin = String(
+        d.biometricPin ||
+        d.proposedBiometricPin ||
+        (session.config?.biometricMode === 'SAME_AS_MEMBER_ID' ? d.legacyMemberId : '') ||
+        ''
+      ).trim();
+      const bioInfo =
+        (r.createdTargetId ? syncByTargetId.get(String(r.createdTargetId)) : null) ||
+        (resolvedPin ? syncByPin.get(resolvedPin) : null) ||
+        null;
 
       const cols = [
         r.rowIndex + 1,
         r.category,
         d.fullName || '',
         d.legacyMemberId || d.legacyEmployeeId || d.memberRef || '',
-        d.biometricPin || '',
+        resolvedPin || bioInfo?.biometricUserId || '',
         d.phone || '',
         d.email || '',
         r.validationStatus,
