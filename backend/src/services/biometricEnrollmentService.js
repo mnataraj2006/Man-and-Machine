@@ -2945,6 +2945,7 @@ module.exports = {
   getClientBiometricSummary,
   getClientBiometricLogs,
   generateNextBiometricUserId,
+  allocateUniqueBiometricPin,
   assertNoBiometricIdConflict,
   completeManualEnrollment,
   confirmPhysicalFaceEnrollment,
