@@ -484,7 +484,7 @@ export default function App() {
         <Route index element={<AdminDashboardHome onNavigate={navigate} />} />
         <Route path="dashboard" element={<AdminDashboardHome onNavigate={navigate} />} />
         <Route path="onboarding" element={<AdminOnboarding onNavigate={navigate} />} />
-        <Route path="settings/tenant" element={<Navigate to="/admin/settings?tab=gym-config" replace />} />
+        <Route path="settings/tenant" element={<Navigate to="/admin/settings?section=gym-profile" replace />} />
         <Route path="settings/billing" element={<AdminSubscriptionBilling onNavigate={navigate} />} />
         <Route path="support" element={<AdminSupportTickets onNavigate={navigate} />} />
         <Route path="branches" element={<AdminBranches onNavigate={navigate} />} />

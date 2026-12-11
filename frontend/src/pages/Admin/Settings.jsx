@@ -1,366 +1,262 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import AppearanceSettings from '../../components/Settings/AppearanceSettings.jsx';
-import TenantConfiguration from './TenantConfiguration.jsx';
+import { ChevronRight, Search, X } from 'lucide-react';
+import authService from '../../services/auth.js';
+import { getAuthorizedSettingsCategories } from '../../components/Settings/SettingsRegistry.js';
 import {
-  Settings as SettingsIcon,
-  ShieldAlert,
-  KeyRound,
-  Building,
-  CheckCircle2,
-  Lock,
-  Server,
-  Database,
-  Smartphone,
-  Bell,
-  SlidersHorizontal,
-  ArrowRight,
-} from 'lucide-react';
-import adminService from '../../services/adminService.js';
-import { DEFAULT_SAAS_BRAND } from '../../config/branding.js';
-import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
-import { useAttendanceNotifications } from '../../context/AttendanceNotificationContext.jsx';
+  AppearanceSection,
+  MyAccountSection,
+  NotificationsSection,
+  SecuritySection,
+  WorkspaceSection,
+} from '../../components/Settings/sections/AccountAndSecuritySections.jsx';
+import {
+  AttendanceSettingsSection,
+  BrandingSection,
+  CommunicationSection,
+  FinanceSettingsSection,
+  GymProfileSection,
+  MembershipSettingsSection,
+  RegionalSection,
+  StaffAccessSection,
+} from '../../components/Settings/sections/GymManagementSections.jsx';
+import {
+  AboutGymOSSection,
+  BiometricPreferencesSection,
+  DataPrivacySection,
+  HelpSupportSection,
+  SubscriptionBillingSection,
+} from '../../components/Settings/sections/SystemSupportSections.jsx';
 
 export default function Settings({ onNavigate }) {
-  const { branches } = useAdmin();
+  const user = authService.getUser();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get('tab') === 'gym-config' ? 'gym-config' : 'general';
-  const {
-    permissionState,
-    desktopEnabled,
-    socketConnected,
-    requestDesktopPermission,
-    setDesktopEnabled,
-  } = useAttendanceNotifications();
-  const [loading, setLoading] = useState(true);
-  const [settingsData, setSettingsData] = useState(null);
-  const [error, setError] = useState(null);
-  const [success, setSuccess] = useState(null);
+  const categories = useMemo(() => getAuthorizedSettingsCategories(user), [user]);
+  const allItems = useMemo(() => categories.flatMap((c) => c.items.map((i) => ({ ...i, categoryLabel: c.label }))), [categories]);
 
-  const [passwordForm, setPasswordForm] = useState({
-    currentPassword: '',
-    newPassword: '',
-    confirmPassword: '',
-  });
+  const rawSection = searchParams.get('section');
+  const legacyTab = searchParams.get('tab');
+  const resolvedInitialId = useMemo(() => {
+    if (rawSection && allItems.some((i) => i.id === rawSection)) return rawSection;
+    if (legacyTab === 'gym-config' && allItems.some((i) => i.id === 'gym-profile')) return 'gym-profile';
+    return allItems[0]?.id || 'my-account';
+  }, [rawSection, legacyTab, allItems]);
 
-  const fetchSettings = async () => {
-    setLoading(true);
-    try {
-      const res = await adminService.getSettings();
-      setSettingsData(res);
-    } catch (err) {
-      setError(err.message || 'Failed to fetch settings');
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [activeSectionId, setActiveSectionId] = useState(resolvedInitialId);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isSectionDirty, setIsSectionDirty] = useState(false);
 
   useEffect(() => {
-    fetchSettings();
-  }, []);
+    setActiveSectionId(resolvedInitialId);
+  }, [resolvedInitialId]);
 
-  const handlePasswordChange = async (e) => {
-    e.preventDefault();
-    setError(null);
-    setSuccess(null);
+  useEffect(() => {
+    if (!isSectionDirty) return;
+    const handleBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isSectionDirty]);
 
-    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-      setError('New passwords do not match');
-      return;
-    }
+  const selectSection = useCallback(
+    (nextId) => {
+      if (nextId === activeSectionId) return;
+      if (isSectionDirty && !window.confirm('You have unsaved changes in this section. Leave without saving?')) {
+        return;
+      }
+      setIsSectionDirty(false);
+      setActiveSectionId(nextId);
+      setSearchParams({ section: nextId });
+      setSearchQuery('');
+    },
+    [activeSectionId, isSectionDirty, setSearchParams]
+  );
 
-    if (passwordForm.newPassword.length < 8) {
-      setError('New password must be at least 8 characters long');
-      return;
-    }
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+    return allItems.filter(
+      (item) =>
+        item.title.toLowerCase().includes(q) ||
+        item.description.toLowerCase().includes(q) ||
+        item.categoryLabel.toLowerCase().includes(q) ||
+        (item.keywords || []).some((kw) => kw.toLowerCase().includes(q))
+    );
+  }, [searchQuery, allItems]);
 
-    try {
-      await adminService.changeAdminPassword({
-        currentPassword: passwordForm.currentPassword,
-        newPassword: passwordForm.newPassword,
-      });
-      setSuccess('Admin credentials successfully updated!');
-      setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
-    } catch (err) {
-      setError(err.message || 'Password update failed');
+  const renderSection = () => {
+    switch (activeSectionId) {
+      case 'my-account':
+        return <MyAccountSection onDirtyChange={setIsSectionDirty} />;
+      case 'security':
+        return <SecuritySection />;
+      case 'appearance':
+        return <AppearanceSection />;
+      case 'workspace':
+        return <WorkspaceSection onNavigate={onNavigate} />;
+      case 'notifications':
+        return <NotificationsSection onDirtyChange={setIsSectionDirty} />;
+      case 'gym-profile':
+        return <GymProfileSection onDirtyChange={setIsSectionDirty} />;
+      case 'branding':
+        return <BrandingSection onDirtyChange={setIsSectionDirty} />;
+      case 'regional':
+        return <RegionalSection onDirtyChange={setIsSectionDirty} />;
+      case 'membership':
+        return <MembershipSettingsSection onDirtyChange={setIsSectionDirty} />;
+      case 'finance':
+        return <FinanceSettingsSection onDirtyChange={setIsSectionDirty} onNavigate={onNavigate} />;
+      case 'attendance':
+        return <AttendanceSettingsSection onDirtyChange={setIsSectionDirty} />;
+      case 'staff-access':
+        return <StaffAccessSection onNavigate={onNavigate} />;
+      case 'communication':
+        return <CommunicationSection onDirtyChange={setIsSectionDirty} onNavigate={onNavigate} />;
+      case 'biometric':
+        return <BiometricPreferencesSection onDirtyChange={setIsSectionDirty} onNavigate={onNavigate} />;
+      case 'data-privacy':
+        return <DataPrivacySection />;
+      case 'subscription':
+        return <SubscriptionBillingSection onNavigate={onNavigate} />;
+      case 'help-support':
+        return <HelpSupportSection onNavigate={onNavigate} />;
+      case 'about':
+        return <AboutGymOSSection />;
+      default:
+        return <MyAccountSection onDirtyChange={setIsSectionDirty} />;
     }
   };
 
   return (
-    <div className="space-y-6 max-w-4xl">
-      {/* ── HEADER ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="max-w-6xl mx-auto space-y-5">
+      {/* ── HEADER & SEARCH ── */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <h2
-            className="text-xl sm:text-2xl font-bold uppercase tracking-tight text-[#F5F5F7]"
-            style={{ fontFamily: "'Barlow', sans-serif" }}
-          >
-            ADMIN SETTINGS &amp; SYSTEM ENVIRONMENT
-          </h2>
-          <p className="text-xs text-[#9CA0A8]">
-            Manage security access credentials, gym branding, localization, and system infrastructure.
+          <h1 className="text-2xl font-bold text-[var(--text-primary)] tracking-tight">Settings</h1>
+          <p className="text-sm text-[var(--text-muted)] mt-0.5">
+            Manage your gym, account and workspace preferences.
           </p>
         </div>
-      </div>
 
-      {/* ── CONSOLIDATED SETTINGS TABS ── */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-[#2A2A32] pb-3">
-        <button
-          type="button"
-          onClick={() => setSearchParams({}, { replace: true })}
-          className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-            activeTab === 'general'
-              ? 'bg-[#D62E1F] text-white'
-              : 'bg-[#16161A] text-[#C2C5CC] border border-[#2A2A32] hover:text-white'
-          }`}
-        >
-          General, Security &amp; Appearance
-        </button>
-        <button
-          type="button"
-          onClick={() => setSearchParams({ tab: 'gym-config' }, { replace: true })}
-          className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-            activeTab === 'gym-config'
-              ? 'bg-[#D62E1F] text-white'
-              : 'bg-[#16161A] text-[#C2C5CC] border border-[#2A2A32] hover:text-white'
-          }`}
-        >
-          Gym Profile, Branding &amp; Defaults
-        </button>
-      </div>
-
-      {activeTab === 'gym-config' ? (
-        <TenantConfiguration embedded />
-      ) : (
-        <>
-
-      {error && <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs">{error}</div>}
-      {success && <div className="p-3 rounded-xl bg-green-500/10 border border-green-500/30 text-green-400 text-xs">{success}</div>}
-
-      {/* ── APPEARANCE & THEME SECTION ── */}
-      <AppearanceSettings />
-
-      {/* ── VALUE CONFIGURATION LINK CARD ── */}
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#D62E1F]/10 border border-[#F24B3D]/30 flex items-center justify-center text-[#F24B3D]">
-            <SlidersHorizontal className="w-5 h-5" />
-          </div>
-          <div>
-            <h3 className="text-sm font-bold uppercase text-[#F5F5F7]">Dashboard Value Configuration</h3>
-            <p className="text-xs text-[#9CA0A8]">
-              Control which KPI cards, reminder lists, limits, and date windows appear on the Dashboard per branch.
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => onNavigate && onNavigate('/admin/settings/value-configuration')}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#D62E1F] hover:bg-[#FF493B] text-white text-xs font-bold uppercase tracking-wider cursor-pointer shrink-0"
-        >
-          <span>Configure Values</span>
-          <ArrowRight className="w-3.5 h-3.5" />
-        </button>
-      </div>
-
-      {/* ── DESKTOP ATTENDANCE NOTIFICATIONS SECTION ── */}
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#2A2A32]">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#D62E1F]/10 border border-[#F24B3D]/30 flex items-center justify-center text-[#F24B3D]">
-              <Bell className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold uppercase text-[#F5F5F7]">Desktop Attendance Notifications</h3>
-              <p className="text-xs text-[#9CA0A8]">
-                Receive real-time Windows desktop alerts when employees check in or out on eSSL X2008.
-              </p>
-            </div>
-          </div>
-
-          <span
-            className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold uppercase border w-fit ${
-              permissionState === 'granted'
-                ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                : permissionState === 'denied'
-                ? 'bg-red-500/10 text-red-400 border-red-500/30'
-                : permissionState === 'unsupported'
-                ? 'bg-[#1E1E24] text-[#9A9A9A] border-[#353535]'
-                : 'bg-amber-500/10 text-amber-400 border-amber-500/30'
-            }`}
-          >
-            Browser Permission: {permissionState}
-          </span>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="text-xs font-bold text-[#F5F5F7]">Enable Desktop Notifications</div>
-            <p className="text-[11px] text-[#9CA0A8]">
-              {permissionState === 'unsupported'
-                ? 'This browser does not support native Desktop Notifications. In-app alerts remain active.'
-                : permissionState === 'denied'
-                ? 'Browser permission was denied. Enable notifications in your browser site settings to receive desktop alerts. In-app toast alerts remain active.'
-                : `Live socket stream is ${socketConnected ? 'connected' : 'connecting'}. Alerts appear even when viewing another browser tab.`}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3 shrink-0">
-            {permissionState === 'default' && (
-              <button
-                type="button"
-                onClick={requestDesktopPermission}
-                className="px-4 py-2 rounded-xl bg-[#D62E1F] hover:bg-[#FF493B] text-white text-xs font-bold uppercase tracking-wider cursor-pointer"
-              >
-                Allow Notifications
-              </button>
-            )}
-
+        <div className="relative w-full md:w-80">
+          <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search settings..."
+            aria-label="Search settings"
+            className="w-full bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg pl-9 pr-8 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary)] focus-visible:ring-1 focus-visible:ring-[var(--accent-primary)]"
+          />
+          {searchQuery && (
             <button
               type="button"
-              disabled={permissionState === 'unsupported'}
-              onClick={async () => {
-                if (!desktopEnabled && permissionState === 'default') {
-                  await requestDesktopPermission();
-                } else {
-                  setDesktopEnabled(!desktopEnabled);
-                }
-              }}
-              className={`px-4 py-2 rounded-xl border text-xs font-bold uppercase tracking-wider cursor-pointer disabled:opacity-40 ${
-                desktopEnabled && permissionState === 'granted'
-                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                  : 'bg-[#1E1E24] border-[#2A2A32] text-[#9CA0A8]'
-              }`}
+              aria-label="Clear search"
+              onClick={() => setSearchQuery('')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
             >
-              {desktopEnabled ? 'Enabled' : 'Disabled'}
+              <X className="w-3.5 h-3.5" />
             </button>
-          </div>
+          )}
+
+          {searchQuery.trim() && (
+            <div className="absolute right-0 left-0 mt-1.5 z-30 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] shadow-lg max-h-80 overflow-y-auto divide-y divide-[var(--border-secondary)]">
+              {searchResults.length === 0 ? (
+                <div className="p-3 text-xs text-[var(--text-muted)]">No matching settings found.</div>
+              ) : (
+                searchResults.map((res) => {
+                  const Icon = res.icon;
+                  return (
+                    <button
+                      key={res.id}
+                      type="button"
+                      onClick={() => selectSection(res.id)}
+                      className="w-full px-3.5 py-2.5 text-left hover:bg-[var(--bg-hover)] flex items-center justify-between gap-3 cursor-pointer"
+                    >
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <Icon className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-[var(--text-primary)]">{res.title}</div>
+                          <div className="text-[11px] text-[var(--text-muted)] truncate">
+                            {res.categoryLabel} · {res.description}
+                          </div>
+                        </div>
+                      </div>
+                      <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* ── PROFILE & SECURITY SECTION ── */}
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-6 space-y-6">
-        <div className="flex items-center gap-3 pb-4 border-b border-[#2A2A32]">
-          <div className="w-10 h-10 rounded-xl bg-[#D62E1F]/10 border border-[#F24B3D]/30 flex items-center justify-center text-[#F24B3D]">
-            <KeyRound className="w-5 h-5" />
-          </div>
-          <div>
-            <h3 className="text-sm font-bold uppercase text-[#F5F5F7]">Security &amp; Password Management</h3>
-            <p className="text-xs text-[#9CA0A8]">Update your root administrator password credentials.</p>
-          </div>
-        </div>
-
-        <form onSubmit={handlePasswordChange} className="space-y-4 max-w-md">
-          <div>
-            <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">
-              Current Admin Password
-            </label>
-            <input
-              type="password"
-              required
-              value={passwordForm.currentPassword}
-              onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
-              className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">
-                New Password (Min 8)
-              </label>
-              <input
-                type="password"
-                required
-                value={passwordForm.newPassword}
-                onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
-                className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">
-                Confirm Password
-              </label>
-              <input
-                type="password"
-                required
-                value={passwordForm.confirmPassword}
-                onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
-                className="w-full bg-[#111114] border border-[#2A2A32] rounded-xl px-3.5 py-2 text-xs text-[#F5F5F7] focus:border-[#F24B3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
-              />
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            className="px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#D62E1F] hover:bg-[#FF493B] text-white cursor-pointer shadow-lg shadow-[#F24B3D]/10"
-          >
-            Update Admin Password
-          </button>
-        </form>
+      {/* ── MOBILE / TABLET SECTION SELECTOR ── */}
+      <div className="lg:hidden">
+        <label htmlFor="settings-mobile-nav" className="sr-only">
+          Settings section
+        </label>
+        <select
+          id="settings-mobile-nav"
+          value={activeSectionId}
+          onChange={(e) => selectSection(e.target.value)}
+          className="w-full bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg px-3 py-2 text-sm text-[var(--text-primary)]"
+        >
+          {categories.map((cat) => (
+            <optgroup key={cat.id} label={cat.label}>
+              {cat.items.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.title}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
       </div>
 
-      {/* ── PLATFORM TOPOLOGY & BRANCH HUBS ── */}
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-6 space-y-4">
-        <div className="flex items-center gap-3 pb-4 border-b border-[#2A2A32]">
-          <div className="w-10 h-10 rounded-xl bg-[#1E1E24] border border-[#2A2A32] flex items-center justify-center text-[#F5F5F7]">
-            <Building className="w-5 h-5" />
-          </div>
-          <div>
-            <h3 className="text-sm font-bold uppercase text-[#F5F5F7]">Active Branch Network Hubs</h3>
-            <p className="text-xs text-[#9CA0A8]">Confirmed locations operating under single administrator scope.</p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {branches.map((b) => (
-            <div key={b._id} className="p-3.5 rounded-xl bg-[#111114] border border-[#2A2A32] space-y-1">
-              <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-[#1E1E24] text-[#F24B3D] font-bold">
-                {b.code || b.city.slice(0, 3).toUpperCase()}
-              </span>
-              <h4 className="text-sm font-bold text-[#F5F5F7]">{b.city} Branch</h4>
-              <p className="text-[11px] text-[#9CA0A8] line-clamp-1">{b.name}</p>
-              <span className="text-[11px] font-mono text-green-400 block pt-1">
-                {b.isActive ? 'Active Hub' : 'Inactive'}
-              </span>
+      {/* ── DESKTOP TWO-COLUMN LAYOUT ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <aside className="hidden lg:block lg:col-span-3 sticky top-4 space-y-5 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3">
+          {categories.map((cat) => (
+            <div key={cat.id} className="space-y-1">
+              <div className="px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)] tracking-wide">
+                {cat.label}
+              </div>
+              <nav aria-label={cat.label} className="space-y-0.5">
+                {cat.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = activeSectionId === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => selectSection(item.id)}
+                      className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] transition-colors cursor-pointer text-left ${
+                        active
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)] font-semibold'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] font-medium'
+                      }`}
+                    >
+                      <Icon
+                        className={`w-4 h-4 shrink-0 ${
+                          active ? 'text-[var(--accent-primary)]' : 'text-[var(--text-muted)]'
+                        }`}
+                        strokeWidth={1.75}
+                      />
+                      <span className="truncate">{item.title}</span>
+                    </button>
+                  );
+                })}
+              </nav>
             </div>
           ))}
-        </div>
-      </div>
+        </aside>
 
-      {/* ── SYSTEM ENVIRONMENT ── */}
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-6 space-y-4">
-        <div className="flex items-center gap-3 pb-4 border-b border-[#2A2A32]">
-          <div className="w-10 h-10 rounded-xl bg-green-500/10 border border-green-500/30 flex items-center justify-center text-green-400">
-            <Server className="w-5 h-5" />
-          </div>
-          <div>
-            <h3 className="text-sm font-bold uppercase text-[#F5F5F7]">System Environment &amp; Role-Based Access</h3>
-            <p className="text-xs text-[#9CA0A8]">Operating parameters for {DEFAULT_SAAS_BRAND.appName} production environment.</p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-          <div className="p-3 rounded-xl bg-[#111114] border border-[#1E1E24]">
-            <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">SYSTEM ROLE</span>
-            <span className="font-bold text-[#F24B3D]">ADMIN (Full Multi-Branch)</span>
-          </div>
-          <div className="p-3 rounded-xl bg-[#111114] border border-[#1E1E24]">
-            <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">NO SUPER_ADMIN</span>
-            <span className="font-bold text-green-400">Enforced</span>
-          </div>
-          <div className="p-3 rounded-xl bg-[#111114] border border-[#1E1E24]">
-            <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">DATABASE</span>
-            <span className="font-bold text-[#F5F5F7]">MongoDB Atlas</span>
-          </div>
-          <div className="p-3 rounded-xl bg-[#111114] border border-[#1E1E24]">
-            <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block">PLATFORM VERSION</span>
-            <span className="font-mono text-[#F5F5F7]">v2.1.0 (Admin Suite)</span>
-          </div>
-        </div>
+        <section className="lg:col-span-9 min-w-0">{renderSection()}</section>
       </div>
-        </>
-      )}
     </div>
   );
 }

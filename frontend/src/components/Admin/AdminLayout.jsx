@@ -256,6 +256,7 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
       value={{
         selectedBranch,
         setSelectedBranch,
+        openCustomizeSidebar: () => setCustomizeOpen(true),
         branches,
         refreshBranches: fetchBranches,
         hasFeature,

@@ -12,6 +12,7 @@ const smsRoutes = require('./smsRoutes');
 const employeeController = require('../controllers/employeeController');
 const onboardingController = require('../controllers/onboardingController');
 const tenantConfigController = require('../controllers/tenantConfigController');
+const settingsCenterController = require('../controllers/settingsCenterController');
 const { handleTrainerPhotoUpload } = require('../services/trainerPhotoService');
 
 // All admin routes require valid token and authorized tenant staff role
@@ -182,9 +183,19 @@ router.post('/enquiries', adminController.createEnquiry);
 router.put('/enquiries/:id', adminController.updateEnquiry);
 router.post('/enquiries/:id/convert', adminController.convertEnquiryToClient);
 
-// 12. Settings
+// 12. Settings & Centralized Configuration Hub
 router.get('/settings', adminController.getSettings);
 router.put('/settings/password', adminController.changeAdminPassword);
+router.get('/account', settingsCenterController.getMyAccount);
+router.put('/account', settingsCenterController.updateMyAccount);
+router.post('/account/photo', settingsCenterController.handleAvatarUpload, settingsCenterController.uploadProfilePhoto);
+router.get('/security/overview', settingsCenterController.getSecurityOverview);
+router.delete('/security/sessions/:sessionKey', settingsCenterController.revokeUserSession);
+router.post('/security/sessions/revoke-others', settingsCenterController.revokeOtherSessions);
+router.get('/staff-access', requireTenantPermission('employees.read'), settingsCenterController.getStaffAccessOverview);
+router.patch('/staff-access/:userId/status', requireTenantPermission('roles.manage'), settingsCenterController.updateStaffAccessStatus);
+router.patch('/staff-access/:userId/role', requireTenantPermission('roles.manage'), settingsCenterController.updateStaffAccessRole);
+router.get('/data-export/:type', requireTenantPermission('settings.manage'), settingsCenterController.exportTenantData);
 router.get('/sidebar-preferences', adminController.getSidebarPreferences);
 router.put('/sidebar-preferences/personal', adminController.updatePersonalSidebarPreferences);
 router.put('/sidebar-preferences/gym-default', adminController.updateGymDefaultSidebarPreferences);

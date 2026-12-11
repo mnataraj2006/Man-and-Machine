@@ -7352,6 +7352,15 @@ const changeAdminPassword = async (req, res, next) => {
     admin.tokenVersion = (admin.tokenVersion || 0) + 1;
     await admin.save();
 
+    const { recordSecurityActivity } = require('../utils/sessionTracking');
+    recordSecurityActivity({
+      userId: admin._id,
+      tenantId: admin.tenantId || null,
+      eventType: 'PASSWORD_CHANGED',
+      summary: 'Updated account password',
+      req,
+    }).catch(() => {});
+
     res.status(200).json({ success: true, message: 'Admin password updated successfully.' });
   } catch (err) {
     next(err);

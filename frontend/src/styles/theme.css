@@ -585,3 +585,26 @@ html[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
     opacity: 0.75;
   }
 }
+
+/* User Appearance Preferences */
+[data-font-size="small"] {
+  font-size: 14px;
+}
+
+[data-font-size="large"] {
+  font-size: 17px;
+}
+
+[data-density="compact"] main {
+  padding-top: 1rem !important;
+  padding-bottom: 1rem !important;
+}
+
+[data-reduced-motion="true"] *,
+[data-reduced-motion="true"] *::before,
+[data-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}

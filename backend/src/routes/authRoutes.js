@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const authController = require('../controllers/authController');
+const settingsCenterController = require('../controllers/settingsCenterController');
 const { protect } = require('../middleware/authMiddleware');
 const { createRateLimiter } = require('../middleware/rateLimitMiddleware');
 
@@ -26,6 +27,7 @@ router.get('/public-gyms', authController.getPublicGyms);
 router.post('/request-member-activation', resetLimiter, authController.requestMemberActivation);
 router.get('/tenant/:slug', authController.getTenantBySlug);
 router.get('/tenant-asset/:slug/:filename', authController.getTenantAsset);
+router.get('/user-avatar/:userId/:filename', settingsCenterController.serveUserAvatar);
 router.post('/login', loginLimiter, authController.login);
 router.post('/logout', authController.logout);
 

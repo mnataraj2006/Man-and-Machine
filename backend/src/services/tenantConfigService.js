@@ -112,6 +112,11 @@ const updateTenantSection = async (tenantId, section, payload = {}, adminUser = 
         }
         tenant.name = name;
       }
+      if (payload.legalName !== undefined) tenant.legalName = String(payload.legalName).trim().slice(0, 160);
+      if (payload.businessRegistrationNumber !== undefined) {
+        tenant.businessRegistrationNumber = String(payload.businessRegistrationNumber).trim().slice(0, 80);
+      }
+      if (payload.gstin !== undefined) tenant.gstin = String(payload.gstin).trim().toUpperCase().slice(0, 20);
       if (payload.contactEmail !== undefined) tenant.contactEmail = String(payload.contactEmail).trim().toLowerCase();
       if (payload.contactPhone !== undefined) tenant.contactPhone = String(payload.contactPhone).trim();
       if (payload.address !== undefined) tenant.address = String(payload.address).trim();
@@ -147,6 +152,9 @@ const updateTenantSection = async (tenantId, section, payload = {}, adminUser = 
       }
       if (payload.logoUrl !== undefined) tenant.logoUrl = String(payload.logoUrl).trim();
       if (payload.faviconUrl !== undefined) tenant.faviconUrl = String(payload.faviconUrl).trim();
+      if (payload.hidePlatformBranding !== undefined) {
+        tenant.branding.hidePlatformBranding = Boolean(payload.hidePlatformBranding);
+      }
       pushAuditLog(tenant, 'branding', 'Updated white-label branding colors/assets', adminUser?._id);
       await tenant.save();
       break;
@@ -202,6 +210,24 @@ const updateTenantSection = async (tenantId, section, payload = {}, adminUser = 
         }
         tenant.config.language = payload.language;
       }
+      if (payload.financialYearStartMonth !== undefined) {
+        const m = Number(payload.financialYearStartMonth);
+        if (!Number.isInteger(m) || m < 1 || m > 12) {
+          const err = new Error('financialYearStartMonth must be between 1 and 12.');
+          err.statusCode = 400;
+          throw err;
+        }
+        tenant.config.financialYearStartMonth = m;
+      }
+      if (payload.weekStartDay !== undefined) {
+        const wd = String(payload.weekStartDay).trim().toLowerCase();
+        if (!['monday', 'sunday'].includes(wd)) {
+          const err = new Error('weekStartDay must be monday or sunday.');
+          err.statusCode = 400;
+          throw err;
+        }
+        tenant.config.weekStartDay = wd;
+      }
       pushAuditLog(tenant, 'localization', `Updated localization (${tenant.config.currency}, ${tenant.config.timezone}, ${tenant.config.language})`, adminUser?._id);
       await tenant.save();
       break;
@@ -238,6 +264,39 @@ const updateTenantSection = async (tenantId, section, payload = {}, adminUser = 
       }
       if (payload.allowSelfRenewal !== undefined) {
         tenant.membershipSettings.allowSelfRenewal = Boolean(payload.allowSelfRenewal);
+      }
+      if (payload.defaultStartDateMode !== undefined) {
+        const mode = String(payload.defaultStartDateMode).toUpperCase();
+        if (!['PURCHASE_DATE', 'FIRST_CHECKIN', 'CUSTOM'].includes(mode)) {
+          const err = new Error('Invalid defaultStartDateMode.');
+          err.statusCode = 400;
+          throw err;
+        }
+        tenant.membershipSettings.defaultStartDateMode = mode;
+      }
+      if (payload.expiredAccessRule !== undefined) {
+        const rule = String(payload.expiredAccessRule).toUpperCase();
+        if (!['BLOCK_IMMEDIATELY', 'ALLOW_GRACE_PERIOD'].includes(rule)) {
+          const err = new Error('Invalid expiredAccessRule.');
+          err.statusCode = 400;
+          throw err;
+        }
+        tenant.membershipSettings.expiredAccessRule = rule;
+      }
+      if (payload.allowMembershipFreeze !== undefined) {
+        tenant.membershipSettings.allowMembershipFreeze = Boolean(payload.allowMembershipFreeze);
+      }
+      if (payload.maxFreezeDaysPerYear !== undefined) {
+        const maxFreeze = Number(payload.maxFreezeDaysPerYear);
+        if (!Number.isFinite(maxFreeze) || maxFreeze < 0 || maxFreeze > 365) {
+          const err = new Error('maxFreezeDaysPerYear must be between 0 and 365.');
+          err.statusCode = 400;
+          throw err;
+        }
+        tenant.membershipSettings.maxFreezeDaysPerYear = maxFreeze;
+      }
+      if (payload.allowCancellation !== undefined) {
+        tenant.membershipSettings.allowCancellation = Boolean(payload.allowCancellation);
       }
       if (payload.termsAndConditions !== undefined) {
         tenant.membershipSettings.termsAndConditions = String(payload.termsAndConditions).trim().slice(0, 5000);
@@ -313,6 +372,82 @@ const updateTenantSection = async (tenantId, section, payload = {}, adminUser = 
     case 'notifications': {
       await smsService.updateSettings(payload, { ...adminUser, tenantId });
       pushAuditLog(tenant, 'notifications', 'Updated notification preferences', adminUser?._id);
+      await tenant.save();
+      break;
+    }
+
+    case 'attendance': {
+      if (!tenant.attendanceSettings) tenant.attendanceSettings = {};
+      const a = payload || {};
+      if (a.allowMemberCheckIn !== undefined) tenant.attendanceSettings.allowMemberCheckIn = Boolean(a.allowMemberCheckIn);
+      if (a.duplicatePunchWindowSeconds !== undefined) {
+        const sec = Number(a.duplicatePunchWindowSeconds);
+        if (!Number.isFinite(sec) || sec < 10 || sec > 3600) {
+          const err = new Error('duplicatePunchWindowSeconds must be between 10 and 3600.');
+          err.statusCode = 400;
+          throw err;
+        }
+        tenant.attendanceSettings.duplicatePunchWindowSeconds = Math.round(sec);
+      }
+      if (a.defaultStaffShiftStart !== undefined) tenant.attendanceSettings.defaultStaffShiftStart = String(a.defaultStaffShiftStart).trim().slice(0, 10);
+      if (a.defaultStaffShiftEnd !== undefined) tenant.attendanceSettings.defaultStaffShiftEnd = String(a.defaultStaffShiftEnd).trim().slice(0, 10);
+      if (a.lateArrivalGraceMinutes !== undefined) {
+        const m = Number(a.lateArrivalGraceMinutes);
+        if (!Number.isFinite(m) || m < 0 || m > 180) {
+          const err = new Error('lateArrivalGraceMinutes must be between 0 and 180.');
+          err.statusCode = 400;
+          throw err;
+        }
+        tenant.attendanceSettings.lateArrivalGraceMinutes = Math.round(m);
+      }
+      if (a.earlyDepartureGraceMinutes !== undefined) {
+        const m = Number(a.earlyDepartureGraceMinutes);
+        if (!Number.isFinite(m) || m < 0 || m > 180) {
+          const err = new Error('earlyDepartureGraceMinutes must be between 0 and 180.');
+          err.statusCode = 400;
+          throw err;
+        }
+        tenant.attendanceSettings.earlyDepartureGraceMinutes = Math.round(m);
+      }
+      if (a.autoMarkCheckoutAfterHours !== undefined) {
+        const h = Number(a.autoMarkCheckoutAfterHours);
+        if (!Number.isFinite(h) || h < 1 || h > 24) {
+          const err = new Error('autoMarkCheckoutAfterHours must be between 1 and 24.');
+          err.statusCode = 400;
+          throw err;
+        }
+        tenant.attendanceSettings.autoMarkCheckoutAfterHours = Math.round(h);
+      }
+      if (a.notifyOnEmployeePunch !== undefined) tenant.attendanceSettings.notifyOnEmployeePunch = Boolean(a.notifyOnEmployeePunch);
+      if (a.notifyOnMemberCheckIn !== undefined) tenant.attendanceSettings.notifyOnMemberCheckIn = Boolean(a.notifyOnMemberCheckIn);
+      pushAuditLog(tenant, 'attendance', 'Updated attendance settings', adminUser?._id);
+      await tenant.save();
+      break;
+    }
+
+    case 'biometric': {
+      if (!tenant.biometricSettings) tenant.biometricSettings = {};
+      const b = payload || {};
+      if (b.defaultDeviceId !== undefined) {
+        tenant.biometricSettings.defaultDeviceId = b.defaultDeviceId || null;
+      }
+      if (b.branchDefaultDevices && typeof b.branchDefaultDevices === 'object') {
+        tenant.biometricSettings.branchDefaultDevices = b.branchDefaultDevices;
+      }
+      if (b.autoSyncOnCreate !== undefined) tenant.biometricSettings.autoSyncOnCreate = Boolean(b.autoSyncOnCreate);
+      if (b.autoRetryFailedSync !== undefined) tenant.biometricSettings.autoRetryFailedSync = Boolean(b.autoRetryFailedSync);
+      if (b.maxSyncRetries !== undefined) {
+        const r = Number(b.maxSyncRetries);
+        if (!Number.isFinite(r) || r < 0 || r > 10) {
+          const err = new Error('maxSyncRetries must be between 0 and 10.');
+          err.statusCode = 400;
+          throw err;
+        }
+        tenant.biometricSettings.maxSyncRetries = Math.round(r);
+      }
+      if (b.notifyOnDeviceOffline !== undefined) tenant.biometricSettings.notifyOnDeviceOffline = Boolean(b.notifyOnDeviceOffline);
+      if (b.notifyOnSyncFailure !== undefined) tenant.biometricSettings.notifyOnSyncFailure = Boolean(b.notifyOnSyncFailure);
+      pushAuditLog(tenant, 'biometric', 'Updated biometric preferences', adminUser?._id);
       await tenant.save();
       break;
     }

@@ -3,8 +3,22 @@ import authService from '../services/auth.js';
 import settingsService from '../services/settingsService.js';
 
 export const ALLOWED_THEMES = ['dark', 'light', 'system'];
+export const DEFAULT_APPEARANCE = {
+  density: 'comfortable',
+  sidebarCollapsed: false,
+  reducedMotion: false,
+  fontSize: 'default',
+};
 const USER_THEMES_MAP_KEY = 'mm_user_themes';
+const USER_APPEARANCE_MAP_KEY = 'mm_user_appearance';
 const USER_KEY = 'mm_auth_user';
+
+const normalizeAppearance = (val = {}) => ({
+  density: val?.density === 'compact' ? 'compact' : 'comfortable',
+  sidebarCollapsed: Boolean(val?.sidebarCollapsed),
+  reducedMotion: Boolean(val?.reducedMotion),
+  fontSize: ['small', 'default', 'large'].includes(val?.fontSize) ? val.fontSize : 'default',
+});
 
 const normalizeTheme = (val) => (ALLOWED_THEMES.includes(val) ? val : 'dark');
 
@@ -72,7 +86,9 @@ const ThemeContext = createContext({
   isSaving: false,
   saveStatus: null,
   error: null,
+  appearance: DEFAULT_APPEARANCE,
   setTheme: async () => {},
+  updateAppearance: async () => {},
   setRoutePath: () => {},
   syncFromAuth: () => {},
 });
@@ -86,6 +102,9 @@ export function ThemeProvider({ children }) {
   const [systemTheme, setSystemTheme] = useState(getSystemTheme);
   const [authUser, setAuthUser] = useState(() => authService.getUser());
   const [theme, setThemeState] = useState(() => getCachedThemeForUser(authService.getUser()));
+  const [appearance, setAppearanceState] = useState(() =>
+    normalizeAppearance(authService.getUser()?.preferences?.appearance)
+  );
   const [isSaving, setIsSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState(null);
   const [error, setError] = useState(null);
@@ -119,7 +138,10 @@ export function ThemeProvider({ children }) {
     const effective = isDashboardRoute || isPlatformPortal ? resolvedTheme : isPlatformPath(routePath) ? 'dark' : 'light';
     root.dataset.theme = effective;
     root.classList.toggle('dark', effective === 'dark');
-  }, [isDashboardRoute, routePath, resolvedTheme]);
+    root.dataset.density = appearance.density;
+    root.dataset.fontSize = appearance.fontSize;
+    root.dataset.reducedMotion = appearance.reducedMotion ? 'true' : 'false';
+  }, [isDashboardRoute, routePath, resolvedTheme, appearance]);
 
   // Sync from localStorage auth user and remote MongoDB /api/settings
   const syncFromAuth = useCallback(async (forceRemote = false) => {
@@ -152,6 +174,19 @@ export function ThemeProvider({ children }) {
       const serverTheme = normalizeTheme(data?.preferences?.theme);
       setThemeState(serverTheme);
       persistCachedThemeForUser(currentUser, serverTheme);
+      if (data?.preferences?.appearance) {
+        const nextApp = normalizeAppearance(data.preferences.appearance);
+        setAppearanceState(nextApp);
+        try {
+          const map = JSON.parse(localStorage.getItem(USER_APPEARANCE_MAP_KEY) || '{}');
+          if (userId) {
+            map[userId] = nextApp;
+            localStorage.setItem(USER_APPEARANCE_MAP_KEY, JSON.stringify(map));
+          }
+        } catch {
+          // ignore
+        }
+      }
     } catch {
       // Keep local cached user preference if offline/transient error
     }
@@ -227,6 +262,44 @@ export function ThemeProvider({ children }) {
     [theme, authUser]
   );
 
+  const updateAppearance = useCallback(
+    async (patch) => {
+      const previous = appearance;
+      const next = normalizeAppearance({ ...appearance, ...patch });
+      const currentUser = authService.getUser() || authUser;
+      setError(null);
+      setSaveStatus(null);
+      setAppearanceState(next);
+
+      try {
+        const rawUser = localStorage.getItem(USER_KEY);
+        if (rawUser) {
+          const parsed = JSON.parse(rawUser);
+          parsed.preferences = { ...(parsed.preferences || {}), appearance: next };
+          localStorage.setItem(USER_KEY, JSON.stringify(parsed));
+        }
+      } catch {
+        // ignore
+      }
+
+      if (!authService.isAuthenticated()) return;
+
+      try {
+        setIsSaving(true);
+        const res = await settingsService.updatePreferences({ appearance: next });
+        const confirmed = normalizeAppearance(res?.preferences?.appearance || next);
+        setAppearanceState(confirmed);
+        setSaveStatus('Appearance preference saved.');
+      } catch (err) {
+        setAppearanceState(previous);
+        setError(err.message || 'Unable to save appearance preference.');
+      } finally {
+        setIsSaving(false);
+      }
+    },
+    [appearance, authUser]
+  );
+
   const value = useMemo(
     () => ({
       theme,
@@ -236,11 +309,13 @@ export function ThemeProvider({ children }) {
       isSaving,
       saveStatus,
       error,
+      appearance,
       setTheme,
+      updateAppearance,
       setRoutePath,
       syncFromAuth,
     }),
-    [theme, resolvedTheme, systemTheme, isDashboardRoute, isSaving, saveStatus, error, setTheme, syncFromAuth]
+    [theme, resolvedTheme, systemTheme, isDashboardRoute, isSaving, saveStatus, error, appearance, setTheme, updateAppearance, syncFromAuth]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

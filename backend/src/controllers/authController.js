@@ -3,6 +3,8 @@ const authService = require('../services/authService');
 const onboardingService = require('../services/onboardingService');
 const tenantConfigService = require('../services/tenantConfigService');
 const RevokedToken = require('../models/RevokedToken');
+const UserSession = require('../models/UserSession');
+const { recordLoginSession, recordSecurityActivity } = require('../utils/sessionTracking');
 const User = require('../models/User');
 const { logSecurityEvent } = require('../utils/securityAudit');
 
@@ -162,6 +164,11 @@ const login = async (req, res, next) => {
 
     const result = await authService.loginUser({ email, password, tenantSlug, mfaCode, recoveryCode, req });
     const tenantId = result.user?.tenantId?._id || result.user?.tenantId || null;
+    recordLoginSession({
+      user: { _id: result.user?.id || result.user?._id, tenantId },
+      token: result.token,
+      req,
+    }).catch(() => {});
     let entitlements = null;
     if (tenantId) {
       const { getTenantEntitlements } = require('../services/saasUsageEntitlementService');
@@ -268,6 +275,10 @@ const logout = async (req, res) => {
             },
           },
           { upsert: true }
+        );
+        await UserSession.updateOne(
+          { jti: decoded.jti },
+          { $set: { revokedAt: new Date(), revokeReason: 'LOGOUT' } }
         );
       } else if (decoded?.id) {
         await User.updateOne({ _id: decoded.id }, { $inc: { tokenVersion: 1 } });
@@ -551,6 +562,14 @@ const verifyMfaEnrollment = async (req, res, next) => {
         },
       }
     );
+
+    recordSecurityActivity({
+      userId: u._id,
+      tenantId: u.tenantId || null,
+      eventType: 'MFA_ENABLED',
+      summary: 'Two-factor authentication (TOTP) enabled',
+      req,
+    }).catch(() => {});
 
     return res.status(200).json({ success: true, mfaEnabled: true });
   } catch (error) {

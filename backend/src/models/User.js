@@ -161,11 +161,48 @@ const userSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    profilePhoto: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     preferences: {
       theme: {
         type: String,
         enum: ['dark', 'light', 'system'],
         default: 'dark',
+      },
+      language: {
+        type: String,
+        enum: ['en', 'ta'],
+        default: 'en',
+      },
+      timezone: {
+        type: String,
+        trim: true,
+        default: '',
+      },
+      appearance: {
+        density: { type: String, enum: ['comfortable', 'compact'], default: 'comfortable' },
+        sidebarCollapsed: { type: Boolean, default: false },
+        reducedMotion: { type: Boolean, default: false },
+        fontSize: { type: String, enum: ['small', 'default', 'large'], default: 'default' },
+      },
+      notifications: {
+        desktopAttendance: { type: Boolean, default: true },
+        memberCheckIn: { type: Boolean, default: true },
+        employeeCheckInOut: { type: Boolean, default: true },
+        membershipExpiry: { type: Boolean, default: true },
+        paymentReminders: { type: Boolean, default: true },
+        biometricOffline: { type: Boolean, default: true },
+        syncFailure: { type: Boolean, default: true },
+        subscriptionRenewal: { type: Boolean, default: true },
+        platformAnnouncements: { type: Boolean, default: true },
+        channels: {
+          inApp: { type: Boolean, default: true },
+          email: { type: Boolean, default: true },
+          desktop: { type: Boolean, default: true },
+        },
       },
       sidebarPreferences: {
         type: mongoose.Schema.Types.Mixed,
@@ -242,8 +279,19 @@ userSchema.methods.toSafeObject = function () {
     invitationStatus: this.getInvitationStatus(),
     activationSentAt: this.activationSentAt,
     activationUsedAt: this.activationUsedAt,
+    profilePhoto: this.profilePhoto || '',
+    mfaEnabled: Boolean(this.mfa?.enabled),
     preferences: {
       theme: this.preferences?.theme || 'dark',
+      language: this.preferences?.language || 'en',
+      timezone: this.preferences?.timezone || '',
+      appearance: {
+        density: this.preferences?.appearance?.density || 'comfortable',
+        sidebarCollapsed: Boolean(this.preferences?.appearance?.sidebarCollapsed),
+        reducedMotion: Boolean(this.preferences?.appearance?.reducedMotion),
+        fontSize: this.preferences?.appearance?.fontSize || 'default',
+      },
+      notifications: this.preferences?.notifications || null,
       sidebarPreferences: this.preferences?.sidebarPreferences || null,
     },
     createdAt: this.createdAt,
