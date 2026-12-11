@@ -5,6 +5,7 @@ const listBridges = async (req, res, next) => {
     const tenantId = req.tenantId || req.user?.tenantId?._id || req.user?.tenantId;
     const branchId = req.user?.branchId?._id || req.user?.branchId || req.query.branchId || null;
     const bridges = await bridgeService.listBridges(tenantId, branchId);
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.status(200).json({ success: true, bridges });
   } catch (err) {
     next(err);
@@ -27,6 +28,7 @@ const registerBridge = async (req, res, next) => {
 const rotateCredential = async (req, res, next) => {
   try {
     const result = await bridgeService.rotateBridgeCredential(req.params.id, req.user);
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.status(200).json({
       success: true,
       message: 'Bridge credential rotated. Update your local bridge .env with the new credential.',
@@ -40,6 +42,7 @@ const rotateCredential = async (req, res, next) => {
 const revokeBridge = async (req, res, next) => {
   try {
     const bridge = await bridgeService.revokeBridge(req.params.id, req.user);
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.status(200).json({
       success: true,
       message: 'Bridge registration revoked.',
@@ -53,6 +56,7 @@ const revokeBridge = async (req, res, next) => {
 const reassignBridge = async (req, res, next) => {
   try {
     const bridge = await bridgeService.reassignBridgeDevices(req.params.id, req.body || {}, req.user);
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.status(200).json({
       success: true,
       message: 'Bridge devices updated.',
@@ -69,6 +73,7 @@ const getInstallerBundle = async (req, res, next) => {
       req.query.backendUrl ||
       `${req.protocol}://${req.get('host')}`;
     const bundle = await bridgeService.generateBridgeInstallerBundle(req.params.id, req.user, backendUrl);
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.status(200).json({ success: true, ...bundle });
   } catch (err) {
     next(err);
@@ -78,6 +83,7 @@ const getInstallerBundle = async (req, res, next) => {
 const getPlatformFleet = async (req, res, next) => {
   try {
     const fleet = await bridgeService.getPlatformFleetOverview(req.query || {});
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.status(200).json({ success: true, ...fleet });
   } catch (err) {
     next(err);
@@ -102,6 +108,7 @@ const listPairingCodes = async (req, res, next) => {
     const tenantId = req.tenantId || req.user?.tenantId?._id || req.user?.tenantId;
     const branchId = req.user?.branchId?._id || req.user?.branchId || req.query.branchId || null;
     const pairingCodes = await bridgeService.listPairingCodes(tenantId, branchId);
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.status(200).json({ success: true, pairingCodes });
   } catch (err) {
     next(err);
@@ -111,6 +118,7 @@ const listPairingCodes = async (req, res, next) => {
 const cancelPairingCode = async (req, res, next) => {
   try {
     const pairingRecord = await bridgeService.cancelPairingCode(req.params.id, req.user);
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.status(200).json({ success: true, message: 'Pairing code cancelled.', pairingRecord });
   } catch (err) {
     next(err);
@@ -140,6 +148,7 @@ const getGymOsConnectRelease = async (req, res, next) => {
     delete publicRelease.installerPath;
     delete publicRelease.manualPdfPath;
     delete publicRelease.quickStartPdfPath;
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.status(200).json({
       success: true,
       release: {

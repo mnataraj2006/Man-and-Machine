@@ -2883,10 +2883,12 @@ const handleAdmsOperLog = async (
       const fpPin = fpPinMatch ? fpPinMatch[1].trim() : '';
       const typeMatch = line.match(/\bType=(\d+)/i);
       const sizeMatch = line.match(/\bSize=(\d+)/i);
-      if (fpPin && /^[A-Za-z0-9_-]{1,32}$/.test(fpPin) && (!sizeMatch || Number(sizeMatch[1]) > 0)) {
-        if (typeMatch && Number(typeMatch[1]) === 9) {
+      const isInvalid = /\bValid=0\b/i.test(line);
+      if (!isInvalid && fpPin && /^[A-Za-z0-9_-]{1,32}$/.test(fpPin) && (!sizeMatch || Number(sizeMatch[1]) > 0)) {
+        const bioType = typeMatch ? Number(typeMatch[1]) : null;
+        if (bioType === 9 || bioType === 2) {
           confirmedFacePins.add(fpPin);
-        } else {
+        } else if (bioType === 1 || (/^FP\b/i.test(line) && bioType === null)) {
           confirmedFpPins.add(fpPin);
         }
       }
@@ -2920,6 +2922,8 @@ const handleAdmsOperLog = async (
       biometricUserId: pin,
       name: nameMatch ? nameMatch[1].trim() : (prevDiscovered?.name || ''),
       privilege: priMatch ? priMatch[1].trim() : (prevDiscovered?.privilege || '0'),
+      faceEnrolled: Boolean(prevDiscovered?.faceEnrolled),
+      fingerprintEnrolled: Boolean(prevDiscovered?.fingerprintEnrolled),
       firstSeenAt: prevDiscovered?.firstSeenAt || prevDiscovered?.seenAt || nowSeen,
       seenAt: nowSeen,
     });
@@ -2934,13 +2938,30 @@ const handleAdmsOperLog = async (
     parsedUsersCount += 1;
   }
   if (parsedUsersCount > 0 || confirmedFacePins.size > 0 || confirmedFpPins.size > 0) {
+    const nowSeen = new Date();
     for (const pin of confirmedFacePins) {
-      const existing = existingMap.get(pin);
-      if (existing) existing.faceEnrolled = true;
+      const existing = existingMap.get(pin) || {
+        biometricUserId: pin,
+        name: '',
+        privilege: '0',
+        firstSeenAt: nowSeen,
+        seenAt: nowSeen,
+      };
+      existing.faceEnrolled = true;
+      existing.seenAt = nowSeen;
+      existingMap.set(pin, existing);
     }
     for (const pin of confirmedFpPins) {
-      const existing = existingMap.get(pin);
-      if (existing) existing.fingerprintEnrolled = true;
+      const existing = existingMap.get(pin) || {
+        biometricUserId: pin,
+        name: '',
+        privilege: '0',
+        firstSeenAt: nowSeen,
+        seenAt: nowSeen,
+      };
+      existing.fingerprintEnrolled = true;
+      existing.seenAt = nowSeen;
+      existingMap.set(pin, existing);
     }
     device.discoveredUsers = Array.from(existingMap.values());
   }

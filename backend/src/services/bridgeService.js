@@ -14,7 +14,7 @@ const entitlementService = require('./saasUsageEntitlementService');
 const BRIDGE_ONLINE_THRESHOLD_MS = 180 * 1000;
 const PAIRING_CODE_TTL_MS = 10 * 60 * 1000;
 const PAIRING_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const CURRENT_CONNECT_VERSION = '2.0.7';
+const CURRENT_CONNECT_VERSION = '2.0.8';
 
 function hashBridgeCredential(token) {
   return crypto.createHash('sha256').update(String(token || '')).digest('hex');
@@ -717,14 +717,14 @@ function getReleaseMetadata() {
   const manualPdfPath = path.resolve(__dirname, '../../../GymOS-Connect-User-Manual.pdf');
   const quickStartPdfPath = path.resolve(__dirname, '../../../GymOS-Connect-Quick-Start.pdf');
   const defaultReleaseUrl =
-    'https://github.com/mnataraj2006/Man-and-Machine/releases/download/gymos-connect-v2.0.7/GymOS-Connect-Setup.exe';
+    'https://github.com/mnataraj2006/Man-and-Machine/releases/download/gymos-connect-v2.0.8/GymOS-Connect-Setup.exe';
   const externalDownloadUrl =
     String(process.env.GYMOS_CONNECT_DOWNLOAD_URL || '').trim() || (!existingPath ? defaultReleaseUrl : '');
 
-  let sizeBytes = Number(process.env.GYMOS_CONNECT_INSTALLER_SIZE_BYTES || 0) || (!existingPath ? 127416922 : 0);
+  let sizeBytes = Number(process.env.GYMOS_CONNECT_INSTALLER_SIZE_BYTES || 0) || (!existingPath ? 127417046 : 0);
   let sha256 =
     String(process.env.GYMOS_CONNECT_INSTALLER_SHA256 || '').trim() ||
-    (!existingPath ? 'd0ca565ca55029b00508df6673357199f7e48e25f7066e0546582305fa88f629' : null);
+    (!existingPath ? '27db50643e5918d56a8282fe43b6cd60b065669e0d495ad88cbd392f6a4d9e80' : null);
   if (existingPath) {
     const stat = fs.statSync(existingPath);
     sizeBytes = stat.size;
@@ -739,7 +739,7 @@ function getReleaseMetadata() {
     version: process.env.GYMOS_CONNECT_LATEST_VERSION || CURRENT_CONNECT_VERSION,
     bridgeEngineVersion: CURRENT_CONNECT_VERSION,
     installerVersion: process.env.GYMOS_CONNECT_LATEST_VERSION || CURRENT_CONNECT_VERSION,
-    releaseDate: process.env.GYMOS_CONNECT_RELEASE_DATE || '2026-12-09',
+    releaseDate: process.env.GYMOS_CONNECT_RELEASE_DATE || '2026-12-11',
     releaseChannel: signed ? 'PRODUCTION_SIGNED' : 'INTERNAL_TESTING_UNSIGNED',
     supportedOs: 'Windows 10 / Windows 11 (64-bit x64)',
     installerFileName: 'GymOS-Connect-Setup.exe',
@@ -755,9 +755,9 @@ function getReleaseMetadata() {
     signed,
     autoUpdateEnabled: signed,
     releaseNotes: [
-      'Redesigned GymOS Connect desktop UI as a clean enterprise Windows utility with light theme, left navigation, and persistent status bar.',
-      'Added 4-step guided onboarding, dedicated Synchronization/Activity/Diagnostics/Settings views, and credential-redacted log viewer.',
-      'Enhanced system tray menu with live bridge/queue status and rate-limited attendance/alert notifications.',
+      'Added ADMS table forwarding for BIODATA, USERINFO, USER, FP, and FACE uploads to enable automatic biometric enrollment detection.',
+      'Redacted raw biometric template payloads (TMP, FaceTmp, Template) at the local bridge before SQLite outbox queuing and cloud forwarding.',
+      'Preserves existing ProgramData configuration, pairing credentials, device registry, and pending outbox jobs seamlessly during in-place upgrades.',
     ],
     prerequisites: [
       'Windows 10 or Windows 11 (64-bit)',
