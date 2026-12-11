@@ -2192,10 +2192,10 @@ const getClientBiometricSummary = async ({
   const bioPin = mapping?.biometricUserId || latestEnrollment?.biometricUserId || null;
   const syncJob = latestEnrollment?.deviceUserSyncJobId || null;
 
-  const discoveredMatch = Boolean(
-    bioPin &&
-      device?.discoveredUsers?.some((u) => String(u.biometricUserId || '').trim() === String(bioPin).trim())
-  );
+  const discoveredUser = bioPin
+    ? device?.discoveredUsers?.find((u) => String(u.biometricUserId || '').trim() === String(bioPin).trim()) || null
+    : null;
+  const discoveredMatch = Boolean(discoveredUser);
   const verifiedJobMatch = Boolean(
     syncJob &&
       syncJob.status === 'VERIFIED' &&
@@ -2208,10 +2208,20 @@ const getClientBiometricSummary = async ({
       String(lastBioPunch.biometricUserId || '') === String(bioPin) &&
       ['FACE', 'FINGERPRINT'].includes(lastBioPunch.verificationMethod)
   );
+  const fingerprintEnrolled = Boolean(
+    latestEnrollment?.fingerprintEnrollmentStatus === 'ENROLLED' ||
+      discoveredUser?.fingerprintEnrolled ||
+      (reliablePunchMatch && lastBioPunch?.verificationMethod === 'FINGERPRINT')
+  );
+  const faceEnrolled = Boolean(
+    latestEnrollment?.faceEnrollmentStatus === 'ENROLLED' ||
+      discoveredUser?.faceEnrolled ||
+      (reliablePunchMatch && lastBioPunch?.verificationMethod === 'FACE')
+  );
   const hasIndependentPinOnly = Boolean(discoveredMatch || verifiedJobMatch);
   const hasReliableDeviceEvidence = Boolean(verifiedJobMatch || discoveredMatch || reliablePunchMatch);
-  const hasFaceEnrolledEvidence = Boolean(
-    latestEnrollment?.faceEnrollmentStatus === 'ENROLLED' && hasReliableDeviceEvidence
+  const hasAnyBiometricCredential = Boolean(
+    (fingerprintEnrolled || faceEnrolled) && (hasReliableDeviceEvidence || latestEnrollment?.status === 'ENROLLED')
   );
 
   const PENDING_SET = new Set([
@@ -2236,29 +2246,33 @@ const getClientBiometricSummary = async ({
   let displayStatus = 'NOT_ENROLLED';
   if (isRevokedOrDisabled) {
     displayStatus = rawStatus === 'REVOKED' ? 'REVOKED' : 'DISABLED';
-  } else if (rawStatus === 'FAILED' || (syncJob?.status === 'FAILED' && rawStatus !== 'ENROLLED')) {
+  } else if (rawStatus === 'FAILED' || (syncJob?.status === 'FAILED' && !hasAnyBiometricCredential)) {
     displayStatus = 'SYNC_FAILED';
   } else if (
     rawStatus === 'DEVICE_USER_SYNCING' ||
-    (syncJob && ['PENDING', 'SENT'].includes(syncJob.status) && rawStatus !== 'ENROLLED')
+    (syncJob && ['PENDING', 'SENT'].includes(syncJob.status) && !hasAnyBiometricCredential)
   ) {
     displayStatus = 'DEVICE_USER_SYNCING';
-  } else if (rawStatus === 'DEVICE_USER_READY' && !hasFaceEnrolledEvidence) {
+  } else if (hasAnyBiometricCredential) {
+    if (device?.status === 'OFFLINE') {
+      displayStatus = 'DEVICE_OFFLINE';
+    } else if (fingerprintEnrolled && faceEnrolled) {
+      displayStatus = 'ENROLLED';
+    } else if (faceEnrolled) {
+      displayStatus = 'FACE_ENROLLED';
+    } else if (fingerprintEnrolled) {
+      displayStatus = 'FINGERPRINT_ENROLLED';
+    } else {
+      displayStatus = 'ENROLLED';
+    }
+  } else if (rawStatus === 'DEVICE_USER_READY') {
     displayStatus = 'DEVICE_USER_READY';
-  } else if (rawStatus === 'ENROLLED' && hasFaceEnrolledEvidence) {
-    displayStatus = device?.status === 'OFFLINE' ? 'DEVICE_OFFLINE' : 'ENROLLED';
-  } else if (rawStatus === 'ENROLLED' && !hasFaceEnrolledEvidence) {
-    // Historical or unverified ENROLLED record without independent device proof must not display ENROLLED/GRANTED
-    displayStatus = hasIndependentPinOnly
-      ? 'DEVICE_USER_READY'
-      : 'AWAITING_PHYSICAL_ENROLLMENT';
+  } else if (rawStatus === 'ENROLLED') {
+    displayStatus = hasIndependentPinOnly ? 'ENROLLMENT_UNKNOWN' : 'AWAITING_PHYSICAL_ENROLLMENT';
   } else if (rawStatus && PENDING_SET.has(rawStatus)) {
     displayStatus = rawStatus === 'AWAITING_PHYSICAL_ENROLLMENT' ? 'AWAITING_PHYSICAL_ENROLLMENT' : 'PENDING';
   } else if (mapping?.status === 'ACTIVE') {
-    // An ACTIVE mapping alone does not prove physical device existence or face enrollment
-    displayStatus = hasIndependentPinOnly
-      ? 'DEVICE_USER_READY'
-      : 'AWAITING_PHYSICAL_ENROLLMENT';
+    displayStatus = hasIndependentPinOnly ? 'ENROLLMENT_UNKNOWN' : 'AWAITING_PHYSICAL_ENROLLMENT';
   } else if (!rawStatus || rawStatus === 'NOT_STARTED') {
     displayStatus = 'NOT_ENROLLED';
   } else {

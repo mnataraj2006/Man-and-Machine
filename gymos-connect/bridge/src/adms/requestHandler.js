@@ -299,7 +299,8 @@ function createRequestHandler({
             forwardedQueryString = ensureQueryTableParam(queryString, 'ATTLOG');
           }
 
-          if (tableName !== 'ATTLOG' && tableName !== 'OPERLOG' && tableName !== 'ATTPHOTO') {
+          const SUPPORTED_OPER_TABLES = new Set(['OPERLOG', 'BIODATA', 'USERINFO', 'USER', 'FP', 'FACE']);
+          if (tableName !== 'ATTLOG' && !SUPPORTED_OPER_TABLES.has(tableName) && tableName !== 'ATTPHOTO') {
             logger.info('Ignored unsupported ADMS table upload', { sn: validSn, tableName });
             return sendText(res, 200, 'OK');
           }
@@ -307,6 +308,11 @@ function createRequestHandler({
           if (tableName === 'ATTPHOTO') {
             return sendText(res, 200, 'OK');
           }
+
+          // Strip raw biometric template blobs before queuing/forwarding while preserving metadata (PIN, Type, Size, Valid)
+          const sanitizedBody = SUPPORTED_OPER_TABLES.has(tableName)
+            ? rawBody.replace(/\b(TMP|FaceTmp|Template)=([^\t\r\n]*)/gi, '$1=[REDACTED]')
+            : rawBody;
 
           if (tableName === 'ATTLOG' && isLikelyMalformedAttlog(lines)) {
             logger.warn('Rejected malformed ATTLOG payload', { sn: validSn, ip: validIp });
@@ -322,7 +328,7 @@ function createRequestHandler({
             deviceSerial: validSn,
             tableName,
             queryString: forwardedQueryString,
-            rawPayload: rawBody,
+            rawPayload: sanitizedBody,
             lineCount: lines.length,
           });
 
@@ -331,7 +337,7 @@ function createRequestHandler({
             ip: validIp,
             heartbeat: true,
             attlog: tableName === 'ATTLOG',
-            operlog: tableName === 'OPERLOG',
+            operlog: SUPPORTED_OPER_TABLES.has(tableName),
           });
 
           logger.info('Persisted ADMS event to SQLite outbox', {

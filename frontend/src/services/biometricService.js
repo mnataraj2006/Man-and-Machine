@@ -353,6 +353,20 @@ class BiometricService {
     return this.request(`/bridges/${id}/replace`, { method: 'POST', body: JSON.stringify(payload) });
   }
 
+  async verifyEnrollmentStatus(payload) {
+    return this.request('/enrollments/verify', {
+      method: 'POST',
+      body: JSON.stringify(payload || {})
+    });
+  }
+
+  async bulkVerifyEnrollmentStatus(payload) {
+    return this.request('/enrollments/verify-bulk', {
+      method: 'POST',
+      body: JSON.stringify(payload || {})
+    });
+  }
+
   async downloadArtifact(endpointOrUrl, filename) {
     if (!endpointOrUrl) throw new Error('Download URL is not available.');
     if (/^https?:\/\//i.test(endpointOrUrl)) {

@@ -8,6 +8,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import authService from '../../../services/auth.js';
+import biometricService from '../../../services/biometricService.js';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -411,6 +412,7 @@ export function MemberBiometricsTab({ memberId, onNavigate }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
+  const [verifying, setVerifying] = useState(false);
 
   const loadBiometrics = useCallback(async () => {
     setLoading(true);
@@ -451,6 +453,24 @@ export function MemberBiometricsTab({ memberId, onNavigate }) {
     }
   };
 
+  const handleVerifyEnrollment = async () => {
+    setVerifying(true);
+    setMsg('');
+    setError('');
+    try {
+      const json = await biometricService.verifyEnrollmentStatus({
+        subjectType: 'CLIENT',
+        subjectId: memberId,
+      });
+      setMsg(json.message || 'Enrollment verification completed.');
+      await loadBiometrics();
+    } catch (err) {
+      setError(err.message || 'Failed to verify enrollment status.');
+    } finally {
+      setVerifying(false);
+    }
+  };
+
   if (loading) {
     return <div className="p-8 text-center text-xs text-[var(--text-muted)]">Loading biometric information...</div>;
   }
@@ -471,6 +491,15 @@ export function MemberBiometricsTab({ memberId, onNavigate }) {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleVerifyEnrollment}
+            disabled={verifying}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-primary)] cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${verifying ? 'animate-spin' : ''}`} />
+            <span>{verifying ? 'Verifying...' : 'Verify Enrollment Status'}</span>
+          </button>
           <button
             type="button"
             onClick={handleBulkSync}

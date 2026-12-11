@@ -677,6 +677,28 @@ const verifyDeviceSetup = async (req, res, next) => {
   }
 };
 
+const verifyEnrollmentStatus = async (req, res, next) => {
+  try {
+    const result = await biometricDeviceService.verifyAndReconcileEnrollment(req.body || {}, req.user);
+    res.status(200).json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const bulkVerifyEnrollmentStatus = async (req, res, next) => {
+  try {
+    const result = await biometricDeviceService.bulkVerifyEnrollments(req.body || {}, req.user);
+    res.status(200).json({
+      success: true,
+      message: `Checked ${result.total} user(s): ${result.verifiedCount} verified, ${result.queuedCount} device query queued.`,
+      ...result,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   getSetupContext,
   listPendingDevices,
@@ -728,4 +750,6 @@ module.exports = {
   getDeviceAccessSyncStatus,
   reconcileDeviceAccess,
   verifyHardwareRelay,
+  verifyEnrollmentStatus,
+  bulkVerifyEnrollmentStatus,
 };

@@ -2197,33 +2197,60 @@ const processAttendanceEvent = async ({
     }
 
     if (
-      enrollment?.enrollmentOrigin === 'MIGRATED_EXISTING' &&
-      enrollment.consentStatus === 'GRANTED' &&
-      enrollment.existingEnrollmentVerificationStatus !== 'VERIFIED' &&
+      enrollment &&
+      !['REVOKED', 'REJECTED'].includes(enrollment.status) &&
       ['FACE', 'FINGERPRINT'].includes(verificationMethod)
     ) {
-      await BiometricEnrollment.updateOne(
-        { _id: enrollment._id },
-        {
-          $set: {
-            status: 'ENROLLED',
-            existingEnrollmentVerificationStatus: 'VERIFIED',
-            deviceEnrollmentStatus: 'DEVICE_VERIFIED',
-            lastVerifiedAt: new Date(),
-            ...(verificationMethod === 'FACE' ? { faceEnrollmentStatus: 'ENROLLED' } : {}),
-            ...(verificationMethod === 'FINGERPRINT' ? { fingerprintEnrollmentStatus: 'ENROLLED' } : {}),
-          },
-          $push: {
-            history: {
-              action: 'EXISTING_ENROLLMENT_VERIFIED_BY_SCAN',
-              fromStatus: enrollment.status,
-              toStatus: 'ENROLLED',
-              note: `Existing migrated biometric enrollment verified via ${verificationMethod} scan on ${device.deviceName}.`,
-              timestamp: new Date(),
+      const punchTs = eventTime ? new Date(eventTime) : new Date();
+      const lastVerTs = enrollment.lastVerifiedAt ? new Date(enrollment.lastVerifiedAt) : null;
+      const isNewerOrEqual = !lastVerTs || punchTs.getTime() >= lastVerTs.getTime();
+      const needsUpdate =
+        isNewerOrEqual &&
+        (enrollment.status !== 'ENROLLED' ||
+          (verificationMethod === 'FACE' && enrollment.faceEnrollmentStatus !== 'ENROLLED') ||
+          (verificationMethod === 'FINGERPRINT' && enrollment.fingerprintEnrollmentStatus !== 'ENROLLED'));
+
+      if (needsUpdate) {
+        await BiometricEnrollment.updateOne(
+          { _id: enrollment._id },
+          {
+            $set: {
+              status: 'ENROLLED',
+              existingEnrollmentVerificationStatus: 'VERIFIED',
+              deviceEnrollmentStatus: 'DEVICE_VERIFIED',
+              enrolledAt: enrollment.enrolledAt || punchTs,
+              lastVerifiedAt: punchTs,
+              ...(verificationMethod === 'FACE' ? { faceEnrollmentStatus: 'ENROLLED' } : {}),
+              ...(verificationMethod === 'FINGERPRINT' ? { fingerprintEnrollmentStatus: 'ENROLLED' } : {}),
             },
-          },
+            $push: {
+              history: {
+                action: 'ENROLLMENT_VERIFIED_BY_ATTENDANCE',
+                fromStatus: enrollment.status,
+                toStatus: 'ENROLLED',
+                note: `Biometric enrollment confirmed via ${verificationMethod} attendance punch on ${device.deviceName}.`,
+                timestamp: new Date(),
+              },
+            },
+          }
+        );
+        try {
+          const { getIo } = require('../utils/socket');
+          const io = getIo();
+          if (io && device.tenantId) {
+            io.to(`tenant:${device.tenantId}`).emit('biometric:enrollment-updated', {
+              clientProfileId: enrollment.clientProfileId ? String(enrollment.clientProfileId) : null,
+              employeeId: enrollment.employeeId ? String(enrollment.employeeId) : null,
+              deviceId: String(device._id),
+              biometricUserId: cleanBioId,
+              verificationMethod,
+              status: 'ENROLLED',
+            });
+          }
+        } catch {
+          // non-blocking socket emit
         }
-      );
+      }
     }
   } else {
     // Unknown / unmapped biometric user ? never silently discard; log for admin investigation
@@ -2845,7 +2872,8 @@ const handleAdmsOperLog = async (
     if (/^FACE\b/i.test(line)) {
       const facePinMatch = line.match(/\bPIN=([^\t\s]+)/i);
       const facePin = facePinMatch ? facePinMatch[1].trim() : '';
-      if (facePin && /^[A-Za-z0-9_-]{1,32}$/.test(facePin)) {
+      const sizeMatch = line.match(/\bSize=(\d+)/i);
+      if (facePin && /^[A-Za-z0-9_-]{1,32}$/.test(facePin) && (!sizeMatch || Number(sizeMatch[1]) > 0)) {
         confirmedFacePins.add(facePin);
       }
       continue;
@@ -2853,8 +2881,25 @@ const handleAdmsOperLog = async (
     if (/^(?:FP|BIODATA)\b/i.test(line)) {
       const fpPinMatch = line.match(/\bPIN=([^\t\s]+)/i);
       const fpPin = fpPinMatch ? fpPinMatch[1].trim() : '';
-      if (fpPin && /^[A-Za-z0-9_-]{1,32}$/.test(fpPin)) {
-        confirmedFpPins.add(fpPin);
+      const typeMatch = line.match(/\bType=(\d+)/i);
+      const sizeMatch = line.match(/\bSize=(\d+)/i);
+      if (fpPin && /^[A-Za-z0-9_-]{1,32}$/.test(fpPin) && (!sizeMatch || Number(sizeMatch[1]) > 0)) {
+        if (typeMatch && Number(typeMatch[1]) === 9) {
+          confirmedFacePins.add(fpPin);
+        } else {
+          confirmedFpPins.add(fpPin);
+        }
+      }
+      continue;
+    }
+    if (/^OPLOG\b/i.test(line)) {
+      const parts = line.replace(/^OPLOG\s+/i, '').split('\t');
+      const opCode = Number(parts[0]);
+      const opPin = String(parts[3] || '').trim();
+      // ZKTeco OPLOG: 6 = enroll fingerprint, 30/34 = enroll face
+      if (opPin && /^[A-Za-z0-9_-]{1,32}$/.test(opPin)) {
+        if (opCode === 6) confirmedFpPins.add(opPin);
+        else if (opCode === 30 || opCode === 34) confirmedFacePins.add(opPin);
       }
       continue;
     }
@@ -2961,6 +3006,84 @@ const handleAdmsOperLog = async (
         note: `Confirmed device user ${job.biometricUserId} (${discovered.name}) via OPERLOG from ${device.serialNumber}.`,
       });
       await enrollment.save();
+    }
+  }
+
+  // Promote BiometricEnrollment & Employee records when OPERLOG/BIODATA confirms physical FP or Face credentials
+  if ((confirmedFacePins.size > 0 || confirmedFpPins.size > 0) && device.isActive && device.status !== 'DISABLED' && mongoose.connection.readyState === 1) {
+    const BiometricEnrollment = require('../models/BiometricEnrollment');
+    const Employee = require('../models/Employee');
+    const allConfirmedPins = Array.from(new Set([...confirmedFacePins, ...confirmedFpPins]));
+
+    const enrollments = await BiometricEnrollment.find({
+      assignedDeviceId: device._id,
+      biometricUserId: { $in: allConfirmedPins },
+      status: { $nin: ['REVOKED', 'REJECTED'] },
+    });
+
+    for (const enr of enrollments) {
+      const pin = String(enr.biometricUserId || '').trim();
+      const hasFace = confirmedFacePins.has(pin);
+      const hasFp = confirmedFpPins.has(pin);
+      let changed = false;
+
+      if (hasFace && enr.faceEnrollmentStatus !== 'ENROLLED') {
+        enr.faceEnrollmentStatus = 'ENROLLED';
+        changed = true;
+      }
+      if (hasFp && enr.fingerprintEnrollmentStatus !== 'ENROLLED') {
+        enr.fingerprintEnrollmentStatus = 'ENROLLED';
+        changed = true;
+      }
+      if (enr.status !== 'ENROLLED') {
+        const prev = enr.status;
+        enr.status = 'ENROLLED';
+        enr.deviceEnrollmentStatus = 'DEVICE_VERIFIED';
+        enr.existingEnrollmentVerificationStatus = 'VERIFIED';
+        enr.enrolledAt = enr.enrolledAt || nowOper;
+        enr.lastVerifiedAt = nowOper;
+        enr.history.push({
+          action: 'BIOMETRIC_CREDENTIAL_DETECTED',
+          fromStatus: prev,
+          toStatus: 'ENROLLED',
+          note: `Detected ${[hasFp && 'fingerprint', hasFace && 'face'].filter(Boolean).join(' & ')} enrollment on ${device.deviceName} (${device.serialNumber}).`,
+          timestamp: nowOper,
+        });
+        changed = true;
+      }
+      if (changed) {
+        await enr.save();
+      }
+    }
+
+    await Employee.updateMany(
+      {
+        assignedDeviceId: device._id,
+        biometricUserId: { $in: allConfirmedPins },
+        isDeleted: { $ne: true },
+        biometricEnrollmentStatus: { $ne: 'VERIFIED' },
+      },
+      {
+        $set: {
+          biometricEnrollmentStatus: 'VERIFIED',
+          biometricVerifiedAt: nowOper,
+          biometricError: '',
+        },
+      }
+    );
+
+    try {
+      const { getIo } = require('../utils/socket');
+      const io = getIo();
+      if (io && device.tenantId) {
+        io.to(`tenant:${device.tenantId}`).emit('biometric:enrollment-updated', {
+          deviceId: String(device._id),
+          pins: allConfirmedPins,
+          status: 'ENROLLED',
+        });
+      }
+    } catch {
+      // non-blocking
     }
   }
 
@@ -4762,6 +4885,190 @@ const getDashboardBiometricHealth = async ({ tenantId = null, branchId = 'ALL' }
   };
 };
 
+const verifyAndReconcileEnrollment = async (
+  { subjectType = 'CLIENT', subjectId = null, enrollmentId = null, deviceId = null } = {},
+  adminUser = null
+) => {
+  const BiometricEnrollment = require('../models/BiometricEnrollment');
+  const Employee = require('../models/Employee');
+  const ClientProfile = require('../models/ClientProfile');
+  const Attendance = require('../models/Attendance');
+
+  const tenantFilter = getTenantFilter(adminUser);
+  let enrollment = null;
+  let pin = '';
+  let targetDeviceId = deviceId || null;
+
+  if (enrollmentId && mongoose.Types.ObjectId.isValid(enrollmentId)) {
+    enrollment = await BiometricEnrollment.findOne({ _id: enrollmentId, ...tenantFilter });
+  } else if (subjectId && mongoose.Types.ObjectId.isValid(subjectId)) {
+    if (String(subjectType).toUpperCase() === 'EMPLOYEE') {
+      const emp = await Employee.findOne({ _id: subjectId, ...tenantFilter, isDeleted: { $ne: true } }).lean();
+      if (!emp) {
+        const err = new Error('Employee not found.');
+        err.statusCode = 404;
+        throw err;
+      }
+      assertAdminBranchAccess(adminUser, emp.branchId);
+      pin = String(emp.biometricUserId || '').trim();
+      targetDeviceId = targetDeviceId || emp.assignedDeviceId || null;
+      enrollment = await BiometricEnrollment.findOne({ employeeId: emp._id, ...tenantFilter }).sort({ updatedAt: -1 });
+    } else {
+      const prof = await ClientProfile.findOne({
+        $or: [{ _id: subjectId }, { userId: subjectId }],
+        ...tenantFilter,
+      }).lean();
+      if (!prof) {
+        const err = new Error('Member profile not found.');
+        err.statusCode = 404;
+        throw err;
+      }
+      assertAdminBranchAccess(adminUser, prof.branchId);
+      enrollment = await BiometricEnrollment.findOne({ clientProfileId: prof._id, ...tenantFilter }).sort({ updatedAt: -1 });
+      const mapping = await BiometricUserMapping.findOne({ clientProfileId: prof._id, ...tenantFilter }).sort({ updatedAt: -1 }).lean();
+      pin = String(mapping?.biometricUserId || enrollment?.biometricUserId || '').trim();
+      targetDeviceId = targetDeviceId || mapping?.deviceId || enrollment?.assignedDeviceId || null;
+    }
+  }
+
+  if (enrollment) {
+    pin = pin || String(enrollment.biometricUserId || '').trim();
+    targetDeviceId = targetDeviceId || enrollment.assignedDeviceId || null;
+  }
+
+  if (!pin || !targetDeviceId) {
+    return {
+      ok: false,
+      status: 'NOT_CONFIGURED',
+      message: 'No biometric device or PIN is assigned to this user.',
+    };
+  }
+
+  const device = await BiometricDevice.findOne({ _id: targetDeviceId, ...tenantFilter });
+  if (!device) {
+    return { ok: false, status: 'DEVICE_NOT_FOUND', message: 'Assigned biometric device not found.' };
+  }
+
+  const discovered = (device.discoveredUsers || []).find(
+    (u) => String(u.biometricUserId || '').trim() === pin
+  );
+  const attMatch = await Attendance.findOne({
+    ...tenantFilter,
+    deviceId: device._id,
+    biometricUserId: pin,
+    verificationMethod: { $in: ['FACE', 'FINGERPRINT'] },
+  })
+    .sort({ checkInTime: -1, date: -1 })
+    .select('verificationMethod checkInTime date')
+    .lean();
+
+  const hasFp = Boolean(discovered?.fingerprintEnrolled || attMatch?.verificationMethod === 'FINGERPRINT');
+  const hasFace = Boolean(discovered?.faceEnrolled || attMatch?.verificationMethod === 'FACE');
+  const now = new Date();
+
+  if (hasFp || hasFace) {
+    if (enrollment && !['REVOKED', 'REJECTED'].includes(enrollment.status)) {
+      enrollment.status = 'ENROLLED';
+      enrollment.deviceEnrollmentStatus = 'DEVICE_VERIFIED';
+      enrollment.existingEnrollmentVerificationStatus = 'VERIFIED';
+      enrollment.enrolledAt = enrollment.enrolledAt || now;
+      enrollment.lastVerifiedAt = now;
+      if (hasFp) enrollment.fingerprintEnrollmentStatus = 'ENROLLED';
+      if (hasFace) enrollment.faceEnrollmentStatus = 'ENROLLED';
+      enrollment.history.push({
+        action: 'ENROLLMENT_RECONCILED',
+        toStatus: 'ENROLLED',
+        actorUserId: adminUser?._id || null,
+        note: `Verified ${[hasFp && 'fingerprint', hasFace && 'face'].filter(Boolean).join(' & ')} enrollment on ${device.deviceName}.`,
+        timestamp: now,
+      });
+      await enrollment.save();
+    }
+
+    if (String(subjectType).toUpperCase() === 'EMPLOYEE' && subjectId) {
+      await Employee.updateOne(
+        { _id: subjectId, ...tenantFilter },
+        { $set: { biometricEnrollmentStatus: 'VERIFIED', biometricVerifiedAt: now, biometricError: '' } }
+      );
+    }
+
+    return {
+      ok: true,
+      verified: true,
+      fingerprintEnrolled: hasFp,
+      faceEnrolled: hasFace,
+      status: hasFp && hasFace ? 'ENROLLED' : hasFace ? 'FACE_ENROLLED' : 'FINGERPRINT_ENROLLED',
+      message: `Verified ${[hasFp && 'fingerprint', hasFace && 'face'].filter(Boolean).join(' & ')} enrollment for PIN ${pin}.`,
+    };
+  }
+
+  let queryQueued = false;
+  if (device.isActive && device.status !== 'DISABLED' && device.communicationProtocol === 'ADMS') {
+    const existingCmd = await BiometricDeviceCommand.findOne({
+      deviceId: device._id,
+      commandText: { $regex: new RegExp(`USERINFO\\s+PIN=${pin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') },
+      status: { $in: ['PENDING', 'SENT'] },
+    }).lean();
+    if (!existingCmd) {
+      const cmdId = Math.floor(100000 + Math.random() * 899999);
+      await BiometricDeviceCommand.create({
+        tenantId: device.tenantId,
+        branchId: device.branchId,
+        deviceId: device._id,
+        commandId: cmdId,
+        commandText: `DATA QUERY USERINFO PIN=${pin}`,
+        commandType: 'QUERY_USERINFO',
+        status: 'PENDING',
+        createdBy: adminUser?._id || null,
+      });
+      queryQueued = true;
+    }
+  }
+
+  return {
+    ok: true,
+    verified: false,
+    queryQueued,
+    status: discovered ? 'ENROLLMENT_UNKNOWN' : 'PENDING_DEVICE_CONFIRMATION',
+    message: queryQueued
+      ? `Queued read-only enrollment check for PIN ${pin} on ${device.deviceName}. Status will update when the device responds.`
+      : discovered
+      ? `User PIN ${pin} exists on ${device.deviceName}, but no fingerprint or face scan has been reported yet.`
+      : `No enrollment confirmation received yet for PIN ${pin}.`,
+  };
+};
+
+const bulkVerifyEnrollments = async (
+  { subjectType = 'CLIENT', subjectIds = [], deviceId = null } = {},
+  adminUser = null
+) => {
+  const results = [];
+  let verifiedCount = 0;
+  let queuedCount = 0;
+  let unverifiedCount = 0;
+
+  for (const id of subjectIds.slice(0, 200)) {
+    try {
+      const r = await verifyAndReconcileEnrollment({ subjectType, subjectId: id, deviceId }, adminUser);
+      if (r.verified) verifiedCount++;
+      else if (r.queryQueued) queuedCount++;
+      else unverifiedCount++;
+      results.push({ subjectId: id, ...r });
+    } catch (err) {
+      unverifiedCount++;
+      results.push({ subjectId: id, ok: false, message: err.message });
+    }
+  }
+
+  return {
+    total: results.length,
+    verifiedCount,
+    queuedCount,
+    unverifiedCount,
+    results,
+  };
+};
+
 module.exports = {
   computeEffectiveStatus,
   computeOperationalStatus,
@@ -4819,4 +5126,6 @@ module.exports = {
   getDashboardBiometricHealth,
   getLatestDeviceHeartbeatAt,
   getDeviceConnectivityInfo,
+  verifyAndReconcileEnrollment,
+  bulkVerifyEnrollments,
 };

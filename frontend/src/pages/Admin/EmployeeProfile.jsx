@@ -79,6 +79,7 @@ export default function EmployeeProfile({ employeeId, onNavigate }) {
 
   const [editOpen, setEditOpen] = useState(false);
   const [statusModal, setStatusModal] = useState({ open: false, action: 'deactivate' });
+  const [verifyingBio, setVerifyingBio] = useState(false);
 
   const loadProfile = useCallback(async () => {
     if (!employeeId) return;
@@ -345,10 +346,42 @@ export default function EmployeeProfile({ employeeId, onNavigate }) {
 
         {/* Biometric Info */}
         <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-4">
-          <h3 className="font-display text-sm font-bold uppercase tracking-wider text-[#F5F5F7] border-b border-[#1E1E24] pb-2.5 flex items-center gap-2">
-            <Fingerprint className="w-4 h-4 text-[#F24B3D]" />
-            <span>Biometric Terminal Mapping</span>
-          </h3>
+          <div className="border-b border-[#1E1E24] pb-2.5 flex items-center justify-between gap-2">
+            <h3 className="font-display text-sm font-bold uppercase tracking-wider text-[#F5F5F7] flex items-center gap-2">
+              <Fingerprint className="w-4 h-4 text-[#F24B3D]" />
+              <span>Biometric Terminal Mapping</span>
+            </h3>
+            <button
+              type="button"
+              disabled={verifyingBio}
+              onClick={async () => {
+                setVerifyingBio(true);
+                setFeedback(null);
+                try {
+                  const res = await biometricService.verifyEnrollmentStatus({
+                    subjectType: 'EMPLOYEE',
+                    subjectId: employee._id,
+                  });
+                  setFeedback({
+                    type: 'success',
+                    message: res.message || 'Enrollment status verified.',
+                  });
+                  await loadProfile();
+                } catch (err) {
+                  setFeedback({
+                    type: 'error',
+                    message: err.message || 'Failed to verify enrollment status.',
+                  });
+                } finally {
+                  setVerifyingBio(false);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[11px] font-medium text-[#F5F5F7] cursor-pointer disabled:opacity-50"
+            >
+              <RotateCcw className={`w-3 h-3 ${verifyingBio ? 'animate-spin' : ''}`} />
+              <span>{verifyingBio ? 'Verifying...' : 'Verify Enrollment Status'}</span>
+            </button>
+          </div>
           <div className="space-y-3 text-xs">
             <div className="flex items-center justify-between">
               <span className="text-[#9CA0A8]">Enrollment Status</span>

@@ -84,6 +84,8 @@ router.post('/enrollments/remote-enroll', biometricController.initiateRemoteEnro
 router.post('/enrollments/:id/approve', biometricController.approveEnrollment);
 router.post('/enrollments/:id/reject', biometricController.rejectEnrollment);
 router.post('/enrollments/:id/retry-sync', biometricController.retryEnrollmentSync);
+router.post('/enrollments/verify', biometricController.verifyEnrollmentStatus);
+router.post('/enrollments/verify-bulk', biometricController.bulkVerifyEnrollmentStatus);
 router.post('/enrollments/staff/start', biometricController.startStaffEnrollment);
 router.post('/enrollments/staff/cancel', biometricController.cancelStaffEnrollment);
 router.get('/enrollments/staff/:subjectType/:subjectId', biometricController.getStaffBiometricStatus);

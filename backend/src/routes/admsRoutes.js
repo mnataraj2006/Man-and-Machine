@@ -325,7 +325,7 @@ router.post(['/cdata', '/cdata.aspx'], async (req, res) => {
       return res.status(200).type('text/plain').send(`OK: ${result.processed + result.duplicates}`);
     }
 
-    if (table === 'OPERLOG') {
+    if (['OPERLOG', 'BIODATA', 'USERINFO', 'USER', 'FP', 'FACE'].includes(table)) {
       const targetDev = await biometricDeviceService.findActiveDeviceBySN(sn);
       if (targetDev && !isBridgeAuthorizedForDevice(req, targetDev)) {
         return res.status(403).type('text/plain').send('ERROR: Device belongs to another tenant or bridge');

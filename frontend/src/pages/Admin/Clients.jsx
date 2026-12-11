@@ -755,22 +755,24 @@ export default function Clients({ onNavigate = null }) {
   const getBiometricStatusBadge = (status) => {
     switch (status) {
       case 'ENROLLED':
+      case 'FINGERPRINT_ENROLLED':
+      case 'FACE_ENROLLED':
         return 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
       case 'DEVICE_USER_READY':
-        return 'bg-sky-500/15 text-sky-400 border-sky-500/30';
-      case 'DEVICE_USER_SYNCING':
-        return 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30';
       case 'AWAITING_PHYSICAL_ENROLLMENT':
       case 'PENDING':
         return 'bg-amber-500/15 text-amber-400 border-amber-500/30';
+      case 'DEVICE_USER_SYNCING':
+        return 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30';
+      case 'ENROLLMENT_UNKNOWN':
+      case 'UNKNOWN':
+        return 'bg-purple-500/15 text-purple-300 border-purple-500/30';
       case 'SYNC_FAILED':
       case 'DEVICE_OFFLINE':
       case 'REVOKED':
         return 'bg-rose-500/15 text-rose-400 border-rose-500/30';
       case 'DISABLED':
         return 'bg-[#1E1E24] text-[#9CA0A8] border-[#2A2A32]';
-      case 'UNKNOWN':
-        return 'bg-purple-500/15 text-purple-300 border-purple-500/30';
       case 'NOT_ENROLLED':
       default:
         return 'bg-[#1E1E24] text-[#9CA0A8] border-[#2A2A32]';
@@ -781,16 +783,22 @@ export default function Clients({ onNavigate = null }) {
     switch (status) {
       case 'ENROLLED':
         return 'Enrolled';
+      case 'FINGERPRINT_ENROLLED':
+        return 'Fingerprint enrolled';
+      case 'FACE_ENROLLED':
+        return 'Face enrolled';
+      case 'ENROLLMENT_UNKNOWN':
+      case 'UNKNOWN':
+        return 'Enrollment unknown';
       case 'DEVICE_USER_READY':
-        return 'Device User Ready';
-      case 'DEVICE_USER_SYNCING':
-        return 'Syncing to Device';
       case 'AWAITING_PHYSICAL_ENROLLMENT':
-        return 'Awaiting Face Enrollment';
+        return 'Enrollment required';
+      case 'DEVICE_USER_SYNCING':
+        return 'Synchronization pending';
       case 'PENDING':
         return 'Admin Approved';
       case 'SYNC_FAILED':
-        return 'Failed';
+        return 'Synchronization failed';
       case 'DEVICE_OFFLINE':
         return 'Device Offline';
       case 'REVOKED':
@@ -798,7 +806,7 @@ export default function Clients({ onNavigate = null }) {
       case 'DISABLED':
         return 'Disabled';
       case 'NOT_ENROLLED':
-        return 'Not Enrolled';
+        return 'Not configured';
       default:
         return String(status || 'NOT_ENROLLED').replace(/_/g, ' ');
     }
