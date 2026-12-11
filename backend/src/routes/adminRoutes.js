@@ -13,6 +13,7 @@ const employeeController = require('../controllers/employeeController');
 const onboardingController = require('../controllers/onboardingController');
 const tenantConfigController = require('../controllers/tenantConfigController');
 const settingsCenterController = require('../controllers/settingsCenterController');
+const memberProfile360Controller = require('../controllers/memberProfile360Controller');
 const { handleTrainerPhotoUpload } = require('../services/trainerPhotoService');
 
 // All admin routes require valid token and authorized tenant staff role
@@ -77,6 +78,11 @@ router.post('/clients/bulk-archive', adminController.bulkArchiveMembers);
 router.post('/clients/bulk-biometric-sync', adminController.bulkSyncBiometricMembers);
 router.post('/clients/bulk-reminders', adminController.bulkSendReminders);
 router.get('/clients/:id', adminController.getClientDetails);
+router.get('/clients/:id/profile-360', memberProfile360Controller.getMemberProfile360);
+router.get('/clients/:id/attendance-360', memberProfile360Controller.getMemberAttendance360);
+router.get('/clients/:id/payments-360', memberProfile360Controller.getMemberPayments360);
+router.get('/clients/:id/biometrics-360', memberProfile360Controller.getMemberBiometrics360);
+router.get('/clients/:id/activity-360', memberProfile360Controller.getMemberActivity360);
 router.put('/clients/:id', adminController.updateClient);
 router.delete('/clients/:id', adminController.deleteSingleMember);
 router.post('/clients/:id/restore', adminController.restoreDeletedMember);

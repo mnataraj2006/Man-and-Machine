@@ -248,11 +248,29 @@ export default function Clients({ onNavigate = null }) {
   }, [selectedBranch]);
 
   useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem('mm_members_list_state');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        sessionStorage.removeItem('mm_members_list_state');
+        if (typeof parsed.searchQuery === 'string') setSearchQuery(parsed.searchQuery);
+        if (typeof parsed.branchFilter === 'string') setBranchFilter(parsed.branchFilter);
+        if (typeof parsed.statusFilter === 'string') setStatusFilter(parsed.statusFilter);
+        if (typeof parsed.page === 'number' && parsed.page >= 1) setPage(parsed.page);
+        if (typeof parsed.scrollY === 'number') {
+          setTimeout(() => window.scrollTo(0, parsed.scrollY), 120);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const memberIdParam = params.get('memberId');
     if (memberIdParam) {
-      handleOpenClientDetails(memberIdParam);
-      window.history.replaceState({}, '', '/admin/clients');
+      if (onNavigate) onNavigate(`/admin/members/${memberIdParam}`);
       return;
     }
     if (params.get('add') === '1' && branches.length > 0 && !isAddModalOpen) {
@@ -994,15 +1012,38 @@ export default function Clients({ onNavigate = null }) {
 
   const handleOpenClientDetails = async (id, focusSection = null) => {
     setActionSheetClient(null);
-    setDetailTargetSection(focusSection);
-    setBioLogsOpen(false);
-    setBioLogsData(null);
-    setBioLogsError('');
-    setSelectedClientId(id);
-    setDetailLoading(true);
-    setClientInvoices([]);
-    setLoginAccessResult(null);
-    setInvoicesLoading(true);
+    if (!id) return;
+    try {
+      sessionStorage.setItem(
+        'mm_members_list_state',
+        JSON.stringify({
+          searchQuery,
+          branchFilter,
+          statusFilter,
+          page,
+          scrollY: window.scrollY || 0,
+        })
+      );
+    } catch {
+      // ignore storage errors
+    }
+    const tabMap = {
+      biometric: 'biometrics',
+      biometrics: 'biometrics',
+      payments: 'payments',
+      memberships: 'memberships',
+      attendance: 'attendance',
+      activity: 'activity',
+    };
+    const targetTab = tabMap[String(focusSection || '').toLowerCase()] || 'overview';
+    if (onNavigate) {
+      onNavigate(`/admin/members/${id}?tab=${targetTab}`);
+      return;
+    }
+  };
+
+  // Legacy fallback block preserved unreachable
+  const _legacyUnusedOpen = async (id) => {
     try {
       const [res, invRes] = await Promise.all([
         adminService.getClientDetails(id),

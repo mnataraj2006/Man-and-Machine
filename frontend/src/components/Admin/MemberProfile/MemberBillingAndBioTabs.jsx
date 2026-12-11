@@ -1,0 +1,658 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Fingerprint,
+  Printer,
+  RefreshCw,
+} from 'lucide-react';
+import authService from '../../../services/auth.js';
+
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+
+const authHeaders = () => ({
+  'Content-Type': 'application/json',
+  Authorization: `Bearer ${authService.getToken() || localStorage.getItem('mm_auth_token') || ''}`,
+});
+
+const fmtDate = (d) =>
+  d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+
+/* -------------------------------------------------------------------------- */
+/* MEMBERSHIPS TAB                                                            */
+/* -------------------------------------------------------------------------- */
+export function MemberMembershipsTab({
+  currentMembership,
+  memberships = [],
+  derivedStatus,
+  remainingDays,
+  currencySymbol = '₹',
+  onRenew,
+  onNavigate,
+}) {
+  const statusLabel = {
+    ACTIVE: 'Active',
+    FROZEN: 'Frozen',
+    EXPIRED: 'Expired',
+    CANCELLED: 'Cancelled',
+    NO_MEMBERSHIP: 'No Membership',
+  }[derivedStatus] || derivedStatus;
+
+  return (
+    <div className="space-y-5">
+      {/* Current / Latest Membership */}
+      <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--border-secondary)]">
+          <div>
+            <div className="text-xs text-[var(--text-muted)]">Current Membership</div>
+            <div className="text-base font-semibold text-[var(--text-primary)] mt-0.5">
+              {currentMembership ? currentMembership.planName : 'No membership on record'}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="px-2.5 py-1 rounded-full text-xs font-medium bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--text-primary)]">
+              {statusLabel}
+            </span>
+            {onRenew && (
+              <button
+                type="button"
+                onClick={onRenew}
+                className="px-3.5 py-1.5 rounded-lg bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-xs font-medium cursor-pointer"
+              >
+                {derivedStatus === 'ACTIVE' ? 'Renew / Extend' : 'Assign / Renew Plan'}
+              </button>
+            )}
+            {onNavigate && (
+              <button
+                type="button"
+                onClick={() => onNavigate('/admin/memberships')}
+                className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] cursor-pointer"
+              >
+                Manage in Memberships
+              </button>
+            )}
+          </div>
+        </div>
+
+        {currentMembership && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+            <div>
+              <span className="text-[var(--text-muted)] block">Start date</span>
+              <span className="font-medium text-[var(--text-primary)]">{fmtDate(currentMembership.startDate)}</span>
+            </div>
+            <div>
+              <span className="text-[var(--text-muted)] block">Expiry date</span>
+              <span className="font-medium text-[var(--text-primary)]">{fmtDate(currentMembership.expiryDate)}</span>
+            </div>
+            <div>
+              <span className="text-[var(--text-muted)] block">Duration</span>
+              <span className="font-medium text-[var(--text-primary)]">
+                {currentMembership.durationDays ? `${currentMembership.durationDays} days` : '—'}
+              </span>
+            </div>
+            <div>
+              <span className="text-[var(--text-muted)] block">Remaining days</span>
+              <span className="font-medium text-[var(--text-primary)]">
+                {derivedStatus === 'ACTIVE' ? `${remainingDays} day(s)` : '0 days'}
+              </span>
+            </div>
+            <div>
+              <span className="text-[var(--text-muted)] block">Plan amount</span>
+              <span className="font-medium text-[var(--text-primary)]">
+                {currencySymbol}{Number(currentMembership.totalAmount ?? currentMembership.amount ?? 0).toLocaleString('en-IN')}
+              </span>
+            </div>
+            <div>
+              <span className="text-[var(--text-muted)] block">Amount paid</span>
+              <span className="font-medium text-[var(--text-primary)]">
+                {currentMembership.feeStatus === 'NOT_RECORDED'
+                  ? 'Not recorded'
+                  : `${currencySymbol}${Number(currentMembership.amountPaid ?? 0).toLocaleString('en-IN')}`}
+              </span>
+            </div>
+            <div>
+              <span className="text-[var(--text-muted)] block">Discount</span>
+              <span className="font-medium text-[var(--text-primary)]">
+                {currentMembership.discountAmount
+                  ? `${currencySymbol}${Number(currentMembership.discountAmount).toLocaleString('en-IN')}`
+                  : 'None'}
+              </span>
+            </div>
+            <div>
+              <span className="text-[var(--text-muted)] block">Branch</span>
+              <span className="font-medium text-[var(--text-primary)]">
+                {currentMembership.branchId?.name || currentMembership.branchId?.city || '—'}
+              </span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Membership History */}
+      <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
+        <div className="px-4 py-3 border-b border-[var(--border-secondary)] text-sm font-semibold text-[var(--text-primary)]">
+          Membership History ({memberships.length})
+        </div>
+        {memberships.length === 0 ? (
+          <div className="p-8 text-center text-xs text-[var(--text-muted)]">
+            This member has never purchased a membership.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-[var(--border-primary)] bg-[var(--bg-elevated)] text-[var(--text-muted)]">
+                  <th className="py-2.5 px-3 font-medium">Plan</th>
+                  <th className="py-2.5 px-3 font-medium">Start Date</th>
+                  <th className="py-2.5 px-3 font-medium">Expiry Date</th>
+                  <th className="py-2.5 px-3 font-medium">Amount</th>
+                  <th className="py-2.5 px-3 font-medium">Branch</th>
+                  <th className="py-2.5 px-3 font-medium">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-secondary)]">
+                {memberships.map((m) => (
+                  <tr key={m._id}>
+                    <td className="py-2.5 px-3 font-medium text-[var(--text-primary)]">{m.planName || '—'}</td>
+                    <td className="py-2.5 px-3 text-[var(--text-secondary)]">{fmtDate(m.startDate)}</td>
+                    <td className="py-2.5 px-3 text-[var(--text-secondary)]">{fmtDate(m.expiryDate)}</td>
+                    <td className="py-2.5 px-3 text-[var(--text-secondary)]">
+                      {currencySymbol}{Number(m.totalAmount ?? m.amount ?? 0).toLocaleString('en-IN')}
+                    </td>
+                    <td className="py-2.5 px-3 text-[var(--text-secondary)]">{m.branchId?.name || '—'}</td>
+                    <td className="py-2.5 px-3">
+                      <span className="px-2 py-0.5 rounded-full text-[11px] bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--text-secondary)]">
+                        {m.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* PAYMENTS & BILLING TAB                                                     */
+/* -------------------------------------------------------------------------- */
+export function MemberPaymentsTab({ memberId, onNavigate }) {
+  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const [status, setStatus] = useState('ALL');
+  const [page, setPage] = useState(1);
+
+  const loadPayments = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const qs = new URLSearchParams({
+        page: String(page),
+        limit: '15',
+        ...(status !== 'ALL' ? { status } : {}),
+      }).toString();
+      const res = await fetch(`${API_BASE_URL}/admin/clients/${memberId}/payments-360?${qs}`, {
+        headers: authHeaders(),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.message || 'Unable to load payments.');
+      setData(json);
+    } catch (err) {
+      setError(err.message || 'Failed to load payment history.');
+    } finally {
+      setLoading(false);
+    }
+  }, [memberId, status, page]);
+
+  useEffect(() => {
+    loadPayments();
+  }, [loadPayments]);
+
+  const sym = data?.currencySymbol || '₹';
+  const sum = data?.summary || {};
+
+  const exportCsv = () => {
+    const rows = data?.payments || [];
+    if (!rows.length) return;
+    const csv = [
+      ['Date', 'Amount', 'Method', 'Plan', 'Invoice', 'Receipt', 'Status', 'Branch'].join(','),
+      ...rows.map((p) =>
+        [
+          fmtDate(p.date || p.createdAt),
+          p.amount ?? 0,
+          p.paymentMethod || '',
+          p.membershipId?.planName || '',
+          p.invoiceId?.invoiceNumber || '',
+          p.receiptNumber || '',
+          p.status || '',
+          p.branchId?.name || '',
+        ]
+          .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+          .join(',')
+      ),
+    ].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `member-payments-${memberId}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="space-y-5">
+      {error && (
+        <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-[var(--danger)]">{error}</div>
+      )}
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3.5">
+          <div className="text-xs text-[var(--text-muted)]">Total verified payments</div>
+          <div className="text-lg font-semibold text-[var(--text-primary)] mt-0.5">
+            {sym}{Number(sum.totalVerifiedPayments ?? 0).toLocaleString('en-IN')}
+          </div>
+        </div>
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3.5">
+          <div className="text-xs text-[var(--text-muted)]">Outstanding dues</div>
+          <div className="text-lg font-semibold text-[var(--text-primary)] mt-0.5">
+            {sym}{Number(sum.outstandingDues ?? 0).toLocaleString('en-IN')}
+          </div>
+        </div>
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3.5">
+          <div className="text-xs text-[var(--text-muted)]">Last payment</div>
+          <div className="text-sm font-semibold text-[var(--text-primary)] mt-0.5">
+            {sum.lastPaymentAmount !== null && sum.lastPaymentAmount !== undefined
+              ? `${sym}${Number(sum.lastPaymentAmount).toLocaleString('en-IN')} · ${fmtDate(sum.lastPaymentDate)}`
+              : 'No verified payments'}
+          </div>
+        </div>
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3.5">
+          <div className="text-xs text-[var(--text-muted)]">Refunds / Adjustments</div>
+          <div className="text-lg font-semibold text-[var(--text-primary)] mt-0.5">
+            {sym}{Number(sum.refundsTotal ?? 0).toLocaleString('en-IN')}
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
+        <div className="p-4 border-b border-[var(--border-secondary)] flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <select
+              value={status}
+              onChange={(e) => {
+                setStatus(e.target.value);
+                setPage(1);
+              }}
+              className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-2.5 py-1.5 text-xs text-[var(--text-primary)]"
+            >
+              <option value="ALL">All statuses</option>
+              <option value="PAID">Paid</option>
+              <option value="PENDING">Pending</option>
+              <option value="FAILED">Failed</option>
+            </select>
+          </div>
+          <div className="flex items-center gap-2">
+            {onNavigate && (
+              <button
+                type="button"
+                onClick={() => onNavigate('/admin/finance/invoices')}
+                className="px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] cursor-pointer"
+              >
+                Open Invoices
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={exportCsv}
+              disabled={!(data?.payments?.length)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] cursor-pointer disabled:opacity-40"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Export</span>
+            </button>
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="p-8 text-center text-xs text-[var(--text-muted)]">Loading payment history...</div>
+        ) : !(data?.payments?.length) ? (
+          <div className="p-8 text-center text-xs text-[var(--text-muted)]">No recorded payment transactions found.</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-[var(--border-primary)] bg-[var(--bg-elevated)] text-[var(--text-muted)]">
+                  <th className="py-2.5 px-3 font-medium">Date</th>
+                  <th className="py-2.5 px-3 font-medium">Amount</th>
+                  <th className="py-2.5 px-3 font-medium">Method</th>
+                  <th className="py-2.5 px-3 font-medium">Plan</th>
+                  <th className="py-2.5 px-3 font-medium">Invoice / Receipt</th>
+                  <th className="py-2.5 px-3 font-medium">Recorded By</th>
+                  <th className="py-2.5 px-3 font-medium">Status</th>
+                  <th className="py-2.5 px-3 text-right font-medium">Receipt</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-secondary)]">
+                {data.payments.map((p) => (
+                  <tr key={p._id}>
+                    <td className="py-2.5 px-3 text-[var(--text-primary)]">{fmtDate(p.date || p.createdAt)}</td>
+                    <td className="py-2.5 px-3 font-semibold text-[var(--text-primary)]">
+                      {sym}{Number(p.amount ?? 0).toLocaleString('en-IN')}
+                    </td>
+                    <td className="py-2.5 px-3 text-[var(--text-secondary)]">{p.paymentMethod || '—'}</td>
+                    <td className="py-2.5 px-3 text-[var(--text-secondary)]">{p.membershipId?.planName || '—'}</td>
+                    <td className="py-2.5 px-3 text-[var(--text-secondary)]">
+                      {p.invoiceId?.invoiceNumber || p.receiptNumber || '—'}
+                    </td>
+                    <td className="py-2.5 px-3 text-[var(--text-secondary)]">{p.recordedBy?.name || 'System'}</td>
+                    <td className="py-2.5 px-3">
+                      <span className="px-2 py-0.5 rounded-full text-[11px] bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--text-secondary)]">
+                        {p.status}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => window.print()}
+                        className="inline-flex items-center gap-1 text-xs text-[var(--accent-primary)] hover:underline cursor-pointer"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        <span>Print</span>
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {data && data.totalPages > 1 && (
+          <div className="px-4 py-2.5 border-t border-[var(--border-secondary)] flex items-center justify-between text-xs text-[var(--text-muted)]">
+            <span>Page {data.page} of {data.totalPages}</span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="p-1.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] disabled:opacity-40 cursor-pointer"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                disabled={page >= data.totalPages}
+                onClick={() => setPage((p) => Math.min(data.totalPages, p + 1))}
+                className="p-1.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] disabled:opacity-40 cursor-pointer"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* BIOMETRICS TAB                                                             */
+/* -------------------------------------------------------------------------- */
+export function MemberBiometricsTab({ memberId, onNavigate }) {
+  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const [msg, setMsg] = useState('');
+
+  const loadBiometrics = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/clients/${memberId}/biometrics-360`, {
+        headers: authHeaders(),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.message || 'Unable to load biometric status.');
+      setData(json);
+    } catch (err) {
+      setError(err.message || 'Failed to load biometric details.');
+    } finally {
+      setLoading(false);
+    }
+  }, [memberId]);
+
+  useEffect(() => {
+    loadBiometrics();
+  }, [loadBiometrics]);
+
+  const handleBulkSync = async () => {
+    setMsg('');
+    setError('');
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/clients/bulk-biometric-sync`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ clientIds: [memberId] }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.message || 'Synchronization request failed.');
+      setMsg(json.message || 'Biometric synchronization queued.');
+      loadBiometrics();
+    } catch (err) {
+      setError(err.message || 'Synchronization failed.');
+    }
+  };
+
+  if (loading) {
+    return <div className="p-8 text-center text-xs text-[var(--text-muted)]">Loading biometric information...</div>;
+  }
+
+  const devices = data?.devices || [];
+
+  return (
+    <div className="space-y-5">
+      {error && <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-[var(--danger)]">{error}</div>}
+      {msg && <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-[var(--success)]">{msg}</div>}
+
+      <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="text-xs text-[var(--text-muted)]">Biometric PIN</div>
+          <div className="text-lg font-semibold text-[var(--text-primary)] flex items-center gap-2">
+            <Fingerprint className="w-5 h-5 text-[var(--accent-primary)]" />
+            <span>{data?.biometricPin || 'Not assigned'}</span>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleBulkSync}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-xs font-medium cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Synchronize Member</span>
+          </button>
+          {onNavigate && (
+            <button
+              type="button"
+              onClick={() => onNavigate('/admin/biometric')}
+              className="px-3.5 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] cursor-pointer"
+            >
+              Manage Biometric Devices
+            </button>
+          )}
+        </div>
+      </div>
+
+      {devices.length === 0 ? (
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-8 text-center text-xs text-[var(--text-muted)]">
+          No biometric devices are currently assigned to this member.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {devices.map((d) => {
+            const connStatus = d.connectivity?.connectivityStatus || d.connectivity?.status || 'UNKNOWN';
+            return (
+              <div key={d.deviceId} className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4 space-y-3 text-xs">
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-secondary)]">
+                  <div>
+                    <div className="text-sm font-semibold text-[var(--text-primary)]">{d.deviceName}</div>
+                    <div className="text-[var(--text-muted)]">{d.model} · SN {d.serialNumber || '—'}</div>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-medium border ${
+                      connStatus === 'ONLINE'
+                        ? 'bg-emerald-500/10 text-[var(--success)] border-emerald-500/30'
+                        : connStatus === 'OFFLINE'
+                        ? 'bg-red-500/10 text-[var(--danger)] border-red-500/30'
+                        : 'bg-[var(--bg-elevated)] text-[var(--text-muted)] border-[var(--border-primary)]'
+                    }`}
+                  >
+                    {connStatus}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <span className="text-[var(--text-muted)] block">Device user PIN</span>
+                    <span className="font-medium text-[var(--text-primary)]">{d.biometricPin || '—'}</span>
+                  </div>
+                  <div>
+                    <span className="text-[var(--text-muted)] block">User sync status</span>
+                    <span className="font-medium text-[var(--text-primary)]">{d.mappingStatus || 'UNKNOWN'}</span>
+                  </div>
+                  <div>
+                    <span className="text-[var(--text-muted)] block">Fingerprint enrollment</span>
+                    <span className="font-medium text-[var(--text-primary)]">
+                      {d.enrollment ? (d.enrollment.fingerprintEnrolled ? 'Enrolled' : 'Not enrolled') : 'Unknown'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[var(--text-muted)] block">Face enrollment</span>
+                    <span className="font-medium text-[var(--text-primary)]">
+                      {d.enrollment ? (d.enrollment.faceEnrolled ? 'Enrolled' : 'Not enrolled') : 'Unknown'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[var(--text-muted)] block">Access authorization</span>
+                    <span className="font-medium text-[var(--text-primary)]">
+                      {d.enrollment?.accessState || 'UNKNOWN'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[var(--text-muted)] block">Last sync confirmation</span>
+                    <span className="font-medium text-[var(--text-primary)]">
+                      {d.enrollment?.lastSyncedAt ? fmtDate(d.enrollment.lastSyncedAt) : 'Pending'}
+                    </span>
+                  </div>
+                </div>
+
+                {d.enrollment?.accessSyncError && (
+                  <div className="p-2 rounded bg-red-500/10 border border-red-500/25 text-[var(--danger)]">
+                    {d.enrollment.accessSyncError}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* ACTIVITY HISTORY TAB                                                       */
+/* -------------------------------------------------------------------------- */
+export function MemberActivityTab({ memberId }) {
+  const [loading, setLoading] = useState(true);
+  const [events, setEvents] = useState([]);
+  const [category, setCategory] = useState('ALL');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+
+  const loadActivity = useCallback(async () => {
+    setLoading(true);
+    try {
+      const qs = new URLSearchParams({
+        category,
+        ...(startDate ? { startDate } : {}),
+        ...(endDate ? { endDate } : {}),
+      }).toString();
+      const res = await fetch(`${API_BASE_URL}/admin/clients/${memberId}/activity-360?${qs}`, {
+        headers: authHeaders(),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok) setEvents(json.events || []);
+    } finally {
+      setLoading(false);
+    }
+  }, [memberId, category, startDate, endDate]);
+
+  useEffect(() => {
+    loadActivity();
+  }, [loadActivity]);
+
+  return (
+    <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
+      <div className="p-4 border-b border-[var(--border-secondary)] flex flex-wrap items-center gap-2">
+        <select
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+          className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-2.5 py-1.5 text-xs text-[var(--text-primary)]"
+        >
+          <option value="ALL">All categories</option>
+          <option value="PROFILE">Registration &amp; Profile</option>
+          <option value="MEMBERSHIP">Memberships</option>
+          <option value="PAYMENT">Payments &amp; Refunds</option>
+          <option value="ATTENDANCE">Attendance</option>
+          <option value="BIOMETRIC">Biometrics</option>
+          <option value="MIGRATION">Migration</option>
+        </select>
+        <input
+          type="date"
+          value={startDate}
+          onChange={(e) => setStartDate(e.target.value)}
+          className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-2 py-1.5 text-xs text-[var(--text-primary)]"
+        />
+        <input
+          type="date"
+          value={endDate}
+          onChange={(e) => setEndDate(e.target.value)}
+          className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-2 py-1.5 text-xs text-[var(--text-primary)]"
+        />
+      </div>
+
+      {loading ? (
+        <div className="p-8 text-center text-xs text-[var(--text-muted)]">Loading activity timeline...</div>
+      ) : events.length === 0 ? (
+        <div className="p-8 text-center text-xs text-[var(--text-muted)]">No recorded events match the selected filters.</div>
+      ) : (
+        <div className="divide-y divide-[var(--border-secondary)]">
+          {events.map((ev) => (
+            <div key={ev.id} className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+              <div>
+                <span className="inline-block px-2 py-0.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[11px] font-medium text-[var(--text-muted)] mr-2">
+                  {ev.category}
+                </span>
+                <span className="font-medium text-[var(--text-primary)]">{ev.title}</span>
+                {ev.detail && <span className="text-[var(--text-muted)]"> · {ev.detail}</span>}
+                {ev.actor && <span className="text-[var(--text-muted)]"> · by {ev.actor}</span>}
+              </div>
+              <span className="text-[var(--text-muted)] shrink-0">
+                {new Date(ev.timestamp).toLocaleString('en-IN')}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -44,6 +44,7 @@ import AdminLayout from './components/Admin/AdminLayout.jsx';
 const AdminDashboardHome = lazy(() => import('./pages/Admin/DashboardHome.jsx'));
 const AdminBranches = lazy(() => import('./pages/Admin/Branches.jsx'));
 const AdminClients = lazy(() => import('./pages/Admin/Clients.jsx'));
+const AdminMemberProfile = lazy(() => import('./pages/Admin/MemberProfile360.jsx'));
 const AdminTrainers = lazy(() => import('./pages/Admin/Trainers.jsx'));
 const AdminMembershipPlans = lazy(() => import('./pages/Admin/MembershipPlans.jsx'));
 const AdminMemberships = lazy(() => import('./pages/Admin/Memberships.jsx'));
@@ -488,6 +489,8 @@ export default function App() {
         <Route path="settings/billing" element={<AdminSubscriptionBilling onNavigate={navigate} />} />
         <Route path="support" element={<AdminSupportTickets onNavigate={navigate} />} />
         <Route path="branches" element={<AdminBranches onNavigate={navigate} />} />
+        <Route path="members/:memberId" element={<AdminMemberProfile onNavigate={navigate} />} />
+        <Route path="clients/:memberId" element={<AdminMemberProfile onNavigate={navigate} />} />
         <Route path="clients/*" element={<AdminClients onNavigate={navigate} />} />
         <Route path="trainers/*" element={<FeatureGate featureCode="TRAINER_MANAGEMENT" featureLabel="Trainer Management" onNavigate={navigate}><AdminTrainers onNavigate={navigate} /></FeatureGate>} />
         <Route path="employees" element={<FeatureGate featureCode="EMPLOYEE_MANAGEMENT" featureLabel="Employee Management" onNavigate={navigate}><AdminEmployees onNavigate={navigate} /></FeatureGate>} />
