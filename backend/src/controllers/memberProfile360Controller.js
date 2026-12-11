@@ -121,55 +121,101 @@ const getMemberProfile360 = async (req, res, next) => {
 
     const now = new Date();
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
 
-    const [memberships, verifiedPaymentsAgg, lastPayment, invoices, attendancesRecent, monthVisits, totalVisits, trainerProf, biometricSummary] =
-      await Promise.all([
-        Membership.find({ ...identityQuery, tenantId })
-          .sort({ expiryDate: -1, createdAt: -1 })
-          .populate('branchId', 'name city code')
-          .populate('planId', 'name durationDays price')
-          .populate('renewedBy', 'name role')
-          .lean(),
-        Payment.aggregate([
-          { $match: { ...identityQuery, tenantId, status: { $in: ['PAID', 'COMPLETED', 'SUCCESS'] } } },
-          { $group: { _id: null, total: { $sum: '$amount' }, count: { $sum: 1 } } },
-        ]),
-        Payment.findOne({ ...identityQuery, tenantId, status: { $in: ['PAID', 'COMPLETED', 'SUCCESS'] } })
-          .sort({ date: -1, createdAt: -1 })
-          .select('amount date paymentMethod receiptNumber')
-          .lean(),
-        Invoice.find({ ...identityQuery, tenantId, status: { $in: ['UNPAID', 'PARTIAL', 'PARTIALLY_PAID', 'PENDING'] } })
-          .select('totalAmount amountPaid balanceDue status')
-          .lean(),
-        Attendance.find({ ...identityQuery, tenantId })
-          .sort({ checkInTime: -1, date: -1 })
-          .limit(5)
-          .populate('branchId', 'name city')
-          .populate('deviceId', 'deviceName model')
-          .lean(),
-        Attendance.countDocuments({
-          ...identityQuery,
-          tenantId,
-          $or: [{ checkInTime: { $gte: monthStart } }, { date: { $gte: monthStart } }],
-        }),
-        Attendance.countDocuments({ ...identityQuery, tenantId }),
-        profile?.trainerId?._id
-          ? TrainerProfile.findOne({ userId: profile.trainerId._id }).select('profilePhoto profileImage').lean()
-          : null,
-        biometricEnrollmentService
-          .getClientBiometricSummary({
-            clientProfileId: profile?._id || null,
-            userId: user?._id || null,
-            branchId,
-            hasActiveMembership: true,
-          })
-          .catch(() => null),
-      ]);
+    const bioOr = [];
+    if (profile?._id) bioOr.push({ clientProfileId: profile._id });
+    if (user?._id) bioOr.push({ userId: user._id });
+
+    const [
+      memberships,
+      verifiedPayments,
+      invoices,
+      attendancesRecent,
+      monthVisits,
+      lastMonthVisits,
+      totalVisits,
+      trainerProf,
+      biometricSummary,
+      latestMapping,
+      latestMigration,
+      latestEnrollment,
+    ] = await Promise.all([
+      Membership.find({ ...identityQuery, tenantId })
+        .sort({ expiryDate: -1, createdAt: -1 })
+        .populate('branchId', 'name city code')
+        .populate('planId', 'name durationDays price')
+        .populate('renewedBy', 'name role')
+        .lean(),
+      Payment.find({ ...identityQuery, tenantId, status: { $in: ['PAID', 'COMPLETED', 'SUCCESS'] } })
+        .sort({ date: -1, createdAt: -1 })
+        .select('amount date paymentMethod receiptNumber membershipId isImported')
+        .lean(),
+      Invoice.find({ ...identityQuery, tenantId, status: { $in: ['UNPAID', 'PARTIAL', 'PARTIALLY_PAID', 'PENDING'] } })
+        .select('totalAmount amountPaid balanceDue status membershipId')
+        .lean(),
+      Attendance.find({ ...identityQuery, tenantId })
+        .sort({ checkInTime: -1, date: -1 })
+        .limit(5)
+        .populate('branchId', 'name city')
+        .populate('deviceId', 'deviceName model')
+        .lean(),
+      Attendance.countDocuments({
+        ...identityQuery,
+        tenantId,
+        $or: [{ checkInTime: { $gte: monthStart } }, { date: { $gte: monthStart } }],
+      }),
+      Attendance.countDocuments({
+        ...identityQuery,
+        tenantId,
+        $or: [
+          { checkInTime: { $gte: lastMonthStart, $lte: lastMonthEnd } },
+          { date: { $gte: lastMonthStart, $lte: lastMonthEnd } },
+        ],
+      }),
+      Attendance.countDocuments({ ...identityQuery, tenantId }),
+      profile?.trainerId?._id
+        ? TrainerProfile.findOne({ userId: profile.trainerId._id }).select('profilePhoto profileImage').lean()
+        : null,
+      biometricEnrollmentService
+        .getClientBiometricSummary({
+          clientProfileId: profile?._id || null,
+          userId: user?._id || null,
+          branchId,
+          hasActiveMembership: true,
+        })
+        .catch(() => null),
+      bioOr.length > 0
+        ? BiometricUserMapping.findOne({ $or: bioOr, tenantId }).sort({ updatedAt: -1 }).lean()
+        : null,
+      profile?._id
+        ? MigrationRecord.findOne({ tenantId, createdEntityId: profile._id }).sort({ createdAt: -1 }).lean()
+        : null,
+      bioOr.length > 0
+        ? BiometricEnrollment.findOne({ $or: bioOr, tenantId }).select('biometricUserId status accessState accessSyncStatus history').sort({ updatedAt: -1 }).lean()
+        : null,
+    ]);
 
     const { activeMembership, currentMembership, derivedStatus, remainingDays } =
       computeMembershipStatusSummary(memberships);
 
-    const outstandingDues = invoices.reduce((acc, inv) => {
+    const lastPayment = verifiedPayments[0] || null;
+    const totalVerifiedPayments = verifiedPayments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+    const verifiedPaymentsCount = verifiedPayments.length;
+    const paidMembershipIds = new Set(verifiedPayments.map((p) => String(p.membershipId || '')).filter(Boolean));
+
+    const importedPaymentsTotal = memberships.reduce((sum, ms) => {
+      if (paidMembershipIds.has(String(ms._id))) return sum;
+      if (ms.feeStatus === 'NOT_RECORDED' || ms.feeNotRecorded) return sum;
+      if (Number(ms.amountPaid || 0) > 0 && (ms.isImported || ms.feeStatus === 'RECORDED')) {
+        return sum + Number(ms.amountPaid || 0);
+      }
+      return sum;
+    }, 0);
+
+    const invoiceMembershipIds = new Set(invoices.map((i) => String(i.membershipId || '')).filter(Boolean));
+    let outstandingDues = invoices.reduce((acc, inv) => {
       const due =
         inv.balanceDue !== undefined && inv.balanceDue !== null
           ? Number(inv.balanceDue)
@@ -177,11 +223,64 @@ const getMemberProfile360 = async (req, res, next) => {
       return acc + due;
     }, 0);
 
-    const totalVerifiedPayments = verifiedPaymentsAgg?.[0]?.total ?? 0;
-    const verifiedPaymentsCount = verifiedPaymentsAgg?.[0]?.count ?? 0;
+    for (const ms of memberships) {
+      if (invoiceMembershipIds.has(String(ms._id)) || ms.status === 'CANCELLED') continue;
+      if (['NOT_RECORDED', 'FREE', 'DISCOUNTED_ZERO'].includes(ms.feeStatus) || ms.feeNotRecorded) continue;
+      const totalAmt = Number(ms.totalAmount ?? ms.amount ?? 0);
+      const paidAmt = Number(ms.amountPaid ?? 0);
+      if (totalAmt > paidAmt) {
+        outstandingDues += totalAmt - paidAmt;
+      }
+    }
 
-    // Build compact recent activity (max 8 items from actual persisted records)
+    const hasNotRecordedFees = memberships.some((ms) => ms.feeStatus === 'NOT_RECORDED' || ms.feeNotRecorded);
+    const paymentHistoryState =
+      verifiedPaymentsCount > 0
+        ? 'VERIFIED_PAYMENTS'
+        : importedPaymentsTotal > 0
+        ? 'IMPORTED_ONLY'
+        : hasNotRecordedFees
+        ? 'UNAVAILABLE'
+        : 'NO_PAYMENTS';
+
+    const resolvedBiometricPin =
+      String(
+        biometricSummary?.biometricUserId ||
+          latestMapping?.biometricUserId ||
+          latestEnrollment?.biometricUserId ||
+          latestMigration?.biometricPin ||
+          ''
+      ).trim();
+
+    let biometricSyncStatus = 'NOT_CONFIGURED';
+    if (biometricSummary?.displayStatus && biometricSummary.displayStatus !== 'NOT_ENROLLED') {
+      biometricSyncStatus = biometricSummary.displayStatus;
+    } else if (latestMapping) {
+      biometricSyncStatus = latestMapping.status === 'ACTIVE' ? 'DEVICE_USER_MAPPED' : latestMapping.status;
+    } else if (resolvedBiometricPin) {
+      biometricSyncStatus = 'PENDING_SYNC';
+    }
+
+    const lastCheckIn = attendancesRecent[0]?.checkInTime || attendancesRecent[0]?.date || null;
+    const daysSinceLastVisit = lastCheckIn
+      ? Math.max(0, Math.floor((now.getTime() - new Date(lastCheckIn).getTime()) / (24 * 3600 * 1000)))
+      : null;
+
+    // Build meaningful chronological recent activity (up to 8 items)
     const recentActivity = [];
+    if (latestMigration) {
+      recentActivity.push({
+        type: 'MIGRATION',
+        title: `Imported via migration${latestMigration.originalId ? ` (ID ${latestMigration.originalId})` : ''}`,
+        timestamp: latestMigration.createdAt,
+      });
+    } else if (profile?.joiningDate || user?.createdAt) {
+      recentActivity.push({
+        type: 'PROFILE',
+        title: 'Member registered',
+        timestamp: profile?.joiningDate || user?.createdAt,
+      });
+    }
     for (const a of attendancesRecent.slice(0, 3)) {
       recentActivity.push({
         type: 'ATTENDANCE',
@@ -201,6 +300,13 @@ const getMemberProfile360 = async (req, res, next) => {
         type: 'MEMBERSHIP',
         title: `${ms.planName || 'Membership'} (${ms.status})`,
         timestamp: ms.updatedAt || ms.startDate || ms.createdAt,
+      });
+    }
+    for (const h of (latestEnrollment?.history || []).slice(-2)) {
+      recentActivity.push({
+        type: 'BIOMETRIC',
+        title: String(h.action || 'Biometric update').replace(/_/g, ' '),
+        timestamp: h.timestamp,
       });
     }
     recentActivity.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
@@ -237,7 +343,7 @@ const getMemberProfile360 = async (req, res, next) => {
           : null,
         portalStatus: user?.status || 'NOT_CREATED',
         accountAccessStatus: profile?.accountAccessStatus || 'ACTIVE',
-        biometricUserId: profile?.biometricUserId || '',
+        biometricUserId: resolvedBiometricPin,
         isDeleted: Boolean(profile?.isDeleted || user?.isDeleted),
         notes: profile?.notes || '',
       },
@@ -247,21 +353,25 @@ const getMemberProfile360 = async (req, res, next) => {
         startDate: currentMembership?.startDate || null,
         expiryDate: currentMembership?.expiryDate || null,
         remainingDays,
-        lastCheckIn: attendancesRecent[0]?.checkInTime || attendancesRecent[0]?.date || null,
+        lastCheckIn,
+        daysSinceLastVisit,
         visitsThisMonth: monthVisits,
+        visitsLastMonth: lastMonthVisits,
         totalVisits,
         lastPaymentDate: lastPayment?.date || null,
         lastPaymentAmount: lastPayment?.amount ?? null,
         totalVerifiedPayments,
         verifiedPaymentsCount,
+        importedPaymentsTotal,
+        paymentHistoryState,
         outstandingDues,
-        biometricSyncStatus: biometricSummary?.syncStatus || biometricSummary?.status || 'NOT_CONFIGURED',
+        biometricSyncStatus,
       },
       activeMembership,
       currentMembership,
       memberships,
       biometricSummary,
-      recentActivity: recentActivity.slice(0, 6),
+      recentActivity: recentActivity.slice(0, 8),
     });
   } catch (err) {
     next(err);

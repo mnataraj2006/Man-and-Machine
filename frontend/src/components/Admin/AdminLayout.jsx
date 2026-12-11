@@ -51,6 +51,7 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
   const [branches, setBranches] = useState([]);
   const [user, setUser] = useState(authService.getUser());
   const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [memberBreadcrumbName, setMemberBreadcrumbName] = useState('');
 
   const cacheKey = user?._id ? `mm_sidebar_prefs_${user._id}` : null;
   const [sidebarPrefsState, setSidebarPrefsState] = useState(() => {
@@ -190,6 +191,13 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
     if (item.path === '/admin/settings') {
       return currentPath === '/admin/settings';
     }
+    if (item.path === '/admin/clients') {
+      return (
+        currentPath === '/admin/clients' ||
+        currentPath.startsWith('/admin/clients/') ||
+        currentPath.startsWith('/admin/members/')
+      );
+    }
     if (item.path === '/admin/settings/sms') {
       return currentPath === '/admin/settings/sms' || currentPath === '/admin/settings/communications';
     }
@@ -221,7 +229,11 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
     }
   };
 
+  const isMemberProfileRoute =
+    currentPath.startsWith('/admin/members/') || /^\/admin\/clients\/[^/]+/.test(currentPath);
+
   const getPageTitle = () => {
+    if (isMemberProfileRoute) return 'Member Profile';
     const subMatch = financeSubItems.find((s) => currentPath === s.path);
     if (subMatch) return `Finance / ${subMatch.label}`;
     if (currentPath === '/admin/finance') return 'Finance / Summary';
@@ -257,6 +269,7 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
         selectedBranch,
         setSelectedBranch,
         openCustomizeSidebar: () => setCustomizeOpen(true),
+        setMemberBreadcrumbName,
         branches,
         refreshBranches: fetchBranches,
         hasFeature,
@@ -516,8 +529,12 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
                 </button>
 
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="hidden sm:inline text-xs font-mono text-[#9CA0A8] shrink-0">Admin /</span>
-                  <h1 className="mm-page-title truncate">{getPageTitle()}</h1>
+                  <span className="hidden sm:inline text-xs font-mono text-[#9CA0A8] shrink-0">
+                    {isMemberProfileRoute ? 'Admin / Members /' : 'Admin /'}
+                  </span>
+                  <h1 className="mm-page-title truncate">
+                    {isMemberProfileRoute && memberBreadcrumbName ? memberBreadcrumbName : getPageTitle()}
+                  </h1>
                 </div>
               </div>
 
