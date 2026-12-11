@@ -124,6 +124,51 @@ class EmployeeService {
       body: JSON.stringify(payload),
     });
   }
+
+  suspendEmployee(id, payload = {}) {
+    return this.request(`/${id}/suspend`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  terminateEmployee(id, payload = {}) {
+    return this.request(`/${id}/terminate`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  softDeleteEmployee(id, payload = {}) {
+    return this.request(`/${id}`, {
+      method: 'DELETE',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  restoreEmployee(id, payload = {}) {
+    return this.request(`/${id}/restore`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  permanentDeleteEmployee(id) {
+    return this.request(`/${id}/permanent`, {
+      method: 'DELETE',
+    });
+  }
+
+  startBulkLifecycleJob(payload = {}) {
+    return this.request('/bulk-lifecycle', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  getBulkJobStatus(jobId) {
+    return this.request(`/bulk-jobs/${jobId}`);
+  }
 }
 
 export default new EmployeeService();

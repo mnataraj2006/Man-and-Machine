@@ -118,8 +118,8 @@ const validateBiometricIdFormat = (bioId, device = null) => {
 };
 
 const VALID_EMPLOYMENT_TYPES = ['FULL_TIME', 'PART_TIME', 'CONTRACT', 'TEMPORARY', 'INTERN', 'OTHER'];
-const VALID_EMPLOYMENT_STATUSES = ['ACTIVE', 'INACTIVE', 'ON_LEAVE', 'RESIGNED', 'TERMINATED'];
-const INACTIVE_LIKE_STATUSES = ['INACTIVE', 'RESIGNED', 'TERMINATED'];
+const VALID_EMPLOYMENT_STATUSES = ['ACTIVE', 'SUSPENDED', 'INACTIVE', 'ON_LEAVE', 'RESIGNED', 'TERMINATED'];
+const INACTIVE_LIKE_STATUSES = ['SUSPENDED', 'INACTIVE', 'RESIGNED', 'TERMINATED'];
 
 const validateEmployeeFields = (payload = {}, { isEdit = false } = {}) => {
   const errors = [];
@@ -680,6 +680,7 @@ const checkDuplicateEmployee = async (payload = {}, adminUser = null) => {
 
   const matches = await Employee.find({
     ...tenantFilter,
+    isDeleted: { $ne: true },
     ...(excludeId ? { _id: { $ne: excludeId } } : {}),
     $or: orClauses,
   })
@@ -767,12 +768,25 @@ const getDeviceRegisteredUsers = async (deviceId, query = {}, adminUser = null) 
 
 const getEmployeeOverview = async (query = {}, adminUser = null) => {
   const branchObjectId = await resolveScopedBranchFilter(query.branchId, adminUser);
-  const filter = { ...getTenantFilter(adminUser), ...(branchObjectId ? { branchId: branchObjectId } : {}) };
+  const baseFilter = { ...getTenantFilter(adminUser), ...(branchObjectId ? { branchId: branchObjectId } : {}) };
+  const filter = { ...baseFilter, isDeleted: { $ne: true } };
 
-  const [totalEmployees, activeEmployees, inactiveEmployees, withoutBiometricId, departments] = await Promise.all([
+  const [
+    totalEmployees,
+    activeEmployees,
+    suspendedEmployees,
+    inactiveEmployees,
+    terminatedEmployees,
+    deletedEmployees,
+    withoutBiometricId,
+    departments,
+  ] = await Promise.all([
     Employee.countDocuments(filter),
     Employee.countDocuments({ ...filter, employmentStatus: { $in: ['ACTIVE', 'ON_LEAVE'] } }),
-    Employee.countDocuments({ ...filter, employmentStatus: { $in: INACTIVE_LIKE_STATUSES } }),
+    Employee.countDocuments({ ...filter, employmentStatus: 'SUSPENDED' }),
+    Employee.countDocuments({ ...filter, employmentStatus: { $in: ['INACTIVE', 'RESIGNED', 'TERMINATED'] } }),
+    Employee.countDocuments({ ...filter, employmentStatus: 'TERMINATED' }),
+    Employee.countDocuments({ ...baseFilter, isDeleted: true }),
     Employee.countDocuments({
       ...filter,
       employmentStatus: 'ACTIVE',
@@ -784,7 +798,10 @@ const getEmployeeOverview = async (query = {}, adminUser = null) => {
   return {
     totalEmployees,
     activeEmployees,
+    suspendedEmployees,
     inactiveEmployees,
+    terminatedEmployees,
+    deletedEmployees,
     withoutBiometricId,
     departments: departments.filter(Boolean).sort((a, b) => a.localeCompare(b)),
   };
@@ -792,14 +809,22 @@ const getEmployeeOverview = async (query = {}, adminUser = null) => {
 
 const listEmployees = async (query = {}, adminUser = null) => {
   const branchObjectId = await resolveScopedBranchFilter(query.branchId, adminUser);
-  const filter = { ...getTenantFilter(adminUser) };
+  const deletedOnly = query.deletedOnly === true || String(query.deletedOnly || '').toLowerCase() === 'true';
+  const filter = {
+    ...getTenantFilter(adminUser),
+    isDeleted: deletedOnly ? true : { $ne: true },
+  };
   if (branchObjectId) filter.branchId = branchObjectId;
 
   if (query.department && query.department !== 'ALL') {
     filter.department = query.department.trim();
   }
   if (query.employmentStatus && query.employmentStatus !== 'ALL') {
-    filter.employmentStatus = query.employmentStatus.toUpperCase();
+    if (deletedOnly) {
+      filter.previousEmploymentStatus = query.employmentStatus.toUpperCase();
+    } else {
+      filter.employmentStatus = query.employmentStatus.toUpperCase();
+    }
   }
   if (query.biometricStatus && query.biometricStatus !== 'ALL') {
     if (query.biometricStatus === 'UNLINKED') {
@@ -1480,15 +1505,784 @@ const reactivateEmployee = async (id, { reason = '' } = {}, adminUser = null) =>
     allowed: true,
     actorUserId: adminUser?._id || null,
     now,
+  }).then(async (syncRes) => {
+    await applyBiometricLifecycleOutcome(employee, 'RESTORE', syncRes);
   }).catch((err) => {
     console.error('Employee reactivate biometric sync error:', err.message);
   });
+
+  await syncLinkedPortalAccount(employee, 'ACTIVE', adminUser).catch(() => {});
+  const dashboardCache = require('../utils/dashboardCache');
+  dashboardCache.invalidateAdminDashboards();
 
   return Employee.findById(employee._id)
     .populate('branchId', 'name city code')
     .populate('assignedDeviceId', 'deviceName model serialNumber status')
     .populate('reactivatedBy', 'name email')
     .lean();
+};
+
+const PROTECTED_ADMIN_ROLES = ['GYM_OWNER', 'ADMIN', 'GYM_ADMIN'];
+
+const findLinkedPortalUser = async (employee) => {
+  if (!employee?.email || !employee?.tenantId) return null;
+  const User = require('../models/User');
+  return User.findOne({
+    tenantId: employee.tenantId,
+    email: String(employee.email).trim().toLowerCase(),
+    isDeleted: { $ne: true },
+    role: { $ne: 'CLIENT' },
+  });
+};
+
+const assertSafeAccountModification = async (employee, adminUser) => {
+  const linked = await findLinkedPortalUser(employee);
+  if (!linked) return null;
+
+  if (adminUser && String(linked._id) === String(adminUser._id)) {
+    const err = new Error('You cannot suspend, terminate, or delete your own administrator account.');
+    err.statusCode = 409;
+    throw err;
+  }
+
+  if (linked.role === 'GYM_OWNER') {
+    const err = new Error('The primary Gym Owner account is protected and cannot be suspended, terminated, or deleted.');
+    err.statusCode = 409;
+    throw err;
+  }
+
+  if (PROTECTED_ADMIN_ROLES.includes(linked.role) && linked.status === 'ACTIVE') {
+    const User = require('../models/User');
+    const otherAdmins = await User.countDocuments({
+      tenantId: employee.tenantId,
+      _id: { $ne: linked._id },
+      role: { $in: PROTECTED_ADMIN_ROLES },
+      status: 'ACTIVE',
+      isDeleted: { $ne: true },
+    });
+    if (otherAdmins === 0) {
+      const err = new Error('Cannot restrict or delete the last active gym administrator.');
+      err.statusCode = 409;
+      throw err;
+    }
+  }
+
+  return linked;
+};
+
+const syncLinkedPortalAccount = async (employee, targetUserStatus) => {
+  const linked = await findLinkedPortalUser(employee);
+  if (!linked) return { updated: false };
+
+  const User = require('../models/User');
+  const UserSession = require('../models/UserSession');
+  const RevokedToken = require('../models/RevokedToken');
+
+  if (targetUserStatus === 'ACTIVE') {
+    if (['INACTIVE', 'SUSPENDED'].includes(linked.status)) {
+      linked.status = 'ACTIVE';
+      await linked.save();
+    }
+    return { updated: true, status: linked.status };
+  }
+
+  linked.status = targetUserStatus;
+  linked.tokenVersion = (linked.tokenVersion || 0) + 1;
+  await linked.save();
+
+  const activeSessions = await UserSession.find({ userId: linked._id, revokedAt: null }).lean();
+  if (activeSessions.length > 0) {
+    await Promise.all(
+      activeSessions.map((s) =>
+        RevokedToken.updateOne(
+          { jti: s.jti },
+          {
+            $setOnInsert: {
+              jti: s.jti,
+              userId: linked._id,
+              reason: `EMPLOYEE_${targetUserStatus}`,
+              expiresAt: s.expiresAt || new Date(Date.now() + 7 * 24 * 3600 * 1000),
+            },
+          },
+          { upsert: true }
+        )
+      )
+    );
+    await UserSession.updateMany(
+      { userId: linked._id, revokedAt: null },
+      { $set: { revokedAt: new Date(), revokeReason: `EMPLOYEE_${targetUserStatus}` } }
+    );
+  }
+  return { updated: true, status: linked.status };
+};
+
+const applyBiometricLifecycleOutcome = async (employee, mode, syncRes) => {
+  const now = new Date();
+  let status = 'NOT_CONFIGURED';
+  let note = '';
+
+  if (!employee.biometricUserId || !employee.assignedDeviceId) {
+    status = 'NOT_CONFIGURED';
+    note = 'No biometric device or PIN assigned.';
+  } else if (!syncRes) {
+    status = 'SYNC_FAILED';
+    note = 'Biometric synchronization could not be queued.';
+  } else if (syncRes.skipped) {
+    if (syncRes.reason === 'DEVICE_ACCESS_CONTROL_SYNC_DISABLED') {
+      status = 'UNSUPPORTED_DEVICE';
+      note = 'Assigned device does not support remote access-control restrictions; biometric template preserved.';
+    } else if (syncRes.reason === 'DEVICE_INACTIVE') {
+      status = 'SYNC_FAILED';
+      note = 'Assigned biometric device is inactive or disabled.';
+    } else if (syncRes.reason === 'NO_DEVICE_OR_PIN') {
+      status = 'NOT_CONFIGURED';
+      note = 'No biometric device or PIN configured.';
+    } else {
+      status = 'SYNC_FAILED';
+      note = syncRes.reason || 'Access command was skipped.';
+    }
+  } else {
+    status =
+      mode === 'SUSPEND'
+        ? 'PENDING_RESTRICTION'
+        : mode === 'REVOKE'
+        ? 'PENDING_REVOCATION'
+        : 'PENDING_RESTORATION';
+    note =
+      mode === 'RESTORE'
+        ? 'Access restoration queued; awaiting device confirmation.'
+        : 'Access restriction queued; awaiting device confirmation (biometric templates preserved).';
+  }
+
+  await Employee.updateOne(
+    { _id: employee._id },
+    {
+      $set: {
+        biometricAccessStatus: status,
+        biometricAccessNote: note,
+        biometricAccessUpdatedAt: now,
+      },
+    }
+  );
+  return { status, note };
+};
+
+const suspendEmployee = async (
+  id,
+  { reason = '', effectiveDate = null, endDate = null, notes = '' } = {},
+  adminUser = null
+) => {
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    const err = new Error('Invalid employee ID.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const employee = await Employee.findOne({ _id: id, isDeleted: { $ne: true } });
+  if (!employee) {
+    const err = new Error('Employee not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  assertSameTenant(adminUser, employee.tenantId, 'Employee');
+  assertAdminBranchAccess(adminUser, employee.branchId);
+  await assertSafeAccountModification(employee, adminUser);
+
+  if (employee.employmentStatus === 'SUSPENDED') {
+    const err = new Error('Employee is already suspended.');
+    err.statusCode = 409;
+    throw err;
+  }
+  if (employee.employmentStatus === 'TERMINATED') {
+    const err = new Error('Terminated employees cannot be suspended.');
+    err.statusCode = 409;
+    throw err;
+  }
+
+  const cleanReason = String(reason || '').trim();
+  if (!cleanReason) {
+    const err = new Error('Suspension reason is required.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const now = new Date();
+  const prevStatus = employee.employmentStatus;
+  employee.employmentStatus = 'SUSPENDED';
+  employee.suspensionDetails = {
+    reason: cleanReason,
+    effectiveDate: effectiveDate ? new Date(effectiveDate) : now,
+    endDate: endDate ? new Date(endDate) : null,
+    notes: String(notes || '').trim(),
+    suspendedAt: now,
+    suspendedBy: adminUser?._id || null,
+  };
+  employee.updatedBy = adminUser?._id || null;
+  employee.statusHistory.push({
+    action: 'SUSPENDED',
+    fromStatus: prevStatus,
+    toStatus: 'SUSPENDED',
+    actorUserId: adminUser?._id || null,
+    reason: cleanReason,
+    timestamp: now,
+  });
+  await employee.save();
+
+  // Preserve BiometricUserMapping and templates; only restrict device access
+  await syncLinkedPortalAccount(employee, 'SUSPENDED').catch(() => {});
+
+  const { syncStaffDeviceAccess } = require('./biometricAccessControlService');
+  const syncRes = await syncStaffDeviceAccess({
+    subjectType: 'EMPLOYEE',
+    subjectId: employee._id,
+    name: employee.fullName,
+    biometricUserId: employee.biometricUserId,
+    assignedDeviceId: employee.assignedDeviceId,
+    branchId: employee.branchId,
+    allowed: false,
+    actorUserId: adminUser?._id || null,
+    reason: cleanReason,
+    now,
+  }).catch(() => null);
+  const bioOutcome = await applyBiometricLifecycleOutcome(employee, 'SUSPEND', syncRes);
+
+  const dashboardCache = require('../utils/dashboardCache');
+  dashboardCache.invalidateAdminDashboards();
+
+  const updated = await Employee.findById(employee._id)
+    .populate('branchId', 'name city code')
+    .populate('assignedDeviceId', 'deviceName model serialNumber status')
+    .lean();
+  return { employee: updated, biometricOutcome: bioOutcome };
+};
+
+const terminateEmployee = async (
+  id,
+  { terminationDate = null, reason = '', notes = '' } = {},
+  adminUser = null
+) => {
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    const err = new Error('Invalid employee ID.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const employee = await Employee.findOne({ _id: id, isDeleted: { $ne: true } });
+  if (!employee) {
+    const err = new Error('Employee not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  assertSameTenant(adminUser, employee.tenantId, 'Employee');
+  assertAdminBranchAccess(adminUser, employee.branchId);
+  await assertSafeAccountModification(employee, adminUser);
+
+  if (employee.employmentStatus === 'TERMINATED') {
+    const err = new Error('Employee employment is already terminated.');
+    err.statusCode = 409;
+    throw err;
+  }
+
+  const cleanReason = String(reason || '').trim();
+  if (!cleanReason) {
+    const err = new Error('Termination reason is required.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const now = new Date();
+  const termDate = terminationDate ? new Date(terminationDate) : now;
+  const prevStatus = employee.employmentStatus;
+
+  employee.employmentStatus = 'TERMINATED';
+  employee.exitDate = termDate;
+  employee.terminationDetails = {
+    terminationDate: termDate,
+    reason: cleanReason,
+    notes: String(notes || '').trim(),
+    terminatedAt: now,
+    terminatedBy: adminUser?._id || null,
+  };
+  employee.deactivatedAt = now;
+  employee.deactivatedBy = adminUser?._id || null;
+  employee.deactivationReason = cleanReason;
+  employee.updatedBy = adminUser?._id || null;
+  employee.statusHistory.push({
+    action: 'TERMINATED',
+    fromStatus: prevStatus,
+    toStatus: 'TERMINATED',
+    actorUserId: adminUser?._id || null,
+    reason: cleanReason,
+    timestamp: now,
+  });
+  await employee.save();
+
+  await BiometricUserMapping.updateMany(
+    { employeeId: employee._id, status: 'ACTIVE' },
+    { $set: { status: 'INACTIVE' } }
+  );
+  await syncLinkedPortalAccount(employee, 'INACTIVE').catch(() => {});
+
+  const { syncStaffDeviceAccess } = require('./biometricAccessControlService');
+  const syncRes = await syncStaffDeviceAccess({
+    subjectType: 'EMPLOYEE',
+    subjectId: employee._id,
+    name: employee.fullName,
+    biometricUserId: employee.biometricUserId,
+    assignedDeviceId: employee.assignedDeviceId,
+    branchId: employee.branchId,
+    allowed: false,
+    actorUserId: adminUser?._id || null,
+    reason: cleanReason,
+    now,
+  }).catch(() => null);
+  const bioOutcome = await applyBiometricLifecycleOutcome(employee, 'REVOKE', syncRes);
+
+  const dashboardCache = require('../utils/dashboardCache');
+  dashboardCache.invalidateAdminDashboards();
+
+  const updated = await Employee.findById(employee._id)
+    .populate('branchId', 'name city code')
+    .populate('assignedDeviceId', 'deviceName model serialNumber status')
+    .lean();
+  return { employee: updated, biometricOutcome: bioOutcome };
+};
+
+const softDeleteEmployee = async (id, { reason = '' } = {}, adminUser = null) => {
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    const err = new Error('Invalid employee ID.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const employee = await Employee.findOne({ _id: id, isDeleted: { $ne: true } });
+  if (!employee) {
+    const err = new Error('Employee not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  assertSameTenant(adminUser, employee.tenantId, 'Employee');
+  assertAdminBranchAccess(adminUser, employee.branchId);
+  await assertSafeAccountModification(employee, adminUser);
+
+  const now = new Date();
+  const prevStatus = employee.employmentStatus;
+  employee.previousEmploymentStatus = prevStatus;
+  employee.isDeleted = true;
+  employee.deletedAt = now;
+  employee.deletedBy = adminUser?._id || null;
+  employee.deletionReason = String(reason || '').trim() || 'Moved to Deleted Employees';
+  employee.employmentStatus = 'INACTIVE';
+  employee.updatedBy = adminUser?._id || null;
+  employee.statusHistory.push({
+    action: 'DELETED',
+    fromStatus: prevStatus,
+    toStatus: 'DELETED',
+    actorUserId: adminUser?._id || null,
+    reason: employee.deletionReason,
+    timestamp: now,
+  });
+  await employee.save();
+
+  await BiometricUserMapping.updateMany(
+    { employeeId: employee._id, status: 'ACTIVE' },
+    { $set: { status: 'INACTIVE' } }
+  );
+  await syncLinkedPortalAccount(employee, 'INACTIVE').catch(() => {});
+
+  const { syncStaffDeviceAccess } = require('./biometricAccessControlService');
+  const syncRes = await syncStaffDeviceAccess({
+    subjectType: 'EMPLOYEE',
+    subjectId: employee._id,
+    name: employee.fullName,
+    biometricUserId: employee.biometricUserId,
+    assignedDeviceId: employee.assignedDeviceId,
+    branchId: employee.branchId,
+    allowed: false,
+    actorUserId: adminUser?._id || null,
+    reason: 'EMPLOYEE_DELETED',
+    now,
+  }).catch(() => null);
+  await applyBiometricLifecycleOutcome(employee, 'REVOKE', syncRes);
+
+  const dashboardCache = require('../utils/dashboardCache');
+  dashboardCache.invalidateAdminDashboards();
+
+  return { id: employee._id, employeeId: employee.employeeId, fullName: employee.fullName };
+};
+
+const restoreEmployee = async (id, { reason = '' } = {}, adminUser = null) => {
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    const err = new Error('Invalid employee ID.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const employee = await Employee.findOne({ _id: id, isDeleted: true });
+  if (!employee) {
+    const err = new Error('Deleted employee record not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  assertSameTenant(adminUser, employee.tenantId, 'Employee');
+  assertAdminBranchAccess(adminUser, employee.branchId);
+
+  const now = new Date();
+  const restoredStatus = VALID_EMPLOYMENT_STATUSES.includes(employee.previousEmploymentStatus)
+    ? employee.previousEmploymentStatus
+    : 'INACTIVE';
+
+  employee.isDeleted = false;
+  employee.deletedAt = null;
+  employee.deletedBy = null;
+  employee.deletionReason = '';
+  employee.employmentStatus = restoredStatus;
+  employee.updatedBy = adminUser?._id || null;
+  employee.statusHistory.push({
+    action: 'RESTORED',
+    fromStatus: 'DELETED',
+    toStatus: restoredStatus,
+    actorUserId: adminUser?._id || null,
+    reason: String(reason || '').trim() || `Restored to previous status (${restoredStatus})`,
+    timestamp: now,
+  });
+
+  // Restore active biometric mapping only if restored status is ACTIVE and no conflict exists
+  if (restoredStatus === 'ACTIVE' && employee.biometricUserId && employee.assignedDeviceId) {
+    try {
+      await assertNoEmployeeBiometricConflict({
+        deviceId: employee.assignedDeviceId,
+        biometricUserId: employee.biometricUserId,
+        excludeEmployeeId: employee._id,
+      });
+      await BiometricUserMapping.findOneAndUpdate(
+        { deviceId: employee.assignedDeviceId, biometricUserId: employee.biometricUserId },
+        {
+          biometricUserId: employee.biometricUserId,
+          subjectType: 'EMPLOYEE',
+          employeeId: employee._id,
+          deviceId: employee.assignedDeviceId,
+          branchId: employee.branchId,
+          status: 'ACTIVE',
+        },
+        { upsert: true, new: true }
+      );
+    } catch (conflictErr) {
+      employee.biometricEnrollmentStatus = 'ERROR';
+      employee.biometricError = conflictErr.message;
+    }
+  }
+
+  await employee.save();
+
+  if (restoredStatus === 'ACTIVE') {
+    await syncLinkedPortalAccount(employee, 'ACTIVE').catch(() => {});
+    const { syncStaffDeviceAccess } = require('./biometricAccessControlService');
+    const syncRes = await syncStaffDeviceAccess({
+      subjectType: 'EMPLOYEE',
+      subjectId: employee._id,
+      name: employee.fullName,
+      biometricUserId: employee.biometricUserId,
+      assignedDeviceId: employee.assignedDeviceId,
+      branchId: employee.branchId,
+      allowed: true,
+      actorUserId: adminUser?._id || null,
+      now,
+    }).catch(() => null);
+    await applyBiometricLifecycleOutcome(employee, 'RESTORE', syncRes);
+  }
+
+  const dashboardCache = require('../utils/dashboardCache');
+  dashboardCache.invalidateAdminDashboards();
+
+  return Employee.findById(employee._id)
+    .populate('branchId', 'name city code')
+    .populate('assignedDeviceId', 'deviceName model serialNumber status')
+    .lean();
+};
+
+const permanentDeleteEmployee = async (id, adminUser = null) => {
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    const err = new Error('Invalid employee ID.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const employee = await Employee.findOne({ _id: id, isDeleted: true });
+  if (!employee) {
+    const err = new Error('Employee must be moved to Deleted Employees before permanent deletion.');
+    err.statusCode = 404;
+    throw err;
+  }
+  assertSameTenant(adminUser, employee.tenantId, 'Employee');
+  assertAdminBranchAccess(adminUser, employee.branchId);
+  await assertSafeAccountModification(employee, adminUser);
+
+  const BiometricEnrollment = require('../models/BiometricEnrollment');
+  const StaffInvitation = require('../models/StaffInvitation');
+  const AttendanceNotification = require('../models/AttendanceNotification');
+  const TrainerProfile = require('../models/TrainerProfile');
+  const TrainerBooking = require('../models/TrainerBooking');
+  const TrainingAppointment = require('../models/TrainingAppointment');
+  const MigrationRecord = require('../models/MigrationRecord');
+
+  const linkedUser = await findLinkedPortalUser(employee);
+  const [attendanceCount, trainerProfile, migrationRefs] = await Promise.all([
+    Attendance.countDocuments({ tenantId: employee.tenantId, employeeId: employee._id }),
+    linkedUser
+      ? TrainerProfile.findOne({ tenantId: employee.tenantId, userId: linkedUser._id }).select('_id').lean()
+      : null,
+    MigrationRecord.countDocuments({
+      tenantId: employee.tenantId,
+      entityType: 'STAFF',
+      createdEntityId: employee._id,
+    }),
+  ]);
+
+  if (attendanceCount > 0) {
+    const err = new Error(
+      `Cannot permanently delete ${employee.fullName}: ${attendanceCount} historical attendance record(s) exist and must be retained.`
+    );
+    err.statusCode = 409;
+    throw err;
+  }
+
+  if (trainerProfile) {
+    const [bookings, appointments] = await Promise.all([
+      TrainerBooking.countDocuments({ trainerId: trainerProfile._id }),
+      TrainingAppointment.countDocuments({ trainerId: trainerProfile._id }),
+    ]);
+    if (bookings > 0 || appointments > 0) {
+      const err = new Error(
+        `Cannot permanently delete ${employee.fullName}: trainer has ${bookings + appointments} historical training booking(s).`
+      );
+      err.statusCode = 409;
+      throw err;
+    }
+  }
+
+  if (linkedUser) {
+    const err = new Error(
+      `Cannot permanently delete ${employee.fullName}: linked portal user account (${linkedUser.email}) must be preserved or unlinked first.`
+    );
+    err.statusCode = 409;
+    throw err;
+  }
+
+  // Clean up obsolete non-statutory references safely without touching other employees or members
+  await Promise.all([
+    BiometricEnrollment.deleteMany({ employeeId: employee._id }),
+    BiometricUserMapping.deleteMany({ employeeId: employee._id, status: { $ne: 'ACTIVE' } }),
+    StaffInvitation.deleteMany({ employeeId: employee._id }),
+    AttendanceNotification.deleteMany({ employeeId: employee._id }),
+  ]);
+
+  // Preserve migration audit trail without dangling createdEntityId conflict
+  if (migrationRefs > 0) {
+    await MigrationRecord.updateMany(
+      { tenantId: employee.tenantId, entityType: 'STAFF', createdEntityId: employee._id },
+      { $set: { createdEntityId: null } }
+    );
+  }
+
+  if (employee.profilePhoto) {
+    await deleteEmployeePhotoIfLocal(employee.profilePhoto);
+  }
+
+  await Employee.deleteOne({ _id: employee._id });
+
+  const dashboardCache = require('../utils/dashboardCache');
+  dashboardCache.invalidateAdminDashboards();
+
+  return { deleted: true, employeeId: employee.employeeId, fullName: employee.fullName };
+};
+
+const runBulkEmployeeJob = async (jobId, adminUser) => {
+  const BulkEmployeeJob = require('../models/BulkEmployeeJob');
+  const job = await BulkEmployeeJob.findById(jobId);
+  if (!job || job.status !== 'QUEUED') return;
+
+  job.status = 'PROCESSING';
+  job.startedAt = new Date();
+  await job.save();
+
+  const results = [];
+  let successCount = 0;
+  let failedCount = 0;
+
+  try {
+    const ids = job.employeeObjectIds || [];
+    const BATCH_SIZE = 10;
+
+    for (let i = 0; i < ids.length; i += BATCH_SIZE) {
+      const batch = ids.slice(i, i + BATCH_SIZE);
+      for (const empId of batch) {
+        const emp = await Employee.findById(empId).select('employeeId fullName').lean();
+        const empCode = emp?.employeeId || '';
+        const empName = emp?.fullName || 'Unknown';
+        try {
+          if (job.action === 'SUSPEND') {
+            await suspendEmployee(empId, job.payload || {}, adminUser);
+          } else if (job.action === 'REACTIVATE') {
+            await reactivateEmployee(empId, job.payload || {}, adminUser);
+          } else if (job.action === 'DELETE') {
+            await softDeleteEmployee(empId, job.payload || {}, adminUser);
+          } else if (job.action === 'RESTORE') {
+            await restoreEmployee(empId, job.payload || {}, adminUser);
+          } else if (job.action === 'PERMANENT_DELETE') {
+            await permanentDeleteEmployee(empId, adminUser);
+          }
+          successCount++;
+          results.push({ employeeObjectId: empId, employeeId: empCode, fullName: empName, success: true, message: 'Completed' });
+        } catch (err) {
+          failedCount++;
+          results.push({
+            employeeObjectId: empId,
+            employeeId: empCode,
+            fullName: empName,
+            success: false,
+            message: err.message || 'Operation failed',
+          });
+        }
+      }
+
+      await BulkEmployeeJob.updateOne(
+        { _id: job._id },
+        {
+          $set: {
+            processedCount: results.length,
+            successCount,
+            failedCount,
+            results,
+          },
+        }
+      );
+    }
+
+    await BulkEmployeeJob.updateOne(
+      { _id: job._id },
+      {
+        $set: {
+          status: 'COMPLETED',
+          processedCount: results.length,
+          successCount,
+          failedCount,
+          results,
+          completedAt: new Date(),
+        },
+      }
+    );
+  } catch (fatalErr) {
+    await BulkEmployeeJob.updateOne(
+      { _id: job._id },
+      {
+        $set: {
+          status: 'FAILED',
+          error: fatalErr.message || 'Bulk job failed unexpectedly.',
+          completedAt: new Date(),
+        },
+      }
+    );
+  }
+};
+
+const startBulkEmployeeLifecycleJob = async (
+  { action, employeeIds = [], selectAllMatching = false, filters = {}, payload = {} },
+  adminUser = null
+) => {
+  const BulkEmployeeJob = require('../models/BulkEmployeeJob');
+  const tenantId = getTenantId(adminUser);
+  const VALID_ACTIONS = ['SUSPEND', 'REACTIVATE', 'DELETE', 'RESTORE', 'PERMANENT_DELETE'];
+  const cleanAction = String(action || '').toUpperCase();
+  if (!VALID_ACTIONS.includes(cleanAction)) {
+    const err = new Error('Invalid bulk action.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const existingActive = await BulkEmployeeJob.findOne({
+    tenantId,
+    status: { $in: ['QUEUED', 'PROCESSING'] },
+  }).lean();
+  if (existingActive) {
+    const err = new Error('Another bulk employee operation is already in progress. Please wait for it to finish.');
+    err.statusCode = 409;
+    throw err;
+  }
+
+  let targetIds = [];
+  if (selectAllMatching) {
+    const branchObjectId = await resolveScopedBranchFilter(filters.branchId, adminUser);
+    const isDeletedScope = ['RESTORE', 'PERMANENT_DELETE'].includes(cleanAction);
+    const q = {
+      ...getTenantFilter(adminUser),
+      isDeleted: isDeletedScope ? true : { $ne: true },
+      ...(branchObjectId ? { branchId: branchObjectId } : {}),
+    };
+    if (filters.department && filters.department !== 'ALL') q.department = filters.department.trim();
+    if (filters.employmentStatus && filters.employmentStatus !== 'ALL') {
+      if (isDeletedScope) q.previousEmploymentStatus = filters.employmentStatus.toUpperCase();
+      else q.employmentStatus = filters.employmentStatus.toUpperCase();
+    }
+    if (filters.search && filters.search.trim()) {
+      const safe = filters.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(safe, 'i');
+      q.$or = [{ fullName: regex }, { employeeId: regex }, { biometricUserId: regex }, { phone: regex }];
+    }
+    const matched = await Employee.find(q).select('_id').lean();
+    targetIds = matched.map((m) => m._id);
+  } else {
+    targetIds = Array.from(new Set((employeeIds || []).filter((id) => mongoose.Types.ObjectId.isValid(id))));
+  }
+
+  if (targetIds.length === 0) {
+    const err = new Error('No eligible employees selected.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const job = await BulkEmployeeJob.create({
+    tenantId,
+    actorUserId: adminUser._id,
+    action: cleanAction,
+    status: 'QUEUED',
+    employeeObjectIds: targetIds,
+    payload,
+    totalCount: targetIds.length,
+    processedCount: 0,
+    successCount: 0,
+    failedCount: 0,
+  });
+
+  setImmediate(() => {
+    runBulkEmployeeJob(job._id, adminUser).catch((e) => {
+      console.error('Bulk employee job runner error:', e.message);
+    });
+  });
+
+  return {
+    jobId: String(job._id),
+    action: job.action,
+    status: job.status,
+    totalCount: job.totalCount,
+  };
+};
+
+const getBulkEmployeeJobStatus = async (jobId, adminUser = null) => {
+  if (!mongoose.Types.ObjectId.isValid(jobId)) {
+    const err = new Error('Invalid bulk job ID.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const BulkEmployeeJob = require('../models/BulkEmployeeJob');
+  const tenantId = getTenantId(adminUser);
+  const job = await BulkEmployeeJob.findOne({ _id: jobId, tenantId }).lean();
+  if (!job) {
+    const err = new Error('Bulk operation job not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  return job;
 };
 
 module.exports = {
@@ -1506,4 +2300,11 @@ module.exports = {
   updateEmployeeBiometric,
   deactivateEmployee,
   reactivateEmployee,
+  suspendEmployee,
+  terminateEmployee,
+  softDeleteEmployee,
+  restoreEmployee,
+  permanentDeleteEmployee,
+  startBulkEmployeeLifecycleJob,
+  getBulkEmployeeJobStatus,
 };

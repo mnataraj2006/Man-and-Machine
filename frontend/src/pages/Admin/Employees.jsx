@@ -9,19 +9,24 @@ import {
   Search,
   Eye,
   Edit3,
-  Power,
   RotateCcw,
   ChevronLeft,
   ChevronRight,
   AlertCircle,
   CheckCircle2,
   X,
+  MoreVertical,
+  PauseCircle,
+  Ban,
+  Trash2,
+  CalendarCheck,
 } from 'lucide-react';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
 import { SkeletonTable } from '../../components/UI/LoadingSystem.jsx';
 import TrainerAvatar, { resolveMediaUrl } from '../../components/UI/TrainerAvatar.jsx';
 import EmployeeFormModal from '../../components/Admin/EmployeeFormModal.jsx';
 import EmployeeStatusModal from '../../components/Admin/EmployeeStatusModal.jsx';
+import BulkEmployeeJobModal from '../../components/Admin/BulkEmployeeJobModal.jsx';
 import employeeService from '../../services/employeeService.js';
 import biometricService from '../../services/biometricService.js';
 
@@ -33,13 +38,33 @@ const BIOMETRIC_BADGE_MAP = {
   ERROR: { label: 'Sync failed', cls: 'bg-red-500/10 text-red-400 border-red-500/30' },
 };
 
+const ACCESS_STATUS_LABELS = {
+  PENDING_RESTRICTION: { label: 'Pending access restriction', cls: 'text-amber-400' },
+  PENDING_REVOCATION: { label: 'Pending access revocation', cls: 'text-amber-400' },
+  PENDING_RESTORATION: { label: 'Pending access restoration', cls: 'text-sky-400' },
+  UNSUPPORTED_DEVICE: { label: 'Device access control unsupported', cls: 'text-[#9CA0A8]' },
+  SYNC_FAILED: { label: 'Access sync failed', cls: 'text-red-400' },
+};
+
+const STATUS_BADGE_MAP = {
+  ACTIVE: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
+  ON_LEAVE: 'bg-sky-500/10 text-sky-400 border-sky-500/30',
+  SUSPENDED: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
+  INACTIVE: 'bg-[#1E1E24] text-[#9A9A9A] border-[#353535]',
+  RESIGNED: 'bg-[#1E1E24] text-[#9A9A9A] border-[#353535]',
+  TERMINATED: 'bg-red-500/10 text-red-400 border-red-500/30',
+};
+
 export default function Employees({ onNavigate }) {
   const { selectedBranch, branches } = useAdmin();
 
+  const [viewMode, setViewMode] = useState('active'); // 'active' | 'deleted'
   const [overview, setOverview] = useState({
     totalEmployees: 0,
     activeEmployees: 0,
+    suspendedEmployees: 0,
     inactiveEmployees: 0,
+    deletedEmployees: 0,
     withoutBiometricId: 0,
     departments: [],
   });
@@ -56,27 +81,39 @@ export default function Employees({ onNavigate }) {
   const [departmentFilter, setDepartmentFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState(() => {
     const st = String(searchParams.get('status') || '').toUpperCase();
-    return ['ACTIVE', 'INACTIVE', 'SUSPENDED'].includes(st) ? st : 'ALL';
+    return ['ACTIVE', 'INACTIVE', 'SUSPENDED', 'TERMINATED'].includes(st) ? st : 'ALL';
   });
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
 
+  // Selection & Bulk actions
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [selectAllMatching, setSelectAllMatching] = useState(false);
+  const [openMenuId, setOpenMenuId] = useState(null);
+
   // Modals
   const [formModal, setFormModal] = useState({ open: false, mode: 'create', employee: null });
-  const [statusModal, setStatusModal] = useState({ open: false, employee: null, action: 'deactivate' });
+  const [statusModal, setStatusModal] = useState({ open: false, employee: null, action: 'suspend' });
+  const [bulkModal, setBulkModal] = useState({ open: false, action: null });
 
   useEffect(() => {
     setBranchFilter(selectedBranch || 'ALL');
     setPage(1);
   }, [selectedBranch]);
 
+  useEffect(() => {
+    const closeMenu = () => setOpenMenuId(null);
+    window.addEventListener('click', closeMenu);
+    return () => window.removeEventListener('click', closeMenu);
+  }, []);
+
   const loadDevices = useCallback(async () => {
     try {
       const res = await biometricService.getDevices({ branchId: branchFilter === 'ALL' ? '' : branchFilter });
       setDevices(res.devices || []);
     } catch {
-      // Non-fatal if devices list fails
+      // Non-fatal
     }
   }, [branchFilter]);
 
@@ -90,6 +127,7 @@ export default function Employees({ onNavigate }) {
           branchId: branchFilter,
           department: departmentFilter,
           employmentStatus: statusFilter,
+          deletedOnly: viewMode === 'deleted' ? 'true' : undefined,
           search: search.trim(),
           page,
           limit: 12,
@@ -98,7 +136,9 @@ export default function Employees({ onNavigate }) {
       setOverview({
         totalEmployees: ovRes.totalEmployees || 0,
         activeEmployees: ovRes.activeEmployees || 0,
+        suspendedEmployees: ovRes.suspendedEmployees || 0,
         inactiveEmployees: ovRes.inactiveEmployees || 0,
+        deletedEmployees: ovRes.deletedEmployees || 0,
         withoutBiometricId: ovRes.withoutBiometricId || 0,
         departments: ovRes.departments || [],
       });
@@ -110,7 +150,7 @@ export default function Employees({ onNavigate }) {
     } finally {
       setLoading(false);
     }
-  }, [branchFilter, departmentFilter, statusFilter, search, page]);
+  }, [branchFilter, departmentFilter, statusFilter, viewMode, search, page]);
 
   useEffect(() => {
     loadDevices();
@@ -123,12 +163,39 @@ export default function Employees({ onNavigate }) {
     return () => clearTimeout(timer);
   }, [loadData]);
 
+  const clearSelection = () => {
+    setSelectedIds([]);
+    setSelectAllMatching(false);
+  };
+
+  const switchViewMode = (mode) => {
+    setViewMode(mode);
+    setPage(1);
+    clearSelection();
+  };
+
   const handleViewEmployee = (emp) => {
-    const target = `/admin/employees/${emp._id}`;
-    if (onNavigate) {
-      onNavigate(target);
+    if (onNavigate) onNavigate(`/admin/employees/${emp._id}`);
+  };
+
+  const pageIds = employees.map((e) => e._id);
+  const allPageSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
+
+  const toggleSelectAllOnPage = () => {
+    if (allPageSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !pageIds.includes(id)));
+      setSelectAllMatching(false);
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...pageIds])));
     }
   };
+
+  const toggleRow = (id) => {
+    setSelectAllMatching(false);
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+  };
+
+  const effectiveSelectedCount = selectAllMatching ? totalCount : selectedIds.length;
 
   return (
     <div className="space-y-6 min-w-0">
@@ -137,18 +204,43 @@ export default function Employees({ onNavigate }) {
         <div>
           <h1 className="mm-page-title text-xl sm:text-2xl">Employee Management</h1>
           <p className="text-xs sm:text-sm text-[#9CA0A8] mt-1">
-            Manage staff directory, branch assignments, and biometric access.
+            Manage staff lifecycle, branch assignments, and biometric access.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setFormModal({ open: true, mode: 'create', employee: null })}
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#D62E1F] hover:bg-[#FF493B] text-white text-xs font-bold uppercase tracking-wider cursor-pointer shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add Employee</span>
-        </button>
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="inline-flex rounded-xl bg-[#16161A] border border-[#2A2A32] p-1">
+            <button
+              type="button"
+              onClick={() => switchViewMode('active')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                viewMode === 'active' ? 'bg-[#D62E1F] text-white' : 'text-[#9CA0A8] hover:text-white'
+              }`}
+            >
+              Directory
+            </button>
+            <button
+              type="button"
+              onClick={() => switchViewMode('deleted')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                viewMode === 'deleted' ? 'bg-[#D62E1F] text-white' : 'text-[#9CA0A8] hover:text-white'
+              }`}
+            >
+              Deleted Employees ({overview.deletedEmployees})
+            </button>
+          </div>
+
+          {viewMode === 'active' && (
+            <button
+              type="button"
+              onClick={() => setFormModal({ open: true, mode: 'create', employee: null })}
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#D62E1F] hover:bg-[#FF493B] text-white text-xs font-bold uppercase tracking-wider cursor-pointer shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add Employee</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* FEEDBACK */}
@@ -178,37 +270,45 @@ export default function Employees({ onNavigate }) {
       )}
 
       {/* KPI SUMMARY CARDS */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4 sm:p-5">
-          <div className="flex items-center justify-between text-[#9CA0A8] text-xs uppercase font-bold tracking-wider">
-            <span>Total Employees</span>
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4">
+          <div className="flex items-center justify-between text-[#9CA0A8] text-[11px] uppercase font-bold tracking-wider">
+            <span>Total</span>
             <Users className="w-4 h-4 text-[#F24B3D]" />
           </div>
-          <div className="mt-2 text-2xl sm:text-3xl font-bold text-[#F5F5F7]">{overview.totalEmployees}</div>
+          <div className="mt-1.5 text-2xl font-bold text-[#F5F5F7]">{overview.totalEmployees}</div>
         </div>
 
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4 sm:p-5">
-          <div className="flex items-center justify-between text-[#9CA0A8] text-xs uppercase font-bold tracking-wider">
-            <span>Active Employees</span>
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4">
+          <div className="flex items-center justify-between text-[#9CA0A8] text-[11px] uppercase font-bold tracking-wider">
+            <span>Active</span>
             <UserCheck className="w-4 h-4 text-emerald-400" />
           </div>
-          <div className="mt-2 text-2xl sm:text-3xl font-bold text-emerald-400">{overview.activeEmployees}</div>
+          <div className="mt-1.5 text-2xl font-bold text-emerald-400">{overview.activeEmployees}</div>
         </div>
 
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4 sm:p-5">
-          <div className="flex items-center justify-between text-[#9CA0A8] text-xs uppercase font-bold tracking-wider">
-            <span>Inactive Employees</span>
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4">
+          <div className="flex items-center justify-between text-[#9CA0A8] text-[11px] uppercase font-bold tracking-wider">
+            <span>Suspended</span>
+            <PauseCircle className="w-4 h-4 text-amber-400" />
+          </div>
+          <div className="mt-1.5 text-2xl font-bold text-amber-400">{overview.suspendedEmployees}</div>
+        </div>
+
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4">
+          <div className="flex items-center justify-between text-[#9CA0A8] text-[11px] uppercase font-bold tracking-wider">
+            <span>Inactive / Term.</span>
             <UserX className="w-4 h-4 text-[#9A9A9A]" />
           </div>
-          <div className="mt-2 text-2xl sm:text-3xl font-bold text-[#9CA0A8]">{overview.inactiveEmployees}</div>
+          <div className="mt-1.5 text-2xl font-bold text-[#9CA0A8]">{overview.inactiveEmployees}</div>
         </div>
 
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4 sm:p-5">
-          <div className="flex items-center justify-between text-[#9CA0A8] text-xs uppercase font-bold tracking-wider">
-            <span>Without Biometric ID</span>
+        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4">
+          <div className="flex items-center justify-between text-[#9CA0A8] text-[11px] uppercase font-bold tracking-wider">
+            <span>No Biometric</span>
             <Fingerprint className="w-4 h-4 text-amber-400" />
           </div>
-          <div className="mt-2 text-2xl sm:text-3xl font-bold text-amber-400">{overview.withoutBiometricId}</div>
+          <div className="mt-1.5 text-2xl font-bold text-amber-400">{overview.withoutBiometricId}</div>
         </div>
       </div>
 
@@ -270,6 +370,7 @@ export default function Employees({ onNavigate }) {
         >
           <option value="ALL">All Statuses</option>
           <option value="ACTIVE">Active</option>
+          <option value="SUSPENDED">Suspended</option>
           <option value="ON_LEAVE">On leave</option>
           <option value="INACTIVE">Inactive</option>
           <option value="RESIGNED">Resigned</option>
@@ -277,45 +378,141 @@ export default function Employees({ onNavigate }) {
         </select>
       </div>
 
+      {/* BULK ACTION TOOLBAR */}
+      {effectiveSelectedCount > 0 && (
+        <div className="bg-[#16161A] border border-[#F24B3D]/40 rounded-lg px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="space-y-0.5">
+            <div className="font-semibold text-[#F5F5F7]">
+              {effectiveSelectedCount} employee{effectiveSelectedCount === 1 ? '' : 's'} selected
+            </div>
+            {allPageSelected && !selectAllMatching && totalCount > pageIds.length && (
+              <button
+                type="button"
+                onClick={() => setSelectAllMatching(true)}
+                className="text-[#F24B3D] hover:underline cursor-pointer"
+              >
+                Select all {totalCount} matching employees across all pages
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {viewMode === 'active' ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setBulkModal({ open: true, action: 'SUSPEND' })}
+                  className="px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/35 text-amber-300 font-semibold cursor-pointer"
+                >
+                  Suspend
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBulkModal({ open: true, action: 'REACTIVATE' })}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-semibold cursor-pointer"
+                >
+                  Reactivate
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBulkModal({ open: true, action: 'DELETE' })}
+                  className="px-3 py-1.5 rounded-lg bg-red-500/15 border border-red-500/35 text-red-300 font-semibold cursor-pointer"
+                >
+                  Delete
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setBulkModal({ open: true, action: 'RESTORE' })}
+                  className="px-3 py-1.5 rounded-lg bg-sky-500/15 border border-sky-500/35 text-sky-300 font-semibold cursor-pointer"
+                >
+                  Restore
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBulkModal({ open: true, action: 'PERMANENT_DELETE' })}
+                  className="px-3 py-1.5 rounded-lg bg-red-600 text-white font-semibold cursor-pointer"
+                >
+                  Permanently Delete
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={clearSelection}
+              className="px-2.5 py-1.5 rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-[#9CA0A8] hover:text-white cursor-pointer"
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* TABLE */}
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg overflow-hidden">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg overflow-visible">
         {loading && employees.length === 0 ? (
           <SkeletonTable
             rows={6}
-            headers={['Employee', 'Role & Department', 'Branch', 'Biometric', 'Status', 'Actions']}
+            headers={['Select', 'Employee', 'Role & Department', 'Branch', 'Biometric', 'Status', 'Actions']}
             className="border-0 rounded-none"
           />
         ) : employees.length === 0 ? (
           <div className="p-12 text-center space-y-3">
             <Users className="w-10 h-10 text-[#454545] mx-auto" />
-            <div className="text-sm font-bold text-[#F5F5F7]">No employees found</div>
+            <div className="text-sm font-bold text-[#F5F5F7]">
+              {viewMode === 'deleted' ? 'No deleted employees' : 'No employees found'}
+            </div>
             <p className="text-xs text-[#9CA0A8] max-w-md mx-auto">
-              Adjust your search or filters, or add your first employee to start tracking workforce biometric attendance.
+              {viewMode === 'deleted'
+                ? 'Employees moved to Deleted Employees appear here for recovery or permanent removal.'
+                : 'Adjust your search or filters, or add your first employee to start tracking workforce biometric attendance.'}
             </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[960px]">
+            <table className="w-full text-left border-collapse min-w-[1020px]">
               <thead>
                 <tr className="bg-[#141414] border-b border-[#2A2A2A] text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8]">
-                  <th className="py-3.5 px-4">Employee ID</th>
-                  <th className="py-3.5 px-3">Photo</th>
-                  <th className="py-3.5 px-4">Employee Name</th>
-                  <th className="py-3.5 px-4">Department</th>
-                  <th className="py-3.5 px-4">Designation</th>
-                  <th className="py-3.5 px-4">Branch</th>
-                  <th className="py-3.5 px-4">Biometric User ID</th>
-                  <th className="py-3.5 px-4">Employment Status</th>
+                  <th className="py-3.5 px-4 w-10">
+                    <input
+                      type="checkbox"
+                      aria-label="Select all on page"
+                      checked={allPageSelected}
+                      onChange={toggleSelectAllOnPage}
+                      className="rounded border-[#2A2A32] cursor-pointer"
+                    />
+                  </th>
+                  <th className="py-3.5 px-3">Employee ID</th>
+                  <th className="py-3.5 px-3">Employee</th>
+                  <th className="py-3.5 px-3">Department</th>
+                  <th className="py-3.5 px-3">Designation</th>
+                  <th className="py-3.5 px-3">Branch</th>
+                  <th className="py-3.5 px-3">{viewMode === 'deleted' ? 'Deleted On' : 'Biometric'}</th>
+                  <th className="py-3.5 px-3">{viewMode === 'deleted' ? 'Previous Status' : 'Status'}</th>
                   <th className="py-3.5 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1E1E24] text-xs">
                 {employees.map((emp) => {
                   const bioBadge = BIOMETRIC_BADGE_MAP[emp.biometricEnrollmentStatus] || BIOMETRIC_BADGE_MAP.NOT_LINKED;
-                  const isActive = emp.employmentStatus === 'ACTIVE';
+                  const accessInfo = ACCESS_STATUS_LABELS[emp.biometricAccessStatus];
+                  const statusCls = STATUS_BADGE_MAP[emp.employmentStatus] || STATUS_BADGE_MAP.INACTIVE;
+                  const isChecked = selectAllMatching || selectedIds.includes(emp._id);
+
                   return (
                     <tr key={emp._id} className="hover:bg-[#1E1E1E] transition-colors">
-                      <td className="py-3.5 px-4 font-mono font-bold text-[#F24B3D]">
+                      <td className="py-3.5 px-4">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${emp.fullName}`}
+                          checked={isChecked}
+                          onChange={() => toggleRow(emp._id)}
+                          className="rounded border-[#2A2A32] cursor-pointer"
+                        />
+                      </td>
+                      <td className="py-3.5 px-3 font-mono font-bold text-[#F24B3D]">
                         <button
                           type="button"
                           onClick={() => handleViewEmployee(emp)}
@@ -325,63 +522,194 @@ export default function Employees({ onNavigate }) {
                         </button>
                       </td>
                       <td className="py-3.5 px-3">
-                        <TrainerAvatar
-                          src={resolveMediaUrl(emp.profilePhoto)}
-                          name={emp.fullName}
-                          size="sm"
-                          rounded="rounded-xl"
-                        />
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <button
-                          type="button"
-                          onClick={() => handleViewEmployee(emp)}
-                          className="font-bold text-[#F5F5F7] hover:text-[#F24B3D] text-left cursor-pointer"
-                        >
-                          {emp.fullName}
-                        </button>
-                        <div className="text-[11px] text-[#9CA0A8]">{emp.phone}</div>
-                      </td>
-                      <td className="py-3.5 px-4 text-[#D4D4D4]">{emp.department}</td>
-                      <td className="py-3.5 px-4 text-[#9CA0A8]">{emp.designation}</td>
-                      <td className="py-3.5 px-4 text-[#D4D4D4]">
-                        {emp.branchId?.city || emp.branchId?.name || '—'}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <div className="flex flex-col gap-1">
-                          <span className="font-mono font-semibold text-[#F5F5F7]">
-                            {emp.biometricUserId || '—'}
-                          </span>
-                          <span
-                            className={`inline-flex items-center w-fit px-2 py-0.5 rounded-full text-[11px] font-bold uppercase border ${bioBadge.cls}`}
-                          >
-                            {bioBadge.label}
-                          </span>
+                        <div className="flex items-center gap-3">
+                          <TrainerAvatar
+                            src={resolveMediaUrl(emp.profilePhoto)}
+                            name={emp.fullName}
+                            size="sm"
+                            rounded="rounded-xl"
+                          />
+                          <div>
+                            <button
+                              type="button"
+                              onClick={() => handleViewEmployee(emp)}
+                              className="font-bold text-[#F5F5F7] hover:text-[#F24B3D] text-left cursor-pointer"
+                            >
+                              {emp.fullName}
+                            </button>
+                            <div className="text-[11px] text-[#9CA0A8]">{emp.phone}</div>
+                          </div>
                         </div>
                       </td>
-                      <td className="py-3.5 px-4">
-                        <span
-                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase border ${
-                            isActive
-                              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                              : 'bg-[#1E1E24] text-[#9A9A9A] border-[#353535]'
-                          }`}
-                        >
-                          {emp.employmentStatus}
+                      <td className="py-3.5 px-3 text-[#D4D4D4]">{emp.department}</td>
+                      <td className="py-3.5 px-3 text-[#9CA0A8]">{emp.designation}</td>
+                      <td className="py-3.5 px-3 text-[#D4D4D4]">{emp.branchId?.city || emp.branchId?.name || '—'}</td>
+
+                      {viewMode === 'deleted' ? (
+                        <td className="py-3.5 px-3 text-[#9CA0A8]">
+                          {emp.deletedAt ? new Date(emp.deletedAt).toLocaleDateString('en-IN') : '—'}
+                        </td>
+                      ) : (
+                        <td className="py-3.5 px-3">
+                          <div className="flex flex-col gap-1">
+                            <span className="font-mono font-semibold text-[#F5F5F7]">
+                              {emp.biometricUserId || '—'}
+                            </span>
+                            <span className={`inline-flex items-center w-fit px-2 py-0.5 rounded-full text-[11px] font-bold border ${bioBadge.cls}`}>
+                              {bioBadge.label}
+                            </span>
+                            {accessInfo && (
+                              <span className={`text-[10px] font-medium ${accessInfo.cls}`}>
+                                {accessInfo.label}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                      )}
+
+                      <td className="py-3.5 px-3">
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase border ${statusCls}`}>
+                          {viewMode === 'deleted' ? emp.previousEmploymentStatus || 'INACTIVE' : emp.employmentStatus}
                         </span>
                       </td>
+
                       <td className="py-3.5 px-4">
-                        <div className="flex items-center justify-end">
-                          <button
-                            type="button"
-                            onClick={() => handleViewEmployee(emp)}
-                            title="Open Employee Dossier"
-                            aria-label={`Dossier for ${emp.fullName}`}
-                            className="px-3 py-1.5 rounded-lg bg-[#1E1E24] hover:bg-[#2B2B2B] border border-[#2A2A32] text-[#F5F5F7] text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
-                          >
-                            <Eye className="w-3.5 h-3.5 text-[#F24B3D]" />
-                            <span>Dossier</span>
-                          </button>
+                        <div className="flex items-center justify-end relative" onClick={(e) => e.stopPropagation()}>
+                          {viewMode === 'deleted' ? (
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setStatusModal({ open: true, employee: emp, action: 'restore' })}
+                                className="px-2.5 py-1.5 rounded-lg bg-sky-500/15 border border-sky-500/35 text-sky-300 text-xs font-semibold cursor-pointer"
+                              >
+                                Restore
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setStatusModal({ open: true, employee: emp, action: 'permanent-delete' })}
+                                className="px-2.5 py-1.5 rounded-lg bg-red-500/15 border border-red-500/35 text-red-300 text-xs font-semibold cursor-pointer"
+                              >
+                                Permanently Delete
+                              </button>
+                            </div>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                aria-label={`Actions for ${emp.fullName}`}
+                                onClick={() => setOpenMenuId((cur) => (cur === emp._id ? null : emp._id))}
+                                className="px-2.5 py-1.5 rounded-lg bg-[#1E1E24] hover:bg-[#2B2B2B] border border-[#2A2A32] text-[#F5F5F7] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                              >
+                                <span>Actions</span>
+                                <MoreVertical className="w-3.5 h-3.5 text-[#9CA0A8]" />
+                              </button>
+
+                              {openMenuId === emp._id && (
+                                <div className="absolute right-0 top-9 z-40 w-52 rounded-lg bg-[#16161A] border border-[#2A2A32] shadow-xl py-1 text-xs">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenMenuId(null);
+                                      handleViewEmployee(emp);
+                                    }}
+                                    className="w-full px-3 py-2 text-left text-[#F5F5F7] hover:bg-[#1E1E24] flex items-center gap-2 cursor-pointer"
+                                  >
+                                    <Eye className="w-3.5 h-3.5 text-[#9CA0A8]" />
+                                    <span>View Profile</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenMenuId(null);
+                                      setFormModal({ open: true, mode: 'edit', employee: emp });
+                                    }}
+                                    className="w-full px-3 py-2 text-left text-[#F5F5F7] hover:bg-[#1E1E24] flex items-center gap-2 cursor-pointer"
+                                  >
+                                    <Edit3 className="w-3.5 h-3.5 text-[#9CA0A8]" />
+                                    <span>Edit Employee</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenMenuId(null);
+                                      handleViewEmployee(emp);
+                                    }}
+                                    className="w-full px-3 py-2 text-left text-[#F5F5F7] hover:bg-[#1E1E24] flex items-center gap-2 cursor-pointer"
+                                  >
+                                    <Fingerprint className="w-3.5 h-3.5 text-[#9CA0A8]" />
+                                    <span>Manage Biometric Access</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenMenuId(null);
+                                      handleViewEmployee(emp);
+                                    }}
+                                    className="w-full px-3 py-2 text-left text-[#F5F5F7] hover:bg-[#1E1E24] flex items-center gap-2 cursor-pointer"
+                                  >
+                                    <CalendarCheck className="w-3.5 h-3.5 text-[#9CA0A8]" />
+                                    <span>View Attendance</span>
+                                  </button>
+
+                                  <div className="my-1 border-t border-[#2A2A32]" />
+
+                                  {emp.employmentStatus === 'ACTIVE' && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOpenMenuId(null);
+                                        setStatusModal({ open: true, employee: emp, action: 'suspend' });
+                                      }}
+                                      className="w-full px-3 py-2 text-left text-amber-300 hover:bg-[#1E1E24] flex items-center gap-2 cursor-pointer"
+                                    >
+                                      <PauseCircle className="w-3.5 h-3.5" />
+                                      <span>Suspend Employee</span>
+                                    </button>
+                                  )}
+
+                                  {['SUSPENDED', 'INACTIVE'].includes(emp.employmentStatus) && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOpenMenuId(null);
+                                        setStatusModal({ open: true, employee: emp, action: 'reactivate' });
+                                      }}
+                                      className="w-full px-3 py-2 text-left text-emerald-300 hover:bg-[#1E1E24] flex items-center gap-2 cursor-pointer"
+                                    >
+                                      <RotateCcw className="w-3.5 h-3.5" />
+                                      <span>Reactivate Employee</span>
+                                    </button>
+                                  )}
+
+                                  {emp.employmentStatus !== 'TERMINATED' && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOpenMenuId(null);
+                                        setStatusModal({ open: true, employee: emp, action: 'terminate' });
+                                      }}
+                                      className="w-full px-3 py-2 text-left text-red-300 hover:bg-[#1E1E24] flex items-center gap-2 cursor-pointer"
+                                    >
+                                      <Ban className="w-3.5 h-3.5" />
+                                      <span>Terminate Employment</span>
+                                    </button>
+                                  )}
+
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenMenuId(null);
+                                      setStatusModal({ open: true, employee: emp, action: 'delete' });
+                                    }}
+                                    className="w-full px-3 py-2 text-left text-red-400 hover:bg-[#1E1E24] flex items-center gap-2 cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                    <span>Delete Employee</span>
+                                  </button>
+                                </div>
+                              )}
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -436,14 +764,35 @@ export default function Employees({ onNavigate }) {
         }}
       />
 
-      {/* DEACTIVATE / REACTIVATE MODAL */}
+      {/* LIFECYCLE STATUS MODAL */}
       <EmployeeStatusModal
         isOpen={statusModal.open}
         employee={statusModal.employee}
         action={statusModal.action}
-        onClose={() => setStatusModal({ open: false, employee: null, action: 'deactivate' })}
+        onClose={() => setStatusModal({ open: false, employee: null, action: 'suspend' })}
         onSuccess={(_emp, msg) => {
           setFeedback({ type: 'success', message: msg || 'Employee status updated.' });
+          clearSelection();
+          loadData();
+        }}
+      />
+
+      {/* BULK OPERATION MODAL */}
+      <BulkEmployeeJobModal
+        isOpen={bulkModal.open}
+        action={bulkModal.action}
+        selectedCount={effectiveSelectedCount}
+        selectedIds={selectedIds}
+        selectAllMatching={selectAllMatching}
+        filters={{
+          branchId: branchFilter,
+          department: departmentFilter,
+          employmentStatus: statusFilter,
+          search: search.trim(),
+        }}
+        onClose={() => setBulkModal({ open: false, action: null })}
+        onCompleted={() => {
+          clearSelection();
           loadData();
         }}
       />

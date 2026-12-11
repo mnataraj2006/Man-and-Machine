@@ -151,6 +151,95 @@ const reactivateEmployee = async (req, res, next) => {
   }
 };
 
+const suspendEmployee = async (req, res, next) => {
+  try {
+    const { employee, biometricOutcome } = await employeeService.suspendEmployee(req.params.id, req.body || {}, req.user);
+    res.status(200).json({
+      success: true,
+      message: 'Employee suspended. Biometric templates and historical records preserved.',
+      employee,
+      biometricOutcome,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const terminateEmployee = async (req, res, next) => {
+  try {
+    const { employee, biometricOutcome } = await employeeService.terminateEmployee(req.params.id, req.body || {}, req.user);
+    res.status(200).json({
+      success: true,
+      message: 'Employee employment terminated. Historical records preserved.',
+      employee,
+      biometricOutcome,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const softDeleteEmployee = async (req, res, next) => {
+  try {
+    const result = await employeeService.softDeleteEmployee(req.params.id, req.body || {}, req.user);
+    res.status(200).json({
+      success: true,
+      message: 'Employee moved to Deleted Employees.',
+      ...result,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const restoreEmployee = async (req, res, next) => {
+  try {
+    const employee = await employeeService.restoreEmployee(req.params.id, req.body || {}, req.user);
+    res.status(200).json({
+      success: true,
+      message: `Employee restored to ${employee.employmentStatus.toLowerCase()} status.`,
+      employee,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const permanentDeleteEmployee = async (req, res, next) => {
+  try {
+    const result = await employeeService.permanentDeleteEmployee(req.params.id, req.user);
+    res.status(200).json({
+      success: true,
+      message: 'Employee permanently deleted.',
+      ...result,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const startBulkLifecycleJob = async (req, res, next) => {
+  try {
+    const job = await employeeService.startBulkEmployeeLifecycleJob(req.body || {}, req.user);
+    res.status(202).json({
+      success: true,
+      message: `Bulk ${job.action.toLowerCase()} job started for ${job.totalCount} employee(s).`,
+      job,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getBulkJobStatus = async (req, res, next) => {
+  try {
+    const job = await employeeService.getBulkEmployeeJobStatus(req.params.jobId, req.user);
+    res.status(200).json({ success: true, job });
+  } catch (err) {
+    next(err);
+  }
+};
+
 const listAttendanceNotifications = async (req, res, next) => {
   try {
     const data = await attendanceNotificationService.listAdminNotifications(req.user, req.query);
@@ -201,6 +290,13 @@ module.exports = {
   updateEmployeeBiometric,
   deactivateEmployee,
   reactivateEmployee,
+  suspendEmployee,
+  terminateEmployee,
+  softDeleteEmployee,
+  restoreEmployee,
+  permanentDeleteEmployee,
+  startBulkLifecycleJob,
+  getBulkJobStatus,
   listAttendanceNotifications,
   markAttendanceNotificationRead,
   markAllAttendanceNotificationsRead,

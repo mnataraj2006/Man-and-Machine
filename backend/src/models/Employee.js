@@ -5,7 +5,7 @@ const statusHistorySchema = new mongoose.Schema(
   {
     action: {
       type: String,
-      enum: ['CREATED', 'UPDATED', 'DEACTIVATED', 'REACTIVATED', 'BIOMETRIC_UPDATED'],
+      enum: ['CREATED', 'UPDATED', 'SUSPENDED', 'DEACTIVATED', 'REACTIVATED', 'TERMINATED', 'DELETED', 'RESTORED', 'BIOMETRIC_UPDATED'],
       required: true,
     },
     fromStatus: {
@@ -126,11 +126,73 @@ const employeeSchema = new mongoose.Schema(
     },
     employmentStatus: {
       type: String,
-      enum: ['ACTIVE', 'INACTIVE', 'ON_LEAVE', 'RESIGNED', 'TERMINATED'],
+      enum: ['ACTIVE', 'SUSPENDED', 'INACTIVE', 'ON_LEAVE', 'RESIGNED', 'TERMINATED'],
       default: 'ACTIVE',
       index: true,
     },
     exitDate: {
+      type: Date,
+      default: null,
+    },
+    suspensionDetails: {
+      reason: { type: String, trim: true, default: '' },
+      effectiveDate: { type: Date, default: null },
+      endDate: { type: Date, default: null },
+      notes: { type: String, trim: true, default: '' },
+      suspendedAt: { type: Date, default: null },
+      suspendedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    },
+    terminationDetails: {
+      terminationDate: { type: Date, default: null },
+      reason: { type: String, trim: true, default: '' },
+      notes: { type: String, trim: true, default: '' },
+      terminatedAt: { type: Date, default: null },
+      terminatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    },
+    isDeleted: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    deletedAt: {
+      type: Date,
+      default: null,
+    },
+    deletedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    deletionReason: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    previousEmploymentStatus: {
+      type: String,
+      default: '',
+    },
+    biometricAccessStatus: {
+      type: String,
+      enum: [
+        'NOT_CONFIGURED',
+        'AUTHORIZED',
+        'PENDING_RESTRICTION',
+        'RESTRICTED',
+        'PENDING_REVOCATION',
+        'REVOKED',
+        'PENDING_RESTORATION',
+        'UNSUPPORTED_DEVICE',
+        'SYNC_FAILED',
+      ],
+      default: 'NOT_CONFIGURED',
+    },
+    biometricAccessNote: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    biometricAccessUpdatedAt: {
       type: Date,
       default: null,
     },

@@ -16,6 +16,9 @@ import {
   CheckCircle2,
   X,
   ShieldCheck,
+  PauseCircle,
+  Ban,
+  Trash2,
 } from 'lucide-react';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
 import TrainerAvatar, { resolveMediaUrl } from '../../components/UI/TrainerAvatar.jsx';
@@ -161,23 +164,47 @@ export default function EmployeeProfile({ employeeId, onNavigate }) {
             <span>Edit Employee</span>
           </button>
 
-          {isActive ? (
+          {isActive && (
             <button
               type="button"
-              onClick={() => setStatusModal({ open: true, action: 'deactivate' })}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/35 text-xs font-bold uppercase tracking-wider text-amber-300 cursor-pointer"
+              onClick={() => setStatusModal({ open: true, action: 'suspend' })}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/35 text-xs font-bold uppercase tracking-wider text-amber-300 cursor-pointer"
             >
-              <Power className="w-3.5 h-3.5" />
-              <span>Deactivate</span>
+              <PauseCircle className="w-3.5 h-3.5" />
+              <span>Suspend</span>
             </button>
-          ) : (
+          )}
+
+          {['SUSPENDED', 'INACTIVE'].includes(employee.employmentStatus) && (
             <button
               type="button"
               onClick={() => setStatusModal({ open: true, action: 'reactivate' })}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/35 text-xs font-bold uppercase tracking-wider text-emerald-300 cursor-pointer"
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/35 text-xs font-bold uppercase tracking-wider text-emerald-300 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Reactivate</span>
+            </button>
+          )}
+
+          {employee.employmentStatus !== 'TERMINATED' && (
+            <button
+              type="button"
+              onClick={() => setStatusModal({ open: true, action: 'terminate' })}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/35 text-xs font-bold uppercase tracking-wider text-red-300 cursor-pointer"
+            >
+              <Ban className="w-3.5 h-3.5" />
+              <span>Terminate</span>
+            </button>
+          )}
+
+          {!employee.isDeleted && (
+            <button
+              type="button"
+              onClick={() => setStatusModal({ open: true, action: 'delete' })}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#1E1E24] hover:bg-red-500/15 border border-[#2A2A32] hover:border-red-500/35 text-xs font-bold uppercase tracking-wider text-red-300 cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Delete</span>
             </button>
           )}
         </div>
@@ -514,6 +541,10 @@ export default function EmployeeProfile({ employeeId, onNavigate }) {
         action={statusModal.action}
         onClose={() => setStatusModal({ open: false, action: 'deactivate' })}
         onSuccess={(_emp, msg) => {
+          if (statusModal.action === 'delete') {
+            goBack();
+            return;
+          }
           setFeedback(msg || 'Employee status updated.');
           loadProfile();
         }}
