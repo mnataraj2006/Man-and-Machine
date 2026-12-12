@@ -3346,12 +3346,32 @@ export default function BiometricDevices({ onNavigate = null }) {
                       <div className="space-y-2">
                         {deviceCommandsData.commands.map((cmd) => (
                           <div key={cmd._id} className="p-3 rounded-xl bg-[#16161A] border border-[#2A2A32] flex items-center justify-between gap-2">
-                            <div>
-                              <span className="font-mono font-bold text-[#F5F5F7]">{cmd.commandType}</span>
-                              <span className="mx-2 font-mono text-[11px] text-[#9CA0A8]">ID: {cmd.commandId}</span>
-                              <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-[#1E1E24] text-amber-300 border border-[#2A2A32]">
-                                {cmd.status}
-                              </span>
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-mono font-bold text-[#F5F5F7]">{cmd.commandType}</span>
+                                <span className="font-mono text-[11px] text-[#9CA0A8]">ID: {cmd.commandId}</span>
+                                {cmd.targetPin && (
+                                  <span className="font-mono text-[11px] text-sky-300">PIN: {cmd.targetPin}</span>
+                                )}
+                                <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-[#1E1E24] text-amber-300 border border-[#2A2A32]">
+                                  {cmd.status}
+                                </span>
+                                {Number(cmd.retryCount || 0) > 0 && (
+                                  <span className="text-[11px] font-mono text-amber-400">
+                                    Retries: {cmd.retryCount}/{cmd.maxRetries ?? 3}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-[#9CA0A8] mt-1 font-mono">
+                                {cmd.createdAt && <span>Queued: {new Date(cmd.createdAt).toLocaleString()}</span>}
+                                {cmd.sentAt && <span>Sent: {new Date(cmd.sentAt).toLocaleString()}</span>}
+                                {cmd.acknowledgedAt && <span>Ack: {new Date(cmd.acknowledgedAt).toLocaleString()}</span>}
+                              </div>
+                              {cmd.response && (
+                                <p className="text-emerald-300 font-mono text-[11px] mt-1 break-all">
+                                  Response: {cmd.response}
+                                </p>
+                              )}
                               {cmd.error && <p className="text-[#FF6A5E] text-[11px] mt-1">{cmd.error}</p>}
                             </div>
                             {['PENDING', 'SENT'].includes(cmd.status) && (

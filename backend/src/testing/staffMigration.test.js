@@ -263,6 +263,206 @@ async function run() {
     assert.ok(att, 'Migrated employee punch must record attendance');
     assert.strictEqual(att.clientProfileId, null, 'Employee punch must never map to a gym member');
 
+    // 8. Verify CREATE_NEW employee migration -> ADMS command generation -> dispatch -> ack -> OPERLOG -> delete & re-migrate
+    const prevRemoteSyncEnv = process.env.BIOMETRIC_REMOTE_USER_SYNC;
+    process.env.BIOMETRIC_REMOTE_USER_SYNC = 'true';
+    const BiometricDeviceCommand = require('../models/BiometricDeviceCommand');
+    const BiometricDeviceSyncJob = require('../models/BiometricDeviceSyncJob');
+    const BiometricEnrollment = require('../models/BiometricEnrollment');
+    const employeeService = require('../services/employeeService');
+
+    const admsDevice = await BiometricDevice.create({
+      deviceId: 799,
+      tenantId: tenantA._id,
+      branchId: branchA1._id,
+      deviceName: 'Staff X2008 Entry',
+      manufacturer: 'eSSL',
+      model: 'X2008',
+      serialNumber: 'X2008-STAFF-001',
+      status: 'ONLINE',
+      isActive: true,
+      supportsRemoteEnrollment: true,
+      capabilities: { supportsRemoteUserSync: true, allowLeadingZeros: false },
+    });
+
+    const csvCreateNew = [
+      'Full Name,External Employee ID,Phone Number,Department,Designation,Biometric Machine PIN',
+      'Vikram Nair,OLD-201,9876543221,Training,Coach,701',
+    ].join('\n');
+
+    const createSession2 = await api('/api/migration/sessions', {
+      method: 'POST',
+      token: tokenA,
+      body: { name: 'Staff Create New ADMS', migrationType: 'STAFF', scenario: 'SOFTWARE_ONLY', branchId: String(branchA1._id) },
+    });
+    assert.strictEqual(createSession2.status, 201);
+    const sid2 = createSession2.data.session._id;
+
+    const form2 = new FormData();
+    form2.append('file', new Blob([csvCreateNew], { type: 'text/csv' }), 'staff_create_new.csv');
+    form2.append('category', 'EMPLOYEES');
+    const up2 = await api(`/api/migration/sessions/${sid2}/upload`, {
+      method: 'POST',
+      token: tokenA,
+      formData: form2,
+    });
+    assert.strictEqual(up2.status, 200);
+    const up2Data = up2.data;
+    const map2 = up2Data.mappingResult?.mappings || up2Data.session.columnMappings[up2Data.sourceId];
+
+    await api(`/api/migration/sessions/${sid2}/config`, {
+      method: 'PUT',
+      token: tokenA,
+      body: {
+        columnMappings: { [up2Data.sourceId]: map2 },
+        config: {
+          destinationBranchId: String(branchA1._id),
+          staffBiometricMode: 'CREATE_NEW',
+          selectedDeviceIds: [String(admsDevice._id)],
+          staffBiometricConsentConfirmed: true,
+        },
+      },
+    });
+    const restage2 = await api(`/api/migration/sessions/${sid2}/restage`, { method: 'POST', token: tokenA, body: { sourceId: up2Data.sourceId } });
+    assert.strictEqual(restage2.status, 200, JSON.stringify(restage2.data));
+    const prev2 = await api(`/api/migration/sessions/${sid2}/preview`, { method: 'POST', token: tokenA });
+    assert.strictEqual(prev2.status, 200, JSON.stringify(prev2.data));
+    const app2 = await api(`/api/migration/sessions/${sid2}/approve`, { method: 'POST', token: tokenA, body: { note: 'Approved' } });
+    assert.strictEqual(app2.status, 200, JSON.stringify(app2.data));
+    await migrationExecutionService.executeMigrationSession({
+      sessionId: sid2,
+      tenantId: tenantA._id,
+      actorUserId: adminA._id,
+    });
+
+    const vikram = await Employee.findOne({ tenantId: tenantA._id, legacyEmployeeId: 'OLD-201' }).lean();
+    assert.ok(vikram, 'Vikram must be created');
+    assert.strictEqual(vikram.biometricUserId, '701', 'Original PIN 701 must be preserved');
+
+    const queuedCmd = await BiometricDeviceCommand.findOne({
+      deviceId: admsDevice._id,
+      targetPin: '701',
+      commandType: 'DATA_UPDATE_USERINFO',
+    }).lean();
+    const vikramJobs = await BiometricDeviceSyncJob.find({ employeeId: vikram._id }).lean();
+    assert.ok(
+      queuedCmd,
+      `Employee migration CREATE_NEW must generate DATA_UPDATE_USERINFO command (empStatus=${vikram.biometricEnrollmentStatus}, empErr=${vikram.biometricError}, jobs=${JSON.stringify(vikramJobs)})`
+    );
+    assert.strictEqual(queuedCmd.status, 'PENDING');
+    assert.ok(queuedCmd.commandPayload.includes('PIN=701\tName=Vikram Nair'), `Unexpected payload: ${queuedCmd.commandPayload}`);
+
+    // Dispatch via ADMS getrequest
+    const dispatched = await biometricDeviceService.dispatchPendingCommandsForDevice(admsDevice);
+    assert.ok(dispatched.commandLines.some((l) => l.startsWith(`C:${queuedCmd.commandId}:DATA UPDATE USERINFO PIN=701`)));
+    const sentCmd = await BiometricDeviceCommand.findById(queuedCmd._id).lean();
+    assert.strictEqual(sentCmd.status, 'SENT');
+
+    // Acknowledge via ADMS devicecmd
+    await biometricDeviceService.handleAdmsDeviceCmdResponse(admsDevice.serialNumber, `ID=${queuedCmd.commandId}&Return=0&CMD=DATA UPDATE USERINFO`);
+    const ackCmd = await BiometricDeviceCommand.findById(queuedCmd._id).lean();
+    assert.strictEqual(ackCmd.status, 'ACKNOWLEDGED');
+    const ackJob = await BiometricDeviceSyncJob.findById(queuedCmd.syncJobId).lean();
+    assert.strictEqual(ackJob.status, 'ACKNOWLEDGED');
+
+    // Verify via OPERLOG
+    await biometricDeviceService.handleAdmsOperLog(admsDevice.serialNumber, 'USER PIN=701\tName=Vikram Nair\tPri=0\tGrp=1');
+    const verJob = await BiometricDeviceSyncJob.findById(queuedCmd.syncJobId).lean();
+    assert.strictEqual(verJob.status, 'VERIFIED');
+
+    // Test retrySessionBiometricSync on a FAILED employee sync job (ensures employee.fullName is resolved)
+    await BiometricDeviceSyncJob.updateOne({ _id: ackJob._id }, { $set: { status: 'FAILED', failureReason: 'Simulated transient error' } });
+    const retryRes = await migrationExecutionService.retrySessionBiometricSync({
+      sessionId: sid2,
+      tenantId: tenantA._id,
+      actorUserId: adminA._id,
+    });
+    assert.strictEqual(retryRes.acceptedCount, 1, `retrySessionBiometricSync failed: ${retryRes.message}`);
+
+    // Test command superseding without E11000 & stale SENT recovery
+    const cmdA = await biometricDeviceService.queueDeviceCommand(admsDevice._id, {
+      commandType: 'DATA_UPDATE_USERINFO',
+      pin: '702',
+      name: 'Old Name',
+    });
+    const cmdB = await biometricDeviceService.queueDeviceCommand(admsDevice._id, {
+      commandType: 'DATA_UPDATE_USERINFO',
+      pin: '702',
+      name: 'New Name',
+    });
+    const cmdAAfter = await BiometricDeviceCommand.findById(cmdA._id).lean();
+    assert.strictEqual(cmdAAfter.status, 'SUPERSEDED', 'Conflicting PENDING command must be superseded cleanly');
+    assert.strictEqual(cmdB.status, 'PENDING');
+
+    await BiometricDeviceCommand.updateOne(
+      { _id: cmdB._id },
+      { $set: { status: 'SENT', sentAt: new Date(Date.now() - 180 * 1000) } }
+    );
+    await biometricDeviceService.recoverStaleDeviceCommands(admsDevice._id, new Date());
+    const cmdBRecovered = await BiometricDeviceCommand.findById(cmdB._id).lean();
+    assert.strictEqual(cmdBRecovered.status, 'PENDING', 'Stale SENT command must be re-queued to PENDING');
+    assert.strictEqual(cmdBRecovered.retryCount, 1);
+
+    // Test delete & re-migrate employee with same PIN: must NOT block with PIN_CONFLICT and must issue a fresh command
+    await employeeService.softDeleteEmployee(vikram._id, { reason: 'Left' }, adminA);
+    // Simulate physical user removal from device (discoveredUsers cleared)
+    await BiometricDevice.updateOne({ _id: admsDevice._id }, { $set: { discoveredUsers: [] } });
+    const csvReMigrate = [
+      'Full Name,External Employee ID,Phone Number,Department,Designation,Biometric Machine PIN',
+      'Vikram Nair Rejoined,OLD-202,9876543222,Training,Coach,701',
+    ].join('\n');
+    const createSession3 = await api('/api/migration/sessions', {
+      method: 'POST',
+      token: tokenA,
+      body: { name: 'Staff Re-Migrate PIN 701', migrationType: 'STAFF', scenario: 'SOFTWARE_ONLY', branchId: String(branchA1._id) },
+    });
+    const sid3 = createSession3.data.session._id;
+    const form3 = new FormData();
+    form3.append('file', new Blob([csvReMigrate], { type: 'text/csv' }), 'staff_remigrate.csv');
+    form3.append('category', 'EMPLOYEES');
+    const up3 = await api(`/api/migration/sessions/${sid3}/upload`, {
+      method: 'POST',
+      token: tokenA,
+      formData: form3,
+    });
+    assert.strictEqual(up3.status, 200);
+    const up3Data = up3.data;
+    const map3 = up3Data.mappingResult?.mappings || up3Data.session.columnMappings[up3Data.sourceId];
+    await api(`/api/migration/sessions/${sid3}/config`, {
+      method: 'PUT',
+      token: tokenA,
+      body: {
+        columnMappings: { [up3Data.sourceId]: map3 },
+        config: {
+          destinationBranchId: String(branchA1._id),
+          staffBiometricMode: 'CREATE_NEW',
+          selectedDeviceIds: [String(admsDevice._id)],
+          staffBiometricConsentConfirmed: true,
+        },
+      },
+    });
+    const restage3 = await api(`/api/migration/sessions/${sid3}/restage`, { method: 'POST', token: tokenA, body: { sourceId: up3Data.sourceId } });
+    assert.strictEqual(restage3.status, 200, JSON.stringify(restage3.data));
+    const prev3 = await api(`/api/migration/sessions/${sid3}/preview`, { method: 'POST', token: tokenA });
+    assert.strictEqual(prev3.status, 200, JSON.stringify(prev3.data));
+    assert.strictEqual(prev3.data.previewSummary.idConflicts, 0, 'Deleted employee PIN must not cause PIN_CONFLICT');
+    const app3 = await api(`/api/migration/sessions/${sid3}/approve`, { method: 'POST', token: tokenA, body: { note: 'Approved' } });
+    assert.strictEqual(app3.status, 200, JSON.stringify(app3.data));
+    await migrationExecutionService.executeMigrationSession({
+      sessionId: sid3,
+      tenantId: tenantA._id,
+      actorUserId: adminA._id,
+    });
+    const freshCmd = await BiometricDeviceCommand.findOne({
+      deviceId: admsDevice._id,
+      targetPin: '701',
+      commandType: 'DATA_UPDATE_USERINFO',
+      status: 'PENDING',
+    }).lean();
+    assert.ok(freshCmd, 'Re-migrating deleted PIN 701 must queue a fresh PENDING command');
+    assert.ok(freshCmd.commandPayload.includes('Name=Vikram Nair Rejoined'));
+    process.env.BIOMETRIC_REMOTE_USER_SYNC = prevRemoteSyncEnv;
+
     console.log('ALL_STAFF_MIGRATION_TESTS_PASSED');
   } finally {
     await new Promise((resolve) => server.close(resolve));

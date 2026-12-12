@@ -1449,18 +1449,9 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
               if (rec.createdTargetModel === 'Employee' && rec.createdTargetId) {
                 empOr.push({ _id: rec.createdTargetId });
               }
-              if (d.legacyEmployeeId) {
+              if (d.legacyEmployeeId && rec.resolutionAction !== 'CREATE_NEW') {
                 const legTrim = String(d.legacyEmployeeId).trim();
                 empOr.push({ legacyEmployeeId: legTrim }, { employeeId: legTrim.toUpperCase() });
-              }
-              if (d.biometricPin) {
-                empOr.push({ biometricUserId: String(d.biometricPin).trim() });
-              }
-              if (d.fullName && targetBranchId) {
-                empOr.push({
-                  branchId: targetBranchId,
-                  fullName: new RegExp(`^${String(d.fullName).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
-                });
               }
               if (empOr.length > 0) {
                 emp = await Employee.findOne({ tenantId, isDeleted: { $ne: true }, $or: empOr });
@@ -1473,6 +1464,25 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
 
             if (emp && empAction !== 'CREATED') {
               empAction = rec.resolutionAction === 'UPDATE_EXISTING' ? 'UPDATED' : 'LINKED';
+              const wasDeleted = Boolean(emp.isDeleted);
+              if (wasDeleted) {
+                emp.isDeleted = false;
+                emp.deletedAt = null;
+                emp.deletedBy = null;
+                emp.deletionReason = '';
+                emp.employmentStatus = d.employmentStatus
+                  ? empStatus
+                  : (emp.previousEmploymentStatus && !INACTIVE_STATUSES.includes(emp.previousEmploymentStatus)
+                      ? emp.previousEmploymentStatus
+                      : 'ACTIVE');
+                emp.statusHistory.push({
+                  action: 'RESTORED',
+                  fromStatus: 'DELETED',
+                  toStatus: emp.employmentStatus,
+                  actorUserId: actorUserId || null,
+                  reason: `Restored via Staff Migration (${session.name})`,
+                });
+              }
               if (rec.resolutionAction === 'UPDATE_EXISTING') {
                 if (d.fullName) emp.fullName = d.fullName;
                 if (d.phone) emp.phone = d.phone;
@@ -1492,7 +1502,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                 await emp.save();
               } else {
                 // LINK_EXISTING: safely complete missing fields without overwriting existing data
-                let dirty = false;
+                let dirty = wasDeleted;
                 if (!emp.branchId && targetBranchId) { emp.branchId = targetBranchId; dirty = true; }
                 if (!emp.department && mappedDepartment) { emp.department = mappedDepartment; dirty = true; }
                 if (!emp.designation && mappedDesignation) { emp.designation = mappedDesignation; dirty = true; }
@@ -1599,6 +1609,32 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
 
                   if (staffBioMode === 'LINK_EXISTING') {
                     for (const dev of targetDevs) {
+                      const existingPinMapping = await BiometricUserMapping.findOne({
+                        deviceId: dev._id,
+                        biometricUserId: pin,
+                        status: 'ACTIVE',
+                      }).lean();
+                      if (
+                        existingPinMapping &&
+                        !(
+                          existingPinMapping.subjectType === 'EMPLOYEE' &&
+                          String(existingPinMapping.employeeId) === String(emp._id)
+                        )
+                      ) {
+                        let ownerActive = false;
+                        if (existingPinMapping.subjectType === 'CLIENT' && existingPinMapping.clientProfileId) {
+                          const ownerDoc = await ClientProfile.findById(existingPinMapping.clientProfileId).select('isDeleted status').lean();
+                          ownerActive = Boolean(ownerDoc && !ownerDoc.isDeleted && ownerDoc.status !== 'DELETED');
+                        } else if (existingPinMapping.subjectType === 'EMPLOYEE' && existingPinMapping.employeeId) {
+                          const ownerDoc = await Employee.findById(existingPinMapping.employeeId).select('isDeleted').lean();
+                          ownerActive = Boolean(ownerDoc && !ownerDoc.isDeleted);
+                        } else {
+                          ownerActive = true;
+                        }
+                        if (ownerActive) {
+                          throw new Error(`Biometric PIN ${pin} is already mapped to another active user on ${dev.deviceName}.`);
+                        }
+                      }
                       await BiometricUserMapping.findOneAndUpdate(
                         { deviceId: dev._id, biometricUserId: pin },
                         {
@@ -1608,13 +1644,14 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                             subjectType: 'EMPLOYEE',
                             employeeId: emp._id,
                             clientProfileId: null,
+                            trainerProfileId: null,
                             userId: null,
                             deviceId: dev._id,
                             branchId: dev.branchId,
                             status: 'ACTIVE',
                           },
                         },
-                        { upsert: true, new: true }
+                        { upsert: true, returnDocument: 'after' }
                       );
 
                       const discoveredUsers = Array.isArray(dev.discoveredUsers) ? dev.discoveredUsers : [];
@@ -1687,6 +1724,33 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                     let syncErrorMsg = '';
                     for (const dev of targetDevs) {
                       try {
+                        const existingPinMapping = await BiometricUserMapping.findOne({
+                          deviceId: dev._id,
+                          biometricUserId: pin,
+                          status: 'ACTIVE',
+                        }).lean();
+                        if (
+                          existingPinMapping &&
+                          !(
+                            existingPinMapping.subjectType === 'EMPLOYEE' &&
+                            String(existingPinMapping.employeeId) === String(emp._id)
+                          )
+                        ) {
+                          let ownerActive = false;
+                          if (existingPinMapping.subjectType === 'CLIENT' && existingPinMapping.clientProfileId) {
+                            const ownerDoc = await ClientProfile.findById(existingPinMapping.clientProfileId).select('isDeleted status').lean();
+                            ownerActive = Boolean(ownerDoc && !ownerDoc.isDeleted && ownerDoc.status !== 'DELETED');
+                          } else if (existingPinMapping.subjectType === 'EMPLOYEE' && existingPinMapping.employeeId) {
+                            const ownerDoc = await Employee.findById(existingPinMapping.employeeId).select('isDeleted').lean();
+                            ownerActive = Boolean(ownerDoc && !ownerDoc.isDeleted);
+                          } else {
+                            ownerActive = true;
+                          }
+                          if (ownerActive) {
+                            throw new Error(`Biometric PIN ${pin} is already mapped to another active user on ${dev.deviceName}.`);
+                          }
+                        }
+
                         await BiometricUserMapping.findOneAndUpdate(
                           { deviceId: dev._id, biometricUserId: pin },
                           {
@@ -1696,41 +1760,63 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                               subjectType: 'EMPLOYEE',
                               employeeId: emp._id,
                               clientProfileId: null,
+                              trainerProfileId: null,
                               userId: null,
                               deviceId: dev._id,
                               branchId: dev.branchId,
                               status: 'ACTIVE',
                             },
                           },
-                          { upsert: true, new: true }
-                        );
-
-                        const enr = await BiometricEnrollment.findOneAndUpdate(
-                          { subjectType: 'EMPLOYEE', employeeId: emp._id, branchId: emp.branchId },
-                          {
-                            $setOnInsert: {
-                              tenantId,
-                              subjectType: 'EMPLOYEE',
-                              employeeId: emp._id,
-                              branchId: emp.branchId,
-                              assignedDeviceId: dev._id,
-                              biometricUserId: pin,
-                              enrollmentOrigin: 'MIGRATED_NEW',
-                              enrollmentMethod: 'MANUAL_PHYSICAL',
-                              adminApprovalStatus: 'APPROVED',
-                              status: 'AWAITING_PHYSICAL_ENROLLMENT',
-                              deviceEnrollmentStatus: 'AWAITING_PHYSICAL',
-                              faceEnrollmentStatus: 'PENDING',
-                            },
-                          },
                           { upsert: true, returnDocument: 'after' }
                         );
+
+                        let enr = await BiometricEnrollment.findOne({
+                          subjectType: 'EMPLOYEE',
+                          employeeId: emp._id,
+                          branchId: emp.branchId,
+                        });
+                        const wasRevokedOrStale =
+                          enr &&
+                          (['REVOKED', 'FAILED', 'REJECTED'].includes(enr.status) ||
+                            String(enr.biometricUserId || '').trim() !== pin);
+                        if (!enr) {
+                          enr = await BiometricEnrollment.create({
+                            tenantId,
+                            subjectType: 'EMPLOYEE',
+                            employeeId: emp._id,
+                            branchId: emp.branchId,
+                            assignedDeviceId: dev._id,
+                            biometricUserId: pin,
+                            enrollmentOrigin: 'MIGRATED_NEW',
+                            enrollmentMethod: 'MANUAL_PHYSICAL',
+                            adminApprovalStatus: 'APPROVED',
+                            consentStatus: session.config?.staffBiometricConsentConfirmed ? 'GRANTED' : 'PENDING',
+                            status: 'AWAITING_PHYSICAL_ENROLLMENT',
+                            deviceEnrollmentStatus: 'AWAITING_PHYSICAL',
+                            faceEnrollmentStatus: 'PENDING',
+                          });
+                        } else if (wasRevokedOrStale) {
+                          enr.assignedDeviceId = dev._id;
+                          enr.biometricUserId = pin;
+                          enr.enrollmentOrigin = 'MIGRATED_NEW';
+                          enr.adminApprovalStatus = 'APPROVED';
+                          if (session.config?.staffBiometricConsentConfirmed) {
+                            enr.consentStatus = 'GRANTED';
+                          }
+                          enr.status = 'AWAITING_PHYSICAL_ENROLLMENT';
+                          enr.deviceEnrollmentStatus = 'AWAITING_PHYSICAL';
+                          enr.faceEnrollmentStatus = 'PENDING';
+                          enr.failureReason = '';
+                          enr.deviceUserSyncError = '';
+                          await enr.save();
+                        }
 
                         const syncRes = await syncEnrollmentDeviceUser({
                           enrollment: enr,
                           device: dev,
                           subject: emp,
                           adminUser: { _id: actorUserId || emp._id, role: 'ADMIN', tenantId },
+                          forceRetry: Boolean(wasRevokedOrStale),
                           remoteAdapter: admsRemoteAdapter,
                         });
                         if (syncRes?.job?.status === 'FAILED') {
@@ -2599,7 +2685,8 @@ const retrySessionBiometricSync = async ({ sessionId, tenantId, actorUserId = nu
         const res = await syncEnrollmentDeviceUser({
           enrollment,
           device,
-          clientProfile: clientProfile || employee,
+          clientProfile,
+          subject: employee,
           adminUser: actorObj,
           forceRetry: true,
           remoteAdapter: admsRemoteAdapter,
@@ -2728,6 +2815,7 @@ const getSessionBiometricSyncDetails = async ({
       .limit(pageSize)
       .populate('deviceId', 'deviceName serialNumber status')
       .populate('enrollmentId', 'status enrollmentOrigin existingEnrollmentVerificationStatus faceEnrollmentStatus fingerprintEnrollmentStatus')
+      .populate('deviceCommandId', 'commandId commandType status sentAt acknowledgedAt completedAt retryCount response error createdAt')
       .lean(),
     BiometricDeviceSyncJob.countDocuments(filter),
   ]);
@@ -2743,11 +2831,19 @@ const getSessionBiometricSyncDetails = async ({
     operation: j.operation,
     syncStatus: j.status,
     responseStatus: j.responseStatus || '',
-    failureReason: j.failureReason || '',
+    failureReason: j.failureReason || j.deviceCommandId?.error || '',
     attemptCount: j.attemptCount || 0,
     alreadyPresentOnDevice: Boolean(j.alreadyPresentOnDevice),
     enrollmentStatus: j.enrollmentId?.status || 'UNKNOWN',
     enrollmentOrigin: j.enrollmentId?.enrollmentOrigin || '',
+    commandId: j.commandId || j.deviceCommandId?.commandId || '',
+    commandType: j.deviceCommandId?.commandType || '',
+    commandStatus: j.deviceCommandId?.status || '',
+    queuedAt: j.deviceCommandId?.createdAt || j.createdAt || null,
+    sentAt: j.deviceCommandId?.sentAt || j.lastAttemptAt || null,
+    acknowledgedAt: j.deviceCommandId?.acknowledgedAt || j.acknowledgedAt || null,
+    retryCount: j.deviceCommandId?.retryCount ?? Math.max(0, (j.attemptCount || 1) - 1),
+    deviceResponse: j.deviceCommandId?.response || '',
     updatedAt: j.updatedAt,
   }));
 
@@ -2981,41 +3077,59 @@ const recoverStaffMigrationSession = async ({ sessionId, tenantId, actorUserId =
     }).lean();
 
     for (const prec of processedRecs) {
-      const emp = await Employee.findOne({ _id: prec.createdTargetId, tenantId });
+      const emp = await Employee.findOne({ _id: prec.createdTargetId, tenantId, isDeleted: { $ne: true } });
       if (!emp || ['INACTIVE', 'RESIGNED', 'TERMINATED'].includes(emp.employmentStatus)) continue;
       const pin = String(emp.biometricUserId || prec.normalizedData?.biometricPin || '').trim();
       if (!pin) continue;
 
-      const dev = devices.find((dv) => String(dv.branchId) === String(emp.branchId)) || devices[0];
-      if (!dev) continue;
+      const branchDevs = devices.filter((dv) => String(dv.branchId) === String(emp.branchId));
+      const targetDevs = branchDevs.length > 0 ? branchDevs : [devices[0]].filter(Boolean);
+      for (const dev of targetDevs) {
+        const existingActiveJob = await BiometricDeviceSyncJob.findOne({
+          tenantId,
+          employeeId: emp._id,
+          deviceId: dev._id,
+          biometricUserId: pin,
+          status: { $in: ['PENDING', 'SENT', 'ACKNOWLEDGED', 'VERIFIED'] },
+        }).lean();
+        if (existingActiveJob) continue;
 
-      const existingJob = await BiometricDeviceSyncJob.findOne({
-        tenantId,
-        employeeId: emp._id,
-        deviceId: dev._id,
-        biometricUserId: pin,
-      }).lean();
-      if (existingJob) continue;
+        const existingPinMapping = await BiometricUserMapping.findOne({
+          deviceId: dev._id,
+          biometricUserId: pin,
+          status: 'ACTIVE',
+        }).lean();
+        if (
+          existingPinMapping &&
+          !(existingPinMapping.subjectType === 'EMPLOYEE' && String(existingPinMapping.employeeId) === String(emp._id))
+        ) {
+          continue;
+        }
 
-      await BiometricUserMapping.findOneAndUpdate(
-        { deviceId: dev._id, biometricUserId: pin },
-        {
-          $set: {
-            tenantId,
-            biometricUserId: pin,
-            subjectType: 'EMPLOYEE',
-            employeeId: emp._id,
-            deviceId: dev._id,
-            branchId: dev.branchId,
-            status: 'ACTIVE',
+        await BiometricUserMapping.findOneAndUpdate(
+          { deviceId: dev._id, biometricUserId: pin },
+          {
+            $set: {
+              tenantId,
+              biometricUserId: pin,
+              subjectType: 'EMPLOYEE',
+              employeeId: emp._id,
+              clientProfileId: null,
+              trainerProfileId: null,
+              deviceId: dev._id,
+              branchId: dev.branchId,
+              status: 'ACTIVE',
+            },
           },
-        },
-        { upsert: true }
-      );
-      const enr = await BiometricEnrollment.findOneAndUpdate(
-        { subjectType: 'EMPLOYEE', employeeId: emp._id, branchId: emp.branchId },
-        {
-          $setOnInsert: {
+          { upsert: true }
+        );
+        let enr = await BiometricEnrollment.findOne({
+          subjectType: 'EMPLOYEE',
+          employeeId: emp._id,
+          branchId: emp.branchId,
+        });
+        if (!enr) {
+          enr = await BiometricEnrollment.create({
             tenantId,
             subjectType: 'EMPLOYEE',
             employeeId: emp._id,
@@ -3024,18 +3138,24 @@ const recoverStaffMigrationSession = async ({ sessionId, tenantId, actorUserId =
             biometricUserId: pin,
             enrollmentOrigin: session.config.staffBiometricMode === 'LINK_EXISTING' ? 'MIGRATED_EXISTING' : 'MIGRATED_NEW',
             status: 'AWAITING_PHYSICAL_ENROLLMENT',
-          },
-        },
-        { upsert: true, returnDocument: 'after' }
-      );
-      await syncEnrollmentDeviceUser({
-        enrollment: enr,
-        device: dev,
-        subject: emp,
-        adminUser: { _id: actorUserId || emp._id, role: 'ADMIN', tenantId },
-        remoteAdapter: admsRemoteAdapter,
-      }).catch(() => {});
-      recoveredSyncs += 1;
+          });
+        } else if (['REVOKED', 'FAILED', 'REJECTED'].includes(enr.status)) {
+          enr.assignedDeviceId = dev._id;
+          enr.biometricUserId = pin;
+          enr.status = 'AWAITING_PHYSICAL_ENROLLMENT';
+          enr.failureReason = '';
+          await enr.save();
+        }
+        await syncEnrollmentDeviceUser({
+          enrollment: enr,
+          device: dev,
+          subject: emp,
+          adminUser: { _id: actorUserId || emp._id, role: 'ADMIN', tenantId },
+          forceRetry: true,
+          remoteAdapter: admsRemoteAdapter,
+        }).catch(() => {});
+        recoveredSyncs += 1;
+      }
     }
   }
 

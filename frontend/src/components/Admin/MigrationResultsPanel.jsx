@@ -663,21 +663,22 @@ export default function MigrationResultsPanel({
                   <th className="py-2.5 px-3 font-medium">Type</th>
                   <th className="py-2.5 px-3 font-medium">Biometric PIN</th>
                   <th className="py-2.5 px-3 font-medium">Device</th>
+                  <th className="py-2.5 px-3 font-medium">Command</th>
                   <th className="py-2.5 px-3 font-medium">Sync Status</th>
                   <th className="py-2.5 px-3 font-medium">Enrollment Status</th>
-                  <th className="py-2.5 px-3 font-medium">Failure Reason</th>
+                  <th className="py-2.5 px-3 font-medium">Device Response / Error</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {tabLoading ? (
                   <tr>
-                    <td colSpan={7} className="py-8 text-center text-slate-500">
+                    <td colSpan={8} className="py-8 text-center text-slate-500">
                       Loading biometric sync records...
                     </td>
                   </tr>
                 ) : tabRecords.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-8 text-center text-slate-500">
+                    <td colSpan={8} className="py-8 text-center text-slate-500">
                       No biometric synchronization records found.
                     </td>
                   </tr>
@@ -687,7 +688,27 @@ export default function MigrationResultsPanel({
                       <td className="py-2.5 px-3 font-medium text-slate-900">{r.name}</td>
                       <td className="py-2.5 px-3 text-slate-600">{r.subjectType}</td>
                       <td className="py-2.5 px-3 font-mono text-slate-700">{r.biometricUserId}</td>
-                      <td className="py-2.5 px-3 text-slate-700">{r.deviceName}</td>
+                      <td className="py-2.5 px-3 text-slate-700">
+                        <div>{r.deviceName}</div>
+                        {r.deviceSerial && (
+                          <div className="text-[10px] font-mono text-slate-400">{r.deviceSerial}</div>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600">
+                        {r.commandId ? (
+                          <div>
+                            <span>{r.commandId}</span>
+                            {r.commandStatus && (
+                              <span className="ml-1 text-[10px] text-slate-400">({r.commandStatus})</span>
+                            )}
+                            {Number(r.retryCount || 0) > 0 && (
+                              <div className="text-[10px] text-amber-600">Retries: {r.retryCount}</div>
+                            )}
+                          </div>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
                       <td className="py-2.5 px-3">
                         <span
                           className={`inline-flex px-2 py-0.5 rounded text-[11px] font-medium border ${
@@ -700,9 +721,26 @@ export default function MigrationResultsPanel({
                         >
                           {r.syncStatus}
                         </span>
+                        {r.acknowledgedAt ? (
+                          <div className="text-[10px] text-slate-400 mt-0.5">
+                            Ack: {new Date(r.acknowledgedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                          </div>
+                        ) : r.sentAt ? (
+                          <div className="text-[10px] text-slate-400 mt-0.5">
+                            Sent: {new Date(r.sentAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                          </div>
+                        ) : null}
                       </td>
                       <td className="py-2.5 px-3 text-slate-600">{r.enrollmentStatus}</td>
-                      <td className="py-2.5 px-3 text-red-700 max-w-xs">{r.failureReason || '—'}</td>
+                      <td className="py-2.5 px-3 max-w-xs">
+                        {r.failureReason ? (
+                          <span className="text-red-700">{r.failureReason}</span>
+                        ) : r.deviceResponse ? (
+                          <span className="font-mono text-[11px] text-slate-600">{r.deviceResponse}</span>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
+                      </td>
                     </tr>
                   ))
                 )}

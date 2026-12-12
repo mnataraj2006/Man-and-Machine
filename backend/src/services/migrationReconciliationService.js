@@ -395,11 +395,17 @@ const stageAndReconcileSourceRows = async ({
 
   const staffPins = new Set([
     ...existingTrainers.map((t) => String(t.biometricUserId || '').trim()).filter(Boolean),
-    ...existingEmployees.map((e) => String(e.biometricUserId || '').trim()).filter(Boolean),
+    ...existingEmployees
+      .filter((e) => !e.isDeleted)
+      .map((e) => String(e.biometricUserId || '').trim())
+      .filter(Boolean),
   ]);
 
   const memberPinSet = new Set([
-    ...existingClients.map((c) => String(c.clientId || '').trim()).filter(Boolean),
+    ...existingClients
+      .filter((c) => !c.isDeleted && c.status !== 'DELETED')
+      .map((c) => String(c.clientId || '').trim())
+      .filter(Boolean),
     ...existingMappings
       .filter((m) => (m.subjectType || 'CLIENT') === 'CLIENT')
       .map((m) => String(m.biometricUserId || '').trim())
@@ -418,7 +424,7 @@ const stageAndReconcileSourceRows = async ({
       if (p) empByPhone.set(p, e);
     }
     if (e.email) empByEmail.set(String(e.email).trim().toLowerCase(), e);
-    if (e.biometricUserId) empByPin.set(String(e.biometricUserId).trim(), e);
+    if (!e.isDeleted && e.biometricUserId) empByPin.set(String(e.biometricUserId).trim(), e);
   }
 
   // Track source-internal duplicates & occurrence counts

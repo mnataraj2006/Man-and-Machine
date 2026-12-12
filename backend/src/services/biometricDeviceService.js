@@ -12,6 +12,8 @@ const PlatformAuditLog = require('../models/PlatformAuditLog');
 const PendingBiometricDevice = require('../models/PendingBiometricDevice');
 const Attendance = require('../models/Attendance');
 const ClientProfile = require('../models/ClientProfile');
+require('../models/Employee');
+require('../models/TrainerProfile');
 const Membership = require('../models/Membership');
 const User = require('../models/User');
 const {
@@ -2993,14 +2995,15 @@ const handleAdmsOperLog = async (
       }
       if (!discovered.name || !String(discovered.name).trim()) continue;
 
-      const enrollment = await BiometricEnrollment.findById(job.enrollmentId).populate('clientProfileId', 'name');
+      const enrollment = await BiometricEnrollment.findById(job.enrollmentId)
+        .populate('clientProfileId', 'name')
+        .populate('employeeId', 'fullName');
       if (!enrollment) continue;
-      if (String(enrollment.assignedDeviceId) !== String(device._id)) continue;
       if (String(enrollment.branchId) !== String(device.branchId)) continue;
       if (String(enrollment.biometricUserId || '').trim() !== String(job.biometricUserId).trim()) continue;
       if (['ENROLLED', 'REVOKED', 'REJECTED'].includes(enrollment.status)) continue;
 
-      const clientName = enrollment.clientProfileId?.name || job.clientName || '';
+      const clientName = enrollment.employeeId?.fullName || enrollment.clientProfileId?.name || job.clientName || '';
       if (clientName) {
         const normA = String(discovered.name).toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter((t) => t.length >= 2);
         const normB = String(clientName).toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter((t) => t.length >= 2);
@@ -3037,7 +3040,7 @@ const handleAdmsOperLog = async (
     const allConfirmedPins = Array.from(new Set([...confirmedFacePins, ...confirmedFpPins]));
 
     const enrollments = await BiometricEnrollment.find({
-      assignedDeviceId: device._id,
+      branchId: device.branchId,
       biometricUserId: { $in: allConfirmedPins },
       status: { $nin: ['REVOKED', 'REJECTED'] },
     });
@@ -3820,6 +3823,23 @@ const queueDeviceCommand = async (
     if (existingActive) {
       return existingActive;
     }
+    if (normalizedType === ALLOWED_REMOTE_USER_COMMAND && targetPin) {
+      await BiometricDeviceCommand.updateMany(
+        {
+          deviceId: device._id,
+          commandType: ALLOWED_REMOTE_USER_COMMAND,
+          targetPin,
+          status: 'PENDING',
+        },
+        {
+          $set: {
+            status: 'SUPERSEDED',
+            completedAt: new Date(),
+            error: 'Superseded by newer DATA_UPDATE_USERINFO command.',
+          },
+        }
+      );
+    }
   }
 
   const cmd = await BiometricDeviceCommand.create({
@@ -3977,39 +3997,25 @@ const cancelDeviceCommand = async (commandDocId, adminUser = null) => {
   return cmd;
 };
 
-const dispatchPendingCommandsForDevice = async (snOrDevice) => {
-  const device =
-    snOrDevice && typeof snOrDevice === 'object' && snOrDevice._id
-      ? snOrDevice
-      : await findActiveDeviceBySN(snOrDevice);
-  if (!device || !device.isActive || device.status === 'DISABLED' || device.status === 'REPLACED') {
-    return { device, commandLines: [] };
-  }
+const recoverStaleDeviceCommands = async (deviceId = null, now = new Date()) => {
+  const baseFilter = deviceId ? { deviceId } : {};
 
-  // Physical ADMS command dispatch is enabled unless explicitly disabled
-  if (process.env.ADMS_COMMAND_DISPATCH_ENABLED === 'false') {
-    return { device, commandLines: [] };
-  }
-
-  const now = new Date();
   // Expire stale commands and mark any linked sync jobs as FAILED (preserving manual fallback)
   const expiredCmds = await BiometricDeviceCommand.find({
-    deviceId: device._id,
+    ...baseFilter,
     status: { $in: ['PENDING', 'SENT'] },
     expiresAt: { $lt: now },
   });
   if (expiredCmds.length > 0) {
     await BiometricDeviceCommand.updateMany(
-      {
-        _id: { $in: expiredCmds.map((c) => c._id) },
-      },
-      { $set: { status: 'EXPIRED', error: 'Command expired before completion.' } }
+      { _id: { $in: expiredCmds.map((c) => c._id) } },
+      { $set: { status: 'EXPIRED', completedAt: now, error: 'Command expired before completion.' } }
     );
     for (const ec of expiredCmds) {
       if (['REVOKE_ACCESS', 'RESTORE_ACCESS'].includes(ec.accessControlAction) && ec.targetPin) {
         await BiometricEnrollment.updateOne(
           {
-            assignedDeviceId: device._id,
+            assignedDeviceId: ec.deviceId,
             biometricUserId: ec.targetPin,
             lastAccessCommandId: ec.commandId,
           },
@@ -4036,7 +4042,7 @@ const dispatchPendingCommandsForDevice = async (snOrDevice) => {
   // Re-queue timed-out SENT commands (older than 120s) or mark FAILED if retries exhausted
   const staleThreshold = new Date(now.getTime() - 120 * 1000);
   const staleSent = await BiometricDeviceCommand.find({
-    deviceId: device._id,
+    ...baseFilter,
     status: 'SENT',
     sentAt: { $lt: staleThreshold },
   });
@@ -4056,11 +4062,58 @@ const dispatchPendingCommandsForDevice = async (snOrDevice) => {
         });
       }
     } else {
+      if (sc.commandType === ALLOWED_REMOTE_USER_COMMAND && sc.targetPin) {
+        const newerPending = await BiometricDeviceCommand.findOne({
+          _id: { $ne: sc._id },
+          deviceId: sc.deviceId,
+          commandType: ALLOWED_REMOTE_USER_COMMAND,
+          targetPin: sc.targetPin,
+          status: 'PENDING',
+        })
+          .select('_id commandId')
+          .lean();
+        if (newerPending) {
+          sc.status = 'SUPERSEDED';
+          sc.completedAt = now;
+          sc.supersededByCommandId = newerPending.commandId || '';
+          sc.error = 'Superseded by newer pending command during timeout recovery.';
+          await sc.save();
+          continue;
+        }
+      }
       sc.status = 'PENDING';
       sc.retryCount += 1;
       await sc.save();
+      if (sc.syncJobId) {
+        await updateLinkedSyncJobOnCommandState(sc, {
+          jobStatus: 'PENDING',
+          enrollmentSyncStatus: 'PENDING',
+          enrollmentStatus: 'DEVICE_USER_SYNCING',
+          failureReason: '',
+          responseStatus: 'RETRY_QUEUED',
+        });
+      }
     }
   }
+  return { expiredCount: expiredCmds.length, recoveredSentCount: staleSent.length };
+};
+
+const dispatchPendingCommandsForDevice = async (snOrDevice) => {
+  const device =
+    snOrDevice && typeof snOrDevice === 'object' && snOrDevice._id
+      ? snOrDevice
+      : await findActiveDeviceBySN(snOrDevice);
+  if (!device || !device.isActive || device.status === 'DISABLED' || device.status === 'REPLACED') {
+    return { device, commandLines: [] };
+  }
+
+  // Physical ADMS command dispatch is enabled unless explicitly disabled
+  if (process.env.ADMS_COMMAND_DISPATCH_ENABLED === 'false') {
+    return { device, commandLines: [] };
+  }
+
+  const now = new Date();
+  await recoverStaleDeviceCommands(device._id, now);
 
   // Dispatch up to 20 PENDING allowlisted commands, prioritized by operational urgency
   const rawPending = await BiometricDeviceCommand.find({
@@ -4152,8 +4205,42 @@ const dispatchPendingCommandsForDevice = async (snOrDevice) => {
           }
         }
       } else {
-        if (!isRemoteUserSyncFeatureEnabled() || !deviceSupportsRemoteUserSync(device)) continue;
-        if (!isValidDataUpdateUserInfoPayload(cmd.commandPayload)) continue;
+        if (!isRemoteUserSyncFeatureEnabled() || !deviceSupportsRemoteUserSync(device)) {
+          const reason = !isRemoteUserSyncFeatureEnabled()
+            ? 'Remote user sync feature is disabled.'
+            : 'Device firmware does not support remote user synchronization.';
+          await BiometricDeviceCommand.updateOne(
+            { _id: cmd._id, status: 'PENDING' },
+            { $set: { status: 'FAILED', completedAt: now, error: reason } }
+          ).catch(() => {});
+          if (cmd.syncJobId) {
+            await updateLinkedSyncJobOnCommandState(cmd, {
+              jobStatus: 'FAILED',
+              enrollmentSyncStatus: 'FAILED',
+              enrollmentStatus: 'AWAITING_PHYSICAL_ENROLLMENT',
+              failureReason: reason,
+              responseStatus: !isRemoteUserSyncFeatureEnabled() ? 'FEATURE_DISABLED' : 'FIRMWARE_UNSUPPORTED',
+            });
+          }
+          continue;
+        }
+        if (!isValidDataUpdateUserInfoPayload(cmd.commandPayload)) {
+          const reason = 'Command payload failed strict ADMS USERINFO validation.';
+          await BiometricDeviceCommand.updateOne(
+            { _id: cmd._id, status: 'PENDING' },
+            { $set: { status: 'FAILED', completedAt: now, error: reason } }
+          ).catch(() => {});
+          if (cmd.syncJobId) {
+            await updateLinkedSyncJobOnCommandState(cmd, {
+              jobStatus: 'FAILED',
+              enrollmentSyncStatus: 'FAILED',
+              enrollmentStatus: 'AWAITING_PHYSICAL_ENROLLMENT',
+              failureReason: reason,
+              responseStatus: 'INVALID_PAYLOAD',
+            });
+          }
+          continue;
+        }
       }
     }
 
@@ -4231,8 +4318,8 @@ const handleAdmsDeviceCmdResponse = async (sn, rawBody) => {
       continue;
     }
 
-    // Idempotent handling for duplicate acknowledgements
-    if (['COMPLETED', 'ACKNOWLEDGED', 'FAILED', 'EXPIRED', 'CANCELLED'].includes(cmd.status)) {
+    // Idempotent handling for duplicate acknowledgements or superseded commands
+    if (['COMPLETED', 'ACKNOWLEDGED', 'FAILED', 'EXPIRED', 'CANCELLED', 'SUPERSEDED'].includes(cmd.status)) {
       continue;
     }
 
@@ -5000,6 +5087,8 @@ const verifyAndReconcileEnrollment = async (
   const BiometricEnrollment = require('../models/BiometricEnrollment');
   const Employee = require('../models/Employee');
   const ClientProfile = require('../models/ClientProfile');
+require('../models/Employee');
+require('../models/TrainerProfile');
   const Attendance = require('../models/Attendance');
 
   const tenantFilter = getTenantFilter(adminUser);
@@ -5503,6 +5592,7 @@ module.exports = {
   getDeviceCommands,
   cancelDeviceCommand,
   dispatchPendingCommandsForDevice,
+  recoverStaleDeviceCommands,
   handleAdmsDeviceCmdResponse,
   findActiveDeviceBySN,
   findMostRecentDeletedDeviceBySN,

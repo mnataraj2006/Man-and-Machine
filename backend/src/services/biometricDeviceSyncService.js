@@ -7,10 +7,15 @@ const BiometricUserMapping = require('../models/BiometricUserMapping');
 const BiometricDeviceSyncJob = require('../models/BiometricDeviceSyncJob');
 const BiometricDeviceLog = require('../models/BiometricDeviceLog');
 const BiometricDeviceCommand = require('../models/BiometricDeviceCommand');
+require('../models/Employee');
+require('../models/TrainerProfile');
 const {
   assertAdminBranchAccess,
   ALLOWED_REMOTE_USER_COMMAND,
+  ALLOWED_DELETE_USER_COMMAND,
+  buildDataUpdateUserInfoPayload,
   queueDeviceCommand,
+  recoverStaleDeviceCommands,
 } = require('./biometricDeviceService');
 const { findSupportedModel } = require('./biometricAdapters/deviceCatalog');
 
@@ -51,14 +56,23 @@ const admsRemoteAdapter = async ({ device, biometricUserId, name, syncJob = null
   const cleanPin = String(biometricUserId || '').trim();
   const spec = findSupportedModel(device?.manufacturer, device?.model);
   const allowLeadingZeros = Boolean(device?.capabilities?.allowLeadingZeros || spec?.pinConstraints?.allowLeadingZeros);
+  const built = buildDataUpdateUserInfoPayload({ pin: cleanPin, name, allowLeadingZeros });
   const existingActiveCmd = await BiometricDeviceCommand.findOne({
     deviceId: device._id,
     commandType: ALLOWED_REMOTE_USER_COMMAND,
-    targetPin: cleanPin,
+    targetPin: built.cleanPin,
+    commandPayload: built.payload,
+    accessControlAction: { $in: ['', 'USER_SYNC'] },
     status: { $in: ['PENDING', 'SENT'] },
   }).sort({ createdAt: -1 });
 
   if (existingActiveCmd) {
+    if (syncJob?._id && !existingActiveCmd.syncJobId) {
+      await BiometricDeviceCommand.updateOne(
+        { _id: existingActiveCmd._id, syncJobId: null },
+        { $set: { syncJobId: syncJob._id } }
+      ).catch(() => {});
+    }
     return {
       ok: true,
       queued: existingActiveCmd.status === 'PENDING' || existingActiveCmd.status === 'SENT',
@@ -113,7 +127,7 @@ const syncEnrollmentDeviceUser = async ({
   const resolvedSubjectId =
     extractRefId(subject?._id) || extractRefId(enrollment?.[subjectField]) || extractRefId(clientProfile?._id) || null;
   const resolvedSubjectName =
-    subject?.name || subject?.fullName || clientProfile?.name || '';
+    subject?.name || subject?.fullName || clientProfile?.name || clientProfile?.fullName || '';
 
   if (!enrollment || !device || !resolvedSubjectId) {
     const err = new Error('Enrollment, device, and subject profile are required for device user sync.');
@@ -161,6 +175,10 @@ const syncEnrollmentDeviceUser = async ({
       const ClientProfile = mongoose.model('ClientProfile');
       const ownerDoc = await ClientProfile.findById(ownerId).select('_id status isDeleted').lean();
       ownerStillExists = Boolean(ownerDoc && !ownerDoc.isDeleted && ownerDoc.status !== 'DELETED');
+    } else if (existingMapping.subjectType === 'EMPLOYEE') {
+      const Employee = mongoose.model('Employee');
+      const ownerDoc = await Employee.findById(ownerId).select('_id isDeleted').lean();
+      ownerStillExists = Boolean(ownerDoc && !ownerDoc.isDeleted);
     }
 
     if (!ownerStillExists) {
@@ -187,7 +205,8 @@ const syncEnrollmentDeviceUser = async ({
   }
 
   // 2. Idempotency: reuse existing active/verified sync job unless forceRetry is requested
-  if (!forceRetry) {
+  // or a deletion/revocation occurred after the job was created.
+  if (!forceRetry && enrollment.status !== 'REVOKED') {
     const existingJob = await BiometricDeviceSyncJob.findOne({
       enrollmentId: enrollment._id,
       deviceId: device._id,
@@ -196,13 +215,24 @@ const syncEnrollmentDeviceUser = async ({
     }).sort({ createdAt: -1 });
 
     if (existingJob) {
-      return { job: existingJob, enrollment, idempotentReused: true };
+      const deletedAfterJob = await BiometricDeviceCommand.findOne({
+        deviceId: device._id,
+        targetPin: cleanBioId,
+        commandType: ALLOWED_DELETE_USER_COMMAND,
+        status: { $in: ['PENDING', 'SENT', 'ACKNOWLEDGED', 'COMPLETED'] },
+        createdAt: { $gte: existingJob.createdAt },
+      })
+        .select('_id')
+        .lean();
+      if (!deletedAfterJob) {
+        return { job: existingJob, enrollment, idempotentReused: true };
+      }
     }
   }
 
   const now = new Date();
   const discovered = (device.discoveredUsers || []).find(
-    (u) => String(u.biometricUserId || '').trim() === cleanBioId
+    (u) => String(u.pin || u.biometricUserId || '').trim() === cleanBioId
   );
 
   const jobSubjectFields = {
@@ -533,7 +563,10 @@ const retryDeviceUserSync = async (enrollmentId, adminUser = null, { remoteAdapt
     throw err;
   }
 
-  const enrollment = await BiometricEnrollment.findById(enrollmentId).populate('clientProfileId');
+  const enrollment = await BiometricEnrollment.findById(enrollmentId)
+    .populate('clientProfileId')
+    .populate('employeeId')
+    .populate({ path: 'trainerProfileId', populate: { path: 'userId', select: 'name fullName' } });
   if (!enrollment) {
     const err = new Error('Enrollment not found.');
     err.statusCode = 404;
@@ -566,10 +599,17 @@ const retryDeviceUserSync = async (enrollmentId, adminUser = null, { remoteAdapt
   }
   assertAdminBranchAccess(adminUser, device.branchId);
 
+  const resolvedSubject =
+    enrollment.employeeId ||
+    (enrollment.trainerProfileId
+      ? { _id: enrollment.trainerProfileId._id, name: enrollment.trainerProfileId.userId?.name || enrollment.trainerProfileId.name || '' }
+      : null);
+
   return syncEnrollmentDeviceUser({
     enrollment,
     device,
     clientProfile: enrollment.clientProfileId,
+    subject: resolvedSubject,
     adminUser,
     forceRetry: true,
     remoteAdapter,
@@ -601,6 +641,9 @@ const processRetryableSyncJobs = async ({ limit = 10, remoteAdapter = null } = {
   }
 
   const now = new Date();
+  if (typeof recoverStaleDeviceCommands === 'function') {
+    await recoverStaleDeviceCommands(null, now).catch(() => {});
+  }
   const candidates = await BiometricDeviceSyncJob.find({
     status: 'FAILED',
     operation: 'CREATE_DEVICE_USER',
@@ -625,7 +668,10 @@ const processRetryableSyncJobs = async ({ limit = 10, remoteAdapter = null } = {
     }
 
     const [enrollment, device] = await Promise.all([
-      BiometricEnrollment.findById(job.enrollmentId).populate('clientProfileId'),
+      BiometricEnrollment.findById(job.enrollmentId)
+        .populate('clientProfileId')
+        .populate('employeeId')
+        .populate({ path: 'trainerProfileId', populate: { path: 'userId', select: 'name fullName' } }),
       BiometricDevice.findById(job.deviceId),
     ]);
 
@@ -642,10 +688,19 @@ const processRetryableSyncJobs = async ({ limit = 10, remoteAdapter = null } = {
       continue;
     }
 
+    const resolvedSubject =
+      enrollment.employeeId ||
+      (enrollment.trainerProfileId
+        ? { _id: enrollment.trainerProfileId._id, name: enrollment.trainerProfileId.userId?.name || enrollment.trainerProfileId.name || '' }
+        : job.clientName
+          ? { _id: job.employeeId || job.trainerProfileId || job.clientProfileId, name: job.clientName }
+          : null);
+
     await syncEnrollmentDeviceUser({
       enrollment,
       device,
       clientProfile: enrollment.clientProfileId,
+      subject: resolvedSubject,
       forceRetry: true,
       remoteAdapter,
     });
