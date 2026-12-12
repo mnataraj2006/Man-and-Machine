@@ -155,6 +155,7 @@ const migrationSessionSchema = new mongoose.Schema(
       createMissingDepartments: { type: Boolean, default: true },
       createMissingDesignations: { type: Boolean, default: true },
       staffBiometricConsentConfirmed: { type: Boolean, default: false },
+      useEmployeeIdAsBiometricPin: { type: Boolean, default: true },
       sourcePlatform: { type: String, trim: true, default: 'GENERIC_SPREADSHEET' },
       financialImportMode: {
         type: String,

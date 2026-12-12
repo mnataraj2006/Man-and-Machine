@@ -400,6 +400,10 @@ export default function StaffMigrationWizard({
       setColumnMapping(autoMap);
       setAutoDetectedMapping(autoMap);
       await loadSessionState(sid, 1);
+      const mappedTargets = Object.values(autoMap || {});
+      if ((mappedTargets.includes('biometricPin') || mappedTargets.includes('legacyEmployeeId')) && devices.length > 0) {
+        setStaffBiometricMode((prev) => (prev === 'IMPORT_ONLY' ? 'CREATE_NEW' : prev));
+      }
       setNotice(`Detected ${upRes.rowCount || 0} employee record(s) from ${file.name}.`);
       setStep(2);
     } catch (err) {
@@ -425,6 +429,8 @@ export default function StaffMigrationWizard({
         columnMappings: { [empSource.sourceId]: columnMapping },
         config: {
           destinationBranchId: destinationBranchId || null,
+          staffBiometricMode,
+          useEmployeeIdAsBiometricPin: true,
           departmentMappings,
           designationMappings,
           branchMappings,

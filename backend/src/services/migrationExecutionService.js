@@ -1519,12 +1519,23 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                 }
               }
             } else {
-              const nextCompanyEmpId = await employeeService.getNextEmployeeId({ tenantId });
+              const rawLegacyEmpId = String(d.legacyEmployeeId || '').trim();
+              let assignedEmpId = '';
+              if (rawLegacyEmpId) {
+                const upperEmpId = rawLegacyEmpId.toUpperCase();
+                const existingWithId = await Employee.findOne({ tenantId, employeeId: upperEmpId }).select('_id').lean();
+                if (!existingWithId) {
+                  assignedEmpId = upperEmpId;
+                }
+              }
+              if (!assignedEmpId) {
+                assignedEmpId = await employeeService.getNextEmployeeId({ tenantId });
+              }
               emp = await Employee.create({
                 tenantId,
                 branchId: targetBranchId,
-                employeeId: nextCompanyEmpId,
-                legacyEmployeeId: d.legacyEmployeeId || '',
+                employeeId: assignedEmpId,
+                legacyEmployeeId: rawLegacyEmpId,
                 fullName: d.fullName,
                 phone: String(d.phone || '').trim(),
                 email: d.email || '',
@@ -1785,7 +1796,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                         let enr = await BiometricEnrollment.findOne({
                           subjectType: 'EMPLOYEE',
                           employeeId: emp._id,
-                          branchId: emp.branchId,
+                          assignedDeviceId: dev._id,
                         });
                         const wasRevokedOrStale =
                           enr &&
@@ -1842,6 +1853,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                       emp.biometricEnrollmentStatus = 'ERROR';
                       emp.biometricError = syncErrorMsg;
                       await emp.save().catch(() => {});
+                      rec.previousSnapshot = { ...(rec.previousSnapshot || {}), biometricSyncError: syncErrorMsg };
                     }
                   }
                 }
@@ -1849,10 +1861,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                  emp.biometricEnrollmentStatus = 'ERROR';
                  emp.biometricError = bioErr.message || 'Biometric preparation failed.';
                  await emp.save().catch(() => {});
-                 rec.previousSnapshot = {
-                   ...(rec.previousSnapshot || {}),
-                   biometricError: emp.biometricError,
-                 };
+                 rec.previousSnapshot = { ...(rec.previousSnapshot || {}), biometricSyncError: emp.biometricError, biometricError: emp.biometricError };
                }
               }
             }

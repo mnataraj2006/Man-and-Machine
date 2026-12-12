@@ -246,6 +246,10 @@ const applyMappingToRow = ({ rawRow, mapping = {}, category, dateFormat = 'AUTO'
     out.employmentStatus = normalizeEmployeeStatus(out.employmentStatus);
     // Preserve biometricPin strictly as string with leading zeros
     if (out.biometricPin !== undefined) out.biometricPin = String(out.biometricPin || '').trim();
+    // If source uses a single Employee ID as biometric PIN and no separate Biometric PIN column was mapped
+    if (!out.biometricPin && out.legacyEmployeeId && sessionConfig?.useEmployeeIdAsBiometricPin !== false) {
+      out.biometricPin = out.legacyEmployeeId;
+    }
   }
 
   return out;
@@ -332,8 +336,11 @@ const stageAndReconcileSourceRows = async ({
   const dateFormat = session.config?.dateFormat || 'AUTO';
 
   const BiometricDeviceCommand = require('../models/BiometricDeviceCommand');
+  const BiometricDevice = require('../models/BiometricDevice');
+  const { deviceSupportsAlphanumericPin } = require('./biometricDeviceService');
+  const selectedDevIds = Array.isArray(session.config?.selectedDeviceIds) ? session.config.selectedDeviceIds : [];
   // Preload tenant identity indexes in memory for O(1) matching (avoids N+1 queries)
-  const [existingClients, existingMappings, existingTrainers, existingEmployees, pendingDeleteCmds] = await Promise.all([
+  const [existingClients, existingMappings, existingTrainers, existingEmployees, pendingDeleteCmds, selectedDeviceDocs] = await Promise.all([
     ClientProfile.find({ tenantId })
       .select('_id clientId legacyMemberId name phone email branchId isDeleted status')
       .lean(),
@@ -353,6 +360,9 @@ const stageAndReconcileSourceRows = async ({
     })
       .select('targetPin deviceId')
       .lean(),
+    selectedDevIds.length > 0 && session.config?.staffBiometricMode !== 'IMPORT_ONLY'
+      ? BiometricDevice.find({ _id: { $in: selectedDevIds }, tenantId, isDeleted: { $ne: true } }).lean()
+      : Promise.resolve([]),
   ]);
 
   const pendingDeletePins = new Set(
@@ -755,6 +765,17 @@ const stageAndReconcileSourceRows = async ({
         matchStatus = 'PIN_CONFLICT';
         resolutionAction = 'PENDING';
         matchEvidence.push(`Biometric cleanup pending on device for PIN "${pin}". Complete deletion before re-importing.`);
+      } else if (
+        pin &&
+        /[A-Za-z]/.test(pin) &&
+        selectedDeviceDocs.some((dev) => !deviceSupportsAlphanumericPin(dev))
+      ) {
+        const incompatDev = selectedDeviceDocs.find((dev) => !deviceSupportsAlphanumericPin(dev));
+        matchStatus = 'DEVICE_CONFLICT';
+        resolutionAction = 'PENDING';
+        matchEvidence.push(
+          `Alphanumeric PIN "${pin}" is incompatible with numeric-only device "${incompatDev?.deviceName || incompatDev?.model}". Map a numeric Biometric PIN or select a compatible device.`
+        );
       } else if (pin && memberPinSet.has(pin)) {
         matchStatus = 'PIN_CONFLICT';
         resolutionAction = 'PENDING';
