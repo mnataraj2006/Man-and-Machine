@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Download,
   Fingerprint,
   RefreshCw,
@@ -56,6 +58,7 @@ export default function MigrationResultsPanel({
   const [importFeedback, setImportFeedback] = useState(null);
   const [rollbackPreview, setRollbackPreview] = useState(null);
   const [rollbackBusy, setRollbackBusy] = useState(false);
+  const [expandedSyncRowId, setExpandedSyncRowId] = useState(null);
 
   useEffect(() => {
     setSyncSummary(externalSyncSummary || session?.biometricSyncSummary || {});
@@ -660,89 +663,157 @@ export default function MigrationResultsPanel({
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
                 <tr>
                   <th className="py-2.5 px-3 font-medium">Name</th>
-                  <th className="py-2.5 px-3 font-medium">Type</th>
                   <th className="py-2.5 px-3 font-medium">Biometric PIN</th>
-                  <th className="py-2.5 px-3 font-medium">Device</th>
-                  <th className="py-2.5 px-3 font-medium">Command</th>
+                  <th className="py-2.5 px-3 font-medium">Target Device</th>
                   <th className="py-2.5 px-3 font-medium">Sync Status</th>
-                  <th className="py-2.5 px-3 font-medium">Enrollment Status</th>
-                  <th className="py-2.5 px-3 font-medium">Device Response / Error</th>
+                  <th className="py-2.5 px-3 font-medium">Command Status</th>
+                  <th className="py-2.5 px-3 font-medium">Retries</th>
+                  <th className="py-2.5 px-3 font-medium">Last Updated</th>
+                  <th className="py-2.5 px-3 font-medium">Failure Reason</th>
+                  <th className="py-2.5 px-3 font-medium text-right">Diagnostics</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {tabLoading ? (
                   <tr>
-                    <td colSpan={8} className="py-8 text-center text-slate-500">
+                    <td colSpan={9} className="py-8 text-center text-slate-500">
                       Loading biometric sync records...
                     </td>
                   </tr>
                 ) : tabRecords.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="py-8 text-center text-slate-500">
+                    <td colSpan={9} className="py-8 text-center text-slate-500">
                       No biometric synchronization records found.
                     </td>
                   </tr>
                 ) : (
-                  tabRecords.map((r) => (
-                    <tr key={r._id} className="hover:bg-slate-50">
-                      <td className="py-2.5 px-3 font-medium text-slate-900">{r.name}</td>
-                      <td className="py-2.5 px-3 text-slate-600">{r.subjectType}</td>
-                      <td className="py-2.5 px-3 font-mono text-slate-700">{r.biometricUserId}</td>
-                      <td className="py-2.5 px-3 text-slate-700">
-                        <div>{r.deviceName}</div>
-                        {r.deviceSerial && (
-                          <div className="text-[10px] font-mono text-slate-400">{r.deviceSerial}</div>
-                        )}
-                      </td>
-                      <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600">
-                        {r.commandId ? (
-                          <div>
-                            <span>{r.commandId}</span>
-                            {r.commandStatus && (
-                              <span className="ml-1 text-[10px] text-slate-400">({r.commandStatus})</span>
+                  tabRecords.map((r) => {
+                    const isExpanded = expandedSyncRowId === r._id;
+                    const lastUpdated =
+                      r.acknowledgedAt || r.sentAt || r.updatedAt || r.queuedAt || r.createdAt;
+                    return (
+                      <React.Fragment key={r._id}>
+                        <tr className="hover:bg-slate-50">
+                          <td className="py-2.5 px-3">
+                            <div className="font-medium text-slate-900">{r.name}</div>
+                            {r.subjectType && (
+                              <div className="text-[10px] text-slate-500">{r.subjectType}</div>
                             )}
-                            {Number(r.retryCount || 0) > 0 && (
-                              <div className="text-[10px] text-amber-600">Retries: {r.retryCount}</div>
+                          </td>
+                          <td className="py-2.5 px-3 font-mono text-slate-700">{r.biometricUserId}</td>
+                          <td className="py-2.5 px-3 text-slate-700">
+                            <div>{r.deviceName || '—'}</div>
+                            {r.deviceSerial && (
+                              <div className="text-[10px] font-mono text-slate-400">{r.deviceSerial}</div>
                             )}
-                          </div>
-                        ) : (
-                          '—'
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <span
+                              className={`inline-flex px-2 py-0.5 rounded text-[11px] font-medium border ${
+                                ['ACKNOWLEDGED', 'VERIFIED'].includes(r.syncStatus)
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : r.syncStatus === 'FAILED'
+                                    ? 'bg-red-50 text-red-700 border-red-200'
+                                    : 'bg-blue-50 text-blue-700 border-blue-200'
+                              }`}
+                            >
+                              {r.syncStatus}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-700">
+                            {r.commandStatus ? (
+                              <span className="font-mono text-[11px]">{r.commandStatus}</span>
+                            ) : (
+                              <span className="text-slate-400">—</span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 font-mono text-slate-600">
+                            {Number(r.retryCount || 0)}
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-500 whitespace-nowrap">
+                            {lastUpdated
+                              ? new Date(lastUpdated).toLocaleString('en-IN', {
+                                  day: '2-digit',
+                                  month: 'short',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })
+                              : '—'}
+                          </td>
+                          <td className="py-2.5 px-3 max-w-xs">
+                            {r.failureReason ? (
+                              <span className="text-red-700">{r.failureReason}</span>
+                            ) : (
+                              <span className="text-slate-400">—</span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedSyncRowId((prev) => (prev === r._id ? null : r._id))
+                              }
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-200 bg-white text-[11px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                            >
+                              {isExpanded ? (
+                                <ChevronDown className="w-3.5 h-3.5" />
+                              ) : (
+                                <ChevronRight className="w-3.5 h-3.5" />
+                              )}
+                              Details
+                            </button>
+                          </td>
+                        </tr>
+                        {isExpanded && (
+                          <tr className="bg-slate-50/70">
+                            <td colSpan={9} className="px-4 py-3 border-t border-slate-100">
+                              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-[11px]">
+                                <div>
+                                  <div className="text-slate-500 font-medium">Command ID</div>
+                                  <div className="font-mono text-slate-800 mt-0.5 break-all">
+                                    {r.commandId || '—'}
+                                  </div>
+                                </div>
+                                <div>
+                                  <div className="text-slate-500 font-medium">Enrollment Status</div>
+                                  <div className="text-slate-800 mt-0.5">
+                                    {r.enrollmentStatus || '—'}
+                                  </div>
+                                </div>
+                                <div>
+                                  <div className="text-slate-500 font-medium">Command Timestamps</div>
+                                  <div className="text-slate-700 mt-0.5 space-y-0.5">
+                                    <div>
+                                      Queued:{' '}
+                                      {r.queuedAt
+                                        ? new Date(r.queuedAt).toLocaleString('en-IN')
+                                        : '—'}
+                                    </div>
+                                    <div>
+                                      Sent:{' '}
+                                      {r.sentAt ? new Date(r.sentAt).toLocaleString('en-IN') : '—'}
+                                    </div>
+                                    <div>
+                                      Ack:{' '}
+                                      {r.acknowledgedAt
+                                        ? new Date(r.acknowledgedAt).toLocaleString('en-IN')
+                                        : '—'}
+                                    </div>
+                                  </div>
+                                </div>
+                                <div>
+                                  <div className="text-slate-500 font-medium">Raw Device Response</div>
+                                  <div className="font-mono text-slate-700 mt-0.5 break-all">
+                                    {r.deviceResponse || '—'}
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
                         )}
-                      </td>
-                      <td className="py-2.5 px-3">
-                        <span
-                          className={`inline-flex px-2 py-0.5 rounded text-[11px] font-medium border ${
-                            ['ACKNOWLEDGED', 'VERIFIED'].includes(r.syncStatus)
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              : r.syncStatus === 'FAILED'
-                                ? 'bg-red-50 text-red-700 border-red-200'
-                                : 'bg-blue-50 text-blue-700 border-blue-200'
-                          }`}
-                        >
-                          {r.syncStatus}
-                        </span>
-                        {r.acknowledgedAt ? (
-                          <div className="text-[10px] text-slate-400 mt-0.5">
-                            Ack: {new Date(r.acknowledgedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
-                          </div>
-                        ) : r.sentAt ? (
-                          <div className="text-[10px] text-slate-400 mt-0.5">
-                            Sent: {new Date(r.sentAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
-                          </div>
-                        ) : null}
-                      </td>
-                      <td className="py-2.5 px-3 text-slate-600">{r.enrollmentStatus}</td>
-                      <td className="py-2.5 px-3 max-w-xs">
-                        {r.failureReason ? (
-                          <span className="text-red-700">{r.failureReason}</span>
-                        ) : r.deviceResponse ? (
-                          <span className="font-mono text-[11px] text-slate-600">{r.deviceResponse}</span>
-                        ) : (
-                          <span className="text-slate-400">—</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))
+                      </React.Fragment>
+                    );
+                  })
                 )}
               </tbody>
             </table>

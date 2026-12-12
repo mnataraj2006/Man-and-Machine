@@ -739,7 +739,9 @@ export default function MigrationCenter() {
           initialSessionId={staffSessionId}
           branches={branches}
           devices={devices}
+          sessions={sessions}
           defaultBranchId={selectedBranchId}
+          onOpenStaffSession={(sid) => setStaffSessionId(sid)}
           onBackToEntry={() => {
             loadInitialData();
             setView('entry');
