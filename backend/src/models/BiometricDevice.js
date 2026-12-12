@@ -245,6 +245,10 @@ const biometricDeviceSchema = new mongoose.Schema(
       ],
       default: [],
     },
+    lastInventoryFetchedAt: {
+      type: Date,
+      default: null,
+    },
     // Server-side ADMS key (never exposed to frontend)
     admsSecretKey: {
       type: String,

@@ -137,7 +137,7 @@ const getStatusPill = (effectiveStatus, diagnosticState = null) => {
   }
 };
 
-const VALID_TABS = new Set(['devices', 'enrollments', 'access-control', 'attendance', 'failed-deletions', 'diagnostics']);
+const VALID_TABS = new Set(['devices', 'device-users', 'enrollments', 'access-control', 'attendance', 'failed-deletions', 'diagnostics']);
 const VALID_ENROLLMENT_SUBS = new Set(['requests', 'manual', 'migration']);
 
 export default function BiometricDevices({ onNavigate = null }) {
@@ -216,6 +216,18 @@ export default function BiometricDevices({ onNavigate = null }) {
   const [failedDelLoading, setFailedDelLoading] = useState(false);
   const [selectedFailedDelIds, setSelectedFailedDelIds] = useState([]);
   const [retryingFailedDel, setRetryingFailedDel] = useState(false);
+
+  // Direct Device Users Inventory & Reconciliation state
+  const [devUsersDeviceId, setDevUsersDeviceId] = useState('');
+  const [devUsersData, setDevUsersData] = useState(null);
+  const [devUsersLoading, setDevUsersLoading] = useState(false);
+  const [devUsersFetching, setDevUsersFetching] = useState(false);
+  const [devUsersSearch, setDevUsersSearch] = useState('');
+  const [devUsersStatus, setDevUsersStatus] = useState('ALL');
+  const [devUsersPage, setDevUsersPage] = useState(1);
+  const [selectedDevicePins, setSelectedDevicePins] = useState([]);
+  const [allowUnlinkedDelete, setAllowUnlinkedDelete] = useState(false);
+  const [deletingDevicePins, setDeletingDevicePins] = useState(false);
 
   useEffect(() => {
     if (!openActionMenuId) return undefined;
@@ -383,6 +395,32 @@ export default function BiometricDevices({ onNavigate = null }) {
       loadFailedDeletions();
     }
   }, [activeTab, loadFailedDeletions]);
+
+  const loadDeviceUsers = useCallback(async (overrideDevId = null) => {
+    const targetId = overrideDevId || devUsersDeviceId || devices[0]?._id;
+    if (!targetId) return;
+    if (!devUsersDeviceId) setDevUsersDeviceId(targetId);
+    setDevUsersLoading(true);
+    try {
+      const res = await biometricService.getDeviceUsers(targetId, {
+        search: devUsersSearch,
+        status: devUsersStatus,
+        page: devUsersPage,
+        limit: 25,
+      });
+      setDevUsersData(res);
+    } catch (err) {
+      showToast('error', err.message || 'Failed to load device users.');
+    } finally {
+      setDevUsersLoading(false);
+    }
+  }, [devUsersDeviceId, devices, devUsersSearch, devUsersStatus, devUsersPage]);
+
+  useEffect(() => {
+    if (activeTab === 'device-users') {
+      loadDeviceUsers();
+    }
+  }, [activeTab, loadDeviceUsers]);
 
   useEffect(() => {
     setBranchFilter(selectedBranch || 'ALL');
@@ -1310,6 +1348,7 @@ export default function BiometricDevices({ onNavigate = null }) {
         <nav aria-label="Biometric sections" className="flex items-center gap-1 min-w-max">
           {[
             { key: 'devices', label: `Devices (${devices.length})` },
+            { key: 'device-users', label: 'Device Users' },
             { key: 'enrollments', label: 'Enrollments' },
             { key: 'access-control', label: 'Access Control' },
             { key: 'attendance', label: 'Attendance' },
@@ -1332,6 +1371,326 @@ export default function BiometricDevices({ onNavigate = null }) {
           ))}
         </nav>
       </div>
+
+      {/* ── DEVICE USERS TAB (Live Inventory, Reconciliation & Direct Deletion) ── */}
+      {activeTab === 'device-users' && (
+        <div className="space-y-4">
+          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-semibold text-[#F5F5F7]">Physical Device User Inventory &amp; Orphaned User Recovery</h3>
+                <p className="text-xs text-[#9CA0A8] mt-0.5">
+                  Retrieve registered users directly from a biometric machine, reconcile against GymOS records, and safely delete orphaned users without requiring an existing employee record.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={devUsersDeviceId || devices[0]?._id || ''}
+                  onChange={(e) => {
+                    setDevUsersDeviceId(e.target.value);
+                    setDevUsersPage(1);
+                    setSelectedDevicePins([]);
+                  }}
+                  className="bg-[#1E1E24] border border-[#2A2A32] rounded-lg px-3 py-1.5 text-xs text-[#F5F5F7]"
+                >
+                  {devices.map((d) => (
+                    <option key={d._id} value={d._id}>
+                      {d.deviceName} ({d.serialNumber || d.model})
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={devUsersFetching || !(devUsersDeviceId || devices[0]?._id)}
+                  onClick={async () => {
+                    const targetId = devUsersDeviceId || devices[0]?._id;
+                    if (!targetId) return;
+                    setDevUsersFetching(true);
+                    try {
+                      const res = await biometricService.fetchDeviceUsersFromDevice(targetId);
+                      showToast('success', res.message || (res.queued ? 'Queued fresh user inventory fetch from device.' : 'Device does not support remote user enumeration.'));
+                      await loadDeviceUsers(targetId);
+                    } catch (err) {
+                      showToast('error', err.message || 'Failed to request device user inventory.');
+                    } finally {
+                      setDevUsersFetching(false);
+                    }
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-[#D62E1F] text-white text-xs font-medium cursor-pointer disabled:opacity-50"
+                >
+                  {devUsersFetching ? 'Requesting...' : 'Fetch Users From Device'}
+                </button>
+                <button
+                  type="button"
+                  disabled={devUsersLoading}
+                  onClick={() => loadDeviceUsers()}
+                  className="px-3 py-1.5 rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-xs font-medium text-[#F5F5F7] cursor-pointer disabled:opacity-50"
+                >
+                  {devUsersLoading ? 'Refreshing...' : 'Refresh Inventory'}
+                </button>
+              </div>
+            </div>
+
+            {devUsersData?.device && (
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#24242C] text-[11px] text-[#9CA0A8]">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span>SN: <strong className="text-[#F5F5F7]">{devUsersData.device.serialNumber || '—'}</strong></span>
+                  <span>Status: <strong className="text-[#F5F5F7]">{devUsersData.device.connectivity?.connectivityState || 'UNKNOWN'}</strong></span>
+                  <span>
+                    Last Inventory Retrieval:{' '}
+                    <strong className="text-[#F5F5F7]">
+                      {devUsersData.device.lastInventoryFetchedAt
+                        ? new Date(devUsersData.device.lastInventoryFetchedAt).toLocaleString('en-IN')
+                        : 'Not yet retrieved from terminal'}
+                    </strong>
+                  </span>
+                  {devUsersData.device.pendingQuery && (
+                    <span className="text-amber-400">Query queued (CMD {devUsersData.device.pendingQueryCommandId}) — awaiting device response</span>
+                  )}
+                </div>
+                {!devUsersData.device.supportsUserEnumeration && (
+                  <span className="text-amber-400">Remote user enumeration unsupported on this model — delete manually on terminal.</span>
+                )}
+              </div>
+            )}
+          </div>
+
+          {devUsersData?.counts && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5 text-xs">
+              {[
+                { key: 'ALL', label: 'Total on Device', val: devUsersData.counts.TOTAL || 0 },
+                { key: 'DELETED_ACCOUNT', label: 'Deleted Account (Orphaned)', val: devUsersData.counts.DELETED_ACCOUNT || 0 },
+                { key: 'UNLINKED_DEVICE_USER', label: 'Unlinked User', val: devUsersData.counts.UNLINKED_DEVICE_USER || 0 },
+                { key: 'LINKED_MEMBER', label: 'Linked Member', val: devUsersData.counts.LINKED_MEMBER || 0 },
+                { key: 'LINKED_EMPLOYEE', label: 'Linked Employee', val: devUsersData.counts.LINKED_EMPLOYEE || 0 },
+                { key: 'PROTECTED_ADMIN', label: 'Protected Admin', val: devUsersData.counts.PROTECTED_ADMIN || 0 },
+              ].map((c) => (
+                <button
+                  key={c.key}
+                  type="button"
+                  onClick={() => { setDevUsersStatus(c.key); setDevUsersPage(1); }}
+                  className={`text-left p-3 rounded-xl border cursor-pointer ${
+                    devUsersStatus === c.key
+                      ? 'bg-[#1E1E24] border-[#D62E1F]'
+                      : 'bg-[#16161A] border-[#2A2A32]'
+                  }`}
+                >
+                  <span className="text-[11px] text-[#9CA0A8] block">{c.label}</span>
+                  <span className="text-base font-semibold text-[#F5F5F7] mt-0.5 block">{c.val}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                value={devUsersSearch}
+                onChange={(e) => { setDevUsersSearch(e.target.value); setDevUsersPage(1); }}
+                placeholder="Search by name or PIN..."
+                className="bg-[#1E1E24] border border-[#2A2A32] rounded-lg px-3 py-1.5 text-xs text-[#F5F5F7] min-w-[200px]"
+              />
+              <select
+                value={devUsersStatus}
+                onChange={(e) => { setDevUsersStatus(e.target.value); setDevUsersPage(1); }}
+                className="bg-[#1E1E24] border border-[#2A2A32] rounded-lg px-3 py-1.5 text-xs text-[#F5F5F7]"
+              >
+                <option value="ALL">All Classifications</option>
+                <option value="DELETED_ACCOUNT">Deleted Account (Orphaned)</option>
+                <option value="UNLINKED_DEVICE_USER">Unlinked Device User</option>
+                <option value="LINKED_MEMBER">Linked Member</option>
+                <option value="LINKED_EMPLOYEE">Linked Employee</option>
+                <option value="PIN_CONFLICT">PIN Conflict</option>
+                <option value="PROTECTED_ADMIN">Protected Device Admin</option>
+              </select>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="inline-flex items-center gap-1.5 text-[11px] text-[#9CA0A8] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={allowUnlinkedDelete}
+                  onChange={(e) => setAllowUnlinkedDelete(e.target.checked)}
+                />
+                <span>Allow deleting Unlinked Device Users</span>
+              </label>
+              <button
+                type="button"
+                disabled={deletingDevicePins || selectedDevicePins.length === 0}
+                onClick={async () => {
+                  const targetId = devUsersDeviceId || devices[0]?._id;
+                  if (!targetId || selectedDevicePins.length === 0) return;
+                  const selectedDetails = (devUsersData?.users || [])
+                    .filter((u) => selectedDevicePins.includes(u.pin))
+                    .map((u) => `${u.name} (PIN ${u.pin})`)
+                    .join(', ');
+                  if (!window.confirm(`Permanently queue physical deletion from device for: ${selectedDetails}?`)) {
+                    return;
+                  }
+                  setDeletingDevicePins(true);
+                  try {
+                    const res = await biometricService.deletePhysicalDeviceUsers(targetId, {
+                      pins: selectedDevicePins,
+                      allowUnlinked: allowUnlinkedDelete,
+                      confirmed: true,
+                    });
+                    showToast('success', res.message || `Queued deletion for ${res.queued || 0} user(s).`);
+                    setSelectedDevicePins([]);
+                    await loadDeviceUsers(targetId);
+                  } catch (err) {
+                    showToast('error', err.message || 'Failed to delete selected device users.');
+                  } finally {
+                    setDeletingDevicePins(false);
+                  }
+                }}
+                className="px-3.5 py-1.5 rounded-lg bg-[#D62E1F] text-white text-xs font-medium cursor-pointer disabled:opacity-50"
+              >
+                {deletingDevicePins ? 'Queuing Deletion...' : `Delete Selected (${selectedDevicePins.length})`}
+              </button>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead className="border-b border-[#2A2A32] text-[#9CA0A8]">
+                <tr>
+                  <th className="py-2.5 px-3 w-8">
+                    <input
+                      type="checkbox"
+                      checked={
+                        (devUsersData?.users || []).some((u) => u.canSelectForDeletion) &&
+                        selectedDevicePins.length === (devUsersData?.users || []).filter((u) => u.canSelectForDeletion).length
+                      }
+                      onChange={(e) => {
+                        const eligible = (devUsersData?.users || []).filter((u) => u.canSelectForDeletion).map((u) => u.pin);
+                        setSelectedDevicePins(e.target.checked ? eligible : []);
+                      }}
+                    />
+                  </th>
+                  <th className="py-2.5 px-3 font-medium">Device PIN</th>
+                  <th className="py-2.5 px-3 font-medium">Registered Name</th>
+                  <th className="py-2.5 px-3 font-medium">Privilege</th>
+                  <th className="py-2.5 px-3 font-medium">Templates</th>
+                  <th className="py-2.5 px-3 font-medium">Reconciliation Status</th>
+                  <th className="py-2.5 px-3 font-medium">Evidence / Safety</th>
+                  <th className="py-2.5 px-3 font-medium">Deletion Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#24242C]">
+                {devUsersLoading ? (
+                  <tr><td colSpan={8} className="py-8 text-center text-[#9CA0A8]">Loading physical device users...</td></tr>
+                ) : !(devUsersData?.users?.length) ? (
+                  <tr>
+                    <td colSpan={8} className="py-8 text-center text-[#9CA0A8]">
+                      No device users found in inventory. Click &ldquo;Fetch Users From Device&rdquo; to retrieve the live user list from the machine.
+                    </td>
+                  </tr>
+                ) : (
+                  devUsersData.users.map((u) => (
+                    <tr key={u.pin} className="hover:bg-[#1C1C22]">
+                      <td className="py-2.5 px-3">
+                        <input
+                          type="checkbox"
+                          disabled={!u.canSelectForDeletion || (u.requiresExplicitOverride && !allowUnlinkedDelete)}
+                          checked={selectedDevicePins.includes(u.pin)}
+                          onChange={(e) =>
+                            setSelectedDevicePins((prev) =>
+                              e.target.checked ? [...prev, u.pin] : prev.filter((p) => p !== u.pin)
+                            )
+                          }
+                        />
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-[#F5F5F7] font-medium">{u.pin}</td>
+                      <td className="py-2.5 px-3 text-[#F5F5F7]">{u.name}</td>
+                      <td className="py-2.5 px-3 text-[#9CA0A8]">{Number(u.privilege) > 0 ? `Admin (${u.privilege})` : 'User (0)'}</td>
+                      <td className="py-2.5 px-3 text-[#9CA0A8]">
+                        FP: {u.fingerprintStatus} · Face: {u.faceStatus}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <span className="px-2 py-0.5 rounded bg-[#1E1E24] border border-[#2A2A32] text-[11px] font-medium text-[#F5F5F7]">
+                          {u.classification}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 max-w-xs text-[11px]">
+                        {u.historicalEvidence ? (
+                          <span className="text-amber-300">{u.historicalEvidence}</span>
+                        ) : u.safetyWarning ? (
+                          <span className="text-[#9CA0A8]">{u.safetyWarning}</span>
+                        ) : u.linkedEntity ? (
+                          <span className="text-emerald-400">{u.linkedEntity.name}</span>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 text-[11px] text-[#9CA0A8]">
+                        {u.deletionCommand ? `${u.deletionCommand.status}${u.deletionCommand.error ? ` (${u.deletionCommand.error})` : ''}` : '—'}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {devUsersData?.totalPages > 1 && (
+            <div className="flex items-center justify-between text-xs text-[#9CA0A8]">
+              <span>Page {devUsersData.page} of {devUsersData.totalPages} ({devUsersData.total} users)</span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={devUsersPage <= 1}
+                  onClick={() => setDevUsersPage((p) => Math.max(1, p - 1))}
+                  className="px-3 py-1 rounded bg-[#1E1E24] border border-[#2A2A32] disabled:opacity-40 cursor-pointer"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={devUsersPage >= devUsersData.totalPages}
+                  onClick={() => setDevUsersPage((p) => p + 1)}
+                  className="px-3 py-1 rounded bg-[#1E1E24] border border-[#2A2A32] disabled:opacity-40 cursor-pointer"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
+
+          {devUsersData?.historicalOrphanCandidates?.length > 0 && (
+            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-2 text-xs">
+              <div className="font-semibold text-amber-300">
+                Historical Provisioned PINs Without Active Account ({devUsersData.historicalOrphanCandidates.length})
+              </div>
+              <p className="text-[#D0D3DC]">
+                These PINs were provisioned to this device before deletion metadata tracking was added and have no active member/employee record. Click &ldquo;Fetch Users From Device&rdquo; to confirm physical presence or queue direct removal.
+              </p>
+              <div className="flex flex-wrap gap-2 pt-1">
+                {devUsersData.historicalOrphanCandidates.slice(0, 20).map((c) => (
+                  <button
+                    key={c.pin}
+                    type="button"
+                    onClick={async () => {
+                      const targetId = devUsersDeviceId || devices[0]?._id;
+                      if (!window.confirm(`Queue standalone physical deletion for historical PIN ${c.pin} (${c.name})?`)) return;
+                      try {
+                        const res = await biometricService.deletePhysicalDeviceUsers(targetId, { pins: [c.pin], confirmed: true });
+                        showToast('success', res.message || `Queued deletion for PIN ${c.pin}.`);
+                        await loadDeviceUsers(targetId);
+                      } catch (err) {
+                        showToast('error', err.message || 'Failed to delete PIN.');
+                      }
+                    }}
+                    className="px-2.5 py-1 rounded bg-[#1E1E24] border border-[#2A2A32] text-[#F5F5F7] hover:border-[#D62E1F] cursor-pointer"
+                  >
+                    Delete PIN {c.pin} ({c.name})
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* ── FAILED DELETIONS TAB ── */}
       {activeTab === 'failed-deletions' && (

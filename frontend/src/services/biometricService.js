@@ -383,6 +383,29 @@ class BiometricService {
     });
   }
 
+  async getDeviceUsers(deviceId, params = {}) {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') qs.set(k, String(v));
+    });
+    const q = qs.toString();
+    return this.request(`/devices/${encodeURIComponent(deviceId)}/users${q ? `?${q}` : ''}`);
+  }
+
+  async fetchDeviceUsersFromDevice(deviceId) {
+    return this.request(`/devices/${encodeURIComponent(deviceId)}/users/fetch`, {
+      method: 'POST',
+      body: JSON.stringify({})
+    });
+  }
+
+  async deletePhysicalDeviceUsers(deviceId, payload) {
+    return this.request(`/devices/${encodeURIComponent(deviceId)}/users/delete`, {
+      method: 'POST',
+      body: JSON.stringify(payload || {})
+    });
+  }
+
   async downloadArtifact(endpointOrUrl, filename) {
     if (!endpointOrUrl) throw new Error('Download URL is not available.');
     if (/^https?:\/\//i.test(endpointOrUrl)) {

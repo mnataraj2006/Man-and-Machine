@@ -743,6 +743,57 @@ const retryFailedEmployeeDeletionsHandler = async (req, res, next) => {
   }
 };
 
+const getReconciledDeviceUsersHandler = async (req, res, next) => {
+  try {
+    const tenantId = req.user?.tenantId?._id || req.user?.tenantId || null;
+    const { getReconciledDeviceUsers } = require('../services/deviceUserInventoryService');
+    const result = await getReconciledDeviceUsers({
+      deviceId: req.params.id,
+      tenantId,
+      search: req.query.search || '',
+      status: req.query.status || 'ALL',
+      page: req.query.page || 1,
+      limit: req.query.limit || 25,
+    });
+    res.status(200).json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const fetchFreshDeviceUsersHandler = async (req, res, next) => {
+  try {
+    const tenantId = req.user?.tenantId?._id || req.user?.tenantId || null;
+    const { fetchFreshDeviceUsers } = require('../services/deviceUserInventoryService');
+    const result = await fetchFreshDeviceUsers({
+      deviceId: req.params.id,
+      tenantId,
+      adminUser: req.user,
+    });
+    res.status(200).json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const deletePhysicalDeviceUsersHandler = async (req, res, next) => {
+  try {
+    const tenantId = req.user?.tenantId?._id || req.user?.tenantId || null;
+    const { deletePhysicalDeviceUsers } = require('../services/deviceUserInventoryService');
+    const result = await deletePhysicalDeviceUsers({
+      deviceId: req.params.id,
+      tenantId,
+      pins: Array.isArray(req.body?.pins) ? req.body.pins : [],
+      allowUnlinked: Boolean(req.body?.allowUnlinked),
+      confirmed: Boolean(req.body?.confirmed),
+      adminUser: req.user,
+    });
+    res.status(200).json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   getSetupContext,
   listPendingDevices,
@@ -799,4 +850,7 @@ module.exports = {
   bulkVerifyEnrollmentStatus,
   listFailedEmployeeDeletionsHandler,
   retryFailedEmployeeDeletionsHandler,
+  getReconciledDeviceUsersHandler,
+  fetchFreshDeviceUsersHandler,
+  deletePhysicalDeviceUsersHandler,
 };

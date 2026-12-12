@@ -2975,6 +2975,9 @@ const handleAdmsOperLog = async (
     }
     parsedUsersCount += 1;
   }
+  if (parsedUsersCount > 0) {
+    device.lastInventoryFetchedAt = nowOper;
+  }
   if (parsedUsersCount > 0 || confirmedFacePins.size > 0 || confirmedFpPins.size > 0) {
     const nowSeen = new Date();
     for (const pin of confirmedFacePins) {

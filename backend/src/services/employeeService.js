@@ -2299,6 +2299,24 @@ const permanentDeleteEmployee = async (id, adminUser = null) => {
     await deleteEmployeePhotoIfLocal(employee.profilePhoto);
   }
 
+  const PlatformAuditLog = require('../models/PlatformAuditLog');
+  await PlatformAuditLog.create({
+    actorUserId: adminUser?._id || null,
+    actorRole: adminUser?.role || 'ADMIN',
+    action: 'EMPLOYEE_PERMANENTLY_DELETED',
+    targetEntity: 'Employee',
+    targetId: String(employee._id),
+    tenantId: employee.tenantId,
+    previousState: {
+      employeeId: employee.employeeId,
+      fullName: employee.fullName,
+      biometricUserId: employee.biometricUserId || '',
+      assignedDeviceId: employee.assignedDeviceId ? String(employee.assignedDeviceId) : '',
+      assignedDeviceIds: (employee.assignedDeviceIds || []).map((d) => String(d)),
+    },
+    reason: employee.deletionReason || 'Permanently deleted',
+  }).catch(() => {});
+
   await Employee.deleteOne({ _id: employee._id });
 
   const dashboardCache = require('../utils/dashboardCache');
