@@ -290,6 +290,36 @@ const biometricEnrollmentSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    deviceAccessStates: {
+      type: [
+        new mongoose.Schema(
+          {
+            deviceId: { type: mongoose.Schema.Types.ObjectId, ref: 'BiometricDevice', required: true },
+            biometricUserId: { type: String, trim: true, default: '' },
+            desiredAccessState: { type: String, enum: ['ALLOWED', 'DENIED', 'PENDING'], default: 'PENDING' },
+            desiredAccessGroup: { type: Number, enum: [0, 1, 2], default: 1 },
+            desiredTimezone: { type: String, enum: ['0000000000000000', '0000000100000000'], default: '0000000100000000' },
+            appliedAccessGroup: { type: Number, default: null },
+            appliedTimezone: { type: String, trim: true, default: '' },
+            accessSyncStatus: {
+              type: String,
+              enum: ['NOT_SYNCED', 'QUEUED', 'DISPATCHED', 'ACKNOWLEDGED', 'CONFIRMED', 'OUT_OF_SYNC', 'FAILED', 'UNVERIFIED'],
+              default: 'NOT_SYNCED',
+            },
+            lastAccessCommandId: { type: String, trim: true, default: '' },
+            lastAccessCommandAt: { type: Date, default: null },
+            lastAccessAcknowledgedAt: { type: Date, default: null },
+            lastDeviceConfigReportedAt: { type: Date, default: null },
+            accessSyncError: { type: String, trim: true, default: '' },
+            accessSyncRetryCount: { type: Number, default: 0, min: 0 },
+            permissionVersion: { type: Number, default: 0, min: 0 },
+            hardwarePermissionVerified: { type: Boolean, default: false },
+          },
+          { _id: false }
+        ),
+      ],
+      default: [],
+    },
     history: {
       type: [enrollmentHistorySchema],
       default: [],

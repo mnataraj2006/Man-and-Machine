@@ -98,7 +98,16 @@ const evaluateClientMembershipEligibility = async (profile, { branchId = null, n
     tz = resolveTimezone(branchDoc);
   }
 
+  // Batch-load plans for candidate memberships to check biometricAccessEligible
+  const MembershipPlan = require('../models/MembershipPlan');
+  const planIds = [...new Set(memberships.map((m) => m.planId).filter(Boolean).map(String))];
+  const planDocs = planIds.length > 0
+    ? await MembershipPlan.find({ _id: { $in: planIds } }).select('biometricAccessEligible').lean()
+    : [];
+  const planBioMap = new Map(planDocs.map((p) => [String(p._id), p.biometricAccessEligible !== false]));
+
   // Find an active, within-period membership whose linked payment (if any) is not failed/refunded
+  let firstIneligiblePlanMatch = null;
   for (const m of memberships) {
     const validity = evaluateMembershipValidity(m, { timezone: tz, now });
     if (!validity.isValidToday) continue;
@@ -110,8 +119,16 @@ const evaluateClientMembershipEligibility = async (profile, { branchId = null, n
       }
     }
 
+    const planBiometricOk = m.planId && planBioMap.has(String(m.planId)) ? planBioMap.get(String(m.planId)) : true;
+    if (!planBiometricOk) {
+      if (!firstIneligiblePlanMatch) firstIneligiblePlanMatch = { m, validity };
+      continue;
+    }
+
     return {
       eligible: true,
+      biometricEligible: true,
+      biometricDenialReason: '',
       accessDecision: 'ALLOWED',
       reason: 'ACTIVE',
       membershipStatus: 'ACTIVE',
@@ -119,6 +136,22 @@ const evaluateClientMembershipEligibility = async (profile, { branchId = null, n
       validity,
       attendanceStatus: 'SUCCESS',
       activeMembership: m,
+      latestMembership: memberships[0],
+    };
+  }
+
+  if (firstIneligiblePlanMatch) {
+    return {
+      eligible: true,
+      biometricEligible: false,
+      biometricDenialReason: 'PLAN_BIOMETRIC_INELIGIBLE',
+      accessDecision: 'DENIED',
+      reason: 'PLAN_BIOMETRIC_INELIGIBLE',
+      membershipStatus: 'ACTIVE',
+      effectiveStatus: firstIneligiblePlanMatch.validity.effectiveStatus,
+      validity: firstIneligiblePlanMatch.validity,
+      attendanceStatus: 'SUCCESS',
+      activeMembership: firstIneligiblePlanMatch.m,
       latestMembership: memberships[0],
     };
   }
@@ -227,7 +260,7 @@ const syncBiometricAccessForClient = async (profile, { actorUserId = null, now =
   });
 
   // If membership is now active and enrollment/mapping exists, ensure mapping remains ACTIVE
-  if (evalResult.eligible) {
+  if (evalResult.eligible && evalResult.biometricEligible !== false) {
     const enrollments = await BiometricEnrollment.find({ clientProfileId: profile._id }).lean();
     await BiometricUserMapping.updateMany(
       { clientProfileId: profile._id, subjectType: 'CLIENT', status: 'INACTIVE' },
@@ -271,8 +304,12 @@ const syncBiometricAccessForClient = async (profile, { actorUserId = null, now =
   });
 
   return {
-    accessState: syncRes.desiredAccessState || (evalResult.eligible ? 'ALLOWED' : 'DENIED'),
-    accessDenialReason: syncRes.accessDenialReason ?? (evalResult.eligible ? '' : evalResult.reason),
+    accessState: syncRes.desiredAccessState || ((evalResult.eligible && evalResult.biometricEligible !== false) ? 'ALLOWED' : 'DENIED'),
+    accessDenialReason:
+      syncRes.accessDenialReason ??
+      (evalResult.eligible && evalResult.biometricEligible !== false
+        ? ''
+        : evalResult.biometricDenialReason || evalResult.reason),
     eligibility: evalResult,
     updatedEnrollments: syncRes.results?.length || 0,
     queuedCommands: syncRes.queuedCommands || [],
@@ -350,6 +387,51 @@ const runMembershipExpirySweep = async ({ now = new Date() } = {}) => {
           summary.errors.push(err.message);
         }
       }
+    }
+
+    // Future-dated membership activation sweep: restore DENIED enrollments whose membership startDate has arrived
+    try {
+      const deniedEnrollments = await BiometricEnrollment.find({
+        subjectType: 'CLIENT',
+        status: { $in: ['ENROLLED', 'DEVICE_USER_READY'] },
+        accessState: 'DENIED',
+      })
+        .select('clientProfileId branchId tenantId')
+        .limit(200)
+        .lean();
+
+      const seenDeniedProfiles = new Set();
+      for (const den of deniedEnrollments) {
+        if (!den.clientProfileId) continue;
+        const pKey = String(den.clientProfileId);
+        if (seenDeniedProfiles.has(pKey)) continue;
+        seenDeniedProfiles.add(pKey);
+
+        const runActivation = async () => {
+          const prof = await ClientProfile.findById(den.clientProfileId).lean();
+          if (!prof) return;
+          const elig = await evaluateClientMembershipEligibility(prof, {
+            branchId: den.branchId || prof.branchId,
+            now,
+          });
+          if (elig.eligible && elig.biometricEligible !== false) {
+            await syncClientProfileMembership({
+              userId: prof.userId,
+              clientProfileId: prof._id,
+            }).catch(() => {});
+            await syncBiometricAccessForClient(prof, { now });
+            summary.activatedFutureCount = (summary.activatedFutureCount || 0) + 1;
+          }
+        };
+
+        if (den.tenantId) {
+          await runWithSystemTenantContext(den.tenantId, 'membership-future-activation', runActivation);
+        } else {
+          await runActivation();
+        }
+      }
+    } catch (actErr) {
+      summary.errors.push(`Future activation: ${actErr.message}`);
     }
 
     try {

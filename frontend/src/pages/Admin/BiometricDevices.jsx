@@ -2989,6 +2989,17 @@ export default function BiometricDevices({ onNavigate = null }) {
                               </div>
                             </div>
 
+                            {accessSyncStatus.deviceConfigReadiness?.requiresManualTzSetup && (
+                              <div className="p-2.5 rounded-lg bg-[#111114] border border-amber-500/30 text-[11px] text-amber-200">
+                                <span className="font-semibold block text-amber-300">
+                                  Terminal Access Time Zone Configuration ({accessSyncStatus.deviceConfigReadiness.accessGroupModel})
+                                </span>
+                                <span className="text-[#C2C5CC] block mt-0.5">
+                                  {accessSyncStatus.deviceConfigReadiness.manualSetupSummary}
+                                </span>
+                              </div>
+                            )}
+
                             {Array.isArray(accessSyncStatus.memberStatuses) && accessSyncStatus.memberStatuses.length > 0 && (
                               <div className="space-y-1.5 max-h-48 overflow-y-auto">
                                 {accessSyncStatus.memberStatuses.map((m) => (
@@ -2998,10 +3009,14 @@ export default function BiometricDevices({ onNavigate = null }) {
                                   >
                                     <div className="min-w-0">
                                       <div className="font-medium text-[#F5F5F7] truncate">
-                                        {m.clientName} <span className="font-mono text-[#9CA0A8]">(ID {m.biometricUserId})</span>
+                                        {m.clientName} <span className="font-mono text-[#9CA0A8]">(PIN {m.biometricUserId})</span>
                                       </div>
                                       <div className="text-[#9CA0A8] truncate">
-                                        Desired: {m.desiredAccessState} · Reported: {m.appliedAccessGroup ?? 'Unreported'}
+                                        Desired: {m.desiredAccessState} (Grp={m.desiredAccessGroup ?? '—'}, TZ={m.desiredTimezone || '—'}) · Reported: {m.appliedAccessGroup ?? 'Unreported'}{m.appliedTimezone ? ` / ${m.appliedTimezone}` : ''}
+                                      </div>
+                                      <div className="text-[#9CA0A8] font-mono truncate">
+                                        {m.lastAccessCommandId ? `CMD ${m.lastAccessCommandId}${m.commandStatus ? ` (${m.commandStatus})` : ''}` : 'No command'}
+                                        {Number(m.retryCount || 0) > 0 ? ` · Retries: ${m.retryCount}` : ''}
                                         {m.accessSyncError ? ` · ${m.accessSyncError}` : ''}
                                       </div>
                                     </div>

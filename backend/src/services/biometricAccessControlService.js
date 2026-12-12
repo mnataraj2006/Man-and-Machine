@@ -11,11 +11,38 @@ const {
   buildDataUpdateUserInfoPayload,
   assertAdminBranchAccess,
 } = require('./biometricDeviceService');
+const { resolveDeviceAccessConfig } = require('./biometricAdapters/deviceCatalog');
 
 const ACCESS_CONFIG = Object.freeze({
   ALLOWED: { grp: 1, tz: '0000000100000000', action: 'RESTORE_ACCESS' },
   DENIED: { grp: 2, tz: '0000000000000000', action: 'REVOKE_ACCESS' },
 });
+
+const getEnrollmentDeviceState = (enrollment, deviceId) => {
+  const dStr = String(deviceId || '');
+  const list = Array.isArray(enrollment?.deviceAccessStates) ? enrollment.deviceAccessStates : [];
+  return list.find((s) => String(s.deviceId) === dStr) || null;
+};
+
+const upsertEnrollmentDeviceState = (enrollment, deviceId, patch = {}) => {
+  const dStr = String(deviceId || '');
+  if (!dStr) return null;
+  if (!Array.isArray(enrollment.deviceAccessStates)) {
+    enrollment.deviceAccessStates = [];
+  }
+  let entry = enrollment.deviceAccessStates.find((s) => String(s.deviceId) === dStr);
+  if (!entry) {
+    enrollment.deviceAccessStates.push({
+      deviceId,
+      biometricUserId: enrollment.biometricUserId || '',
+      ...patch,
+    });
+    entry = enrollment.deviceAccessStates[enrollment.deviceAccessStates.length - 1];
+  } else {
+    Object.assign(entry, patch);
+  }
+  return entry;
+};
 
 const generateAccessCommandId = () => {
   const epochSlice = Math.floor(Date.now() / 1000) % 2000000;
@@ -133,11 +160,14 @@ const syncDeviceUserAccess = async (
     });
   }
 
-  const desiredState = evalResult.eligible ? 'ALLOWED' : 'DENIED';
-  const desiredConfig = ACCESS_CONFIG[desiredState];
-  const nextReason = evalResult.eligible ? '' : evalResult.reason || 'MEMBERSHIP_INACTIVE';
+  const isBiometricAllowed = Boolean(evalResult.eligible && evalResult.biometricEligible !== false);
+  const desiredState = isBiometricAllowed ? 'ALLOWED' : 'DENIED';
+  const defaultDesiredConfig = ACCESS_CONFIG[desiredState];
+  const nextReason = isBiometricAllowed
+    ? ''
+    : evalResult.biometricDenialReason || evalResult.reason || 'MEMBERSHIP_INACTIVE';
 
-  if (evalResult.eligible) {
+  if (isBiometricAllowed) {
     await BiometricUserMapping.updateMany(
       {
         clientProfileId: profile._id,
@@ -169,12 +199,19 @@ const syncDeviceUserAccess = async (
   const results = [];
   const queuedCommands = [];
 
+  const ACCESS_SYNCABLE_STATUSES = [
+    'ENROLLED',
+    'DEVICE_USER_READY',
+    'EXISTING_ENROLLMENT_AWAITING_VERIFICATION',
+    'EXISTING_ENROLLMENT_VERIFIED',
+  ];
+
   for (const enrollment of enrollments) {
     const stateChanged =
       enrollment.accessState !== desiredState ||
       enrollment.desiredAccessState !== desiredState ||
-      enrollment.desiredAccessGroup !== desiredConfig.grp ||
-      enrollment.desiredTimezone !== desiredConfig.tz ||
+      enrollment.desiredAccessGroup !== defaultDesiredConfig.grp ||
+      enrollment.desiredTimezone !== defaultDesiredConfig.tz ||
       enrollment.accessDenialReason !== nextReason;
 
     if (stateChanged) {
@@ -184,275 +221,390 @@ const syncDeviceUserAccess = async (
       enrollment.accessDenialReason = nextReason;
       enrollment.accessUpdatedAt = now;
       enrollment.desiredAccessState = desiredState;
-      enrollment.desiredAccessGroup = desiredConfig.grp;
-      enrollment.desiredTimezone = desiredConfig.tz;
+      enrollment.desiredAccessGroup = defaultDesiredConfig.grp;
+      enrollment.desiredTimezone = defaultDesiredConfig.tz;
       enrollment.accessStateReason = nextReason;
       enrollment.accessStateUpdatedAt = now;
 
       enrollment.history.push({
-        action: evalResult.eligible ? 'BIOMETRIC_ACCESS_RESTORED' : 'BIOMETRIC_ACCESS_SUSPENDED',
+        action: isBiometricAllowed ? 'BIOMETRIC_ACCESS_RESTORED' : 'BIOMETRIC_ACCESS_SUSPENDED',
         fromStatus: enrollment.status,
         toStatus: enrollment.status,
         actorUserId,
-        note: evalResult.eligible
+        note: isBiometricAllowed
           ? `Membership active${reasonTag} — biometric facility access restored (existing PIN & face enrollment preserved).`
           : `Membership ineligible (${nextReason})${reasonTag} — biometric facility access denied (face template & PIN preserved).`,
         timestamp: now,
       });
     }
 
-    // Check if enrollment has a valid active biometric identity on device
-    const cleanPin = String(enrollment.biometricUserId || '').trim();
+    // Collect all target (deviceId, pin) associations for this enrollment (primary + secondary mappings)
+    const activeMappingsForClient = await BiometricUserMapping.find({
+      clientProfileId: profile._id,
+      subjectType: 'CLIENT',
+      branchId: enrollment.branchId,
+      status: 'ACTIVE',
+    }).lean();
+
+    const targetMap = new Map();
+    const primaryPin = String(enrollment.biometricUserId || '').trim();
+    if (enrollment.assignedDeviceId && primaryPin) {
+      targetMap.set(String(enrollment.assignedDeviceId), {
+        deviceId: enrollment.assignedDeviceId,
+        pin: primaryPin,
+        isPrimary: true,
+      });
+    }
+    for (const m of activeMappingsForClient) {
+      const dStr = String(m.deviceId || '');
+      const mPin = String(m.biometricUserId || primaryPin || '').trim();
+      if (!dStr || !mPin) continue;
+      if (!targetMap.has(dStr)) {
+        targetMap.set(dStr, {
+          deviceId: m.deviceId,
+          pin: mPin,
+          isPrimary: String(enrollment.assignedDeviceId || '') === dStr,
+        });
+      }
+    }
+
+    const consentMissingForGrant = enrollment.consentStatus !== 'GRANTED' && isBiometricAllowed;
     if (
-      !['ENROLLED', 'DEVICE_USER_READY'].includes(enrollment.status) ||
-      enrollment.consentStatus !== 'GRANTED' ||
-      !cleanPin ||
-      !enrollment.assignedDeviceId
+      !ACCESS_SYNCABLE_STATUSES.includes(enrollment.status) ||
+      consentMissingForGrant ||
+      targetMap.size === 0
     ) {
       await enrollment.save();
       results.push({
         enrollmentId: String(enrollment._id),
         queued: false,
         reason:
-          !['ENROLLED', 'DEVICE_USER_READY'].includes(enrollment.status)
+          !ACCESS_SYNCABLE_STATUSES.includes(enrollment.status)
             ? `ENROLLMENT_STATUS_${enrollment.status}`
-            : enrollment.consentStatus !== 'GRANTED'
+            : consentMissingForGrant
               ? 'CONSENT_NOT_GRANTED'
-              : !cleanPin
-                ? 'MISSING_BIOMETRIC_PIN'
-                : 'NO_ASSIGNED_DEVICE',
+              : 'NO_ASSIGNED_DEVICE_OR_PIN',
       });
       continue;
     }
 
-    // Validate device, branch ownership, and mapping conflict
-    const [device, mapping] = await Promise.all([
-      BiometricDevice.findById(enrollment.assignedDeviceId),
-      BiometricUserMapping.findOne({
-        deviceId: enrollment.assignedDeviceId,
-        biometricUserId: cleanPin,
-      }).lean(),
-    ]);
+    for (const target of targetMap.values()) {
+      const cleanPin = target.pin;
+      const isPrimaryTarget = target.isPrimary || targetMap.size === 1;
 
-    if (!device || !device.isActive || ['DISABLED', 'REPLACED'].includes(device.status)) {
-      enrollment.accessSyncStatus = 'OUT_OF_SYNC';
-      enrollment.accessSyncError = 'Assigned device is missing, disabled, or replaced.';
-      await enrollment.save();
-      results.push({ enrollmentId: String(enrollment._id), queued: false, reason: 'DEVICE_INACTIVE_OR_REPLACED' });
-      continue;
-    }
+      const [device, mapping] = await Promise.all([
+        BiometricDevice.findById(target.deviceId),
+        BiometricUserMapping.findOne({
+          deviceId: target.deviceId,
+          biometricUserId: cleanPin,
+        }).lean(),
+      ]);
 
-    if (String(device.branchId) !== String(enrollment.branchId)) {
-      enrollment.accessSyncStatus = 'FAILED';
-      enrollment.accessSyncError = 'Branch mismatch between enrollment and device.';
-      await enrollment.save();
-      results.push({ enrollmentId: String(enrollment._id), queued: false, reason: 'BRANCH_MISMATCH' });
-      continue;
-    }
-
-    if (device.communicationProtocol !== 'ADMS') {
-      await enrollment.save();
-      results.push({ enrollmentId: String(enrollment._id), queued: false, reason: 'PROTOCOL_NOT_ADMS' });
-      continue;
-    }
-
-    if (mapping && String(mapping.clientProfileId || '') !== String(profile._id)) {
-      enrollment.accessSyncStatus = 'FAILED';
-      enrollment.accessSyncError = `PIN ${cleanPin} is mapped to another member.`;
-      await enrollment.save();
-      results.push({ enrollmentId: String(enrollment._id), queued: false, reason: 'PIN_MAPPING_CONFLICT' });
-      continue;
-    }
-
-    // Controlled hardware activation gate: do not fire ADMS commands until device opt-in is enabled
-    if (!device.accessControlSyncEnabled) {
-      await enrollment.save();
-      results.push({
-        enrollmentId: String(enrollment._id),
-        queued: false,
-        reason: 'DEVICE_ACCESS_CONTROL_SYNC_DISABLED',
-      });
-      continue;
-    }
-
-    const alreadyConfirmedOnDevice =
-      enrollment.appliedAccessGroup === desiredConfig.grp &&
-      enrollment.appliedTimezone === desiredConfig.tz &&
-      enrollment.accessSyncStatus === 'CONFIRMED';
-
-    if (alreadyConfirmedOnDevice && !forceQueue) {
-      await enrollment.save();
-      results.push({
-        enrollmentId: String(enrollment._id),
-        queued: false,
-        reason: 'ALREADY_CONFIRMED_ON_DEVICE',
-      });
-      continue;
-    }
-
-    // Validate & build strict command payload (preserves user + face/FP template on device)
-    let built;
-    try {
-      built = buildDataUpdateUserInfoPayload({
-        pin: cleanPin,
-        name: profile.name || `Member ${cleanPin}`,
-        grp: desiredConfig.grp,
-        tz: desiredConfig.tz,
-      });
-    } catch (buildErr) {
-      enrollment.accessSyncStatus = 'FAILED';
-      enrollment.accessSyncError = buildErr.message;
-      await enrollment.save();
-      results.push({ enrollmentId: String(enrollment._id), queued: false, reason: 'INVALID_COMMAND_PAYLOAD' });
-      continue;
-    }
-
-    // Check for existing active command on this device + PIN
-    const activeCommands = await BiometricDeviceCommand.find({
-      deviceId: device._id,
-      commandType: 'DATA_UPDATE_USERINFO',
-      targetPin: built.cleanPin,
-      status: { $in: ['PENDING', 'SENT'] },
-    }).sort({ createdAt: -1 });
-
-    const matchingActive = activeCommands.find(
-      (c) =>
-        c.desiredAccessGroup === desiredConfig.grp &&
-        c.desiredTimezone === desiredConfig.tz &&
-        c.commandPayload === built.payload
-    );
-
-    if (matchingActive && !forceQueue) {
-      const deviceOnline = computeEffectiveStatus(device, now.getTime()) === 'ONLINE';
-      enrollment.accessSyncStatus = deviceOnline
-        ? matchingActive.status === 'SENT'
-          ? 'DISPATCHED'
-          : 'QUEUED'
-        : 'OUT_OF_SYNC';
-      enrollment.accessSyncError = deviceOnline
-        ? ''
-        : enrollment.accessSyncError || 'Device is offline; command queued for next reconnect.';
-      enrollment.lastAccessCommandId = matchingActive.commandId;
-      await enrollment.save();
-      results.push({
-        enrollmentId: String(enrollment._id),
-        queued: false,
-        reusedCommandId: matchingActive.commandId,
-        reason: 'ACTIVE_COMMAND_ALREADY_QUEUED',
-      });
-      continue;
-    }
-
-    const commandId = generateAccessCommandId();
-    const staleIds = activeCommands.map((c) => c._id);
-    if (staleIds.length > 0) {
-      await BiometricDeviceCommand.updateMany(
-        { _id: { $in: staleIds } },
-        {
-          $set: {
-            status: 'SUPERSEDED',
-            supersededByCommandId: commandId,
-            error: `Superseded by newer ${desiredConfig.action} (v${enrollment.permissionVersion})`,
-          },
+      if (!device || !device.isActive || ['DISABLED', 'REPLACED'].includes(device.status)) {
+        upsertEnrollmentDeviceState(enrollment, target.deviceId, {
+          biometricUserId: cleanPin,
+          desiredAccessState: desiredState,
+          accessSyncStatus: 'OUT_OF_SYNC',
+          accessSyncError: 'Assigned device is missing, disabled, or replaced.',
+        });
+        if (isPrimaryTarget) {
+          enrollment.accessSyncStatus = 'OUT_OF_SYNC';
+          enrollment.accessSyncError = 'Assigned device is missing, disabled, or replaced.';
         }
-      );
-    }
-
-    let cmd;
-    try {
-      cmd = await BiometricDeviceCommand.create({
-        deviceId: device._id,
-        branchId: device.branchId,
-        commandId,
-        commandType: 'DATA_UPDATE_USERINFO',
-        commandPayload: built.payload,
-        targetPin: built.cleanPin,
-        accessControlAction: desiredConfig.action,
-        desiredAccessGroup: desiredConfig.grp,
-        desiredTimezone: desiredConfig.tz,
-        permissionVersion: enrollment.permissionVersion,
-        status: 'PENDING',
-        createdBy: actorUserId,
-      });
-    } catch (createErr) {
-      if (createErr?.code === 11000) {
-        const winner = await BiometricDeviceCommand.findOne({
-          deviceId: device._id,
-          commandType: 'DATA_UPDATE_USERINFO',
-          targetPin: built.cleanPin,
-          status: 'PENDING',
-        }).sort({ createdAt: -1 });
-        if (winner) {
-          results.push({
-            enrollmentId: String(enrollment._id),
-            queued: false,
-            reusedCommandId: winner.commandId,
-            reason: 'CONCURRENT_COMMAND_DEDUPLICATED',
-          });
-          continue;
-        }
+        results.push({ enrollmentId: String(enrollment._id), deviceId: String(target.deviceId), queued: false, reason: 'DEVICE_INACTIVE_OR_REPLACED' });
+        continue;
       }
-      throw createErr;
-    }
 
-    // Post-create concurrency guard: supersede any competing SENT or older PENDING commands for this PIN
-    await BiometricDeviceCommand.updateMany(
-      {
-        _id: { $ne: cmd._id },
+      if (String(device.branchId) !== String(enrollment.branchId)) {
+        upsertEnrollmentDeviceState(enrollment, device._id, {
+          biometricUserId: cleanPin,
+          desiredAccessState: desiredState,
+          accessSyncStatus: 'FAILED',
+          accessSyncError: 'Branch mismatch between enrollment and device.',
+        });
+        if (isPrimaryTarget) {
+          enrollment.accessSyncStatus = 'FAILED';
+          enrollment.accessSyncError = 'Branch mismatch between enrollment and device.';
+        }
+        results.push({ enrollmentId: String(enrollment._id), deviceId: String(device._id), queued: false, reason: 'BRANCH_MISMATCH' });
+        continue;
+      }
+
+      if (device.communicationProtocol !== 'ADMS') {
+        results.push({ enrollmentId: String(enrollment._id), deviceId: String(device._id), queued: false, reason: 'PROTOCOL_NOT_ADMS' });
+        continue;
+      }
+
+      if (mapping && String(mapping.clientProfileId || '') !== String(profile._id)) {
+        upsertEnrollmentDeviceState(enrollment, device._id, {
+          biometricUserId: cleanPin,
+          desiredAccessState: desiredState,
+          accessSyncStatus: 'FAILED',
+          accessSyncError: `PIN ${cleanPin} is mapped to another member.`,
+        });
+        if (isPrimaryTarget) {
+          enrollment.accessSyncStatus = 'FAILED';
+          enrollment.accessSyncError = `PIN ${cleanPin} is mapped to another member.`;
+        }
+        results.push({ enrollmentId: String(enrollment._id), deviceId: String(device._id), queued: false, reason: 'PIN_MAPPING_CONFLICT' });
+        continue;
+      }
+
+      const deviceAccessCfg = resolveDeviceAccessConfig(device);
+      const desiredConfig = isBiometricAllowed ? deviceAccessCfg.allowed : deviceAccessCfg.denied;
+
+      if (!deviceAccessCfg.supportsAccessControl) {
+        results.push({
+          enrollmentId: String(enrollment._id),
+          deviceId: String(device._id),
+          queued: false,
+          reason: 'ATTENDANCE_ONLY_DEVICE',
+        });
+        continue;
+      }
+
+      // Controlled hardware activation gate: do not fire ADMS commands until device opt-in is enabled
+      if (!device.accessControlSyncEnabled) {
+        results.push({
+          enrollmentId: String(enrollment._id),
+          deviceId: String(device._id),
+          queued: false,
+          reason: device.accessControlSyncManuallyConfigured
+            ? 'DEVICE_ACCESS_CONTROL_DISABLED_BY_ADMIN'
+            : 'DEVICE_ACCESS_CONTROL_SYNC_DISABLED',
+        });
+        continue;
+      }
+
+      const devState = getEnrollmentDeviceState(enrollment, device._id);
+      const effectiveAppliedGrp = devState ? devState.appliedAccessGroup : (isPrimaryTarget ? enrollment.appliedAccessGroup : null);
+      const effectiveAppliedTz = devState ? devState.appliedTimezone : (isPrimaryTarget ? enrollment.appliedTimezone : '');
+      const effectiveSyncStatus = devState ? devState.accessSyncStatus : (isPrimaryTarget ? enrollment.accessSyncStatus : 'NOT_SYNCED');
+
+      const alreadyConfirmedOnDevice =
+        effectiveAppliedGrp === desiredConfig.grp &&
+        effectiveAppliedTz === desiredConfig.tz &&
+        effectiveSyncStatus === 'CONFIRMED';
+
+      if (alreadyConfirmedOnDevice && !forceQueue) {
+        results.push({
+          enrollmentId: String(enrollment._id),
+          deviceId: String(device._id),
+          queued: false,
+          reason: 'ALREADY_CONFIRMED_ON_DEVICE',
+        });
+        continue;
+      }
+
+      // Validate & build strict credential-preserving command payload (preserves user + face/FP/card/passwd on device)
+      let built;
+      try {
+        built = buildDataUpdateUserInfoPayload({
+          pin: cleanPin,
+          name: profile.name || `Member ${cleanPin}`,
+          grp: desiredConfig.grp,
+          tz: desiredConfig.tz,
+          allowLeadingZeros: deviceAccessCfg.allowLeadingZeros,
+          preserveCredentials: true,
+        });
+      } catch (buildErr) {
+        upsertEnrollmentDeviceState(enrollment, device._id, {
+          biometricUserId: cleanPin,
+          desiredAccessState: desiredState,
+          desiredAccessGroup: desiredConfig.grp,
+          desiredTimezone: desiredConfig.tz,
+          accessSyncStatus: 'FAILED',
+          accessSyncError: buildErr.message,
+        });
+        if (isPrimaryTarget) {
+          enrollment.accessSyncStatus = 'FAILED';
+          enrollment.accessSyncError = buildErr.message;
+        }
+        results.push({ enrollmentId: String(enrollment._id), deviceId: String(device._id), queued: false, reason: 'INVALID_COMMAND_PAYLOAD', error: buildErr.message });
+        continue;
+      }
+
+      // Check for existing active command on this device + PIN
+      const activeCommands = await BiometricDeviceCommand.find({
         deviceId: device._id,
         commandType: 'DATA_UPDATE_USERINFO',
         targetPin: built.cleanPin,
         status: { $in: ['PENDING', 'SENT'] },
-        $or: [
-          { permissionVersion: { $lte: enrollment.permissionVersion } },
-          { permissionVersion: null },
-        ],
-      },
-      {
-        $set: {
-          status: 'SUPERSEDED',
-          supersededByCommandId: cmd.commandId,
-          error: `Superseded concurrently by ${desiredConfig.action} (v${enrollment.permissionVersion})`,
-        },
+      }).sort({ createdAt: -1 });
+
+      const matchingActive = activeCommands.find(
+        (c) =>
+          c.desiredAccessGroup === desiredConfig.grp &&
+          c.desiredTimezone === desiredConfig.tz &&
+          c.commandPayload === built.payload
+      );
+
+      if (matchingActive && !forceQueue) {
+        const deviceOnline = computeEffectiveStatus(device, now.getTime()) === 'ONLINE';
+        const nextStatus = deviceOnline
+          ? matchingActive.status === 'SENT'
+            ? 'DISPATCHED'
+            : 'QUEUED'
+          : 'OUT_OF_SYNC';
+        const nextErr = deviceOnline ? '' : 'Device is offline; command queued for next reconnect.';
+        upsertEnrollmentDeviceState(enrollment, device._id, {
+          biometricUserId: built.cleanPin,
+          desiredAccessState: desiredState,
+          desiredAccessGroup: desiredConfig.grp,
+          desiredTimezone: desiredConfig.tz,
+          accessSyncStatus: nextStatus,
+          accessSyncError: nextErr,
+          lastAccessCommandId: matchingActive.commandId,
+          permissionVersion: enrollment.permissionVersion,
+        });
+        if (isPrimaryTarget) {
+          enrollment.accessSyncStatus = nextStatus;
+          enrollment.accessSyncError = nextErr;
+          enrollment.lastAccessCommandId = matchingActive.commandId;
+        }
+        results.push({
+          enrollmentId: String(enrollment._id),
+          deviceId: String(device._id),
+          queued: false,
+          reusedCommandId: matchingActive.commandId,
+          reason: 'ACTIVE_COMMAND_ALREADY_QUEUED',
+        });
+        continue;
       }
-    );
 
-    const deviceOnline = computeEffectiveStatus(device, now.getTime()) === 'ONLINE';
-    enrollment.accessSyncStatus = deviceOnline ? 'QUEUED' : 'OUT_OF_SYNC';
-    enrollment.lastAccessCommandId = cmd.commandId;
-    enrollment.lastAccessCommandAt = now;
-    enrollment.accessSyncError = deviceOnline ? '' : 'Device is offline; command queued for next reconnect.';
-    await enrollment.save();
+      const commandId = generateAccessCommandId();
+      const staleIds = activeCommands.map((c) => c._id);
+      if (staleIds.length > 0) {
+        await BiometricDeviceCommand.updateMany(
+          { _id: { $in: staleIds } },
+          {
+            $set: {
+              status: 'SUPERSEDED',
+              supersededByCommandId: commandId,
+              error: `Superseded by newer ${desiredConfig.action} (v${enrollment.permissionVersion})`,
+            },
+          }
+        );
+      }
 
-    await logAccessEvent({
-      deviceId: device._id,
-      branchId: device.branchId,
-      status: 'INFO',
-      action: desiredConfig.action,
-      message: `Queued ${desiredConfig.action} (Grp=${desiredConfig.grp}) for PIN ${built.cleanPin} on ${device.serialNumber} (CMD ${cmd.commandId}).`,
-      actorUserId,
-      metadata: {
-        clientProfileId: String(profile._id),
-        pin: built.cleanPin,
+      let cmd;
+      try {
+        cmd = await BiometricDeviceCommand.create({
+          tenantId: device.tenantId || effectiveTenantId || null,
+          deviceId: device._id,
+          branchId: device.branchId,
+          commandId,
+          commandType: 'DATA_UPDATE_USERINFO',
+          commandPayload: built.payload,
+          targetPin: built.cleanPin,
+          accessControlAction: desiredConfig.action,
+          desiredAccessGroup: desiredConfig.grp,
+          desiredTimezone: desiredConfig.tz,
+          permissionVersion: enrollment.permissionVersion,
+          status: 'PENDING',
+          createdBy: actorUserId,
+        });
+      } catch (createErr) {
+        if (createErr?.code === 11000) {
+          const winner = await BiometricDeviceCommand.findOne({
+            deviceId: device._id,
+            commandType: 'DATA_UPDATE_USERINFO',
+            targetPin: built.cleanPin,
+            status: 'PENDING',
+          }).sort({ createdAt: -1 });
+          if (winner) {
+            results.push({
+              enrollmentId: String(enrollment._id),
+              deviceId: String(device._id),
+              queued: false,
+              reusedCommandId: winner.commandId,
+              reason: 'CONCURRENT_COMMAND_DEDUPLICATED',
+            });
+            continue;
+          }
+        }
+        throw createErr;
+      }
+
+      await BiometricDeviceCommand.updateMany(
+        {
+          _id: { $ne: cmd._id },
+          deviceId: device._id,
+          commandType: 'DATA_UPDATE_USERINFO',
+          targetPin: built.cleanPin,
+          status: { $in: ['PENDING', 'SENT'] },
+          $or: [
+            { permissionVersion: { $lte: enrollment.permissionVersion } },
+            { permissionVersion: null },
+          ],
+        },
+        {
+          $set: {
+            status: 'SUPERSEDED',
+            supersededByCommandId: cmd.commandId,
+            error: `Superseded concurrently by ${desiredConfig.action} (v${enrollment.permissionVersion})`,
+          },
+        }
+      );
+
+      const deviceOnline = computeEffectiveStatus(device, now.getTime()) === 'ONLINE';
+      const nextStatus = deviceOnline ? 'QUEUED' : 'OUT_OF_SYNC';
+      const nextErr = deviceOnline ? '' : 'Device is offline; command queued for next reconnect.';
+
+      upsertEnrollmentDeviceState(enrollment, device._id, {
+        biometricUserId: built.cleanPin,
         desiredAccessState: desiredState,
         desiredAccessGroup: desiredConfig.grp,
+        desiredTimezone: desiredConfig.tz,
+        accessSyncStatus: nextStatus,
+        lastAccessCommandId: cmd.commandId,
+        lastAccessCommandAt: now,
+        accessSyncError: nextErr,
         permissionVersion: enrollment.permissionVersion,
-        commandId: cmd.commandId,
-      },
-    });
+      });
 
-    queuedCommands.push({
-      commandId: cmd.commandId,
-      deviceId: String(device._id),
-      pin: built.cleanPin,
-      action: desiredConfig.action,
-    });
-    results.push({
-      enrollmentId: String(enrollment._id),
-      queued: true,
-      commandId: cmd.commandId,
-      accessSyncStatus: enrollment.accessSyncStatus,
-    });
+      if (isPrimaryTarget) {
+        enrollment.desiredAccessGroup = desiredConfig.grp;
+        enrollment.desiredTimezone = desiredConfig.tz;
+        enrollment.accessSyncStatus = nextStatus;
+        enrollment.lastAccessCommandId = cmd.commandId;
+        enrollment.lastAccessCommandAt = now;
+        enrollment.accessSyncError = nextErr;
+      }
+
+      await logAccessEvent({
+        deviceId: device._id,
+        branchId: device.branchId,
+        status: 'INFO',
+        action: desiredConfig.action,
+        message: `Queued ${desiredConfig.action} (Grp=${desiredConfig.grp}) for PIN ${built.cleanPin} on ${device.serialNumber} (CMD ${cmd.commandId}).`,
+        actorUserId,
+        metadata: {
+          clientProfileId: String(profile._id),
+          pin: built.cleanPin,
+          desiredAccessState: desiredState,
+          desiredAccessGroup: desiredConfig.grp,
+          permissionVersion: enrollment.permissionVersion,
+          commandId: cmd.commandId,
+        },
+      });
+
+      queuedCommands.push({
+        commandId: cmd.commandId,
+        deviceId: String(device._id),
+        pin: built.cleanPin,
+        action: desiredConfig.action,
+      });
+      results.push({
+        enrollmentId: String(enrollment._id),
+        deviceId: String(device._id),
+        queued: true,
+        commandId: cmd.commandId,
+        accessSyncStatus: nextStatus,
+      });
+    }
+
+    await enrollment.save();
   }
 
   return {
@@ -487,14 +639,53 @@ const reconcileDeviceAccess = async (
   }
 
   const runReconcile = async () => {
+    const syncableStatuses = [
+      'ENROLLED',
+      'DEVICE_USER_READY',
+      'EXISTING_ENROLLMENT_AWAITING_VERIFICATION',
+      'EXISTING_ENROLLMENT_VERIFIED',
+    ];
+    const mappedClientIds = await BiometricUserMapping.distinct('clientProfileId', {
+      deviceId: device._id,
+      subjectType: 'CLIENT',
+      status: 'ACTIVE',
+      clientProfileId: { $ne: null },
+    });
+    const deviceScopeOr = [
+      { assignedDeviceId: device._id },
+      { 'deviceAccessStates.deviceId': device._id },
+      ...(mappedClientIds.length > 0 ? [{ clientProfileId: { $in: mappedClientIds }, branchId: device.branchId }] : []),
+    ];
     const query = forceQueue
-      ? { assignedDeviceId: device._id, status: { $in: ['ENROLLED', 'DEVICE_USER_READY'] }, consentStatus: 'GRANTED' }
+      ? { $or: deviceScopeOr, status: { $in: syncableStatuses } }
       : {
-          assignedDeviceId: device._id,
-          status: { $in: ['ENROLLED', 'DEVICE_USER_READY'] },
-          consentStatus: 'GRANTED',
-          accessSyncStatus: { $in: ['NOT_SYNCED', 'OUT_OF_SYNC', 'FAILED', 'UNVERIFIED'] },
+          $or: deviceScopeOr,
+          status: { $in: syncableStatuses },
+          $or2: undefined,
         };
+    if (!forceQueue) {
+      delete query.$or2;
+      query.$and = [
+        { $or: deviceScopeOr },
+        {
+          $or: [
+            { accessSyncStatus: { $in: ['NOT_SYNCED', 'OUT_OF_SYNC', 'FAILED', 'UNVERIFIED'] } },
+            {
+              deviceAccessStates: {
+                $elemMatch: {
+                  deviceId: device._id,
+                  accessSyncStatus: { $in: ['NOT_SYNCED', 'OUT_OF_SYNC', 'FAILED', 'UNVERIFIED'] },
+                },
+              },
+            },
+            {
+              deviceAccessStates: { $not: { $elemMatch: { deviceId: device._id } } },
+            },
+          ],
+        },
+      ];
+      delete query.$or;
+    }
 
     const enrollments = await BiometricEnrollment.find(query)
       .sort({ updatedAt: 1 })
@@ -558,9 +749,14 @@ const getDeviceAccessSyncStatus = async (deviceId, adminUser = null) => {
   }
   if (adminUser) assertAdminBranchAccess(adminUser, device.branchId);
 
+  const accessConfig = resolveDeviceAccessConfig(device);
+  const memberFilter = {
+    $or: [{ assignedDeviceId: device._id }, { 'deviceAccessStates.deviceId': device._id }],
+    status: { $in: ['ENROLLED', 'DEVICE_USER_READY', 'EXISTING_ENROLLMENT_AWAITING_VERIFICATION', 'EXISTING_ENROLLMENT_VERIFIED'] },
+  };
   const [countsAgg, recentPending, enrolledMembers, lastConfirmed] = await Promise.all([
     BiometricEnrollment.aggregate([
-      { $match: { assignedDeviceId: device._id, status: 'ENROLLED' } },
+      { $match: memberFilter },
       { $group: { _id: '$accessSyncStatus', count: { $sum: 1 } } },
     ]),
     BiometricDeviceCommand.find({
@@ -568,21 +764,20 @@ const getDeviceAccessSyncStatus = async (deviceId, adminUser = null) => {
       accessControlAction: { $in: ['REVOKE_ACCESS', 'RESTORE_ACCESS'] },
       status: { $in: ['PENDING', 'SENT', 'FAILED', 'EXPIRED'] },
     })
-      .select('commandId targetPin accessControlAction desiredAccessGroup status retryCount error createdAt')
+      .select('commandId targetPin accessControlAction desiredAccessGroup desiredTimezone status retryCount response error createdAt sentAt acknowledgedAt')
       .sort({ createdAt: -1 })
       .limit(20)
       .lean(),
-    BiometricEnrollment.find({ assignedDeviceId: device._id, status: 'ENROLLED' })
+    BiometricEnrollment.find(memberFilter)
       .populate('clientProfileId', 'name clientId status')
       .select(
-        'clientProfileId biometricUserId desiredAccessState desiredAccessGroup desiredTimezone appliedAccessGroup appliedTimezone accessSyncStatus accessStateReason accessSyncError lastAccessCommandId lastAccessCommandAt lastAccessAcknowledgedAt lastDeviceConfigReportedAt hardwarePermissionVerified'
+        'assignedDeviceId clientProfileId biometricUserId desiredAccessState desiredAccessGroup desiredTimezone appliedAccessGroup appliedTimezone accessSyncStatus accessStateReason accessSyncError lastAccessCommandId lastAccessCommandAt lastAccessAcknowledgedAt lastDeviceConfigReportedAt hardwarePermissionVerified deviceAccessStates'
       )
       .sort({ accessStateUpdatedAt: -1, updatedAt: -1 })
       .limit(50)
       .lean(),
     BiometricEnrollment.findOne({
-      assignedDeviceId: device._id,
-      status: 'ENROLLED',
+      ...memberFilter,
       accessSyncStatus: 'CONFIRMED',
       lastDeviceConfigReportedAt: { $ne: null },
     })
@@ -596,11 +791,37 @@ const getDeviceAccessSyncStatus = async (deviceId, adminUser = null) => {
     statusCounts[row._id || 'NOT_SYNCED'] = row.count;
   }
 
+  const latestCmdIds = enrolledMembers
+    .map((m) => {
+      const ds = (m.deviceAccessStates || []).find((s) => String(s.deviceId) === String(device._id));
+      return ds?.lastAccessCommandId || m.lastAccessCommandId;
+    })
+    .filter(Boolean);
+  const latestCmdDocs = latestCmdIds.length > 0
+    ? await BiometricDeviceCommand.find({ deviceId: device._id, commandId: { $in: latestCmdIds } })
+        .select('commandId status retryCount response error sentAt acknowledgedAt createdAt')
+        .lean()
+    : [];
+  const latestCmdById = new Map(latestCmdDocs.map((c) => [c.commandId, c]));
+
   return {
     deviceId: String(device._id),
     serialNumber: device.serialNumber,
     accessControlSyncEnabled: Boolean(device.accessControlSyncEnabled),
+    accessControlSyncManuallyConfigured: Boolean(device.accessControlSyncManuallyConfigured),
     hardwareRelayVerified: Boolean(device.hardwareRelayVerified),
+    deviceConfigReadiness: {
+      supportsAccessControl: accessConfig.supportsAccessControl,
+      accessGroupModel: accessConfig.accessGroupModel,
+      requiresManualTzSetup: accessConfig.requiresManualTzSetup,
+      manualSetupSummary: accessConfig.manualSetupSummary,
+      manualSteps: accessConfig.manualSteps,
+      readyForEnforcement: Boolean(
+        device.accessControlSyncEnabled &&
+          accessConfig.supportsAccessControl &&
+          device.hardwareRelayVerified
+      ),
+    },
     effectiveStatus: computeEffectiveStatus(device),
     lastSeenAt: device.lastSeenAt || null,
     lastSuccessfulSyncAt: lastConfirmed?.lastDeviceConfigReportedAt || null,
@@ -608,24 +829,33 @@ const getDeviceAccessSyncStatus = async (deviceId, adminUser = null) => {
     failedCount: statusCounts.FAILED || 0,
     statusCounts,
     recentCommands: recentPending,
-    memberStatuses: enrolledMembers.map((m) => ({
-      enrollmentId: String(m._id),
-      clientName: m.clientProfileId?.name || 'Member',
-      clientId: m.clientProfileId?.clientId || '',
-      biometricUserId: m.biometricUserId,
-      desiredAccessState: m.desiredAccessState,
-      desiredAccessGroup: m.desiredAccessGroup,
-      desiredTimezone: m.desiredTimezone,
-      appliedAccessGroup: m.appliedAccessGroup,
-      appliedTimezone: m.appliedTimezone,
-      accessSyncStatus: m.accessSyncStatus,
-      accessStateReason: m.accessStateReason,
-      accessSyncError: m.accessSyncError,
-      lastAccessCommandAt: m.lastAccessCommandAt,
-      lastAccessAcknowledgedAt: m.lastAccessAcknowledgedAt,
-      lastDeviceConfigReportedAt: m.lastDeviceConfigReportedAt,
-      hardwarePermissionVerified: Boolean(m.hardwarePermissionVerified),
-    })),
+    memberStatuses: enrolledMembers.map((m) => {
+      const ds = (m.deviceAccessStates || []).find((s) => String(s.deviceId) === String(device._id));
+      const cmdId = ds?.lastAccessCommandId || m.lastAccessCommandId || '';
+      const cmdDoc = cmdId ? latestCmdById.get(cmdId) : null;
+      return {
+        enrollmentId: String(m._id),
+        clientName: m.clientProfileId?.name || 'Member',
+        clientId: m.clientProfileId?.clientId || '',
+        biometricUserId: ds?.biometricUserId || m.biometricUserId,
+        desiredAccessState: ds?.desiredAccessState || m.desiredAccessState,
+        desiredAccessGroup: ds?.desiredAccessGroup ?? m.desiredAccessGroup,
+        desiredTimezone: ds?.desiredTimezone || m.desiredTimezone,
+        appliedAccessGroup: ds ? ds.appliedAccessGroup : m.appliedAccessGroup,
+        appliedTimezone: ds ? ds.appliedTimezone : m.appliedTimezone,
+        accessSyncStatus: ds?.accessSyncStatus || m.accessSyncStatus,
+        accessStateReason: m.accessStateReason,
+        accessSyncError: ds ? ds.accessSyncError : m.accessSyncError,
+        lastAccessCommandId: cmdId,
+        commandStatus: cmdDoc?.status || '',
+        retryCount: cmdDoc?.retryCount || 0,
+        deviceResponse: cmdDoc?.response || '',
+        lastAccessCommandAt: ds?.lastAccessCommandAt || m.lastAccessCommandAt,
+        lastAccessAcknowledgedAt: ds?.lastAccessAcknowledgedAt || m.lastAccessAcknowledgedAt,
+        lastDeviceConfigReportedAt: ds?.lastDeviceConfigReportedAt || m.lastDeviceConfigReportedAt,
+        hardwarePermissionVerified: Boolean(ds ? ds.hardwarePermissionVerified : m.hardwarePermissionVerified),
+      };
+    }),
   };
 };
 
@@ -660,37 +890,59 @@ const handleAccessPermissionAcknowledgement = async ({
   }
 
   const enrollment = await BiometricEnrollment.findOne({
-    assignedDeviceId: device._id,
+    $or: [{ assignedDeviceId: device._id }, { 'deviceAccessStates.deviceId': device._id }],
     branchId: device.branchId,
     biometricUserId: cmd.targetPin,
-    status: { $in: ['ENROLLED', 'DEVICE_USER_READY'] },
+    status: { $in: ['ENROLLED', 'DEVICE_USER_READY', 'EXISTING_ENROLLMENT_AWAITING_VERIFICATION', 'EXISTING_ENROLLMENT_VERIFIED'] },
   });
 
   if (!enrollment) return null;
 
+  const devState = getEnrollmentDeviceState(enrollment, device._id);
+  const currentPermVersion = devState?.permissionVersion ?? enrollment.permissionVersion ?? 0;
+
   // Ignore acknowledgement if a newer permissionVersion has already been issued
   if (
     typeof cmd.permissionVersion === 'number' &&
-    enrollment.permissionVersion > cmd.permissionVersion
+    currentPermVersion > cmd.permissionVersion
   ) {
     return enrollment;
   }
 
+  const isPrimary = String(enrollment.assignedDeviceId || '') === String(device._id);
+  const deviceAccessCfg = resolveDeviceAccessConfig(device);
+
   if (isSuccess) {
-    enrollment.lastAccessAcknowledgedAt = now;
-    enrollment.accessSyncStatus = 'ACKNOWLEDGED';
-    enrollment.accessSyncError = '';
-    if (cmd.accessControlAction === 'REVOKE_ACCESS') {
-      enrollment.appliedAccessGroup = ACCESS_CONFIG.DENIED.grp;
-      enrollment.appliedTimezone = ACCESS_CONFIG.DENIED.tz;
-    } else if (cmd.accessControlAction === 'RESTORE_ACCESS') {
-      enrollment.appliedAccessGroup = ACCESS_CONFIG.ALLOWED.grp;
-      enrollment.appliedTimezone = ACCESS_CONFIG.ALLOWED.tz;
+    const appliedCfg =
+      cmd.accessControlAction === 'REVOKE_ACCESS'
+        ? deviceAccessCfg.denied
+        : deviceAccessCfg.allowed;
+    upsertEnrollmentDeviceState(enrollment, device._id, {
+      lastAccessAcknowledgedAt: now,
+      accessSyncStatus: 'ACKNOWLEDGED',
+      accessSyncError: '',
+      appliedAccessGroup: appliedCfg.grp,
+      appliedTimezone: appliedCfg.tz,
+    });
+    if (isPrimary) {
+      enrollment.lastAccessAcknowledgedAt = now;
+      enrollment.accessSyncStatus = 'ACKNOWLEDGED';
+      enrollment.accessSyncError = '';
+      enrollment.appliedAccessGroup = appliedCfg.grp;
+      enrollment.appliedTimezone = appliedCfg.tz;
     }
   } else {
-    enrollment.accessSyncStatus = 'FAILED';
-    enrollment.accessSyncRetryCount = (enrollment.accessSyncRetryCount || 0) + 1;
-    enrollment.accessSyncError = `Device returned error code ${returnCode}`;
+    const errMsg = `Device returned error code ${returnCode}`;
+    upsertEnrollmentDeviceState(enrollment, device._id, {
+      accessSyncStatus: 'FAILED',
+      accessSyncRetryCount: ((devState?.accessSyncRetryCount || 0) + 1),
+      accessSyncError: errMsg,
+    });
+    if (isPrimary) {
+      enrollment.accessSyncStatus = 'FAILED';
+      enrollment.accessSyncRetryCount = (enrollment.accessSyncRetryCount || 0) + 1;
+      enrollment.accessSyncError = errMsg;
+    }
     await logAccessEvent({
       deviceId: device._id,
       branchId: device.branchId,
@@ -722,17 +974,21 @@ const handleOperLogUserConfig = async ({
   if (!device?._id || !pin) return null;
 
   const enrollment = await BiometricEnrollment.findOne({
-    assignedDeviceId: device._id,
+    $or: [{ assignedDeviceId: device._id }, { 'deviceAccessStates.deviceId': device._id }],
     branchId: device.branchId,
     biometricUserId: String(pin).trim(),
-    status: 'ENROLLED',
+    status: { $in: ['ENROLLED', 'DEVICE_USER_READY', 'EXISTING_ENROLLMENT_AWAITING_VERIFICATION', 'EXISTING_ENROLLMENT_VERIFIED'] },
   });
 
   if (!enrollment) return null;
 
+  const devState = getEnrollmentDeviceState(enrollment, device._id);
+  const isPrimary = String(enrollment.assignedDeviceId || '') === String(device._id);
+  const lastReportedAt = devState?.lastDeviceConfigReportedAt || (isPrimary ? enrollment.lastDeviceConfigReportedAt : null);
+
   if (
-    enrollment.lastDeviceConfigReportedAt &&
-    new Date(reportedAt).getTime() < new Date(enrollment.lastDeviceConfigReportedAt).getTime()
+    lastReportedAt &&
+    new Date(reportedAt).getTime() < new Date(lastReportedAt).getTime()
   ) {
     return enrollment;
   }
@@ -740,36 +996,42 @@ const handleOperLogUserConfig = async ({
   const parsedGrp = grp !== null && grp !== undefined && grp !== '' ? Number(grp) : null;
   const cleanTz = String(tz || '').trim();
 
+  const devPatch = { lastDeviceConfigReportedAt: reportedAt };
   if (parsedGrp !== null && !Number.isNaN(parsedGrp)) {
-    enrollment.appliedAccessGroup = parsedGrp;
+    devPatch.appliedAccessGroup = parsedGrp;
+    if (isPrimary) enrollment.appliedAccessGroup = parsedGrp;
   }
   if (cleanTz) {
-    enrollment.appliedTimezone = cleanTz;
+    devPatch.appliedTimezone = cleanTz;
+    if (isPrimary) enrollment.appliedTimezone = cleanTz;
   }
-  enrollment.lastDeviceConfigReportedAt = reportedAt;
+  if (isPrimary) enrollment.lastDeviceConfigReportedAt = reportedAt;
 
-  if (enrollment.desiredAccessGroup !== undefined && enrollment.appliedAccessGroup !== null) {
-    const grpMatches = enrollment.appliedAccessGroup === enrollment.desiredAccessGroup;
-    const tzMatches = !cleanTz || !enrollment.desiredTimezone || cleanTz === enrollment.desiredTimezone;
+  const desiredGrp = devState?.desiredAccessGroup ?? enrollment.desiredAccessGroup;
+  const desiredTz = devState?.desiredTimezone || enrollment.desiredTimezone;
+  const appliedGrp = devPatch.appliedAccessGroup ?? devState?.appliedAccessGroup ?? (isPrimary ? enrollment.appliedAccessGroup : null);
+  const permVersion = devState?.permissionVersion ?? enrollment.permissionVersion;
+  const cmdIssuedAt = devState?.lastAccessCommandAt || (isPrimary ? enrollment.lastAccessCommandAt : null);
+  const cmdAckAt = devState?.lastAccessAcknowledgedAt || (isPrimary ? enrollment.lastAccessAcknowledgedAt : null);
+
+  if (desiredGrp !== undefined && appliedGrp !== null) {
+    const grpMatches = appliedGrp === desiredGrp;
+    const tzMatches = !cleanTz || !desiredTz || cleanTz === desiredTz;
 
     // Do not promote to CONFIRMED if a newer command for the current permissionVersion is still unacknowledged
     const inFlightCurrent = await BiometricDeviceCommand.findOne({
       deviceId: device._id,
       targetPin: String(pin).trim(),
       accessControlAction: { $in: ['REVOKE_ACCESS', 'RESTORE_ACCESS'] },
-      permissionVersion: enrollment.permissionVersion,
+      permissionVersion: permVersion,
       status: { $in: ['PENDING', 'SENT'] },
     })
       .select('_id status')
       .lean();
 
     const reportedTs = new Date(reportedAt).getTime();
-    const cmdIssuedTs = enrollment.lastAccessCommandAt
-      ? new Date(enrollment.lastAccessCommandAt).getTime()
-      : null;
-    const cmdAckTs = enrollment.lastAccessAcknowledgedAt
-      ? new Date(enrollment.lastAccessAcknowledgedAt).getTime()
-      : null;
+    const cmdIssuedTs = cmdIssuedAt ? new Date(cmdIssuedAt).getTime() : null;
+    const cmdAckTs = cmdAckAt ? new Date(cmdAckAt).getTime() : null;
 
     // Report is correlated with the latest command only if no command was issued,
     // or the latest command was acknowledged and this OPERLOG arrived at/after acknowledgement.
@@ -777,13 +1039,20 @@ const handleOperLogUserConfig = async ({
       !cmdIssuedTs || (cmdAckTs !== null && reportedTs >= cmdAckTs);
 
     if (grpMatches && tzMatches && !inFlightCurrent && isCorrelatedWithLatestCommand) {
-      enrollment.accessSyncStatus = 'CONFIRMED';
-      enrollment.accessSyncError = '';
-      enrollment.hardwarePermissionVerified = Boolean(device.hardwareRelayVerified);
+      devPatch.accessSyncStatus = 'CONFIRMED';
+      devPatch.accessSyncError = '';
+      devPatch.hardwarePermissionVerified = Boolean(device.hardwareRelayVerified);
+      if (isPrimary) {
+        enrollment.accessSyncStatus = 'CONFIRMED';
+        enrollment.accessSyncError = '';
+        enrollment.hardwarePermissionVerified = Boolean(device.hardwareRelayVerified);
+      }
     } else if (!inFlightCurrent && device.accessControlSyncEnabled) {
-      enrollment.accessSyncStatus = 'OUT_OF_SYNC';
+      devPatch.accessSyncStatus = 'OUT_OF_SYNC';
+      if (isPrimary) enrollment.accessSyncStatus = 'OUT_OF_SYNC';
     }
   }
+  upsertEnrollmentDeviceState(enrollment, device._id, devPatch);
 
   await enrollment.save();
   return enrollment;
@@ -867,13 +1136,18 @@ const syncStaffDeviceAccess = async ({
     return { ok: true, skipped: true, reason: 'DEVICE_ACCESS_CONTROL_SYNC_DISABLED' };
   }
 
+  const staffAccessCfg = resolveDeviceAccessConfig(device);
+  const resolvedStaffConfig = allowed ? staffAccessCfg.allowed : staffAccessCfg.denied;
+
   let built;
   try {
     built = buildDataUpdateUserInfoPayload({
       pin: cleanPin,
       name: name || `${subjectType} ${cleanPin}`,
-      grp: desiredConfig.grp,
-      tz: desiredConfig.tz,
+      grp: resolvedStaffConfig.grp,
+      tz: resolvedStaffConfig.tz,
+      allowLeadingZeros: staffAccessCfg.allowLeadingZeros,
+      preserveCredentials: true,
     });
   } catch (buildErr) {
     if (enrollment) {
@@ -902,6 +1176,7 @@ const syncStaffDeviceAccess = async ({
   );
 
   const cmd = await BiometricDeviceCommand.create({
+    tenantId: device.tenantId || null,
     deviceId: device._id,
     branchId: targetBranchId || device.branchId,
     commandId,
@@ -1018,8 +1293,7 @@ const getMemberBiometricAccessSummary = async ({
 
     const usableEnrollments = enrollments.filter(
       (e) =>
-        ['ENROLLED', 'DEVICE_USER_READY'].includes(e.status) &&
-        e.consentStatus !== 'WITHDRAWN'
+        ['ENROLLED', 'DEVICE_USER_READY', 'EXISTING_ENROLLMENT_AWAITING_VERIFICATION', 'EXISTING_ENROLLMENT_VERIFIED'].includes(e.status)
     );
 
     const isEnrolled = usableEnrollments.length > 0 || mappings.length > 0;

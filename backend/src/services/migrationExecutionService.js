@@ -1203,6 +1203,11 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                     clientProfile: targetProfile,
                     remoteAdapter: admsRemoteAdapter,
                   }).catch(() => {});
+                } else {
+                  const { syncBiometricAccessForClient } = require('./membershipEligibilityService');
+                  await syncBiometricAccessForClient(targetProfile, {
+                    actorUserId: actorUserId || null,
+                  }).catch(() => {});
                 }
               } catch {
                 // Non-fatal: device sync conflicts or offline states never abort member DB migration

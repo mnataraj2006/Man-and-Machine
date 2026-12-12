@@ -26,9 +26,11 @@ const { assertSameTenant, assertBranchBelongsToTenant, getTenantId } = require('
 const dashboardCache = require('../utils/dashboardCache');
 const {
   getDeviceCapabilities,
+  resolveDeviceAccessConfig,
   generateDeviceConfigurationGuide,
   SUPPORTED_DEVICE_MODELS,
 } = require('./biometricAdapters/deviceCatalog');
+const { resolveTimezone, getTzOffsetMinutes } = require('./membershipValidityService');
 
 const normalizeIpStr = (ip) => String(ip || '').trim().replace(/^::ffff:/, '');
 
@@ -541,6 +543,15 @@ const registerDevice = async (data, adminUser) => {
     fingerprintCapacity: Number(fingerprintCapacity) || 5000,
     faceCapacity: Number(faceCapacity) || 1500,
     capabilities: catalogInfo.capabilities,
+    accessControlSyncEnabled:
+      data.accessControlSyncEnabled !== undefined
+        ? Boolean(data.accessControlSyncEnabled)
+        : Boolean(
+            catalogInfo.capabilities?.supportsAccessControl &&
+              communicationProtocol === 'ADMS' &&
+              devicePurpose === 'CHECK_IN'
+          ),
+    accessControlSyncManuallyConfigured: data.accessControlSyncEnabled !== undefined,
     onboarding: {
       currentStep: Math.min(8, Math.max(1, Number(onboardingStep) || (isDraft ? 2 : 8))),
       isDraft: Boolean(isDraft),
@@ -695,6 +706,7 @@ const updateDevice = async (id, data, adminUser) => {
     'accessControlSyncEnabled',
   ];
 
+  const prevAccessSyncEnabled = Boolean(device.accessControlSyncEnabled);
   for (const field of allowed) {
     if (data[field] !== undefined) {
       if (field === 'localIp') {
@@ -704,10 +716,18 @@ const updateDevice = async (id, data, adminUser) => {
       } else {
         device[field] = data[field];
       }
+      if (field === 'accessControlSyncEnabled') {
+        device.accessControlSyncManuallyConfigured = true;
+      }
     }
   }
   device.devicePurpose = nextPurpose;
   await device.save();
+
+  if (!prevAccessSyncEnabled && device.accessControlSyncEnabled && device.isActive && mongoose.connection.readyState === 1) {
+    const { reconcileDeviceAccess } = require('./biometricAccessControlService');
+    reconcileDeviceAccess(device._id, { actorUserId: adminUser?._id || null }).catch(() => {});
+  }
 
   await logDeviceEvent({
     deviceId: device._id,
@@ -2289,7 +2309,7 @@ const processAttendanceEvent = async ({
     accessDecision = eligibility.accessDecision;
     accessReason = eligibility.reason;
 
-    if (profile && !eligibility.eligible) {
+    if (profile && (!eligibility.eligible || eligibility.biometricEligible === false)) {
       const { syncBiometricAccessForClient } = require('./membershipEligibilityService');
       syncBiometricAccessForClient(profile).catch(() => {});
     }
@@ -2765,8 +2785,20 @@ const handleAdmsAttLog = async (
       continue;
     }
 
-    // Device local time is IST (+05:30)
-    const isoLike = rawTs.includes('T') ? rawTs : `${rawTs.replace(' ', 'T')}+05:30`;
+    // Device local time uses branch/device IANA timezone (defaults to Asia/Kolkata +05:30)
+    let offsetStr = '+05:30';
+    try {
+      const Branch = require('../models/Branch');
+      const branchDoc = device.branchId ? await Branch.findById(device.branchId).select('timezone').lean() : null;
+      const tz = resolveTimezone(branchDoc, { defaults: { timezone: device.deviceTimezone || 'Asia/Kolkata' } });
+      const mins = getTzOffsetMinutes(new Date(), tz);
+      const sign = mins < 0 ? '-' : '+';
+      const abs = Math.abs(mins);
+      offsetStr = `${sign}${String(Math.floor(abs / 60)).padStart(2, '0')}:${String(abs % 60).padStart(2, '0')}`;
+    } catch {
+      offsetStr = '+05:30';
+    }
+    const isoLike = rawTs.includes('T') ? rawTs : `${rawTs.replace(' ', 'T')}${offsetStr}`;
     const eventTime = new Date(isoLike);
     if (Number.isNaN(eventTime.getTime())) {
       malformedCount += 1;
@@ -3602,8 +3634,8 @@ const APPROVED_ACCESS_CONFIGS = Object.freeze({
   0: { grp: 0, tz: '0000000000000000' },
 });
 const STRICT_DATA_UPDATE_USERINFO_PAYLOAD_RE =
-  /^DATA UPDATE USERINFO PIN=(?!0+(?:\t|$))\d{1,9}\tName=[A-Za-z0-9 ._-]{1,24}\tPrivilege=0\tCard=\tPasswd=\t(?:Grp=1|Grp=1\tTZ=0000000100000000|Grp=(?:0|2)\tTZ=0000000000000000)$/;
-const STRICT_DATA_DELETE_USERINFO_PAYLOAD_RE = /^DATA DELETE USERINFO PIN=[1-9]\d{0,8}$/;
+  /^DATA UPDATE USERINFO PIN=(?!0+(?:\t|$))\d{1,9}\tName=[A-Za-z0-9 ._-]{1,24}\tPrivilege=0\t(?:Card=\tPasswd=\t)?(?:Grp=1|Grp=1\tTZ=0000000100000000|Grp=(?:0|2)\tTZ=0000000000000000)$/;
+const STRICT_DATA_DELETE_USERINFO_PAYLOAD_RE = /^DATA DELETE USERINFO PIN=(?!0+(?:\t|$))\d{1,9}$/;
 
 const validateNumericPin = (pin, { allowLeadingZeros = false } = {}) => {
   const raw = String(pin ?? '');
@@ -3647,7 +3679,14 @@ const sanitizeDeviceUserName = (name) => {
   return cleaned;
 };
 
-const buildDataUpdateUserInfoPayload = ({ pin, name, grp = 1, tz = null, allowLeadingZeros = false }) => {
+const buildDataUpdateUserInfoPayload = ({
+  pin,
+  name,
+  grp = 1,
+  tz = null,
+  allowLeadingZeros = false,
+  preserveCredentials = false,
+}) => {
   const cleanPin = validateNumericPin(pin, { allowLeadingZeros });
   const cleanName = sanitizeDeviceUserName(name);
   const numericGrp = Number(grp);
@@ -3657,6 +3696,7 @@ const buildDataUpdateUserInfoPayload = ({ pin, name, grp = 1, tz = null, allowLe
     throw err;
   }
 
+  const credSegment = preserveCredentials ? '' : 'Card=\tPasswd=\t';
   let payload;
   if (tz !== null && tz !== undefined && String(tz).trim() !== '') {
     const expectedTz = APPROVED_ACCESS_CONFIGS[numericGrp].tz;
@@ -3666,14 +3706,14 @@ const buildDataUpdateUserInfoPayload = ({ pin, name, grp = 1, tz = null, allowLe
       err.statusCode = 400;
       throw err;
     }
-    payload = `DATA UPDATE USERINFO PIN=${cleanPin}\tName=${cleanName}\tPrivilege=0\tCard=\tPasswd=\tGrp=${numericGrp}\tTZ=${cleanTz}`;
+    payload = `DATA UPDATE USERINFO PIN=${cleanPin}\tName=${cleanName}\tPrivilege=0\t${credSegment}Grp=${numericGrp}\tTZ=${cleanTz}`;
   } else {
     if (numericGrp !== 1) {
       const err = new Error(`TZ is required when Grp=${numericGrp}.`);
       err.statusCode = 400;
       throw err;
     }
-    payload = `DATA UPDATE USERINFO PIN=${cleanPin}\tName=${cleanName}\tPrivilege=0\tCard=\tPasswd=\tGrp=1`;
+    payload = `DATA UPDATE USERINFO PIN=${cleanPin}\tName=${cleanName}\tPrivilege=0\t${credSegment}Grp=1`;
   }
 
   if (!STRICT_DATA_UPDATE_USERINFO_PAYLOAD_RE.test(payload)) {
@@ -4052,6 +4092,33 @@ const recoverStaleDeviceCommands = async (deviceId = null, now = new Date()) => 
       sc.error = 'Device response timed out after max retries.';
       sc.completedAt = now;
       await sc.save();
+      if (['REVOKE_ACCESS', 'RESTORE_ACCESS'].includes(sc.accessControlAction) && sc.targetPin) {
+        await BiometricEnrollment.updateMany(
+          {
+            assignedDeviceId: sc.deviceId,
+            biometricUserId: sc.targetPin,
+            lastAccessCommandId: sc.commandId,
+          },
+          {
+            $set: {
+              accessSyncStatus: 'OUT_OF_SYNC',
+              accessSyncError: 'Command timed out after max retries; queued for reconciliation.',
+            },
+          }
+        ).catch(() => {});
+        await BiometricEnrollment.updateMany(
+          {
+            'deviceAccessStates.deviceId': sc.deviceId,
+            'deviceAccessStates.lastAccessCommandId': sc.commandId,
+          },
+          {
+            $set: {
+              'deviceAccessStates.$.accessSyncStatus': 'OUT_OF_SYNC',
+              'deviceAccessStates.$.accessSyncError': 'Command timed out after max retries; queued for reconciliation.',
+            },
+          }
+        ).catch(() => {});
+      }
       if (sc.syncJobId) {
         await updateLinkedSyncJobOnCommandState(sc, {
           jobStatus: 'FAILED',
@@ -4260,6 +4327,13 @@ const dispatchPendingCommandsForDevice = async (snOrDevice) => {
             lastAccessCommandId: locked.commandId,
           },
           { $set: { accessSyncStatus: 'DISPATCHED' } }
+        ).catch(() => {});
+        await BiometricEnrollment.updateOne(
+          {
+            'deviceAccessStates.deviceId': device._id,
+            'deviceAccessStates.lastAccessCommandId': locked.commandId,
+          },
+          { $set: { 'deviceAccessStates.$.accessSyncStatus': 'DISPATCHED' } }
         ).catch(() => {});
       }
       if (locked.syncJobId) {
@@ -4523,6 +4597,16 @@ const activateDevice = async (deviceId, adminUser = null) => {
     excludeDeviceId: device._id,
   });
 
+  const accessConfig = resolveDeviceAccessConfig(device);
+  if (
+    !device.accessControlSyncManuallyConfigured &&
+    !device.accessControlSyncEnabled &&
+    accessConfig.supportsAccessControl &&
+    device.communicationProtocol === 'ADMS' &&
+    (device.devicePurpose || 'CHECK_IN') === 'CHECK_IN'
+  ) {
+    device.accessControlSyncEnabled = true;
+  }
   device.isActive = true;
   device.status = computeEffectiveStatus({ ...device.toObject(), isActive: true, status: 'OFFLINE' });
   device.onboarding = {
@@ -4532,6 +4616,11 @@ const activateDevice = async (deviceId, adminUser = null) => {
     activatedAt: new Date(),
   };
   await device.save();
+
+  if (device.accessControlSyncEnabled && mongoose.connection.readyState === 1) {
+    const { reconcileDeviceAccess } = require('./biometricAccessControlService');
+    reconcileDeviceAccess(device._id, { actorUserId: adminUser?._id || null }).catch(() => {});
+  }
 
   await logDeviceEvent({
     deviceId: device._id,

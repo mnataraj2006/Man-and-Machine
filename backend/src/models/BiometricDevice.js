@@ -175,6 +175,10 @@ const biometricDeviceSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    accessControlSyncManuallyConfigured: {
+      type: Boolean,
+      default: false,
+    },
     accessControlSyncEnabled: {
       type: Boolean,
       default: false,

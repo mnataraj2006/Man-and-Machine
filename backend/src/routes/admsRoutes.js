@@ -232,6 +232,17 @@ router.get(['/cdata', '/cdata.aspx'], async (req, res) => {
       return res.status(403).type('text/plain').send('ERROR: Device disabled');
     }
 
+    let admsTzMinutes = 330;
+    try {
+      const Branch = require('../models/Branch');
+      const { resolveTimezone, getTzOffsetMinutes } = require('../services/membershipValidityService');
+      const branchDoc = device.branchId ? await Branch.findById(device.branchId).select('timezone').lean() : null;
+      const tz = resolveTimezone(branchDoc, { defaults: { timezone: device.deviceTimezone || 'Asia/Kolkata' } });
+      admsTzMinutes = getTzOffsetMinutes(new Date(), tz);
+    } catch {
+      admsTzMinutes = 330;
+    }
+
     const reply = [
       `GET OPTION FROM: ${device.serialNumber}`,
       'ATTLOGStamp=None',
@@ -244,7 +255,7 @@ router.get(['/cdata', '/cdata.aspx'], async (req, res) => {
       'TransFlag=TransData AttLog\tOpLog\tAttPhoto\tEnrollUser\tChgUser\tEnrollFP\tChgFP\tFACE',
       'Realtime=1',
       'Encrypt=None',
-      'TimeZone=330',
+      `TimeZone=${admsTzMinutes}`,
     ].join('\n');
 
     return res.status(200).type('text/plain').send(reply);

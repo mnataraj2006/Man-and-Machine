@@ -25,7 +25,20 @@ const SUPPORTED_DEVICE_MODELS = [
       supportsRemoteUserSync: true,
       supportsRemoteEnrollment: false,
       supportsCheckInOut: true,
-      accessGroupModel: 'GROUP_1_GRANT_0_REVOKE',
+      accessGroupModel: 'GROUP_1_GRANT_2_DENY_TZ0',
+    },
+    accessControlProfile: {
+      allowed: { grp: 1, tz: '0000000100000000', action: 'RESTORE_ACCESS' },
+      denied: { grp: 2, tz: '0000000000000000', action: 'REVOKE_ACCESS' },
+      supportsRemoteTzProvisioning: false,
+      manualSetupSummary:
+        'Configure Access Control on terminal: Time Zone 1 = 00:00–23:59 (All Days), Time Zone 0 = No Access, Access Group 1 = TZ 1 (Active), Access Group 2 = TZ 0 (Denied).',
+      manualSteps: [
+        'Menu → Access Control → Time Zone Settings → Verify TZ 1 is 00:00–23:59 for all days.',
+        'Menu → Access Control → Time Zone Settings → Verify TZ 0 has no active intervals (00:00–00:00).',
+        'Menu → Access Control → Access Group → Set Group 1 to TZ 1 (Active Members) and Group 2 to TZ 0 (Expired/Denied Members).',
+        'Test physical relay lock with a denied test PIN before enabling Hardware Relay Verified.',
+      ],
     },
     pinConstraints: {
       pinFormat: 'NUMERIC_ONLY',
@@ -112,7 +125,20 @@ const SUPPORTED_DEVICE_MODELS = [
       supportsRemoteUserSync: true,
       supportsRemoteEnrollment: false,
       supportsCheckInOut: true,
-      accessGroupModel: 'GROUP_1_GRANT_0_REVOKE',
+      accessGroupModel: 'GROUP_1_GRANT_2_DENY_TZ0',
+    },
+    accessControlProfile: {
+      allowed: { grp: 1, tz: '0000000100000000', action: 'RESTORE_ACCESS' },
+      denied: { grp: 2, tz: '0000000000000000', action: 'REVOKE_ACCESS' },
+      supportsRemoteTzProvisioning: false,
+      manualSetupSummary:
+        'Configure Access Control on terminal: Time Zone 1 = 00:00–23:59 (All Days), Time Zone 0 = No Access, Access Group 1 = TZ 1 (Active), Access Group 2 = TZ 0 (Denied).',
+      manualSteps: [
+        'Main Menu → Access Control → Time Rule → Verify TZ 1 is 00:00–23:59 for all days.',
+        'Main Menu → Access Control → Time Rule → Verify TZ 0 has no active intervals.',
+        'Main Menu → Access Control → Access Group → Set Group 1 to TZ 1 and Group 2 to TZ 0.',
+        'Test physical door/turnstile relay with a denied test PIN before enabling Hardware Relay Verified.',
+      ],
     },
     pinConstraints: {
       pinFormat: 'NUMERIC_ONLY',
@@ -305,9 +331,64 @@ function generateDeviceConfigurationGuide({
   };
 }
 
+/**
+ * Centralized, device-specific access configuration resolver.
+ * Never assumes Grp=0 or Grp=2 universally denies access without checking model/capabilities.
+ */
+function resolveDeviceAccessConfig(device = null) {
+  const matched = findSupportedModel(device?.manufacturer, device?.model);
+  const isKnownAttendanceOnly = Boolean(matched && !matched.capabilities?.supportsAccessControl);
+  const supportsAccessControl = Boolean(
+    device?.capabilities?.supportsAccessControl ||
+      matched?.capabilities?.supportsAccessControl ||
+      (!isKnownAttendanceOnly && device?.accessControlSyncEnabled)
+  );
+  const supportsAdms = Boolean(
+    device?.capabilities?.supportsAdms || matched?.capabilities?.supportsAdms || device?.communicationProtocol === 'ADMS'
+  );
+  const allowLeadingZeros = Boolean(
+    device?.capabilities?.pinConstraints?.allowLeadingZeros ||
+      device?.capabilities?.allowLeadingZeros ||
+      matched?.pinConstraints?.allowLeadingZeros
+  );
+  const accessGroupModel =
+    device?.capabilities?.accessGroupModel && device.capabilities.accessGroupModel !== 'NONE'
+      ? device.capabilities.accessGroupModel
+      : matched?.capabilities?.accessGroupModel || (supportsAccessControl ? 'GROUP_1_GRANT_2_DENY_TZ0' : 'NONE');
+
+  const profile = matched?.accessControlProfile || null;
+  const isZeroRevoke = accessGroupModel === 'GROUP_1_GRANT_0_REVOKE';
+  const allowed = profile?.allowed || { grp: 1, tz: '0000000100000000', action: 'RESTORE_ACCESS' };
+  const denied = profile?.denied || {
+    grp: isZeroRevoke ? 0 : 2,
+    tz: '0000000000000000',
+    action: 'REVOKE_ACCESS',
+  };
+
+  return {
+    supportsAccessControl,
+    supportsAdms,
+    allowLeadingZeros,
+    accessGroupModel,
+    allowed,
+    denied,
+    supportsRemoteTzProvisioning: Boolean(profile?.supportsRemoteTzProvisioning),
+    requiresManualTzSetup: supportsAccessControl && !profile?.supportsRemoteTzProvisioning,
+    manualSetupSummary:
+      profile?.manualSetupSummary ||
+      (supportsAccessControl
+        ? 'Ensure Time Zone 1 is 24/7, Time Zone 0 is empty, Group 1 uses TZ 1, and Group 2 uses TZ 0 on the terminal.'
+        : 'Attendance-only device: physical door relay access control is not supported on this model.'),
+    manualSteps: profile?.manualSteps || [],
+    isSupportedModel: Boolean(matched),
+    verifiedWithHardware: Boolean(matched?.verifiedWithHardware),
+  };
+}
+
 module.exports = {
   SUPPORTED_DEVICE_MODELS,
   findSupportedModel,
   getDeviceCapabilities,
+  resolveDeviceAccessConfig,
   generateDeviceConfigurationGuide,
 };
