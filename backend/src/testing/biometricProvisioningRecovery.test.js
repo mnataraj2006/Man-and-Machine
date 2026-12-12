@@ -40,6 +40,18 @@ test('Provisioning, retry with populated clientProfileId, orphaned mapping recov
     else process.env.ADMS_COMMAND_DISPATCH_ENABLED = prevDispatch;
     await mongoose.disconnect();
     await replset.stop({ doCleanup: true, force: true });
+    try {
+      const redisPath = require.resolve('../config/redis');
+      if (require.cache[redisPath]?.exports?.closeAll) {
+        await require.cache[redisPath].exports.closeAll();
+      }
+    } catch {}
+    try {
+      const pwPath = require.resolve('../services/passwordService');
+      if (require.cache[pwPath]?.exports?.shutdown) {
+        await require.cache[pwPath].exports.shutdown();
+      }
+    } catch {}
   });
 
   const plan = await SaasPlan.create({
