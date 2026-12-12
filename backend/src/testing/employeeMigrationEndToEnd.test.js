@@ -86,8 +86,8 @@ async function run() {
       tenantId: tenant._id,
       branchId: branch._id,
       deviceId: 503,
-      deviceName: 'Numeric X2008',
-      model: 'X2008',
+      deviceName: 'Numeric K30',
+      model: 'K30',
       manufacturer: 'eSSL',
       serialNumber: 'SN-NUM-03',
       connectionType: 'BRIDGE_ADMS',
@@ -151,7 +151,34 @@ async function run() {
     );
     await migrationController.restageSession({ user: admin, params: { id: String(sessionId) }, body: {} }, mockRes());
     const conflictStaged = await MigrationStagingRecord.find({ sessionId, category: 'EMPLOYEES' }).lean();
-    assert.ok(conflictStaged.every((s) => s.matchStatus === 'DEVICE_CONFLICT'));
+    assert.ok(conflictStaged.every((s) => s.matchStatus === 'DEVICE_PIN_INCOMPATIBLE'));
+
+    // Also verify default-capabilities eSSL X2008 accepts alphanumeric PINs (S1, S2, S3, S10)
+    const defaultX2008 = await BiometricDevice.create({
+      tenantId: tenant._id,
+      branchId: branch._id,
+      deviceId: 504,
+      deviceName: 'Entrance',
+      model: 'X2008',
+      manufacturer: 'eSSL',
+      serialNumber: 'TD8D242100623',
+      connectionType: 'BRIDGE_ADMS',
+      communicationProtocol: 'ADMS',
+      isActive: true,
+      status: 'ONLINE',
+      lastSeenAt: new Date(),
+    });
+    await migrationController.updateMappingsAndConfig(
+      {
+        user: admin,
+        params: { id: String(sessionId) },
+        body: { config: { selectedDeviceIds: [String(defaultX2008._id)] } },
+      },
+      mockRes()
+    );
+    await migrationController.restageSession({ user: admin, params: { id: String(sessionId) }, body: {} }, mockRes());
+    const x2008Staged = await MigrationStagingRecord.find({ sessionId, category: 'EMPLOYEES' }).lean();
+    assert.ok(x2008Staged.every((s) => s.matchStatus === 'NEW_MEMBER' && s.resolutionAction === 'CREATE_NEW'));
 
     // 5. Switch to compatible devices (dev1 + dev2), restage, preview, approve, and execute
     await migrationController.updateMappingsAndConfig(

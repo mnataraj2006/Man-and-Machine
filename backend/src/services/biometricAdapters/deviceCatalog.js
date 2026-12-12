@@ -41,12 +41,12 @@ const SUPPORTED_DEVICE_MODELS = [
       ],
     },
     pinConstraints: {
-      pinFormat: 'NUMERIC_ONLY',
+      pinFormat: 'ALPHANUMERIC',
       minPinLength: 1,
-      maxPinLength: 9,
+      maxPinLength: 24,
       maxPinValue: 999999999,
-      allowLeadingZeros: false,
-      allowAlphanumeric: false,
+      allowLeadingZeros: true,
+      allowAlphanumeric: true,
       reservedPins: ['0'],
     },
     discoveryHints: {
@@ -141,12 +141,12 @@ const SUPPORTED_DEVICE_MODELS = [
       ],
     },
     pinConstraints: {
-      pinFormat: 'NUMERIC_ONLY',
+      pinFormat: 'ALPHANUMERIC',
       minPinLength: 1,
-      maxPinLength: 9,
+      maxPinLength: 24,
       maxPinValue: 999999999,
-      allowLeadingZeros: false,
-      allowAlphanumeric: false,
+      allowLeadingZeros: true,
+      allowAlphanumeric: true,
       reservedPins: ['0'],
     },
     discoveryHints: {

@@ -62,13 +62,34 @@ exports.getOverview = async (req, res) => {
       .populate('createdBy', 'name email')
       .lean();
 
+    const Employee = require('../models/Employee');
     const activeCount = sessions.filter((s) => !['COMPLETED', 'FAILED', 'CANCELLED', 'ROLLED_BACK'].includes(s.status)).length;
     const completedCount = sessions.filter((s) => s.status === 'COMPLETED').length;
     const failedCount = sessions.filter((s) => s.status === 'FAILED').length;
-    const totalImported = sessions.reduce((acc, s) => acc + (s.progress?.succeeded || 0), 0);
+    const totalImported = sessions
+      .filter((s) => s.status !== 'ROLLED_BACK')
+      .reduce((acc, s) => acc + (s.progress?.succeeded || 0), 0);
+    const activeMigratedEmployees = await Employee.countDocuments({
+      tenantId,
+      isDeleted: { $ne: true },
+      legacyEmployeeId: { $nin: ['', null] },
+    });
     const pendingConflicts = await MigrationStagingRecord.countDocuments({
       tenantId,
-      matchStatus: { $in: ['EXISTING_CONFLICT', 'PIN_CONFLICT', 'DEVICE_CONFLICT', 'SUGGESTED_MATCH', 'MANUAL_REVIEW'] },
+      matchStatus: {
+        $in: [
+          'EXISTING_CONFLICT',
+          'PIN_CONFLICT',
+          'DEVICE_CONFLICT',
+          'DEVICE_PIN_INCOMPATIBLE',
+          'DEVICE_PIN_ALREADY_EXISTS',
+          'PIN_ASSIGNED_TO_ACTIVE_MEMBER',
+          'PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE',
+          'STALE_DEVICE_ASSOCIATION',
+          'SUGGESTED_MATCH',
+          'MANUAL_REVIEW',
+        ],
+      },
       resolutionAction: 'PENDING',
     });
 
@@ -80,6 +101,7 @@ exports.getOverview = async (req, res) => {
         completedMigrations: completedCount,
         failedMigrations: failedCount,
         totalRecordsImported: totalImported,
+        activeMigratedEmployees,
         pendingConflicts,
       },
       sessions,
@@ -491,11 +513,21 @@ exports.listStagingRecords = async (req, res) => {
           break;
         case 'BIOMETRIC_CONFLICT':
           filter.validationStatus = 'VALID';
-          filter.matchStatus = { $in: ['PIN_CONFLICT', 'DEVICE_CONFLICT'] };
+          filter.matchStatus = {
+            $in: [
+              'PIN_CONFLICT',
+              'DEVICE_CONFLICT',
+              'DEVICE_PIN_INCOMPATIBLE',
+              'DEVICE_PIN_ALREADY_EXISTS',
+              'PIN_ASSIGNED_TO_ACTIVE_MEMBER',
+              'PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE',
+              'STALE_DEVICE_ASSOCIATION',
+            ],
+          };
           break;
         case 'EXISTING_DEVICE_USER':
           filter.validationStatus = 'VALID';
-          filter.matchStatus = 'UNMATCHED_BIOMETRIC';
+          filter.matchStatus = { $in: ['UNMATCHED_BIOMETRIC', 'EXISTING_DEVICE_USER_MATCH'] };
           break;
         case 'DUPLICATE':
           filter.validationStatus = 'DUPLICATE';
@@ -505,7 +537,21 @@ exports.listStagingRecords = async (req, res) => {
           break;
         case 'NEEDS_REVIEW':
           filter.validationStatus = 'VALID';
-          filter.matchStatus = { $in: ['EXISTING_CONFLICT', 'PIN_CONFLICT', 'DEVICE_CONFLICT', 'MANUAL_REVIEW', 'UNMATCHED_BIOMETRIC', 'ARCHIVED_MATCH'] };
+          filter.matchStatus = {
+            $in: [
+              'EXISTING_CONFLICT',
+              'PIN_CONFLICT',
+              'DEVICE_CONFLICT',
+              'DEVICE_PIN_INCOMPATIBLE',
+              'DEVICE_PIN_ALREADY_EXISTS',
+              'PIN_ASSIGNED_TO_ACTIVE_MEMBER',
+              'PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE',
+              'STALE_DEVICE_ASSOCIATION',
+              'MANUAL_REVIEW',
+              'UNMATCHED_BIOMETRIC',
+              'ARCHIVED_MATCH',
+            ],
+          };
           filter.resolutionAction = 'PENDING';
           break;
         case 'FAILED':
@@ -522,7 +568,20 @@ exports.listStagingRecords = async (req, res) => {
         { resolutionAction: 'SKIP' },
         { executionStatus: 'FAILED' },
         {
-          matchStatus: { $in: ['EXISTING_CONFLICT', 'PIN_CONFLICT', 'DEVICE_CONFLICT', 'MANUAL_REVIEW', 'ARCHIVED_MATCH'] },
+          matchStatus: {
+            $in: [
+              'EXISTING_CONFLICT',
+              'PIN_CONFLICT',
+              'DEVICE_CONFLICT',
+              'DEVICE_PIN_INCOMPATIBLE',
+              'DEVICE_PIN_ALREADY_EXISTS',
+              'PIN_ASSIGNED_TO_ACTIVE_MEMBER',
+              'PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE',
+              'STALE_DEVICE_ASSOCIATION',
+              'MANUAL_REVIEW',
+              'ARCHIVED_MATCH',
+            ],
+          },
           resolutionAction: 'PENDING',
         },
       ];
@@ -1012,9 +1071,19 @@ exports.restageSession = async (req, res) => {
         sourceId: src.sourceId,
       })
         .sort({ rowIndex: 1 })
-        .select('rawRow')
+        .select('rowIndex rawRow resolutionAction resolvedAt resolvedBy executionStatus')
         .lean();
       if (existingRows.length === 0) continue;
+      const priorManualResolutions = new Map();
+      for (const er of existingRows) {
+        if (er.executionStatus === 'PENDING' && er.resolvedAt && er.resolutionAction && er.resolutionAction !== 'PENDING') {
+          priorManualResolutions.set(er.rowIndex, {
+            resolutionAction: er.resolutionAction,
+            resolvedAt: er.resolvedAt,
+            resolvedBy: er.resolvedBy || null,
+          });
+        }
+      }
       await MigrationStagingRecord.deleteMany({
         sessionId: session._id,
         tenantId,
@@ -1037,6 +1106,37 @@ exports.restageSession = async (req, res) => {
             rows: existingRows.map((r) => r.rawRow),
             mapping,
           });
+      if (priorManualResolutions.size > 0) {
+        const blockingStatuses = [
+          'DEVICE_PIN_INCOMPATIBLE',
+          'PIN_ASSIGNED_TO_ACTIVE_MEMBER',
+          'PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE',
+          'STALE_DEVICE_ASSOCIATION',
+        ];
+        const ops = [];
+        for (const [rowIdx, resInfo] of priorManualResolutions.entries()) {
+          ops.push({
+            updateOne: {
+              filter: {
+                sessionId: session._id,
+                tenantId,
+                sourceId: src.sourceId,
+                rowIndex: rowIdx,
+                validationStatus: 'VALID',
+                matchStatus: { $nin: blockingStatuses },
+              },
+              update: {
+                $set: {
+                  resolutionAction: resInfo.resolutionAction,
+                  resolvedAt: resInfo.resolvedAt,
+                  resolvedBy: resInfo.resolvedBy,
+                },
+              },
+            },
+          });
+        }
+        if (ops.length > 0) await MigrationStagingRecord.bulkWrite(ops, { ordered: false });
+      }
       results.push({ sourceId: src.sourceId, ...staged });
     }
 
@@ -1441,7 +1541,20 @@ exports.updateAndResolveFailedRecord = async (req, res) => {
     record.affectedField = errors.length === 0 ? '' : 'record';
     record.suggestedResolution = errors.length === 0 ? '' : 'Fix the validation error and retry.';
     record.retryEligible = true;
-    if (['EXISTING_CONFLICT', 'PIN_CONFLICT', 'DEVICE_CONFLICT', 'MANUAL_REVIEW'].includes(record.matchStatus) && errors.length === 0) {
+    if (
+      [
+        'EXISTING_CONFLICT',
+        'PIN_CONFLICT',
+        'DEVICE_CONFLICT',
+        'DEVICE_PIN_INCOMPATIBLE',
+        'DEVICE_PIN_ALREADY_EXISTS',
+        'PIN_ASSIGNED_TO_ACTIVE_MEMBER',
+        'PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE',
+        'STALE_DEVICE_ASSOCIATION',
+        'MANUAL_REVIEW',
+      ].includes(record.matchStatus) &&
+      errors.length === 0
+    ) {
       record.resolutionAction = 'CREATE_NEW';
     }
     record.resolvedBy = req.user._id;

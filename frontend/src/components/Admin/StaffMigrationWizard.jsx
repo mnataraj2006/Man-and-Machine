@@ -32,8 +32,8 @@ import DeviceConnectivityBadge, { resolveDeviceConnectivity } from './DeviceConn
 const STAFF_STEPS = [
   { id: 1, title: 'Upload File', shortTitle: 'Upload' },
   { id: 2, title: 'Map Fields', shortTitle: 'Map' },
-  { id: 3, title: 'Review Employees', shortTitle: 'Review' },
-  { id: 4, title: 'Select Devices', shortTitle: 'Devices' },
+  { id: 3, title: 'Select Devices', shortTitle: 'Devices' },
+  { id: 4, title: 'Review Employees', shortTitle: 'Review' },
   { id: 5, title: 'Confirm & Import', shortTitle: 'Confirm' },
   { id: 6, title: 'Migration Results', shortTitle: 'Results' },
 ];
@@ -95,6 +95,13 @@ const MATCH_STATUS_LABELS = {
   SUGGESTED_MATCH: 'Possible existing match',
   PIN_CONFLICT: 'Biometric PIN conflict',
   DEVICE_CONFLICT: 'Device PIN conflict',
+  DEVICE_PIN_INCOMPATIBLE: 'Device PIN incompatible',
+  DEVICE_PIN_ALREADY_EXISTS: 'PIN already exists on device',
+  PIN_ASSIGNED_TO_ACTIVE_MEMBER: 'PIN assigned to active member',
+  PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE: 'PIN assigned to active employee',
+  EXISTING_DEVICE_USER_MATCH: 'Matches existing device user',
+  STALE_DEVICE_ASSOCIATION: 'Pending device deletion',
+  DUPLICATE_SOURCE_PIN: 'Duplicate PIN in file',
   EXISTING_CONFLICT: 'ID / contact conflict',
   ARCHIVED_MATCH: 'Previously deleted employee',
   MANUAL_REVIEW: 'Needs attention',
@@ -189,7 +196,9 @@ export default function StaffMigrationWizard({
     let pendingSync = 0;
     let failedSync = 0;
     for (const s of staffSessions) {
-      totalImported += Number(s.progress?.succeeded || 0);
+      if (s.status !== 'ROLLED_BACK') {
+        totalImported += Number(s.progress?.succeeded || 0);
+      }
       if (s.status === 'COMPLETED') completed += 1;
       else if (!['FAILED', 'CANCELLED', 'ROLLED_BACK'].includes(s.status)) pending += 1;
       pendingSync += Number(s.biometricSyncSummary?.queued || 0) + Number(s.biometricSyncSummary?.processing ?? s.biometricSyncSummary?.synchronizing ?? 0);
@@ -252,14 +261,21 @@ export default function StaffMigrationWizard({
       setMode('wizard');
       setInitialLoading(true);
       loadSessionState(initialSessionId)
-        .then((s) => {
+        .then(async (s) => {
           if (!s) return;
           if (['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'ROLLED_BACK', 'RUNNING'].includes(s.status)) {
             setStep(6);
           } else if (s.status === 'READY' || s.status === 'APPROVED') {
             setStep(5);
           } else if (s.status === 'REVIEW_REQUIRED') {
-            setStep(3);
+            const empSrc = (s.sources || []).find((src) => src.category === 'EMPLOYEES');
+            if (empSrc) {
+              await migrationService.restageSession(s._id, { sourceId: empSrc.sourceId }).catch(() => {});
+              const prevRes = await migrationService.generatePreview(s._id).catch(() => null);
+              if (prevRes?.previewSummary) setPreviewData(prevRes.previewSummary);
+              await loadSessionState(s._id, 1);
+            }
+            setStep(4);
           } else if ((s.sources || []).some((src) => src.category === 'EMPLOYEES')) {
             setStep(2);
           } else {
@@ -414,7 +430,7 @@ export default function StaffMigrationWizard({
     }
   };
 
-  // Step 2 -> Step 3
+  // Step 2 -> Step 3 (Select Biometric Devices)
   const handleSaveMappingAndReview = async () => {
     if (!session || !empSource || busy) return;
     if (mappingStats.missingRequired.length > 0) {
@@ -437,19 +453,16 @@ export default function StaffMigrationWizard({
         },
         currentStep: 3,
       });
-      await migrationService.restageSession(session._id, { sourceId: empSource.sourceId });
-      const prevRes = await migrationService.generatePreview(session._id);
-      setPreviewData(prevRes.previewSummary || null);
       await loadSessionState(session._id, 1);
       setStep(3);
     } catch (err) {
-      setError(err.message || 'Failed to validate field mappings.');
+      setError(err.message || 'Failed to save field mappings.');
     } finally {
       setBusy(false);
     }
   };
 
-  // Step 3 -> Step 4 (save branch/org mappings & refresh preview)
+  // Step 4 -> Step 5 (save branch/org mappings & refresh preview)
   const handleContinueToDevices = async () => {
     if (!session || busy) return;
     setError('');
@@ -462,7 +475,7 @@ export default function StaffMigrationWizard({
           designationMappings,
           branchMappings,
         },
-        currentStep: 4,
+        currentStep: 5,
       });
       if (empSource && showOrgMappings) {
         await migrationService.restageSession(session._id, { sourceId: empSource.sourceId });
@@ -470,9 +483,27 @@ export default function StaffMigrationWizard({
       const prevRes = await migrationService.generatePreview(session._id);
       setPreviewData(prevRes.previewSummary || null);
       await loadSessionState(session._id);
-      setStep(4);
+      setStep(5);
     } catch (err) {
       setError(err.message || 'Failed to save employee review configuration.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRevalidateEmployees = async () => {
+    if (!session || !empSource || busy) return;
+    setError('');
+    setNotice('');
+    setBusy(true);
+    try {
+      await migrationService.restageSession(session._id, { sourceId: empSource.sourceId });
+      const prevRes = await migrationService.generatePreview(session._id);
+      setPreviewData(prevRes.previewSummary || null);
+      await loadSessionState(session._id, 1);
+      setNotice('Employee validation refreshed against selected biometric devices.');
+    } catch (err) {
+      setError(err.message || 'Failed to revalidate employees.');
     } finally {
       setBusy(false);
     }
@@ -534,7 +565,7 @@ export default function StaffMigrationWizard({
     }
   };
 
-  // Step 4 -> Step 5
+  // Step 3 -> Step 4 (Validate against selected devices and review employees)
   const handleSaveDevicesAndConfirm = async () => {
     if (!session || busy) return;
     if (staffBiometricMode !== 'IMPORT_ONLY') {
@@ -557,11 +588,12 @@ export default function StaffMigrationWizard({
           selectedDeviceIds: staffBiometricMode === 'IMPORT_ONLY' ? [] : selectedDeviceIds,
           syncBiometricsAfterMigration: staffBiometricMode !== 'IMPORT_ONLY',
           staffBiometricConsentConfirmed: consentConfirmed,
+          useEmployeeIdAsBiometricPin: true,
           departmentMappings,
           designationMappings,
           branchMappings,
         },
-        currentStep: 5,
+        currentStep: 4,
       });
       if (empSource) {
         await migrationService.restageSession(session._id, { sourceId: empSource.sourceId });
@@ -569,9 +601,9 @@ export default function StaffMigrationWizard({
       const prevRes = await migrationService.generatePreview(session._id);
       setPreviewData(prevRes.previewSummary || null);
       await loadSessionState(session._id, 1);
-      setStep(5);
+      setStep(4);
     } catch (err) {
-      setError(err.message || 'Failed to prepare final import summary.');
+      setError(err.message || 'Failed to validate employees against selected devices.');
     } finally {
       setBusy(false);
     }
@@ -695,8 +727,9 @@ export default function StaffMigrationWizard({
         {/* Compact Summary Metrics from existing API data */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
           <div className="bg-white border border-slate-200 rounded-lg p-4">
-            <div className="text-[11px] font-medium text-slate-500">Total Imported Employees</div>
+            <div className="text-[11px] font-medium text-slate-500">Historical Imports</div>
             <div className="text-xl font-semibold text-slate-900 mt-1">{landingStats.totalImported}</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">Cumulative (excl. rolled back)</div>
           </div>
           <div className="bg-white border border-slate-200 rounded-lg p-4">
             <div className="text-[11px] font-medium text-slate-500">Completed Migrations</div>
@@ -1238,15 +1271,15 @@ export default function StaffMigrationWizard({
               onClick={handleSaveMappingAndReview}
               className="px-4 py-2 rounded-md bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] disabled:opacity-50 text-xs font-medium text-[var(--accent-foreground)] inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <span>{busy ? 'Preparing Preview...' : 'Continue to Review Employees'}</span>
+              <span>{busy ? 'Saving...' : 'Continue to Select Devices'}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
       )}
 
-      {/* STEP 3: REVIEW EMPLOYEES */}
-      {step === 3 && (
+      {/* STEP 4: REVIEW EMPLOYEES */}
+      {step === 4 && (
         <div className="bg-white border border-slate-200 rounded-lg p-5 sm:p-6 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
             <div>
@@ -1256,6 +1289,15 @@ export default function StaffMigrationWizard({
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleRevalidateEmployees}
+                className="px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} />
+                <span>Revalidate</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setShowOrgMappings((v) => !v)}
@@ -1519,7 +1561,17 @@ export default function StaffMigrationWizard({
                                 className={`text-[11px] font-medium ${
                                   r.validationStatus !== 'VALID'
                                     ? 'text-red-700'
-                                    : ['PIN_CONFLICT', 'DEVICE_CONFLICT', 'EXISTING_CONFLICT', 'ARCHIVED_MATCH'].includes(r.matchStatus)
+                                    : [
+                                          'PIN_CONFLICT',
+                                          'DEVICE_CONFLICT',
+                                          'DEVICE_PIN_INCOMPATIBLE',
+                                          'DEVICE_PIN_ALREADY_EXISTS',
+                                          'PIN_ASSIGNED_TO_ACTIVE_MEMBER',
+                                          'PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE',
+                                          'STALE_DEVICE_ASSOCIATION',
+                                          'EXISTING_CONFLICT',
+                                          'ARCHIVED_MATCH',
+                                        ].includes(r.matchStatus)
                                       ? 'text-amber-700'
                                       : 'text-slate-600'
                                 }`}
@@ -1605,7 +1657,7 @@ export default function StaffMigrationWizard({
           <div className="flex items-center justify-between pt-3 border-t border-slate-100">
             <button
               type="button"
-              onClick={() => setStep(2)}
+              onClick={() => setStep(3)}
               className="px-4 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
             >
               Back
@@ -1616,15 +1668,15 @@ export default function StaffMigrationWizard({
               onClick={handleContinueToDevices}
               className="px-4 py-2 rounded-md bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] disabled:opacity-50 text-xs font-medium text-[var(--accent-foreground)] inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <span>{busy ? 'Saving...' : 'Continue to Select Devices'}</span>
+              <span>{busy ? 'Saving...' : 'Continue to Confirm'}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
       )}
 
-      {/* STEP 4: SELECT BIOMETRIC DEVICES */}
-      {step === 4 && (
+      {/* STEP 3: SELECT BIOMETRIC DEVICES */}
+      {step === 3 && (
         <div className="bg-white border border-slate-200 rounded-lg p-5 sm:p-6 space-y-5">
           <div className="pb-4 border-b border-slate-100">
             <h3 className="text-base font-semibold text-slate-900">Select biometric devices</h3>
@@ -1797,7 +1849,7 @@ export default function StaffMigrationWizard({
           <div className="flex items-center justify-between pt-3 border-t border-slate-100">
             <button
               type="button"
-              onClick={() => setStep(3)}
+              onClick={() => setStep(2)}
               className="px-4 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
             >
               Back
@@ -1808,7 +1860,7 @@ export default function StaffMigrationWizard({
               onClick={handleSaveDevicesAndConfirm}
               className="px-4 py-2 rounded-md bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] disabled:opacity-50 text-xs font-medium text-[var(--accent-foreground)] inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <span>{busy ? 'Validating...' : 'Continue to Confirm'}</span>
+              <span>{busy ? 'Validating...' : 'Continue to Review Employees'}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -1830,15 +1882,15 @@ export default function StaffMigrationWizard({
               <div className="flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
                 <span>
-                  {preview.recordsRequiringReview} record(s) still require conflict resolution in Step 3 before importing.
+                  {preview.recordsRequiringReview} record(s) still require conflict resolution in Step 4 before importing.
                 </span>
               </div>
               <button
                 type="button"
-                onClick={() => setStep(3)}
+                onClick={() => setStep(4)}
                 className="px-2.5 py-1 rounded bg-white border border-amber-300 text-amber-900 font-medium cursor-pointer shrink-0"
               >
-                Resolve in Step 3
+                Resolve in Step 4
               </button>
             </div>
           )}
@@ -1847,7 +1899,7 @@ export default function StaffMigrationWizard({
             <div className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-slate-900">Employee Records Summary</span>
-                <button type="button" onClick={() => setStep(3)} className="text-[var(--accent-primary)] hover:underline cursor-pointer">
+                <button type="button" onClick={() => setStep(4)} className="text-[var(--accent-primary)] hover:underline cursor-pointer">
                   Edit
                 </button>
               </div>
@@ -1865,7 +1917,7 @@ export default function StaffMigrationWizard({
             <div className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-slate-900">Biometric Synchronization</span>
-                <button type="button" onClick={() => setStep(4)} className="text-[var(--accent-primary)] hover:underline cursor-pointer">
+                <button type="button" onClick={() => setStep(3)} className="text-[var(--accent-primary)] hover:underline cursor-pointer">
                   Edit
                 </button>
               </div>

@@ -368,6 +368,19 @@ const stageAndReconcileSourceRows = async ({
   const pendingDeletePins = new Set(
     pendingDeleteCmds.map((c) => String(c.targetPin || '').trim()).filter(Boolean)
   );
+  const discoveredDeviceUserByPin = new Map();
+  for (const dev of selectedDeviceDocs) {
+    for (const u of dev.discoveredUsers || []) {
+      const p = String(u?.pin || '').trim();
+      if (!p) continue;
+      if (!discoveredDeviceUserByPin.has(p)) discoveredDeviceUserByPin.set(p, []);
+      discoveredDeviceUserByPin.get(p).push({
+        deviceId: String(dev._id),
+        deviceName: dev.deviceName || dev.model || 'Biometric Device',
+        name: String(u?.name || '').trim(),
+      });
+    }
+  }
   const clientByIdMap = new Map(existingClients.map((c) => [String(c._id), c]));
   const employeeByIdMap = new Map(existingEmployees.map((e) => [String(e._id), e]));
 
@@ -734,6 +747,7 @@ const stageAndReconcileSourceRows = async ({
       if (pin) {
         if (seenSourcePins.has(pin)) {
           validationStatus = 'DUPLICATE';
+          matchStatus = 'DUPLICATE_SOURCE_PIN';
           validationErrors.push(`Duplicate biometric PIN "${pin}" in source (first seen at row ${seenSourcePins.get(pin) + 1}).`);
         } else {
           seenSourcePins.set(pin, i);
@@ -761,30 +775,56 @@ const stageAndReconcileSourceRows = async ({
       const existingByEm = email ? empByEmail.get(email) : null;
       const matchedEmp = existingByLeg || existingByPh || existingByEm || null;
 
-      if (pin && pendingDeletePins.has(pin)) {
-        matchStatus = 'PIN_CONFLICT';
+      const discoveredHits = pin ? (discoveredDeviceUserByPin.get(pin) || []) : [];
+      const normNameLower = String(normalized.fullName || '').trim().toLowerCase();
+      const matchedEmpNameLower = String(matchedEmp?.fullName || '').trim().toLowerCase();
+      const hasDiscoveredNameMatch = discoveredHits.some((h) => {
+        const dn = h.name.toLowerCase();
+        return dn && (dn === normNameLower || (matchedEmpNameLower && dn === matchedEmpNameLower));
+      });
+      const hasDiscoveredDifferentUser = discoveredHits.length > 0 && !hasDiscoveredNameMatch && !matchedEmp;
+
+      if (matchStatus === 'DUPLICATE_SOURCE_PIN') {
+        resolutionAction = 'SKIP';
+        matchEvidence.push(`Duplicate biometric PIN "${pin}" in uploaded file.`);
+      } else if (pin && pendingDeletePins.has(pin)) {
+        matchStatus = 'STALE_DEVICE_ASSOCIATION';
         resolutionAction = 'PENDING';
-        matchEvidence.push(`Biometric cleanup pending on device for PIN "${pin}". Complete deletion before re-importing.`);
+        matchEvidence.push(`Pending biometric deletion or stale device association exists for PIN "${pin}". Complete cleanup before re-importing.`);
       } else if (
         pin &&
         /[A-Za-z]/.test(pin) &&
         selectedDeviceDocs.some((dev) => !deviceSupportsAlphanumericPin(dev))
       ) {
         const incompatDev = selectedDeviceDocs.find((dev) => !deviceSupportsAlphanumericPin(dev));
-        matchStatus = 'DEVICE_CONFLICT';
+        matchStatus = 'DEVICE_PIN_INCOMPATIBLE';
         resolutionAction = 'PENDING';
         matchEvidence.push(
           `Alphanumeric PIN "${pin}" is incompatible with numeric-only device "${incompatDev?.deviceName || incompatDev?.model}". Map a numeric Biometric PIN or select a compatible device.`
         );
       } else if (pin && memberPinSet.has(pin)) {
-        matchStatus = 'PIN_CONFLICT';
+        matchStatus = 'PIN_ASSIGNED_TO_ACTIVE_MEMBER';
         resolutionAction = 'PENDING';
-        matchEvidence.push(`Biometric PIN "${pin}" is already assigned to a gym member. Member and employee PINs cannot collide.`);
+        matchEvidence.push(`Biometric PIN "${pin}" is already assigned to an active gym member. Member and employee PINs cannot collide.`);
       } else if (pin && empByPin.has(pin) && (!matchedEmp || String(empByPin.get(pin)._id) !== String(matchedEmp._id))) {
         const owner = empByPin.get(pin);
-        matchStatus = 'PIN_CONFLICT';
+        matchStatus = 'PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE';
         resolutionAction = 'PENDING';
-        matchEvidence.push(`Biometric PIN "${pin}" is already assigned to employee ${owner.fullName} (${owner.employeeId}).`);
+        matchEvidence.push(`Biometric PIN "${pin}" is already assigned to active employee ${owner.fullName} (${owner.employeeId}).`);
+      } else if (hasDiscoveredDifferentUser) {
+        const hit = discoveredHits[0];
+        matchStatus = 'DEVICE_PIN_ALREADY_EXISTS';
+        resolutionAction = 'PENDING';
+        matchEvidence.push(
+          `PIN "${pin}" already exists on device "${hit.deviceName}"${hit.name ? ` under "${hit.name}"` : ''}. Link if it is the same person, or skip.`
+        );
+      } else if (hasDiscoveredNameMatch && !matchedEmp) {
+        const hit = discoveredHits[0];
+        matchStatus = 'EXISTING_DEVICE_USER_MATCH';
+        resolutionAction = validationStatus === 'VALID' ? 'LINK_EXISTING' : 'SKIP';
+        matchEvidence.push(
+          `Existing device user "${hit.name || pin}" found on "${hit.deviceName}" — will link and preserve existing biometric templates.`
+        );
       } else if (matchedEmp) {
         matchedEmployeeId = matchedEmp._id;
         if (matchedEmp.isDeleted) {
@@ -792,7 +832,7 @@ const stageAndReconcileSourceRows = async ({
           resolutionAction = 'PENDING';
           matchEvidence.push(`Deleted Employee — Recoverable employee ${matchedEmp.fullName} (${matchedEmp.employeeId}) exists.`);
         } else {
-          matchStatus = 'VERIFIED_MATCH';
+          matchStatus = hasDiscoveredNameMatch ? 'EXISTING_DEVICE_USER_MATCH' : 'VERIFIED_MATCH';
           const staffBioMode = session.config?.staffBiometricMode || 'IMPORT_ONLY';
           const isIncompleteEmp =
             !matchedEmp.department ||
@@ -808,7 +848,11 @@ const stageAndReconcileSourceRows = async ({
             );
           } else {
             resolutionAction = session.config?.conflictPolicy === 'SKIP' ? 'SKIP' : 'LINK_EXISTING';
-            matchEvidence.push(`Matches existing employee ${matchedEmp.fullName} (${matchedEmp.employeeId}).`);
+            matchEvidence.push(
+              hasDiscoveredNameMatch
+                ? `Matches existing employee ${matchedEmp.fullName} (${matchedEmp.employeeId}) and device user PIN "${pin}" — will link safely.`
+                : `Matches existing employee ${matchedEmp.fullName} (${matchedEmp.employeeId}).`
+            );
           }
         }
       } else if (!isPriorImported && !softDeletedPrior) {
@@ -887,7 +931,18 @@ const stageAndReconcileSourceRows = async ({
     invalidCount: stagingDocs.filter((d) => d.validationStatus === 'INVALID').length,
     duplicateCount: stagingDocs.filter((d) => d.validationStatus === 'DUPLICATE').length,
     conflictCount: stagingDocs.filter((d) =>
-      ['EXISTING_CONFLICT', 'PIN_CONFLICT', 'DEVICE_CONFLICT', 'SUGGESTED_MATCH', 'MANUAL_REVIEW'].includes(d.matchStatus)
+      [
+        'EXISTING_CONFLICT',
+        'PIN_CONFLICT',
+        'DEVICE_CONFLICT',
+        'DEVICE_PIN_INCOMPATIBLE',
+        'DEVICE_PIN_ALREADY_EXISTS',
+        'PIN_ASSIGNED_TO_ACTIVE_MEMBER',
+        'PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE',
+        'STALE_DEVICE_ASSOCIATION',
+        'SUGGESTED_MATCH',
+        'MANUAL_REVIEW',
+      ].includes(d.matchStatus)
     ).length,
   };
 };
@@ -1147,7 +1202,18 @@ const computeSessionReconciliationSummary = async (sessionId, tenantId) => {
     if (r.matchStatus === 'ARCHIVED_MATCH' && r.resolutionAction !== 'SKIP' && r.resolutionAction !== 'CREATE_NEW') {
       summary.archivedMatches += 1;
     } else if (
-      ['EXISTING_CONFLICT', 'PIN_CONFLICT', 'DEVICE_CONFLICT', 'MANUAL_REVIEW', 'UNMATCHED_BIOMETRIC'].includes(r.matchStatus) &&
+      [
+        'EXISTING_CONFLICT',
+        'PIN_CONFLICT',
+        'DEVICE_CONFLICT',
+        'DEVICE_PIN_INCOMPATIBLE',
+        'DEVICE_PIN_ALREADY_EXISTS',
+        'PIN_ASSIGNED_TO_ACTIVE_MEMBER',
+        'PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE',
+        'STALE_DEVICE_ASSOCIATION',
+        'MANUAL_REVIEW',
+        'UNMATCHED_BIOMETRIC',
+      ].includes(r.matchStatus) &&
       r.resolutionAction === 'PENDING'
     ) {
       summary.needsReview += 1;

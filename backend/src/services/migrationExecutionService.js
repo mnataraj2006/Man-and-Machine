@@ -350,9 +350,34 @@ const generateMigrationPreview = async ({ sessionId, tenantId, actorUserId = nul
       continue;
     }
 
-    if (['EXISTING_CONFLICT', 'PIN_CONFLICT', 'DEVICE_CONFLICT', 'SUGGESTED_MATCH', 'ARCHIVED_MATCH', 'MANUAL_REVIEW'].includes(r.matchStatus) && r.resolutionAction === 'PENDING') {
+    if (
+      [
+        'EXISTING_CONFLICT',
+        'PIN_CONFLICT',
+        'DEVICE_CONFLICT',
+        'DEVICE_PIN_INCOMPATIBLE',
+        'DEVICE_PIN_ALREADY_EXISTS',
+        'PIN_ASSIGNED_TO_ACTIVE_MEMBER',
+        'PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE',
+        'STALE_DEVICE_ASSOCIATION',
+        'SUGGESTED_MATCH',
+        'ARCHIVED_MATCH',
+        'MANUAL_REVIEW',
+      ].includes(r.matchStatus) &&
+      r.resolutionAction === 'PENDING'
+    ) {
       summary.recordsRequiringReview += 1;
-      if (['PIN_CONFLICT', 'DEVICE_CONFLICT'].includes(r.matchStatus)) {
+      if (
+        [
+          'PIN_CONFLICT',
+          'DEVICE_CONFLICT',
+          'DEVICE_PIN_INCOMPATIBLE',
+          'DEVICE_PIN_ALREADY_EXISTS',
+          'PIN_ASSIGNED_TO_ACTIVE_MEMBER',
+          'PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE',
+          'STALE_DEVICE_ASSOCIATION',
+        ].includes(r.matchStatus)
+      ) {
         summary.idConflicts += 1;
         summary.biometricConflicts += 1;
       } else if (['EXISTING_CONFLICT', 'MANUAL_REVIEW'].includes(r.matchStatus)) {
@@ -440,7 +465,20 @@ const approveMigrationSession = async ({ sessionId, tenantId, actorUserId, note 
       sessionId: session._id,
       tenantId,
       validationStatus: 'VALID',
-      matchStatus: { $in: ['EXISTING_CONFLICT', 'PIN_CONFLICT', 'DEVICE_CONFLICT', 'SUGGESTED_MATCH', 'MANUAL_REVIEW'] },
+      matchStatus: {
+        $in: [
+          'EXISTING_CONFLICT',
+          'PIN_CONFLICT',
+          'DEVICE_CONFLICT',
+          'DEVICE_PIN_INCOMPATIBLE',
+          'DEVICE_PIN_ALREADY_EXISTS',
+          'PIN_ASSIGNED_TO_ACTIVE_MEMBER',
+          'PIN_ASSIGNED_TO_ACTIVE_EMPLOYEE',
+          'STALE_DEVICE_ASSOCIATION',
+          'SUGGESTED_MATCH',
+          'MANUAL_REVIEW',
+        ],
+      },
       resolutionAction: 'PENDING',
     });
     if (unresolved > 0) {

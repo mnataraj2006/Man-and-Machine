@@ -34,19 +34,22 @@ const getDevicePinConstraints = (device) => {
   ]);
   if (testPin) baseReserved.add(testPin);
 
+  const allowLeadingZeros = Boolean(deviceConstraints.allowLeadingZeros || catalogConstraints.allowLeadingZeros);
+  const allowAlphanumeric = Boolean(deviceConstraints.allowAlphanumeric || catalogConstraints.allowAlphanumeric);
+  const pinFormat = allowAlphanumeric
+    ? 'ALPHANUMERIC'
+    : (deviceConstraints.pinFormat || catalogConstraints.pinFormat || DEFAULT_PIN_CONSTRAINTS.pinFormat);
+  const maxPinLength =
+    Math.max(Number(deviceConstraints.maxPinLength || 0), Number(catalogConstraints.maxPinLength || 0)) ||
+    DEFAULT_PIN_CONSTRAINTS.maxPinLength;
+
   return {
-    pinFormat: deviceConstraints.pinFormat || catalogConstraints.pinFormat || DEFAULT_PIN_CONSTRAINTS.pinFormat,
+    pinFormat,
     minPinLength: Number(deviceConstraints.minPinLength || catalogConstraints.minPinLength || DEFAULT_PIN_CONSTRAINTS.minPinLength),
-    maxPinLength: Number(deviceConstraints.maxPinLength || catalogConstraints.maxPinLength || DEFAULT_PIN_CONSTRAINTS.maxPinLength),
+    maxPinLength,
     maxPinValue: Number(deviceConstraints.maxPinValue || catalogConstraints.maxPinValue || DEFAULT_PIN_CONSTRAINTS.maxPinValue),
-    allowLeadingZeros:
-      deviceConstraints.allowLeadingZeros ??
-      catalogConstraints.allowLeadingZeros ??
-      DEFAULT_PIN_CONSTRAINTS.allowLeadingZeros,
-    allowAlphanumeric:
-      deviceConstraints.allowAlphanumeric ??
-      catalogConstraints.allowAlphanumeric ??
-      DEFAULT_PIN_CONSTRAINTS.allowAlphanumeric,
+    allowLeadingZeros,
+    allowAlphanumeric,
     reservedPins: Array.from(baseReserved),
   };
 };
