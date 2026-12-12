@@ -25,6 +25,7 @@ const { runWithOptionalTransaction } = require('../utils/membershipSync');
 const { assertSameTenant, assertBranchBelongsToTenant, getTenantId } = require('../utils/tenantContext');
 const dashboardCache = require('../utils/dashboardCache');
 const {
+  findSupportedModel,
   getDeviceCapabilities,
   resolveDeviceAccessConfig,
   generateDeviceConfigurationGuide,
