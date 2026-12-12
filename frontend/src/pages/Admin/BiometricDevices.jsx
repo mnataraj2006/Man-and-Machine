@@ -217,24 +217,6 @@ export default function BiometricDevices({ onNavigate = null }) {
   const [selectedFailedDelIds, setSelectedFailedDelIds] = useState([]);
   const [retryingFailedDel, setRetryingFailedDel] = useState(false);
 
-  const loadFailedDeletions = useCallback(async () => {
-    setFailedDelLoading(true);
-    try {
-      const res = await biometricService.getFailedEmployeeDeletions(selectedBranch || '');
-      setFailedDeletions(res.items || []);
-    } catch (err) {
-      showToast('error', err.message || 'Failed to load failed employee deletions.');
-    } finally {
-      setFailedDelLoading(false);
-    }
-  }, [selectedBranch, showToast]);
-
-  useEffect(() => {
-    if (activeTab === 'failed-deletions') {
-      loadFailedDeletions();
-    }
-  }, [activeTab, loadFailedDeletions]);
-
   useEffect(() => {
     if (!openActionMenuId) return undefined;
     const handleDocClick = () => setOpenActionMenuId(null);
@@ -383,6 +365,24 @@ export default function BiometricDevices({ onNavigate = null }) {
     setFeedback({ type, message });
     setTimeout(() => setFeedback((curr) => (curr?.message === message ? null : curr)), 4500);
   };
+
+  const loadFailedDeletions = useCallback(async () => {
+    setFailedDelLoading(true);
+    try {
+      const res = await biometricService.getFailedEmployeeDeletions(selectedBranch || '');
+      setFailedDeletions(res.items || []);
+    } catch (err) {
+      showToast('error', err.message || 'Failed to load failed employee deletions.');
+    } finally {
+      setFailedDelLoading(false);
+    }
+  }, [selectedBranch]);
+
+  useEffect(() => {
+    if (activeTab === 'failed-deletions') {
+      loadFailedDeletions();
+    }
+  }, [activeTab, loadFailedDeletions]);
 
   useEffect(() => {
     setBranchFilter(selectedBranch || 'ALL');
