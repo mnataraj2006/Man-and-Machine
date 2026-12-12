@@ -1846,6 +1846,179 @@ const terminateEmployee = async (
   return { employee: updated, biometricOutcome: bioOutcome };
 };
 
+const queueEmployeeBiometricDeletion = async (employee, { actorUserId = null, reason = 'EMPLOYEE_DELETED' } = {}) => {
+  const BiometricEnrollment = require('../models/BiometricEnrollment');
+  const BiometricDeviceSyncJob = require('../models/BiometricDeviceSyncJob');
+  const BiometricDeviceCommand = require('../models/BiometricDeviceCommand');
+  const { deviceSupportsAlphanumericPin } = require('./biometricDeviceService');
+  const { findSupportedModel } = require('./biometricAdapters/deviceCatalog');
+  const deviceSupportsRemoteUserSync = (dev) =>
+    Boolean(
+      dev?.supportsRemoteEnrollment ||
+        dev?.capabilities?.supportsRemoteUserSync ||
+        findSupportedModel(dev?.manufacturer, dev?.model)?.capabilities?.supportsRemoteUserSync
+    );
+
+  const [enrollments, mappings] = await Promise.all([
+    BiometricEnrollment.find({ employeeId: employee._id, tenantId: employee.tenantId }),
+    BiometricUserMapping.find({ employeeId: employee._id }).lean(),
+  ]);
+
+  const pinSet = new Set();
+  if (employee.biometricUserId && String(employee.biometricUserId).trim()) {
+    pinSet.add(String(employee.biometricUserId).trim());
+  }
+  for (const e of enrollments) {
+    if (e.biometricUserId && String(e.biometricUserId).trim()) pinSet.add(String(e.biometricUserId).trim());
+  }
+  for (const m of mappings) {
+    if (m.biometricUserId && String(m.biometricUserId).trim()) pinSet.add(String(m.biometricUserId).trim());
+  }
+  const pins = Array.from(pinSet);
+
+  const deviceIdSet = new Set();
+  if (employee.assignedDeviceId) deviceIdSet.add(String(employee.assignedDeviceId));
+  for (const id of employee.assignedDeviceIds || []) {
+    if (id) deviceIdSet.add(String(id));
+  }
+  for (const e of enrollments) {
+    if (e.assignedDeviceId) deviceIdSet.add(String(e.assignedDeviceId));
+  }
+  for (const m of mappings) {
+    if (m.deviceId) deviceIdSet.add(String(m.deviceId));
+  }
+
+  // Cancel any pending/sent provisioning or access-grant commands so stale jobs never recreate this deleted employee
+  await Promise.all([
+    BiometricDeviceSyncJob.updateMany(
+      {
+        employeeId: employee._id,
+        status: { $in: ['PENDING', 'SENT', 'QUEUED'] },
+      },
+      { $set: { status: 'CANCELLED', failureReason: `Cancelled on employee deletion (${reason}).` } }
+    ),
+    pins.length > 0
+      ? BiometricDeviceCommand.updateMany(
+          {
+            tenantId: employee.tenantId,
+            targetPin: { $in: pins },
+            accessControlAction: { $ne: 'DELETE_USER' },
+            status: { $in: ['PENDING', 'SENT'] },
+          },
+          { $set: { status: 'CANCELLED', error: `Cancelled on employee deletion (${reason}).` } }
+        )
+      : Promise.resolve(),
+    BiometricUserMapping.updateMany(
+      { employeeId: employee._id, status: 'ACTIVE' },
+      { $set: { status: 'INACTIVE' } }
+    ),
+  ]);
+
+  if (pins.length === 0 || deviceIdSet.size === 0) {
+    return { queuedCommands: 0, devices: [] };
+  }
+
+  const devices = await BiometricDevice.find({
+    _id: { $in: Array.from(deviceIdSet) },
+    tenantId: employee.tenantId,
+    isDeleted: { $ne: true },
+    status: { $nin: ['DISABLED', 'REPLACED', 'DELETED'] },
+  }).lean();
+
+  let queuedCommands = 0;
+  const deviceResults = [];
+  const now = new Date();
+
+  for (const dev of devices) {
+    const devMapping = mappings.find((m) => String(m.deviceId) === String(dev._id) && m.biometricUserId);
+    const devEnr = enrollments.find((e) => String(e.assignedDeviceId) === String(dev._id) && e.biometricUserId);
+    const pin = String(devMapping?.biometricUserId || devEnr?.biometricUserId || employee.biometricUserId || '').trim();
+    if (!pin) continue;
+
+    if (dev.communicationProtocol !== 'ADMS' || !deviceSupportsRemoteUserSync(dev)) {
+      deviceResults.push({
+        deviceId: String(dev._id),
+        deviceName: dev.deviceName,
+        pin,
+        status: 'UNSUPPORTED_HARDWARE',
+      });
+      continue;
+    }
+
+    const hasLetters = /[A-Za-z]/.test(pin);
+    if (hasLetters && !deviceSupportsAlphanumericPin(dev)) {
+      deviceResults.push({
+        deviceId: String(dev._id),
+        deviceName: dev.deviceName,
+        pin,
+        status: 'DEVICE_PIN_INCOMPATIBLE',
+      });
+      continue;
+    }
+
+    const existingDeleteCmd = await BiometricDeviceCommand.findOne({
+      deviceId: dev._id,
+      commandType: 'DATA_DELETE_USERINFO',
+      targetPin: pin,
+      status: { $in: ['PENDING', 'SENT'] },
+    }).lean();
+
+    if (existingDeleteCmd) {
+      deviceResults.push({
+        deviceId: String(dev._id),
+        deviceName: dev.deviceName,
+        pin,
+        commandId: existingDeleteCmd.commandId,
+        status: existingDeleteCmd.status === 'SENT' ? 'DELETION_IN_PROGRESS' : 'PENDING_DELETION',
+      });
+      continue;
+    }
+
+    const commandId = `DEL-${pin}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    await BiometricDeviceCommand.create({
+      tenantId: employee.tenantId,
+      deviceId: dev._id,
+      branchId: dev.branchId,
+      commandId,
+      commandType: 'DATA_DELETE_USERINFO',
+      commandPayload: `DATA DELETE USERINFO PIN=${pin}`,
+      targetPin: pin,
+      accessControlAction: 'DELETE_USER',
+      subjectType: 'EMPLOYEE',
+      employeeId: employee._id,
+      metadata: {
+        employeeName: employee.fullName,
+        employeeCode: employee.employeeId,
+        deletionDate: employee.deletedAt || now,
+        reason,
+      },
+      status: 'PENDING',
+      createdBy: actorUserId || null,
+    });
+    queuedCommands += 1;
+
+    const conn = getDeviceConnectivityInfo(dev, null, now.getTime());
+    deviceResults.push({
+      deviceId: String(dev._id),
+      deviceName: dev.deviceName,
+      pin,
+      commandId,
+      status: conn.isOnline ? 'PENDING_DELETION' : 'DEVICE_OFFLINE',
+    });
+  }
+
+  for (const enr of enrollments) {
+    enr.status = 'REVOKED';
+    enr.accessState = 'DENIED';
+    enr.accessSyncStatus = queuedCommands > 0 ? 'QUEUED' : 'OUT_OF_SYNC';
+    enr.accessDenialReason = reason;
+    enr.accessUpdatedAt = now;
+    await enr.save().catch(() => {});
+  }
+
+  return { queuedCommands, devices: deviceResults };
+};
+
 const softDeleteEmployee = async (id, { reason = '' } = {}, adminUser = null) => {
   if (!mongoose.Types.ObjectId.isValid(id)) {
     const err = new Error('Invalid employee ID.');
@@ -1888,25 +2061,33 @@ const softDeleteEmployee = async (id, { reason = '' } = {}, adminUser = null) =>
   );
   await syncLinkedPortalAccount(employee, 'INACTIVE').catch(() => {});
 
-  const { syncStaffDeviceAccess } = require('./biometricAccessControlService');
-  const syncRes = await syncStaffDeviceAccess({
-    subjectType: 'EMPLOYEE',
-    subjectId: employee._id,
-    name: employee.fullName,
-    biometricUserId: employee.biometricUserId,
-    assignedDeviceId: employee.assignedDeviceId,
-    branchId: employee.branchId,
-    allowed: false,
+  const deletionResult = await queueEmployeeBiometricDeletion(employee, {
     actorUserId: adminUser?._id || null,
     reason: 'EMPLOYEE_DELETED',
-    now,
-  }).catch(() => null);
-  await applyBiometricLifecycleOutcome(employee, 'REVOKE', syncRes);
+  });
+
+  if (deletionResult.queuedCommands > 0) {
+    await Employee.updateOne(
+      { _id: employee._id },
+      {
+        $set: {
+          biometricAccessStatus: 'PENDING_REVOCATION',
+          biometricAccessNote: `Queued physical user deletion (${deletionResult.queuedCommands} device(s)).`,
+          biometricAccessUpdatedAt: now,
+        },
+      }
+    );
+  }
 
   const dashboardCache = require('../utils/dashboardCache');
   dashboardCache.invalidateAdminDashboards();
 
-  return { id: employee._id, employeeId: employee.employeeId, fullName: employee.fullName };
+  return {
+    id: employee._id,
+    employeeId: employee.employeeId,
+    fullName: employee.fullName,
+    biometricDeletion: deletionResult,
+  };
 };
 
 const restoreEmployee = async (id, { reason = '' } = {}, adminUser = null) => {
@@ -2066,6 +2247,12 @@ const permanentDeleteEmployee = async (id, adminUser = null) => {
     err.statusCode = 409;
     throw err;
   }
+
+  // Queue physical device user deletion before cleaning up MongoDB biometric references
+  await queueEmployeeBiometricDeletion(employee, {
+    actorUserId: adminUser?._id || null,
+    reason: 'EMPLOYEE_PERMANENTLY_DELETED',
+  }).catch(() => {});
 
   // Clean up obsolete non-statutory references safely without touching other employees or members
   const IdentityReservation = require('../models/IdentityReservation');

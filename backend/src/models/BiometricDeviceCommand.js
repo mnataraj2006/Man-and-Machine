@@ -36,6 +36,21 @@ const biometricDeviceCommandSchema = new mongoose.Schema(
       default: null,
       index: true,
     },
+    subjectType: {
+      type: String,
+      enum: ['', 'CLIENT', 'EMPLOYEE', 'TRAINER'],
+      default: '',
+    },
+    employeeId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Employee',
+      default: null,
+      index: true,
+    },
+    metadata: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
     targetPin: {
       type: String,
       trim: true,

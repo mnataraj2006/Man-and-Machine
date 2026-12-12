@@ -2666,6 +2666,10 @@ const handleAdmsHeartbeat = async (
         console.error('Heartbeat access reconciliation error:', err.message);
       });
     }
+    if (mongoose.connection.readyState === 1) {
+      const { requeueOfflineDeviceDeletions } = require('./employeeDeletionRecoveryService');
+      requeueOfflineDeviceDeletions(device._id).catch(() => {});
+    }
   }
 
   return device;
@@ -3628,16 +3632,26 @@ const FORBIDDEN_COMMAND_PATTERNS = [
 const CONTROL_CHAR_RE = /[\r\n\t\0]/;
 const STRICT_NUMERIC_PIN_RE = /^[1-9]\d{0,8}$/;
 const LEADING_ZERO_NUMERIC_PIN_RE = /^(?!0+$)\d{1,9}$/;
+const ALPHANUMERIC_PIN_RE = /^[A-Za-z0-9_-]{1,24}$/;
 const APPROVED_ACCESS_CONFIGS = Object.freeze({
   1: { grp: 1, tz: '0000000100000000' },
   2: { grp: 2, tz: '0000000000000000' },
   0: { grp: 0, tz: '0000000000000000' },
 });
 const STRICT_DATA_UPDATE_USERINFO_PAYLOAD_RE =
-  /^DATA UPDATE USERINFO PIN=(?!0+(?:\t|$))\d{1,9}\tName=[A-Za-z0-9 ._-]{1,24}\tPrivilege=0\t(?:Card=\tPasswd=\t)?(?:Grp=1|Grp=1\tTZ=0000000100000000|Grp=(?:0|2)\tTZ=0000000000000000)$/;
-const STRICT_DATA_DELETE_USERINFO_PAYLOAD_RE = /^DATA DELETE USERINFO PIN=(?!0+(?:\t|$))\d{1,9}$/;
+  /^DATA UPDATE USERINFO PIN=(?!0+(?:\t|$))[A-Za-z0-9_-]{1,24}\tName=[A-Za-z0-9 ._-]{1,24}\tPrivilege=0\t(?:Card=\tPasswd=\t)?(?:Grp=1|Grp=1\tTZ=0000000100000000|Grp=(?:0|2)\tTZ=0000000000000000)$/;
+const STRICT_DATA_DELETE_USERINFO_PAYLOAD_RE = /^DATA DELETE USERINFO PIN=(?!0+(?:\t|$))[A-Za-z0-9_-]{1,24}$/;
 
-const validateNumericPin = (pin, { allowLeadingZeros = false } = {}) => {
+const deviceSupportsAlphanumericPin = (device) => {
+  if (!device) return false;
+  if (device.capabilities?.pinConstraints?.allowAlphanumeric || device.capabilities?.allowAlphanumeric) {
+    return true;
+  }
+  const spec = findSupportedModel(device.manufacturer, device.model);
+  return Boolean(spec?.pinConstraints?.allowAlphanumeric);
+};
+
+const validateNumericPin = (pin, { allowLeadingZeros = false, allowAlphanumeric = false } = {}) => {
   const raw = String(pin ?? '');
   if (CONTROL_CHAR_RE.test(raw)) {
     const err = new Error('Invalid biometric PIN: control characters are not allowed.');
@@ -3645,14 +3659,26 @@ const validateNumericPin = (pin, { allowLeadingZeros = false } = {}) => {
     throw err;
   }
   const clean = raw.trim();
+  if (allowAlphanumeric) {
+    if (!ALPHANUMERIC_PIN_RE.test(clean) || /^0+$/.test(clean)) {
+      const err = new Error('Invalid biometric PIN: must be 1-24 alphanumeric, dash, or underscore characters.');
+      err.statusCode = 400;
+      throw err;
+    }
+    return clean;
+  }
   const re = allowLeadingZeros ? LEADING_ZERO_NUMERIC_PIN_RE : STRICT_NUMERIC_PIN_RE;
   if (!re.test(clean)) {
+    const hasLetters = /[A-Za-z]/.test(clean);
     const err = new Error(
-      allowLeadingZeros
-        ? 'Invalid biometric PIN: must be a 1-9 digit non-zero numeric value.'
-        : 'Invalid biometric PIN: must be a positive 1-9 digit integer.'
+      hasLetters
+        ? `Device PIN format incompatible: alphanumeric PIN "${clean}" is not supported by this numeric-only device.`
+        : allowLeadingZeros
+          ? 'Invalid biometric PIN: must be a 1-9 digit non-zero numeric value.'
+          : 'Invalid biometric PIN: must be a positive 1-9 digit integer.'
     );
     err.statusCode = 400;
+    if (hasLetters) err.code = 'DEVICE_PIN_INCOMPATIBLE';
     throw err;
   }
   return clean;
@@ -3685,9 +3711,10 @@ const buildDataUpdateUserInfoPayload = ({
   grp = 1,
   tz = null,
   allowLeadingZeros = false,
+  allowAlphanumeric = false,
   preserveCredentials = false,
 }) => {
-  const cleanPin = validateNumericPin(pin, { allowLeadingZeros });
+  const cleanPin = validateNumericPin(pin, { allowLeadingZeros, allowAlphanumeric });
   const cleanName = sanitizeDeviceUserName(name);
   const numericGrp = Number(grp);
   if (![0, 1, 2].includes(numericGrp)) {
@@ -3781,7 +3808,16 @@ const updateLinkedSyncJobOnCommandState = async (cmd, { jobStatus, enrollmentSyn
 
 const queueDeviceCommand = async (
   deviceId,
-  { commandType, rawCommand = '', pin = '', name = '', syncJobId = null, isTestCommand = false, allowLeadingZeros = false } = {},
+  {
+    commandType,
+    rawCommand = '',
+    pin = '',
+    name = '',
+    syncJobId = null,
+    isTestCommand = false,
+    allowLeadingZeros = false,
+    allowAlphanumeric = false,
+  } = {},
   adminUser = null
 ) => {
   const normalizedType = String(commandType || '').trim().toUpperCase();
@@ -3806,7 +3842,7 @@ const queueDeviceCommand = async (
       err.statusCode = 403;
       throw err;
     }
-    const built = buildDataUpdateUserInfoPayload({ pin, name, allowLeadingZeros });
+    const built = buildDataUpdateUserInfoPayload({ pin, name, allowLeadingZeros, allowAlphanumeric });
     commandPayload = built.payload;
     targetPin = built.cleanPin;
   } else {
@@ -4440,6 +4476,25 @@ const handleAdmsDeviceCmdResponse = async (sn, rawBody) => {
             accessSyncStatus: isSuccess ? 'ACKNOWLEDGED' : 'FAILED',
             lastAccessSyncAt: now,
             lastAccessSyncError: isSuccess ? '' : cmd.error,
+          },
+        }
+      ).catch(() => {});
+
+      const Employee = require('../models/Employee');
+      await Employee.updateMany(
+        {
+          tenantId: device.tenantId || null,
+          biometricUserId: cmd.targetPin,
+          isDeleted: true,
+        },
+        {
+          $set: {
+            biometricAccessStatus: isSuccess ? 'REVOKED' : 'SYNC_FAILED',
+            biometricAccessNote: isSuccess
+              ? `Device ${device.deviceName} acknowledged user deletion (physical removal unverified until read-back).`
+              : `Device deletion failed: ${cmd.error}`,
+            biometricAccessUpdatedAt: now,
+            ...(isSuccess ? {} : { biometricError: cmd.error }),
           },
         }
       ).catch(() => {});
@@ -5722,6 +5777,7 @@ module.exports = {
   buildDataUpdateUserInfoPayload,
   isValidDataUpdateUserInfoPayload,
   assertAdminBranchAccess,
+  deviceSupportsAlphanumericPin,
   queueDeviceCommand,
   queueTestDeviceUserCommand,
   getDeviceCommands,

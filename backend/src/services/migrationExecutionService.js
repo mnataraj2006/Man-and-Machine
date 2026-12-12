@@ -1589,12 +1589,19 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                 }
 
                 const primaryDev = targetDevs[0] || null;
-                let pin = String(d.biometricPin || d.proposedBiometricPin || emp.biometricUserId || '').trim();
-                if (staffBioMode === 'CREATE_NEW' && !pin && primaryDev) {
-                  pin = await allocateUniqueBiometricPin(primaryDev._id);
-                }
+                const pin = String(
+                  d.biometricPin ||
+                  d.proposedBiometricPin ||
+                  emp.biometricUserId ||
+                  emp.migrationMetadata?.sourceBiometricPin ||
+                  ''
+                ).trim();
 
-                if (primaryDev && pin) {
+                if (primaryDev && !pin) {
+                  emp.biometricEnrollmentStatus = 'FAILED';
+                  emp.biometricError = 'Original employee biometric PIN is required. GymOS does not auto-assign member PINs to migrated employees.';
+                  await emp.save();
+                } else if (primaryDev && pin) {
                   // Record biometric consent if confirmed by admin
                   if (session.config?.staffBiometricConsentConfirmed && !emp.biometricConsentGranted) {
                     const consent = await BiometricConsent.create({
@@ -2491,10 +2498,13 @@ const retrySessionBiometricSync = async ({ sessionId, tenantId, actorUserId = nu
             const branchDevs = devByBranch.get(String(emp.branchId || '')) || targetDevices;
             const primaryDev = branchDevs[0];
             if (!primaryDev) continue;
-            let empPin = String(emp.biometricUserId || erec.normalizedData?.biometricPin || erec.normalizedData?.proposedBiometricPin || '').trim();
-            if (!empPin) {
-              empPin = await allocateUniqueBiometricPin(primaryDev._id).catch(() => '');
-            }
+            const empPin = String(
+              emp.biometricUserId ||
+              erec.normalizedData?.biometricPin ||
+              erec.normalizedData?.proposedBiometricPin ||
+              emp.migrationMetadata?.sourceBiometricPin ||
+              ''
+            ).trim();
             if (!empPin) continue;
             if (!emp.biometricUserId) {
               emp.biometricUserId = empPin;

@@ -137,7 +137,7 @@ const getStatusPill = (effectiveStatus, diagnosticState = null) => {
   }
 };
 
-const VALID_TABS = new Set(['devices', 'enrollments', 'access-control', 'attendance', 'diagnostics']);
+const VALID_TABS = new Set(['devices', 'enrollments', 'access-control', 'attendance', 'failed-deletions', 'diagnostics']);
 const VALID_ENROLLMENT_SUBS = new Set(['requests', 'manual', 'migration']);
 
 export default function BiometricDevices({ onNavigate = null }) {
@@ -210,6 +210,30 @@ export default function BiometricDevices({ onNavigate = null }) {
   const [deletePreviewLoading, setDeletePreviewLoading] = useState(false);
   const [deleteConfirmed, setDeleteConfirmed] = useState(false);
   const [deletingDevice, setDeletingDevice] = useState(false);
+
+  // Failed Employee Deletions recovery state
+  const [failedDeletions, setFailedDeletions] = useState([]);
+  const [failedDelLoading, setFailedDelLoading] = useState(false);
+  const [selectedFailedDelIds, setSelectedFailedDelIds] = useState([]);
+  const [retryingFailedDel, setRetryingFailedDel] = useState(false);
+
+  const loadFailedDeletions = useCallback(async () => {
+    setFailedDelLoading(true);
+    try {
+      const res = await biometricService.getFailedEmployeeDeletions(selectedBranch || '');
+      setFailedDeletions(res.items || []);
+    } catch (err) {
+      showToast('error', err.message || 'Failed to load failed employee deletions.');
+    } finally {
+      setFailedDelLoading(false);
+    }
+  }, [selectedBranch, showToast]);
+
+  useEffect(() => {
+    if (activeTab === 'failed-deletions') {
+      loadFailedDeletions();
+    }
+  }, [activeTab, loadFailedDeletions]);
 
   useEffect(() => {
     if (!openActionMenuId) return undefined;
@@ -1289,6 +1313,7 @@ export default function BiometricDevices({ onNavigate = null }) {
             { key: 'enrollments', label: 'Enrollments' },
             { key: 'access-control', label: 'Access Control' },
             { key: 'attendance', label: 'Attendance' },
+            { key: 'failed-deletions', label: 'Failed Deletions' },
             { key: 'diagnostics', label: 'Diagnostics' },
           ].map((t) => (
             <button
@@ -1307,6 +1332,174 @@ export default function BiometricDevices({ onNavigate = null }) {
           ))}
         </nav>
       </div>
+
+      {/* ── FAILED DELETIONS TAB ── */}
+      {activeTab === 'failed-deletions' && (
+        <div className="space-y-4">
+          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-semibold text-[#F5F5F7]">Failed &amp; Incomplete Employee Biometric Deletions</h3>
+              <p className="text-xs text-[#9CA0A8] mt-0.5">
+                Recover failed, expired, offline-queued, or orphaned employee biometric user deletions safely without affecting active members or employees.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={loadFailedDeletions}
+                disabled={failedDelLoading}
+                className="px-3 py-1.5 rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-xs font-medium text-[#F5F5F7] cursor-pointer disabled:opacity-50"
+              >
+                {failedDelLoading ? 'Refreshing...' : 'Refresh'}
+              </button>
+              <button
+                type="button"
+                disabled={retryingFailedDel || selectedFailedDelIds.length === 0}
+                onClick={async () => {
+                  setRetryingFailedDel(true);
+                  try {
+                    const res = await biometricService.retryFailedEmployeeDeletions({ commandIds: selectedFailedDelIds });
+                    showToast('success', `Queued ${res.queued || 0} deletion command(s), skipped ${res.skipped || 0}.`);
+                    setSelectedFailedDelIds([]);
+                    await loadFailedDeletions();
+                  } catch (err) {
+                    showToast('error', err.message || 'Failed to retry selected deletions.');
+                  } finally {
+                    setRetryingFailedDel(false);
+                  }
+                }}
+                className="px-3 py-1.5 rounded-lg bg-[#1E1E24] border border-[#2A2A32] text-xs font-medium text-[#F5F5F7] cursor-pointer disabled:opacity-50"
+              >
+                Retry Selected ({selectedFailedDelIds.length})
+              </button>
+              <button
+                type="button"
+                disabled={retryingFailedDel || !failedDeletions.some((i) => i.eligibleForRetry)}
+                onClick={async () => {
+                  setRetryingFailedDel(true);
+                  try {
+                    const res = await biometricService.retryFailedEmployeeDeletions({ retryAllEligible: true });
+                    showToast('success', `Queued ${res.queued || 0} eligible deletion command(s).`);
+                    setSelectedFailedDelIds([]);
+                    await loadFailedDeletions();
+                  } catch (err) {
+                    showToast('error', err.message || 'Failed to retry eligible deletions.');
+                  } finally {
+                    setRetryingFailedDel(false);
+                  }
+                }}
+                className="px-3.5 py-1.5 rounded-lg bg-[#D62E1F] text-white text-xs font-medium cursor-pointer disabled:opacity-50"
+              >
+                Retry All Eligible Failed Deletions
+              </button>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead className="border-b border-[#2A2A32] text-[#9CA0A8]">
+                <tr>
+                  <th className="py-2.5 px-3 w-8">
+                    <input
+                      type="checkbox"
+                      checked={failedDeletions.length > 0 && selectedFailedDelIds.length === failedDeletions.filter((i) => i.eligibleForRetry).length}
+                      onChange={(e) =>
+                        setSelectedFailedDelIds(
+                          e.target.checked ? failedDeletions.filter((i) => i.eligibleForRetry).map((i) => i.id) : []
+                        )
+                      }
+                    />
+                  </th>
+                  <th className="py-2.5 px-3 font-medium">Employee</th>
+                  <th className="py-2.5 px-3 font-medium">Actual PIN</th>
+                  <th className="py-2.5 px-3 font-medium">Device</th>
+                  <th className="py-2.5 px-3 font-medium">Deletion Date</th>
+                  <th className="py-2.5 px-3 font-medium">Status</th>
+                  <th className="py-2.5 px-3 font-medium">Retries</th>
+                  <th className="py-2.5 px-3 font-medium">Failure / Safety Reason</th>
+                  <th className="py-2.5 px-3 font-medium text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#24242C]">
+                {failedDelLoading ? (
+                  <tr>
+                    <td colSpan={9} className="py-8 text-center text-[#9CA0A8]">Loading failed deletions...</td>
+                  </tr>
+                ) : failedDeletions.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} className="py-8 text-center text-[#9CA0A8]">No failed, incomplete, or orphaned employee biometric deletions found.</td>
+                  </tr>
+                ) : (
+                  failedDeletions.map((item) => (
+                    <tr key={item.id} className="hover:bg-[#1C1C22]">
+                      <td className="py-2.5 px-3">
+                        <input
+                          type="checkbox"
+                          disabled={!item.eligibleForRetry}
+                          checked={selectedFailedDelIds.includes(item.id)}
+                          onChange={(e) =>
+                            setSelectedFailedDelIds((prev) =>
+                              e.target.checked ? [...prev, item.id] : prev.filter((x) => x !== item.id)
+                            )
+                          }
+                        />
+                      </td>
+                      <td className="py-2.5 px-3 text-[#F5F5F7]">
+                        <div className="font-medium">{item.employeeName}</div>
+                        {item.employeeDeletedPermanently && (
+                          <div className="text-[10px] text-[#9CA0A8]">Permanently deleted profile</div>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-[#F5F5F7]">{item.actualPin}</td>
+                      <td className="py-2.5 px-3 text-[#D0D3DC]">
+                        <div>{item.deviceName}</div>
+                        <div className="text-[10px] text-[#9CA0A8]">{item.deviceStatus}</div>
+                      </td>
+                      <td className="py-2.5 px-3 text-[#9CA0A8] whitespace-nowrap">
+                        {item.deletionDate ? new Date(item.deletionDate).toLocaleDateString('en-IN') : '—'}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <span className="px-2 py-0.5 rounded bg-[#1E1E24] border border-[#2A2A32] text-[11px] font-medium text-[#F5F5F7]">
+                          {item.status}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-[#D0D3DC]">{item.retryCount}</td>
+                      <td className="py-2.5 px-3 max-w-xs">
+                        {!item.isSafeToDelete ? (
+                          <span className="text-amber-400">{item.safetyReason}</span>
+                        ) : (
+                          <span className="text-[#9CA0A8]">{item.failureReason || '—'}</span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 text-right">
+                        <button
+                          type="button"
+                          disabled={retryingFailedDel || !item.eligibleForRetry}
+                          onClick={async () => {
+                            setRetryingFailedDel(true);
+                            try {
+                              const res = await biometricService.retryFailedEmployeeDeletions({ commandIds: [item.id] });
+                              showToast('success', `Queued ${res.queued || 0} deletion command.`);
+                              await loadFailedDeletions();
+                            } catch (err) {
+                              showToast('error', err.message || 'Retry failed.');
+                            } finally {
+                              setRetryingFailedDel(false);
+                            }
+                          }}
+                          className="px-2.5 py-1 rounded bg-[#1E1E24] border border-[#2A2A32] text-xs font-medium text-[#F5F5F7] cursor-pointer disabled:opacity-40"
+                        >
+                          Retry Deletion
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* ── DIAGNOSTICS TAB (ADMS Bridge & Technical Controls) ── */}
       {activeTab === 'diagnostics' && (

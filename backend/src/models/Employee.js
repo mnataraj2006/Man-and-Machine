@@ -249,6 +249,10 @@ const employeeSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    migrationMetadata: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
 
     // Safe Deactivation / Reactivation Audit Fields
     deactivatedAt: {

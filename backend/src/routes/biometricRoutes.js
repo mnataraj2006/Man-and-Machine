@@ -97,6 +97,8 @@ router.get('/devices/:id/commands', biometricController.getDeviceCommands);
 router.post('/devices/:id/commands', biometricController.queueDeviceCommand);
 router.post('/devices/:id/reconcile-queue', biometricController.reconcileDeviceQueue);
 router.post('/commands/:commandId/cancel', biometricController.cancelDeviceCommand);
+router.get('/failed-deletions', biometricController.listFailedEmployeeDeletionsHandler);
+router.post('/failed-deletions/retry', biometricController.retryFailedEmployeeDeletionsHandler);
 router.get('/devices/:id/access-sync', biometricController.getDeviceAccessSyncStatus);
 router.post('/devices/:id/access-sync/reconcile', biometricController.reconcileDeviceAccess);
 router.post('/devices/:id/verify-hardware-relay', biometricController.verifyHardwareRelay);

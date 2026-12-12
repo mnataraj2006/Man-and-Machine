@@ -1537,6 +1537,35 @@ exports.applyLegacyIdRecoveryHandler = async (req, res) => {
   }
 };
 
+exports.previewEmployeePinRecoveryHandler = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const { previewEmployeePinRecovery } = require('../services/migrationLegacyIdRecoveryService');
+    const result = await previewEmployeePinRecovery({
+      tenantId,
+      branchId: req.query.branchId || null,
+    });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.applyEmployeePinRecoveryHandler = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const { applyEmployeePinRecovery } = require('../services/migrationLegacyIdRecoveryService');
+    const result = await applyEmployeePinRecovery({
+      tenantId,
+      employeeIds: Array.isArray(req.body?.employeeIds) ? req.body.employeeIds : [],
+      adminUser: req.user,
+    });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
 exports.diagnoseStaleReferences = async (req, res) => {
   try {
     const tenantId = getTenantId(req);

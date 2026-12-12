@@ -371,6 +371,18 @@ class BiometricService {
     });
   }
 
+  async getFailedEmployeeDeletions(branchId = '') {
+    const qs = branchId && branchId !== 'ALL' ? `?branchId=${encodeURIComponent(branchId)}` : '';
+    return this.request(`/failed-deletions${qs}`);
+  }
+
+  async retryFailedEmployeeDeletions(payload) {
+    return this.request('/failed-deletions/retry', {
+      method: 'POST',
+      body: JSON.stringify(payload || {})
+    });
+  }
+
   async downloadArtifact(endpointOrUrl, filename) {
     if (!endpointOrUrl) throw new Error('Download URL is not available.');
     if (/^https?:\/\//i.test(endpointOrUrl)) {

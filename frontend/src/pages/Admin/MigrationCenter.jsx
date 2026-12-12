@@ -595,6 +595,34 @@ export default function MigrationCenter() {
                   >
                     Repair Migrated IDs
                   </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setAdvancedMenuOpen(false);
+                      try {
+                        const preview = await migrationService.previewEmployeePinRecovery(selectedBranchId);
+                        if (!preview.totalCandidates) {
+                          setNotice('All migrated employee biometric PINs already match their original imported PINs.');
+                          return;
+                        }
+                        const readyIds = (preview.items || []).filter((i) => i.conflictStatus === 'READY').map((i) => i.employeeDbId);
+                        if (readyIds.length === 0) {
+                          setError(`Found ${preview.totalCandidates} employee PIN mismatch(es), but ${preview.conflictCount} have conflicts requiring manual review.`);
+                          return;
+                        }
+                        if (!window.confirm(`Found ${preview.totalCandidates} employee(s) with mismatched PINs (${readyIds.length} ready to restore, e.g. ${preview.items[0].currentPin} → ${preview.items[0].recoveredOriginalPin}). Restore original PINs now?`)) {
+                          return;
+                        }
+                        const res = await migrationService.applyEmployeePinRecovery(readyIds);
+                        setNotice(`Restored original biometric PINs for ${res.updatedCount} employee(s).`);
+                      } catch (err) {
+                        setError(err.message || 'Failed to run employee PIN recovery.');
+                      }
+                    }}
+                    className="w-full text-left px-3 py-2 text-xs text-slate-700 hover:bg-slate-50 cursor-pointer border-t border-slate-100"
+                  >
+                    Repair Employee PINs
+                  </button>
                 </div>
               )}
             </div>

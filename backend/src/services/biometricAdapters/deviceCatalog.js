@@ -351,6 +351,11 @@ function resolveDeviceAccessConfig(device = null) {
       device?.capabilities?.allowLeadingZeros ||
       matched?.pinConstraints?.allowLeadingZeros
   );
+  const allowAlphanumeric = Boolean(
+    device?.capabilities?.pinConstraints?.allowAlphanumeric ||
+      device?.capabilities?.allowAlphanumeric ||
+      matched?.pinConstraints?.allowAlphanumeric
+  );
   const accessGroupModel =
     device?.capabilities?.accessGroupModel && device.capabilities.accessGroupModel !== 'NONE'
       ? device.capabilities.accessGroupModel
@@ -369,6 +374,7 @@ function resolveDeviceAccessConfig(device = null) {
     supportsAccessControl,
     supportsAdms,
     allowLeadingZeros,
+    allowAlphanumeric,
     accessGroupModel,
     allowed,
     denied,

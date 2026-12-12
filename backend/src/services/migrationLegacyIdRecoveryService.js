@@ -222,7 +222,213 @@ async function applyLegacyIdRecovery({ tenantId, adminUser, profileIds = [] }) {
   return { updatedCount, skippedCount, results };
 }
 
+async function previewEmployeePinRecovery({ tenantId, branchId = null }) {
+  const Employee = require('../models/Employee');
+  const MigrationStagingRecord = require('../models/MigrationStagingRecord');
+  const empFilter = { tenantId, isDeleted: { $ne: true } };
+  if (branchId && mongoose.Types.ObjectId.isValid(String(branchId))) {
+    empFilter.branchId = new mongoose.Types.ObjectId(String(branchId));
+  }
+
+  const [employees, stagingRecs, mappings, enrollments] = await Promise.all([
+    Employee.find(empFilter)
+      .select('_id employeeId legacyEmployeeId fullName branchId biometricUserId assignedDeviceId assignedDeviceIds migrationMetadata')
+      .lean(),
+    MigrationStagingRecord.find({
+      tenantId,
+      category: 'EMPLOYEES',
+      executionStatus: 'PROCESSED',
+      createdTargetModel: 'Employee',
+    })
+      .select('createdTargetId normalizedData rawRow')
+      .lean(),
+    BiometricUserMapping.find({ tenantId, status: 'ACTIVE' })
+      .select('deviceId biometricUserId subjectType employeeId clientProfileId')
+      .lean(),
+    BiometricEnrollment.find({ tenantId, status: { $nin: ['REVOKED', 'REJECTED', 'FAILED'] } })
+      .select('assignedDeviceId biometricUserId subjectType employeeId clientProfileId')
+      .lean(),
+  ]);
+
+  const stagingByEmpId = new Map();
+  for (const r of stagingRecs) {
+    if (r.createdTargetId) stagingByEmpId.set(String(r.createdTargetId), r);
+  }
+
+  const items = [];
+  for (const emp of employees) {
+    const stg = stagingByEmpId.get(String(emp._id));
+    const recoveredPin = String(
+      stg?.normalizedData?.biometricPin ||
+      stg?.normalizedData?.proposedBiometricPin ||
+      emp.migrationMetadata?.sourceBiometricPin ||
+      ''
+    ).trim();
+    const currentPin = String(emp.biometricUserId || '').trim();
+
+    if (!recoveredPin || currentPin === recoveredPin) continue;
+
+    // Check conflicts across active mappings & enrollments
+    const devIds = new Set([
+      ...(emp.assignedDeviceId ? [String(emp.assignedDeviceId)] : []),
+      ...((emp.assignedDeviceIds || []).map((id) => String(id))),
+    ]);
+    const conflicts = [];
+    for (const m of mappings) {
+      if (String(m.biometricUserId || '').trim() === recoveredPin) {
+        const sameEmp = m.subjectType === 'EMPLOYEE' && String(m.employeeId) === String(emp._id);
+        if (!sameEmp && (devIds.size === 0 || devIds.has(String(m.deviceId)))) {
+          conflicts.push(`PIN ${recoveredPin} is already mapped to another user on device ${m.deviceId}.`);
+        }
+      }
+    }
+    for (const e of enrollments) {
+      if (String(e.biometricUserId || '').trim() === recoveredPin) {
+        const sameEmp = e.subjectType === 'EMPLOYEE' && String(e.employeeId) === String(emp._id);
+        if (!sameEmp && (devIds.size === 0 || devIds.has(String(e.assignedDeviceId)))) {
+          conflicts.push(`PIN ${recoveredPin} has an active enrollment for another user.`);
+        }
+      }
+    }
+
+    items.push({
+      employeeDbId: String(emp._id),
+      employeeId: emp.employeeId,
+      name: emp.fullName,
+      currentPin,
+      recoveredOriginalPin: recoveredPin,
+      assignedDeviceIds: Array.from(devIds),
+      conflictStatus: conflicts.length > 0 ? 'CONFLICT' : 'READY',
+      conflictReason: conflicts[0] || '',
+    });
+  }
+
+  return {
+    totalCandidates: items.length,
+    readyCount: items.filter((i) => i.conflictStatus === 'READY').length,
+    conflictCount: items.filter((i) => i.conflictStatus === 'CONFLICT').length,
+    items,
+  };
+}
+
+async function applyEmployeePinRecovery({ tenantId, employeeIds = [], adminUser = null }) {
+  const Employee = require('../models/Employee');
+  const BiometricDevice = require('../models/BiometricDevice');
+  const BiometricDeviceCommand = require('../models/BiometricDeviceCommand');
+  const { deviceSupportsAlphanumericPin } = require('./biometricDeviceService');
+  const { syncEnrollmentDeviceUser } = require('./biometricDeviceSyncService');
+  const { findSupportedModel } = require('./biometricAdapters/deviceCatalog');
+  const deviceSupportsRemoteUserSync = (dev) =>
+    Boolean(
+      dev?.supportsRemoteEnrollment ||
+        dev?.capabilities?.supportsRemoteUserSync ||
+        findSupportedModel(dev?.manufacturer, dev?.model)?.capabilities?.supportsRemoteUserSync
+    );
+
+  const preview = await previewEmployeePinRecovery({ tenantId });
+  const targetSet = new Set((employeeIds || []).map((id) => String(id)));
+  const selected = preview.items.filter((i) => i.conflictStatus === 'READY' && (targetSet.size === 0 || targetSet.has(i.employeeDbId)));
+
+  let updatedCount = 0;
+  const results = [];
+
+  for (const item of selected) {
+    const emp = await Employee.findOne({ _id: item.employeeDbId, tenantId });
+    if (!emp) continue;
+
+    const oldPin = item.currentPin;
+    const newPin = item.recoveredOriginalPin;
+    const devIds = item.assignedDeviceIds || [];
+    const devices = devIds.length > 0
+      ? await BiometricDevice.find({ _id: { $in: devIds }, tenantId, isDeleted: { $ne: true } })
+      : [];
+
+    // 1. Queue deletion for the incorrect auto-assigned numeric PIN on devices
+    if (oldPin && oldPin !== newPin) {
+      for (const dev of devices) {
+        if (dev.communicationProtocol === 'ADMS' && deviceSupportsRemoteUserSync(dev)) {
+          await BiometricDeviceCommand.create({
+            tenantId,
+            deviceId: dev._id,
+            branchId: dev.branchId,
+            commandId: `RECDEL-${oldPin}-${Date.now().toString(36)}`,
+            commandType: 'DATA_DELETE_USERINFO',
+            commandPayload: `DATA DELETE USERINFO PIN=${oldPin}`,
+            targetPin: oldPin,
+            accessControlAction: 'DELETE_USER',
+            status: 'PENDING',
+            createdBy: adminUser?._id || null,
+          });
+        }
+      }
+    }
+
+    // 2. Restore original PIN on Employee, BiometricEnrollment, and BiometricUserMapping (preserving Attendance/payroll links)
+    emp.biometricUserId = newPin;
+    emp.biometricEnrollmentStatus = 'PENDING_VERIFICATION';
+    emp.biometricError = '';
+    await emp.save();
+
+    await Promise.all([
+      BiometricEnrollment.updateMany(
+        { tenantId, employeeId: emp._id },
+        { $set: { biometricUserId: newPin, deviceUserSyncStatus: 'PENDING' } }
+      ),
+      BiometricUserMapping.updateMany(
+        { tenantId, employeeId: emp._id },
+        { $set: { biometricUserId: newPin } }
+      ),
+    ]);
+
+    // 3. Re-sync restored PIN to compatible devices (or report DEVICE_PIN_INCOMPATIBLE)
+    const deviceStatuses = [];
+    for (const dev of devices) {
+      if (/[A-Za-z]/.test(newPin) && !deviceSupportsAlphanumericPin(dev)) {
+        deviceStatuses.push({ deviceId: String(dev._id), status: 'DEVICE_PIN_INCOMPATIBLE' });
+        continue;
+      }
+      const enr = await BiometricEnrollment.findOne({ tenantId, employeeId: emp._id, assignedDeviceId: dev._id });
+      if (enr) {
+        await syncEnrollmentDeviceUser({
+          enrollment: enr,
+          device: dev,
+          subject: emp,
+          adminUser,
+          forceRetry: true,
+        }).catch(() => {});
+        deviceStatuses.push({ deviceId: String(dev._id), status: 'QUEUED' });
+      }
+    }
+
+    await PlatformAuditLog.create({
+      actorUserId: adminUser?._id || null,
+      actorRole: adminUser?.role || 'ADMIN',
+      action: 'EMPLOYEE_PIN_RECOVERY',
+      targetEntity: 'Employee',
+      targetId: String(emp._id),
+      tenantId,
+      previousState: { biometricUserId: oldPin },
+      newState: { biometricUserId: newPin },
+      reason: 'Recovered original employee biometric PIN from migration metadata/staging.',
+    });
+
+    updatedCount += 1;
+    results.push({
+      employeeDbId: String(emp._id),
+      name: emp.fullName,
+      previousPin: oldPin,
+      restoredPin: newPin,
+      deviceStatuses,
+      status: 'RESTORED',
+    });
+  }
+
+  return { updatedCount, results };
+}
+
 module.exports = {
   previewLegacyIdRecovery,
   applyLegacyIdRecovery,
+  previewEmployeePinRecovery,
+  applyEmployeePinRecovery,
 };

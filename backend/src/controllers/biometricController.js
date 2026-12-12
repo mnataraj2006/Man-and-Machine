@@ -712,6 +712,37 @@ const bulkVerifyEnrollmentStatus = async (req, res, next) => {
   }
 };
 
+const listFailedEmployeeDeletionsHandler = async (req, res, next) => {
+  try {
+    const tenantId = req.user?.tenantId?._id || req.user?.tenantId || null;
+    const { listFailedEmployeeDeletions } = require('../services/employeeDeletionRecoveryService');
+    const result = await listFailedEmployeeDeletions({
+      tenantId,
+      branchId: req.query.branchId || null,
+    });
+    res.status(200).json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const retryFailedEmployeeDeletionsHandler = async (req, res, next) => {
+  try {
+    const tenantId = req.user?.tenantId?._id || req.user?.tenantId || null;
+    const { retryEmployeeDeletionCommands } = require('../services/employeeDeletionRecoveryService');
+    const result = await retryEmployeeDeletionCommands({
+      tenantId,
+      commandIds: Array.isArray(req.body?.commandIds) ? req.body.commandIds : [],
+      orphanedItems: Array.isArray(req.body?.orphanedItems) ? req.body.orphanedItems : [],
+      retryAllEligible: Boolean(req.body?.retryAllEligible),
+      adminUser: req.user,
+    });
+    res.status(200).json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   getSetupContext,
   listPendingDevices,
@@ -766,4 +797,6 @@ module.exports = {
   verifyHardwareRelay,
   verifyEnrollmentStatus,
   bulkVerifyEnrollmentStatus,
+  listFailedEmployeeDeletionsHandler,
+  retryFailedEmployeeDeletionsHandler,
 };

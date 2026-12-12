@@ -1147,6 +1147,7 @@ const syncStaffDeviceAccess = async ({
       grp: resolvedStaffConfig.grp,
       tz: resolvedStaffConfig.tz,
       allowLeadingZeros: staffAccessCfg.allowLeadingZeros,
+      allowAlphanumeric: staffAccessCfg.allowAlphanumeric,
       preserveCredentials: true,
     });
   } catch (buildErr) {

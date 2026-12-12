@@ -273,6 +273,23 @@ export const migrationService = {
     return handleRes(res);
   },
 
+  previewEmployeePinRecovery: async (branchId = '') => {
+    const qs = branchId && branchId !== 'ALL' ? `?branchId=${encodeURIComponent(branchId)}` : '';
+    const res = await fetch(`${BASE_URL}/migration/reconcile-employee-pins/preview${qs}`, {
+      headers: jsonHeaders(),
+    });
+    return handleRes(res);
+  },
+
+  applyEmployeePinRecovery: async (employeeIds = []) => {
+    const res = await fetch(`${BASE_URL}/migration/reconcile-employee-pins/apply`, {
+      method: 'POST',
+      headers: jsonHeaders(),
+      body: JSON.stringify({ employeeIds }),
+    });
+    return handleRes(res);
+  },
+
   previewRollback: async (sessionId) => {
     const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/rollback/preview`, {
       headers: jsonHeaders(),
