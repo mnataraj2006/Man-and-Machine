@@ -204,6 +204,8 @@ export default function BiometricDevices({ onNavigate = null }) {
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState(null);
   const fetchSeqRef = useRef(0);
+  const devUsersSeqRef = useRef(0);
+  const failedDelSeqRef = useRef(0);
   const [openActionMenuId, setOpenActionMenuId] = useState(null);
   const [deleteModalDevice, setDeleteModalDevice] = useState(null);
   const [deletePreview, setDeletePreview] = useState(null);
@@ -223,6 +225,7 @@ export default function BiometricDevices({ onNavigate = null }) {
   const [devUsersLoading, setDevUsersLoading] = useState(false);
   const [devUsersFetching, setDevUsersFetching] = useState(false);
   const [devUsersSearch, setDevUsersSearch] = useState('');
+  const [devUsersAppliedSearch, setDevUsersAppliedSearch] = useState('');
   const [devUsersStatus, setDevUsersStatus] = useState('ALL');
   const [devUsersPage, setDevUsersPage] = useState(1);
   const [selectedDevicePins, setSelectedDevicePins] = useState([]);
@@ -379,14 +382,17 @@ export default function BiometricDevices({ onNavigate = null }) {
   };
 
   const loadFailedDeletions = useCallback(async () => {
+    const seq = ++failedDelSeqRef.current;
     setFailedDelLoading(true);
     try {
       const res = await biometricService.getFailedEmployeeDeletions(selectedBranch || '');
+      if (seq !== failedDelSeqRef.current) return;
       setFailedDeletions(res.items || []);
     } catch (err) {
+      if (seq !== failedDelSeqRef.current) return;
       showToast('error', err.message || 'Failed to load failed employee deletions.');
     } finally {
-      setFailedDelLoading(false);
+      if (seq === failedDelSeqRef.current) setFailedDelLoading(false);
     }
   }, [selectedBranch]);
 
@@ -396,31 +402,82 @@ export default function BiometricDevices({ onNavigate = null }) {
     }
   }, [activeTab, loadFailedDeletions]);
 
-  const loadDeviceUsers = useCallback(async (overrideDevId = null) => {
-    const targetId = overrideDevId || devUsersDeviceId || devices[0]?._id;
+  // Debounce Device Users search input so typing does not trigger rapid overlapping fetches
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDevUsersAppliedSearch(devUsersSearch.trim());
+    }, 250);
+    return () => clearTimeout(t);
+  }, [devUsersSearch]);
+
+  // Initialize default device once without creating a devices-array dependency loop
+  useEffect(() => {
+    if (!devUsersDeviceId && devices.length > 0) {
+      setDevUsersDeviceId(devices[0]._id);
+    }
+  }, [devUsersDeviceId, devices]);
+
+  const loadDeviceUsers = useCallback(async (overrideDevId = null, { silent = false } = {}) => {
+    const targetId = overrideDevId || devUsersDeviceId;
     if (!targetId) return;
-    if (!devUsersDeviceId) setDevUsersDeviceId(targetId);
-    setDevUsersLoading(true);
+    const seq = ++devUsersSeqRef.current;
+    if (!silent) setDevUsersLoading(true);
     try {
       const res = await biometricService.getDeviceUsers(targetId, {
-        search: devUsersSearch,
+        search: devUsersAppliedSearch,
         status: devUsersStatus,
         page: devUsersPage,
         limit: 25,
       });
+      if (seq !== devUsersSeqRef.current) return;
       setDevUsersData(res);
+      // Safely prune any selected PINs that are no longer eligible after background updates
+      setSelectedDevicePins((prev) => {
+        if (prev.length === 0) return prev;
+        const eligibleSet = new Set(
+          (res.users || []).filter((u) => u.canSelectForDeletion).map((u) => u.pin)
+        );
+        const next = prev.filter((p) => eligibleSet.has(p));
+        if (next.length < prev.length) {
+          showToast('info', 'Selection updated: one or more selected users are no longer eligible.');
+        }
+        return next;
+      });
     } catch (err) {
-      showToast('error', err.message || 'Failed to load device users.');
+      if (seq !== devUsersSeqRef.current) return;
+      if (!silent) showToast('error', err.message || 'Failed to load device users.');
     } finally {
-      setDevUsersLoading(false);
+      if (!silent && seq === devUsersSeqRef.current) setDevUsersLoading(false);
     }
-  }, [devUsersDeviceId, devices, devUsersSearch, devUsersStatus, devUsersPage]);
+  }, [devUsersDeviceId, devUsersAppliedSearch, devUsersStatus, devUsersPage]);
 
   useEffect(() => {
-    if (activeTab === 'device-users') {
+    if (activeTab === 'device-users' && devUsersDeviceId) {
       loadDeviceUsers();
     }
-  }, [activeTab, loadDeviceUsers]);
+  }, [activeTab, devUsersDeviceId, loadDeviceUsers]);
+
+  // Operation-specific lightweight polling ONLY while a fetch query or deletion is pending
+  const hasPendingDeviceUserOp = Boolean(
+    activeTab === 'device-users' &&
+      (devUsersData?.device?.pendingQuery ||
+        (devUsersData?.users || []).some((u) => ['PENDING', 'SENT'].includes(u.deletionCommand?.status)))
+  );
+
+  useEffect(() => {
+    if (!hasPendingDeviceUserOp || !devUsersDeviceId) return undefined;
+    let ticks = 0;
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      ticks += 1;
+      if (ticks > 30) {
+        clearInterval(timer);
+        return;
+      }
+      loadDeviceUsers(devUsersDeviceId, { silent: true });
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [hasPendingDeviceUserOp, devUsersDeviceId, loadDeviceUsers]);
 
   useEffect(() => {
     setBranchFilter(selectedBranch || 'ALL');
@@ -1578,7 +1635,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#24242C]">
-                {devUsersLoading ? (
+                {devUsersLoading && !devUsersData ? (
                   <tr><td colSpan={8} className="py-8 text-center text-[#9CA0A8]">Loading physical device users...</td></tr>
                 ) : !(devUsersData?.users?.length) ? (
                   <tr>
@@ -1780,7 +1837,7 @@ export default function BiometricDevices({ onNavigate = null }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#24242C]">
-                {failedDelLoading ? (
+                {failedDelLoading && failedDeletions.length === 0 ? (
                   <tr>
                     <td colSpan={9} className="py-8 text-center text-[#9CA0A8]">Loading failed deletions...</td>
                   </tr>
