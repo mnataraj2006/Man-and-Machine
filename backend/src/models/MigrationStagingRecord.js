@@ -22,7 +22,7 @@ const migrationStagingRecordSchema = new mongoose.Schema(
     },
     category: {
       type: String,
-      enum: ['MEMBERS', 'MEMBERSHIPS', 'PAYMENTS', 'ATTENDANCE', 'TRAINERS', 'EMPLOYEES', 'BIOMETRIC_MAPPINGS'],
+      enum: ['MEMBERS', 'MEMBERSHIPS', 'PAYMENTS', 'INVOICES', 'REFUNDS', 'FINANCIAL_COMBINED', 'ATTENDANCE', 'TRAINERS', 'EMPLOYEES', 'BIOMETRIC_MAPPINGS'],
       required: true,
       index: true,
     },
@@ -72,6 +72,8 @@ const migrationStagingRecordSchema = new mongoose.Schema(
         'EXISTING_CONFLICT',
         'PIN_CONFLICT',
         'DEVICE_CONFLICT',
+        'DUPLICATE_CONFLICT',
+        'RECONCILIATION_MISMATCH',
         'MANUAL_REVIEW',
       ],
       default: 'NEW_MEMBER',
@@ -89,6 +91,11 @@ const migrationStagingRecordSchema = new mongoose.Schema(
     matchedEmployeeId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Employee',
+      default: null,
+    },
+    matchedInvoiceId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Invoice',
       default: null,
     },
     matchedBiometricPin: {

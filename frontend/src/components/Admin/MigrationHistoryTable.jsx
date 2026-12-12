@@ -31,8 +31,10 @@ export default function MigrationHistoryTable({
       const isStaff =
         s.migrationType === 'STAFF' ||
         (s.sources || []).some((src) => src.category === 'EMPLOYEES');
-      if (typeFilter === 'MEMBERS' && isStaff) return false;
+      const isFinance = s.migrationType === 'FINANCE';
+      if (typeFilter === 'MEMBERS' && (isStaff || isFinance)) return false;
       if (typeFilter === 'STAFF' && !isStaff) return false;
+      if (typeFilter === 'FINANCE' && !isFinance) return false;
 
       const sBranchId = String(s.config?.destinationBranchId || s.branchId || '');
       if (branchFilter !== 'ALL' && sBranchId !== branchFilter) return false;
@@ -91,6 +93,7 @@ export default function MigrationHistoryTable({
           <option value="ALL">All Types</option>
           <option value="MEMBERS">Members</option>
           <option value="STAFF">Staff &amp; Employees</option>
+          <option value="FINANCE">Payments &amp; Invoices</option>
         </select>
 
         <select
@@ -161,6 +164,7 @@ export default function MigrationHistoryTable({
                 const isStaff =
                   s.migrationType === 'STAFF' ||
                   (s.sources || []).some((src) => src.category === 'EMPLOYEES');
+                const isFinance = s.migrationType === 'FINANCE';
                 const sBranchId = String(s.config?.destinationBranchId || s.branchId || '');
                 const branchLabel = branchNameById.get(sBranchId) || 'Default branch';
                 const statusInfo = formatMigrationStatus(s);
@@ -171,7 +175,7 @@ export default function MigrationHistoryTable({
                   <tr key={s._id} className="hover:bg-slate-50">
                     <td className="py-2.5 px-3 font-medium text-slate-900">{s.name}</td>
                     <td className="py-2.5 px-3 text-slate-600">
-                      {isStaff ? 'Staff & Employees' : 'Members'}
+                      {isFinance ? 'Payments & Invoices' : isStaff ? 'Staff & Employees' : 'Members'}
                     </td>
                     <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">
                       {new Date(s.createdAt).toLocaleString()}
@@ -187,13 +191,17 @@ export default function MigrationHistoryTable({
                       {s.progress?.failed || 0}
                     </td>
                     <td className="py-2.5 px-3">
-                      <span
-                        className={`inline-flex px-2 py-0.5 rounded text-[11px] font-medium border ${toneClasses(
-                          syncInfo.tone
-                        )}`}
-                      >
-                        {syncInfo.label}
-                      </span>
+                      {isFinance ? (
+                        <span className="text-slate-400">N/A</span>
+                      ) : (
+                        <span
+                          className={`inline-flex px-2 py-0.5 rounded text-[11px] font-medium border ${toneClasses(
+                            syncInfo.tone
+                          )}`}
+                        >
+                          {syncInfo.label}
+                        </span>
+                      )}
                     </td>
                     <td className="py-2.5 px-3">
                       <span

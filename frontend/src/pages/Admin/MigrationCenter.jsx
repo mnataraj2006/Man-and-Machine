@@ -12,6 +12,7 @@ import {
   Fingerprint,
   History,
   Play,
+  Receipt,
   RefreshCw,
   RotateCcw,
   Search,
@@ -22,6 +23,7 @@ import {
 import { migrationService } from '../../services/migrationService';
 import { useAdmin } from '../../components/Admin/AdminLayout';
 import StaffMigrationWizard from '../../components/Admin/StaffMigrationWizard.jsx';
+import FinanceMigrationWizard from '../../components/Admin/FinanceMigrationWizard.jsx';
 import MigrationResultsPanel from '../../components/Admin/MigrationResultsPanel.jsx';
 import MigrationHistoryTable from '../../components/Admin/MigrationHistoryTable.jsx';
 import DeviceConnectivityBadge, { resolveDeviceConnectivity } from '../../components/Admin/DeviceConnectivityBadge.jsx';
@@ -43,8 +45,9 @@ export default function MigrationCenter() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [advancedMenuOpen, setAdvancedMenuOpen] = useState(false);
 
-  const [view, setView] = useState(searchParams.get('sessionId') ? 'wizard' : 'entry'); // entry | wizard | staff_wizard | history | templates
+  const [view, setView] = useState(searchParams.get('sessionId') ? 'wizard' : 'entry'); // entry | wizard | staff_wizard | finance_wizard | history | templates
   const [staffSessionId, setStaffSessionId] = useState(null);
+  const [financeSessionId, setFinanceSessionId] = useState(null);
   const [step, setStep] = useState(1);
   const [sessions, setSessions] = useState([]);
   const [activeSession, setActiveSession] = useState(null);
@@ -605,6 +608,7 @@ export default function MigrationCenter() {
           { id: 'entry', label: 'Overview' },
           { id: 'wizard', label: 'Migrate Members' },
           { id: 'staff_wizard', label: 'Migrate Staff' },
+          { id: 'finance_wizard', label: 'Payments & Invoices' },
           { id: 'history', label: 'Migration History' },
         ].map((tab) => (
           <button
@@ -637,7 +641,7 @@ export default function MigrationCenter() {
 
       {view === 'entry' && (
         <div className="space-y-5">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="bg-white border border-slate-200 rounded-lg p-5 flex flex-col justify-between gap-4">
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2">
@@ -700,6 +704,39 @@ export default function MigrationCenter() {
                 </button>
               </div>
             </div>
+
+            <div className="bg-white border border-slate-200 rounded-lg p-5 flex flex-col justify-between gap-4">
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2">
+                  <Receipt className="w-4 h-4 text-[var(--accent-primary)]" />
+                  <h2 className="text-sm font-semibold text-slate-900">Payments &amp; Invoices</h2>
+                </div>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Import historical payments, invoices, discounts, outstanding balances, refunds, and transaction records from your previous gym management platform.
+                </p>
+              </div>
+              <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => handleDownloadTemplate('FINANCIAL_COMBINED', 'xlsx')}
+                  className="text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download Template</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFinanceSessionId(null);
+                    setView('finance_wizard');
+                  }}
+                  className="px-3.5 py-1.5 rounded-md bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-xs font-medium text-[var(--accent-foreground)] inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span>Start Migration</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
           </div>
 
           <div className="space-y-2.5">
@@ -719,7 +756,10 @@ export default function MigrationCenter() {
               sessions={sessions.slice(0, 5)}
               branches={branches}
               onOpenSession={(s, isStaff) => {
-                if (isStaff) {
+                if (s.migrationType === 'FINANCE') {
+                  setFinanceSessionId(s._id);
+                  setView('finance_wizard');
+                } else if (isStaff) {
                   setStaffSessionId(s._id);
                   setView('staff_wizard');
                 } else {
@@ -747,6 +787,21 @@ export default function MigrationCenter() {
             setView('entry');
           }}
           onDownloadTemplate={handleDownloadTemplate}
+        />
+      )}
+
+      {view === 'finance_wizard' && (
+        <FinanceMigrationWizard
+          sessionId={financeSessionId}
+          branches={branches}
+          sessions={sessions}
+          onSessionChange={(sid) => setFinanceSessionId(sid)}
+          onOpenFinanceSession={(sid) => setFinanceSessionId(sid)}
+          onDownloadTemplate={handleDownloadTemplate}
+          onExitWizard={() => {
+            loadInitialData();
+            setView('entry');
+          }}
         />
       )}
 

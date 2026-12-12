@@ -11,12 +11,16 @@ const BiometricDevice = require('../models/BiometricDevice');
 const BiometricEnrollment = require('../models/BiometricEnrollment');
 const BiometricUserMapping = require('../models/BiometricUserMapping');
 const BiometricDeviceSyncJob = require('../models/BiometricDeviceSyncJob');
+const BiometricDeviceCommand = require('../models/BiometricDeviceCommand');
 const BiometricDeviceLog = require('../models/BiometricDeviceLog');
 const MigrationRecord = require('../models/MigrationRecord');
 const Tenant = require('../models/Tenant');
 const { assertSameTenant } = require('../utils/tenantContext');
 const { getDeviceConnectivityInfo } = require('../services/biometricDeviceService');
 const biometricEnrollmentService = require('../services/biometricEnrollmentService');
+const biometricDeviceSyncService = require('../services/biometricDeviceSyncService');
+const biometricAccessControlService = require('../services/biometricAccessControlService');
+const { evaluateClientMembershipEligibility } = require('../services/membershipEligibilityService');
 
 async function resolveMemberIdentity(req, id) {
   if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -623,24 +627,102 @@ const getMemberBiometrics360 = async (req, res, next) => {
     if (profile?._id) orIds.push({ clientProfileId: profile._id });
     if (user?._id) orIds.push({ userId: user._id });
 
-    const [enrollments, mappings, syncJobs, logs] = await Promise.all([
+    const [enrollments, mappings, syncJobs, commands, logs, eligibility] = await Promise.all([
       BiometricEnrollment.find({ ...(orIds.length ? { $or: orIds } : {}), tenantId })
         .select('-fingerprintTemplates -faceTemplates')
-        .populate('assignedDeviceId', 'deviceName model serialNumber branchId status isActive lastSeenAt lastDeviceHeartbeatAt heartbeatTimeoutSeconds')
+        .populate('assignedDeviceId', 'deviceName model serialNumber branchId status isActive lastSeenAt lastDeviceHeartbeatAt heartbeatTimeoutSeconds accessControlSyncEnabled')
         .lean(),
       BiometricUserMapping.find({ ...(orIds.length ? { $or: orIds } : {}), tenantId })
-        .populate('deviceId', 'deviceName model serialNumber branchId status isActive lastSeenAt lastDeviceHeartbeatAt heartbeatTimeoutSeconds')
+        .populate('deviceId', 'deviceName model serialNumber branchId status isActive lastSeenAt lastDeviceHeartbeatAt heartbeatTimeoutSeconds accessControlSyncEnabled')
         .lean(),
       BiometricDeviceSyncJob.find({ ...(orIds.length ? { $or: orIds } : {}), tenantId })
         .sort({ updatedAt: -1 })
-        .limit(15)
+        .limit(20)
+        .lean(),
+      BiometricDeviceCommand.find({ ...(orIds.length ? { $or: orIds } : {}), tenantId })
+        .sort({ createdAt: -1 })
+        .limit(30)
         .lean(),
       BiometricDeviceLog.find({ ...(orIds.length ? { $or: orIds } : {}), tenantId })
         .sort({ createdAt: -1 })
         .limit(20)
         .populate('deviceId', 'deviceName')
         .lean(),
+      profile ? evaluateClientMembershipEligibility(profile).catch(() => null) : Promise.resolve(null),
     ]);
+
+    const biometricSummary = await biometricEnrollmentService
+      .getClientBiometricSummary({
+        clientProfileId: profile?._id || null,
+        userId: user?._id || null,
+        branchId,
+        hasActiveMembership: Boolean(eligibility?.eligible),
+      })
+      .catch(() => null);
+
+    // Collect distinct non-empty PINs across enrollments and mappings to detect conflicts
+    const distinctPins = new Set();
+    for (const enr of enrollments) {
+      if (enr.biometricUserId && String(enr.biometricUserId).trim()) {
+        distinctPins.add(String(enr.biometricUserId).trim());
+      }
+    }
+    for (const m of mappings) {
+      if (m.biometricUserId && String(m.biometricUserId).trim()) {
+        distinctPins.add(String(m.biometricUserId).trim());
+      }
+    }
+    const pinConflict = distinctPins.size > 1;
+    const resolvedBiometricPin =
+      biometricSummary?.biometricUserId ||
+      mappings.find((m) => m.biometricUserId)?.biometricUserId ||
+      enrollments.find((e) => e.biometricUserId)?.biometricUserId ||
+      profile?.clientId ||
+      '';
+
+    const deriveUserSyncStatus = ({ conn, latestUserCmd, latestJob, mappingStatus, lastSyncedAt }) => {
+      if (latestUserCmd) {
+        if (latestUserCmd.status === 'ACKNOWLEDGED') return 'SYNCHRONIZED';
+        if (latestUserCmd.status === 'SENT') return 'IN_PROGRESS';
+        if (latestUserCmd.status === 'PENDING') {
+          return conn?.isOnline ? 'QUEUED' : 'AWAITING_DEVICE';
+        }
+        if (['FAILED', 'EXPIRED'].includes(latestUserCmd.status)) return 'FAILED';
+      }
+      if (latestJob) {
+        if (latestJob.status === 'ACKNOWLEDGED' || latestJob.status === 'COMPLETED') return 'SYNCHRONIZED';
+        if (latestJob.status === 'FAILED') return 'FAILED';
+        if (['PENDING', 'IN_PROGRESS', 'QUEUED'].includes(latestJob.status)) return 'QUEUED';
+      }
+      if (lastSyncedAt) return 'SYNCHRONIZED';
+      if (mappingStatus === 'ACTIVE') return 'MAPPING_ONLY';
+      return 'NOT_SYNCED';
+    };
+
+    const formatEnrollmentModalities = (enr, conn) => {
+      if (!enr) {
+        return {
+          fpStatus: conn?.isOnline ? 'NOT_VERIFIED' : 'DEVICE_OFFLINE',
+          faceStatus: conn?.isOnline ? 'NOT_VERIFIED' : 'DEVICE_OFFLINE',
+        };
+      }
+      const fpRaw = enr.fingerprintEnrollmentStatus || (enr.fingerprintEnrolled ? 'ENROLLED' : 'UNKNOWN');
+      const faceRaw = enr.faceEnrollmentStatus || (enr.faceEnrolled ? 'ENROLLED' : 'UNKNOWN');
+      const verRaw = enr.existingEnrollmentVerificationStatus || '';
+      const mapState = (raw) => {
+        if (raw === 'ENROLLED') return 'ENROLLED';
+        if (raw === 'NOT_ENROLLED') {
+          return verRaw === 'VERIFIED' || enr.lastVerifiedAt ? 'NOT_ENROLLED_CONFIRMED' : 'NOT_VERIFIED';
+        }
+        if (verRaw === 'AWAITING_VERIFICATION_SCAN' || verRaw === 'PENDING' || verRaw === 'QUEUED') return 'VERIFICATION_PENDING';
+        if (!conn?.isOnline && conn?.connectivityState === 'OFFLINE') return 'DEVICE_OFFLINE';
+        return 'NOT_VERIFIED';
+      };
+      return {
+        fpStatus: mapState(fpRaw),
+        faceStatus: mapState(faceRaw),
+      };
+    };
 
     // Build per-device view using authoritative connectivity service
     const deviceMap = new Map();
@@ -648,63 +730,301 @@ const getMemberBiometrics360 = async (req, res, next) => {
       if (!m.deviceId?._id) continue;
       const devId = String(m.deviceId._id);
       const conn = getDeviceConnectivityInfo(m.deviceId);
+      const devCmds = commands.filter((c) => String(c.deviceId) === devId);
+      const latestUserCmd = devCmds.find((c) => ['DATA_UPDATE_USERINFO', 'SYNC_USER'].includes(c.commandType)) || devCmds[0] || null;
+      const latestJob = syncJobs.find((j) => String(j.deviceId) === devId) || null;
       deviceMap.set(devId, {
         deviceId: devId,
         deviceName: m.deviceId.deviceName,
         model: m.deviceId.model,
         serialNumber: m.deviceId.serialNumber,
         branchId: m.deviceId.branchId,
+        accessControlSyncEnabled: Boolean(m.deviceId.accessControlSyncEnabled),
         connectivity: conn,
-        biometricPin: m.biometricUserId || profile?.biometricUserId || '',
+        biometricPin: m.biometricUserId || resolvedBiometricPin,
         mappingStatus: m.status,
+        userSyncStatus: deriveUserSyncStatus({ conn, latestUserCmd, latestJob, mappingStatus: m.status, lastSyncedAt: m.lastSyncedAt || null }),
+        desiredAccessState: eligibility ? (eligibility.eligible ? 'GRANTED' : 'DENIED') : 'UNKNOWN',
+        latestCommand: latestUserCmd
+          ? {
+              commandId: latestUserCmd.commandId,
+              commandType: latestUserCmd.commandType,
+              status: latestUserCmd.status,
+              retryCount: latestUserCmd.retryCount || 0,
+              queuedAt: latestUserCmd.createdAt,
+              sentAt: latestUserCmd.sentAt || null,
+              acknowledgedAt: latestUserCmd.acknowledgedAt || null,
+              deviceResponse: latestUserCmd.deviceResponse || '',
+              failureReason: latestUserCmd.failureReason || '',
+            }
+          : null,
         enrollment: null,
-        latestJob: syncJobs.find((j) => String(j.deviceId) === devId) || null,
+        latestJob,
       });
     }
     for (const enr of enrollments) {
       const devId = enr.assignedDeviceId?._id ? String(enr.assignedDeviceId._id) : null;
       if (!devId) continue;
       const conn = getDeviceConnectivityInfo(enr.assignedDeviceId);
+      const devCmds = commands.filter((c) => String(c.deviceId) === devId);
+      const latestUserCmd = devCmds.find((c) => ['DATA_UPDATE_USERINFO', 'SYNC_USER'].includes(c.commandType)) || devCmds[0] || null;
+      const latestAccessCmd = devCmds.find((c) => String(c._id) === String(enr.lastAccessCommandId || '')) || devCmds.find((c) => ['GRANT_ACCESS', 'REVOKE_ACCESS', 'DATA_UPDATE_USERINFO'].includes(c.commandType)) || null;
+      const latestJob = syncJobs.find((j) => String(j.deviceId) === devId) || null;
       const existing = deviceMap.get(devId) || {
         deviceId: devId,
         deviceName: enr.assignedDeviceId.deviceName,
         model: enr.assignedDeviceId.model,
         serialNumber: enr.assignedDeviceId.serialNumber,
         branchId: enr.assignedDeviceId.branchId,
+        accessControlSyncEnabled: Boolean(enr.assignedDeviceId.accessControlSyncEnabled),
         connectivity: conn,
-        biometricPin: enr.biometricUserId || profile?.biometricUserId || '',
-        mappingStatus: 'UNKNOWN',
-        latestJob: syncJobs.find((j) => String(j.deviceId) === devId) || null,
+        biometricPin: enr.biometricUserId || resolvedBiometricPin,
+        mappingStatus: 'UNMAPPED',
+        desiredAccessState: eligibility ? (eligibility.eligible ? 'GRANTED' : 'DENIED') : 'UNKNOWN',
+        latestJob,
       };
+      const mods = formatEnrollmentModalities(enr, conn);
+      existing.biometricPin = enr.biometricUserId || existing.biometricPin || resolvedBiometricPin;
+      existing.userSyncStatus = deriveUserSyncStatus({
+        conn,
+        latestUserCmd,
+        latestJob,
+        mappingStatus: existing.mappingStatus,
+        lastSyncedAt: enr.lastSyncedAt || null,
+      });
+      existing.latestCommand = (latestAccessCmd || latestUserCmd)
+        ? {
+            commandId: (latestAccessCmd || latestUserCmd).commandId,
+            commandType: (latestAccessCmd || latestUserCmd).commandType,
+            status: (latestAccessCmd || latestUserCmd).status,
+            retryCount: (latestAccessCmd || latestUserCmd).retryCount || 0,
+            queuedAt: (latestAccessCmd || latestUserCmd).createdAt,
+            sentAt: (latestAccessCmd || latestUserCmd).sentAt || null,
+            acknowledgedAt: (latestAccessCmd || latestUserCmd).acknowledgedAt || null,
+            deviceResponse: (latestAccessCmd || latestUserCmd).deviceResponse || '',
+            failureReason: (latestAccessCmd || latestUserCmd).failureReason || '',
+          }
+        : null;
       existing.enrollment = {
         id: String(enr._id),
         status: enr.status,
-        fingerprintEnrolled: Boolean(enr.fingerprintEnrolled),
-        faceEnrolled: Boolean(enr.faceEnrolled),
+        fingerprintStatus: mods.fpStatus,
+        faceStatus: mods.faceStatus,
+        fingerprintEnrolled: mods.fpStatus === 'ENROLLED',
+        faceEnrolled: mods.faceStatus === 'ENROLLED',
+        verificationStatus: enr.existingEnrollmentVerificationStatus || enr.deviceEnrollmentStatus || 'NOT_VERIFIED',
+        lastVerifiedAt: enr.lastVerifiedAt || null,
+        consentStatus: enr.consentStatus || 'PENDING',
         accessState: enr.accessState || 'UNKNOWN',
         accessSyncStatus: enr.accessSyncStatus || 'UNKNOWN',
         accessSyncError: enr.accessSyncError || '',
-        lastSyncedAt: enr.lastSyncedAt || null,
+        lastSyncedAt: enr.lastSyncedAt || enr.lastAccessSyncedAt || null,
         enrolledAt: enr.enrolledAt || null,
       };
       deviceMap.set(devId, existing);
     }
 
-    const biometricSummary = await biometricEnrollmentService
-      .getClientBiometricSummary({
-        clientProfileId: profile?._id || null,
-        userId: user?._id || null,
-        branchId,
-        hasActiveMembership: true,
-      })
-      .catch(() => null);
-
     res.status(200).json({
       success: true,
-      biometricPin: profile?.biometricUserId || biometricSummary?.biometricUserId || '',
+      biometricPin: resolvedBiometricPin,
+      pinConflict,
+      conflictingPins: Array.from(distinctPins),
+      membershipEligibility: eligibility
+        ? {
+            eligible: Boolean(eligibility.eligible),
+            reason: eligibility.reason || '',
+            desiredAccessState: eligibility.eligible ? 'GRANTED' : 'DENIED',
+          }
+        : null,
       biometricSummary,
       devices: Array.from(deviceMap.values()),
       logs,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * POST /api/admin/clients/:id/biometric-sync
+ * Synchronizes an individual member across their associated biometric devices (or branch devices if unassigned),
+ * preserving their original biometric PIN and applying membership access control rules.
+ */
+const syncMemberBiometrics360 = async (req, res, next) => {
+  try {
+    const { profile, tenantId } = await resolveMemberIdentity(req, req.params.id);
+    if (!profile) {
+      return res.status(404).json({ success: false, message: 'Member profile not found.' });
+    }
+
+    const [enrollments, mappings] = await Promise.all([
+      BiometricEnrollment.find({ clientProfileId: profile._id, tenantId }),
+      BiometricUserMapping.find({ clientProfileId: profile._id, tenantId }).lean(),
+    ]);
+
+    const distinctPins = new Set();
+    for (const enr of enrollments) {
+      if (enr.biometricUserId && String(enr.biometricUserId).trim()) {
+        distinctPins.add(String(enr.biometricUserId).trim());
+      }
+    }
+    for (const m of mappings) {
+      if (m.biometricUserId && String(m.biometricUserId).trim()) {
+        distinctPins.add(String(m.biometricUserId).trim());
+      }
+    }
+    if (distinctPins.size > 1) {
+      return res.status(409).json({
+        success: false,
+        code: 'BIOMETRIC_PIN_CONFLICT',
+        conflictingPins: Array.from(distinctPins),
+        message: `Conflicting biometric PINs detected (${Array.from(distinctPins).join(', ')}). Resolve the PIN conflict before synchronizing.`,
+      });
+    }
+
+    const bioPin =
+      Array.from(distinctPins)[0] ||
+      String(profile.clientId || '').trim();
+    if (!bioPin) {
+      return res.status(400).json({
+        success: false,
+        message: 'Member does not have an assigned biometric PIN or member ID.',
+      });
+    }
+
+    const requestedDeviceIds = Array.isArray(req.body?.deviceIds)
+      ? req.body.deviceIds.filter((id) => mongoose.Types.ObjectId.isValid(id))
+      : [];
+
+    const associatedDeviceIds = new Set([
+      ...enrollments.map((e) => String(e.assignedDeviceId || '')).filter(Boolean),
+      ...mappings.map((m) => String(m.deviceId || '')).filter(Boolean),
+    ]);
+
+    let targetDevices = [];
+    if (requestedDeviceIds.length > 0) {
+      targetDevices = await BiometricDevice.find({
+        _id: { $in: requestedDeviceIds },
+        tenantId,
+        isActive: true,
+        isDeleted: { $ne: true },
+        status: { $nin: ['DISABLED', 'REPLACED', 'DELETED'] },
+      });
+    } else if (associatedDeviceIds.size > 0) {
+      targetDevices = await BiometricDevice.find({
+        _id: { $in: Array.from(associatedDeviceIds) },
+        tenantId,
+        isActive: true,
+        isDeleted: { $ne: true },
+        status: { $nin: ['DISABLED', 'REPLACED', 'DELETED'] },
+      });
+    } else {
+      targetDevices = await BiometricDevice.find({
+        tenantId,
+        branchId: profile.branchId,
+        isActive: true,
+        isDeleted: { $ne: true },
+        status: { $nin: ['DISABLED', 'REPLACED', 'DELETED'] },
+      });
+    }
+
+    if (targetDevices.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'No active biometric devices are assigned or available in this member\'s branch.',
+      });
+    }
+
+    let queued = 0;
+    let completed = 0;
+    let failed = 0;
+    const results = [];
+
+    for (const device of targetDevices) {
+      const existingMap = await BiometricUserMapping.findOne({
+        deviceId: device._id,
+        biometricUserId: bioPin,
+      }).lean();
+      if (existingMap && String(existingMap.clientProfileId || '') !== String(profile._id)) {
+        failed += 1;
+        results.push({
+          deviceId: String(device._id),
+          deviceName: device.deviceName,
+          status: 'FAILED',
+          reason: `Biometric PIN ${bioPin} is already mapped to another member on ${device.deviceName}.`,
+        });
+        continue;
+      }
+
+      let enrollment = enrollments.find((e) => String(e.assignedDeviceId) === String(device._id));
+      if (!enrollment) {
+        enrollment = await BiometricEnrollment.create({
+          tenantId,
+          subjectType: 'CLIENT',
+          clientProfileId: profile._id,
+          userId: profile.userId || null,
+          branchId: profile.branchId,
+          assignedDeviceId: device._id,
+          biometricUserId: bioPin,
+          status: 'DEVICE_USER_READY',
+          mappingType: bioPin === String(profile.clientId || '').trim() ? 'UNIFIED' : 'LEGACY_RETAINED',
+          consentStatus: 'PENDING',
+        });
+      }
+
+      try {
+        const syncRes = await biometricDeviceSyncService.syncEnrollmentDeviceUser({
+          enrollment,
+          device,
+          clientProfile: profile,
+          adminUser: req.user,
+        });
+        const isFailed = syncRes?.job?.status === 'FAILED';
+        const isQueued =
+          !isFailed &&
+          Boolean(
+            syncRes?.queued ||
+            syncRes?.job?.status === 'PENDING' ||
+            syncRes?.job?.responseStatus === 'COMMAND_QUEUED'
+          );
+        if (isFailed) failed += 1;
+        else if (isQueued) queued += 1;
+        else completed += 1;
+        results.push({
+          deviceId: String(device._id),
+          deviceName: device.deviceName,
+          status: isFailed ? 'FAILED' : isQueued ? 'QUEUED' : 'COMPLETED',
+          commandId: syncRes?.commandId || syncRes?.job?.commandId || null,
+          reason: isFailed ? syncRes?.job?.failureReason || 'Device synchronization failed.' : undefined,
+        });
+      } catch (syncErr) {
+        failed += 1;
+        results.push({
+          deviceId: String(device._id),
+          deviceName: device.deviceName,
+          status: 'FAILED',
+          reason: syncErr.message,
+        });
+      }
+    }
+
+    // Apply membership access control rules (respects eligibility, consent, and device capabilities)
+    const accessSync = await biometricAccessControlService
+      .syncDeviceUserAccess(profile, {
+        actorUserId: req.user?._id || null,
+        reason: 'MANUAL_MEMBER_PROFILE_SYNC',
+      })
+      .catch((err) => ({ ok: false, error: err.message }));
+
+    res.status(200).json({
+      success: true,
+      biometricPin: bioPin,
+      queued,
+      completed,
+      failed,
+      results,
+      accessSync,
+      message: `Member synchronization processed for ${targetDevices.length} device(s): ${queued} queued, ${completed} completed, ${failed} failed.`,
     });
   } catch (err) {
     next(err);
@@ -875,5 +1195,6 @@ module.exports = {
   getMemberAttendance360,
   getMemberPayments360,
   getMemberBiometrics360,
+  syncMemberBiometrics360,
   getMemberActivity360,
 };

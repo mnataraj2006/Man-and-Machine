@@ -617,7 +617,9 @@ export default function MemberProfile360({ onNavigate }) {
 
       {activeTab === 'payments' && <MemberPaymentsTab memberId={m.id} onNavigate={onNavigate} />}
 
-      {activeTab === 'biometrics' && <MemberBiometricsTab memberId={m.id} onNavigate={onNavigate} />}
+      {activeTab === 'biometrics' && (
+        <MemberBiometricsTab memberId={m.id} onNavigate={onNavigate} onRefreshProfile={loadProfile} />
+      )}
 
       {activeTab === 'activity' && <MemberActivityTab memberId={m.id} />}
 

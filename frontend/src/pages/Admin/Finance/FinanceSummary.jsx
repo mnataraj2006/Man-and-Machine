@@ -27,6 +27,7 @@ import {
 export default function FinanceSummary({ onNavigate }) {
   const { branches, selectedBranch } = useAdmin();
   const [branchFilter, setBranchFilter] = useState(selectedBranch || 'ALL');
+  const [sourceOrigin, setSourceOrigin] = useState('ALL');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [loading, setLoading] = useState(true);
@@ -54,7 +55,7 @@ export default function FinanceSummary({ onNavigate }) {
     setError('');
     try {
       const [sumRes, cfgRes] = await Promise.all([
-        financeService.getSummary({ branchId: branchFilter, startDate, endDate }),
+        financeService.getSummary({ branchId: branchFilter, startDate, endDate, sourceOrigin }),
         financeService.getConfig(),
       ]);
       setSummary(sumRes.summary);
@@ -68,7 +69,7 @@ export default function FinanceSummary({ onNavigate }) {
 
   useEffect(() => {
     loadSummary();
-  }, [branchFilter, startDate, endDate]);
+  }, [branchFilter, startDate, endDate, sourceOrigin]);
 
   const handleSendReminder = async (inv) => {
     try {
@@ -123,6 +124,16 @@ export default function FinanceSummary({ onNavigate }) {
                 {b.city}
               </option>
             ))}
+          </select>
+          <select
+            aria-label="Record source filter"
+            value={sourceOrigin}
+            onChange={(e) => setSourceOrigin(e.target.value)}
+            className="bg-[#16161A] border border-[#2A2A32] rounded-xl px-3 py-2 text-xs text-[#F5F5F7]"
+          >
+            <option value="ALL">All records</option>
+            <option value="GYMOS">GymOS records</option>
+            <option value="MIGRATED">Imported historical records</option>
           </select>
           <input
             type="date"

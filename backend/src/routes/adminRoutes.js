@@ -82,6 +82,7 @@ router.get('/clients/:id/profile-360', memberProfile360Controller.getMemberProfi
 router.get('/clients/:id/attendance-360', memberProfile360Controller.getMemberAttendance360);
 router.get('/clients/:id/payments-360', memberProfile360Controller.getMemberPayments360);
 router.get('/clients/:id/biometrics-360', memberProfile360Controller.getMemberBiometrics360);
+router.post('/clients/:id/biometric-sync', memberProfile360Controller.syncMemberBiometrics360);
 router.get('/clients/:id/activity-360', memberProfile360Controller.getMemberActivity360);
 router.put('/clients/:id', adminController.updateClient);
 router.delete('/clients/:id', adminController.deleteSingleMember);

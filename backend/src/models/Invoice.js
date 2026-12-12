@@ -191,6 +191,43 @@ const invoiceSchema = new mongoose.Schema(
       type: [auditLogSchema],
       default: [],
     },
+    sourceOrigin: {
+      type: String,
+      enum: ['GYMOS', 'MIGRATED'],
+      default: 'GYMOS',
+      index: true,
+    },
+    migrationSessionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'MigrationSession',
+      default: null,
+      index: true,
+    },
+    sourceInvoiceId: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    sourceInvoiceNumber: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    sourcePlatform: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    currency: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: 'INR',
+    },
+    migrationMetadata: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
   },
   { timestamps: true }
 );
@@ -200,6 +237,15 @@ invoiceSchema.index({ status: 1, balanceAmount: -1 });
 invoiceSchema.index({ tenantId: 1, status: 1, balanceAmount: -1 });
 invoiceSchema.index({ tenantId: 1, branchId: 1, status: 1, balanceAmount: -1 });
 invoiceSchema.index({ clientId: 1, invoiceDate: -1 });
+invoiceSchema.index({ tenantId: 1, sourceOrigin: 1, invoiceDate: -1 });
+invoiceSchema.index(
+  { tenantId: 1, sourceInvoiceNumber: 1 },
+  { partialFilterExpression: { sourceInvoiceNumber: { $type: 'string', $gt: '' } } }
+);
+invoiceSchema.index(
+  { tenantId: 1, sourceInvoiceId: 1 },
+  { partialFilterExpression: { sourceInvoiceId: { $type: 'string', $gt: '' } } }
+);
 
 invoiceSchema.pre('save', function () {
   if (this.status === 'CANCELLED' || this.status === 'REFUNDED' || this.status === 'PAID') {

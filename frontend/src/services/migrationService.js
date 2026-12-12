@@ -115,12 +115,13 @@ export const migrationService = {
     return handleRes(res);
   },
 
-  uploadSourceFile: async (sessionId, { file, category = 'MEMBERS', sheetName = '', headerRow = null }) => {
+  uploadSourceFile: async (sessionId, { file, category = 'MEMBERS', sheetName = '', headerRow = null, importAllSheets = false }) => {
     const form = new FormData();
     form.append('file', file);
     form.append('category', category);
     if (sheetName) form.append('sheetName', sheetName);
     if (headerRow) form.append('headerRow', String(headerRow));
+    if (importAllSheets) form.append('importAllSheets', 'true');
     const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}/upload`, {
       method: 'POST',
       headers: authOnlyHeaders(),
@@ -152,8 +153,26 @@ export const migrationService = {
     return handleRes(res);
   },
 
-  listPresets: async () => {
-    const res = await fetch(`${BASE_URL}/migration/presets`, { headers: jsonHeaders() });
+  listPresets: async (category = '') => {
+    const qs = category ? `?category=${encodeURIComponent(category)}` : '';
+    const res = await fetch(`${BASE_URL}/migration/presets${qs}`, { headers: jsonHeaders() });
+    return handleRes(res);
+  },
+
+  savePreset: async (payload) => {
+    const res = await fetch(`${BASE_URL}/migration/presets`, {
+      method: 'POST',
+      headers: jsonHeaders(),
+      body: JSON.stringify(payload),
+    });
+    return handleRes(res);
+  },
+
+  searchSessionMembers: async (sessionId, q = '') => {
+    const res = await fetch(
+      `${BASE_URL}/migration/sessions/${encodeURIComponent(sessionId)}/member-search?q=${encodeURIComponent(q)}`,
+      { headers: jsonHeaders() }
+    );
     return handleRes(res);
   },
 

@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  AlertTriangle,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -407,12 +409,52 @@ export function MemberPaymentsTab({ memberId, onNavigate }) {
 /* -------------------------------------------------------------------------- */
 /* BIOMETRICS TAB                                                             */
 /* -------------------------------------------------------------------------- */
-export function MemberBiometricsTab({ memberId, onNavigate }) {
+const formatModalityStatus = (status) => {
+  switch (status) {
+    case 'ENROLLED':
+      return 'Enrolled';
+    case 'NOT_ENROLLED_CONFIRMED':
+      return 'Not enrolled — confirmed';
+    case 'VERIFICATION_PENDING':
+      return 'Verification pending';
+    case 'VERIFICATION_UNAVAILABLE':
+      return 'Verification unavailable';
+    case 'DEVICE_OFFLINE':
+      return 'Device offline';
+    case 'NOT_VERIFIED':
+    default:
+      return 'Not verified';
+  }
+};
+
+const formatUserSyncLabel = (status) => {
+  switch (status) {
+    case 'SYNCHRONIZED':
+      return 'Synchronized';
+    case 'IN_PROGRESS':
+      return 'In progress';
+    case 'QUEUED':
+      return 'Queued';
+    case 'AWAITING_DEVICE':
+      return 'Awaiting device connection';
+    case 'FAILED':
+      return 'Synchronization failed';
+    case 'MAPPING_ONLY':
+      return 'Mapped only (unconfirmed)';
+    case 'NOT_SYNCED':
+    default:
+      return 'Not synchronized';
+  }
+};
+
+export function MemberBiometricsTab({ memberId, onNavigate, onRefreshProfile }) {
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
   const [verifying, setVerifying] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [expandedDeviceId, setExpandedDeviceId] = useState(null);
 
   const loadBiometrics = useCallback(async () => {
     setLoading(true);
@@ -435,21 +477,25 @@ export function MemberBiometricsTab({ memberId, onNavigate }) {
     loadBiometrics();
   }, [loadBiometrics]);
 
-  const handleBulkSync = async () => {
+  const handleSyncMember = async () => {
+    setSyncing(true);
     setMsg('');
     setError('');
     try {
-      const res = await fetch(`${API_BASE_URL}/admin/clients/bulk-biometric-sync`, {
+      const res = await fetch(`${API_BASE_URL}/admin/clients/${memberId}/biometric-sync`, {
         method: 'POST',
         headers: authHeaders(),
-        body: JSON.stringify({ clientIds: [memberId] }),
+        body: JSON.stringify({}),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.message || 'Synchronization request failed.');
       setMsg(json.message || 'Biometric synchronization queued.');
-      loadBiometrics();
+      await loadBiometrics();
+      if (onRefreshProfile) onRefreshProfile();
     } catch (err) {
       setError(err.message || 'Synchronization failed.');
+    } finally {
+      setSyncing(false);
     }
   };
 
@@ -464,6 +510,7 @@ export function MemberBiometricsTab({ memberId, onNavigate }) {
       });
       setMsg(json.message || 'Enrollment verification completed.');
       await loadBiometrics();
+      if (onRefreshProfile) onRefreshProfile();
     } catch (err) {
       setError(err.message || 'Failed to verify enrollment status.');
     } finally {
@@ -476,58 +523,110 @@ export function MemberBiometricsTab({ memberId, onNavigate }) {
   }
 
   const devices = data?.devices || [];
+  const eligibility = data?.membershipEligibility;
+  const anyEnrolled = devices.some((d) => d.enrollment?.fingerprintEnrolled || d.enrollment?.faceEnrolled);
+  const anySynced = devices.some((d) => d.userSyncStatus === 'SYNCHRONIZED');
+  const anyFailed = devices.some((d) => d.userSyncStatus === 'FAILED');
+  const overallSyncLabel = anyFailed
+    ? 'Attention required'
+    : anySynced
+      ? 'Synchronized'
+      : devices.length > 0
+        ? 'Pending synchronization'
+        : 'No devices assigned';
 
   return (
     <div className="space-y-5">
       {error && <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-[var(--danger)]">{error}</div>}
       {msg && <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-[var(--success)]">{msg}</div>}
-
-      <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="text-xs text-[var(--text-muted)]">Biometric PIN</div>
-          <div className="text-lg font-semibold text-[var(--text-primary)] flex items-center gap-2">
-            <Fingerprint className="w-5 h-5 text-[var(--accent-primary)]" />
-            <span>{data?.biometricPin || 'Not assigned'}</span>
-          </div>
+      {data?.pinConflict && (
+        <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-400 flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span>
+            Conflicting biometric PINs detected across device records ({(data.conflictingPins || []).join(', ')}). Review and resolve before syncing.
+          </span>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleVerifyEnrollment}
-            disabled={verifying}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-primary)] cursor-pointer disabled:opacity-50"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${verifying ? 'animate-spin' : ''}`} />
-            <span>{verifying ? 'Verifying...' : 'Verify Enrollment Status'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleBulkSync}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-xs font-medium cursor-pointer"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Synchronize Member</span>
-          </button>
-          {onNavigate && (
+      )}
+
+      {/* Compact Biometric Summary */}
+      <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)]">
+              <Fingerprint className="w-5 h-5 text-[var(--accent-primary)]" />
+            </div>
+            <div>
+              <div className="text-xs text-[var(--text-muted)]">Original Biometric PIN</div>
+              <div className="text-lg font-semibold font-mono text-[var(--text-primary)]">
+                {data?.biometricPin || 'Not assigned'}
+              </div>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => onNavigate('/admin/biometric')}
-              className="px-3.5 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] cursor-pointer"
+              onClick={handleVerifyEnrollment}
+              disabled={verifying || syncing}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] hover:bg-[var(--bg-hover)] text-xs font-medium text-[var(--text-primary)] cursor-pointer disabled:opacity-50"
             >
-              Manage Biometric Devices
+              <RefreshCw className={`w-3.5 h-3.5 ${verifying ? 'animate-spin' : ''}`} />
+              <span>{verifying ? 'Verifying...' : 'Verify Enrollment'}</span>
             </button>
-          )}
+            <button
+              type="button"
+              onClick={handleSyncMember}
+              disabled={syncing || verifying}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-white text-xs font-medium cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+              <span>{syncing ? 'Synchronizing...' : 'Synchronize Member'}</span>
+            </button>
+            {onNavigate && (
+              <button
+                type="button"
+                onClick={() => onNavigate('/admin/biometric')}
+                className="px-3.5 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] cursor-pointer"
+              >
+                Manage Devices
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-[var(--border-secondary)] text-xs">
+          <div>
+            <span className="text-[var(--text-muted)] block">Associated Devices</span>
+            <span className="font-semibold text-[var(--text-primary)]">{devices.length}</span>
+          </div>
+          <div>
+            <span className="text-[var(--text-muted)] block">Enrollment Status</span>
+            <span className="font-semibold text-[var(--text-primary)]">
+              {anyEnrolled ? 'Biometric Enrolled' : devices.length > 0 ? 'Not Verified / Pending' : 'Not Configured'}
+            </span>
+          </div>
+          <div>
+            <span className="text-[var(--text-muted)] block">Membership Access Eligibility</span>
+            <span className={`font-semibold ${eligibility?.eligible ? 'text-[var(--success)]' : 'text-[var(--danger)]'}`}>
+              {eligibility ? (eligibility.eligible ? 'Eligible (GRANTED)' : `Ineligible (DENIED)`) : 'Unknown'}
+            </span>
+          </div>
+          <div>
+            <span className="text-[var(--text-muted)] block">Overall Synchronization</span>
+            <span className="font-semibold text-[var(--text-primary)]">{overallSyncLabel}</span>
+          </div>
         </div>
       </div>
 
       {devices.length === 0 ? (
         <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-8 text-center text-xs text-[var(--text-muted)]">
-          No biometric devices are currently assigned to this member.
+          No biometric devices are currently assigned to this member. Click &ldquo;Synchronize Member&rdquo; to sync with active branch devices or &ldquo;Manage Devices&rdquo; to configure terminals.
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {devices.map((d) => {
-            const connStatus = d.connectivity?.connectivityStatus || d.connectivity?.status || 'UNKNOWN';
+            const connStatus = d.connectivity?.connectivityState || d.connectivity?.effectiveStatus || 'UNKNOWN';
+            const isExpanded = expandedDeviceId === d.deviceId;
+            const cmd = d.latestCommand;
             return (
               <div key={d.deviceId} className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4 space-y-3 text-xs">
                 <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-secondary)]">
@@ -551,34 +650,46 @@ export function MemberBiometricsTab({ memberId, onNavigate }) {
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
                     <span className="text-[var(--text-muted)] block">Device user PIN</span>
-                    <span className="font-medium text-[var(--text-primary)]">{d.biometricPin || '—'}</span>
+                    <span className="font-mono font-medium text-[var(--text-primary)]">{d.biometricPin || '—'}</span>
                   </div>
                   <div>
-                    <span className="text-[var(--text-muted)] block">User sync status</span>
-                    <span className="font-medium text-[var(--text-primary)]">{d.mappingStatus || 'UNKNOWN'}</span>
+                    <span className="text-[var(--text-muted)] block">User synchronization</span>
+                    <span className="font-medium text-[var(--text-primary)]">{formatUserSyncLabel(d.userSyncStatus)}</span>
                   </div>
                   <div>
                     <span className="text-[var(--text-muted)] block">Fingerprint enrollment</span>
                     <span className="font-medium text-[var(--text-primary)]">
-                      {d.enrollment ? (d.enrollment.fingerprintEnrolled ? 'Enrolled' : 'Not enrolled') : 'Unknown'}
+                      {formatModalityStatus(d.enrollment?.fingerprintStatus)}
                     </span>
                   </div>
                   <div>
                     <span className="text-[var(--text-muted)] block">Face enrollment</span>
                     <span className="font-medium text-[var(--text-primary)]">
-                      {d.enrollment ? (d.enrollment.faceEnrolled ? 'Enrolled' : 'Not enrolled') : 'Unknown'}
+                      {formatModalityStatus(d.enrollment?.faceStatus)}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[var(--text-muted)] block">Access authorization</span>
+                    <span className="text-[var(--text-muted)] block">Desired access state</span>
+                    <span className={`font-medium ${d.desiredAccessState === 'GRANTED' ? 'text-[var(--success)]' : 'text-[var(--danger)]'}`}>
+                      {d.desiredAccessState || 'UNKNOWN'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[var(--text-muted)] block">Device-confirmed access</span>
                     <span className="font-medium text-[var(--text-primary)]">
-                      {d.enrollment?.accessState || 'UNKNOWN'}
+                      {d.enrollment?.accessState || 'UNKNOWN'} ({d.enrollment?.accessSyncStatus || 'UNKNOWN'})
                     </span>
                   </div>
                   <div>
-                    <span className="text-[var(--text-muted)] block">Last sync confirmation</span>
+                    <span className="text-[var(--text-muted)] block">Last synchronized</span>
                     <span className="font-medium text-[var(--text-primary)]">
                       {d.enrollment?.lastSyncedAt ? fmtDate(d.enrollment.lastSyncedAt) : 'Pending'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[var(--text-muted)] block">Last verified</span>
+                    <span className="font-medium text-[var(--text-primary)]">
+                      {d.enrollment?.lastVerifiedAt ? fmtDate(d.enrollment.lastVerifiedAt) : 'Not verified'}
                     </span>
                   </div>
                 </div>
@@ -588,6 +699,57 @@ export function MemberBiometricsTab({ memberId, onNavigate }) {
                     {d.enrollment.accessSyncError}
                   </div>
                 )}
+
+                <div className="pt-2 border-t border-[var(--border-secondary)]">
+                  <button
+                    type="button"
+                    onClick={() => setExpandedDeviceId(isExpanded ? null : d.deviceId)}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                  >
+                    {isExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                    <span>Advanced Command Diagnostics</span>
+                  </button>
+                  {isExpanded && (
+                    <div className="mt-2 p-2.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] grid grid-cols-2 gap-2 text-[11px]">
+                      <div>
+                        <span className="text-[var(--text-muted)] block">Mapping Status</span>
+                        <span className="font-mono text-[var(--text-primary)]">{d.mappingStatus || 'UNMAPPED'}</span>
+                      </div>
+                      <div>
+                        <span className="text-[var(--text-muted)] block">Consent Status</span>
+                        <span className="font-mono text-[var(--text-primary)]">{d.enrollment?.consentStatus || 'PENDING'}</span>
+                      </div>
+                      <div>
+                        <span className="text-[var(--text-muted)] block">Latest Command ID</span>
+                        <span className="font-mono text-[var(--text-primary)]">{cmd?.commandId || '—'}</span>
+                      </div>
+                      <div>
+                        <span className="text-[var(--text-muted)] block">Command Type / Status</span>
+                        <span className="font-mono text-[var(--text-primary)]">
+                          {cmd ? `${cmd.commandType} (${cmd.status})` : '—'}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[var(--text-muted)] block">Retries</span>
+                        <span className="font-mono text-[var(--text-primary)]">{cmd?.retryCount ?? 0}</span>
+                      </div>
+                      <div>
+                        <span className="text-[var(--text-muted)] block">Acknowledged At</span>
+                        <span className="font-mono text-[var(--text-primary)]">
+                          {cmd?.acknowledgedAt ? fmtDate(cmd.acknowledgedAt) : '—'}
+                        </span>
+                      </div>
+                      {(cmd?.deviceResponse || cmd?.failureReason) && (
+                        <div className="col-span-2">
+                          <span className="text-[var(--text-muted)] block">Device Response / Error</span>
+                          <span className="font-mono text-[var(--text-primary)] break-all">
+                            {cmd.failureReason || cmd.deviceResponse}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             );
           })}

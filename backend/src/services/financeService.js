@@ -848,7 +848,7 @@ const buildBranchFilter = (branchId) => {
   return {};
 };
 
-const computeFinanceSummary = async ({ tenantId = null, branchId = 'ALL', startDate = null, endDate = null } = {}) => {
+const computeFinanceSummary = async ({ tenantId = null, branchId = 'ALL', startDate = null, endDate = null, sourceOrigin = 'ALL' } = {}) => {
   if (!tenantId || !mongoose.Types.ObjectId.isValid(tenantId)) {
     const err = new Error('Tenant context is required for finance summary');
     err.statusCode = 403;
@@ -860,9 +860,20 @@ const computeFinanceSummary = async ({ tenantId = null, branchId = 'ALL', startD
   }
 
   const tenantObjectId = new mongoose.Types.ObjectId(tenantId);
+  const originUpper = String(sourceOrigin || 'ALL').toUpperCase();
+  const originMatch =
+    originUpper === 'MIGRATED'
+      ? { sourceOrigin: 'MIGRATED' }
+      : originUpper === 'GYMOS'
+        ? { sourceOrigin: { $ne: 'MIGRATED' } }
+        : {};
   const branchFilter = {
     tenantId: tenantObjectId,
     ...buildBranchFilter(branchId),
+  };
+  const financeEntityFilter = {
+    ...branchFilter,
+    ...originMatch,
   };
   const { dateStr: todayStr, year: currentYear, month: currentMonth } = getKolkataParts();
   const todayRange = getKolkataDayRange(todayStr);
@@ -889,7 +900,7 @@ const computeFinanceSummary = async ({ tenantId = null, branchId = 'ALL', startD
     outstandingList,
   ] = await Promise.all([
     Payment.aggregate([
-      { $match: branchFilter },
+      { $match: financeEntityFilter },
       { $project: { branchId: 1, status: 1, paymentMethod: 1, amount: 1, date: 1 } },
       {
         $facet: {
@@ -945,7 +956,7 @@ const computeFinanceSummary = async ({ tenantId = null, branchId = 'ALL', startD
       },
     ]),
     Invoice.aggregate([
-      { $match: branchFilter },
+      { $match: financeEntityFilter },
       { $project: { branchId: 1, status: 1, totalAmount: 1, balanceAmount: 1, invoiceDate: 1 } },
       {
         $facet: {

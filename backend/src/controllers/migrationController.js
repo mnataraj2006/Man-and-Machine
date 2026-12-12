@@ -5,10 +5,20 @@ const MigrationTemplatePreset = require('../models/MigrationTemplatePreset');
 const BiometricDevice = require('../models/BiometricDevice');
 const {
   parseMigrationFile,
+  inspectFinancialWorkbook,
   generateImportTemplate,
   neutralizeFormulaForExport,
 } = require('../services/migrationParserService');
 const { suggestColumnMappings } = require('../services/migrationColumnMapperService');
+const {
+  FINANCIAL_CATEGORIES,
+  stageAndReconcileFinancialRows,
+  buildFinancialPreviewSummary,
+  executeFinancialSession,
+  previewFinancialRollback,
+  executeFinancialRollback,
+} = require('../services/migrationFinancialService');
+const ClientProfile = require('../models/ClientProfile');
 const {
   stageAndReconcileSourceRows,
   resolveStagingConflict,
@@ -86,7 +96,7 @@ exports.createSession = async (req, res) => {
     if (!name || !String(name).trim()) {
       return res.status(400).json({ success: false, message: 'Migration session name is required.' });
     }
-    const cleanType = ['MEMBERS', 'STAFF'].includes(String(migrationType).toUpperCase())
+    const cleanType = ['MEMBERS', 'STAFF', 'FINANCE'].includes(String(migrationType).toUpperCase())
       ? String(migrationType).toUpperCase()
       : 'MEMBERS';
     const targetBranchId = branchId || req.user?.branchId || null;
@@ -104,9 +114,12 @@ exports.createSession = async (req, res) => {
         dateFormat: 'AUTO',
         conflictPolicy: 'FLAG_REVIEW',
         preserveLegacyIds: true,
-        importHistoricalFinancials: cleanType === 'MEMBERS',
+        importHistoricalFinancials: cleanType === 'MEMBERS' || cleanType === 'FINANCE',
         importHistoricalAttendance: cleanType === 'MEMBERS',
         staffBiometricMode: 'IMPORT_ONLY',
+        sourcePlatform: req.body?.sourcePlatform || 'GENERIC_SPREADSHEET',
+        financialImportMode: req.body?.financialImportMode || 'COMBINED',
+        currency: req.body?.currency || 'INR',
       },
       auditLogs: [{ action: 'SESSION_CREATED', actorUserId: req.user._id, timestamp: new Date(), details: { scenario, migrationType: cleanType } }],
     });
@@ -177,9 +190,128 @@ exports.uploadSourceFile = async (req, res) => {
     if (!session) return res.status(404).json({ success: false, message: 'Migration session not found.' });
     if (!req.file) return res.status(400).json({ success: false, message: 'No file uploaded.' });
 
-    const category = String(req.body.category || 'MEMBERS').toUpperCase();
+    const category = String(req.body.category || (session.migrationType === 'FINANCE' ? 'FINANCIAL_COMBINED' : 'MEMBERS')).toUpperCase();
     const sheetName = String(req.body.sheetName || '');
     const headerRow = req.body.headerRow ? Number(req.body.headerRow) : null;
+    const importAllSheets = String(req.body.importAllSheets || '').toLowerCase() === 'true';
+
+    // Multi-sheet financial workbook inspection & staging
+    if (session.migrationType === 'FINANCE') {
+      const inspection = await inspectFinancialWorkbook({
+        buffer: req.file.buffer,
+        originalName: req.file.originalname,
+        headerRow,
+      });
+
+      const sheetsToImport =
+        importAllSheets && inspection.sheets.length > 1
+          ? inspection.sheets
+          : [
+              sheetName
+                ? { sheetName, detectedCategory: category }
+                : inspection.sheets[0] || { sheetName: '', detectedCategory: category },
+            ];
+
+      const importedSources = [];
+      let totalRowCount = 0;
+      let lastMappingSuggestion = null;
+      let lastStaged = null;
+      let firstParsed = null;
+
+      for (const sh of sheetsToImport) {
+        const effectiveCat = importAllSheets ? sh.detectedCategory : category;
+        const parsed = await parseMigrationFile({
+          buffer: req.file.buffer,
+          originalName: req.file.originalname,
+          sheetName: sh.sheetName === 'CSV' ? '' : sh.sheetName,
+          headerRow,
+          category: effectiveCat,
+        });
+        if (!firstParsed) firstParsed = parsed;
+
+        const sourceId = `src-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        const mappingSuggestion = suggestColumnMappings({
+          category: effectiveCat,
+          scenario: session.scenario,
+          headers: parsed.headers,
+          sampleRows: parsed.rows.slice(0, 5),
+        });
+        lastMappingSuggestion = mappingSuggestion;
+
+        session.sources.push({
+          sourceId,
+          category: effectiveCat,
+          sourceType: parsed.sourceType,
+          fileName: parsed.fileName,
+          sheetName: parsed.selectedSheet,
+          checksumSha256: parsed.checksumSha256,
+          rowCount: parsed.rows.length,
+          detectedHeaderRow: parsed.detectedHeaderRow || 1,
+          headerConfidence: parsed.headerConfidence || 'HIGH',
+          candidateHeaderRows: parsed.candidateHeaderRows || [],
+          skippedSummaryRows: parsed.skippedSummaryRows || [],
+          headers: parsed.headers,
+          sampleRows: parsed.rows.slice(0, 5),
+        });
+
+        const currentMappings = session.columnMappings || {};
+        currentMappings[sourceId] = mappingSuggestion.mappings;
+        session.columnMappings = currentMappings;
+        totalRowCount += parsed.rows.length;
+
+        const staged = await stageAndReconcileFinancialRows({
+          session,
+          sourceId,
+          category: effectiveCat,
+          rows: parsed.rows,
+          mapping: mappingSuggestion.mappings,
+        });
+        lastStaged = staged;
+        importedSources.push({
+          sourceId,
+          category: effectiveCat,
+          sheetName: parsed.selectedSheet,
+          rowCount: parsed.rows.length,
+          mappingSuggestion,
+          staged,
+        });
+      }
+
+      if (session.status === 'RUNNING') {
+        return res.status(409).json({ success: false, message: 'Cannot upload source data while migration is running.' });
+      }
+      if (['DRAFT', 'UPLOADING', 'APPROVED', 'READY', 'REVIEW_REQUIRED'].includes(session.status)) {
+        session.status = 'MAPPING';
+        session.approval = { approvedBy: null, approvedAt: null, note: '', configHash: '', previewHash: '' };
+      }
+      session.currentStep = Math.max(session.currentStep || 1, 2);
+      session.auditLogs.push({
+        action: 'FINANCIAL_SOURCE_UPLOADED',
+        actorUserId: req.user._id,
+        timestamp: new Date(),
+        details: {
+          fileName: req.file.originalname,
+          sheetsCount: importedSources.length,
+          totalRowCount,
+        },
+      });
+      await session.save();
+
+      return res.json({
+        success: true,
+        sourceId: importedSources[0]?.sourceId,
+        importedSources,
+        detectedSheets: inspection.sheets,
+        sheetNames: firstParsed?.sheetNames || inspection.sheets.map((s) => s.sheetName),
+        selectedSheet: firstParsed?.selectedSheet || '',
+        detectedHeaderRow: firstParsed?.detectedHeaderRow || 1,
+        headerConfidence: firstParsed?.headerConfidence || 'HIGH',
+        rowCount: totalRowCount,
+        mappingSuggestion: lastMappingSuggestion,
+        staged: lastStaged,
+        session,
+      });
+    }
 
     const parsed = await parseMigrationFile({
       buffer: req.file.buffer,
@@ -454,6 +586,38 @@ exports.resolveConflict = async (req, res) => {
   try {
     const tenantId = getTenantId(req);
     const { action, resolutionAction, targetClientProfileId = null, correctedData = null } = req.body;
+    const session = await MigrationSession.findOne({ _id: req.params.id, tenantId }).lean();
+    if (session && session.migrationType === 'FINANCE') {
+      const rec = await MigrationStagingRecord.findOne({
+        _id: req.params.recordId,
+        sessionId: session._id,
+        tenantId,
+      });
+      if (!rec) return res.status(404).json({ success: false, message: 'Staging record not found.' });
+      const chosenAction = action || resolutionAction || rec.resolutionAction;
+      if (targetClientProfileId && mongoose.Types.ObjectId.isValid(targetClientProfileId)) {
+        const profile = await ClientProfile.findOne({ _id: targetClientProfileId, tenantId }).lean();
+        if (!profile) return res.status(404).json({ success: false, message: 'Selected member not found in this gym.' });
+        rec.matchedClientProfileId = profile._id;
+        rec.matchedBiometricPin = profile.biometricUserId || '';
+        rec.matchStatus = profile.isDeleted ? 'ARCHIVED_MATCH' : 'VERIFIED_MATCH';
+        rec.matchEvidence = [`Manually matched to ${profile.fullName} (${profile.clientId || profile.phone || 'Member'})`];
+        if (!action && !resolutionAction) rec.resolutionAction = 'CREATE_NEW';
+      }
+      if (correctedData && typeof correctedData === 'object') {
+        rec.normalizedData = { ...(rec.normalizedData || {}), ...correctedData };
+        rec.validationStatus = 'VALID';
+        rec.validationErrors = [];
+      }
+      if (chosenAction) rec.resolutionAction = chosenAction;
+      if (chosenAction === 'CREATE_NEW' && rec.validationStatus === 'DUPLICATE') {
+        rec.validationStatus = 'VALID';
+      }
+      rec.resolvedBy = req.user._id;
+      rec.resolvedAt = new Date();
+      await rec.save();
+      return res.json({ success: true, record: rec });
+    }
     const record = await resolveStagingConflict({
       sessionId: req.params.id,
       recordId: req.params.recordId,
@@ -472,6 +636,14 @@ exports.resolveConflict = async (req, res) => {
 exports.generatePreview = async (req, res) => {
   try {
     const tenantId = getTenantId(req);
+    const session = await MigrationSession.findOne({ _id: req.params.id, tenantId });
+    if (session && session.migrationType === 'FINANCE') {
+      const summary = await buildFinancialPreviewSummary(session);
+      session.previewSummary = summary;
+      session.status = summary.recordsRequiringCorrection > 0 ? 'REVIEW_REQUIRED' : 'READY';
+      await session.save();
+      return res.json({ success: true, previewSummary: summary, session });
+    }
     const result = await generateMigrationPreview({
       sessionId: req.params.id,
       tenantId,
@@ -517,6 +689,35 @@ exports.executeSession = async (req, res) => {
         sessionId: String(session._id),
         progress: session.progress,
         message: 'Migration execution is already in progress.',
+      });
+    }
+
+    if (session.migrationType === 'FINANCE') {
+      if (!session.config?.financialConfirmedNoCharge && !req.body?.confirmNoCharge) {
+        return res.status(400).json({
+          success: false,
+          message: 'Please confirm that importing historical financial records will not charge members.',
+        });
+      }
+      if (req.body?.confirmNoCharge) {
+        session.config = { ...(session.config || {}), financialConfirmedNoCharge: true };
+      }
+      session.status = 'RUNNING';
+      session.progress = {
+        ...(session.progress || {}),
+        stage: 'IMPORTING_FINANCIAL_RECORDS',
+        startedAt: new Date(),
+      };
+      await session.save();
+
+      const updatedSession = await executeFinancialSession({ session, actorUserId: req.user._id });
+      return res.status(200).json({
+        success: true,
+        session: updatedSession,
+        sessionId: String(updatedSession._id),
+        progress: updatedSession.progress,
+        reconciliationReport: updatedSession.reconciliationReport,
+        message: 'Financial migration execution completed.',
       });
     }
 
@@ -594,6 +795,11 @@ exports.cancelSession = async (req, res) => {
 exports.previewRollback = async (req, res) => {
   try {
     const tenantId = getTenantId(req);
+    const session = await MigrationSession.findOne({ _id: req.params.id, tenantId });
+    if (session && session.migrationType === 'FINANCE') {
+      const preview = await previewFinancialRollback({ session });
+      return res.json({ success: true, preview });
+    }
     const preview = await previewMigrationRollback({ sessionId: req.params.id, tenantId });
     res.json({ success: true, preview });
   } catch (err) {
@@ -604,6 +810,11 @@ exports.previewRollback = async (req, res) => {
 exports.executeRollback = async (req, res) => {
   try {
     const tenantId = getTenantId(req);
+    const session = await MigrationSession.findOne({ _id: req.params.id, tenantId });
+    if (session && session.migrationType === 'FINANCE') {
+      const updated = await executeFinancialRollback({ session, actorUserId: req.user._id });
+      return res.json({ success: true, session: updated });
+    }
     const result = await executeMigrationRollback({
       sessionId: req.params.id,
       tenantId,
@@ -702,8 +913,56 @@ exports.importDeviceUsersToSession = async (req, res) => {
 exports.listPresets = async (req, res) => {
   try {
     const tenantId = getTenantId(req);
-    const presets = await MigrationTemplatePreset.find({ tenantId }).sort({ createdAt: -1 }).lean();
+    const { category } = req.query;
+    const filter = { tenantId };
+    if (category) filter.category = String(category).toUpperCase();
+    const presets = await MigrationTemplatePreset.find(filter).sort({ createdAt: -1 }).lean();
     res.json({ success: true, presets });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.savePreset = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const { name, category, mappings } = req.body || {};
+    if (!name || !category || !mappings || typeof mappings !== 'object') {
+      return res.status(400).json({ success: false, message: 'Preset name, category, and mappings are required.' });
+    }
+    const preset = await MigrationTemplatePreset.findOneAndUpdate(
+      { tenantId, category: String(category).toUpperCase(), name: String(name).trim() },
+      { $set: { mappings, createdBy: req.user._id } },
+      { upsert: true, returnDocument: 'after' }
+    );
+    res.json({ success: true, preset });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.searchSessionMembers = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const q = String(req.query.q || '').trim();
+    const filter = { tenantId };
+    if (q) {
+      const safe = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      filter.$or = [
+        { fullName: { $regex: safe, $options: 'i' } },
+        { phone: { $regex: safe, $options: 'i' } },
+        { email: { $regex: safe, $options: 'i' } },
+        { clientId: { $regex: safe, $options: 'i' } },
+        { legacyMemberId: { $regex: safe, $options: 'i' } },
+        { biometricUserId: { $regex: safe, $options: 'i' } },
+      ];
+    }
+    const members = await ClientProfile.find(filter)
+      .select('_id fullName phone email clientId legacyMemberId biometricUserId branchId status isDeleted')
+      .sort({ isDeleted: 1, fullName: 1 })
+      .limit(20)
+      .lean();
+    res.json({ success: true, members });
   } catch (err) {
     res.status(err.statusCode || 500).json({ success: false, message: err.message });
   }
@@ -763,13 +1022,21 @@ exports.restageSession = async (req, res) => {
         executionStatus: 'PENDING',
       });
       const mapping = (session.columnMappings && session.columnMappings[src.sourceId]) || {};
-      const staged = await stageAndReconcileSourceRows({
-        session,
-        sourceId: src.sourceId,
-        category: src.category,
-        rows: existingRows.map((r) => r.rawRow),
-        mapping,
-      });
+      const staged = FINANCIAL_CATEGORIES.includes(src.category)
+        ? await stageAndReconcileFinancialRows({
+            session,
+            sourceId: src.sourceId,
+            category: src.category,
+            rows: existingRows.map((r) => r.rawRow),
+            mapping,
+          })
+        : await stageAndReconcileSourceRows({
+            session,
+            sourceId: src.sourceId,
+            category: src.category,
+            rows: existingRows.map((r) => r.rawRow),
+            mapping,
+          });
       results.push({ sourceId: src.sourceId, ...staged });
     }
 
@@ -1201,6 +1468,18 @@ exports.updateAndResolveFailedRecord = async (req, res) => {
 exports.retryFailedImports = async (req, res) => {
   try {
     const tenantId = getTenantId(req);
+    const session = await MigrationSession.findOne({ _id: req.params.id, tenantId });
+    if (session && session.migrationType === 'FINANCE') {
+      const { recordIds = [] } = req.body || {};
+      if (Array.isArray(recordIds) && recordIds.length > 0) {
+        await MigrationStagingRecord.updateMany(
+          { _id: { $in: recordIds }, sessionId: session._id, tenantId, executionStatus: 'FAILED' },
+          { $set: { executionStatus: 'PENDING', executionError: '' } }
+        );
+      }
+      const updatedSession = await executeFinancialSession({ session, actorUserId: req.user._id });
+      return res.json({ success: true, session: updatedSession, progress: updatedSession.progress });
+    }
     const { recordIds = [], retryAllEligible = false } = req.body || {};
     const result = await retryFailedMigrationRecords({
       sessionId: req.params.id,

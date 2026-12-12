@@ -306,15 +306,88 @@ const FIELD_DEFINITIONS = {
     return f;
   }),
   PAYMENTS: [
-    { key: 'legacyMemberId', label: 'Member Reference ID', group: FIELD_GROUPS.MEMBER, required: true, aliases: ['member_ref', 'member_id', 'customer_code', 'client_id', 'phone', 'mobile_no'] },
-    { key: 'amount', label: 'Payment Amount', group: FIELD_GROUPS.FINANCIAL, required: true, aliases: ['paid_amount', 'amount', 'payment_amount', 'total', 'net_amount', 'received'] },
-    { key: 'paymentDate', label: 'Payment Date', group: FIELD_GROUPS.FINANCIAL, required: true, aliases: ['payment_date', 'date', 'paid_on', 'tx_date', 'receipt_date'] },
-    { key: 'paymentMethod', label: 'Payment Method', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['payment_method', 'mode', 'payment_mode', 'method', 'via'] },
-    { key: 'transactionRef', label: 'Payment Reference', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['transaction_ref', 'receipt_no', 'invoice_no', 'tx_id', 'reference', 'ref_no'] },
-    { key: 'status', label: 'Payment Status', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['status', 'payment_status'] },
+    { key: 'sourcePaymentId', label: 'Original Payment ID', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['payment_id', 'original_payment_id', 'source_payment_id', 'pay_id', 'txn_id'] },
+    { key: 'transactionRef', label: 'Original Transaction / Receipt Ref', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['transaction_ref', 'receipt_no', 'receipt_number', 'tx_id', 'reference', 'ref_no', 'utr', 'cheque_no', 'payment_reference'] },
+    { key: 'legacyMemberId', label: 'Member Reference / Source ID', group: FIELD_GROUPS.MEMBER, required: true, aliases: ['member_ref', 'member_id', 'source_member_id', 'customer_code', 'customer_id', 'client_id', 'reg_no'] },
+    { key: 'memberName', label: 'Member Name (display/assist only)', group: FIELD_GROUPS.MEMBER, required: false, aliases: ['member_name', 'customer_name', 'client_name', 'full_name', 'name'] },
+    { key: 'biometricPin', label: 'Biometric PIN (Secondary ID)', group: FIELD_GROUPS.BIOMETRIC, required: false, aliases: ['biometric_pin', 'biometric_id', 'user_pin', 'pin', 'enroll_id'] },
+    { key: 'phone', label: 'Member Phone', group: FIELD_GROUPS.MEMBER, required: false, aliases: ['phone', 'mobile', 'mobile_no', 'contact_no', 'contact'] },
+    { key: 'email', label: 'Member Email', group: FIELD_GROUPS.MEMBER, required: false, aliases: ['email', 'email_id', 'email_address'] },
+    { key: 'amount', label: 'Payment Amount', group: FIELD_GROUPS.FINANCIAL, required: true, aliases: ['paid_amount', 'amount', 'amount_received', 'payment_amount', 'net_amount', 'received', 'collected_amount'] },
+    { key: 'paymentDate', label: 'Payment Date & Time', group: FIELD_GROUPS.FINANCIAL, required: true, aliases: ['payment_date', 'transaction_date', 'date', 'paid_on', 'tx_date', 'receipt_date', 'paid_at'] },
+    { key: 'paymentMethod', label: 'Payment Method', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['payment_method', 'payment_type', 'mode', 'payment_mode', 'method', 'via'] },
+    { key: 'status', label: 'Payment Status', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['status', 'payment_status', 'txn_status'] },
+    { key: 'sourceInvoiceNumber', label: 'Invoice Reference / No', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['invoice_no', 'invoice_number', 'invoice_ref', 'invoice_id', 'bill_no'] },
+    { key: 'membershipRef', label: 'Membership / Plan Reference', group: FIELD_GROUPS.MEMBERSHIP, required: false, aliases: ['membership_ref', 'membership_id', 'plan_name', 'plan', 'service'] },
+    { key: 'branchName', label: 'Branch', group: FIELD_GROUPS.ORGANIZATION, required: false, aliases: ['branch', 'branch_name', 'center', 'outlet', 'location'] },
+    { key: 'currency', label: 'Currency', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['currency', 'curr', 'currency_code'] },
     { key: 'refundedAmount', label: 'Refunded Amount', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['refund_amount', 'refunded_amount', 'refund'] },
-    { key: 'outstandingAmount', label: 'Outstanding Balance', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['balance_due', 'outstanding', 'due_amount'] },
-    { key: 'description', label: 'Notes / Remarks', group: FIELD_GROUPS.MEMBER, required: false, aliases: ['description', 'notes', 'remarks', 'particulars'] },
+    { key: 'description', label: 'Transaction Notes / Particulars', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['description', 'notes', 'remarks', 'particulars', 'transaction_notes'] },
+  ],
+  INVOICES: [
+    { key: 'sourceInvoiceId', label: 'Original Invoice ID', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['invoice_id', 'original_invoice_id', 'source_invoice_id', 'bill_id'] },
+    { key: 'sourceInvoiceNumber', label: 'Original Invoice Number', group: FIELD_GROUPS.FINANCIAL, required: true, aliases: ['invoice_no', 'invoice_number', 'bill_no', 'bill_number', 'inv_no', 'voucher_no'] },
+    { key: 'legacyMemberId', label: 'Member Reference / Source ID', group: FIELD_GROUPS.MEMBER, required: true, aliases: ['member_ref', 'member_id', 'source_member_id', 'customer_code', 'customer_id', 'client_id', 'reg_no'] },
+    { key: 'memberName', label: 'Member Name (display/assist only)', group: FIELD_GROUPS.MEMBER, required: false, aliases: ['member_name', 'customer_name', 'client_name', 'full_name', 'name'] },
+    { key: 'biometricPin', label: 'Biometric PIN (Secondary ID)', group: FIELD_GROUPS.BIOMETRIC, required: false, aliases: ['biometric_pin', 'biometric_id', 'user_pin', 'pin'] },
+    { key: 'phone', label: 'Member Phone', group: FIELD_GROUPS.MEMBER, required: false, aliases: ['phone', 'mobile', 'mobile_no', 'contact_no'] },
+    { key: 'email', label: 'Member Email', group: FIELD_GROUPS.MEMBER, required: false, aliases: ['email', 'email_id'] },
+    { key: 'invoiceDate', label: 'Invoice Date', group: FIELD_GROUPS.FINANCIAL, required: true, aliases: ['invoice_date', 'bill_date', 'date', 'issued_on', 'created_date'] },
+    { key: 'dueDate', label: 'Due Date', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['due_date', 'payment_due_date', 'due_on'] },
+    { key: 'description', label: 'Membership / Service Description', group: FIELD_GROUPS.MEMBERSHIP, required: false, aliases: ['description', 'service', 'plan_name', 'plan', 'item_description', 'particulars'] },
+    { key: 'subtotal', label: 'Subtotal', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['subtotal', 'sub_total', 'gross_amount', 'base_amount', 'fee'] },
+    { key: 'discountAmount', label: 'Discount Amount', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['discount', 'discount_amount', 'concession', 'waiver'] },
+    { key: 'taxAmount', label: 'Tax Amount (GST/VAT)', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['tax', 'tax_amount', 'gst', 'gst_amount', 'vat'] },
+    { key: 'totalAmount', label: 'Total Invoice Amount', group: FIELD_GROUPS.FINANCIAL, required: true, aliases: ['total_amount', 'total_fee', 'invoice_total', 'net_amount', 'total', 'grand_total'] },
+    { key: 'paidAmount', label: 'Paid Amount', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['paid_amount', 'amount_received', 'received', 'amount_paid'] },
+    { key: 'outstandingAmount', label: 'Outstanding Balance', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['outstanding_balance', 'balance', 'balance_due', 'outstanding', 'due_amount', 'pending_amount'] },
+    { key: 'status', label: 'Invoice Status', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['status', 'invoice_status', 'payment_status'] },
+    { key: 'paymentMethod', label: 'Payment Method', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['payment_method', 'payment_type', 'mode', 'payment_mode'] },
+    { key: 'currency', label: 'Currency', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['currency', 'curr', 'currency_code'] },
+    { key: 'branchName', label: 'Branch', group: FIELD_GROUPS.ORGANIZATION, required: false, aliases: ['branch', 'branch_name', 'center', 'outlet', 'location'] },
+    { key: 'notes', label: 'Notes', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['notes', 'remarks', 'comments'] },
+  ],
+  REFUNDS: [
+    { key: 'sourceRefundRef', label: 'Original Refund Reference', group: FIELD_GROUPS.FINANCIAL, required: true, aliases: ['refund_ref', 'refund_id', 'refund_no', 'credit_note_no', 'reference'] },
+    { key: 'associatedPaymentRef', label: 'Associated Payment Reference', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['payment_ref', 'original_payment_ref', 'receipt_no', 'transaction_ref', 'payment_id', 'invoice_no'] },
+    { key: 'sourceInvoiceNumber', label: 'Associated Invoice Number', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['invoice_no', 'invoice_number', 'invoice_ref'] },
+    { key: 'legacyMemberId', label: 'Member Reference / Source ID', group: FIELD_GROUPS.MEMBER, required: false, aliases: ['member_ref', 'member_id', 'customer_id', 'customer_code', 'client_id'] },
+    { key: 'memberName', label: 'Member Name (display/assist only)', group: FIELD_GROUPS.MEMBER, required: false, aliases: ['member_name', 'customer_name', 'name'] },
+    { key: 'biometricPin', label: 'Biometric PIN (Secondary ID)', group: FIELD_GROUPS.BIOMETRIC, required: false, aliases: ['biometric_pin', 'user_pin', 'pin'] },
+    { key: 'phone', label: 'Member Phone', group: FIELD_GROUPS.MEMBER, required: false, aliases: ['phone', 'mobile', 'mobile_no'] },
+    { key: 'refundAmount', label: 'Refund Amount', group: FIELD_GROUPS.FINANCIAL, required: true, aliases: ['refund_amount', 'refunded_amount', 'amount', 'credit_amount'] },
+    { key: 'refundDate', label: 'Refund Date', group: FIELD_GROUPS.FINANCIAL, required: true, aliases: ['refund_date', 'date', 'refunded_on', 'tx_date'] },
+    { key: 'refundReason', label: 'Refund Reason', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['refund_reason', 'reason', 'notes', 'remarks', 'description'] },
+    { key: 'status', label: 'Refund Status', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['refund_status', 'status'] },
+    { key: 'branchName', label: 'Branch', group: FIELD_GROUPS.ORGANIZATION, required: false, aliases: ['branch', 'branch_name', 'center', 'outlet'] },
+    { key: 'currency', label: 'Currency', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['currency', 'curr'] },
+  ],
+  FINANCIAL_COMBINED: [
+    { key: 'sourceInvoiceNumber', label: 'Original Invoice Number', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['invoice_no', 'invoice_number', 'bill_no', 'inv_no'] },
+    { key: 'sourceInvoiceId', label: 'Original Invoice ID', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['invoice_id', 'original_invoice_id'] },
+    { key: 'sourcePaymentId', label: 'Original Payment ID', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['payment_id', 'original_payment_id'] },
+    { key: 'transactionRef', label: 'Original Payment / Receipt Ref', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['receipt_no', 'receipt_number', 'transaction_ref', 'payment_reference', 'tx_id', 'ref_no'] },
+    { key: 'legacyMemberId', label: 'Member Reference / Source ID', group: FIELD_GROUPS.MEMBER, required: true, aliases: ['member_ref', 'member_id', 'source_member_id', 'customer_code', 'customer_id', 'client_id'] },
+    { key: 'memberName', label: 'Member Name (display/assist only)', group: FIELD_GROUPS.MEMBER, required: false, aliases: ['member_name', 'customer_name', 'client_name', 'full_name', 'name'] },
+    { key: 'biometricPin', label: 'Biometric PIN (Secondary ID)', group: FIELD_GROUPS.BIOMETRIC, required: false, aliases: ['biometric_pin', 'user_pin', 'pin'] },
+    { key: 'phone', label: 'Member Phone', group: FIELD_GROUPS.MEMBER, required: false, aliases: ['phone', 'mobile', 'mobile_no', 'contact'] },
+    { key: 'email', label: 'Member Email', group: FIELD_GROUPS.MEMBER, required: false, aliases: ['email', 'email_id'] },
+    { key: 'invoiceDate', label: 'Invoice Date', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['invoice_date', 'bill_date', 'issued_on'] },
+    { key: 'dueDate', label: 'Due Date', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['due_date', 'payment_due_date'] },
+    { key: 'paymentDate', label: 'Payment Date', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['payment_date', 'transaction_date', 'paid_on', 'receipt_date', 'date'] },
+    { key: 'description', label: 'Membership / Service Description', group: FIELD_GROUPS.MEMBERSHIP, required: false, aliases: ['description', 'service', 'plan_name', 'plan', 'particulars'] },
+    { key: 'subtotal', label: 'Subtotal', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['subtotal', 'sub_total', 'gross_amount', 'fee'] },
+    { key: 'discountAmount', label: 'Discount Amount', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['discount', 'discount_amount', 'concession'] },
+    { key: 'taxAmount', label: 'Tax Amount', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['tax', 'tax_amount', 'gst', 'gst_amount'] },
+    { key: 'totalAmount', label: 'Total Invoice Amount', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['total_amount', 'total_fee', 'invoice_total', 'total'] },
+    { key: 'paidAmount', label: 'Paid / Received Amount', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['paid_amount', 'amount_received', 'amount', 'received'] },
+    { key: 'outstandingAmount', label: 'Outstanding Balance', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['outstanding_balance', 'balance', 'balance_due', 'outstanding', 'due_amount'] },
+    { key: 'refundedAmount', label: 'Refunded Amount', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['refund_amount', 'refunded_amount', 'refund'] },
+    { key: 'paymentMethod', label: 'Payment Method', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['payment_method', 'payment_type', 'mode', 'payment_mode'] },
+    { key: 'status', label: 'Record Status', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['status', 'invoice_status', 'payment_status'] },
+    { key: 'currency', label: 'Currency', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['currency', 'curr'] },
+    { key: 'branchName', label: 'Branch', group: FIELD_GROUPS.ORGANIZATION, required: false, aliases: ['branch', 'branch_name', 'center', 'outlet'] },
+    { key: 'notes', label: 'Notes', group: FIELD_GROUPS.FINANCIAL, required: false, aliases: ['notes', 'remarks'] },
   ],
   ATTENDANCE: [
     { key: 'memberRef', label: 'Member Reference (PIN / ID / Phone)', group: FIELD_GROUPS.MEMBER, required: true, aliases: ['biometric_pin', 'user_pin', 'pin', 'member_id', 'customer_code', 'phone', 'member_ref'] },
@@ -480,11 +553,15 @@ const suggestColumnMappings = ({ category = 'MEMBERS', headers = [], sampleRows 
 
   const mappedValues = new Set(Object.values(suggestions).filter((v) => v && v !== '__IGNORE__' && v !== '__STAGED_METADATA__'));
   const hasNameField = mappedValues.has('fullName') || (mappedValues.has('firstName') && mappedValues.has('lastName')) || mappedValues.has('firstName');
+  const hasFinancialMemberId = mappedValues.has('legacyMemberId') || mappedValues.has('biometricPin') || mappedValues.has('phone') || mappedValues.has('email');
 
   const missingRequired = defs
     .filter((d) => {
       if (d.key === 'fullName' && category === 'MEMBERS') return !hasNameField;
       if (d.key === 'biometricPin' && scenario === 'DEVICE_ONLY') return !mappedValues.has('biometricPin');
+      if (d.key === 'legacyMemberId' && ['PAYMENTS', 'INVOICES', 'REFUNDS', 'FINANCIAL_COMBINED'].includes(category)) {
+        return !hasFinancialMemberId;
+      }
       return d.required && !mappedValues.has(d.key);
     })
     .map((d) => ({ key: d.key, label: d.label, group: d.group }));

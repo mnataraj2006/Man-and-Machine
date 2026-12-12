@@ -5180,7 +5180,8 @@ require('../models/Employee');
 require('../models/TrainerProfile');
   const Attendance = require('../models/Attendance');
 
-  const tenantFilter = getTenantFilter(adminUser);
+  const actorTenantId = getTenantId(adminUser);
+  const tenantFilter = actorTenantId ? { tenantId: new mongoose.Types.ObjectId(actorTenantId) } : {};
   let enrollment = null;
   let pin = '';
   let targetDeviceId = deviceId || null;
@@ -5288,15 +5289,50 @@ require('../models/TrainerProfile');
     };
   }
 
+  const conn = getDeviceConnectivityInfo(device);
+
+  // If device explicitly reported user exists with 0 templates, mark confirmed NOT_ENROLLED
+  if (discovered && discovered.fingerprintEnrolled === false && discovered.faceEnrolled === false) {
+    if (enrollment) {
+      enrollment.existingEnrollmentVerificationStatus = 'VERIFIED';
+      enrollment.fingerprintEnrollmentStatus = 'NOT_ENROLLED';
+      enrollment.faceEnrollmentStatus = 'NOT_ENROLLED';
+      enrollment.lastVerifiedAt = now;
+      await enrollment.save();
+    }
+    return {
+      ok: true,
+      verified: true,
+      fingerprintEnrolled: false,
+      faceEnrolled: false,
+      status: 'NOT_ENROLLED_CONFIRMED',
+      lastVerifiedAt: now,
+      message: `User PIN ${pin} is present on ${device.deviceName}, with no fingerprint or face templates enrolled yet.`,
+    };
+  }
+
+  if (device.communicationProtocol !== 'ADMS') {
+    return {
+      ok: true,
+      verified: false,
+      queryQueued: false,
+      status: 'VERIFICATION_UNAVAILABLE',
+      message: `Live enrollment readback is not supported for ${device.communicationProtocol || 'this'} protocol on ${device.deviceName}.`,
+    };
+  }
+
   let queryQueued = false;
-  if (device.isActive && device.status !== 'DISABLED' && device.communicationProtocol === 'ADMS') {
+  let alreadyPending = false;
+  if (device.isActive && device.status !== 'DISABLED') {
     const existingCmd = await BiometricDeviceCommand.findOne({
       deviceId: device._id,
       commandType: 'DATA_QUERY_USERINFO',
       targetPin: pin,
       status: { $in: ['PENDING', 'SENT'] },
     }).lean();
-    if (!existingCmd) {
+    if (existingCmd) {
+      alreadyPending = true;
+    } else {
       const cmdId = String(Math.floor(100000 + Math.random() * 899999));
       await BiometricDeviceCommand.create({
         tenantId: device.tenantId,
@@ -5311,18 +5347,28 @@ require('../models/TrainerProfile');
       });
       queryQueued = true;
     }
+    if (enrollment && enrollment.existingEnrollmentVerificationStatus !== 'VERIFIED') {
+      enrollment.existingEnrollmentVerificationStatus = 'AWAITING_VERIFICATION_SCAN';
+      await enrollment.save();
+    }
   }
+
+  const finalStatus = !conn.isOnline
+    ? 'DEVICE_OFFLINE'
+    : queryQueued || alreadyPending
+      ? 'VERIFICATION_PENDING'
+      : 'NOT_VERIFIED';
 
   return {
     ok: true,
     verified: false,
     queryQueued,
-    status: discovered ? 'ENROLLMENT_UNKNOWN' : 'PENDING_DEVICE_CONFIRMATION',
-    message: queryQueued
-      ? `Queued read-only enrollment check for PIN ${pin} on ${device.deviceName}. Status will update when the device responds.`
-      : discovered
-      ? `User PIN ${pin} exists on ${device.deviceName}, but no fingerprint or face scan has been reported yet.`
-      : `No enrollment confirmation received yet for PIN ${pin}.`,
+    status: finalStatus,
+    message: !conn.isOnline
+      ? `${device.deviceName} is currently offline. Enrollment check for PIN ${pin} is queued and will run when the device reconnects.`
+      : queryQueued || alreadyPending
+        ? `Enrollment verification request queued for PIN ${pin} on ${device.deviceName}. Status will update once the device responds.`
+        : `Enrollment status for PIN ${pin} has not been verified yet.`,
   };
 };
 

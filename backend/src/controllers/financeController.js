@@ -31,9 +31,16 @@ const buildScopedFinanceQuery = async (req, branchId) => {
 // 1. FINANCE SUMMARY
 // ==========================================
 
+const buildSourceOriginFilter = (sourceOrigin) => {
+  const s = String(sourceOrigin || 'ALL').toUpperCase();
+  if (s === 'MIGRATED') return { sourceOrigin: 'MIGRATED' };
+  if (s === 'GYMOS') return { sourceOrigin: { $ne: 'MIGRATED' } };
+  return {};
+};
+
 const getSummary = async (req, res, next) => {
   try {
-    const { branchId = 'ALL', startDate, endDate } = req.query;
+    const { branchId = 'ALL', startDate, endDate, sourceOrigin = 'ALL' } = req.query;
     if (branchId && branchId !== 'ALL' && branchId !== 'all' && getTenantId(req)) {
       await assertBranchBelongsToTenant(branchId, req);
     }
@@ -42,6 +49,7 @@ const getSummary = async (req, res, next) => {
       branchId,
       startDate,
       endDate,
+      sourceOrigin,
     });
 
     res.status(200).json({
@@ -67,8 +75,12 @@ const buildInvoiceFilterQuery = async ({
   endDate,
   clientId,
   outstandingOnly,
+  sourceOrigin = 'ALL',
 }) => {
-  const query = await buildScopedFinanceQuery(req, branchId);
+  const query = {
+    ...(await buildScopedFinanceQuery(req, branchId)),
+    ...buildSourceOriginFilter(sourceOrigin),
+  };
 
   if (status && status !== 'ALL') {
     query.status = status;
@@ -105,6 +117,8 @@ const buildInvoiceFilterQuery = async ({
 
     query.$or = [
       { invoiceNumber: { $regex: term, $options: 'i' } },
+      { sourceInvoiceNumber: { $regex: term, $options: 'i' } },
+      { sourceInvoiceId: { $regex: term, $options: 'i' } },
       { description: { $regex: term, $options: 'i' } },
       { clientId: { $in: userIds } },
     ];
@@ -126,6 +140,7 @@ const getInvoices = async (req, res, next) => {
       endDate,
       clientId,
       outstandingOnly,
+      sourceOrigin = 'ALL',
       page = 1,
       limit = 20,
     } = req.query;
@@ -140,6 +155,7 @@ const getInvoices = async (req, res, next) => {
       endDate,
       clientId,
       outstandingOnly,
+      sourceOrigin,
     });
 
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
@@ -722,6 +738,7 @@ const getDailyCollections = async (req, res, next) => {
       branchId = 'ALL',
       paymentMethod = 'ALL',
       status = 'ALL',
+      sourceOrigin = 'ALL',
     } = req.query;
 
     const { start, end, startDateStr, endDateStr } = financeService.resolveDailyRangeWindow(
@@ -731,18 +748,21 @@ const getDailyCollections = async (req, res, next) => {
     );
 
     const branchQ = await buildScopedFinanceQuery(req, branchId);
+    const originQ = buildSourceOriginFilter(sourceOrigin);
     const methodQ = paymentMethod && paymentMethod !== 'ALL' ? { paymentMethod: paymentMethod.toUpperCase() } : {};
     const statusInvoiceQ = status && status !== 'ALL' ? { status } : { status: { $ne: 'CANCELLED' } };
 
     const [paidPayments, invoicesInRange] = await Promise.all([
       Payment.find({
         ...branchQ,
+        ...originQ,
         ...methodQ,
         status: 'PAID',
         date: { $gte: start, $lte: end },
       }).lean(),
       Invoice.find({
         ...branchQ,
+        ...originQ,
         ...methodQ,
         ...statusInvoiceQ,
         invoiceDate: { $gte: start, $lte: end },
@@ -839,16 +859,17 @@ const getMonthlyCollections = async (req, res, next) => {
 
     const currentYear = financeService.getKolkataParts().year;
     const year = parseInt(req.query.year, 10) || currentYear;
-    const { branchId = 'ALL', paymentMethod = 'ALL' } = req.query;
+    const { branchId = 'ALL', paymentMethod = 'ALL', sourceOrigin = 'ALL' } = req.query;
 
     const { start, end } = financeService.getKolkataYearRange(year);
     const branchQ = await buildScopedFinanceQuery(req, branchId);
+    const originQ = buildSourceOriginFilter(sourceOrigin);
     const methodQ = paymentMethod && paymentMethod !== 'ALL' ? { paymentMethod: paymentMethod.toUpperCase() } : {};
 
     const [paidPayments, refundedPayments, invoices, expenses, branches] = await Promise.all([
-      Payment.find({ ...branchQ, ...methodQ, status: 'PAID', date: { $gte: start, $lte: end } }).lean(),
-      Payment.find({ ...branchQ, ...methodQ, status: 'REFUNDED', date: { $gte: start, $lte: end } }).lean(),
-      Invoice.find({ ...branchQ, ...methodQ, status: { $ne: 'CANCELLED' }, invoiceDate: { $gte: start, $lte: end } }).lean(),
+      Payment.find({ ...branchQ, ...originQ, ...methodQ, status: 'PAID', date: { $gte: start, $lte: end } }).lean(),
+      Payment.find({ ...branchQ, ...originQ, ...methodQ, status: 'REFUNDED', date: { $gte: start, $lte: end } }).lean(),
+      Invoice.find({ ...branchQ, ...originQ, ...methodQ, status: { $ne: 'CANCELLED' }, invoiceDate: { $gte: start, $lte: end } }).lean(),
       Expense.find({ ...branchQ, status: 'ACTIVE', expenseDate: { $gte: start, $lte: end } }).lean(),
       Branch.find({ ...getTenantFilter(req), isActive: true }).lean(),
     ]);

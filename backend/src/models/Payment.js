@@ -157,6 +157,43 @@ const paymentSchema = new mongoose.Schema(
       type: [paymentAuditSchema],
       default: [],
     },
+    sourceOrigin: {
+      type: String,
+      enum: ['GYMOS', 'MIGRATED'],
+      default: 'GYMOS',
+      index: true,
+    },
+    migrationSessionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'MigrationSession',
+      default: null,
+      index: true,
+    },
+    sourcePaymentId: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    sourcePlatform: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    sourcePaymentMethodLabel: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    currency: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: 'INR',
+    },
+    migrationMetadata: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
   },
   {
     timestamps: true,
@@ -167,6 +204,11 @@ paymentSchema.index({ userId: 1, date: -1 });
 paymentSchema.index({ clientProfileId: 1, date: -1 });
 paymentSchema.index({ branchId: 1, status: 1, date: -1 });
 paymentSchema.index({ tenantId: 1, status: 1, date: -1 });
+paymentSchema.index({ tenantId: 1, sourceOrigin: 1, date: -1 });
+paymentSchema.index(
+  { tenantId: 1, sourcePaymentId: 1 },
+  { partialFilterExpression: { sourcePaymentId: { $type: 'string', $gt: '' } } }
+);
 paymentSchema.plugin(tenantPlugin, { compoundDateIndex: true });
 paymentSchema.index(
   { tenantId: 1, receiptNumber: 1 },

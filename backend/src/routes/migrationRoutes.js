@@ -45,6 +45,7 @@ router.get('/stale-references/diagnose', migrationController.diagnoseStaleRefere
 router.post('/stale-references/repair', migrationController.repairStaleReferences);
 router.get('/templates/:category', migrationController.downloadTemplate);
 router.get('/presets', migrationController.listPresets);
+router.post('/presets', migrationController.savePreset);
 
 router.get('/devices/capabilities', migrationController.listDeviceCapabilities);
 router.post('/devices/:deviceId/discover', migrationController.requestDeviceDiscovery);
@@ -55,6 +56,7 @@ router.get('/sessions/:id', migrationController.getSession);
 router.post('/sessions/:id/upload', upload.single('file'), migrationController.uploadSourceFile);
 router.post('/sessions/:id/restage', migrationController.restageSession);
 router.get('/sessions/:id/plans', migrationController.getSessionPlans);
+router.get('/sessions/:id/member-search', migrationController.searchSessionMembers);
 router.get('/sessions/:id/staff-options', migrationController.getSessionStaffOptions);
 router.get('/sessions/:id/errors.csv', migrationController.downloadErrorReport);
 router.post('/sessions/:id/device-users', migrationController.importDeviceUsersToSession);

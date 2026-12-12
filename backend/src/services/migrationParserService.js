@@ -466,6 +466,11 @@ const parseMigrationFile = async ({ buffer, originalName, sheetName = '', header
     parsed = parseCsvBuffer(buffer, { headerRow, category });
   } else if (ext === 'xlsx') {
     parsed = await parseXlsxBuffer(buffer, sheetName, { headerRow, category });
+  } else if (ext === 'xls') {
+    const err = new Error('Legacy binary .xls files are not supported by the ExcelJS parser. Please save the file as .xlsx or .csv and re-upload.');
+    err.statusCode = 400;
+    err.code = 'UNSUPPORTED_XLS_BINARY';
+    throw err;
   } else {
     const err = new Error('Unsupported file format. Only .xlsx and .csv files are supported.');
     err.statusCode = 400;
@@ -505,15 +510,85 @@ const TEMPLATE_EXAMPLES = {
     outstandingAmount: '0',
   },
   PAYMENTS: {
-    memberRef: '1025',
-    amount: '1500',
+    sourcePaymentId: 'PAY-00041',
+    transactionRef: 'LEG-REC-1001',
+    legacyMemberId: 'M-001',
+    memberName: 'Arun Kumar',
+    biometricPin: '01025',
+    phone: '9876543210',
+    amount: '1500.00',
     paymentDate: '2026-11-01',
     paymentMethod: 'UPI',
-    transactionRef: 'LEG-REC-1001',
     status: 'PAID',
+    sourceInvoiceNumber: 'OLD-INV-00125',
+    membershipRef: 'Monthly Plan',
+    branchName: 'Main Branch',
+    currency: 'INR',
     refundedAmount: '0',
-    outstandingAmount: '0',
     description: 'Historical membership payment',
+  },
+  INVOICES: {
+    sourceInvoiceId: 'INV-ID-00125',
+    sourceInvoiceNumber: 'OLD-INV-00125',
+    legacyMemberId: 'M-001',
+    memberName: 'Arun Kumar',
+    biometricPin: '01025',
+    phone: '9876543210',
+    invoiceDate: '2026-11-01',
+    dueDate: '2026-11-08',
+    description: 'Annual Transformation Membership',
+    subtotal: '12000.00',
+    discountAmount: '1000.00',
+    taxAmount: '1980.00',
+    totalAmount: '12980.00',
+    paidAmount: '8000.00',
+    outstandingAmount: '4980.00',
+    status: 'PARTIALLY_PAID',
+    paymentMethod: 'UPI',
+    currency: 'INR',
+    branchName: 'Main Branch',
+    notes: 'Migrated partial balance invoice',
+  },
+  REFUNDS: {
+    sourceRefundRef: 'REF-00012',
+    associatedPaymentRef: 'LEG-REC-1001',
+    sourceInvoiceNumber: 'OLD-INV-00125',
+    legacyMemberId: 'M-001',
+    memberName: 'Arun Kumar',
+    biometricPin: '01025',
+    phone: '9876543210',
+    refundAmount: '500.00',
+    refundDate: '2026-11-05',
+    refundReason: 'Plan downgrade adjustment',
+    status: 'REFUNDED',
+    branchName: 'Main Branch',
+    currency: 'INR',
+  },
+  FINANCIAL_COMBINED: {
+    sourceInvoiceNumber: 'OLD-INV-00125',
+    sourceInvoiceId: 'INV-ID-00125',
+    sourcePaymentId: 'PAY-00041',
+    transactionRef: 'LEG-REC-1001',
+    legacyMemberId: 'M-001',
+    memberName: 'Arun Kumar',
+    biometricPin: '01025',
+    phone: '9876543210',
+    invoiceDate: '2026-11-01',
+    dueDate: '2026-11-08',
+    paymentDate: '2026-11-01',
+    description: 'Annual Transformation Membership',
+    subtotal: '12000.00',
+    discountAmount: '1000.00',
+    taxAmount: '1980.00',
+    totalAmount: '12980.00',
+    paidAmount: '8000.00',
+    outstandingAmount: '4980.00',
+    refundedAmount: '0',
+    paymentMethod: 'UPI',
+    status: 'PARTIALLY_PAID',
+    currency: 'INR',
+    branchName: 'Main Branch',
+    notes: 'Combined historical invoice + payment record',
   },
   ATTENDANCE: {
     memberRef: '1025',
@@ -587,7 +662,18 @@ const generateImportTemplate = async ({ category = 'MEMBERS', format = 'xlsx' })
 
   // Format biometricPin, phone, and legacy ID columns as Text (@) so Excel preserves leading zeros
   headers.forEach((h, idx) => {
-    if (['biometricPin', 'phone', 'legacyEmployeeId', 'legacyMemberId'].includes(h)) {
+    if ([
+      'biometricPin',
+      'phone',
+      'legacyEmployeeId',
+      'legacyMemberId',
+      'sourcePaymentId',
+      'sourceInvoiceId',
+      'sourceInvoiceNumber',
+      'transactionRef',
+      'sourceRefundRef',
+      'associatedPaymentRef',
+    ].includes(h)) {
       const col = ws.getColumn(idx + 1);
       col.numFmt = '@';
       const cell = exRow.getCell(idx + 1);
@@ -618,10 +704,85 @@ const generateImportTemplate = async ({ category = 'MEMBERS', format = 'xlsx' })
   };
 };
 
+const detectSheetFinancialCategory = (sheetName = '', headers = []) => {
+  const s = String(sheetName || '').toLowerCase();
+  const hJoined = headers.map((h) => String(h || '').toLowerCase()).join(' ');
+  if (s.includes('refund') || s.includes('credit')) return 'REFUNDS';
+  if (s.includes('invoice') || s.includes('bill')) return 'INVOICES';
+  if (s.includes('payment') || s.includes('receipt') || s.includes('collection')) return 'PAYMENTS';
+  if (/(refund_amount|refund_date|refund_reason|credit_note)/.test(hJoined)) return 'REFUNDS';
+  if (/(invoice_no|invoice_number|subtotal|due_date|outstanding)/.test(hJoined) && /(payment_date|receipt_no|paid_amount)/.test(hJoined)) {
+    return 'FINANCIAL_COMBINED';
+  }
+  if (/(invoice_no|invoice_number|subtotal|due_date|outstanding)/.test(hJoined)) return 'INVOICES';
+  return 'PAYMENTS';
+};
+
+const inspectFinancialWorkbook = async ({ buffer, originalName, headerRow = null }) => {
+  const ext = String(originalName || '').toLowerCase().split('.').pop();
+  if (ext === 'csv') {
+    const parsed = parseCsvBuffer(buffer, { headerRow, category: 'FINANCIAL_COMBINED' });
+    return {
+      sourceType: 'CSV',
+      fileName: originalName,
+      checksumSha256: crypto.createHash('sha256').update(buffer).digest('hex'),
+      sheets: [
+        {
+          sheetName: 'CSV',
+          detectedCategory: detectSheetFinancialCategory('CSV', parsed.headers),
+          rowCount: parsed.rows.length,
+          headers: parsed.headers,
+        },
+      ],
+    };
+  }
+  if (ext === 'xls') {
+    const err = new Error('Legacy binary .xls files are not supported by the ExcelJS parser. Please save as .xlsx or .csv.');
+    err.statusCode = 400;
+    err.code = 'UNSUPPORTED_XLS_BINARY';
+    throw err;
+  }
+  if (ext !== 'xlsx') {
+    const err = new Error('Unsupported file format. Only .xlsx and .csv files are supported.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (buffer.length < 4 || buffer[0] !== 0x50 || buffer[1] !== 0x4b) {
+    const err = new Error('Invalid Excel (.xlsx) file signature.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer);
+  const sheetNames = workbook.worksheets.map((ws) => ws.name).filter(Boolean);
+  const sheets = [];
+  for (const name of sheetNames) {
+    try {
+      const parsed = await parseXlsxBuffer(buffer, name, { headerRow, category: 'FINANCIAL_COMBINED' });
+      sheets.push({
+        sheetName: name,
+        detectedCategory: detectSheetFinancialCategory(name, parsed.headers),
+        rowCount: parsed.rows.length,
+        headers: parsed.headers,
+      });
+    } catch {
+      // Skip empty/non-data sheets like Field_Guide if empty
+    }
+  }
+  return {
+    sourceType: 'XLSX',
+    fileName: originalName,
+    checksumSha256: crypto.createHash('sha256').update(buffer).digest('hex'),
+    sheets,
+  };
+};
+
 module.exports = {
   MAX_FILE_BYTES,
   MAX_ROWS_PER_FILE,
   parseMigrationFile,
+  inspectFinancialWorkbook,
+  detectSheetFinancialCategory,
   detectHeaderAndBuildRows,
   normalizePhone,
   normalizeIndianPhone,

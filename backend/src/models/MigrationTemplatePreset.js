@@ -17,7 +17,7 @@ const migrationTemplatePresetSchema = new mongoose.Schema(
     },
     category: {
       type: String,
-      enum: ['MEMBERS', 'MEMBERSHIPS', 'PAYMENTS', 'ATTENDANCE', 'TRAINERS', 'EMPLOYEES', 'BIOMETRIC_MAPPINGS'],
+      enum: ['MEMBERS', 'MEMBERSHIPS', 'PAYMENTS', 'INVOICES', 'REFUNDS', 'FINANCIAL_COMBINED', 'ATTENDANCE', 'TRAINERS', 'EMPLOYEES', 'BIOMETRIC_MAPPINGS'],
       required: true,
     },
     mappings: {

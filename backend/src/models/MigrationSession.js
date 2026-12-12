@@ -33,7 +33,7 @@ const migrationSourceSchema = new mongoose.Schema(
     sourceId: { type: String, required: true, trim: true },
     category: {
       type: String,
-      enum: ['MEMBERS', 'MEMBERSHIPS', 'PAYMENTS', 'ATTENDANCE', 'TRAINERS', 'EMPLOYEES', 'BIOMETRIC_MAPPINGS'],
+      enum: ['MEMBERS', 'MEMBERSHIPS', 'PAYMENTS', 'INVOICES', 'REFUNDS', 'FINANCIAL_COMBINED', 'ATTENDANCE', 'TRAINERS', 'EMPLOYEES', 'BIOMETRIC_MAPPINGS'],
       required: true,
     },
     sourceType: { type: String, enum: ['CSV', 'XLSX', 'BIOMETRIC_DEVICE'], required: true },
@@ -91,7 +91,7 @@ const migrationSessionSchema = new mongoose.Schema(
     },
     migrationType: {
       type: String,
-      enum: ['MEMBERS', 'STAFF'],
+      enum: ['MEMBERS', 'STAFF', 'FINANCE'],
       default: 'MEMBERS',
       index: true,
     },
@@ -155,6 +155,15 @@ const migrationSessionSchema = new mongoose.Schema(
       createMissingDepartments: { type: Boolean, default: true },
       createMissingDesignations: { type: Boolean, default: true },
       staffBiometricConsentConfirmed: { type: Boolean, default: false },
+      sourcePlatform: { type: String, trim: true, default: 'GENERIC_SPREADSHEET' },
+      financialImportMode: {
+        type: String,
+        enum: ['PAYMENTS_ONLY', 'INVOICES_ONLY', 'COMBINED', 'REFUNDS'],
+        default: 'COMBINED',
+      },
+      currency: { type: String, trim: true, uppercase: true, default: 'INR' },
+      allowOpeningBalances: { type: Boolean, default: true },
+      financialConfirmedNoCharge: { type: Boolean, default: false },
     },
     biometricSyncSummary: {
       type: mongoose.Schema.Types.Mixed,
