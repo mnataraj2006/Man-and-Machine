@@ -457,9 +457,10 @@ export default function BiometricDevices({ onNavigate = null }) {
     }
   }, [activeTab, devUsersDeviceId, loadDeviceUsers]);
 
-  // Operation-specific lightweight polling ONLY while a fetch query or deletion is pending
+  // Operation-specific lightweight polling ONLY while device is online AND a fetch query or deletion is pending
   const hasPendingDeviceUserOp = Boolean(
     activeTab === 'device-users' &&
+      devUsersData?.device?.connectivity?.isOnline &&
       (devUsersData?.device?.pendingQuery ||
         (devUsersData?.users || []).some((u) => ['PENDING', 'SENT'].includes(u.deletionCommand?.status)))
   );
@@ -470,12 +471,12 @@ export default function BiometricDevices({ onNavigate = null }) {
     const timer = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       ticks += 1;
-      if (ticks > 30) {
+      if (ticks > 15) {
         clearInterval(timer);
         return;
       }
       loadDeviceUsers(devUsersDeviceId, { silent: true });
-    }, 4000);
+    }, 6000);
     return () => clearInterval(timer);
   }, [hasPendingDeviceUserOp, devUsersDeviceId, loadDeviceUsers]);
 
@@ -602,9 +603,10 @@ export default function BiometricDevices({ onNavigate = null }) {
     }
   }, [activeTab, fetchClientsForSelector, clientSearch]);
 
-  // Visibility-aware polling (every 10 seconds when tab is visible)
+  // Visibility-aware polling (every 10 seconds when tab is visible, paused on interactive management tabs)
   useEffect(() => {
     if (!autoRefresh) return undefined;
+    if (activeTab === 'device-users' || activeTab === 'failed-deletions') return undefined;
     const timer = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       fetchDevices();
