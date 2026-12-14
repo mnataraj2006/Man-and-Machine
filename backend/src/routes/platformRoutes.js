@@ -7,7 +7,7 @@ const { createRateLimiter } = require('../middleware/rateLimitMiddleware');
 
 const platformLoginLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
-  max: 25,
+  max: process.env.NODE_ENV === 'test' ? 500 : 25,
   keyPrefix: 'platform-login',
   message: 'Too many platform login attempts.',
 });

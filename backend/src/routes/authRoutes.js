@@ -7,14 +7,14 @@ const { createRateLimiter } = require('../middleware/rateLimitMiddleware');
 
 const loginLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
-  max: 30,
+  max: process.env.NODE_ENV === 'test' ? 500 : 30,
   message: 'Too many login attempts. Please wait 15 minutes and try again.',
   keyPrefix: 'auth-login',
 });
 
 const resetLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
-  max: 20,
+  max: process.env.NODE_ENV === 'test' ? 500 : 20,
   message: 'Too many password reset or activation requests. Please wait a few minutes and try again.',
   keyPrefix: 'auth-reset',
 });

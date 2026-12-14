@@ -9,7 +9,7 @@ const router = express.Router();
 router.use(
   createRateLimiter({
     windowMs: 60 * 1000,
-    max: process.env.NODE_ENV === 'test' ? 1000 : 300,
+    max: process.env.NODE_ENV === 'test' ? 10000 : 2000,
     keyPrefix: 'comm-webhook',
     message: 'Too many communication webhook requests.',
   })
