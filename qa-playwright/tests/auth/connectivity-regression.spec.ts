@@ -320,7 +320,7 @@ test.describe('Page Connectivity, Role Protection & 404 Regressions', () => {
     await page.goBack();
     await page.waitForURL((url) => url.pathname === '/login');
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL((url) => url.pathname === '/login');
     await page.goto('/platform/dashboard', { waitUntil: 'domcontentloaded' });
     await page.waitForURL((url) => url.pathname === '/login');
 
