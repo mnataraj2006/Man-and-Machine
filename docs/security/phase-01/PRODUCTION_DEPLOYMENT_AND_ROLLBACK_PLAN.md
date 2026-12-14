@@ -3,7 +3,8 @@
 ## 1. Pre-Deployment Checks
 - Confirm `NODE_ENV=production`, `JWT_SECRET` (>= 32 chars, non-default), `MONGODB_URI`, `ADMS_SHARED_SECRET`, and `WHATSAPP_WEBHOOK_VERIFY_TOKEN` (if WhatsApp is enabled) are set in production environment.
 - Confirm `TRUST_PROXY` is set appropriately for the reverse proxy (default `1` in production).
-- Confirm zero pending database schema or index migrations (Phase 1 introduces **no** schema or index changes).
+- Confirm zero pending database schema or index migrations (Phase 1 introduces **no** breaking schema or index changes).
+- Inspect `db.usersessions.getIndexes()` in production: if `expiresAt_1` already exists without `expireAfterSeconds: 0`, schedule a non-blocking `collMod` or index rebuild so 7-day session TTL cleanup is active.
 
 ## 2. Backup Requirements
 - Take a point-in-time snapshot / `mongodump` backup of the production MongoDB Atlas cluster before deploying.
