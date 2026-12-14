@@ -640,7 +640,7 @@ const processRetryableSyncJobs = async ({ limit = 10, remoteAdapter = null } = {
     const activeTenants = await Tenant.find({ status: 'ACTIVE' }).select('_id').lean();
     const totals = { processed: 0, retried: 0, skipped: 0 };
     for (const tenant of activeTenants) {
-      const res = await runWithSystemTenantContext(tenant._id, () =>
+      const res = await runWithSystemTenantContext(tenant._id, 'biometric-retry-sync', () =>
         processRetryableSyncJobs({ limit, remoteAdapter })
       );
       totals.processed += res.processed;

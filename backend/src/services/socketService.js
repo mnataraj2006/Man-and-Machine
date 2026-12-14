@@ -88,11 +88,12 @@ const initSocketServer = (httpServer, corsOptions = {}) => {
       }
 
       const tenantIdVal = user.tenantId?._id || user.tenantId || null;
-      if (tenantIdVal) {
-        const tenantStatus = user.tenantId?.status;
-        if (!tenantStatus || tenantStatus !== 'ACTIVE') {
-          return next(new Error('Forbidden: Tenant is not active'));
-        }
+      if (!tenantIdVal) {
+        return next(new Error('Forbidden: Gym tenant ownership is not configured'));
+      }
+      const tenantStatus = user.tenantId?.status;
+      if (!tenantStatus || tenantStatus !== 'ACTIVE') {
+        return next(new Error('Forbidden: Tenant is not active'));
       }
 
       if (io && io.engine && io.engine.clientsCount >= MAX_TOTAL_CONNECTIONS) {

@@ -7,6 +7,7 @@ const memberDeletionService = require('./memberDeletionService');
 const dashboardCache = require('../utils/dashboardCache');
 const { QUEUE_NAMES, submitJob } = require('../jobs/queueRegistry');
 const { getQueueConfig, getProducerConnection } = require('../jobs/queueRedis');
+const { getActiveTenantContext, runWithSystemTenantContext } = require('../utils/tenantContext');
 
 const WORKER_INSTANCE_ID = `bulk-del:${os.hostname()}:${process.pid}:${crypto.randomBytes(4).toString('hex')}`;
 const BATCH_SIZE = 25;
@@ -226,6 +227,15 @@ async function claimAndProcessJob(jobId, ownerId = WORKER_INSTANCE_ID) {
 
   if (!job) return { claimed: false };
 
+  if (!getActiveTenantContext() && job.tenantId) {
+    return runWithSystemTenantContext(job.tenantId, 'bulk-member-deletion-fallback', () =>
+      executeClaimedDeletionJob(job, ownerId)
+    );
+  }
+  return executeClaimedDeletionJob(job, ownerId);
+}
+
+async function executeClaimedDeletionJob(job, ownerId) {
   const adminUser = {
     _id: job.actorUserId || null,
     role: job.actorRole || 'ADMIN',

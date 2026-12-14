@@ -383,15 +383,20 @@ app.use('/api', (req, res, next) => {
     res.on('finish', () => {
       if (res.statusCode >= 200 && res.statusCode < 400) {
         const p = req.originalUrl || '';
+        const tId = req.tenantId || req.user?.tenantId?._id || req.user?.tenantId || null;
         if (p.startsWith('/api/admin') || p.startsWith('/api/biometric') || p.startsWith('/api/branches')) {
-          dashboardCache.clearAllDashboardCache();
+          if (tId) {
+            dashboardCache.invalidateOnAttendance(tId);
+          } else {
+            dashboardCache.clearAllDashboardCache();
+          }
         } else if (p.startsWith('/api/trainer')) {
-          dashboardCache.invalidateAdminDashboards();
-          dashboardCache.invalidateTrainerDashboard(req.user?._id);
-          dashboardCache.invalidateClientDashboard(null);
+          dashboardCache.invalidateAdminDashboards(tId);
+          dashboardCache.invalidateTrainerDashboard(req.user?._id, tId);
+          dashboardCache.invalidateClientDashboard(null, tId);
         } else if (p.startsWith('/api/client')) {
-          dashboardCache.invalidateAdminDashboards();
-          dashboardCache.invalidateClientDashboard(req.user?._id);
+          dashboardCache.invalidateAdminDashboards(tId);
+          dashboardCache.invalidateClientDashboard(req.user?._id, tId);
         }
       }
     });
