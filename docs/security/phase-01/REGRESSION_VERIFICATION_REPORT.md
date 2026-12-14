@@ -19,7 +19,10 @@ Every failure observed in the initial pass was verified to be a **pre-existing t
    - *Fix:* Added `isPubliclyVisible: true` to `TrainerProfile.create` in the test setup.
 5. **`.github/workflows/playwright-qa.yml:36` (`ENOENT: package.json`):**
    - *Root Cause:* Pre-existing workflow defect on `main` running `npm run test:e2e -- --project=chromium` in repo root instead of `qa-playwright/`.
-   - *Fix:* Updated to `npm --prefix qa-playwright run test:e2e -- --project=chromium`.
+   - *Fix:* Updated to `npm --prefix qa-playwright run test:e2e -- --project=chromium`. Once executed in CI (`49314178608`), all API/security specs (`tests/api/api-and-security.spec.ts`) passed, while 30 UI specs failed on pre-existing UI-redesign selector drift (e.g., `header h1` rendering `"Settings"` instead of legacy `"Gym Configuration"` on `/admin/settings/tenant`) that had been masked on `main` by the broken workflow path.
+6. **`memberIdService.js:68-72` (`MissingSchemaError: BiometricUserMapping`) & `memberProfileBiometricSync.test.js` hang:**
+   - *Root Cause:* Pre-existing defect in `memberIdService.js` calling `mongoose.model(...)` instead of `require('../models/...')`, causing `financialReconciliation.test.js` to fail in CI; and `memberProfileBiometricSync.test.js` not calling `process.exit(0)` after `mongod.stop()`, causing the CI loop to hang until the 20m timeout.
+   - *Fix:* Replaced `mongoose.model(...)` with explicit `require('../models/...')` in `memberIdService.js` and added `process.exit(0)` in `memberProfileBiometricSync.test.js`.
 
 ## 2. Security & Regression Verification Results
 | Suite | Result | Notes |
