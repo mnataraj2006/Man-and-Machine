@@ -12,14 +12,14 @@ router.post('/webhook', saasBillingController.handlePaymentWebhook);
 // Publicly viewable SaaS plans & paid gym registration flow
 const publicRegLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
-  max: 60,
+  max: process.env.NODE_ENV === 'test' ? 500 : 60,
   keyPrefix: 'public-gym-reg',
   message: 'Too many registration requests. Please try again shortly.',
 });
 
 const sandboxCompleteLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
-  max: 15,
+  max: process.env.NODE_ENV === 'test' ? 500 : 15,
   keyPrefix: 'public-sandbox-complete',
   message: 'Too many sandbox payment attempts. Please try again later.',
 });
@@ -36,7 +36,7 @@ router.use(protect);
 router.use(
   createRateLimiter({
     windowMs: 60 * 1000,
-    max: 120,
+    max: process.env.NODE_ENV === 'test' ? 1000 : 120,
     keyPrefix: 'saas-billing',
     message: 'Too many billing requests. Please slow down.',
   })

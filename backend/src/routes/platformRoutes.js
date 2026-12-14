@@ -20,7 +20,7 @@ router.use(protect);
 router.use(
   createRateLimiter({
     windowMs: 60 * 1000,
-    max: 150,
+    max: process.env.NODE_ENV === 'test' ? 1000 : 150,
     keyPrefix: 'platform-api',
     message: 'Too many platform control center requests.',
   })

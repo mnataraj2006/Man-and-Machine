@@ -15,11 +15,14 @@ test.describe('Public Landing, Gym Registration, Payment & Entitlements', () => 
     await expect(page.getByRole('button', { name: /sign in/i }).first()).toBeVisible();
     await expect(page.locator('#pricing')).toContainText(/basic/i);
 
-    // 2. Choose Basic plan
+    // 2. Choose Basic plan (navigates to /register-gym?plan=basic which advances directly to Step 2)
     const basicCard = page.locator('#pricing article', { hasText: /Basic/i }).first();
     await basicCard.getByRole('button', { name: /get started|choose/i }).click();
     await page.waitForURL(/\/register/);
-    await page.getByRole('button', { name: /continue to gym details/i }).click();
+    const continueToGymBtn = page.getByRole('button', { name: /continue to gym details/i });
+    if (await continueToGymBtn.isVisible({ timeout: 1500 }).catch(() => false)) {
+      await continueToGymBtn.click();
+    }
 
     // Step 2: Gym & Location
     await expect(page.getByLabel('Gym / business name *')).toBeVisible();

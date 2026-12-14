@@ -230,6 +230,7 @@ async function start() {
   const fixture = await createTestEnvironment({ name: 'playwright_browser' });
   await assertFixture(fixture);
   process.env.ADMS_SHARED_SECRET = 'qa-adms-test-secret';
+  process.env.BIOMETRIC_REMOTE_USER_SYNC = 'true';
   process.env.PORT = process.env.QA_API_PORT || '5055';
   process.env.CLIENT_URL = 'http://127.0.0.1:4173,http://localhost:4173';
   process.env.FRONTEND_URL = 'http://127.0.0.1:4173';
