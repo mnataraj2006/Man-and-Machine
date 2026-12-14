@@ -270,6 +270,7 @@ async function run() {
     await mongoose.disconnect();
     await mongod.stop();
   }
+  process.exit(0);
 }
 
 run().catch((err) => {
