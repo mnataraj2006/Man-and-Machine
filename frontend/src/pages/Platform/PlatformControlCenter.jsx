@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Download, RefreshCw, Send } from 'lucide-react';
+import { Download, Plus, RefreshCw, Send } from 'lucide-react';
 import PlatformLayout from '../../components/Platform/PlatformLayout';
 import PlatformDashboardView from '../../components/Platform/PlatformDashboardView';
 import PlatformTenantsView from '../../components/Platform/PlatformTenantsView';

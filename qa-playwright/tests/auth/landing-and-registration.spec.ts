@@ -46,8 +46,12 @@ test.describe('Public Landing, Gym Registration, Payment & Entitlements', () => 
     await expect(page.locator('body')).toContainText(/Basic/i);
     await page.locator('input[type="checkbox"]').first().check();
     await page.getByRole('button', { name: /pay .* securely|activate gym workspace/i }).click();
-    const sandboxCompleteBtn = page.getByRole('button', { name: /complete payment & activate gym/i });
+    const sandboxCompleteBtn = page.getByRole('button', { name: /simulate payment & activate gym|complete payment & activate gym/i });
     await sandboxCompleteBtn.waitFor({ state: 'visible', timeout: 15000 });
+    const sandboxCodeInput = page.locator('#sandbox-access-code');
+    if (await sandboxCodeInput.isVisible({ timeout: 1000 }).catch(() => false)) {
+      await sandboxCodeInput.fill('QaSandboxCode2026');
+    }
     await sandboxCompleteBtn.click();
 
     // 6. Step 5: Registration Success -> Complete gym setup

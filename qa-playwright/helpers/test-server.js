@@ -10,7 +10,7 @@ process.env.NODE_ENV = 'test';
 process.env.AUTO_SEED_DEFAULT_SAAS_PLANS = 'true';
 process.env.MFA_ENCRYPTION_KEY =
   process.env.MFA_ENCRYPTION_KEY || '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
-let Tenant, SaasPlan, SaasSubscription, saasSubscriptionService, Branch, User, ClientProfile, TrainerProfile;
+let Tenant, SaasPlan, SaasSubscription, saasSubscriptionService, sandboxPaymentPolicyService, Branch, User, ClientProfile, TrainerProfile;
 let Employee, MembershipPlan, Membership, BiometricDevice, FinanceConfig, SupportTicket, initSocketServer, app;
 
 async function seedTestData() {
@@ -223,6 +223,14 @@ async function seedTestData() {
     ],
   });
 
+  if (sandboxPaymentPolicyService) {
+    await sandboxPaymentPolicyService.setReusableAccessCode({
+      accessCode: 'QaSandboxCode2026',
+      enabled: true,
+      actorUser: platformOwner,
+    }).catch(() => {});
+  }
+
   return { branch, adminUser, platformOwner, trainerUser, trainerProfile, clientUser, clientProfile, employee, plan };
 }
 
@@ -231,6 +239,7 @@ async function start() {
   await assertFixture(fixture);
   process.env.ADMS_SHARED_SECRET = 'qa-adms-test-secret';
   process.env.BIOMETRIC_REMOTE_USER_SYNC = 'true';
+  process.env.ALLOW_SANDBOX_PAYMENTS = 'true';
   process.env.PORT = process.env.QA_API_PORT || '5055';
   process.env.CLIENT_URL = 'http://127.0.0.1:4173,http://localhost:4173';
   process.env.FRONTEND_URL = 'http://127.0.0.1:4173';
@@ -238,6 +247,7 @@ async function start() {
   SaasPlan = require(path.join(backendRoot, 'src/models/SaasPlan'));
   SaasSubscription = require(path.join(backendRoot, 'src/models/SaasSubscription'));
   saasSubscriptionService = require(path.join(backendRoot, 'src/services/saasSubscriptionService'));
+  sandboxPaymentPolicyService = require(path.join(backendRoot, 'src/services/sandboxPaymentPolicyService'));
   Branch = require(path.join(backendRoot, 'src/models/Branch'));
   User = require(path.join(backendRoot, 'src/models/User'));
   ClientProfile = require(path.join(backendRoot, 'src/models/ClientProfile'));
