@@ -1,0 +1,20 @@
+# SECURITY REMEDIATION REPORT
+
+All confirmed P1 and P2 vulnerabilities identified during Phase 1 have been remediated on branch `security/phase-01-core-saas-hardening`.
+
+## 1. Remediated Findings
+
+| ID | Severity | File(s) | Root Cause | Fix Implemented | Compatibility Impact |
+|---|---|---|---|---|---|
+| P1-01 | P1 | `backend/src/routes/admsRoutes.js` | `GET /iclock/cdata` and `POST /iclock/registry`, `POST /iclock/push` called `handleAdmsHeartbeat` before `isBridgeAuthorizedForDevice`, allowing cross-tenant device status/network metadata overwrite. | Added `findActiveDeviceBySN` + `isBridgeAuthorizedForDevice` pre-check before `handleAdmsHeartbeat` (matching `GET /getrequest` and `POST /devicecmd`). | None for authorized devices/bridges. |
+| P1-02 | P1 | `backend/src/routes/adminRoutes.js`, `backend/src/routes/smsRoutes.js` | Router-level `authorizeTenantAdminPortal` allowed `RECEPTIONIST` and `ACCOUNTANT` onto destructive/config routes lacking `requireTenantPermission`. | Added `requireTenantPermission` (`members.archive`, `members.manage_login`, `trainers.manage`, `settings.manage`, `payments.read/create/approve`). | `GYM_OWNER`, `ADMIN`, `GYM_ADMIN` unaffected; `RECEPTIONIST`/`ACCOUNTANT` restricted to their intended permissions. |
+| P1-03 | P1 | `backend/src/services/smsSchedulerService.js`, `backend/src/services/biometricDeviceSyncService.js` | `runWithSystemTenantContext(tenant._id, () => ...)` called with 2 arguments instead of 3 `(tenantId, reason, fn)`, causing `TypeError` (`fn === undefined`). | Added explicit `reason` argument (`'sms-scheduler-pass'`, `'biometric-retry-sync'`). | Fixes broken background scheduler passes. |
+| P1-04 | P1 | `backend/src/services/bulkMemberDeletionJobService.js`, `backend/src/services/migrationJobRunnerService.js` | MongoDB fallback workers ran without `runWithSystemTenantContext(job.tenantId, ...)`; `startMigrationFallbackWorker` referenced undeclared `autoStartFallback`. | Wrapped fallback execution in `runWithSystemTenantContext` and added `autoStartFallback = true` default parameter. | None. |
+| P2-01 | P2 | `backend/src/middleware/authMiddleware.js` | `protect` did not project or reject `user.isDeleted === true`. | Projected `isDeleted: 1` and returned 403 when `user.isDeleted` is true. | None for active users. |
+| P2-02 | P2 | `backend/src/services/socketService.js` | Non-platform socket user without `tenantId` could join `admin:all`. | Rejected socket handshake if `tenantIdVal` is missing. | None for valid tenant users. |
+| P2-03 | P2 | `backend/src/routes/authRoutes.js`, `clientRoutes.js`, `trainerRoutes.js`, `adminRoutes.js`, `smsRoutes.js`, `migrationRoutes.js` | Missing rate limits on `/register`, `/signup`, `/mfa/verify`, `/mfa/disable`, password changes, exports, comms tests, and migration upload/execute. | Added `createRateLimiter` policies with generous test-env thresholds. | None under normal usage. |
+| P2-04 | P2 | `backend/src/routes/clientRoutes.js` | `POST /api/client/biometric/capture` lacked `requireFeature('BIOMETRIC_INTEGRATION')`. | Added `requireFeature('BIOMETRIC_INTEGRATION')`. | Blocks unentitled tenants only. |
+| P2-05 | P2 | `backend/src/routes/admsRoutes.js` | `ADMS_ALLOWED_IPS` read raw `req.headers['x-forwarded-for']`. | Switched to `req.ip \|\| req.socket?.remoteAddress \|\| ''`. | Honors Express `trust proxy`. |
+| P2-06 | P2 | `backend/src/controllers/settingsCenterController.js` | `csvEscape` in `exportTenantData` did not neutralize formula prefixes (`=`, `+`, `-`, `@`, `\t`, `\r`). | Prefixed formula-leading cells with `'`. | Safe spreadsheet opening. |
+| P2-07 | P2 | `backend/src/server.js` | `/api` mutation hook called `clearAllDashboardCache()` globally on admin/biometric/branch mutations. | Scoped invalidation to `req.tenantId` when present. | Eliminates cross-tenant L1 cache eviction. |
+| P2-08 | P2 | `backend/src/controllers/whatsappController.js` | `verifyWebhook` compared `req.query['hub.verify_token'] === process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN` without non-empty check. | Required non-empty token and `crypto.timingSafeEqual`. | None when configured. |
