@@ -120,7 +120,8 @@ async function run() {
     // 1. Register processors & start BullMQ workers
     registerAllProcessors();
     const startedWorkers = queueRegistry.startWorkers();
-    assert.strictEqual(startedWorkers.length, 7, 'All 7 BullMQ workers must start');
+    const expectedWorkers = Object.keys(queueRegistry.QUEUE_NAMES).length;
+    assert.strictEqual(startedWorkers.length, expectedWorkers, `All ${expectedWorkers} BullMQ workers must start`);
     evidence.checks.workersStarted = startedWorkers;
 
     // 2. Concurrent duplicate scheduler registration prevention (call twice concurrently)
