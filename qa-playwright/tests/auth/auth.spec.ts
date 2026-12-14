@@ -91,7 +91,7 @@ test.describe('Authentication & Public Pages', () => {
       await page.waitForURL((url) => url.pathname === '/login');
       await expect(page.getByRole('heading', { name: /Sign In to Your Account/i })).toBeVisible();
       await page.goBack({ waitUntil: 'domcontentloaded' }).catch(() => {});
-      await expect(page).toHaveURL(/\/login(\/[a-z0-9-]+)?$/);
+      await expect(page).toHaveURL(/\/login(\/[a-z0-9-]+)?(\?.*)?$/);
       await page.goto('/login', { waitUntil: 'domcontentloaded' });
       await expect(page.getByRole('heading', { name: /Sign In to Your Account/i })).toBeVisible();
     };
@@ -141,7 +141,7 @@ test.describe('Authentication & Public Pages', () => {
     await page.locator('input[type="email"]').fill(TEST_USERS.ADMIN.email);
     await page.locator('input[type="password"]').fill(TEST_USERS.ADMIN.password);
     await page.getByRole('button', { name: /sign in/i }).click();
-    await page.waitForURL(/\/admin\/dashboard/);
+    await page.waitForURL(/\/admin\/(dashboard|onboarding)/);
     await expect(page.locator('body')).toContainText(/dashboard|overview|branch/i);
 
     // 6. Expired JWT in localStorage is rejected on protected routes

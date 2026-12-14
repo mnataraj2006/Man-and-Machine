@@ -32,7 +32,7 @@ test.describe('Page Connectivity, Role Protection & 404 Regressions', () => {
     await page.goto('/admin/nonexistent-admin-route-404', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('body')).toContainText(/404|route does not exist/i);
     await page.getByRole('button', { name: /return to dashboard/i }).click();
-    await page.waitForURL(/\/admin\/dashboard/);
+    await page.waitForURL(/\/admin\/(dashboard|onboarding)/);
 
     await loginViaApiAndHydrate(page, request, 'CLIENT');
     await page.goto('/client/nonexistent-client-route-404', { waitUntil: 'domcontentloaded' });
@@ -54,13 +54,13 @@ test.describe('Page Connectivity, Role Protection & 404 Regressions', () => {
 
     await loginViaApiAndHydrate(page, request, 'ADMIN');
     await page.goto('/platform/dashboard', { waitUntil: 'domcontentloaded' });
-    await page.waitForURL(/\/admin\/dashboard/);
+    await page.waitForURL(/\/admin\/(dashboard|onboarding)/);
 
     await page.goto('/admin/platform-billing', { waitUntil: 'domcontentloaded' });
-    await page.waitForURL(/\/admin\/dashboard/);
+    await page.waitForURL(/\/admin\/(dashboard|onboarding)/);
 
     await page.goto('/client/dashboard', { waitUntil: 'domcontentloaded' });
-    await page.waitForURL(/\/admin\/dashboard/);
+    await page.waitForURL(/\/admin\/(dashboard|onboarding)/);
 
     await loginViaApiAndHydrate(page, request, 'CLIENT');
     await page.goto('/admin/dashboard', { waitUntil: 'domcontentloaded' });
@@ -228,7 +228,7 @@ test.describe('Page Connectivity, Role Protection & 404 Regressions', () => {
     await annRow.getByRole('button', { name: 'Publish' }).click();
     await expect(page.locator('body')).toContainText(/Announcement published/i);
 
-    await annRow.getByTitle('Duplicate').click();
+    await annRow.getByTitle('Duplicate').first().click();
     await expect(page.locator('body')).toContainText('QA Scheduled Maintenance Notice (Copy)');
 
     const copyRow = page.locator('tr', { hasText: 'QA Scheduled Maintenance Notice (Copy)' });

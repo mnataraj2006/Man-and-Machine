@@ -813,7 +813,7 @@ export default function DeletedMembersPanel({
 
       {/* Single Restore Modal */}
       {restoreTarget && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
           <form
             onSubmit={handleRestoreSubmit}
             className="w-full max-w-md rounded-[8px] bg-white border border-slate-200 shadow-xl p-6 space-y-4"
