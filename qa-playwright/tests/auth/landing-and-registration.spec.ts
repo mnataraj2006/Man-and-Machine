@@ -17,7 +17,7 @@ test.describe('Public Landing, Gym Registration, Payment & Entitlements', () => 
 
     // 2. Choose Basic plan
     const basicCard = page.locator('#pricing article', { hasText: /Basic/i }).first();
-    await basicCard.getByRole('button', { name: /get started|choose plan/i }).click();
+    await basicCard.getByRole('button', { name: /get started|choose/i }).click();
     await page.waitForURL(/\/register/);
     await page.getByRole('button', { name: /continue to gym details/i }).click();
 

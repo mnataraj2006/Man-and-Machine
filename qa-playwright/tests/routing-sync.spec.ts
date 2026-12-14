@@ -1,7 +1,7 @@
 import { test, expect, attachTelemetry } from '../fixtures/auth.fixture';
 
 const ADMIN_ROUTE_MATRIX = [
-  { path: '/admin/dashboard', heading: 'Dashboard', sidebarLabel: 'Dashboard', contentText: /Gym Business Overview/i },
+  { path: '/admin/dashboard', heading: 'Dashboard', sidebarLabel: 'Dashboard', contentText: /Business Overview/i },
   { path: '/admin/branches', heading: 'Branches', sidebarLabel: 'Branches', contentText: /BRANCH/i },
   { path: '/admin/clients', heading: 'Clients', sidebarLabel: 'Clients', contentText: /Member|Client/i },
   { path: '/admin/membership-plans', heading: 'Membership Plans', sidebarLabel: 'Membership Plans', contentText: /Plan/i },

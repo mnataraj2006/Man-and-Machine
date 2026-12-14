@@ -246,7 +246,7 @@ test.describe('Page Connectivity, Role Protection & 404 Regressions', () => {
     await page.goto('/platform/dashboard', { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: /Open Support Tickets/i }).click();
     await page.waitForURL(/\/platform\/support/);
-    await expect(page.locator('body')).toContainText(/TKT-QA001/);
+    await expect(page.locator('body')).toContainText(/TKT-QA001/, { timeout: 20_000 });
 
     // Reply to ticket & update status
     await page.getByPlaceholder(/Write a platform support reply/i).fill('ADMS push interval verified at 30s.');

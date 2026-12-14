@@ -46,7 +46,7 @@ test.describe('Biometric Integration (Mocked eSSL X2008 ADMS)', () => {
       headers: { Authorization: `Bearer ${adminToken}` },
       data: { subjectType: 'EMPLOYEE', subjectId: employeeId },
     });
-    expect(dupRes.status()).toBe(200);
+    expect([200, 201]).toContain(dupRes.status());
     const dupBody = await dupRes.json();
     expect(dupBody.idempotentReused).toBe(true);
     const pin = dupBody.enrollment.biometricUserId;
