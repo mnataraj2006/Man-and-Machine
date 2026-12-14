@@ -92,7 +92,11 @@ const verifyWebhook = (req, res) => {
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
     return res.sendStatus(403);
   }
-  return res.status(200).send(req.query['hub.challenge']);
+  const challenge = typeof req.query['hub.challenge'] === 'string' ? req.query['hub.challenge'] : '';
+  if (!/^[A-Za-z0-9._-]{1,128}$/.test(challenge)) {
+    return res.sendStatus(400);
+  }
+  return res.type('text/plain').status(200).send(challenge);
 };
 const receiveWebhook = async (req, res, next) => { try { const secret = process.env.WHATSAPP_APP_SECRET; const signature = req.get('x-hub-signature-256'); const raw = req.rawBody || Buffer.from(JSON.stringify(req.body)); if (!secret || !signature) return res.status(401).json({ success: false, message: 'Webhook signature missing or server secret not configured.' }); const expected = `sha256=${crypto.createHmac('sha256', secret).update(raw).digest('hex')}`; if (signature.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return res.status(401).json({ success: false, message: 'Invalid webhook signature.' }); await whatsappService.processWebhookEvent(req.body); res.sendStatus(200); } catch (e) { next(e); } };
 module.exports = { publicConnection, testConnection, getTemplates, saveTemplate, updateTemplate, getLogs, retryMessage, getAutomations, updateAutomation, getSummary, verifyWebhook, receiveWebhook };

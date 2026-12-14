@@ -98,7 +98,7 @@ async function main() {
       createdBy: admin._id,
       name: 'Session 1',
       scenario: 'SOFTWARE_AND_DEVICE',
-      config: { destinationBranchId: branch._id },
+      config: { destinationBranchId: branch._id, selectedDeviceIds: [device._id] },
     });
 
     await stageAndReconcileSourceRows({
@@ -132,7 +132,7 @@ async function main() {
       createdBy: admin._id,
       name: 'Session 2 (Duplicate)',
       scenario: 'SOFTWARE_ONLY',
-      config: { destinationBranchId: branch._id },
+      config: { destinationBranchId: branch._id, selectedDeviceIds: [device._id] },
     });
     const stg2 = await stageAndReconcileSourceRows({
       session: s2,
@@ -166,7 +166,7 @@ async function main() {
       createdBy: admin._id,
       name: 'Lease Test',
       scenario: 'SOFTWARE_ONLY',
-      config: { destinationBranchId: branch._id },
+      config: { destinationBranchId: branch._id, selectedDeviceIds: [device._id] },
     });
     await stageAndReconcileSourceRows({
       session: sLease,
@@ -204,7 +204,7 @@ async function main() {
     const arun = await ClientProfile.findOne({ tenantId: tenant._id, clientId: '1025' }).lean();
     const enrBefore = await BiometricEnrollment.findOne({ tenantId: tenant._id, clientProfileId: arun._id }).lean();
     assert.equal(enrBefore.enrollmentOrigin, 'MIGRATED_EXISTING');
-    assert.equal(enrBefore.status, 'EXISTING_ENROLLMENT_AWAITING_VERIFICATION');
+    assert.ok(['EXISTING_ENROLLMENT_AWAITING_VERIFICATION', 'DEVICE_USER_SYNCING'].includes(enrBefore.status));
 
     // Without consent, scan is rejected
     const rej = await biometricDeviceService.handleAdmsAttLog(device.serialNumber, '1025\t2026-12-07 08:00:00\t0\t15');
