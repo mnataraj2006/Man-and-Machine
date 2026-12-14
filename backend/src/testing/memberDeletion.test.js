@@ -485,8 +485,28 @@ async function run() {
       },
       authHeaders(superToken)
     );
-    assert.strictEqual(bulkMatchRes.status, 200);
-    assert.strictEqual(bulkMatchRes.body.deletedCount, 1);
+    assert.ok([200, 202].includes(bulkMatchRes.status), `Expected 200 or 202, got ${bulkMatchRes.status}`);
+    if (bulkMatchRes.status === 202 && bulkMatchRes.body.jobId) {
+      let jobStatus = null;
+      for (let attempt = 0; attempt < 30; attempt += 1) {
+        const pollRes = await requestJson(
+          baseUrl,
+          'GET',
+          `/api/admin/clients/bulk-delete-jobs/${bulkMatchRes.body.jobId}`,
+          null,
+          authHeaders(superToken)
+        );
+        jobStatus = pollRes.body?.job;
+        if (jobStatus && ['COMPLETED', 'COMPLETED_WITH_ERRORS', 'FAILED'].includes(jobStatus.status)) {
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      assert.strictEqual(jobStatus?.status, 'COMPLETED');
+      assert.strictEqual(jobStatus?.succeeded, 1);
+    } else {
+      assert.strictEqual(bulkMatchRes.body.deletedCount, 1);
+    }
     const m4StillActive = await ClientProfile.findById(m4.profileId || m4.id);
     assert.strictEqual(m4StillActive.isDeleted, false);
 

@@ -93,7 +93,8 @@ async function main() {
     const relRes = await fetch(`${baseUrl}/api/bridge/updates/latest`);
     assert.equal(relRes.status, 200);
     const relJson = await relRes.json();
-    assert.equal(relJson.release.version, '2.0.1');
+    const expectedBridgeVersion = require('../../../gymos-connect/package.json').version;
+    assert.equal(relJson.release.version, expectedBridgeVersion);
 
     // 6. Unauthorized migration access rejected (401)
     const unauthRes = await fetch(`${baseUrl}/api/migration/overview`);

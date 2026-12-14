@@ -84,8 +84,8 @@ function httpReq(server, { method = 'GET', path, body = null, headers = {} }) {
     ]);
 
     await TrainerProfile.create([
-      { tenantId: tenantA._id, userId: trainerA._id, branchId: branchA1._id, specialization: 'Strength' },
-      { tenantId: tenantB._id, userId: trainerB._id, branchId: branchB1._id, specialization: 'Cardio' },
+      { tenantId: tenantA._id, userId: trainerA._id, branchId: branchA1._id, specialization: 'Strength', isPubliclyVisible: true },
+      { tenantId: tenantB._id, userId: trainerB._id, branchId: branchB1._id, specialization: 'Cardio', isPubliclyVisible: true },
     ]);
 
     const [clientA, clientB] = await ClientProfile.create([

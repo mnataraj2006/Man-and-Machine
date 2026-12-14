@@ -204,13 +204,15 @@ const { markTestServer } = require('../scripts/testSafetyGuard');
     assert.equal(deviceBAfter.lastSeenAt, null, 'Tenant B device lastSeenAt must NOT be mutated');
     assert.equal(deviceBAfter.lastKnownNetworkAddress, '', 'Tenant B device network address must NOT be overwritten');
 
-    // 2. BFLA enforcement on /api/admin
+    // 2. BFLA enforcement on /api/admin & /api/admin/finance
     const bflaChecks = [
       { method: 'DELETE', path: `/api/admin/clients/${profileAFormula._id}/permanent`, token: recepAToken, role: 'RECEPTIONIST' },
       { method: 'POST', path: '/api/admin/clients/bulk-permanent-delete', token: accAToken, role: 'ACCOUNTANT', body: { memberIds: [String(profileAFormula._id)], confirmationText: 'DELETE' } },
       { method: 'PUT', path: `/api/admin/clients/${profileAFormula._id}/reset-password`, token: recepAToken, role: 'RECEPTIONIST', body: { newPassword: 'NewPassword123' } },
       { method: 'PUT', path: '/api/admin/settings/value-configuration', token: recepAToken, role: 'RECEPTIONIST', body: {} },
       { method: 'PUT', path: '/api/admin/sms/settings', token: accAToken, role: 'ACCOUNTANT', body: {} },
+      { method: 'GET', path: '/api/admin/finance/summary', token: recepAToken, role: 'RECEPTIONIST' },
+      { method: 'POST', path: '/api/admin/finance/invoices', token: recepAToken, role: 'RECEPTIONIST', body: {} },
     ];
     for (const c of bflaChecks) {
       const r = await fetch(`${baseUrl}${c.path}`, {
@@ -223,6 +225,18 @@ const { markTestServer } = require('../scripts/testSafetyGuard');
       });
       assert.equal(r.status, 403, `${c.role} must receive 403 on ${c.method} ${c.path}`);
     }
+
+    // Legitimate ACCOUNTANT workflow on /api/admin/finance/summary remains functional
+    const accFinRes = await fetch(`${baseUrl}/api/admin/finance/summary`, {
+      headers: { Authorization: `Bearer ${accAToken}` },
+    });
+    assert.equal(accFinRes.status, 200, 'ACCOUNTANT must retain access to /api/admin/finance/summary');
+
+    // Legitimate RECEPTIONIST workflow on /api/admin/clients remains functional
+    const recepClientsRes = await fetch(`${baseUrl}/api/admin/clients`, {
+      headers: { Authorization: `Bearer ${recepAToken}` },
+    });
+    assert.equal(recepClientsRes.status, 200, 'RECEPTIONIST must retain access to /api/admin/clients');
 
     // 3. Soft-deleted user rejected by protect middleware
     const delUserRes = await fetch(`${baseUrl}/api/auth/me`, {

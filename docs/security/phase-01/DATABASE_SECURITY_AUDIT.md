@@ -15,5 +15,5 @@
   - `BiometricDevice.serialNumber`: Intentionally globally unique across active devices (`{ isDeleted: false }`) to prevent hardware serial hijacking across gyms.
   - `User.email`: Intentionally globally unique for unified login.
   - `Payment.transactionId`, `TrainerBooking.bookingReference`: Unique generated references.
-  - `UserSession.expiresAt`: Duplicate index definition (`index: true` + `schema.index()`) emits a Mongoose startup warning (non-blocking, P3).
-- **Schema/Index Changes in Phase 1:** **None.** Zero destructive or blocking index migrations are required for Phase 1 deployment.
+  - `UserSession.expiresAt`: Duplicate `index: true` removed in Phase 1 so the 7-day TTL index (`expireAfterSeconds`) applies cleanly without Mongoose warnings.
+- **Schema/Index Changes in Phase 1:** Only removal of redundant `index: true` on `UserSession.expiresAt` (no destructive or blocking index migrations).

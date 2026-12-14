@@ -430,13 +430,19 @@ function httpReq(server, { method = 'GET', path, body = null, headers = {}, rawB
     assert.ok(biometricAtt, 'Biometric attendance must be recorded with Tenant A tenantId');
 
     console.log('5. Testing migrateToMultiTenant dry-run, live backfill, and idempotency...');
-    const legacyBranch = await Branch.create({
+    const legacyBranchId = new mongoose.Types.ObjectId();
+    await Branch.collection.insertOne({
+      _id: legacyBranchId,
       tenantId: null,
       name: 'Legacy Branch',
       city: 'LegacyCity',
       code: 'LGC',
+      branchCode: 'LGC',
       isActive: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
     });
+    const legacyBranch = await Branch.findById(legacyBranchId);
     const legacyPlan = await MembershipPlan.create({
       tenantId: null,
       name: 'Legacy Plan',

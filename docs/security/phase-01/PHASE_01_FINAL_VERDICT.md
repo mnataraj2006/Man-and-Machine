@@ -5,7 +5,7 @@
 ### Justification
 1. **All Confirmed P1 & P2 Findings Remediated:**
    - Cross-tenant ADMS device metadata overwrite (`admsRoutes.js`) fixed and verified.
-   - Broken Function-Level Authorization on `/api/admin` and `/api/admin/sms` (`adminRoutes.js`, `smsRoutes.js`) fixed and verified.
+   - Broken Function-Level Authorization on `/api/admin`, `/api/admin/finance`, and `/api/admin/sms` (`adminRoutes.js`, `financeRoutes.js`, `smsRoutes.js`) fixed and verified, with legitimate `ACCOUNTANT` and `RECEPTIONIST` workflows verified.
    - Background scheduler `runWithSystemTenantContext` 2-arg `TypeError` bugs (`smsSchedulerService.js`, `biometricDeviceSyncService.js`) and missing fallback worker contexts (`bulkMemberDeletionJobService.js`, `migrationJobRunnerService.js`) fixed and verified.
    - Soft-deleted user rejection (`authMiddleware.js`), WebSocket missing-tenant rejection (`socketService.js`), `BIOMETRIC_INTEGRATION` feature guard (`clientRoutes.js`), ADMS IP allowlist `req.ip` handling (`admsRoutes.js`), CSV formula injection neutralization (`settingsCenterController.js`), WhatsApp `verifyWebhook` hardening (`whatsappController.js`), scoped dashboard cache invalidation (`server.js`), and targeted rate limiters (`authRoutes.js`, `clientRoutes.js`, `trainerRoutes.js`, `adminRoutes.js`, `migrationRoutes.js`) implemented and verified.
 2. **Zero Breaking Changes:**
