@@ -2,7 +2,16 @@ const express = require('express');
 const router = express.Router();
 const { protect, authorize } = require('../middleware/authMiddleware');
 const { requireFeature } = require('../services/saasUsageEntitlementService');
+const { createRateLimiter } = require('../middleware/rateLimitMiddleware');
 const trainerController = require('../controllers/trainerController');
+
+const trainerPasswordLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: process.env.NODE_ENV === 'test' ? 500 : 15,
+  keyPrefix: 'trainer-password',
+  message: 'Too many password change attempts. Please wait 15 minutes and try again.',
+  keyGenerator: (req, ip) => (req.user?._id ? String(req.user._id) : ip),
+});
 
 // All routes require authentication, TRAINER or ADMIN role, and TRAINER_MANAGEMENT entitlement
 router.use(protect);
@@ -62,6 +71,6 @@ router.post('/notifications/send-client', trainerController.sendClientNotificati
 // Profile & Settings
 router.get('/profile', trainerController.getProfile);
 router.put('/profile', trainerController.updateProfile);
-router.put('/change-password', trainerController.changePassword);
+router.put('/change-password', trainerPasswordLimiter, trainerController.changePassword);
 
 module.exports = router;

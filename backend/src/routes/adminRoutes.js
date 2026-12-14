@@ -4,6 +4,7 @@ const { protect, authorizeTenantAdminPortal } = require('../middleware/authMiddl
 const { requireTenantPermission } = require('../utils/tenantPermissions');
 const { requireFeature } = require('../services/saasUsageEntitlementService');
 const { createTenantConcurrencyGuard } = require('../middleware/tenantConcurrencyGuard');
+const { createRateLimiter } = require('../middleware/rateLimitMiddleware');
 const adminController = require('../controllers/adminController');
 const valueConfigController = require('../controllers/valueConfigController');
 const financeRoutes = require('./financeRoutes');
@@ -24,15 +25,32 @@ router.use(authorizeTenantAdminPortal('GYM_OWNER', 'ADMIN', 'GYM_ADMIN', 'BRANCH
 router.get('/onboarding', onboardingController.getOnboardingStatus);
 router.put('/onboarding/step/:stepKey', onboardingController.saveOnboardingStep);
 
+const adminPasswordLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: process.env.NODE_ENV === 'test' ? 500 : 15,
+  keyPrefix: 'admin-password',
+  message: 'Too many password change attempts. Please wait 15 minutes and try again.',
+  keyGenerator: (req, ip) => (req.user?._id ? String(req.user._id) : ip),
+});
+
+const adminExportLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: process.env.NODE_ENV === 'test' ? 500 : 20,
+  keyPrefix: 'admin-export',
+  message: 'Too many export requests. Please wait a few minutes and try again.',
+  keyGenerator: (req, ip) => (req.tenantId ? `${req.tenantId}:${req.user?._id || ip}` : ip),
+});
+
 // Tenant White-Label Configuration (/api/admin/tenant-config/*)
 router.get('/tenant-config', tenantConfigController.getConfiguration);
-router.put('/tenant-config/branches/:branchId', tenantConfigController.updateBranchConfig);
+router.put('/tenant-config/branches/:branchId', requireTenantPermission('settings.manage'), tenantConfigController.updateBranchConfig);
 router.post(
   '/tenant-config/assets/:assetType',
+  requireTenantPermission('settings.manage'),
   tenantConfigController.handleBrandAssetUpload,
   tenantConfigController.uploadAsset
 );
-router.put('/tenant-config/:section', tenantConfigController.updateSection);
+router.put('/tenant-config/:section', requireTenantPermission('settings.manage'), tenantConfigController.updateSection);
 
 // Finance Module Routes (/api/admin/finance/*)
 router.use('/finance', financeRoutes);
@@ -67,9 +85,9 @@ router.get('/clients', adminController.getClients);
 router.post('/clients', adminController.createClient);
 router.get('/clients/deleted', adminController.getDeletedMembersList);
 router.post('/clients/delete-preview', adminController.previewMemberDeletion);
-router.post('/clients/bulk-delete', adminController.bulkDeleteMembers);
-router.post('/clients/bulk-restore', adminController.bulkRestoreDeletedMembers);
-router.post('/clients/bulk-permanent-delete', adminController.bulkPermanentDeleteMembersHandler);
+router.post('/clients/bulk-delete', requireTenantPermission('members.archive'), adminController.bulkDeleteMembers);
+router.post('/clients/bulk-restore', requireTenantPermission('members.archive'), adminController.bulkRestoreDeletedMembers);
+router.post('/clients/bulk-permanent-delete', requireTenantPermission('members.archive'), adminController.bulkPermanentDeleteMembersHandler);
 router.get('/clients/bulk-delete-jobs/active', adminController.getActiveBulkDeletionJobHandler);
 router.get('/clients/bulk-delete-jobs/:jobId', adminController.getBulkDeletionJobStatusHandler);
 router.post('/clients/bulk-delete-jobs/:jobId/retry', adminController.retryFailedBulkDeletionHandler);
@@ -85,30 +103,30 @@ router.get('/clients/:id/biometrics-360', memberProfile360Controller.getMemberBi
 router.post('/clients/:id/biometric-sync', memberProfile360Controller.syncMemberBiometrics360);
 router.get('/clients/:id/activity-360', memberProfile360Controller.getMemberActivity360);
 router.put('/clients/:id', adminController.updateClient);
-router.delete('/clients/:id', adminController.deleteSingleMember);
-router.post('/clients/:id/restore', adminController.restoreDeletedMember);
-router.post('/clients/:id/biometric-cleanup/retry', adminController.retryMemberBiometricDeletion);
-router.delete('/clients/:id/permanent', adminController.permanentDeleteMemberHandler);
-router.post('/clients/:id/login-access', adminController.createClientLoginAccess);
-router.post('/clients/:id/resend-invitation', adminController.resendClientInvitation);
-router.put('/clients/:id/status', adminController.updateClientStatus);
-router.put('/clients/:id/assign-trainer', adminController.assignTrainer);
-router.put('/clients/:id/change-branch', adminController.changeClientBranch);
-router.put('/clients/:id/reset-password', adminController.resetClientPassword);
+router.delete('/clients/:id', requireTenantPermission('members.archive'), adminController.deleteSingleMember);
+router.post('/clients/:id/restore', requireTenantPermission('members.archive'), adminController.restoreDeletedMember);
+router.post('/clients/:id/biometric-cleanup/retry', requireTenantPermission('members.archive'), adminController.retryMemberBiometricDeletion);
+router.delete('/clients/:id/permanent', requireTenantPermission('members.archive'), adminController.permanentDeleteMemberHandler);
+router.post('/clients/:id/login-access', requireTenantPermission('members.manage_login'), adminController.createClientLoginAccess);
+router.post('/clients/:id/resend-invitation', requireTenantPermission('members.manage_login'), adminController.resendClientInvitation);
+router.put('/clients/:id/status', requireTenantPermission('members.update'), adminController.updateClientStatus);
+router.put('/clients/:id/assign-trainer', requireTenantPermission('members.assign_trainer'), adminController.assignTrainer);
+router.put('/clients/:id/change-branch', requireTenantPermission('members.update'), adminController.changeClientBranch);
+router.put('/clients/:id/reset-password', requireTenantPermission('members.manage_login'), adminController.resetClientPassword);
 
 // 4. Trainer Management
 router.use('/trainers', requireFeature('TRAINER_MANAGEMENT'));
 router.use('/trainer-bookings', requireFeature('TRAINER_MANAGEMENT'));
 router.get('/trainers', adminController.getTrainers);
-router.post('/trainers', handleTrainerPhotoUpload, adminController.createTrainer);
+router.post('/trainers', requireTenantPermission('trainers.manage'), handleTrainerPhotoUpload, adminController.createTrainer);
 router.get('/trainers/:id', adminController.getTrainerDetails);
-router.put('/trainers/:id', handleTrainerPhotoUpload, adminController.updateTrainer);
-router.post('/trainers/:id/photo', handleTrainerPhotoUpload, adminController.uploadTrainerPhoto);
-router.delete('/trainers/:id/photo', adminController.deleteTrainerPhoto);
-router.patch('/trainers/:id/status', adminController.updateTrainerStatus);
-router.post('/trainers/:id/resend-invitation', adminController.resendTrainerInvitation);
-router.post('/trainers/:id/reset-password', adminController.resetTrainerPassword);
-router.delete('/trainers/:id', adminController.deleteTrainer);
+router.put('/trainers/:id', requireTenantPermission('trainers.manage'), handleTrainerPhotoUpload, adminController.updateTrainer);
+router.post('/trainers/:id/photo', requireTenantPermission('trainers.manage'), handleTrainerPhotoUpload, adminController.uploadTrainerPhoto);
+router.delete('/trainers/:id/photo', requireTenantPermission('trainers.manage'), adminController.deleteTrainerPhoto);
+router.patch('/trainers/:id/status', requireTenantPermission('trainers.manage'), adminController.updateTrainerStatus);
+router.post('/trainers/:id/resend-invitation', requireTenantPermission('trainers.manage'), adminController.resendTrainerInvitation);
+router.post('/trainers/:id/reset-password', requireTenantPermission('trainers.manage'), adminController.resetTrainerPassword);
+router.delete('/trainers/:id', requireTenantPermission('trainers.manage'), adminController.deleteTrainer);
 router.get('/trainer-bookings', adminController.getTrainerBookings);
 router.post('/trainer-bookings/:id/confirm-payment', adminController.confirmTrainerBookingPayment);
 
@@ -168,13 +186,13 @@ router.post('/workouts/templates', adminController.createWorkoutTemplate);
 router.post('/workouts/assign', adminController.assignWorkoutToClient);
 
 // 8. Payments & Finance
-router.get('/payments/overview', adminController.getFinancialOverview);
-router.get('/payments', adminController.getPayments);
-router.post('/payments/offline', adminController.recordOfflinePayment);
-router.put('/payments/:id/status', adminController.updatePaymentStatus);
+router.get('/payments/overview', requireTenantPermission('payments.read'), adminController.getFinancialOverview);
+router.get('/payments', requireTenantPermission('payments.read'), adminController.getPayments);
+router.post('/payments/offline', requireTenantPermission('payments.create'), adminController.recordOfflinePayment);
+router.put('/payments/:id/status', requireTenantPermission('payments.approve'), adminController.updatePaymentStatus);
 
 // 8b. Invoice payment recording (partial / full settlement against existing invoice)
-router.post('/invoices/:id/record-payment', adminController.recordInvoicePayment);
+router.post('/invoices/:id/record-payment', requireTenantPermission('payments.create'), adminController.recordInvoicePayment);
 router.get('/clients/:id/invoices', adminController.getClientInvoices);
 
 // 9. Reports & Analytics
@@ -192,7 +210,7 @@ router.post('/enquiries/:id/convert', adminController.convertEnquiryToClient);
 
 // 12. Settings & Centralized Configuration Hub
 router.get('/settings', adminController.getSettings);
-router.put('/settings/password', adminController.changeAdminPassword);
+router.put('/settings/password', adminPasswordLimiter, adminController.changeAdminPassword);
 router.get('/account', settingsCenterController.getMyAccount);
 router.put('/account', settingsCenterController.updateMyAccount);
 router.post('/account/photo', settingsCenterController.handleAvatarUpload, settingsCenterController.uploadProfilePhoto);
@@ -202,12 +220,12 @@ router.post('/security/sessions/revoke-others', settingsCenterController.revokeO
 router.get('/staff-access', requireTenantPermission('employees.read'), settingsCenterController.getStaffAccessOverview);
 router.patch('/staff-access/:userId/status', requireTenantPermission('roles.manage'), settingsCenterController.updateStaffAccessStatus);
 router.patch('/staff-access/:userId/role', requireTenantPermission('roles.manage'), settingsCenterController.updateStaffAccessRole);
-router.get('/data-export/:type', requireTenantPermission('settings.manage'), settingsCenterController.exportTenantData);
+router.get('/data-export/:type', requireTenantPermission('settings.manage'), adminExportLimiter, settingsCenterController.exportTenantData);
 router.get('/sidebar-preferences', adminController.getSidebarPreferences);
 router.put('/sidebar-preferences/personal', adminController.updatePersonalSidebarPreferences);
-router.put('/sidebar-preferences/gym-default', adminController.updateGymDefaultSidebarPreferences);
+router.put('/sidebar-preferences/gym-default', requireTenantPermission('settings.manage'), adminController.updateGymDefaultSidebarPreferences);
 router.get('/settings/value-configuration', valueConfigController.getValueConfiguration);
-router.put('/settings/value-configuration', valueConfigController.updateValueConfiguration);
-router.post('/settings/value-configuration/reset', valueConfigController.resetValueConfiguration);
+router.put('/settings/value-configuration', requireTenantPermission('settings.manage'), valueConfigController.updateValueConfiguration);
+router.post('/settings/value-configuration/reset', requireTenantPermission('settings.manage'), valueConfigController.resetValueConfiguration);
 
 module.exports = router;

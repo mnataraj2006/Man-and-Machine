@@ -26,6 +26,18 @@ const retryMessage = async (req, res, next) => { try { const message = await Wha
 const getAutomations = async (req, res, next) => { try { const current = await WhatsAppAutomation.find(getTenantFilter(req)); const map = new Map(current.map((a) => [a.key, a])); const automations = AUTOMATIONS.map(([key, label]) => map.get(key) || { key, label, enabled: false, timings: key === 'MEMBERSHIP_EXPIRY' ? [30, 15, 7, 3, 1] : [] }); res.json({ success: true, automations }); } catch (e) { next(e); } };
 const updateAutomation = async (req, res, next) => { try { const { enabled, timings = [], templateName = '' } = req.body; const found = AUTOMATIONS.find(([key]) => key === req.params.key); if (!found) return res.status(400).json({ success: false, message: 'Unknown automation.' }); const tenantId = getTenantId(req) || null; const automation = await WhatsAppAutomation.findOneAndUpdate({ key: req.params.key, ...getTenantFilter(req) }, { $set: { tenantId, label: found[1], enabled: Boolean(enabled), timings: [...new Set(timings.map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 365))], templateName, updatedBy: req.user._id } }, { new: true, upsert: true, runValidators: true }); res.json({ success: true, automation }); } catch (e) { next(e); } };
 const getSummary = async (req, res, next) => { try { const start = new Date(); start.setHours(0, 0, 0, 0); const rows = await WhatsAppMessage.aggregate([{ $match: { ...getTenantFilter(req), createdAt: { $gte: start } } }, { $group: { _id: '$status', count: { $sum: 1 } } }]); const counts = Object.fromEntries(rows.map((x) => [x._id, x.count])); res.json({ success: true, summary: { messagesToday: rows.reduce((sum, x) => sum + x.count, 0), delivered: counts.DELIVERED || 0, read: counts.READ || 0, failed: counts.FAILED || 0 } }); } catch (e) { next(e); } };
-const verifyWebhook = (req, res) => { if (req.query['hub.verify_token'] === process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN && req.query['hub.mode'] === 'subscribe') return res.status(200).send(req.query['hub.challenge']); return res.sendStatus(403); };
+const verifyWebhook = (req, res) => {
+  const expected = String(process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN || '');
+  const provided = String(req.query['hub.verify_token'] || '');
+  if (!expected || !provided || req.query['hub.mode'] !== 'subscribe') {
+    return res.sendStatus(403);
+  }
+  const a = Buffer.from(provided, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return res.sendStatus(403);
+  }
+  return res.status(200).send(req.query['hub.challenge']);
+};
 const receiveWebhook = async (req, res, next) => { try { const secret = process.env.WHATSAPP_APP_SECRET; const signature = req.get('x-hub-signature-256'); const raw = req.rawBody || Buffer.from(JSON.stringify(req.body)); if (!secret || !signature) return res.status(401).json({ success: false, message: 'Webhook signature missing or server secret not configured.' }); const expected = `sha256=${crypto.createHmac('sha256', secret).update(raw).digest('hex')}`; if (signature.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return res.status(401).json({ success: false, message: 'Invalid webhook signature.' }); await whatsappService.processWebhookEvent(req.body); res.sendStatus(200); } catch (e) { next(e); } };
 module.exports = { publicConnection, testConnection, getTemplates, saveTemplate, updateTemplate, getLogs, retryMessage, getAutomations, updateAutomation, getSummary, verifyWebhook, receiveWebhook };
