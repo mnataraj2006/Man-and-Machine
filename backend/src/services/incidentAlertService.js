@@ -6,6 +6,43 @@ const PlatformAuditLog = require('../models/PlatformAuditLog');
 
 const ALERT_COOLDOWN_MS = 15 * 60 * 1000;
 
+async function notifyOperatorsOfAlert({ code, severity, service, title, message }) {
+  if (!['CRITICAL', 'HIGH'].includes(String(severity || '').toUpperCase())) return;
+  try {
+    const User = require('../models/User');
+    const Notification = require('../models/Notification');
+    const operators = await User.find({
+      role: { $in: ['PLATFORM_OWNER', 'PLATFORM_ADMIN'] },
+      status: 'ACTIVE',
+      isDeleted: { $ne: true },
+    })
+      .select('_id')
+      .limit(25)
+      .lean();
+    if (!operators.length) return;
+
+    await Notification.insertMany(
+      operators.map((op) => ({
+        userId: op._id,
+        tenantId: null,
+        title: `[${severity}] ${title}`,
+        message: `${service}: ${String(message || '').slice(0, 220)}`,
+        category: 'SYSTEM',
+        isRead: false,
+      })),
+      { ordered: false }
+    ).catch(() => {});
+  } catch (err) {
+    await PlatformAuditLog.create({
+      actorRole: 'SYSTEM',
+      action: 'OPERATOR_ALERT_DELIVERY_FAILED',
+      targetEntity: 'OperationalAlert',
+      targetId: code,
+      reason: String(err?.message || 'Notification dispatch failed').slice(0, 300),
+    }).catch(() => {});
+  }
+}
+
 async function triggerDeduplicatedAlert({ code, severity = 'HIGH', service, title, message, affectedTenantIds = [] }) {
   const now = new Date();
   const alertKey = `${service}:${code}`;
@@ -53,7 +90,7 @@ async function triggerDeduplicatedAlert({ code, severity = 'HIGH', service, titl
     incidentId = openInc._id;
   }
 
-  return OperationalAlert.findOneAndUpdate(
+  const createdOrReset = await OperationalAlert.findOneAndUpdate(
     { alertKey },
     {
       $set: {
@@ -76,6 +113,9 @@ async function triggerDeduplicatedAlert({ code, severity = 'HIGH', service, titl
     },
     { upsert: true, returnDocument: 'after' }
   );
+
+  await notifyOperatorsOfAlert({ code, severity, service, title, message }).catch(() => {});
+  return createdOrReset;
 }
 
 async function resolveAlertKey(service, code) {

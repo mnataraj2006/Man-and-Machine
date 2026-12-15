@@ -17,6 +17,7 @@ const { startSmsScheduler, stopSmsScheduler } = require('./services/smsScheduler
 const { startBiometricRetryScheduler, stopBiometricRetryScheduler } = require('./services/biometricDeviceSyncService');
 const { startMembershipExpiryScheduler, stopMembershipExpiryScheduler } = require('./services/membershipEligibilityService');
 const { startSaasRenewalScheduler, stopSaasRenewalScheduler } = require('./services/saasRenewalSchedulerService');
+const { startPlatformMonitoringScheduler, stopPlatformMonitoringScheduler } = require('./services/platformMonitoringSchedulerService');
 const { startOutboxWorker, stopOutboxWorker } = require('./services/outboxService');
 const authRoutes = require('./routes/authRoutes');
 const branchRoutes = require('./routes/branchRoutes');
@@ -575,6 +576,7 @@ const startServer = async () => {
         startMigrationFallbackWorker();
         const { startBulkDeletionFallbackScheduler } = require('./services/bulkMemberDeletionJobService');
         startBulkDeletionFallbackScheduler();
+        startPlatformMonitoringScheduler();
       }
     });
 
@@ -584,6 +586,7 @@ const startServer = async () => {
       stopBiometricRetryScheduler();
       stopMembershipExpiryScheduler();
       stopSaasRenewalScheduler();
+      stopPlatformMonitoringScheduler();
       stopOutboxWorker();
       try {
         const { stopMigrationFallbackWorker } = require('./services/migrationJobRunnerService');
