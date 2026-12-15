@@ -1,22 +1,25 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Download, Plus, RefreshCw, Send } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import PlatformLayout from '../../components/Platform/PlatformLayout';
-import PlatformDashboardView from '../../components/Platform/PlatformDashboardView';
-import PlatformTenantsView from '../../components/Platform/PlatformTenantsView';
-import PlatformFeaturesView from '../../components/Platform/PlatformFeaturesView';
-import PlatformRevenueView from '../../components/Platform/PlatformRevenueView';
-import PlatformDevicesView from '../../components/Platform/PlatformDevicesView';
-import PlatformAnnouncementsView from '../../components/Platform/PlatformAnnouncementsView';
-import PlatformSettingsView from '../../components/Platform/PlatformSettingsView';
-import PlatformHealthView from '../../components/Platform/PlatformHealthView';
-import PlatformSupportView from '../../components/Platform/PlatformSupportView';
-import PlatformUsersView from '../../components/Platform/PlatformUsersView';
-import PlatformAuditSecurityView from '../../components/Platform/PlatformAuditSecurityView';
 import platformService from '../../services/platformService';
 import saasBillingService from '../../services/saasBillingService';
-import PlatformBillingAdmin from '../Admin/PlatformBillingAdmin';
 import NotFound from '../../components/UI/NotFound';
+
+const PlatformDashboardView = lazy(() => import('../../components/Platform/PlatformDashboardView'));
+const PlatformTenantsView = lazy(() => import('../../components/Platform/PlatformTenantsView'));
+const PlatformFeaturesView = lazy(() => import('../../components/Platform/PlatformFeaturesView'));
+const PlatformRevenueView = lazy(() => import('../../components/Platform/PlatformRevenueView'));
+const PlatformDevicesView = lazy(() => import('../../components/Platform/PlatformDevicesView'));
+const PlatformAnnouncementsView = lazy(() => import('../../components/Platform/PlatformAnnouncementsView'));
+const PlatformSettingsView = lazy(() => import('../../components/Platform/PlatformSettingsView'));
+const PlatformHealthView = lazy(() => import('../../components/Platform/PlatformHealthView'));
+const PlatformOperationsPanel = lazy(() => import('../../components/Platform/PlatformOperationsPanel'));
+const PlatformBackupsView = lazy(() => import('../../components/Platform/PlatformBackupsView'));
+const PlatformSupportView = lazy(() => import('../../components/Platform/PlatformSupportView'));
+const PlatformUsersView = lazy(() => import('../../components/Platform/PlatformUsersView'));
+const PlatformAuditSecurityView = lazy(() => import('../../components/Platform/PlatformAuditSecurityView'));
+const PlatformBillingAdmin = lazy(() => import('../Admin/PlatformBillingAdmin'));
 
 const VALID_SECTIONS = new Set([
   'dashboard',
@@ -30,6 +33,9 @@ const VALID_SECTIONS = new Set([
   'announcements',
   'audit',
   'health',
+  'operations',
+  'incidents',
+  'backups',
   'settings',
 ]);
 
@@ -164,7 +170,10 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
   const [userForm, setUserForm] = useState({ name: '', email: '', password: '', role: 'PLATFORM_SUPPORT' });
   const [replyDrafts, setReplyDrafts] = useState({});
 
-  const showNotice = useCallback((type, msg) => {
+  const showNotice = useCallback((arg1, arg2) => {
+    const isFirstType = ['success', 'error', 'info', 'warning'].includes(arg1);
+    const type = isFirstType ? arg1 : (['success', 'error', 'info', 'warning'].includes(arg2) ? arg2 : 'info');
+    const msg = isFirstType ? arg2 : arg1;
     setToast({ type, msg });
     setTimeout(() => setToast(null), 4000);
   }, []);
@@ -524,6 +533,7 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
           </div>
         )}
 
+        <Suspense fallback={<div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-6 text-xs text-[#9CA0A8] flex items-center gap-2"><RefreshCw className="h-4 w-4 animate-spin" /> Loading workspace...</div>}>
         {section === 'not_found' && (
           <NotFound compact path={activePath} onNavigate={onNavigate} />
         )}
@@ -902,7 +912,19 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
         )}
 
         {section === 'health' && (
-          <PlatformHealthView onNotify={showNotice} />
+          <PlatformHealthView onNotify={showNotice} onNavigateSection={handleSelectSection} />
+        )}
+
+        {section === 'operations' && (
+          <PlatformOperationsPanel mode="operations" onNotify={showNotice} />
+        )}
+
+        {section === 'incidents' && (
+          <PlatformOperationsPanel mode="incidents" onNotify={showNotice} />
+        )}
+
+        {section === 'backups' && (
+          <PlatformBackupsView onNotify={showNotice} />
         )}
 
         {section === 'settings' && (
@@ -923,6 +945,7 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
             }}
           />
         )}
+        </Suspense>
       </div>
     </PlatformLayout>
   );

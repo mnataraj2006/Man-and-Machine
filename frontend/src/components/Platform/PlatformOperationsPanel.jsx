@@ -10,8 +10,14 @@ const OPS_TABS = [
   { id: 'history', label: 'Historical Metrics' },
 ];
 
-export default function PlatformOperationsPanel({ onNotify }) {
-  const [tab, setTab] = useState('incidents');
+export default function PlatformOperationsPanel({ onNotify, mode = 'all' }) {
+  const visibleTabs =
+    mode === 'incidents'
+      ? OPS_TABS.filter((t) => t.id === 'incidents')
+      : mode === 'operations'
+        ? OPS_TABS.filter((t) => t.id !== 'incidents')
+        : OPS_TABS;
+  const [tab, setTab] = useState(mode === 'operations' ? 'outbox' : 'incidents');
   const [loading, setLoading] = useState(false);
 
   // Incidents & Alerts
@@ -101,24 +107,30 @@ export default function PlatformOperationsPanel({ onNotify }) {
     <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-bold text-[#F5F5F7]">Operations, Recovery &amp; Incident Center</h2>
+          <h2 className="text-sm font-bold text-[#F5F5F7]">
+            {mode === 'incidents' ? 'Incidents & Operational Alerts' : mode === 'operations' ? 'Operations & Recovery Center' : 'Operations, Recovery & Incident Center'}
+          </h2>
           <p className="text-xs text-[#9CA0A8]">
-            Manage incidents, deduplicated alerts, dead-letter outbox recovery, migrations, webhooks, and historical metrics.
+            {mode === 'incidents'
+              ? 'Investigate active operational incidents, acknowledge deduplicated alerts, and record verified resolutions.'
+              : 'Manage durable outbox dead-letters, platform-wide migrations, communication/payment health, and historical metrics.'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex flex-wrap rounded-lg border border-[#2A2A32] bg-[#111114] p-0.5 text-xs">
-            {OPS_TABS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setTab(t.id)}
-                className={`px-2.5 py-1.5 rounded-md font-semibold cursor-pointer ${tab === t.id ? 'bg-[#D62E1F] text-white' : 'text-[#9CA0A8] hover:text-white'}`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+          {visibleTabs.length > 1 && (
+            <div className="inline-flex flex-wrap rounded-lg border border-[#2A2A32] bg-[#111114] p-0.5 text-xs">
+              {visibleTabs.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setTab(t.id)}
+                  className={`px-2.5 py-1.5 rounded-md font-semibold cursor-pointer ${tab === t.id ? 'bg-[#D62E1F] text-white' : 'text-[#9CA0A8] hover:text-white'}`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          )}
           <button
             type="button"
             onClick={loadTab}

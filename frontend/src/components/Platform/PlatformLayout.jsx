@@ -2,11 +2,16 @@ import React, { useState, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Activity,
+  AlertTriangle,
   Bell,
   Building2,
+  ChevronDown,
+  ChevronRight,
   Cpu,
   CreditCard,
   FileText,
+  HardDrive,
+  Layers,
   LayoutDashboard,
   LifeBuoy,
   LogOut,
@@ -22,28 +27,35 @@ import DashboardMobileDrawer from '../UI/DashboardMobileDrawer.jsx';
 import BrandLogo from '../Brand/BrandLogo.jsx';
 import { DEFAULT_SAAS_BRAND, applyTenantTheme } from '../../config/branding.js';
 
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+
+const ROLE_ALLOWED_SECTIONS = {
+  PLATFORM_OWNER: null, // all
+  PLATFORM_ADMIN: new Set(['dashboard', 'tenants', 'plans', 'features', 'revenue', 'health', 'operations', 'devices', 'incidents', 'support', 'announcements', 'audit', 'backups', 'settings']),
+  PLATFORM_SUPPORT: new Set(['dashboard', 'tenants', 'devices', 'support']),
+  PLATFORM_FINANCE: new Set(['dashboard', 'plans', 'revenue']),
+  PLATFORM_TECHNICAL_SUPPORT: new Set(['dashboard', 'health', 'operations', 'devices', 'incidents', 'support']),
+};
+
 const NAV_GROUPS = [
   {
-    group: 'Overview',
+    group: 'Workspace',
     items: [
-      { key: 'dashboard', path: '/platform/dashboard', label: 'Overview & Revenue', icon: LayoutDashboard },
-      { key: 'health', path: '/platform/health', label: 'System Health', icon: Activity },
-    ],
-  },
-  {
-    group: 'Tenants & Billing',
-    items: [
-      { key: 'tenants', path: '/platform/tenants', label: 'Tenants & Onboarding', icon: Building2 },
-      { key: 'plans', path: '/platform/plans', label: 'Plans & Subscriptions', icon: CreditCard },
+      { key: 'dashboard', path: '/platform/dashboard', label: 'Overview', icon: LayoutDashboard },
+      { key: 'tenants', path: '/platform/tenants', label: 'Gyms', icon: Building2 },
+      { key: 'plans', path: '/platform/plans', label: 'Plans', icon: CreditCard },
       { key: 'features', path: '/platform/features', label: 'Features', icon: ShieldCheck },
-      { key: 'revenue', path: '/platform/revenue', label: 'Revenue & Invoices', icon: CreditCard },
+      { key: 'revenue', path: '/platform/revenue', label: 'Revenue', icon: CreditCard },
     ],
   },
   {
-    group: 'Operations & Fleet',
+    group: 'Operations',
     items: [
-      { key: 'devices', path: '/platform/devices', label: 'Biometric Fleet', icon: Cpu },
-      { key: 'support', path: '/platform/support', label: 'Support Tickets', icon: LifeBuoy },
+      { key: 'health', path: '/platform/health', label: 'System Health', icon: Activity },
+      { key: 'operations', path: '/platform/operations', label: 'Operations', icon: Layers },
+      { key: 'devices', path: '/platform/devices', label: 'Device Fleet', icon: Cpu },
+      { key: 'incidents', path: '/platform/incidents', label: 'Incidents & Alerts', icon: AlertTriangle },
+      { key: 'support', path: '/platform/support', label: 'Support', icon: LifeBuoy },
       { key: 'announcements', path: '/platform/announcements', label: 'Announcements', icon: Bell },
     ],
   },
@@ -51,8 +63,9 @@ const NAV_GROUPS = [
     group: 'Governance',
     items: [
       { key: 'users', path: '/platform/users', label: 'Platform Users', icon: Users },
-      { key: 'audit', path: '/platform/audit', label: 'Audit Logs', icon: FileText },
-      { key: 'settings', path: '/platform/settings', label: 'Platform Settings', icon: Settings },
+      { key: 'audit', path: '/platform/audit', label: 'Audit & Security', icon: FileText },
+      { key: 'backups', path: '/platform/backups', label: 'Backups & Recovery', icon: HardDrive },
+      { key: 'settings', path: '/platform/settings', label: 'Settings', icon: Settings },
     ],
   },
 ];
@@ -61,26 +74,66 @@ const FLAT_NAV = NAV_GROUPS.flatMap((g) => g.items);
 
 const formatPlatformRoleLabel = (role) => {
   const normalized = String(role || '').toUpperCase();
-  if (normalized === 'PLATFORM_OWNER' || normalized === 'PLATFORM_ADMIN') return 'Platform Admin';
+  if (normalized === 'PLATFORM_OWNER') return 'Platform Owner';
+  if (normalized === 'PLATFORM_ADMIN') return 'Platform Admin';
   if (normalized === 'PLATFORM_SUPPORT') return 'Platform Support';
   if (normalized === 'PLATFORM_FINANCE') return 'Platform Finance';
-  return 'Platform Admin';
+  if (normalized === 'PLATFORM_TECHNICAL_SUPPORT') return 'Tech Support';
+  return 'Platform Staff';
 };
 
 export default function PlatformLayout({ activeSection, onSelectSection, onNavigate, children }) {
   const rrNavigate = useNavigate();
   const user = authService.getUser();
-  const { resolvedTheme } = useTheme();
+  useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [collapsedGroups, setCollapsedGroups] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('mm_platform_nav_collapsed') || '{}');
+    } catch {
+      return {};
+    }
+  });
+  const [brandSubtitle, setBrandSubtitle] = useState('SaaS Control Center');
+
+  const allowedSet = ROLE_ALLOWED_SECTIONS[String(user?.role || '').toUpperCase()] || null;
+  const visibleGroups = NAV_GROUPS.map((g) => ({
+    ...g,
+    items: allowedSet ? g.items.filter((i) => allowedSet.has(i.key)) : g.items,
+  })).filter((g) => g.items.length > 0);
+  const visibleFlatNav = visibleGroups.flatMap((g) => g.items);
+
+  const toggleGroup = (groupName) => {
+    setCollapsedGroups((prev) => {
+      const next = { ...prev, [groupName]: !prev[groupName] };
+      try {
+        localStorage.setItem('mm_platform_nav_collapsed', JSON.stringify(next));
+      } catch (_) {}
+      return next;
+    });
+  };
 
   const closeDrawer = useCallback(() => setMobileMenuOpen(false), []);
-  const activeItem = FLAT_NAV.find((i) => i.key === activeSection) || FLAT_NAV[0];
+  const activeItem = visibleFlatNav.find((i) => i.key === activeSection) || FLAT_NAV.find((i) => i.key === activeSection) || FLAT_NAV[0];
 
   useEffect(() => {
-    applyTenantTheme({
-      appName: `${DEFAULT_SAAS_BRAND.appName} Control Center`,
-      faviconUrl: DEFAULT_SAAS_BRAND.faviconSvgPath,
-    });
+    let active = true;
+    fetch(`${API_BASE_URL}/platform/branding/public`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        const appName = data.businessName || `${DEFAULT_SAAS_BRAND.appName} Control Center`;
+        const faviconUrl = data.platformBranding?.faviconUrl || DEFAULT_SAAS_BRAND.faviconSvgPath;
+        if (data.platformBranding?.loginSubtitle) {
+          setBrandSubtitle(data.platformBranding.loginSubtitle);
+        }
+        applyTenantTheme({ appName, faviconUrl });
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
     if (typeof document !== 'undefined') {
       document.title = `${activeItem?.label || 'Control Center'} | ${DEFAULT_SAAS_BRAND.appName}`;
     }
@@ -101,37 +154,47 @@ export default function PlatformLayout({ activeSection, onSelectSection, onNavig
       <aside className="hidden lg:flex w-64 shrink-0 border-r border-[#2A2A32] bg-[#111114] flex-col justify-between sticky top-0 h-screen z-30">
         <div className="flex flex-col min-h-0 flex-1">
           <div className="px-5 py-4 border-b border-[#202027] flex items-center shrink-0">
-            <BrandLogo variant="horizontal" theme="auto" size="md" subtitle="SaaS Control Center" />
+            <BrandLogo variant="horizontal" theme="auto" size="md" subtitle={brandSubtitle} />
           </div>
 
-          <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5" aria-label="Platform control navigation">
-            {NAV_GROUPS.map((group) => (
-              <div key={group.group} className="space-y-1">
-                <div className="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#9CA0A8]">
-                  {group.group}
+          <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-4" aria-label="Platform control navigation">
+            {visibleGroups.map((group) => {
+              const isCollapsed = Boolean(collapsedGroups[group.group]);
+              return (
+                <div key={group.group} className="space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(group.group)}
+                    aria-expanded={!isCollapsed}
+                    className="w-full px-3 py-1 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#9CA0A8] hover:text-[#F5F5F7] cursor-pointer"
+                  >
+                    <span>{group.group}</span>
+                    {isCollapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                  </button>
+                  {!isCollapsed &&
+                    group.items.map((item) => {
+                      const Icon = item.icon;
+                      const active = activeSection === item.key;
+                      return (
+                        <button
+                          key={item.key}
+                          type="button"
+                          onClick={() => onSelectSection(item.key)}
+                          aria-current={active ? 'page' : undefined}
+                          className={`w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#F24B3D] ${
+                            active
+                              ? 'bg-[#D62E1F] text-white font-semibold shadow-sm'
+                              : 'text-[#C2C5CC] hover:bg-[#1E1E24] hover:text-[#F5F5F7]'
+                          }`}
+                        >
+                          <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                          <span className="truncate">{item.label}</span>
+                        </button>
+                      );
+                    })}
                 </div>
-                {group.items.map((item) => {
-                  const Icon = item.icon;
-                  const active = activeSection === item.key;
-                  return (
-                    <button
-                      key={item.key}
-                      type="button"
-                      onClick={() => onSelectSection(item.key)}
-                      aria-current={active ? 'page' : undefined}
-                      className={`w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors cursor-pointer ${
-                        active
-                          ? 'bg-[#D62E1F] text-white font-semibold shadow-sm'
-                          : 'text-[#C2C5CC] hover:bg-[#1E1E24] hover:text-[#F5F5F7]'
-                      }`}
-                    >
-                      <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                      <span className="truncate">{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
+              );
+            })}
           </nav>
         </div>
 
@@ -204,7 +267,7 @@ export default function PlatformLayout({ activeSection, onSelectSection, onNavig
         onClose={closeDrawer}
         portalLabel="SAAS CONTROL CENTER"
         navLabel="Platform mobile navigation"
-        navItems={FLAT_NAV}
+        navItems={visibleFlatNav}
         isItemActive={(item) => activeSection === item.key}
         onNavigate={(path) => {
           const match = FLAT_NAV.find((n) => n.path === path);

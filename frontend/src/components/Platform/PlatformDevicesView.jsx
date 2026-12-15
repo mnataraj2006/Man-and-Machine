@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import platformService from '../../services/platformService';
 import {
   Activity,
   AlertTriangle,
@@ -87,6 +88,8 @@ export default function PlatformDevicesView({
   const [disablePrompt, setDisablePrompt] = useState(null);
   const [disableReason, setDisableReason] = useState('');
   const [busyAction, setBusyAction] = useState(false);
+  const [diagData, setDiagData] = useState(null);
+  const [diagLoading, setDiagLoading] = useState(false);
 
   const items = devicesData?.items || [];
   const summary = devicesData?.summary || {};
@@ -750,7 +753,43 @@ export default function PlatformDevicesView({
                     >
                       Query Device Users
                     </button>
+                    <button
+                      type="button"
+                      disabled={diagLoading}
+                      onClick={async () => {
+                        setDiagLoading(true);
+                        try {
+                          const res = await platformService.getDeviceDiagnostics(deviceDetail.device._id);
+                          setDiagData(res);
+                        } catch {
+                          setDiagData({ diagnosedStage: 'UNAVAILABLE', timeline: [] });
+                        } finally {
+                          setDiagLoading(false);
+                        }
+                      }}
+                      className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 font-semibold text-amber-200 hover:bg-amber-500/20 cursor-pointer"
+                    >
+                      {diagLoading ? 'Diagnosing...' : 'Run Diagnostic Timeline'}
+                    </button>
                   </div>
+
+                  {diagData && (
+                    <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-3 space-y-2 text-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold uppercase text-white text-[11px]">Diagnostic Stage</span>
+                        <span className="font-mono font-bold text-amber-300">{diagData.diagnosedStage}</span>
+                      </div>
+                      <div className="text-[11px] text-[#9CA0A8]">
+                        Pipeline: Request Created → Queued → Bridge/Device Delivery → Acknowledged → Reconciled
+                      </div>
+                      {(diagData.timeline || []).slice(0, 5).map((t) => (
+                        <div key={t._id} className="flex justify-between border-t border-[#202027] pt-1 text-[11px]">
+                          <span className="font-mono text-white">{t.commandType} ({t.status})</span>
+                          <span className="text-rose-300 truncate max-w-xs">{t.failureReason || 'OK'}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
 
                   {/* Device Commands & Logs */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
