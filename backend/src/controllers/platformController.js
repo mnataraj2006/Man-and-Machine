@@ -33,7 +33,10 @@ const getMe = async (req, res) => {
 
 const getDashboard = async (req, res, next) => {
   try {
-    const data = await platformService.getPlatformDashboard({ days: req.query?.days });
+    const data = await platformService.getPlatformDashboard({
+      days: req.query?.days,
+      environment: req.query?.environment,
+    });
     res.status(200).json({ success: true, ...data });
   } catch (err) {
     next(err);
@@ -90,6 +93,19 @@ const updateTenantStatus = async (req, res, next) => {
   }
 };
 
+const resendTenantInvitation = async (req, res, next) => {
+  try {
+    const invitation = await platformService.resendTenantOwnerInvitation(
+      req.params.tenantId,
+      req.user,
+      req
+    );
+    res.status(200).json({ success: true, invitation });
+  } catch (err) {
+    next(err);
+  }
+};
+
 const listPayments = async (req, res, next) => {
   try {
     const data = await platformService.listPlatformBillingPayments(req.query);
@@ -123,6 +139,23 @@ const exportRevenueCsv = async (req, res, next) => {
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', 'attachment; filename="man-and-machine-saas-revenue.csv"');
     res.status(200).send(csv);
+  } catch (err) {
+    next(err);
+  }
+};
+
+const downloadPlatformInvoice = async (req, res, next) => {
+  try {
+    const SaasInvoice = require('../models/SaasInvoice');
+    const saasSubscriptionService = require('../services/saasSubscriptionService');
+    const inv = await SaasInvoice.findById(req.params.id).lean();
+    if (!inv) {
+      return res.status(404).json({ success: false, message: 'SaaS invoice not found.' });
+    }
+    const html = await saasSubscriptionService.generateInvoiceHtml(inv._id, inv.tenantId);
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${inv.invoiceNumber || 'saas-invoice'}.html"`);
+    res.status(200).send(html);
   } catch (err) {
     next(err);
   }
@@ -276,8 +309,17 @@ const updatePlatformUser = async (req, res, next) => {
 
 const getOnboardingOverview = async (req, res, next) => {
   try {
-    const tenants = await platformService.getOnboardingOverview();
-    res.status(200).json({ success: true, tenants });
+    const data = await platformService.getOnboardingOverview();
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const retryOnboarding = async (req, res, next) => {
+  try {
+    const provisioned = await platformService.retryOnboardingProvisioning(req.params.id, req.user, req);
+    res.status(200).json({ success: true, provisioned });
   } catch (err) {
     next(err);
   }
@@ -475,6 +517,26 @@ const listActiveSupportAccess = async (req, res, next) => {
   try {
     const sessions = await platformService.listActiveSupportAccess(req.user);
     res.status(200).json({ success: true, sessions });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getSupportAccessSnapshot = async (req, res, next) => {
+  try {
+    const PlatformSupportAccessSession = require('../models/PlatformSupportAccessSession');
+    const session = await PlatformSupportAccessSession.findById(req.params.id).lean();
+    if (!session || String(session.supportUserId) !== String(req.user._id)) {
+      return res.status(403).json({ success: false, message: 'Forbidden: support session not found for current user.' });
+    }
+    if (session.status !== 'ACTIVE' || new Date(session.expiresAt) <= new Date()) {
+      if (session.status === 'ACTIVE') {
+        await PlatformSupportAccessSession.updateOne({ _id: session._id }, { $set: { status: 'EXPIRED' } });
+      }
+      return res.status(403).json({ success: false, code: 'SUPPORT_SESSION_EXPIRED', message: 'Support access session has expired or been revoked.' });
+    }
+    const overview = await platformService.getTenantFullOverview(session.tenantId);
+    res.status(200).json({ success: true, readOnly: true, session, overview });
   } catch (err) {
     next(err);
   }
@@ -714,10 +776,12 @@ module.exports = {
   createTenant,
   updateTenant,
   updateTenantStatus,
+  resendTenantInvitation,
   listPayments,
   listInvoices,
   getRevenueReport,
   exportRevenueCsv,
+  downloadPlatformInvoice,
   listDeviceFleet,
   getDeviceDetail,
   queueDeviceCommand,
@@ -733,6 +797,7 @@ module.exports = {
   createPlatformUser,
   updatePlatformUser,
   getOnboardingOverview,
+  retryOnboarding,
   listAnnouncements,
   sendAnnouncement,
   updateAnnouncement,
@@ -753,4 +818,5 @@ module.exports = {
   startSupportAccess,
   revokeSupportAccess,
   listActiveSupportAccess,
+  getSupportAccessSnapshot,
 };

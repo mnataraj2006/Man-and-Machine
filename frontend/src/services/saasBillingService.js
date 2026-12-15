@@ -264,6 +264,13 @@ class SaasBillingService {
     });
   }
 
+  refundPayment(paymentId, payload) {
+    return this.request(`/platform/payments/${paymentId}/refund`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
   getPlatformConfig() {
     return this.request('/platform/config');
   }

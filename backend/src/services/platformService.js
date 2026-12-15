@@ -160,8 +160,27 @@ function buildDateBuckets(days) {
   return buckets;
 }
 
-async function getPlatformDashboard({ days = 30 } = {}) {
+async function getPlatformDashboard({ days = 30, environment = 'LIVE' } = {}) {
   const safeDays = [7, 30, 90].includes(Number(days)) ? Number(days) : 30;
+  const envMode = ['LIVE', 'SANDBOX', 'ALL'].includes(String(environment || 'LIVE').toUpperCase())
+    ? String(environment || 'LIVE').toUpperCase()
+    : 'LIVE';
+  const tenantEnvFilter =
+    envMode === 'LIVE'
+      ? { isTestTenant: { $ne: true } }
+      : envMode === 'SANDBOX'
+      ? { isTestTenant: true }
+      : {};
+  const matchingTenants = await Tenant.find(tenantEnvFilter).select('_id').lean();
+  const scopedTenantIds = matchingTenants.map((t) => t._id);
+  const tenantScopeMatch = envMode === 'ALL' ? {} : { tenantId: { $in: scopedTenantIds } };
+  const saasPaymentEnvMatch =
+    envMode === 'LIVE'
+      ? { environment: { $ne: 'SANDBOX' }, isTestTransaction: { $ne: true } }
+      : envMode === 'SANDBOX'
+      ? { $or: [{ environment: 'SANDBOX' }, { isTestTransaction: true }] }
+      : {};
+
   const now = new Date();
   const startOfToday = new Date(now);
   startOfToday.setHours(0, 0, 0, 0);
@@ -197,14 +216,15 @@ async function getPlatformDashboard({ days = 30 } = {}) {
     recentEmployees,
   ] = await Promise.all([
     saasSubscriptionService.getPlatformAnalytics(),
-    Tenant.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
-    Branch.find({})
+    Tenant.aggregate([{ $match: tenantEnvFilter }, { $group: { _id: '$status', count: { $sum: 1 } } }]),
+    Branch.find(tenantScopeMatch)
       .select('name city code isActive tenantId createdAt')
       .populate('tenantId', 'name slug status')
       .sort({ isActive: -1, createdAt: 1 })
       .lean(),
-    ClientProfile.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+    ClientProfile.aggregate([{ $match: tenantScopeMatch }, { $group: { _id: '$status', count: { $sum: 1 } } }]),
     Membership.aggregate([
+      { $match: tenantScopeMatch },
       {
         $group: {
           _id: null,
@@ -228,11 +248,11 @@ async function getPlatformDashboard({ days = 30 } = {}) {
         },
       },
     ]),
-    Employee.countDocuments({}),
-    Employee.countDocuments({ status: { $ne: 'INACTIVE' } }),
-    TrainerProfile.countDocuments({}),
+    Employee.countDocuments(tenantScopeMatch),
+    Employee.countDocuments({ ...tenantScopeMatch, status: { $ne: 'INACTIVE' } }),
+    TrainerProfile.countDocuments(tenantScopeMatch),
     Attendance.aggregate([
-      { $match: { checkInTime: { $gte: startOfToday } } },
+      { $match: { ...tenantScopeMatch, checkInTime: { $gte: startOfToday } } },
       {
         $group: {
           _id: null,
@@ -256,7 +276,7 @@ async function getPlatformDashboard({ days = 30 } = {}) {
       },
     ]),
     Payment.aggregate([
-      { $match: { status: 'PAID' } },
+      { $match: { ...tenantScopeMatch, status: 'PAID' } },
       {
         $group: {
           _id: null,
@@ -268,6 +288,7 @@ async function getPlatformDashboard({ days = 30 } = {}) {
       },
     ]),
     BiometricDevice.aggregate([
+      { $match: tenantScopeMatch },
       {
         $group: {
           _id: null,
@@ -277,26 +298,26 @@ async function getPlatformDashboard({ days = 30 } = {}) {
         },
       },
     ]),
-    SaasPayment.countDocuments({ status: 'FAILED' }),
-    SupportTicket.countDocuments({ status: { $in: ['OPEN', 'IN_PROGRESS'] } }),
+    SaasPayment.countDocuments({ status: 'FAILED', ...saasPaymentEnvMatch }),
+    SupportTicket.countDocuments({ ...tenantScopeMatch, status: { $in: ['OPEN', 'IN_PROGRESS'] } }),
     ClientProfile.aggregate([
-      { $match: { status: 'ACTIVE', branchId: { $ne: null } } },
+      { $match: { ...tenantScopeMatch, status: 'ACTIVE', branchId: { $ne: null } } },
       { $group: { _id: '$branchId', count: { $sum: 1 } } },
     ]),
     Membership.aggregate([
-      { $match: { status: 'ACTIVE', branchId: { $ne: null } } },
+      { $match: { ...tenantScopeMatch, status: 'ACTIVE', branchId: { $ne: null } } },
       { $group: { _id: '$branchId', count: { $sum: 1 } } },
     ]),
     Attendance.aggregate([
-      { $match: { checkInTime: { $gte: startOfToday }, branchId: { $ne: null } } },
+      { $match: { ...tenantScopeMatch, checkInTime: { $gte: startOfToday }, branchId: { $ne: null } } },
       { $group: { _id: '$branchId', count: { $sum: 1 } } },
     ]),
     Payment.aggregate([
-      { $match: { status: 'PAID', date: { $gte: startOfMonth }, branchId: { $ne: null } } },
+      { $match: { ...tenantScopeMatch, status: 'PAID', date: { $gte: startOfMonth }, branchId: { $ne: null } } },
       { $group: { _id: '$branchId', total: { $sum: '$amount' } } },
     ]),
     Membership.aggregate([
-      { $match: { createdAt: { $gte: trendStart } } },
+      { $match: { ...tenantScopeMatch, createdAt: { $gte: trendStart } } },
       {
         $group: {
           _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
@@ -305,7 +326,7 @@ async function getPlatformDashboard({ days = 30 } = {}) {
       },
     ]),
     Payment.aggregate([
-      { $match: { status: 'PAID', date: { $gte: trendStart } } },
+      { $match: { ...tenantScopeMatch, status: 'PAID', date: { $gte: trendStart } } },
       {
         $group: {
           _id: { $dateToString: { format: '%Y-%m-%d', date: '$date' } },
@@ -314,7 +335,7 @@ async function getPlatformDashboard({ days = 30 } = {}) {
       },
     ]),
     Attendance.aggregate([
-      { $match: { checkInTime: { $gte: trendStart } } },
+      { $match: { ...tenantScopeMatch, checkInTime: { $gte: trendStart } } },
       {
         $group: {
           _id: { $dateToString: { format: '%Y-%m-%d', date: '$checkInTime' } },
@@ -322,27 +343,27 @@ async function getPlatformDashboard({ days = 30 } = {}) {
         },
       },
     ]),
-    ClientProfile.find({})
+    ClientProfile.find(tenantScopeMatch)
       .select('name branchId createdAt')
       .populate('branchId', 'name city')
       .sort({ createdAt: -1 })
       .limit(4)
       .lean(),
-    Membership.find({})
+    Membership.find(tenantScopeMatch)
       .select('planName status branchId userId createdAt')
       .populate('branchId', 'name city')
       .populate('userId', 'name')
       .sort({ createdAt: -1 })
       .limit(4)
       .lean(),
-    Payment.find({ status: 'PAID' })
+    Payment.find({ ...tenantScopeMatch, status: 'PAID' })
       .select('amount description branchId userId date createdAt')
       .populate('branchId', 'name city')
       .populate('userId', 'name')
       .sort({ date: -1 })
       .limit(4)
       .lean(),
-    Employee.find({})
+    Employee.find(tenantScopeMatch)
       .select('name role branchId createdAt')
       .populate('branchId', 'name city')
       .sort({ createdAt: -1 })
@@ -498,6 +519,7 @@ async function getPlatformDashboard({ days = 30 } = {}) {
     .slice(0, 10);
 
   return {
+    environment: envMode,
     periodDays: safeDays,
     summary: {
       branches: {
@@ -549,7 +571,7 @@ async function getPlatformDashboard({ days = 30 } = {}) {
     alerts,
     recentActivity,
     businessOverview: {
-      totalTenants: saasAnalytics.totalGyms,
+      totalTenants: envMode === 'LIVE' ? saasAnalytics.totalGyms : scopedTenantIds.length,
       tenantStatusCounts: tenantCounts,
       subscriptionStatusCounts: saasAnalytics.statusCounts,
       totalBranches: activeBranches,
@@ -722,11 +744,14 @@ async function getTenantFullOverview(tenantId) {
 
   const [
     owner,
+    staffUsers,
     branches,
     billingOverview,
     devices,
+    bridges,
     tickets,
     auditLogs,
+    activeSupportSession,
     totalMembersCount,
     activeMembersCount,
     employeesCount,
@@ -738,12 +763,23 @@ async function getTenantFullOverview(tenantId) {
     recentAttendance,
     monthRevenueAgg,
   ] = await Promise.all([
-    User.findOne({ tenantId, role: 'ADMIN' }).select('name email phone status lastLoginAt createdAt').lean(),
+    User.findOne({ tenantId, role: { $in: ['ADMIN', 'GYM_OWNER'] } })
+      .select('name email phone role status activationTokenExpires lastLoginAt createdAt')
+      .lean(),
+    User.find({ tenantId, role: { $in: ['ADMIN', 'GYM_OWNER', 'GYM_ADMIN', 'TRAINER', 'EMPLOYEE'] } })
+      .select('name email phone role status branchId lastLoginAt createdAt')
+      .sort({ createdAt: 1 })
+      .limit(50)
+      .lean(),
     Branch.find({ tenantId }).sort({ createdAt: 1 }).lean(),
     saasSubscriptionService.getTenantBillingOverview(tenantId),
     BiometricDevice.find({ tenantId }).select('-admsSecretKey -discoveredUsers').lean(),
+    BridgeRegistration.find({ tenantId }).select('bridgeId bridgeName status softwareVersion lastHeartbeatAt queuePending branchId').lean(),
     SupportTicket.find({ tenantId }).sort({ createdAt: -1 }).limit(20).lean(),
     PlatformAuditLog.find({ tenantId }).sort({ createdAt: -1 }).limit(30).populate('actorUserId', 'name role').lean(),
+    PlatformSupportAccessSession.findOne({ tenantId, status: 'ACTIVE', expiresAt: { $gt: now } })
+      .populate('supportUserId', 'name email role')
+      .lean(),
     ClientProfile.countDocuments({ tenantId }),
     ClientProfile.countDocuments({ tenantId, status: 'ACTIVE' }),
     Employee.countDocuments({ tenantId, status: 'ACTIVE' }),
@@ -772,7 +808,10 @@ async function getTenantFullOverview(tenantId) {
   return {
     tenant,
     owner,
+    users: staffUsers,
     branches,
+    bridges,
+    activeSupportSession,
     subscription: billingOverview.entitlements?.subscription || null,
     entitlements: billingOverview.entitlements,
     billingHistory: {
@@ -819,12 +858,77 @@ function buildTenantSlug(name, explicitSlug) {
   return base || `tenant-${crypto.randomBytes(3).toString('hex')}`;
 }
 
+async function sendOwnerActivationInvitation({ user, tenant, branchName, actor }) {
+  const rawToken = crypto.randomBytes(32).toString('hex');
+  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+  const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
+
+  user.activationTokenHash = tokenHash;
+  user.activationTokenExpires = expiresAt;
+  user.status = 'PENDING_ACTIVATION';
+  await user.save();
+
+  const frontendBase = String(process.env.CLIENT_URL || process.env.FRONTEND_URL || 'http://localhost:5173')
+    .split(',')[0]
+    .trim()
+    .replace(/\/+$/, '');
+  const activationUrl = `${frontendBase}/activate-account/${rawToken}`;
+
+  let invitationSent = false;
+  let invitationError = '';
+  try {
+    const emailService = require('./emailService');
+    const res = await emailService.sendEmail({
+      tenantId: tenant._id,
+      to: user.email,
+      subject: `Activate your GymOS Owner Account — ${tenant.name}`,
+      html: `
+        <p>Hello ${user.name},</p>
+        <p>Your gym workspace <strong>${tenant.name}</strong> (${branchName || 'Main Branch'}) has been provisioned on GymOS.</p>
+        <p>Click the secure link below to set your password and activate your account (valid for 72 hours):</p>
+        <p><a href="${activationUrl}">Activate GymOS Account</a></p>
+        <p>If you did not expect this invitation, please contact platform support.</p>
+      `,
+      text: `Hello ${user.name}, activate your GymOS account for ${tenant.name} within 72 hours: ${activationUrl}`,
+    });
+    invitationSent = Boolean(res?.success !== false);
+  } catch (err) {
+    invitationError = err?.message || 'Email delivery unavailable';
+  }
+
+  return {
+    invitationSent,
+    invitationError,
+    expiresAt: expiresAt.toISOString(),
+    invitedBy: actor?._id || null,
+  };
+}
+
 async function createTenant(payload = {}, actor, req = null) {
   const name = String(payload.name || '').trim();
   if (!name) {
     const err = new Error('Tenant / gym name is required.');
     err.statusCode = 400;
     throw err;
+  }
+
+  const saveAsDraft = Boolean(payload.saveAsDraft);
+  const ownerName = String(payload.ownerName || '').trim();
+  const ownerEmail = String(payload.ownerEmail || payload.contactEmail || '').trim().toLowerCase();
+  const ownerPhone = String(payload.ownerPhone || payload.contactPhone || '').trim();
+
+  if (!saveAsDraft) {
+    if (!ownerName || !ownerEmail || !ownerPhone) {
+      const err = new Error('Owner name, email, and phone are required to provision an active gym tenant (or save as onboarding draft).');
+      err.statusCode = 400;
+      throw err;
+    }
+    const existingUser = await User.findOne({ email: ownerEmail }).select('_id email').lean();
+    if (existingUser) {
+      const err = new Error(`An account with email "${ownerEmail}" already exists.`);
+      err.statusCode = 409;
+      throw err;
+    }
   }
 
   let slug = buildTenantSlug(name, payload.slug);
@@ -834,19 +938,20 @@ async function createTenant(payload = {}, actor, req = null) {
   }
 
   const validStatuses = ['ACTIVE', 'INACTIVE', 'SUSPENDED'];
-  const status = validStatuses.includes(payload.status) ? payload.status : 'ACTIVE';
+  const status = saveAsDraft ? 'INACTIVE' : validStatuses.includes(payload.status) ? payload.status : 'ACTIVE';
 
   const tenant = await Tenant.create({
     name,
     slug,
-    contactEmail: String(payload.contactEmail || '').trim().toLowerCase(),
-    contactPhone: String(payload.contactPhone || '').trim(),
+    contactEmail: String(payload.contactEmail || ownerEmail || '').trim().toLowerCase(),
+    contactPhone: String(payload.contactPhone || ownerPhone || '').trim(),
     address: String(payload.address || '').trim(),
     city: String(payload.city || '').trim(),
     state: String(payload.state || '').trim(),
     country: String(payload.country || 'India').trim(),
     website: String(payload.website || '').trim(),
     status,
+    isTestTenant: Boolean(payload.isTestTenant),
   });
 
   const branchCodeBase = slug
@@ -864,25 +969,127 @@ async function createTenant(payload = {}, actor, req = null) {
     city: String(payload.city || 'Headquarters').trim(),
     code: branchCode,
     address: String(payload.address || '').trim(),
-    phone: String(payload.contactPhone || '').trim(),
-    email: String(payload.contactEmail || '').trim().toLowerCase(),
+    phone: String(payload.contactPhone || ownerPhone || '').trim(),
+    email: String(payload.contactEmail || ownerEmail || '').trim().toLowerCase(),
     openingHours: String(payload.openingHours || '05:30 AM - 10:00 PM').trim(),
     isActive: status === 'ACTIVE',
+  });
+
+  let ownerUser = null;
+  let invitation = null;
+  if (!saveAsDraft && ownerEmail) {
+    const randomPlaceholderSecret = crypto.randomBytes(24).toString('hex');
+    ownerUser = await User.create({
+      name: ownerName,
+      email: ownerEmail,
+      phone: ownerPhone,
+      password: randomPlaceholderSecret,
+      role: 'ADMIN',
+      tenantId: tenant._id,
+      branchId: branch._id,
+      status: 'PENDING_ACTIVATION',
+    });
+    invitation = await sendOwnerActivationInvitation({
+      user: ownerUser,
+      tenant,
+      branchName: branch.name,
+      actor,
+    });
+  }
+
+  let subscription = null;
+  if (payload.planId && mongoose.Types.ObjectId.isValid(payload.planId)) {
+    const trialDays = Math.max(0, Math.min(90, Number(payload.trialDays ?? 0) || 0));
+    subscription = await saasSubscriptionService.assignPlanToTenant(
+      tenant._id,
+      {
+        planId: payload.planId,
+        billingInterval: payload.billingInterval || 'MONTHLY',
+        status: trialDays > 0 ? 'TRIALING' : 'ACTIVE',
+        reason: 'Assigned during manual tenant onboarding',
+      },
+      actor
+    );
+    if (trialDays > 0 && subscription?._id) {
+      subscription.trialStartDate = new Date();
+      subscription.trialEndDate = new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000);
+      await subscription.save();
+    }
+  }
+
+  await recordAuditLog({
+    actorUserId: actor._id,
+    actorRole: actor.role,
+    action: saveAsDraft ? 'TENANT_DRAFT_CREATED' : 'TENANT_CREATED',
+    targetEntity: 'Tenant',
+    targetId: tenant._id,
+    tenantId: tenant._id,
+    newState: {
+      name: tenant.name,
+      slug: tenant.slug,
+      status: tenant.status,
+      branchId: branch._id,
+      ownerProvisioned: Boolean(ownerUser),
+      planId: payload.planId || null,
+    },
+    reason: saveAsDraft ? 'Saved as onboarding draft' : 'Created from Platform Tenants Control Center',
+    req,
+  });
+
+  const safeOwner = ownerUser
+    ? { _id: ownerUser._id, name: ownerUser.name, email: ownerUser.email, role: ownerUser.role, status: ownerUser.status }
+    : null;
+
+  return { tenant, branch, owner: safeOwner, invitation, subscription };
+}
+
+async function resendTenantOwnerInvitation(tenantId, actor, req = null) {
+  if (!mongoose.Types.ObjectId.isValid(tenantId)) {
+    const err = new Error('Invalid tenant ID.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const [tenant, branch, owner] = await Promise.all([
+    Tenant.findById(tenantId),
+    Branch.findOne({ tenantId }).sort({ createdAt: 1 }).lean(),
+    User.findOne({ tenantId, role: { $in: ['ADMIN', 'GYM_OWNER'] } }),
+  ]);
+  if (!tenant) {
+    const err = new Error('Tenant not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (!owner) {
+    const err = new Error('No owner account found for this tenant.');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (owner.status === 'ACTIVE') {
+    const err = new Error('Owner account is already activated.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const invitation = await sendOwnerActivationInvitation({
+    user: owner,
+    tenant,
+    branchName: branch?.name || 'Main Branch',
+    actor,
   });
 
   await recordAuditLog({
     actorUserId: actor._id,
     actorRole: actor.role,
-    action: 'TENANT_CREATED',
-    targetEntity: 'Tenant',
-    targetId: tenant._id,
+    action: 'TENANT_OWNER_INVITATION_RESENT',
+    targetEntity: 'User',
+    targetId: owner._id,
     tenantId: tenant._id,
-    newState: { name: tenant.name, slug: tenant.slug, status: tenant.status, branchId: branch._id },
-    reason: 'Created from Platform Tenants Control Center',
+    newState: { email: owner.email, invitationSent: invitation.invitationSent },
+    reason: 'Resent owner onboarding activation link',
     req,
   });
 
-  return { tenant, branch };
+  return invitation;
 }
 
 async function updateTenant(tenantId, payload = {}, actor, req = null) {
@@ -950,9 +1157,9 @@ async function updateTenant(tenantId, payload = {}, actor, req = null) {
 }
 
 async function updateTenantStatus(tenantId, { status, reason = '' }, actor, req = null) {
-  const valid = ['ACTIVE', 'SUSPENDED', 'INACTIVE'];
+  const valid = ['ACTIVE', 'SUSPENDED', 'INACTIVE', 'ARCHIVED'];
   if (!valid.includes(status)) {
-    const err = new Error('Invalid tenant status. Use ACTIVE, SUSPENDED, or INACTIVE.');
+    const err = new Error('Invalid tenant status. Use ACTIVE, SUSPENDED, INACTIVE, or ARCHIVED.');
     err.statusCode = 400;
     throw err;
   }
@@ -971,6 +1178,10 @@ async function updateTenantStatus(tenantId, { status, reason = '' }, actor, req 
   const previousStatus = tenant.status;
   tenant.status = status;
   await tenant.save();
+
+  await Branch.updateMany({ tenantId: tenant._id }, { $set: { isActive: status === 'ACTIVE' } });
+  const entitlementService = require('./saasUsageEntitlementService');
+  entitlementService.invalidateEntitlementCache(tenant._id);
 
   await recordAuditLog({
     actorUserId: actor._id,
@@ -1080,10 +1291,12 @@ async function listPlatformBillingPayments({
   preset = '30d',
   from = '',
   to = '',
+  environment = 'LIVE',
 } = {}) {
   const safePage = Math.max(1, Number(page) || 1);
   const safeLimit = Math.min(100, Math.max(1, Number(limit) || 25));
   const range = resolveRevenueDateRange({ preset, from, to });
+  const envMode = String(environment || 'LIVE').toUpperCase();
   const filter = buildPaymentMatchFilter({
     start: range.start,
     end: range.end,
@@ -1091,23 +1304,12 @@ async function listPlatformBillingPayments({
     planId,
     status,
     provider,
+    includeSandbox: envMode === 'ALL' || envMode === 'SANDBOX',
   });
-
-  if (search && String(search).trim()) {
-    const clean = String(search).trim();
-    const rx = new RegExp(clean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-    const [matchingTenants, matchingPlans] = await Promise.all([
-      Tenant.find({ $or: [{ name: rx }, { slug: rx }] }).distinct('_id'),
-      SaasPlan.find({ $or: [{ name: rx }, { code: rx }] }).distinct('_id'),
-    ]);
-    const orClauses = [{ providerOrderId: rx }, { providerPaymentId: rx }];
-    if (mongoose.Types.ObjectId.isValid(clean)) {
-      orClauses.push({ _id: new mongoose.Types.ObjectId(clean) });
-    }
-    if (matchingTenants.length > 0) orClauses.push({ tenantId: { $in: matchingTenants } });
-    if (matchingPlans.length > 0) orClauses.push({ planId: { $in: matchingPlans } });
-    filter.$or = orClauses;
+  if (envMode === 'SANDBOX') {
+    filter.$and = [{ $or: [{ environment: 'SANDBOX' }, { isTestTransaction: true }] }];
   }
+  await applyPaymentSearchFilter(filter, search);
 
   const [total, items] = await Promise.all([
     SaasPayment.countDocuments(filter),
@@ -1408,6 +1610,30 @@ async function getRevenueReport(query = {}) {
   };
 }
 
+function neutralizeCsvFormula(val) {
+  const str = String(val ?? '');
+  const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+async function applyPaymentSearchFilter(filter, search = '') {
+  if (!search || !String(search).trim()) return filter;
+  const clean = String(search).trim();
+  const rx = new RegExp(clean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+  const [matchingTenants, matchingPlans] = await Promise.all([
+    Tenant.find({ $or: [{ name: rx }, { slug: rx }] }).distinct('_id'),
+    SaasPlan.find({ $or: [{ name: rx }, { code: rx }] }).distinct('_id'),
+  ]);
+  const orClauses = [{ providerOrderId: rx }, { providerPaymentId: rx }];
+  if (mongoose.Types.ObjectId.isValid(clean)) {
+    orClauses.push({ _id: new mongoose.Types.ObjectId(clean) });
+  }
+  if (matchingTenants.length > 0) orClauses.push({ tenantId: { $in: matchingTenants } });
+  if (matchingPlans.length > 0) orClauses.push({ planId: { $in: matchingPlans } });
+  filter.$or = orClauses;
+  return filter;
+}
+
 async function exportRevenueCsv(actor, req = null) {
   const query = req?.query || {};
   const range = resolveRevenueDateRange({
@@ -1415,6 +1641,7 @@ async function exportRevenueCsv(actor, req = null) {
     from: query.from || '',
     to: query.to || '',
   });
+  const envMode = String(query.environment || 'LIVE').toUpperCase();
   const filter = buildPaymentMatchFilter({
     start: range.start,
     end: range.end,
@@ -1422,33 +1649,39 @@ async function exportRevenueCsv(actor, req = null) {
     planId: query.planId || '',
     status: query.status && query.status !== 'ALL' ? query.status : '',
     provider: query.provider || '',
+    includeSandbox: envMode === 'ALL' || envMode === 'SANDBOX',
   });
-  if (!filter.status) {
-    filter.status = { $in: ['CAPTURED', 'REFUNDED', 'FAILED'] };
+  if (envMode === 'SANDBOX') {
+    filter.$and = [{ $or: [{ environment: 'SANDBOX' }, { isTestTransaction: true }] }];
   }
+  if (!filter.status) {
+    filter.status = { $in: ['CAPTURED', 'REFUNDED', 'FAILED', 'CREATED'] };
+  }
+  await applyPaymentSearchFilter(filter, query.search || '');
 
   const payments = await SaasPayment.find(filter)
     .populate('tenantId', 'name slug')
     .populate('planId', 'name')
     .populate('invoiceId', 'invoiceNumber')
     .sort({ createdAt: -1 })
-    .limit(5000)
+    .limit(10000)
     .lean();
 
-  const header = 'InvoiceNumber,Tenant,Plan,Amount,RefundedAmount,Currency,Provider,OrderID,PaymentID,Status,Date\n';
+  const header = 'InvoiceNumber,Tenant,Plan,Amount,RefundedAmount,Currency,Provider,Environment,OrderID,PaymentID,Status,Date\n';
   const rows = payments
     .map((p) =>
       [
-        p.invoiceId?.invoiceNumber || '',
-        `"${String(p.tenantId?.name || '').replace(/"/g, '""')}"`,
-        `"${String(p.planId?.name || '').replace(/"/g, '""')}"`,
-        p.amount,
-        p.refundedAmount || 0,
-        p.currency,
-        p.provider,
-        p.providerOrderId || '',
-        p.providerPaymentId || '',
-        p.status,
+        neutralizeCsvFormula(p.invoiceId?.invoiceNumber || ''),
+        neutralizeCsvFormula(p.tenantId?.name || ''),
+        neutralizeCsvFormula(p.planId?.name || ''),
+        Number(p.amount || 0),
+        Number(p.refund?.amount || 0),
+        neutralizeCsvFormula(p.currency || 'INR'),
+        neutralizeCsvFormula(p.provider || ''),
+        neutralizeCsvFormula(p.environment || 'LIVE'),
+        neutralizeCsvFormula(p.providerOrderId || ''),
+        neutralizeCsvFormula(p.providerPaymentId || ''),
+        neutralizeCsvFormula(p.status || ''),
         new Date(p.paidAt || p.createdAt).toISOString(),
       ].join(',')
     )
@@ -1966,14 +2199,27 @@ async function updatePlatformUser(userId, { role, status, revokeSession }, actor
 }
 
 async function getOnboardingOverview() {
-  const tenants = await Tenant.find({}).sort({ createdAt: -1 }).limit(100).lean();
+  const PendingGymRegistration = require('../models/PendingGymRegistration');
+  const [tenants, pendingRegs] = await Promise.all([
+    Tenant.find({}).sort({ createdAt: -1 }).limit(100).lean(),
+    PendingGymRegistration.find({})
+      .select('-owner.passwordHash')
+      .populate('planId', 'name code')
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .lean(),
+  ]);
+
   const tenantIds = tenants.map((t) => t._id);
-  const [branchesAgg, plansAgg, empAgg, devAgg, subsAgg] = await Promise.all([
+  const [branchesAgg, plansAgg, empAgg, devAgg, subsAgg, owners] = await Promise.all([
     Branch.aggregate([{ $match: { tenantId: { $in: tenantIds } } }, { $group: { _id: '$tenantId', count: { $sum: 1 } } }]),
     MembershipPlan.aggregate([{ $match: { tenantId: { $in: tenantIds } } }, { $group: { _id: '$tenantId', count: { $sum: 1 } } }]),
     Employee.aggregate([{ $match: { tenantId: { $in: tenantIds } } }, { $group: { _id: '$tenantId', count: { $sum: 1 } } }]),
     BiometricDevice.aggregate([{ $match: { tenantId: { $in: tenantIds } } }, { $group: { _id: '$tenantId', count: { $sum: 1 } } }]),
     SaasSubscription.find({ tenantId: { $in: tenantIds }, status: { $in: ['TRIALING', 'ACTIVE'] } }).select('tenantId status').lean(),
+    User.find({ tenantId: { $in: tenantIds }, role: { $in: ['ADMIN', 'GYM_OWNER'] } })
+      .select('tenantId email name status activationTokenExpires')
+      .lean(),
   ]);
 
   const bSet = new Set(branchesAgg.map((x) => String(x._id)));
@@ -1981,11 +2227,14 @@ async function getOnboardingOverview() {
   const eSet = new Set(empAgg.map((x) => String(x._id)));
   const dSet = new Set(devAgg.map((x) => String(x._id)));
   const sSet = new Set(subsAgg.map((x) => String(x.tenantId)));
+  const ownerMap = new Map(owners.map((o) => [String(o.tenantId), o]));
 
-  return tenants.map((t) => {
+  const tenantProgress = tenants.map((t) => {
     const id = String(t._id);
+    const owner = ownerMap.get(id) || null;
     const checks = {
       registrationCompleted: true,
+      ownerActivated: owner ? owner.status === 'ACTIVE' : false,
       businessDetailsCompleted: Boolean(t.name && t.contactEmail),
       firstBranchCreated: bSet.has(id),
       membershipPlansConfigured: pSet.has(id),
@@ -1999,12 +2248,66 @@ async function getOnboardingOverview() {
       tenantId: t._id,
       name: t.name,
       slug: t.slug,
+      status: t.status,
+      isTestTenant: Boolean(t.isTestTenant),
+      ownerStatus: owner?.status || 'MISSING',
+      ownerEmail: owner?.email || t.contactEmail || '',
       createdAt: t.createdAt,
       checks,
       completionPercent,
-      stuck: completionPercent < 70,
+      stuck: completionPercent < 70 || owner?.status === 'PENDING_ACTIVATION',
     };
   });
+
+  return {
+    tenants: tenantProgress,
+    pendingRegistrations: pendingRegs,
+  };
+}
+
+async function retryOnboardingProvisioning(registrationId, actor, req = null) {
+  const PendingGymRegistration = require('../models/PendingGymRegistration');
+  const publicGymRegistrationService = require('./publicGymRegistrationService');
+
+  const reg = await PendingGymRegistration.findById(registrationId).select('+owner.passwordHash');
+  if (!reg) {
+    const err = new Error('Onboarding registration record not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (reg.payment?.status !== 'CAPTURED') {
+    const err = new Error('Cannot retry provisioning without a verified CAPTURED payment.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (reg.status === 'COMPLETED' && reg.activatedTenantId) {
+    const err = new Error('This registration has already been provisioned.');
+    err.statusCode = 409;
+    throw err;
+  }
+
+  const provisioned = await publicGymRegistrationService.finalizePendingRegistration({
+    pendingReg: reg,
+    paymentId: reg.payment?.paymentId || '',
+    signature: reg.payment?.signature || '',
+    source: 'PLATFORM_ADMIN_RETRY',
+  });
+  await recordAuditLog({
+    actorUserId: actor._id,
+    actorRole: actor.role,
+    action: 'ONBOARDING_PROVISIONING_RETRIED',
+    targetEntity: 'PendingGymRegistration',
+    targetId: reg._id,
+    tenantId: provisioned?.tenant?._id || reg.activatedTenantId || null,
+    newState: { status: 'COMPLETED', registrationRef: reg.registrationRef },
+    reason: 'Manual provisioning retry from Platform Onboarding Console',
+    req,
+  });
+
+  return {
+    ...provisioned,
+    tenantId: provisioned?.tenant?._id || reg.activatedTenantId || null,
+  };
 }
 
 function getAnnouncementChannelAvailability() {
@@ -3341,23 +3644,38 @@ async function getPlatformSettingsHistory({ page = 1, limit = 25, category = '' 
   return { items, pagination: { page: safePage, limit: safeLimit, total } };
 }
 
-async function startSupportAccess({ tenantId, reason, durationMinutes = 30 }, actor, req = null) {
+async function startSupportAccess({ tenantId, reason, ticketId = null, durationMinutes = 30 }, actor, req = null) {
   if (!reason || !String(reason).trim()) {
     const err = new Error('A clear reason is required to start controlled support access.');
     err.statusCode = 400;
     throw err;
   }
-  const tenant = await Tenant.findById(tenantId).select('_id name').lean();
+  const settings = await PlatformSettings.getSettings();
+  if (settings?.securityPolicy?.allowSupportAccess === false) {
+    const err = new Error('Controlled support access is currently disabled by Platform Security Policy.');
+    err.statusCode = 403;
+    throw err;
+  }
+  const tenant = await Tenant.findById(tenantId).select('_id name slug').lean();
   if (!tenant) {
     const err = new Error('Tenant not found.');
     err.statusCode = 404;
     throw err;
   }
-  const mins = Math.min(120, Math.max(5, Number(durationMinutes) || 30));
+
+  // Mark any expired active sessions as EXPIRED first
+  await PlatformSupportAccessSession.updateMany(
+    { supportUserId: actor._id, status: 'ACTIVE', expiresAt: { $lte: new Date() } },
+    { $set: { status: 'EXPIRED' } }
+  );
+
+  const maxAllowed = Math.min(120, Math.max(15, Number(settings?.securityPolicy?.maxSupportSessionMinutes) || 60));
+  const mins = Math.min(maxAllowed, Math.max(5, Number(durationMinutes) || 30));
   const session = await PlatformSupportAccessSession.create({
     tenantId,
     supportUserId: actor._id,
     reason: String(reason).trim(),
+    ticketId: ticketId && mongoose.Types.ObjectId.isValid(ticketId) ? ticketId : null,
     readOnly: true,
     status: 'ACTIVE',
     expiresAt: new Date(Date.now() + mins * 60 * 1000),
@@ -3370,12 +3688,12 @@ async function startSupportAccess({ tenantId, reason, durationMinutes = 30 }, ac
     targetEntity: 'PlatformSupportAccessSession',
     targetId: session._id,
     tenantId,
-    newState: { expiresAt: session.expiresAt, readOnly: true },
+    newState: { expiresAt: session.expiresAt, readOnly: true, ticketId: session.ticketId },
     reason,
     req,
   });
 
-  return session;
+  return PlatformSupportAccessSession.findById(session._id).populate('tenantId', 'name slug').lean();
 }
 
 async function revokeSupportAccess(sessionId, actor, req = null) {
@@ -3405,10 +3723,15 @@ async function revokeSupportAccess(sessionId, actor, req = null) {
 }
 
 async function listActiveSupportAccess(actor) {
+  const now = new Date();
+  await PlatformSupportAccessSession.updateMany(
+    { supportUserId: actor._id, status: 'ACTIVE', expiresAt: { $lte: now } },
+    { $set: { status: 'EXPIRED' } }
+  );
   return PlatformSupportAccessSession.find({
     supportUserId: actor._id,
     status: 'ACTIVE',
-    expiresAt: { $gt: new Date() },
+    expiresAt: { $gt: now },
   })
     .populate('tenantId', 'name slug')
     .lean();
@@ -4159,6 +4482,7 @@ module.exports = {
   listTenants,
   getTenantFullOverview,
   createTenant,
+  resendTenantOwnerInvitation,
   updateTenant,
   updateTenantStatus,
   listPlatformBillingPayments,
@@ -4176,6 +4500,7 @@ module.exports = {
   createPlatformUser,
   updatePlatformUser,
   getOnboardingOverview,
+  retryOnboardingProvisioning,
   sendPlatformAnnouncement,
   listAnnouncements,
   updateAnnouncement,

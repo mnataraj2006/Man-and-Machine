@@ -99,6 +99,8 @@ export default function PlatformDashboardView({
   error,
   periodDays,
   onChangePeriod,
+  environment = 'LIVE',
+  onChangeEnvironment,
   onRefresh,
   onExportCsv,
   onSelectSection,
@@ -129,6 +131,18 @@ export default function PlatformDashboardView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {onChangeEnvironment && (
+            <select
+              aria-label="Dashboard environment"
+              value={environment}
+              onChange={(e) => onChangeEnvironment(e.target.value)}
+              className="min-h-[40px] rounded-lg border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-xs font-semibold text-white"
+            >
+              <option value="LIVE">Live Gyms Only</option>
+              <option value="SANDBOX">Sandbox Test Gyms</option>
+              <option value="ALL">All Environments</option>
+            </select>
+          )}
           <button
             type="button"
             onClick={onExportCsv}
