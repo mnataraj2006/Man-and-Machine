@@ -60,5 +60,6 @@ router.post('/mfa/enroll', protect, authController.enrollMfa);
 router.post('/mfa/verify', protect, mfaLimiter, authController.verifyMfaEnrollment);
 router.post('/mfa/cancel', protect, authController.cancelMfaEnrollment);
 router.post('/mfa/disable', protect, mfaLimiter, authController.disableMfa);
+router.post('/mfa/recovery-codes/regenerate', protect, mfaLimiter, authController.regenerateRecoveryCodes);
 
 module.exports = router;

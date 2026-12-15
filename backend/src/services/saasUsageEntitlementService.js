@@ -336,12 +336,25 @@ const ENTITLEMENT_CACHE = new Map();
 const ENTITLEMENT_CACHE_TTL_MS = 15 * 1000;
 let registrySyncedAt = 0;
 
-function invalidateEntitlementCache(tenantId = null) {
+function invalidateLocalEntitlementCache(tenantId = null) {
   if (!tenantId) {
     ENTITLEMENT_CACHE.clear();
     return;
   }
   ENTITLEMENT_CACHE.delete(String(tenantId));
+}
+
+try {
+  const { registerEntitlementInvalidationListener } = require('./platformConfigCache');
+  registerEntitlementInvalidationListener((tid) => invalidateLocalEntitlementCache(tid));
+} catch (_) {}
+
+function invalidateEntitlementCache(tenantId = null) {
+  invalidateLocalEntitlementCache(tenantId);
+  try {
+    const { publishInvalidation } = require('./platformConfigCache');
+    publishInvalidation({ type: 'ENTITLEMENTS', tenantId: tenantId ? String(tenantId) : null }).catch(() => {});
+  } catch (_) {}
 }
 
 function resolveActiveOverrides(tenantOverrides = {}, now = new Date()) {

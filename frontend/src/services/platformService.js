@@ -383,6 +383,108 @@ class PlatformService {
   verifyBackupRestore(backupId) {
     return this.request(`/backups/${encodeURIComponent(backupId)}/verify-restore`, { method: 'POST' });
   }
+
+  listUserSessions(userId) {
+    return this.request(`/users/${userId}/sessions`);
+  }
+
+  revokeUserSessions(userId, payload) {
+    return this.request(`/users/${userId}/revoke-sessions`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  resetUserMfa(userId, payload) {
+    return this.request(`/users/${userId}/reset-mfa`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  listSecurityActivity(params = {}) {
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+    const qs = new URLSearchParams(clean).toString();
+    return this.request(`/security-activity${qs ? `?${qs}` : ''}`);
+  }
+
+  async _downloadCsv(path, params = {}, filename = 'export.csv') {
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+    const qs = new URLSearchParams(clean).toString();
+    const response = await fetch(`${API_BASE_URL}/platform${path}${qs ? `?${qs}` : ''}`, {
+      headers: { Authorization: this.getAuthHeaders().Authorization },
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.message || `Export failed (${response.status})`);
+    }
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', filename);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  }
+
+  exportAuditLogsCsv(params = {}) {
+    return this._downloadCsv('/audit-logs/export-csv', params, 'gymos-platform-audit-logs.csv');
+  }
+
+  exportSecurityActivityCsv(params = {}) {
+    return this._downloadCsv('/security-activity/export-csv', params, 'gymos-security-activity.csv');
+  }
+
+  getRetentionPlan() {
+    return this.request('/retention');
+  }
+
+  runRetentionDryRun() {
+    return this.request('/retention/dry-run', { method: 'POST' });
+  }
+
+  executeRetentionCleanup(payload = {}) {
+    return this.request('/retention/run', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async authRequest(endpoint, options = {}) {
+    const res = await fetch(`${API_BASE_URL}/auth${endpoint}`, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...this.getAuthHeaders(),
+        ...options.headers,
+      },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.message || 'Authentication request failed');
+    return data;
+  }
+
+  enrollMfa() {
+    return this.authRequest('/mfa/enroll', { method: 'POST' });
+  }
+
+  verifyMfaEnrollment(code) {
+    return this.authRequest('/mfa/verify', { method: 'POST', body: JSON.stringify({ code }) });
+  }
+
+  cancelMfaEnrollment() {
+    return this.authRequest('/mfa/cancel', { method: 'POST' });
+  }
+
+  disableMfa(payload) {
+    return this.authRequest('/mfa/disable', { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  regenerateRecoveryCodes(payload) {
+    return this.authRequest('/mfa/recovery-codes/regenerate', { method: 'POST', body: JSON.stringify(payload) });
+  }
 }
 
 export default new PlatformService();

@@ -201,7 +201,8 @@ const registerClient = async ({
   }
 
   const loginTenantId = user.tenantId?._id || user.tenantId || user.branchId?.tenantId || null;
-  const token = generateToken(user._id, user.tokenVersion || 0, loginTenantId);
+  const token = generateToken(user._id, user.tokenVersion || 0, loginTenantId, `${secPolicy.sessionExpirationMinutes}m`);
+  const mfaSetupRequired = Boolean(isPlatform && secPolicy.requirePlatformMfa && !user.mfa?.enabled);
 
   return {
     pendingApproval: false,
@@ -261,6 +262,9 @@ const loginUser = async ({ email, password, tenantSlug = '', mfaCode = '', recov
   }
 
   const isPlatform = isPlatformRole(user.role);
+  const { getCurrentSecurityPolicy } = require('../utils/passwordPolicy');
+  const { recordSecurityActivity } = require('../utils/sessionTracking');
+  const secPolicy = await getCurrentSecurityPolicy();
 
   if (requestedTenant) {
     const userTenantId = user.tenantId?._id || user.tenantId || user.branchId?.tenantId || null;
@@ -269,6 +273,15 @@ const loginUser = async ({ email, password, tenantSlug = '', mfaCode = '', recov
       error.statusCode = 401;
       throw error;
     }
+  }
+
+  // Check active account lockout before verifying password
+  if (user.lockUntil && new Date(user.lockUntil) > new Date()) {
+    const minsLeft = Math.max(1, Math.ceil((new Date(user.lockUntil).getTime() - Date.now()) / 60000));
+    const lockErr = new Error(`Account temporarily locked due to repeated failed login attempts. Try again in ${minsLeft} minute(s).`);
+    lockErr.statusCode = 423;
+    lockErr.code = 'ACCOUNT_LOCKED';
+    throw lockErr;
   }
 
   // Invited tenant users without a password yet should be guided to their activation link
@@ -281,13 +294,43 @@ const loginUser = async ({ email, password, tenantSlug = '', mfaCode = '', recov
   // Verify password before exposing account/tenant suspension state
   const isMatch = await user.matchPassword(password);
   if (!isMatch) {
+    const nextAttempts = (user.failedLoginAttempts || 0) + 1;
+    const shouldLock = nextAttempts >= secPolicy.maxLoginAttempts;
+    const updateDoc = {
+      $set: {
+        failedLoginAttempts: shouldLock ? 0 : nextAttempts,
+        ...(shouldLock ? { lockUntil: new Date(Date.now() + secPolicy.lockoutDurationMinutes * 60 * 1000) } : {}),
+      },
+    };
+    await User.updateOne({ _id: user._id }, updateDoc).catch(() => {});
+    recordSecurityActivity({
+      userId: user._id,
+      tenantId: user.tenantId?._id || user.tenantId || null,
+      eventType: shouldLock ? 'ACCOUNT_LOCKED' : 'LOGIN_FAILED',
+      severity: shouldLock ? 'HIGH' : 'LOW',
+      category: 'AUTH',
+      summary: shouldLock
+        ? `Account locked for ${secPolicy.lockoutDurationMinutes}m after ${secPolicy.maxLoginAttempts} failed login attempts`
+        : `Failed login attempt (${nextAttempts}/${secPolicy.maxLoginAttempts})`,
+      req,
+    }).catch(() => {});
+    if (shouldLock) {
+      const lockErr = new Error(`Account locked for ${secPolicy.lockoutDurationMinutes} minutes due to too many failed login attempts.`);
+      lockErr.statusCode = 423;
+      lockErr.code = 'ACCOUNT_LOCKED';
+      throw lockErr;
+    }
     const error = new Error('Invalid email or password.');
     error.statusCode = 401;
     throw error;
   }
 
-  if (!isPlatform && user.tenantId && typeof user.tenantId === 'object' && ['SUSPENDED', 'INACTIVE'].includes(user.tenantId.status)) {
-    const error = new Error('Your gym account has been suspended or deactivated. Please contact platform support.');
+  if (!isPlatform && user.tenantId && typeof user.tenantId === 'object' && ['SUSPENDED', 'INACTIVE', 'ARCHIVED'].includes(user.tenantId.status)) {
+    const error = new Error(
+      user.tenantId.status === 'ARCHIVED'
+        ? 'This gym tenant has been archived and is no longer accessible.'
+        : 'Your gym account has been suspended or deactivated. Please contact platform support.'
+    );
     error.statusCode = 403;
     throw error;
   }
@@ -342,7 +385,10 @@ const loginUser = async ({ email, password, tenantSlug = '', mfaCode = '', recov
     }
   }
 
+  user.failedLoginAttempts = 0;
+  user.lockUntil = null;
   user.lastLoginAt = new Date();
+  user.lastActivityAt = user.lastLoginAt;
   await user.save();
 
   if (isPlatform) {
@@ -374,7 +420,8 @@ const loginUser = async ({ email, password, tenantSlug = '', mfaCode = '', recov
     }
   }
 
-  const token = generateToken(user._id, user.tokenVersion || 0, loginTenantId);
+  const token = generateToken(user._id, user.tokenVersion || 0, loginTenantId, `${secPolicy.sessionExpirationMinutes}m`);
+  const mfaSetupRequired = Boolean(isPlatform && secPolicy.requirePlatformMfa && !user.mfa?.enabled);
 
   const activeCustomRole =
     !isPlatform && user.customRoleId && typeof user.customRoleId === 'object' && user.customRoleId.isActive
@@ -438,6 +485,8 @@ const loginUser = async ({ email, password, tenantSlug = '', mfaCode = '', recov
     token,
     user: {
       ...user.toSafeObject(),
+      mfaEnabled: Boolean(user.mfa?.enabled),
+      mfaSetupRequired,
       lastLoginAt: user.lastLoginAt,
       permissions: effectivePermissions,
       effectivePermissions,
@@ -613,6 +662,9 @@ const verifyActivationToken = async (rawToken) => {
  * Complete account activation: set password, mark single-use token consumed, activate account.
  */
 const activateAccountWithToken = async (rawToken, newPassword) => {
+  const { assertPasswordMatchesPolicy } = require('../utils/passwordPolicy');
+  await assertPasswordMatchesPolicy(newPassword);
+
   const tokenHash = hashToken(rawToken);
   if (!tokenHash) {
     const error = new Error('Invalid activation token.');
@@ -752,6 +804,9 @@ const resetPasswordWithToken = async (rawToken, newPassword) => {
     error.statusCode = 403;
     throw error;
   }
+
+  const { assertPasswordMatchesPolicy } = require('../utils/passwordPolicy');
+  await assertPasswordMatchesPolicy(newPassword);
 
   user.password = newPassword;
   if (user.status === 'PENDING_ACTIVATION') {

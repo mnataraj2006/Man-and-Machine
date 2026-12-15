@@ -11,6 +11,8 @@ import PlatformAnnouncementsView from '../../components/Platform/PlatformAnnounc
 import PlatformSettingsView from '../../components/Platform/PlatformSettingsView';
 import PlatformHealthView from '../../components/Platform/PlatformHealthView';
 import PlatformSupportView from '../../components/Platform/PlatformSupportView';
+import PlatformUsersView from '../../components/Platform/PlatformUsersView';
+import PlatformAuditSecurityView from '../../components/Platform/PlatformAuditSecurityView';
 import platformService from '../../services/platformService';
 import saasBillingService from '../../services/saasBillingService';
 import PlatformBillingAdmin from '../Admin/PlatformBillingAdmin';
@@ -851,130 +853,11 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
         )}
 
         {section === 'users' && (
-          <div className="space-y-5">
-            <div>
-              <h1 className="mm-page-title">Platform Staff &amp; Access Control</h1>
-              <p className="text-xs text-[#9CA0A8] mt-0.5">
-                Manage platform administrators, finance, support, and technical staff separately from gym tenant users.
-              </p>
-            </div>
-
-            <form onSubmit={handleCreatePlatformUser} className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-4">
-              <h2 className="text-sm font-bold text-[#F5F5F7]">Add Platform Staff User</h2>
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-                <input
-                  required
-                  placeholder="Full Name"
-                  value={userForm.name}
-                  onChange={(e) => setUserForm((f) => ({ ...f, name: e.target.value }))}
-                  className="mm-input"
-                />
-                <input
-                  required
-                  type="email"
-                  placeholder="Email"
-                  value={userForm.email}
-                  onChange={(e) => setUserForm((f) => ({ ...f, email: e.target.value }))}
-                  className="mm-input"
-                />
-                <input
-                  required
-                  type="password"
-                  placeholder="Password (8+ chars)"
-                  value={userForm.password}
-                  onChange={(e) => setUserForm((f) => ({ ...f, password: e.target.value }))}
-                  className="mm-input"
-                />
-                <select
-                  value={userForm.role}
-                  onChange={(e) => setUserForm((f) => ({ ...f, role: e.target.value }))}
-                  className="mm-select"
-                >
-                  <option value="PLATFORM_SUPPORT">PLATFORM_SUPPORT</option>
-                  <option value="PLATFORM_FINANCE">PLATFORM_FINANCE</option>
-                  <option value="PLATFORM_TECHNICAL_SUPPORT">PLATFORM_TECHNICAL_SUPPORT</option>
-                  <option value="PLATFORM_ADMIN">PLATFORM_ADMIN</option>
-                  <option value="PLATFORM_OWNER">PLATFORM_OWNER</option>
-                </select>
-              </div>
-              <button
-                type="submit"
-                className="min-h-[40px] rounded-lg bg-[#D62E1F] hover:bg-[#BD2417] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
-              >
-                Create Platform User
-              </button>
-            </form>
-
-            <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] overflow-hidden">
-              <div className="mm-table-wrap">
-                <table className="mm-table">
-                  <thead>
-                    <tr>
-                      <th>Staff Member</th>
-                      <th>Role</th>
-                      <th>MFA</th>
-                      <th>Status</th>
-                      <th className="text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {platformUsers.map((u) => {
-                      const currentUser = (() => {
-                        try {
-                          return JSON.parse(localStorage.getItem('mm_auth_user') || 'null');
-                        } catch {
-                          return null;
-                        }
-                      })();
-                      const isSelf =
-                        (currentUser?._id && String(u._id) === String(currentUser._id)) ||
-                        (currentUser?.id && String(u._id) === String(currentUser.id)) ||
-                        (currentUser?.email && u.email === currentUser.email);
-
-                      return (
-                        <tr key={u._id}>
-                          <td>
-                            <div className="font-semibold text-[#F5F5F7]">{u.name}</div>
-                            <div className="text-xs text-[#9CA0A8]">{u.email}</div>
-                          </td>
-                          <td className="font-mono text-xs text-[#C2C5CC]">{u.role}</td>
-                          <td className="text-xs">
-                            <span className={u.mfaEnabled ? 'text-emerald-400 font-medium' : 'text-[#9CA0A8]'}>
-                              {u.mfaEnabled ? 'Enabled' : 'Not enrolled'}
-                            </span>
-                          </td>
-                          <td>
-                            <span
-                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${
-                                u.status === 'ACTIVE'
-                                  ? 'bg-emerald-500/12 text-emerald-300 border-emerald-500/35'
-                                  : 'bg-red-500/12 text-red-300 border-red-500/35'
-                              }`}
-                            >
-                              {u.status}
-                            </span>
-                          </td>
-                          <td className="text-right">
-                            {!isSelf ? (
-                              <button
-                                type="button"
-                                onClick={() => handleTogglePlatformUserStatus(u)}
-                                className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-1.5 text-xs font-semibold text-[#C2C5CC] hover:border-[#F24B3D] hover:text-white cursor-pointer"
-                              >
-                                {u.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
-                              </button>
-                            ) : (
-                              <span className="text-xs text-[#9CA0A8]">Current user</span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
+          <PlatformUsersView
+            users={platformUsers}
+            onRefresh={loadSection}
+            onNotify={showNotice}
+          />
         )}
 
         {section === 'announcements' && (
@@ -1015,60 +898,7 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
         )}
 
         {section === 'audit' && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h1 className="mm-page-title">Platform Audit Logs (Immutable)</h1>
-                <p className="text-xs text-[#9CA0A8] mt-0.5">
-                  Sanitized security, billing, and governance ledger recorded chronologically.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={loadSection}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A2A32] bg-[#16161A] px-3.5 py-2 text-xs font-semibold text-[#C2C5CC] hover:text-white cursor-pointer"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
-                Refresh
-              </button>
-            </div>
-            <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] overflow-hidden">
-              <div className="mm-table-wrap">
-                <table className="mm-table">
-                  <thead>
-                    <tr>
-                      <th>Timestamp</th>
-                      <th>Action</th>
-                      <th>Target</th>
-                      <th>Actor Role</th>
-                      <th>Details</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(auditLogs.items || []).length === 0 ? (
-                      <tr>
-                        <td colSpan={5} className="text-center text-xs text-[#9CA0A8] py-8">
-                          No audit log events recorded yet.
-                        </td>
-                      </tr>
-                    ) : (
-                      (auditLogs.items || []).map((log) => (
-                        <tr key={log._id}>
-                          <td className="font-mono text-xs text-[#9CA0A8] whitespace-nowrap mm-tabular">
-                            {new Date(log.createdAt).toLocaleString('en-IN')}
-                          </td>
-                          <td className="font-mono text-xs font-semibold text-[#F24B3D]">{log.action}</td>
-                          <td className="text-xs text-[#F5F5F7]">{log.targetEntity || '—'}</td>
-                          <td className="font-mono text-xs text-[#C2C5CC]">{log.actorRole || '—'}</td>
-                          <td className="text-xs text-[#C2C5CC] max-w-md truncate">{log.reason || '—'}</td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
+          <PlatformAuditSecurityView onNotify={showNotice} />
         )}
 
         {section === 'health' && (

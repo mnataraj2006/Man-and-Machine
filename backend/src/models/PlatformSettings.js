@@ -64,6 +64,9 @@ const platformSettingsSchema = new mongoose.Schema(
       requireSpecialChar: { type: Boolean, default: false },
       maxLoginAttempts: { type: Number, default: 5, min: 3, max: 20 },
       lockoutDurationMinutes: { type: Number, default: 15, min: 5, max: 1440 },
+      requirePlatformMfa: { type: Boolean, default: false },
+      sessionExpirationMinutes: { type: Number, default: 1440, min: 60, max: 10080 },
+      sessionInactivityMinutes: { type: Number, default: 0, min: 0, max: 1440 },
       allowSupportAccess: { type: Boolean, default: true },
       maxSupportSessionMinutes: { type: Number, default: 60, min: 15, max: 120 },
     },
@@ -86,9 +89,18 @@ const platformSettingsSchema = new mongoose.Schema(
     },
     retentionPolicy: {
       auditLogRetentionDays: { type: Number, default: 365, min: 30, max: 3650 },
+      securityActivityRetentionDays: { type: Number, default: 90, min: 30, max: 365 },
       notificationHistoryRetentionDays: { type: Number, default: 90, min: 7, max: 365 },
       archivedAnnouncementRetentionDays: { type: Number, default: 180, min: 30, max: 1825 },
+      expiredSupportSessionRetentionDays: { type: Number, default: 90, min: 30, max: 365 },
       backupRetentionDays: { type: Number, default: 30, min: 7, max: 365 },
+      retentionExecution: {
+        enabled: { type: Boolean, default: false },
+        isRunning: { type: Boolean, default: false },
+        lastDryRunAt: { type: Date, default: null },
+        lastRunAt: { type: Date, default: null },
+        lastSummary: { type: mongoose.Schema.Types.Mixed, default: null },
+      },
     },
     featureFlags: {
       type: mongoose.Schema.Types.Mixed,

@@ -752,6 +752,116 @@ const runLegacyInvoiceMaintenance = async (req, res, next) => {
   }
 };
 
+const listUserSessions = async (req, res, next) => {
+  try {
+    const data = await platformService.listUserSessions(req.params.id);
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const revokeUserSessions = async (req, res, next) => {
+  try {
+    const result = await platformService.revokeUserSessions(req.params.id, req.body || {}, req.user, req);
+    res.status(200).json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const resetUserMfa = async (req, res, next) => {
+  try {
+    const result = await platformService.resetUserMfa(req.params.id, req.body || {}, req.user, req);
+    res.status(200).json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const exportAuditLogsCsv = async (req, res, next) => {
+  try {
+    const csv = await platformService.exportAuditLogsCsv(req.query || {});
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="gymos-platform-audit-logs.csv"');
+    res.status(200).send(csv);
+  } catch (err) {
+    next(err);
+  }
+};
+
+const listSecurityActivity = async (req, res, next) => {
+  try {
+    const data = await platformService.listSecurityActivity(req.query || {});
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const exportSecurityActivityCsv = async (req, res, next) => {
+  try {
+    const csv = await platformService.exportSecurityActivityCsv(req.query || {});
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="gymos-security-activity.csv"');
+    res.status(200).send(csv);
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getRetentionPlan = async (req, res, next) => {
+  try {
+    const retentionService = require('../services/retentionService');
+    const plan = await retentionService.computeRetentionPlan();
+    res.status(200).json({
+      success: true,
+      executionEnabled: plan.executionEnabled,
+      isRunning: plan.isRunning,
+      lastDryRunAt: plan.lastDryRunAt,
+      lastRunAt: plan.lastRunAt,
+      lastSummary: plan.lastSummary,
+      categories: plan.categories.map(({ key, label, retentionDays, eligibleCount }) => ({
+        key,
+        label,
+        retentionDays,
+        eligibleCount,
+      })),
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const runRetentionDryRun = async (req, res, next) => {
+  try {
+    const retentionService = require('../services/retentionService');
+    const result = await retentionService.runRetentionDryRun(req.user, req);
+    res.status(200).json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const executeRetentionCleanup = async (req, res, next) => {
+  try {
+    const retentionService = require('../services/retentionService');
+    const result = await retentionService.executeRetentionCleanup(req.user, req.body || {}, req);
+    res.status(200).json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getPublicBranding = async (req, res, next) => {
+  try {
+    const data = await platformService.getPublicBranding();
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   getFeatureCatalog,
   getFeatureDetail,
@@ -796,6 +906,9 @@ module.exports = {
   listPlatformUsers,
   createPlatformUser,
   updatePlatformUser,
+  listUserSessions,
+  revokeUserSessions,
+  resetUserMfa,
   getOnboardingOverview,
   retryOnboarding,
   listAnnouncements,
@@ -808,6 +921,13 @@ module.exports = {
   restoreAnnouncement,
   deleteAnnouncement,
   listAuditLogs,
+  exportAuditLogsCsv,
+  listSecurityActivity,
+  exportSecurityActivityCsv,
+  getRetentionPlan,
+  runRetentionDryRun,
+  executeRetentionCleanup,
+  getPublicBranding,
   getSystemHealth,
   getPlatformSettings,
   updatePlatformSettings,

@@ -1990,9 +1990,19 @@ async function processRefund(paymentId, { amount = null, reason = '' } = {}, adm
 
     return locked;
   } catch (err) {
+    const isAmbiguousTimeout = /ETIMEDOUT|ECONNRESET|ESOCKETTIMEDOUT|EAI_AGAIN|timeout|504/i.test(
+      `${err?.code || ''} ${err?.message || ''}`
+    );
     await SaasPayment.updateOne(
-      { _id: paymentId, 'refund.status': 'PENDING' },
-      { $set: { 'refund.status': 'FAILED', 'refund.reason': cleanReason } }
+      { _id: paymentId, 'refund.status': { $in: ['REQUESTED', 'PENDING'] } },
+      {
+        $set: {
+          'refund.status': isAmbiguousTimeout ? 'REQUESTED' : 'FAILED',
+          'refund.reason': isAmbiguousTimeout
+            ? `${cleanReason} [AMBIGUOUS_TIMEOUT: reconciliation required before retry]`
+            : cleanReason,
+        },
+      }
     ).catch(() => {});
     throw err;
   }
