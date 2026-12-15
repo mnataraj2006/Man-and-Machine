@@ -163,7 +163,8 @@ function startOutboxWorker(intervalMs = 30000) {
   outboxTimer = setInterval(() => {
     const mongoose = require('mongoose');
     if (mongoose.connection.readyState !== 1) return;
-    processOutboxBatch({ limit: 10 }).catch((err) => {
+    const { trackSchedulerRun } = require('./schedulerHeartbeatService');
+    trackSchedulerRun('outboxWorker', () => processOutboxBatch({ limit: 10 })).catch((err) => {
       console.error('Outbox worker error:', err.message);
     });
   }, intervalMs);

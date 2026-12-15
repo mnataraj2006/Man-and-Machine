@@ -1,3 +1,5 @@
+const os = require('os');
+const { monitorEventLoopDelay } = require('node:perf_hooks');
 const mongoose = require('mongoose');
 const { getReleaseMetadata } = require('../config/envValidator');
 
@@ -7,6 +9,15 @@ let totalRequests = 0;
 let error5xxCount = 0;
 let error4xxCount = 0;
 const recentAlerts = [];
+const instanceId = process.env.HOSTNAME || process.env.RENDER_INSTANCE_ID || `${os.hostname()}:${process.pid}`;
+
+let eventLoopHistogram = null;
+try {
+  eventLoopHistogram = monitorEventLoopDelay({ resolution: 20 });
+  eventLoopHistogram.enable();
+} catch {
+  eventLoopHistogram = null;
+}
 
 function recordRequestMetric(durationMs, statusCode) {
   totalRequests += 1;
@@ -54,6 +65,12 @@ function collectProductionHealthSnapshot() {
   const mem = process.memoryUsage();
   const rssMb = Math.round((mem.rss / (1024 * 1024)) * 100) / 100;
   const heapUsedMb = Math.round((mem.heapUsed / (1024 * 1024)) * 100) / 100;
+  const cpu = process.cpuUsage();
+  const eventLoopLagMs =
+    eventLoopHistogram && Number.isFinite(eventLoopHistogram.mean)
+      ? Math.round((eventLoopHistogram.mean / 1e6) * 100) / 100
+      : null;
+
   const dbConnected = mongoose.connection.readyState === 1;
   const errorRatePct = totalRequests > 0 ? Math.round((error5xxCount / totalRequests) * 10000) / 100 : 0;
 
@@ -65,11 +82,22 @@ function collectProductionHealthSnapshot() {
   }
 
   return {
+    scope: 'INSTANCE_LOCAL',
+    instanceId,
+    pid: process.pid,
     release: getReleaseMetadata(),
     uptimeSeconds: Math.floor(process.uptime()),
     databaseConnected: dbConnected,
     memory: { rssMb, heapUsedMb },
+    cpu: {
+      userMs: Math.round(cpu.user / 1000),
+      systemMs: Math.round(cpu.system / 1000),
+    },
+    eventLoopLagMs,
     requests: {
+      scope: 'INSTANCE_LOCAL',
+      sampleCount: latencySamples.length,
+      maxSamples: MAX_LATENCY_SAMPLES,
       total: totalRequests,
       error4xxCount,
       error5xxCount,

@@ -483,7 +483,7 @@ const listActiveSupportAccess = async (req, res, next) => {
 const getBackupStatus = async (req, res, next) => {
   try {
     const backupService = require('../services/backupService');
-    const summary = await backupService.getBackupStatusSummary();
+    const summary = await backupService.listBackups(req.query || {});
     res.status(200).json({ success: true, ...summary });
   } catch (err) {
     next(err);
@@ -493,17 +493,49 @@ const getBackupStatus = async (req, res, next) => {
 const runBackupNow = async (req, res, next) => {
   try {
     const backupService = require('../services/backupService');
-    const backup = await backupService.createEncryptedBackup();
+    const backup = await backupService.createEncryptedBackup({
+      triggeredBy: req.user?._id || null,
+    });
     await platformService.recordAuditLog({
       actorUserId: req.user._id,
       actorRole: req.user.role,
       action: 'PLATFORM_BACKUP_CREATED',
       targetEntity: 'BackupRecord',
       targetId: backup.backupId,
+      newState: {
+        storageTarget: backup.storageTarget,
+        uploadStatus: backup.uploadStatus,
+        sizeBytes: backup.sizeBytes,
+      },
       reason: 'Manual encrypted backup triggered from Platform Control Center',
       req,
     });
     res.status(201).json({ success: true, backup });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const verifyBackupRestore = async (req, res, next) => {
+  try {
+    const backupService = require('../services/backupService');
+    const result = await backupService.verifyAndTestRestore({
+      backupId: req.params.backupId,
+    });
+    await platformService.recordAuditLog({
+      actorUserId: req.user._id,
+      actorRole: req.user.role,
+      action: 'PLATFORM_BACKUP_RESTORE_VERIFIED',
+      targetEntity: 'BackupRecord',
+      targetId: req.params.backupId,
+      newState: {
+        checksumVerified: result.checksumVerified,
+        lastRestoreTestStatus: result.lastRestoreTestStatus,
+      },
+      reason: 'Backup checksum & decryption restore verification executed',
+      req,
+    });
+    res.status(200).json({ success: true, result });
   } catch (err) {
     next(err);
   }
@@ -673,6 +705,7 @@ module.exports = {
   runLegacyInvoiceMaintenance,
   getBackupStatus,
   runBackupNow,
+  verifyBackupRestore,
   login,
   getMe,
   getDashboard,
