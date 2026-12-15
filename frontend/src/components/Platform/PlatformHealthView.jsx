@@ -66,7 +66,7 @@ function HealthStatusBadge({ status }) {
   );
 }
 
-export default function PlatformHealthView({ onNotify }) {
+export default function PlatformHealthView({ onNotify, onNavigateSection }) {
   const [health, setHealth] = useState(null);
   const [backupsData, setBackupsData] = useState(null);
   const [failedJobsByQueue, setFailedJobsByQueue] = useState({});
@@ -670,6 +670,21 @@ export default function PlatformHealthView({ onNotify }) {
                   ))}
                 </div>
               )}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <span className="text-[#9CA0A8]">Need deeper recovery tools or incident tracking?</span>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => onNavigateSection?.('operations')} className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-1.5 font-semibold text-[#C2C5CC] hover:text-white cursor-pointer">
+                Open Operations Center
+              </button>
+              <button type="button" onClick={() => onNavigateSection?.('incidents')} className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-1.5 font-semibold text-[#C2C5CC] hover:text-white cursor-pointer">
+                View Incidents &amp; Alerts
+              </button>
+              <button type="button" onClick={() => onNavigateSection?.('backups')} className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-1.5 font-semibold text-[#C2C5CC] hover:text-white cursor-pointer">
+                Manage Backups
+              </button>
             </div>
           </div>
         </>

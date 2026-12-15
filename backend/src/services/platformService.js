@@ -2124,32 +2124,81 @@ async function revokeFleetBridge(bridgeId, reason, actor, req = null) {
 }
 
 async function listPlatformUsers() {
-  return User.find({ role: { $in: PLATFORM_ROLES } })
-    .select('-password -activationTokenHash -resetPasswordTokenHash')
+  const users = await User.find({ role: { $in: PLATFORM_ROLES } })
+    .select('-password -activationTokenHash -passwordResetTokenHash -mfa.secretEncrypted -mfa.recoveryCodeHashes -mfa.pendingSecretEncrypted -mfa.pendingRecoveryCodeHashes')
     .sort({ createdAt: -1 })
     .lean();
+  const now = Date.now();
+  return users.map((u) => ({
+    ...u,
+    mfaEnabled: Boolean(u.mfa?.enabled),
+    mfaEnrolledAt: u.mfa?.enrolledAt || null,
+    isLocked: Boolean(u.lockUntil && new Date(u.lockUntil).getTime() > now),
+  }));
 }
 
-async function createPlatformUser({ name, email, phone, password, role }, actor, req = null) {
+async function createPlatformUser({ name, email, phone, password, role, sendInvite = false, reason = '' }, actor, req = null) {
   if (!PLATFORM_ROLES.includes(role)) {
     const err = new Error(`Invalid platform role: ${role}`);
     err.statusCode = 400;
     throw err;
   }
-  const existing = await User.findOne({ email: String(email || '').toLowerCase().trim() }).lean();
+  if (role === 'PLATFORM_OWNER' && String(actor?.role || '').toUpperCase() !== 'PLATFORM_OWNER') {
+    const err = new Error('Forbidden: only a Platform Owner can create another Platform Owner.');
+    err.statusCode = 403;
+    throw err;
+  }
+  const cleanEmail = String(email || '').toLowerCase().trim();
+  if (!cleanEmail || !isValidEmailAddress(cleanEmail)) {
+    const err = new Error('Valid email address is required.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const existing = await User.findOne({ email: cleanEmail }).lean();
   if (existing) {
     const err = new Error('Email is already registered.');
     err.statusCode = 409;
     throw err;
   }
-  const user = await User.create({
-    name,
-    email,
-    phone: phone || '9000000000',
-    password,
-    role,
-    status: 'ACTIVE',
-  });
+
+  let user;
+  if (sendInvite || !password) {
+    const { generateSecureToken, hashToken, getFrontendBaseUrl } = require('../utils/tokenUtils');
+    const rawToken = generateSecureToken(32);
+    const tokenHash = hashToken(rawToken);
+    user = await User.create({
+      name: String(name || '').trim(),
+      email: cleanEmail,
+      phone: phone || '9000000000',
+      role,
+      status: 'PENDING_ACTIVATION',
+      activationTokenHash: tokenHash,
+      activationTokenExpiresAt: new Date(Date.now() + 72 * 60 * 60 * 1000),
+      activationSentAt: new Date(),
+    });
+    const { isEmailConfigured, sendStaffInvitation } = require('../utils/emailService');
+    if (isEmailConfigured() && typeof sendStaffInvitation === 'function') {
+      sendStaffInvitation({
+        to: cleanEmail,
+        staffName: user.name,
+        role: user.role,
+        branchName: 'GymOS Platform',
+        activationUrl: `${getFrontendBaseUrl()}/activate-account/${rawToken}`,
+        expiresInHours: 72,
+      }).catch(() => {});
+    }
+  } else {
+    const { assertPasswordMatchesPolicy } = require('../utils/passwordPolicy');
+    await assertPasswordMatchesPolicy(password);
+    user = await User.create({
+      name: String(name || '').trim(),
+      email: cleanEmail,
+      phone: phone || '9000000000',
+      password,
+      role,
+      status: 'ACTIVE',
+    });
+  }
 
   await recordAuditLog({
     actorUserId: actor._id,
@@ -2157,45 +2206,294 @@ async function createPlatformUser({ name, email, phone, password, role }, actor,
     action: 'PLATFORM_USER_CREATED',
     targetEntity: 'User',
     targetId: user._id,
-    newState: { role: user.role, email: user.email },
-    reason: 'Created platform staff user',
+    newState: { role: user.role, email: user.email, status: user.status },
+    reason: String(reason || 'Created platform staff user').trim(),
     req,
   });
 
   const plain = user.toObject();
   delete plain.password;
-  return plain;
+  delete plain.activationTokenHash;
+  return { ...plain, mfaEnabled: Boolean(plain.mfa?.enabled) };
 }
 
-async function updatePlatformUser(userId, { role, status, revokeSession }, actor, req = null) {
+async function updatePlatformUser(userId, { name, phone, role, status, revokeSession, unlockAccount, reason = '' }, actor, req = null) {
   const user = await User.findById(userId);
   if (!user || !isPlatformRole(user.role)) {
     const err = new Error('Platform user not found.');
     err.statusCode = 404;
     throw err;
   }
-  const prev = { role: user.role, status: user.status };
-  if (role && PLATFORM_ROLES.includes(role)) user.role = role;
+
+  const actorRole = String(actor?.role || '').toUpperCase();
+  const isSelf = String(user._id) === String(actor?._id);
+
+  // Prevent privilege escalation: only PLATFORM_OWNER can modify a PLATFORM_OWNER or assign PLATFORM_OWNER
+  if ((user.role === 'PLATFORM_OWNER' || role === 'PLATFORM_OWNER') && actorRole !== 'PLATFORM_OWNER') {
+    const err = new Error('Forbidden: only a Platform Owner can assign or modify Platform Owner accounts.');
+    err.statusCode = 403;
+    throw err;
+  }
+
+  // Prevent accidental self-lockout
+  if (isSelf && status && ['SUSPENDED', 'INACTIVE'].includes(status)) {
+    const err = new Error('You cannot suspend or deactivate your own account.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (isSelf && role && role !== user.role && user.role === 'PLATFORM_OWNER') {
+    const err = new Error('You cannot demote your own Platform Owner role.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const isRoleOrStatusChange = Boolean((role && role !== user.role) || (status && status !== user.status));
+  if (isRoleOrStatusChange && !String(reason || '').trim()) {
+    const err = new Error('An administrative reason is required for role or status changes.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  // Protect the last active PLATFORM_OWNER
+  const removingOwnerPrivileges =
+    user.role === 'PLATFORM_OWNER' &&
+    ((role && role !== 'PLATFORM_OWNER') || (status && status !== 'ACTIVE'));
+  if (removingOwnerPrivileges) {
+    const activeOwners = await User.countDocuments({
+      role: 'PLATFORM_OWNER',
+      status: 'ACTIVE',
+      isDeleted: { $ne: true },
+    });
+    if (activeOwners <= 1) {
+      const err = new Error('Cannot demote, suspend, or deactivate the last active Platform Owner.');
+      err.statusCode = 400;
+      throw err;
+    }
+  }
+
+  const prev = { name: user.name, phone: user.phone, role: user.role, status: user.status };
+  if (name !== undefined && String(name).trim()) user.name = String(name).trim();
+  if (phone !== undefined) user.phone = String(phone).trim();
+  const roleChanged = Boolean(role && PLATFORM_ROLES.includes(role) && role !== user.role);
+  if (roleChanged) user.role = role;
   if (status && ['ACTIVE', 'SUSPENDED', 'INACTIVE'].includes(status)) user.status = status;
-  if (revokeSession || status === 'SUSPENDED' || status === 'INACTIVE') {
+  if (unlockAccount) {
+    user.failedLoginAttempts = 0;
+    user.lockUntil = null;
+  }
+
+  const shouldRevoke = Boolean(revokeSession || roleChanged || status === 'SUSPENDED' || status === 'INACTIVE');
+  if (shouldRevoke) {
     user.tokenVersion = (user.tokenVersion || 0) + 1;
   }
   await user.save();
 
+  if (shouldRevoke) {
+    const UserSession = require('../models/UserSession');
+    await UserSession.updateMany({ userId: user._id, isRevoked: false }, { $set: { isRevoked: true, revokedAt: new Date() } }).catch(() => {});
+    const { invalidateAuthUserCache } = require('../middleware/authMiddleware');
+    invalidateAuthUserCache(user._id);
+    const { publishInvalidation } = require('./platformConfigCache');
+    await publishInvalidation({ type: 'USER_AUTH', userId: String(user._id), minTokenVersion: user.tokenVersion }).catch(() => {});
+  }
+
+  if (roleChanged) {
+    const { recordSecurityActivity } = require('../utils/sessionTracking');
+    recordSecurityActivity({
+      userId: user._id,
+      eventType: 'ROLE_CHANGED',
+      severity: 'HIGH',
+      category: 'RBAC',
+      summary: `Platform role changed from ${prev.role} to ${user.role}`,
+      req,
+    }).catch(() => {});
+  }
+
   await recordAuditLog({
     actorUserId: actor._id,
     actorRole: actor.role,
-    action: 'PLATFORM_USER_UPDATED',
+    action: roleChanged ? 'PLATFORM_USER_ROLE_CHANGED' : 'PLATFORM_USER_UPDATED',
     targetEntity: 'User',
     targetId: user._id,
     previousState: prev,
-    newState: { role: user.role, status: user.status, sessionRevoked: Boolean(revokeSession) },
+    newState: { name: user.name, phone: user.phone, role: user.role, status: user.status, sessionRevoked: shouldRevoke },
+    reason: String(reason || '').trim(),
     req,
   });
 
   const plain = user.toObject();
   delete plain.password;
-  return plain;
+  return { ...plain, mfaEnabled: Boolean(plain.mfa?.enabled) };
+}
+
+async function listUserSessions(targetUserId) {
+  if (!mongoose.Types.ObjectId.isValid(targetUserId)) {
+    const err = new Error('Invalid user ID.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const UserSession = require('../models/UserSession');
+  const [user, sessions] = await Promise.all([
+    User.findById(targetUserId).select('name email role status tokenVersion lastLoginAt lastActivityAt lockUntil mfa.enabled mfa.enrolledAt').lean(),
+    UserSession.find({ userId: targetUserId }).sort({ createdAt: -1 }).limit(25).lean(),
+  ]);
+  if (!user) {
+    const err = new Error('User not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  return {
+    user: { ...user, mfaEnabled: Boolean(user.mfa?.enabled) },
+    sessions,
+    revocationMode: 'ALL_SESSIONS_TOKEN_VERSION',
+  };
+}
+
+async function revokeUserSessions(targetUserId, { reason = '' } = {}, actor, req = null) {
+  if (!mongoose.Types.ObjectId.isValid(targetUserId)) {
+    const err = new Error('Invalid user ID.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!String(reason || '').trim()) {
+    const err = new Error('A reason is required to revoke user sessions.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const user = await User.findById(targetUserId);
+  if (!user) {
+    const err = new Error('User not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (user.role === 'PLATFORM_OWNER' && String(actor?.role || '').toUpperCase() !== 'PLATFORM_OWNER') {
+    const err = new Error('Forbidden: only a Platform Owner can revoke Platform Owner sessions.');
+    err.statusCode = 403;
+    throw err;
+  }
+
+  user.tokenVersion = (user.tokenVersion || 0) + 1;
+  await user.save();
+
+  const UserSession = require('../models/UserSession');
+  const sessionRes = await UserSession.updateMany(
+    { userId: user._id, isRevoked: false },
+    { $set: { isRevoked: true, revokedAt: new Date() } }
+  );
+
+  const { invalidateAuthUserCache } = require('../middleware/authMiddleware');
+  invalidateAuthUserCache(user._id);
+  const { publishInvalidation } = require('./platformConfigCache');
+  await publishInvalidation({ type: 'USER_AUTH', userId: String(user._id), minTokenVersion: user.tokenVersion }).catch(() => {});
+
+  const { recordSecurityActivity } = require('../utils/sessionTracking');
+  recordSecurityActivity({
+    userId: user._id,
+    tenantId: user.tenantId || null,
+    eventType: 'SESSION_REVOKED',
+    severity: 'HIGH',
+    category: 'SESSION',
+    summary: `All sessions revoked by ${actor?.name || actor?.role || 'Platform Admin'}`,
+    req,
+  }).catch(() => {});
+
+  await recordAuditLog({
+    actorUserId: actor._id,
+    actorRole: actor.role,
+    action: 'USER_SESSIONS_REVOKED',
+    targetEntity: 'User',
+    targetId: user._id,
+    tenantId: user.tenantId || null,
+    newState: { tokenVersion: user.tokenVersion, revokedSessionRecords: sessionRes.modifiedCount || 0 },
+    reason: String(reason).trim(),
+    req,
+  });
+
+  return {
+    userId: user._id,
+    tokenVersion: user.tokenVersion,
+    revokedSessionRecords: sessionRes.modifiedCount || 0,
+  };
+}
+
+async function resetUserMfa(targetUserId, { reason = '', currentPassword = '' } = {}, actor, req = null) {
+  if (!mongoose.Types.ObjectId.isValid(targetUserId)) {
+    const err = new Error('Invalid user ID.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!String(reason || '').trim()) {
+    const err = new Error('A reason is required to reset MFA.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!currentPassword) {
+    const err = new Error('Current administrator password is required to reset MFA.');
+    err.statusCode = 403;
+    throw err;
+  }
+  const actorDoc = await User.findById(actor._id).select('+password');
+  if (!actorDoc || !(await actorDoc.matchPassword(String(currentPassword)))) {
+    const err = new Error('Administrator reauthentication failed: invalid password.');
+    err.statusCode = 403;
+    throw err;
+  }
+
+  const target = await User.findById(targetUserId);
+  if (!target) {
+    const err = new Error('Target user not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (target.role === 'PLATFORM_OWNER' && String(actor?.role || '').toUpperCase() !== 'PLATFORM_OWNER') {
+    const err = new Error('Forbidden: only a Platform Owner can reset Platform Owner MFA.');
+    err.statusCode = 403;
+    throw err;
+  }
+
+  target.mfa = {
+    enabled: false,
+    secretEncrypted: '',
+    recoveryCodeHashes: [],
+    enrolledAt: null,
+    pendingSecretEncrypted: '',
+    pendingRecoveryCodeHashes: [],
+    pendingExpiresAt: null,
+  };
+  target.tokenVersion = (target.tokenVersion || 0) + 1;
+  await target.save();
+
+  const UserSession = require('../models/UserSession');
+  await UserSession.updateMany({ userId: target._id, isRevoked: false }, { $set: { isRevoked: true, revokedAt: new Date() } }).catch(() => {});
+  const { invalidateAuthUserCache } = require('../middleware/authMiddleware');
+  invalidateAuthUserCache(target._id);
+  const { publishInvalidation } = require('./platformConfigCache');
+  await publishInvalidation({ type: 'USER_AUTH', userId: String(target._id), minTokenVersion: target.tokenVersion }).catch(() => {});
+
+  const { recordSecurityActivity } = require('../utils/sessionTracking');
+  recordSecurityActivity({
+    userId: target._id,
+    tenantId: target.tenantId || null,
+    eventType: 'MFA_RESET_BY_ADMIN',
+    severity: 'HIGH',
+    category: 'MFA',
+    summary: `MFA reset by ${actor?.name || actor?.role || 'Platform Admin'}`,
+    req,
+  }).catch(() => {});
+
+  await recordAuditLog({
+    actorUserId: actor._id,
+    actorRole: actor.role,
+    action: 'USER_MFA_RESET',
+    targetEntity: 'User',
+    targetId: target._id,
+    tenantId: target.tenantId || null,
+    newState: { mfaEnabled: false, tokenVersion: target.tokenVersion },
+    reason: String(reason).trim(),
+    req,
+  });
+
+  return { userId: target._id, mfaEnabled: false, tokenVersion: target.tokenVersion };
 }
 
 async function getOnboardingOverview() {
@@ -2439,9 +2737,18 @@ async function sendPlatformAnnouncement(payload = {}, actor, req = null) {
   }
 
   const channelAvail = getAnnouncementChannelAvailability();
-  const safeChannels = (Array.isArray(channels) ? channels : ['IN_APP']).filter(
-    (ch) => channelAvail[ch]?.enabled
-  );
+  const { getCachedPlatformSettings } = require('./platformConfigCache');
+  const platSettings = await getCachedPlatformSettings().catch(() => null);
+  const nd = platSettings?.notificationDefaults || {};
+  const isCriticalAnnouncement = String(priority || '').toUpperCase() === 'CRITICAL';
+  const safeChannels = (Array.isArray(channels) ? channels : ['IN_APP']).filter((ch) => {
+    if (!channelAvail[ch]?.enabled) return false;
+    if (isCriticalAnnouncement) return true;
+    if (ch === 'EMAIL' && nd.emailEnabled === false) return false;
+    if (ch === 'WHATSAPP' && nd.whatsappEnabled === false) return false;
+    if (ch === 'IN_APP' && nd.inAppEnabled === false) return false;
+    return true;
+  });
   if (safeChannels.length === 0) safeChannels.push('IN_APP');
 
   const recipientCount = await resolveAnnouncementRecipientCount({
@@ -2797,14 +3104,46 @@ async function deleteAnnouncement(id, actor, req = null) {
   return { deleted: true, id };
 }
 
-async function listAuditLogs({ page = 1, limit = 30, action = '', tenantId = '' } = {}) {
+function sanitizeAuditPayload(obj) {
+  if (!obj || typeof obj !== 'object') return obj;
+  if (Array.isArray(obj)) return obj.map(sanitizeAuditPayload);
+  const sensitivePattern = /password|secret|token|hash|signature|template|key|cookie|auth/i;
+  const out = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (sensitivePattern.test(k)) {
+      out[k] = '[REDACTED]';
+    } else if (v && typeof v === 'object' && !(v instanceof Date)) {
+      out[k] = sanitizeAuditPayload(v);
+    } else {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+function buildAuditFilter({ action = '', tenantId = '', actorUserId = '', search = '', from = '', to = '' } = {}) {
+  const filter = {};
+  if (action && action !== 'ALL') filter.action = action;
+  if (tenantId && mongoose.Types.ObjectId.isValid(tenantId)) filter.tenantId = tenantId;
+  if (actorUserId && mongoose.Types.ObjectId.isValid(actorUserId)) filter.actorUserId = actorUserId;
+  if (from || to) {
+    filter.createdAt = {};
+    if (from) filter.createdAt.$gte = new Date(from);
+    if (to) filter.createdAt.$lte = new Date(to);
+  }
+  if (search && String(search).trim()) {
+    const rx = new RegExp(String(search).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    filter.$or = [{ action: rx }, { targetEntity: rx }, { targetId: rx }, { reason: rx }, { actorRole: rx }];
+  }
+  return filter;
+}
+
+async function listAuditLogs({ page = 1, limit = 30, action = '', tenantId = '', actorUserId = '', search = '', from = '', to = '' } = {}) {
   const safePage = Math.max(1, Number(page) || 1);
   const safeLimit = Math.min(100, Math.max(1, Number(limit) || 30));
-  const filter = {};
-  if (action) filter.action = action;
-  if (tenantId && mongoose.Types.ObjectId.isValid(tenantId)) filter.tenantId = tenantId;
+  const filter = buildAuditFilter({ action, tenantId, actorUserId, search, from, to });
 
-  const [total, items] = await Promise.all([
+  const [total, rawItems] = await Promise.all([
     PlatformAuditLog.countDocuments(filter),
     PlatformAuditLog.find(filter)
       .populate('actorUserId', 'name email role')
@@ -2815,7 +3154,125 @@ async function listAuditLogs({ page = 1, limit = 30, action = '', tenantId = '' 
       .lean(),
   ]);
 
-  return { items, pagination: { page: safePage, limit: safeLimit, total } };
+  const items = rawItems.map((it) => ({
+    ...it,
+    previousState: sanitizeAuditPayload(it.previousState),
+    newState: sanitizeAuditPayload(it.newState),
+  }));
+
+  return {
+    items,
+    pagination: {
+      page: safePage,
+      limit: safeLimit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / safeLimit)),
+    },
+  };
+}
+
+async function exportAuditLogsCsv(query = {}) {
+  const filter = buildAuditFilter(query);
+  const rows = await PlatformAuditLog.find(filter)
+    .populate('actorUserId', 'name email role')
+    .populate('tenantId', 'name slug')
+    .sort({ createdAt: -1 })
+    .limit(5000)
+    .lean();
+
+  const header = ['Timestamp', 'Action', 'Actor', 'Actor Role', 'Target Entity', 'Target ID', 'Tenant', 'Reason', 'IP Address'];
+  const lines = [header.join(',')];
+  for (const r of rows) {
+    const cols = [
+      r.createdAt ? new Date(r.createdAt).toISOString() : '',
+      r.action || '',
+      r.actorUserId?.email || r.actorUserId?.name || 'System',
+      r.actorRole || '',
+      r.targetEntity || '',
+      r.targetId || '',
+      r.tenantId?.name || '',
+      r.reason || '',
+      r.ipAddress || '',
+    ].map((v) => `"${neutralizeCsvFormula(String(v)).replace(/"/g, '""')}"`);
+    lines.push(cols.join(','));
+  }
+  return lines.join('\n');
+}
+
+function buildSecurityActivityFilter({ eventType = '', severity = '', category = '', userId = '', tenantId = '', search = '', from = '', to = '' } = {}) {
+  const filter = {};
+  if (eventType && eventType !== 'ALL') filter.eventType = eventType;
+  if (severity && severity !== 'ALL') filter.severity = severity;
+  if (category && category !== 'ALL') filter.category = category;
+  if (userId && mongoose.Types.ObjectId.isValid(userId)) filter.userId = userId;
+  if (tenantId && mongoose.Types.ObjectId.isValid(tenantId)) filter.tenantId = tenantId;
+  if (from || to) {
+    filter.createdAt = {};
+    if (from) filter.createdAt.$gte = new Date(from);
+    if (to) filter.createdAt.$lte = new Date(to);
+  }
+  if (search && String(search).trim()) {
+    const rx = new RegExp(String(search).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    filter.$or = [{ eventType: rx }, { summary: rx }, { ipAddress: rx }, { deviceLabel: rx }];
+  }
+  return filter;
+}
+
+async function listSecurityActivity({ page = 1, limit = 30, eventType = '', severity = '', category = '', userId = '', tenantId = '', search = '', from = '', to = '' } = {}) {
+  const SecurityActivity = require('../models/SecurityActivity');
+  const safePage = Math.max(1, Number(page) || 1);
+  const safeLimit = Math.min(100, Math.max(1, Number(limit) || 30));
+  const filter = buildSecurityActivityFilter({ eventType, severity, category, userId, tenantId, search, from, to });
+
+  const [total, items] = await Promise.all([
+    SecurityActivity.countDocuments(filter),
+    SecurityActivity.find(filter)
+      .populate('userId', 'name email role')
+      .populate('tenantId', 'name slug')
+      .sort({ createdAt: -1 })
+      .skip((safePage - 1) * safeLimit)
+      .limit(safeLimit)
+      .lean(),
+  ]);
+
+  return {
+    items,
+    pagination: {
+      page: safePage,
+      limit: safeLimit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / safeLimit)),
+    },
+  };
+}
+
+async function exportSecurityActivityCsv(query = {}) {
+  const SecurityActivity = require('../models/SecurityActivity');
+  const filter = buildSecurityActivityFilter(query);
+  const rows = await SecurityActivity.find(filter)
+    .populate('userId', 'name email role')
+    .populate('tenantId', 'name slug')
+    .sort({ createdAt: -1 })
+    .limit(5000)
+    .lean();
+
+  const header = ['Timestamp', 'Event Type', 'Severity', 'Category', 'Account', 'Role', 'Tenant', 'Summary', 'IP Address'];
+  const lines = [header.join(',')];
+  for (const r of rows) {
+    const cols = [
+      r.createdAt ? new Date(r.createdAt).toISOString() : '',
+      r.eventType || '',
+      r.severity || 'INFO',
+      r.category || 'AUTH',
+      r.userId?.email || r.userId?.name || '',
+      r.userId?.role || '',
+      r.tenantId?.name || '',
+      r.summary || '',
+      r.ipAddress || '',
+    ].map((v) => `"${neutralizeCsvFormula(String(v)).replace(/"/g, '""')}"`);
+    lines.push(cols.join(','));
+  }
+  return lines.join('\n');
 }
 
 async function getSystemHealth() {
@@ -2906,7 +3363,7 @@ async function getSystemHealth() {
   const overallStatus = !dbConnected || dbError ? 'UNHEALTHY' : degradedReasons.length > 0 ? 'DEGRADED' : 'HEALTHY';
   const checkedAt = new Date().toISOString();
 
-  return {
+  const healthPayload = {
     overallStatus,
     apiStatus: overallStatus,
     databaseStatus: dbConnected && !dbError ? 'CONNECTED' : 'DISCONNECTED',
@@ -2954,6 +3411,18 @@ async function getSystemHealth() {
     schedulers: schedulersMap,
     maintenance: maintenanceState,
   };
+
+  monitoringService.flushMetricBucket({
+    dbPingMs,
+    redisPingMs: redisHealth?.lastLatencyMs ?? null,
+    queueWaiting: queueHealth?.totals?.waiting || 0,
+    queueFailed: queueHealth?.totals?.failed || 0,
+    outboxPending,
+    outboxDeadLetter,
+  }).catch(() => {});
+  require('./incidentAlertService').evaluateOperationalAlerts(healthPayload).catch(() => {});
+
+  return healthPayload;
 }
 
 const SUPPORTED_CURRENCIES = ['INR', 'USD', 'AED', 'GBP', 'EUR', 'SGD'];
@@ -3372,6 +3841,13 @@ async function updatePlatformSettings(data, actor, req = null) {
       err.statusCode = 400;
       throw err;
     }
+    const sessionExp = data.securityPolicy.sessionExpirationMinutes !== undefined
+      ? Number(data.securityPolicy.sessionExpirationMinutes)
+      : cur.sessionExpirationMinutes ?? 1440;
+    const sessionIdle = data.securityPolicy.sessionInactivityMinutes !== undefined
+      ? Number(data.securityPolicy.sessionInactivityMinutes)
+      : cur.sessionInactivityMinutes ?? 0;
+
     settings.securityPolicy = {
       ...cur,
       minPasswordLength: minLen,
@@ -3380,6 +3856,9 @@ async function updatePlatformSettings(data, actor, req = null) {
       requireSpecialChar: data.securityPolicy.requireSpecialChar !== undefined ? Boolean(data.securityPolicy.requireSpecialChar) : cur.requireSpecialChar,
       maxLoginAttempts: maxAttempts,
       lockoutDurationMinutes: lockout,
+      requirePlatformMfa: data.securityPolicy.requirePlatformMfa !== undefined ? Boolean(data.securityPolicy.requirePlatformMfa) : Boolean(cur.requirePlatformMfa),
+      sessionExpirationMinutes: Math.min(10080, Math.max(60, Number.isFinite(sessionExp) ? sessionExp : 1440)),
+      sessionInactivityMinutes: Math.min(1440, Math.max(0, Number.isFinite(sessionIdle) ? sessionIdle : 0)),
       allowSupportAccess: data.securityPolicy.allowSupportAccess !== undefined ? Boolean(data.securityPolicy.allowSupportAccess) : cur.allowSupportAccess,
       maxSupportSessionMinutes: Math.min(120, Math.max(15, maxSupport)),
     };
@@ -3444,10 +3923,19 @@ async function updatePlatformSettings(data, actor, req = null) {
       return Math.round(n);
     };
     settings.retentionPolicy = {
+      ...cur,
       auditLogRetentionDays: clamp(data.retentionPolicy.auditLogRetentionDays, 30, 3650, cur.auditLogRetentionDays ?? 365),
+      securityActivityRetentionDays: clamp(data.retentionPolicy.securityActivityRetentionDays, 30, 365, cur.securityActivityRetentionDays ?? 90),
       notificationHistoryRetentionDays: clamp(data.retentionPolicy.notificationHistoryRetentionDays, 7, 365, cur.notificationHistoryRetentionDays ?? 90),
       archivedAnnouncementRetentionDays: clamp(data.retentionPolicy.archivedAnnouncementRetentionDays, 30, 1825, cur.archivedAnnouncementRetentionDays ?? 180),
+      expiredSupportSessionRetentionDays: clamp(data.retentionPolicy.expiredSupportSessionRetentionDays, 30, 365, cur.expiredSupportSessionRetentionDays ?? 90),
       backupRetentionDays: clamp(data.retentionPolicy.backupRetentionDays, 7, 365, cur.backupRetentionDays ?? 30),
+      retentionExecution: {
+        ...(cur.retentionExecution || {}),
+        enabled: data.retentionPolicy.retentionExecution?.enabled !== undefined
+          ? Boolean(data.retentionPolicy.retentionExecution.enabled)
+          : Boolean(cur.retentionExecution?.enabled),
+      },
     };
   }
 
@@ -3537,8 +4025,22 @@ async function updatePlatformSettings(data, actor, req = null) {
     req,
   });
 
+  try {
+    const { publishInvalidation } = require('./platformConfigCache');
+    await publishInvalidation({ type: 'SETTINGS', configVersion: settings.configVersion });
+  } catch (_) {}
+
   const workspace = await buildSettingsWorkspace(settings);
   return { settings, workspace };
+}
+
+async function getPublicBranding() {
+  const { getCachedPlatformSettings } = require('./platformConfigCache');
+  const s = await getCachedPlatformSettings();
+  return {
+    businessName: s?.businessName || 'Man & Machine Fitness SaaS',
+    platformBranding: s?.platformBranding || {},
+  };
 }
 
 async function testPlatformIntegration(provider, actor, req = null) {
@@ -4499,6 +5001,9 @@ module.exports = {
   listPlatformUsers,
   createPlatformUser,
   updatePlatformUser,
+  listUserSessions,
+  revokeUserSessions,
+  resetUserMfa,
   getOnboardingOverview,
   retryOnboardingProvisioning,
   sendPlatformAnnouncement,
@@ -4511,10 +5016,14 @@ module.exports = {
   restoreAnnouncement,
   deleteAnnouncement,
   listAuditLogs,
+  exportAuditLogsCsv,
+  listSecurityActivity,
+  exportSecurityActivityCsv,
   getSystemHealth,
   getPlatformSettings,
   getPlatformSettingsWithWorkspace,
   updatePlatformSettings,
+  getPublicBranding,
   testPlatformIntegration,
   getPlatformSettingsHistory,
   startSupportAccess,

@@ -93,25 +93,15 @@ const register = async (req, res, next) => {
       });
     }
 
-    // 4. Password validation (min 8 chars, strength check)
+    // 4. Password validation against effective PlatformSettings.securityPolicy
     if (!password) {
       return res.status(400).json({
         success: false,
         message: 'Password is required.',
       });
     }
-    if (password.length < 8) {
-      return res.status(400).json({
-        success: false,
-        message: 'Password must be at least 8 characters long.',
-      });
-    }
-    if (!isStrongPassword(password)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Password must include at least one letter and one number for account security.',
-      });
-    }
+    const { assertPasswordMatchesPolicy } = require('../utils/passwordPolicy');
+    await assertPasswordMatchesPolicy(password);
 
     // 5. Confirm password match if provided
     if (confirmPassword !== undefined && password !== confirmPassword) {
@@ -245,7 +235,11 @@ const getMe = async (req, res, next) => {
 
     const { isPlatformRole, getPermissionsForRole } = require('../utils/platformPermissions');
     const { resolveEffectivePermissions } = require('../utils/tenantPermissions');
+    const { getCurrentSecurityPolicy } = require('../utils/passwordPolicy');
     const isPlatform = isPlatformRole(req.user.role);
+    const secPolicy = isPlatform ? await getCurrentSecurityPolicy() : null;
+    const mfaEnabled = Boolean(req.user?.mfa?.enabled);
+    const mfaSetupRequired = Boolean(isPlatform && secPolicy?.requirePlatformMfa && !mfaEnabled);
     const effectivePermissions = isPlatform
       ? getPermissionsForRole(req.user.role)
       : resolveEffectivePermissions(req.user, req.customRole || null);
@@ -265,6 +259,8 @@ const getMe = async (req, res, next) => {
         permissions: effectivePermissions,
         effectivePermissions,
         customRole,
+        mfaEnabled,
+        mfaSetupRequired,
         ...(entitlements ? { entitlements } : {}),
       },
     });
@@ -590,7 +586,20 @@ const verifyMfaEnrollment = async (req, res, next) => {
       userId: u._id,
       tenantId: u.tenantId || null,
       eventType: 'MFA_ENABLED',
+      severity: 'INFO',
+      category: 'MFA',
       summary: 'Two-factor authentication (TOTP) enabled',
+      req,
+    }).catch(() => {});
+    logSecurityEvent({
+      action: 'MFA_ENABLED',
+      actorUserId: u._id,
+      actorRole: u.role,
+      tenantId: u.tenantId || null,
+      targetEntity: 'User',
+      targetId: String(u._id),
+      outcome: 'SUCCESS',
+      reason: 'User completed TOTP MFA enrollment',
       req,
     }).catch(() => {});
 
@@ -655,9 +664,79 @@ const disableMfa = async (req, res, next) => {
           'mfa.pendingRecoveryCodeHashes': [],
           'mfa.pendingExpiresAt': null,
         },
+        $inc: { tokenVersion: 1 },
       }
     );
+    const { invalidateAuthUserCache } = require('../middleware/authMiddleware');
+    invalidateAuthUserCache(u._id);
+    recordSecurityActivity({
+      userId: u._id,
+      tenantId: u.tenantId || null,
+      eventType: 'MFA_DISABLED',
+      severity: 'MEDIUM',
+      category: 'MFA',
+      summary: 'Two-factor authentication (TOTP) disabled',
+      req,
+    }).catch(() => {});
+    logSecurityEvent({
+      action: 'MFA_DISABLED',
+      actorUserId: u._id,
+      actorRole: u.role,
+      tenantId: u.tenantId || null,
+      targetEntity: 'User',
+      targetId: String(u._id),
+      outcome: 'SUCCESS',
+      reason: 'User disabled TOTP MFA',
+      req,
+    }).catch(() => {});
     return res.status(200).json({ success: true, mfaEnabled: false });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const regenerateRecoveryCodes = async (req, res, next) => {
+  try {
+    const User = require('../models/User');
+    const { decryptMfaSecret, verifyTotpCode, generateRecoveryCodes } = require('../utils/totpMfa');
+    const { currentPassword, code } = req.body || {};
+
+    const u = await User.findById(req.user._id).select('+password +mfa.secretEncrypted');
+    if (!u || !u.mfa?.enabled || !u.mfa?.secretEncrypted) {
+      return res.status(400).json({ success: false, message: 'MFA is not enabled on this account.' });
+    }
+    if (!currentPassword || !(await u.matchPassword(String(currentPassword)))) {
+      return res.status(403).json({ success: false, message: 'Valid current password is required.' });
+    }
+    if (!code || !verifyTotpCode(decryptMfaSecret(u.mfa.secretEncrypted), code)) {
+      return res.status(403).json({ success: false, message: 'Valid active TOTP code is required to regenerate recovery codes.' });
+    }
+
+    const { plain, hashes } = generateRecoveryCodes(6);
+    await User.updateOne({ _id: u._id }, { $set: { 'mfa.recoveryCodeHashes': hashes } });
+
+    recordSecurityActivity({
+      userId: u._id,
+      tenantId: u.tenantId || null,
+      eventType: 'MFA_RECOVERY_REGENERATED',
+      severity: 'MEDIUM',
+      category: 'MFA',
+      summary: 'MFA recovery codes regenerated',
+      req,
+    }).catch(() => {});
+    logSecurityEvent({
+      action: 'MFA_RECOVERY_REGENERATED',
+      actorUserId: u._id,
+      actorRole: u.role,
+      tenantId: u.tenantId || null,
+      targetEntity: 'User',
+      targetId: String(u._id),
+      outcome: 'SUCCESS',
+      reason: 'User regenerated MFA recovery codes',
+      req,
+    }).catch(() => {});
+
+    return res.status(200).json({ success: true, recoveryCodes: plain });
   } catch (error) {
     next(error);
   }
@@ -704,4 +783,5 @@ module.exports = {
   verifyMfaEnrollment,
   cancelMfaEnrollment,
   disableMfa,
+  regenerateRecoveryCodes,
 };

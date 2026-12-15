@@ -82,7 +82,7 @@ function getPermissionsForRole(role) {
 }
 
 function requirePlatformPermission(permission) {
-  return (req, res, next) => {
+  return async (req, res, next) => {
     const role = req.user?.role;
     if (!isPlatformRole(role)) {
       return res.status(403).json({
@@ -96,6 +96,21 @@ function requirePlatformPermission(permission) {
         message: `Forbidden: role ${role} lacks required permission (${permission}).`,
       });
     }
+    try {
+      const { getCurrentSecurityPolicy } = require('./passwordPolicy');
+      const secPolicy = await getCurrentSecurityPolicy();
+      const reqUrl = String(req.originalUrl || '');
+      const isAllowedDuringMfaSetup =
+        reqUrl.startsWith('/api/platform/auth/me') ||
+        (String(role).toUpperCase() === 'PLATFORM_OWNER' && reqUrl.startsWith('/api/platform/settings'));
+      if (secPolicy.requirePlatformMfa && !req.user?.mfa?.enabled && !isAllowedDuringMfaSetup) {
+        return res.status(403).json({
+          success: false,
+          code: 'MFA_ENROLLMENT_REQUIRED',
+          message: 'Platform security policy requires MFA enrollment before accessing platform controls.',
+        });
+      }
+    } catch (_) {}
     const { runWithPlatformContext } = require('./tenantContext');
     return runWithPlatformContext(req.user, next);
   };

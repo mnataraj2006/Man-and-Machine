@@ -42,6 +42,11 @@ function invalidateAuthUserCache(userId) {
   }
 }
 
+try {
+  const { registerAuthInvalidationListener } = require('../services/platformConfigCache');
+  registerAuthInvalidationListener((uid) => invalidateAuthUserCache(uid));
+} catch (_) {}
+
 /**
  * Middleware to protect private endpoints.
  * Validates Bearer JWT (HS256), session revocation (jti & tokenVersion), account status,
@@ -131,6 +136,8 @@ const protect = async (req, res, next) => {
               permissions: 1,
               preferences: 1,
               tokenVersion: 1,
+              lastActivityAt: 1,
+              'mfa.enabled': 1,
               assignedBranches: 1,
               isDeleted: 1,
             },
@@ -209,7 +216,16 @@ const protect = async (req, res, next) => {
 
     // Revoke access immediately if tokenVersion was incremented (reset / suspension / deactivation)
     const userVer = typeof user.tokenVersion === 'number' ? user.tokenVersion : 0;
-    if (decodedVer !== userVer) {
+    let effectiveMinVer = userVer;
+    try {
+      const { getMinTokenVersionFromRedis } = require('../services/platformConfigCache');
+      const redisMinVer = await getMinTokenVersionFromRedis(user._id);
+      if (typeof redisMinVer === 'number' && redisMinVer > effectiveMinVer) {
+        effectiveMinVer = redisMinVer;
+        invalidateAuthUserCache(user._id);
+      }
+    } catch (_) {}
+    if (decodedVer < effectiveMinVer || decodedVer !== userVer) {
       return res.status(401).json({
         success: false,
         message: 'Session has been invalidated. Please log in again.',
@@ -260,6 +276,17 @@ const protect = async (req, res, next) => {
       });
     }
 
+    if (tenantDoc && tenantDoc.status === 'ARCHIVED') {
+      const reqUrl = String(req.originalUrl || '');
+      if (!reqUrl.startsWith('/api/auth/logout')) {
+        return res.status(403).json({
+          success: false,
+          code: 'TENANT_ARCHIVED',
+          message: 'This gym tenant has been archived and is no longer accessible.',
+        });
+      }
+    }
+
     if (tenantDoc && ['SUSPENDED', 'INACTIVE'].includes(tenantDoc.status)) {
       const reqUrl = String(req.originalUrl || '');
       const isBillingOrMe =
@@ -273,6 +300,26 @@ const protect = async (req, res, next) => {
         });
       }
     }
+
+    // Enforce optional session inactivity timeout from PlatformSettings.securityPolicy
+    try {
+      const { getCurrentSecurityPolicy } = require('../utils/passwordPolicy');
+      const secPolicy = await getCurrentSecurityPolicy();
+      if (secPolicy.sessionInactivityMinutes > 0 && user.lastActivityAt) {
+        const idleMs = Date.now() - new Date(user.lastActivityAt).getTime();
+        if (idleMs > secPolicy.sessionInactivityMinutes * 60 * 1000) {
+          return res.status(401).json({
+            success: false,
+            code: 'SESSION_INACTIVE',
+            message: 'Your session expired due to inactivity. Please log in again.',
+          });
+        }
+      }
+      // Throttled lastActivityAt update (at most once every 60s)
+      if (!user.lastActivityAt || Date.now() - new Date(user.lastActivityAt).getTime() > 60 * 1000) {
+        User.updateOne({ _id: user._id }, { $set: { lastActivityAt: new Date() } }).catch(() => {});
+      }
+    } catch (_) {}
 
     if (user.isDeleted) {
       return res.status(403).json({
