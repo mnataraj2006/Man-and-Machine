@@ -202,6 +202,13 @@ async function getQueueHealthMetrics() {
   };
 }
 
+const IDEMPOTENT_RETRY_QUEUES = new Set([
+  QUEUE_NAMES.NOTIFICATIONS,
+  QUEUE_NAMES.BIOMETRIC_COMMANDS,
+  QUEUE_NAMES.BIOMETRIC_ATTENDANCE,
+  QUEUE_NAMES.MIGRATIONS,
+]);
+
 async function listFailedJobs(queueName, limit = 25) {
   const q = getQueue(queueName);
   if (!q) return [];
@@ -210,9 +217,11 @@ async function listFailedJobs(queueName, limit = 25) {
     id: j.id,
     name: j.name,
     queue: queueName,
+    category: QUEUE_POLICIES[queueName]?.group || 'GENERAL',
     tenantId: j.data?.tenantId || null,
     correlationId: j.data?.correlationId || null,
     attemptsMade: j.attemptsMade,
+    retryEligible: IDEMPOTENT_RETRY_QUEUES.has(queueName) && (j.attemptsMade || 0) < 10,
     failedReason: String(j.failedReason || '').slice(0, 300),
     timestamp: j.timestamp ? new Date(j.timestamp).toISOString() : null,
     finishedOn: j.finishedOn ? new Date(j.finishedOn).toISOString() : null,
@@ -224,8 +233,41 @@ async function retryFailedJob(queueName, jobId) {
   if (!q) throw new Error('Queue unavailable');
   const job = await q.getJob(jobId);
   if (!job) throw new Error('Failed job not found');
+  const state = await job.getState();
+  if (state !== 'failed') {
+    const err = new Error(`Job ${jobId} is in "${state}" state and cannot be retried.`);
+    err.statusCode = 409;
+    throw err;
+  }
+  if ((job.attemptsMade || 0) >= 10) {
+    const err = new Error('Job exceeded maximum manual retry safety cap (10 attempts).');
+    err.statusCode = 400;
+    throw err;
+  }
   await job.retry();
   return { retried: true, id: job.id, queue: queueName };
+}
+
+async function retryFailedJobsBulk(queueName, jobIds = [], { maxBatch = 10 } = {}) {
+  if (!IDEMPOTENT_RETRY_QUEUES.has(queueName)) {
+    const err = new Error(`Bulk retry is blocked for non-idempotent queue "${queueName}".`);
+    err.statusCode = 400;
+    throw err;
+  }
+  const q = getQueue(queueName);
+  if (!q) throw new Error('Queue unavailable');
+  const safeIds = Array.isArray(jobIds) ? jobIds.slice(0, Math.min(10, maxBatch)) : [];
+  const retried = [];
+  const skipped = [];
+  for (const id of safeIds) {
+    try {
+      const res = await retryFailedJob(queueName, id);
+      retried.push(res.id);
+    } catch (e) {
+      skipped.push({ id, reason: e.message });
+    }
+  }
+  return { queue: queueName, retriedCount: retried.length, retried, skipped };
 }
 
 async function shutdownQueuesAndWorkers() {
@@ -253,5 +295,6 @@ module.exports = {
   getQueueHealthMetrics,
   listFailedJobs,
   retryFailedJob,
+  retryFailedJobsBulk,
   shutdownQueuesAndWorkers,
 };

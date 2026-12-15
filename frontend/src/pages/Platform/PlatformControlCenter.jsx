@@ -1,19 +1,25 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Download, Plus, RefreshCw, Send } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import PlatformLayout from '../../components/Platform/PlatformLayout';
-import PlatformDashboardView from '../../components/Platform/PlatformDashboardView';
-import PlatformTenantsView from '../../components/Platform/PlatformTenantsView';
-import PlatformFeaturesView from '../../components/Platform/PlatformFeaturesView';
-import PlatformRevenueView from '../../components/Platform/PlatformRevenueView';
-import PlatformDevicesView from '../../components/Platform/PlatformDevicesView';
-import PlatformAnnouncementsView from '../../components/Platform/PlatformAnnouncementsView';
-import PlatformSettingsView from '../../components/Platform/PlatformSettingsView';
-import PlatformHealthView from '../../components/Platform/PlatformHealthView';
 import platformService from '../../services/platformService';
 import saasBillingService from '../../services/saasBillingService';
-import PlatformBillingAdmin from '../Admin/PlatformBillingAdmin';
 import NotFound from '../../components/UI/NotFound';
+
+const PlatformDashboardView = lazy(() => import('../../components/Platform/PlatformDashboardView'));
+const PlatformTenantsView = lazy(() => import('../../components/Platform/PlatformTenantsView'));
+const PlatformFeaturesView = lazy(() => import('../../components/Platform/PlatformFeaturesView'));
+const PlatformRevenueView = lazy(() => import('../../components/Platform/PlatformRevenueView'));
+const PlatformDevicesView = lazy(() => import('../../components/Platform/PlatformDevicesView'));
+const PlatformAnnouncementsView = lazy(() => import('../../components/Platform/PlatformAnnouncementsView'));
+const PlatformSettingsView = lazy(() => import('../../components/Platform/PlatformSettingsView'));
+const PlatformHealthView = lazy(() => import('../../components/Platform/PlatformHealthView'));
+const PlatformOperationsPanel = lazy(() => import('../../components/Platform/PlatformOperationsPanel'));
+const PlatformBackupsView = lazy(() => import('../../components/Platform/PlatformBackupsView'));
+const PlatformSupportView = lazy(() => import('../../components/Platform/PlatformSupportView'));
+const PlatformUsersView = lazy(() => import('../../components/Platform/PlatformUsersView'));
+const PlatformAuditSecurityView = lazy(() => import('../../components/Platform/PlatformAuditSecurityView'));
+const PlatformBillingAdmin = lazy(() => import('../Admin/PlatformBillingAdmin'));
 
 const VALID_SECTIONS = new Set([
   'dashboard',
@@ -27,6 +33,9 @@ const VALID_SECTIONS = new Set([
   'announcements',
   'audit',
   'health',
+  'operations',
+  'incidents',
+  'backups',
   'settings',
 ]);
 
@@ -66,8 +75,22 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
 
   const [dashboard, setDashboard] = useState(null);
   const [dashboardPeriod, setDashboardPeriod] = useState(30);
+  const [dashboardEnvironment, setDashboardEnvironment] = useState('LIVE');
   const [dashboardError, setDashboardError] = useState('');
   const [tenantsData, setTenantsData] = useState({ items: [], pagination: {} });
+  const [onboardingData, setOnboardingData] = useState(null);
+  const [tenantPlans, setTenantPlans] = useState([]);
+  const [activeSupportSessions, setActiveSupportSessions] = useState([]);
+  const [, setSupportTick] = useState(0);
+  const [supportFilters, setSupportFilters] = useState({
+    search: '',
+    status: 'ALL',
+    priority: 'ALL',
+    tenantId: '',
+    assignedToUserId: '',
+    page: 1,
+    limit: 25,
+  });
   const [tenantSearch, setTenantSearch] = useState('');
   const [tenantStatusFilter, setTenantStatusFilter] = useState('ALL');
   const [tenantPage, setTenantPage] = useState(1);
@@ -139,6 +162,7 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
     planId: '',
     status: 'ALL',
     provider: 'ALL',
+    environment: 'LIVE',
     search: '',
     page: 1,
     limit: 25,
@@ -146,28 +170,56 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
   const [userForm, setUserForm] = useState({ name: '', email: '', password: '', role: 'PLATFORM_SUPPORT' });
   const [replyDrafts, setReplyDrafts] = useState({});
 
-  const showNotice = useCallback((type, msg) => {
+  const showNotice = useCallback((arg1, arg2) => {
+    const isFirstType = ['success', 'error', 'info', 'warning'].includes(arg1);
+    const type = isFirstType ? arg1 : (['success', 'error', 'info', 'warning'].includes(arg2) ? arg2 : 'info');
+    const msg = isFirstType ? arg2 : arg1;
     setToast({ type, msg });
     setTimeout(() => setToast(null), 4000);
   }, []);
+
+  const loadActiveSupportSessions = useCallback(async () => {
+    try {
+      const res = await platformService.listActiveSupportAccess();
+      setActiveSupportSessions(res.sessions || []);
+    } catch {
+      // ignore if user lacks SUPPORT_ACCESS permission
+    }
+  }, []);
+
+  useEffect(() => {
+    loadActiveSupportSessions();
+  }, [loadActiveSupportSessions]);
+
+  useEffect(() => {
+    if (activeSupportSessions.length === 0) return undefined;
+    const timer = setInterval(() => setSupportTick((t) => t + 1), 15000);
+    return () => clearInterval(timer);
+  }, [activeSupportSessions.length]);
 
   const loadSection = useCallback(async () => {
     setLoading(true);
     try {
       if (section === 'dashboard') {
         setDashboardError('');
-        const res = await platformService.getDashboard({ days: dashboardPeriod });
+        const res = await platformService.getDashboard({ days: dashboardPeriod, environment: dashboardEnvironment });
         setDashboard(res);
       } else if (section === 'tenants') {
         setTenantsError('');
-        const res = await platformService.listTenants({
-          search: tenantSearch,
-          status: tenantStatusFilter,
-          planId: tenantPlanFilter,
-          page: tenantPage,
-          limit: tenantLimit,
-        });
+        const [res, obRes, pRes] = await Promise.all([
+          platformService.listTenants({
+            search: tenantSearch,
+            status: tenantStatusFilter,
+            planId: tenantPlanFilter,
+            page: tenantPage,
+            limit: tenantLimit,
+          }),
+          platformService.getOnboardingOverview().catch(() => null),
+          saasBillingService.listAllPlans().catch(() => ({ plans: [] })),
+        ]);
         setTenantsData(res);
+        if (obRes) setOnboardingData(obRes);
+        setTenantPlans(pRes.plans || []);
         const deepTenantId = resolveTenantIdFromPath(activePath);
         if (deepTenantId) {
           setTenantDetailLoading(true);
@@ -211,7 +263,7 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
         setDevicesRefreshedAt(new Date());
       } else if (section === 'support') {
         const [res, tRes, uRes] = await Promise.all([
-          platformService.listSupportTickets({ limit: 30 }),
+          platformService.listSupportTickets(supportFilters),
           platformService.listTenants({ limit: 100 }).catch(() => ({ items: [] })),
           platformService.listPlatformUsers().catch(() => ({ users: [] })),
         ]);
@@ -257,7 +309,7 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
     } finally {
       setLoading(false);
     }
-  }, [section, tenantSearch, tenantStatusFilter, tenantPage, tenantLimit, dashboardPeriod, revenueFilters, deviceFilters, announcementFilters, activePath, showNotice]);
+  }, [section, tenantSearch, tenantStatusFilter, tenantPage, tenantLimit, dashboardPeriod, dashboardEnvironment, revenueFilters, deviceFilters, announcementFilters, supportFilters, activePath, showNotice]);
 
   useEffect(() => {
     if (section !== 'plans' && section !== 'not_found') {
@@ -428,6 +480,47 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
   return (
     <PlatformLayout activeSection={section} onSelectSection={handleSelectSection} onNavigate={onNavigate}>
       <div className="space-y-6">
+        {activeSupportSessions.map((sess) => {
+          const minsLeft = Math.max(0, Math.ceil((new Date(sess.expiresAt).getTime() - Date.now()) / 60000));
+          return (
+            <div
+              key={sess._id}
+              className="rounded-xl border border-sky-500/40 bg-sky-500/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-sky-200"
+            >
+              <div>
+                <strong className="text-white">ACTIVE READ-ONLY SUPPORT SESSION:</strong>{' '}
+                {sess.tenantId?.name || 'Tenant'} • Session <code className="font-mono">{String(sess._id).slice(-6)}</code> • Scope: <strong className="text-emerald-300">READ-ONLY</strong> • Remaining: <strong className="text-white">{minsLeft}m</strong>
+              </div>
+              <div className="flex items-center gap-2">
+                {sess.tenantId?._id && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate && onNavigate(`/platform/tenants/${sess.tenantId._id}`)}
+                    className="rounded-lg border border-sky-400/40 px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                  >
+                    Open Tenant
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await platformService.revokeSupportAccess(sess._id);
+                      showNotice('success', 'Support access session exited and revoked.');
+                      await loadActiveSupportSessions();
+                    } catch (err) {
+                      showNotice('error', err.message || 'Failed to revoke support session');
+                    }
+                  }}
+                  className="rounded-lg bg-rose-600 hover:bg-rose-500 px-3 py-1 text-[11px] font-bold text-white cursor-pointer"
+                >
+                  Exit Support Session
+                </button>
+              </div>
+            </div>
+          );
+        })}
+
         {toast && (
           <div
             className={`rounded-xl border px-4 py-3 text-xs font-semibold ${
@@ -440,6 +533,7 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
           </div>
         )}
 
+        <Suspense fallback={<div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-6 text-xs text-[#9CA0A8] flex items-center gap-2"><RefreshCw className="h-4 w-4 animate-spin" /> Loading workspace...</div>}>
         {section === 'not_found' && (
           <NotFound compact path={activePath} onNavigate={onNavigate} />
         )}
@@ -451,6 +545,8 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
             error={dashboardError}
             periodDays={dashboardPeriod}
             onChangePeriod={setDashboardPeriod}
+            environment={dashboardEnvironment}
+            onChangeEnvironment={setDashboardEnvironment}
             onRefresh={loadSection}
             onExportCsv={async () => {
               try {
@@ -470,6 +566,8 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
         {section === 'tenants' && (
           <PlatformTenantsView
             tenantsData={tenantsData}
+            onboardingData={onboardingData}
+            plans={tenantPlans}
             loading={loading}
             error={tenantsError}
             search={tenantSearch}
@@ -478,6 +576,8 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
             limit={tenantLimit}
             selectedDetail={selectedTenantDetail}
             detailLoading={tenantDetailLoading}
+            onNotify={showNotice}
+            onSupportSessionChanged={loadActiveSupportSessions}
             onSearchChange={(val) => {
               setTenantSearch(val);
               setTenantPage(1);
@@ -597,6 +697,7 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
                 planId: '',
                 status: 'ALL',
                 provider: 'ALL',
+                environment: 'LIVE',
                 search: '',
                 page: 1,
                 limit: 25,
@@ -608,6 +709,18 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
                 await platformService.exportRevenueCsv(revenueFilters);
               } catch (err) {
                 showNotice('error', err.message || 'Failed to export CSV');
+              }
+            }}
+            onRefundPayment={async (paymentId, payload) => {
+              await saasBillingService.refundPayment(paymentId, payload);
+              showNotice('success', 'SaaS payment refund processed.');
+              await loadSection();
+            }}
+            onDownloadInvoice={async (invoiceId, filename) => {
+              try {
+                await platformService.downloadPlatformInvoice(invoiceId, filename);
+              } catch (err) {
+                showNotice('error', err.message || 'Failed to download invoice');
               }
             }}
             onOpenTenant={(tenantId) => {
@@ -708,392 +821,53 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
         )}
 
         {section === 'support' && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h1 className="mm-page-title">Internal Support Case Management</h1>
-                <p className="text-xs text-[#9CA0A8] mt-0.5">
-                  Log and track customer assistance cases from phone calls, WhatsApp, or email. Internal notes remain private from gyms.
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowNewCase((v) => !v)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#D62E1F] hover:bg-[#BD2417] px-3.5 py-2 text-xs font-semibold text-white cursor-pointer"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>Log Support Case</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={loadSection}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A2A32] bg-[#16161A] px-3.5 py-2 text-xs font-semibold text-[#C2C5CC] hover:text-white cursor-pointer"
-                >
-                  <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
-                  Refresh
-                </button>
-              </div>
-            </div>
-
-            {showNewCase && (
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  try {
-                    await platformService.createSupportTicket(caseForm);
-                    setShowNewCase(false);
-                    setCaseForm({
-                      tenantId: '',
-                      contactPerson: '',
-                      contactChannel: 'PHONE',
-                      category: 'GENERAL',
-                      priority: 'MEDIUM',
-                      status: 'OPEN',
-                      assignedToUserId: '',
-                      description: '',
-                      internalNote: '',
-                      resolutionDetails: '',
-                    });
-                    showNotice('success', 'Internal support case logged.');
-                    await loadSection();
-                  } catch (err) {
-                    showNotice('error', err.message || 'Failed to log support case.');
-                  }
-                }}
-                className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3 text-xs"
-              >
-                <div className="font-semibold text-sm text-[#F5F5F7]">Log New Support Case</div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-[#9CA0A8] mb-1">Gym / Tenant *</label>
-                    <select
-                      required
-                      value={caseForm.tenantId}
-                      onChange={(e) => setCaseForm((f) => ({ ...f, tenantId: e.target.value }))}
-                      className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white"
-                    >
-                      <option value="">Select gym...</option>
-                      {supportTenants.map((tn) => (
-                        <option key={tn._id} value={tn._id}>
-                          {tn.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-[#9CA0A8] mb-1">Contact Person</label>
-                    <input
-                      value={caseForm.contactPerson}
-                      onChange={(e) => setCaseForm((f) => ({ ...f, contactPerson: e.target.value }))}
-                      placeholder="Gym owner or admin name"
-                      className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[#9CA0A8] mb-1">Contact Channel</label>
-                    <select
-                      value={caseForm.contactChannel}
-                      onChange={(e) => setCaseForm((f) => ({ ...f, contactChannel: e.target.value }))}
-                      className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white"
-                    >
-                      <option value="PHONE">Phone</option>
-                      <option value="WHATSAPP">WhatsApp</option>
-                      <option value="EMAIL">Email</option>
-                      <option value="OTHER">Other</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-[#9CA0A8] mb-1">Category</label>
-                    <select
-                      value={caseForm.category}
-                      onChange={(e) => setCaseForm((f) => ({ ...f, category: e.target.value }))}
-                      className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white"
-                    >
-                      <option value="BIOMETRIC">Biometric Devices &amp; Connect</option>
-                      <option value="MIGRATION">Member &amp; Staff Migration</option>
-                      <option value="ATTENDANCE">Attendance Issues</option>
-                      <option value="BILLING">Subscription &amp; Billing</option>
-                      <option value="ACCOUNT_ACCESS">Account Assistance</option>
-                      <option value="TECHNICAL">Technical Problems</option>
-                      <option value="FEATURE_REQUEST">Feature Suggestions</option>
-                      <option value="GENERAL">General</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-[#9CA0A8] mb-1">Priority</label>
-                    <select
-                      value={caseForm.priority}
-                      onChange={(e) => setCaseForm((f) => ({ ...f, priority: e.target.value }))}
-                      className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white"
-                    >
-                      <option value="LOW">Low</option>
-                      <option value="MEDIUM">Medium</option>
-                      <option value="HIGH">High</option>
-                      <option value="URGENT">Urgent</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-[#9CA0A8] mb-1">Assigned Support Personnel</label>
-                    <select
-                      value={caseForm.assignedToUserId}
-                      onChange={(e) => setCaseForm((f) => ({ ...f, assignedToUserId: e.target.value }))}
-                      className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white"
-                    >
-                      <option value="">Assign to me</option>
-                      {platformUsers.map((pu) => (
-                        <option key={pu._id} value={pu._id}>
-                          {pu.name} ({pu.role})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-[#9CA0A8] mb-1">Issue Description *</label>
-                  <textarea
-                    required
-                    rows={2}
-                    value={caseForm.description}
-                    onChange={(e) => setCaseForm((f) => ({ ...f, description: e.target.value }))}
-                    placeholder="Summary of the customer's issue..."
-                    className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] p-2.5 text-white"
-                  />
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[#9CA0A8] mb-1">Internal Note (Private)</label>
-                    <input
-                      value={caseForm.internalNote}
-                      onChange={(e) => setCaseForm((f) => ({ ...f, internalNote: e.target.value }))}
-                      placeholder="Internal troubleshooting notes..."
-                      className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[#9CA0A8] mb-1">Resolution Details</label>
-                    <input
-                      value={caseForm.resolutionDetails}
-                      onChange={(e) => setCaseForm((f) => ({ ...f, resolutionDetails: e.target.value }))}
-                      placeholder="Steps taken or final resolution..."
-                      className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white"
-                    />
-                  </div>
-                </div>
-                <div className="flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowNewCase(false)}
-                    className="rounded-lg border border-[#2A2A32] px-3 py-1.5 text-[#C2C5CC] cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="rounded-lg bg-[#D62E1F] px-4 py-1.5 font-semibold text-white cursor-pointer"
-                  >
-                    Save Case
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {(ticketsData.items || []).length === 0 && (
-              <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-8 text-center text-xs text-[#9CA0A8]">
-                No support tickets found.
-              </div>
-            )}
-
-            <div className="space-y-3">
-              {(ticketsData.items || []).map((t) => (
-                <div key={t._id} className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 sm:p-5 space-y-3 text-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="space-y-0.5 min-w-0">
-                      <div className="font-semibold text-sm text-[#F5F5F7]">
-                        <span className="font-mono text-[#F24B3D] mr-1.5">[{t.ticketNumber}]</span>
-                        {t.subject}
-                      </div>
-                      <div className="text-xs text-[#9CA0A8]">
-                        Tenant: <strong className="text-[#C2C5CC]">{t.tenantId?.name || '—'}</strong> • Channel: {t.contactChannel || 'PORTAL'} {t.contactPerson ? `(${t.contactPerson})` : ''} • Priority: {t.priority} • Category: {t.category}
-                      </div>
-                      {t.resolutionDetails && (
-                        <div className="text-xs text-emerald-300 mt-1">
-                          Resolution: {t.resolutionDetails}
-                        </div>
-                      )}
-                    </div>
-                    <select
-                      aria-label={`Status for ${t.ticketNumber}`}
-                      value={t.status}
-                      onChange={(e) => handleUpdateTicketStatus(t._id, e.target.value)}
-                      className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-1.5 text-xs font-mono text-[#F24B3D] cursor-pointer"
-                    >
-                      <option value="OPEN">OPEN</option>
-                      <option value="IN_PROGRESS">IN_PROGRESS</option>
-                      <option value="WAITING_FOR_CUSTOMER">WAITING_FOR_CUSTOMER</option>
-                      <option value="RESOLVED">RESOLVED</option>
-                      <option value="CLOSED">CLOSED</option>
-                    </select>
-                  </div>
-
-                  {(t.messages || []).length > 0 && (
-                    <div className="space-y-1.5 rounded-lg border border-[#202027] bg-[#111114] p-3 max-h-44 overflow-y-auto">
-                      {t.messages.map((m, idx) => (
-                        <div key={m._id || idx} className="text-xs leading-relaxed">
-                          <span className="font-semibold text-[#F5F5F7]">{m.senderName || m.senderRole}: </span>
-                          <span className="text-[#C2C5CC]">{m.body}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <input
-                      type="text"
-                      placeholder="Write a platform support reply..."
-                      value={replyDrafts[t._id] || ''}
-                      onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [t._id]: e.target.value }))}
-                      className="mm-input flex-1"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => handleReplyTicket(t._id)}
-                      className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#D62E1F] hover:bg-[#BD2417] px-4 py-2 text-xs font-semibold text-white cursor-pointer shrink-0"
-                    >
-                      <Send className="h-3.5 w-3.5" aria-hidden="true" /> Reply
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+          <PlatformSupportView
+            ticketsData={ticketsData}
+            supportTenants={supportTenants}
+            platformUsers={platformUsers}
+            loading={loading}
+            filters={supportFilters}
+            onChangeFilter={(patch) => setSupportFilters((prev) => ({ ...prev, ...patch }))}
+            onResetFilters={() =>
+              setSupportFilters({
+                search: '',
+                status: 'ALL',
+                priority: 'ALL',
+                tenantId: '',
+                assignedToUserId: '',
+                page: 1,
+                limit: 25,
+              })
+            }
+            onRefresh={loadSection}
+            onCreateCase={async (payload) => {
+              await platformService.createSupportTicket(payload);
+              showNotice('success', 'Internal support case logged.');
+              await loadSection();
+            }}
+            onReplyTicket={async (ticketId, payload) => {
+              await platformService.replySupportTicket(ticketId, payload);
+              showNotice('success', payload.isInternalNote ? 'Internal note added.' : 'Support reply sent.');
+              await loadSection();
+            }}
+            onUpdateTicket={async (ticketId, payload) => {
+              await platformService.updateSupportTicket(ticketId, payload);
+              showNotice('success', 'Support ticket updated.');
+              await loadSection();
+            }}
+            onOpenTenant={(tenantId) => {
+              if (onNavigate && tenantId) onNavigate(`/platform/tenants/${tenantId}`);
+              else handleSelectSection('tenants');
+            }}
+          />
         )}
 
         {section === 'users' && (
-          <div className="space-y-5">
-            <div>
-              <h1 className="mm-page-title">Platform Staff &amp; Access Control</h1>
-              <p className="text-xs text-[#9CA0A8] mt-0.5">
-                Manage platform administrators, finance, support, and technical staff separately from gym tenant users.
-              </p>
-            </div>
-
-            <form onSubmit={handleCreatePlatformUser} className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-4">
-              <h2 className="text-sm font-bold text-[#F5F5F7]">Add Platform Staff User</h2>
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-                <input
-                  required
-                  placeholder="Full Name"
-                  value={userForm.name}
-                  onChange={(e) => setUserForm((f) => ({ ...f, name: e.target.value }))}
-                  className="mm-input"
-                />
-                <input
-                  required
-                  type="email"
-                  placeholder="Email"
-                  value={userForm.email}
-                  onChange={(e) => setUserForm((f) => ({ ...f, email: e.target.value }))}
-                  className="mm-input"
-                />
-                <input
-                  required
-                  type="password"
-                  placeholder="Password (8+ chars)"
-                  value={userForm.password}
-                  onChange={(e) => setUserForm((f) => ({ ...f, password: e.target.value }))}
-                  className="mm-input"
-                />
-                <select
-                  value={userForm.role}
-                  onChange={(e) => setUserForm((f) => ({ ...f, role: e.target.value }))}
-                  className="mm-select"
-                >
-                  <option value="PLATFORM_SUPPORT">PLATFORM_SUPPORT</option>
-                  <option value="PLATFORM_FINANCE">PLATFORM_FINANCE</option>
-                  <option value="PLATFORM_TECHNICAL_SUPPORT">PLATFORM_TECHNICAL_SUPPORT</option>
-                  <option value="PLATFORM_ADMIN">PLATFORM_ADMIN</option>
-                  <option value="PLATFORM_OWNER">PLATFORM_OWNER</option>
-                </select>
-              </div>
-              <button
-                type="submit"
-                className="min-h-[40px] rounded-lg bg-[#D62E1F] hover:bg-[#BD2417] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
-              >
-                Create Platform User
-              </button>
-            </form>
-
-            <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] overflow-hidden">
-              <div className="mm-table-wrap">
-                <table className="mm-table">
-                  <thead>
-                    <tr>
-                      <th>Staff Member</th>
-                      <th>Role</th>
-                      <th>MFA</th>
-                      <th>Status</th>
-                      <th className="text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {platformUsers.map((u) => {
-                      const currentUser = (() => {
-                        try {
-                          return JSON.parse(localStorage.getItem('mm_auth_user') || 'null');
-                        } catch {
-                          return null;
-                        }
-                      })();
-                      const isSelf =
-                        (currentUser?._id && String(u._id) === String(currentUser._id)) ||
-                        (currentUser?.id && String(u._id) === String(currentUser.id)) ||
-                        (currentUser?.email && u.email === currentUser.email);
-
-                      return (
-                        <tr key={u._id}>
-                          <td>
-                            <div className="font-semibold text-[#F5F5F7]">{u.name}</div>
-                            <div className="text-xs text-[#9CA0A8]">{u.email}</div>
-                          </td>
-                          <td className="font-mono text-xs text-[#C2C5CC]">{u.role}</td>
-                          <td className="text-xs">
-                            <span className={u.mfaEnabled ? 'text-emerald-400 font-medium' : 'text-[#9CA0A8]'}>
-                              {u.mfaEnabled ? 'Enabled' : 'Not enrolled'}
-                            </span>
-                          </td>
-                          <td>
-                            <span
-                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${
-                                u.status === 'ACTIVE'
-                                  ? 'bg-emerald-500/12 text-emerald-300 border-emerald-500/35'
-                                  : 'bg-red-500/12 text-red-300 border-red-500/35'
-                              }`}
-                            >
-                              {u.status}
-                            </span>
-                          </td>
-                          <td className="text-right">
-                            {!isSelf ? (
-                              <button
-                                type="button"
-                                onClick={() => handleTogglePlatformUserStatus(u)}
-                                className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-1.5 text-xs font-semibold text-[#C2C5CC] hover:border-[#F24B3D] hover:text-white cursor-pointer"
-                              >
-                                {u.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
-                              </button>
-                            ) : (
-                              <span className="text-xs text-[#9CA0A8]">Current user</span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
+          <PlatformUsersView
+            users={platformUsers}
+            onRefresh={loadSection}
+            onNotify={showNotice}
+          />
         )}
 
         {section === 'announcements' && (
@@ -1134,64 +908,23 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
         )}
 
         {section === 'audit' && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h1 className="mm-page-title">Platform Audit Logs (Immutable)</h1>
-                <p className="text-xs text-[#9CA0A8] mt-0.5">
-                  Sanitized security, billing, and governance ledger recorded chronologically.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={loadSection}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A2A32] bg-[#16161A] px-3.5 py-2 text-xs font-semibold text-[#C2C5CC] hover:text-white cursor-pointer"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
-                Refresh
-              </button>
-            </div>
-            <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] overflow-hidden">
-              <div className="mm-table-wrap">
-                <table className="mm-table">
-                  <thead>
-                    <tr>
-                      <th>Timestamp</th>
-                      <th>Action</th>
-                      <th>Target</th>
-                      <th>Actor Role</th>
-                      <th>Details</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(auditLogs.items || []).length === 0 ? (
-                      <tr>
-                        <td colSpan={5} className="text-center text-xs text-[#9CA0A8] py-8">
-                          No audit log events recorded yet.
-                        </td>
-                      </tr>
-                    ) : (
-                      (auditLogs.items || []).map((log) => (
-                        <tr key={log._id}>
-                          <td className="font-mono text-xs text-[#9CA0A8] whitespace-nowrap mm-tabular">
-                            {new Date(log.createdAt).toLocaleString('en-IN')}
-                          </td>
-                          <td className="font-mono text-xs font-semibold text-[#F24B3D]">{log.action}</td>
-                          <td className="text-xs text-[#F5F5F7]">{log.targetEntity || '—'}</td>
-                          <td className="font-mono text-xs text-[#C2C5CC]">{log.actorRole || '—'}</td>
-                          <td className="text-xs text-[#C2C5CC] max-w-md truncate">{log.reason || '—'}</td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
+          <PlatformAuditSecurityView onNotify={showNotice} />
         )}
 
         {section === 'health' && (
-          <PlatformHealthView onNotify={showNotice} />
+          <PlatformHealthView onNotify={showNotice} onNavigateSection={handleSelectSection} />
+        )}
+
+        {section === 'operations' && (
+          <PlatformOperationsPanel mode="operations" onNotify={showNotice} />
+        )}
+
+        {section === 'incidents' && (
+          <PlatformOperationsPanel mode="incidents" onNotify={showNotice} />
+        )}
+
+        {section === 'backups' && (
+          <PlatformBackupsView onNotify={showNotice} />
         )}
 
         {section === 'settings' && (
@@ -1212,6 +945,7 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
             }}
           />
         )}
+        </Suspense>
       </div>
     </PlatformLayout>
   );

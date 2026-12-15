@@ -56,7 +56,14 @@ export default function PlatformRevenueView({
   onRefresh,
   onExportCsv,
   onOpenTenant,
+  onRefundPayment,
+  onDownloadInvoice,
 }) {
+  const [refundTarget, setRefundTarget] = React.useState(null);
+  const [refundAmount, setRefundAmount] = React.useState('');
+  const [refundReason, setRefundReason] = React.useState('');
+  const [refunding, setRefunding] = React.useState(false);
+  const [refundError, setRefundError] = React.useState('');
   const summary = report?.summary || {};
   const collectionStatus = report?.collectionStatus || {};
   const trend = report?.trend || [];
@@ -484,7 +491,8 @@ export default function PlatformRevenueView({
                       <span className="text-[#9CA0A8]"> • {r.planId?.name || 'Plan'} • {formatDate(r.refundedAt || r.createdAt)}</span>
                     </div>
                     <span className="font-mono text-rose-400">
-                      Refunded {formatCurrency(r.refundedAmount || r.amount)} / {formatCurrency(r.amount)}
+                      Refunded {formatCurrency(r.refund?.amount || r.refundedAmount || r.amount)} / {formatCurrency(r.amount)}
+                      {r.refund?.refundId ? ` (${r.refund.refundId})` : ''}
                     </span>
                   </div>
                 ))}
@@ -570,6 +578,17 @@ export default function PlatformRevenueView({
               </select>
 
               <select
+                aria-label="Filter transactions by environment"
+                value={filters.environment || 'LIVE'}
+                onChange={(e) => onChangeFilter({ environment: e.target.value, page: 1 })}
+                className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
+              >
+                <option value="LIVE">Live Environment</option>
+                <option value="SANDBOX">Sandbox Only</option>
+                <option value="ALL">All Environments</option>
+              </select>
+
+              <select
                 aria-label="Filter transactions by plan"
                 value={filters.planId}
                 onChange={(e) => onChangeFilter({ planId: e.target.value, page: 1 })}
@@ -597,11 +616,15 @@ export default function PlatformRevenueView({
                       <th className="py-2 pr-2">Plan</th>
                       <th className="py-2 pr-2">Method</th>
                       <th className="py-2 pr-2 text-right">Amount</th>
-                      <th className="py-2">Status</th>
+                      <th className="py-2 pr-2">Status</th>
+                      <th className="py-2 text-right">Action</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {payments.map((p) => (
+                    {payments.map((p) => {
+                      const alreadyRefunded = Number(p.refund?.amount || 0);
+                      const remaining = Math.max(0, Number(p.amount || 0) - alreadyRefunded);
+                      return (
                       <tr key={p._id} className="border-b border-[#1E1E24]">
                         <td className="py-2.5 pr-2 text-[#9CA0A8]">{formatDate(p.paidAt || p.createdAt)}</td>
                         <td className="py-2.5 pr-2 font-mono text-[11px] text-white">
@@ -613,9 +636,30 @@ export default function PlatformRevenueView({
                         <td className="py-2.5 pr-2 text-right font-mono text-white">
                           {formatCurrency(p.amount)}
                         </td>
-                        <td className="py-2.5 font-mono text-[#F24B3D]">{p.status}</td>
+                        <td className="py-2.5 pr-2 font-mono text-[#F24B3D]">
+                          {p.status}
+                          {p.refund?.status === 'PENDING' && ' (REFUND PENDING)'}
+                        </td>
+                        <td className="py-2.5 text-right">
+                          {p.status === 'CAPTURED' && remaining > 0 && p.refund?.status !== 'PENDING' && onRefundPayment ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRefundTarget({ ...p, remainingRefundable: remaining });
+                                setRefundAmount(String(remaining));
+                                setRefundReason('');
+                                setRefundError('');
+                              }}
+                              className="rounded-lg border border-rose-500/40 px-2.5 py-1 text-[11px] text-rose-300 hover:bg-rose-500/10 cursor-pointer"
+                            >
+                              Refund
+                            </button>
+                          ) : (
+                            <span className="text-[#9CA0A8]">—</span>
+                          )}
+                        </td>
                       </tr>
-                    ))}
+                    );})}
                   </tbody>
                 </table>
               </div>
@@ -651,18 +695,86 @@ export default function PlatformRevenueView({
             <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-2 text-xs">
               <h2 className="text-sm font-bold uppercase text-white">Recent SaaS Invoices ({invoices.length})</h2>
               {invoices.slice(0, 10).map((inv) => (
-                <div key={inv._id} className="flex justify-between border-b border-[#222] py-2">
+                <div key={inv._id} className="flex flex-wrap items-center justify-between gap-2 border-b border-[#222] py-2">
                   <span className="font-mono">
                     {inv.invoiceNumber} • {inv.tenantId?.name || 'Tenant'} • {inv.planName}
                   </span>
-                  <span className="font-mono text-white">
-                    {formatCurrency(inv.totalAmount)} ({inv.status})
-                  </span>
+                  <div className="flex items-center gap-3">
+                    <span className="font-mono text-white">
+                      {formatCurrency(inv.totalAmount)} ({inv.status})
+                    </span>
+                    {onDownloadInvoice && (
+                      <button
+                        type="button"
+                        onClick={() => onDownloadInvoice(inv._id, `${inv.invoiceNumber || 'saas-invoice'}.html`)}
+                        className="rounded-lg border border-[#2A2A32] px-2.5 py-1 text-[11px] text-[#C2C5CC] hover:border-[#F24B3D] hover:text-white cursor-pointer"
+                      >
+                        Download
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
           )}
         </>
+      )}
+
+      {/* Refund Confirmation Modal */}
+      {refundTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (refunding) return;
+              const amt = Number(refundAmount);
+              if (!Number.isFinite(amt) || amt <= 0 || amt > refundTarget.remainingRefundable) {
+                setRefundError(`Refund amount must be between ₹1 and ₹${refundTarget.remainingRefundable}.`);
+                return;
+              }
+              if (refundReason.trim().length < 3) {
+                setRefundError('Please enter a refund reason (min 3 characters).');
+                return;
+              }
+              setRefunding(true);
+              setRefundError('');
+              try {
+                await onRefundPayment(refundTarget._id, { amount: amt, reason: refundReason.trim() });
+                setRefundTarget(null);
+              } catch (err) {
+                setRefundError(err.message || 'Refund failed.');
+              } finally {
+                setRefunding(false);
+              }
+            }}
+            className="w-full max-w-md rounded-xl border border-[#2A2A32] bg-[#16161A] p-6 space-y-4 text-xs"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold uppercase text-white">Issue SaaS Refund</h3>
+              <button type="button" onClick={() => setRefundTarget(null)} className="text-[#9CA0A8] hover:text-white cursor-pointer"><X className="h-4 w-4" /></button>
+            </div>
+            <div className="text-[#C2C5CC] space-y-1">
+              <div>Tenant: <strong className="text-white">{refundTarget.tenantId?.name || '—'}</strong></div>
+              <div>Provider Ref: <strong className="font-mono text-white">{refundTarget.providerPaymentId || refundTarget.providerOrderId}</strong> ({refundTarget.environment || 'LIVE'})</div>
+              <div>Max Refundable: <strong className="text-emerald-400">{formatCurrency(refundTarget.remainingRefundable)}</strong></div>
+            </div>
+            {refundError && <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-2.5 text-rose-300">{refundError}</div>}
+            <div>
+              <label className="block text-[#9CA0A8] mb-1">Refund Amount (INR) *</label>
+              <input type="number" step="0.01" min="1" max={refundTarget.remainingRefundable} required value={refundAmount} onChange={(e) => setRefundAmount(e.target.value)} className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white" />
+            </div>
+            <div>
+              <label className="block text-[#9CA0A8] mb-1">Reason *</label>
+              <input required placeholder="Reason for full or partial refund *" value={refundReason} onChange={(e) => setRefundReason(e.target.value)} className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white" />
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <button type="button" onClick={() => setRefundTarget(null)} className="rounded-lg border border-[#2A2A32] px-4 py-2 text-white cursor-pointer">Cancel</button>
+              <button type="submit" disabled={refunding} className="rounded-lg bg-[#D62E1F] px-4 py-2 font-bold uppercase text-white cursor-pointer disabled:opacity-50">
+                {refunding ? 'Processing...' : 'Confirm Refund'}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
     </div>
   );

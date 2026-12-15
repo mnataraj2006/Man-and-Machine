@@ -96,6 +96,9 @@ function normalizeDraft(s) {
       requireSpecialChar: Boolean(s.securityPolicy?.requireSpecialChar),
       maxLoginAttempts: s.securityPolicy?.maxLoginAttempts ?? 5,
       lockoutDurationMinutes: s.securityPolicy?.lockoutDurationMinutes ?? 15,
+      requirePlatformMfa: Boolean(s.securityPolicy?.requirePlatformMfa),
+      sessionExpirationMinutes: s.securityPolicy?.sessionExpirationMinutes ?? 1440,
+      sessionInactivityMinutes: s.securityPolicy?.sessionInactivityMinutes ?? 0,
       allowSupportAccess: s.securityPolicy?.allowSupportAccess !== false,
       maxSupportSessionMinutes: s.securityPolicy?.maxSupportSessionMinutes ?? 60,
     },
@@ -120,9 +123,17 @@ function normalizeDraft(s) {
     },
     retentionPolicy: {
       auditLogRetentionDays: s.retentionPolicy?.auditLogRetentionDays ?? 365,
+      securityActivityRetentionDays: s.retentionPolicy?.securityActivityRetentionDays ?? 90,
       notificationHistoryRetentionDays: s.retentionPolicy?.notificationHistoryRetentionDays ?? 90,
       archivedAnnouncementRetentionDays: s.retentionPolicy?.archivedAnnouncementRetentionDays ?? 180,
+      expiredSupportSessionRetentionDays: s.retentionPolicy?.expiredSupportSessionRetentionDays ?? 90,
       backupRetentionDays: s.retentionPolicy?.backupRetentionDays ?? 30,
+      retentionExecution: {
+        enabled: Boolean(s.retentionPolicy?.retentionExecution?.enabled),
+        lastDryRunAt: s.retentionPolicy?.retentionExecution?.lastDryRunAt || null,
+        lastRunAt: s.retentionPolicy?.retentionExecution?.lastRunAt || null,
+        lastSummary: s.retentionPolicy?.retentionExecution?.lastSummary || null,
+      },
     },
     maintenanceMode: {
       enabled: Boolean(s.maintenanceMode?.enabled),
@@ -1127,7 +1138,54 @@ export default function PlatformSettingsView({
                       </strong>
                     </div>
                   </div>
-                  <div className="pt-2 border-t border-[#2A2A32] space-y-2">
+                  <div className="pt-2 border-t border-[#2A2A32] space-y-2.5">
+                    <label className="flex items-center gap-2 text-[#D0D0D0] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(draft.securityPolicy.requirePlatformMfa)}
+                        onChange={(e) =>
+                          setDraft((d) => ({
+                            ...d,
+                            securityPolicy: { ...d.securityPolicy, requirePlatformMfa: e.target.checked },
+                          }))
+                        }
+                      />
+                      Require TOTP MFA for Platform Staff (Owner recovery remains accessible)
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[#9CA0A8] text-[11px] uppercase mb-1">Session Expiration (Minutes, 60–10080)</label>
+                        <input
+                          type="number"
+                          min={60}
+                          max={10080}
+                          value={draft.securityPolicy.sessionExpirationMinutes ?? 1440}
+                          onChange={(e) =>
+                            setDraft((d) => ({
+                              ...d,
+                              securityPolicy: { ...d.securityPolicy, sessionExpirationMinutes: Number(e.target.value) },
+                            }))
+                          }
+                          className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-1.5 text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[#9CA0A8] text-[11px] uppercase mb-1">Inactivity Timeout (Minutes, 0 = disabled)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={1440}
+                          value={draft.securityPolicy.sessionInactivityMinutes ?? 0}
+                          onChange={(e) =>
+                            setDraft((d) => ({
+                              ...d,
+                              securityPolicy: { ...d.securityPolicy, sessionInactivityMinutes: Number(e.target.value) },
+                            }))
+                          }
+                          className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-1.5 text-white"
+                        />
+                      </div>
+                    </div>
                     <label className="flex items-center gap-2 text-[#D0D0D0] cursor-pointer">
                       <input
                         type="checkbox"
@@ -1967,6 +2025,38 @@ export default function PlatformSettingsView({
                   />
                 </div>
                 <div>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Security Activity Retention (Days)</label>
+                  <input
+                    type="number"
+                    min={30}
+                    max={365}
+                    value={draft.retentionPolicy.securityActivityRetentionDays ?? 90}
+                    onChange={(e) =>
+                      setDraft((d) => ({
+                        ...d,
+                        retentionPolicy: { ...d.retentionPolicy, securityActivityRetentionDays: Number(e.target.value) },
+                      }))
+                    }
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Expired Support Session Retention (Days)</label>
+                  <input
+                    type="number"
+                    min={30}
+                    max={365}
+                    value={draft.retentionPolicy.expiredSupportSessionRetentionDays ?? 90}
+                    onChange={(e) =>
+                      setDraft((d) => ({
+                        ...d,
+                        retentionPolicy: { ...d.retentionPolicy, expiredSupportSessionRetentionDays: Number(e.target.value) },
+                      }))
+                    }
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
+                  />
+                </div>
+                <div>
                   <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Backup Archive Retention (Days)</label>
                   <input
                     type="number"
@@ -1982,6 +2072,52 @@ export default function PlatformSettingsView({
                     className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
                   />
                 </div>
+              </div>
+              <div className="mt-4 rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="font-semibold text-[#F5F5F7]">Retention Cleanup Preview &amp; Safeguards</div>
+                    <div className="text-[11px] text-[#9CA0A8]">
+                      Destructive execution is disabled by default; financial/refund audit evidence and the latest valid backup are always protected.
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const res = await platformService.runRetentionDryRun();
+                          const total = (res.categories || []).reduce((sum, c) => sum + (c.eligibleCount || 0), 0);
+                          onNotify?.(`Retention dry-run complete: ${total} eligible record(s) across ${res.categories?.length || 0} categories.`, 'success');
+                        } catch (err) {
+                          onNotify?.(err.message || 'Dry-run failed', 'error');
+                        }
+                      }}
+                      className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-1.5 text-xs font-semibold text-[#C2C5CC] hover:text-white cursor-pointer"
+                    >
+                      Run Dry-Run Preview
+                    </button>
+                  </div>
+                </div>
+                <label className="flex items-center gap-2 text-[#D0D0D0] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(draft.retentionPolicy.retentionExecution?.enabled)}
+                    onChange={(e) =>
+                      setDraft((d) => ({
+                        ...d,
+                        retentionPolicy: {
+                          ...d.retentionPolicy,
+                          retentionExecution: {
+                            ...(d.retentionPolicy.retentionExecution || {}),
+                            enabled: e.target.checked,
+                          },
+                        },
+                      }))
+                    }
+                  />
+                  Enable approved destructive retention execution (save settings before running cleanup)
+                </label>
               </div>
               <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 flex flex-wrap items-center justify-between gap-3">
                 <div>

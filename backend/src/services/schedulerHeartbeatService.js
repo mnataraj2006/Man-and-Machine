@@ -33,6 +33,12 @@ const REGISTERED_SCHEDULERS = [
     expectedIntervalMs: 30 * 1000,
     staleThresholdMs: 2 * 60 * 1000,
   },
+  {
+    schedulerKey: 'platformMonitoringScheduler',
+    displayName: 'Platform Monitoring & Alert Scheduler',
+    expectedIntervalMs: 60 * 1000,
+    staleThresholdMs: 3 * 60 * 1000,
+  },
 ];
 
 const SCHEDULER_META_MAP = new Map(REGISTERED_SCHEDULERS.map((s) => [s.schedulerKey, s]));

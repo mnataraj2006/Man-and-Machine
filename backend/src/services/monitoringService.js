@@ -110,8 +110,81 @@ function collectProductionHealthSnapshot() {
   };
 }
 
+const RANGE_MS = {
+  '1h': 60 * 60 * 1000,
+  '24h': 24 * 60 * 60 * 1000,
+  '7d': 7 * 24 * 60 * 60 * 1000,
+  '30d': 30 * 24 * 60 * 60 * 1000,
+};
+
+async function flushMetricBucket({
+  dbPingMs = null,
+  redisPingMs = null,
+  queueWaiting = 0,
+  queueFailed = 0,
+  outboxPending = 0,
+  outboxDeadLetter = 0,
+} = {}) {
+  if (mongoose.connection.readyState !== 1) return null;
+  const OperationalMetricBucket = require('../models/OperationalMetricBucket');
+  const snap = collectProductionHealthSnapshot();
+  const bucketStart = new Date(Math.floor(Date.now() / 60000) * 60000);
+  return OperationalMetricBucket.findOneAndUpdate(
+    { instanceId, bucketStart },
+    {
+      $set: {
+        scope: 'INSTANCE_LOCAL',
+        requestCount: snap.requests.total,
+        error4xxCount: snap.requests.error4xxCount,
+        error5xxCount: snap.requests.error5xxCount,
+        p50Ms: snap.requests.p50Ms,
+        p95Ms: snap.requests.p95Ms,
+        p99Ms: snap.requests.p99Ms,
+        rssMb: snap.memory.rssMb,
+        heapUsedMb: snap.memory.heapUsedMb,
+        eventLoopLagMs: snap.eventLoopLagMs,
+        dbPingMs,
+        redisPingMs,
+        queueWaiting,
+        queueFailed,
+        outboxPending,
+        outboxDeadLetter,
+      },
+    },
+    { upsert: true, returnDocument: 'after' }
+  ).lean();
+}
+
+async function getHistoricalMetrics({ range = '24h' } = {}) {
+  const safeRange = RANGE_MS[range] ? range : '24h';
+  const since = new Date(Date.now() - RANGE_MS[safeRange]);
+  if (mongoose.connection.readyState !== 1) {
+    return { range: safeRange, scope: 'INSTANCE_LOCAL', instanceId, buckets: [], available: false };
+  }
+  const OperationalMetricBucket = require('../models/OperationalMetricBucket');
+  const buckets = await OperationalMetricBucket.find({
+    instanceId,
+    bucketStart: { $gte: since },
+  })
+    .sort({ bucketStart: 1 })
+    .limit(360)
+    .lean();
+
+  return {
+    range: safeRange,
+    since: since.toISOString(),
+    scope: 'INSTANCE_LOCAL',
+    instanceId,
+    available: true,
+    note: 'Metrics are instance-local; percentiles are never averaged across instances.',
+    buckets,
+  };
+}
+
 module.exports = {
   monitoringMiddleware,
   recordRequestMetric,
   collectProductionHealthSnapshot,
+  flushMetricBucket,
+  getHistoricalMetrics,
 };

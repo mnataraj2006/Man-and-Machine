@@ -12,8 +12,9 @@ const platformLoginLimiter = createRateLimiter({
   message: 'Too many platform login attempts.',
 });
 
-// Dedicated Platform Login
+// Dedicated Platform Login & Public Branding
 router.post('/auth/login', platformLoginLimiter, platformController.login);
+router.get('/branding/public', platformController.getPublicBranding);
 
 // Protected Platform Control Center Routes
 router.use(protect);
@@ -43,10 +44,12 @@ router.post('/tenants', requirePlatformPermission('MANAGE_TENANTS'), platformCon
 router.get('/tenants/:tenantId', requirePlatformPermission('MANAGE_TENANTS'), platformController.getTenantDetails);
 router.put('/tenants/:tenantId', requirePlatformPermission('MANAGE_TENANTS'), platformController.updateTenant);
 router.patch('/tenants/:tenantId/status', requirePlatformPermission('MANAGE_TENANTS'), platformController.updateTenantStatus);
+router.post('/tenants/:tenantId/resend-invitation', requirePlatformPermission('MANAGE_TENANTS'), platformController.resendTenantInvitation);
 
 // Central Billing & Revenue
 router.get('/billing/payments', requirePlatformPermission('VIEW_BILLING'), platformController.listPayments);
 router.get('/billing/invoices', requirePlatformPermission('VIEW_BILLING'), platformController.listInvoices);
+router.get('/billing/invoices/:id/download', requirePlatformPermission('VIEW_BILLING'), platformController.downloadPlatformInvoice);
 router.get('/billing/revenue-report', requirePlatformPermission('VIEW_BILLING'), platformController.getRevenueReport);
 router.get('/billing/export-csv', requirePlatformPermission('EXPORT_REVENUE'), platformController.exportRevenueCsv);
 
@@ -69,14 +72,20 @@ router.patch('/support/tickets/:id', requirePlatformPermission('MANAGE_SUPPORT')
 router.post('/support-access/start', requirePlatformPermission('SUPPORT_ACCESS'), platformController.startSupportAccess);
 router.post('/support-access/:id/revoke', requirePlatformPermission('SUPPORT_ACCESS'), platformController.revokeSupportAccess);
 router.get('/support-access/active', requirePlatformPermission('SUPPORT_ACCESS'), platformController.listActiveSupportAccess);
+router.get('/support-access/:id/snapshot', requirePlatformPermission('SUPPORT_ACCESS'), platformController.getSupportAccessSnapshot);
 
-// Platform Users
+// Platform Users & Session / MFA Governance
 router.get('/users', requirePlatformPermission('MANAGE_PLATFORM_USERS'), platformController.listPlatformUsers);
 router.post('/users', requirePlatformPermission('MANAGE_PLATFORM_USERS'), platformController.createPlatformUser);
 router.patch('/users/:id', requirePlatformPermission('MANAGE_PLATFORM_USERS'), platformController.updatePlatformUser);
+router.get('/users/:id/sessions', requirePlatformPermission('MANAGE_PLATFORM_USERS'), platformController.listUserSessions);
+router.post('/users/:id/revoke-sessions', requirePlatformPermission('MANAGE_PLATFORM_USERS'), platformController.revokeUserSessions);
+router.post('/users/:id/reset-mfa', requirePlatformPermission('MANAGE_PLATFORM_USERS'), platformController.resetUserMfa);
+router.post('/tenants/:tenantId/users/:id/revoke-sessions', requirePlatformPermission('MANAGE_TENANTS'), platformController.revokeUserSessions);
 
 // Onboarding Overview
 router.get('/onboarding', requirePlatformPermission('VIEW_DASHBOARD'), platformController.getOnboardingOverview);
+router.post('/onboarding/:id/retry', requirePlatformPermission('MANAGE_TENANTS'), platformController.retryOnboarding);
 
 // Announcements
 router.get('/announcements', requirePlatformPermission('SEND_ANNOUNCEMENTS'), platformController.listAnnouncements);
@@ -89,12 +98,38 @@ router.post('/announcements/:id/archive', requirePlatformPermission('SEND_ANNOUN
 router.post('/announcements/:id/restore', requirePlatformPermission('SEND_ANNOUNCEMENTS'), platformController.restoreAnnouncement);
 router.delete('/announcements/:id', requirePlatformPermission('SEND_ANNOUNCEMENTS'), platformController.deleteAnnouncement);
 
-// Audit Logs & System Health & Backups & Settings
+// Audit Logs, Security Activity, Retention, System Health, Backups & Settings
 router.get('/audit-logs', requirePlatformPermission('VIEW_AUDIT_LOGS'), platformController.listAuditLogs);
+router.get('/audit-logs/export-csv', requirePlatformPermission('VIEW_AUDIT_LOGS'), platformController.exportAuditLogsCsv);
+router.get('/security-activity', requirePlatformPermission('VIEW_AUDIT_LOGS'), platformController.listSecurityActivity);
+router.get('/security-activity/export-csv', requirePlatformPermission('VIEW_AUDIT_LOGS'), platformController.exportSecurityActivityCsv);
+router.get('/retention', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.getRetentionPlan);
+router.post('/retention/dry-run', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.runRetentionDryRun);
+router.post('/retention/run', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.executeRetentionCleanup);
 router.get('/health', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.getSystemHealth);
 router.get('/queues/health', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.getQueuesHealth);
 router.get('/queues/:queueName/failed', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.listQueueFailedJobs);
+router.post('/queues/:queueName/failed/retry-bulk', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.retryQueueFailedJobsBulk);
 router.post('/queues/:queueName/failed/:jobId/retry', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.retryQueueFailedJob);
+
+// Phase 4: Historical Metrics, Outbox, Migrations, Diagnostics, Comms, Webhooks, Alerts & Incidents
+router.get('/metrics/history', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.getHistoricalMetrics);
+router.get('/outbox', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.listOutboxOperations);
+router.post('/outbox/:id/retry', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.retryOutboxDeadLetter);
+router.get('/migrations', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.listPlatformMigrations);
+router.get('/migrations/:id/failures', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.getMigrationFailureSummary);
+router.post('/migrations/:id/retry', requirePlatformPermission('MANAGE_TENANTS'), platformController.retryMigrationSession);
+router.post('/migrations/:id/cancel', requirePlatformPermission('MANAGE_TENANTS'), platformController.cancelMigrationSession);
+router.get('/devices/:id/diagnostics', requirePlatformPermission('VIEW_DEVICE_FLEET'), platformController.getDeviceDiagnostics);
+router.get('/communications/health', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.getCommunicationHealth);
+router.get('/billing/webhook-health', requirePlatformPermission('VIEW_BILLING'), platformController.getPaymentWebhookHealth);
+router.post('/billing/payments/:id/reconcile-refund', requirePlatformPermission('MANAGE_REFUNDS'), platformController.reconcilePendingRefund);
+router.post('/billing/webhooks/:id/replay', requirePlatformPermission('MANAGE_REFUNDS'), platformController.replayFailedWebhook);
+router.get('/alerts', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.listOperationalAlerts);
+router.post('/alerts/:id/acknowledge', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.acknowledgeOperationalAlert);
+router.get('/incidents', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.listOperationalIncidents);
+router.post('/incidents', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.createOperationalIncident);
+router.patch('/incidents/:id', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.updateOperationalIncident);
 router.post('/maintenance/legacy-invoice-sync', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.runLegacyInvoiceMaintenance);
 router.get('/backups', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.getBackupStatus);
 router.post('/backups/run', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.runBackupNow);

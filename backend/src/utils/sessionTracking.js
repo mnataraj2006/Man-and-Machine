@@ -75,7 +75,7 @@ async function recordLoginSession({ user, token, req }) {
   }
 }
 
-async function recordSecurityActivity({ userId, tenantId = null, eventType, summary, req = null }) {
+async function recordSecurityActivity({ userId, tenantId = null, eventType, severity = 'INFO', category = 'AUTH', summary, req = null }) {
   if (!userId || !eventType || !summary) return;
   try {
     const { deviceLabel } = parseUserAgent(req?.headers?.['user-agent']);
@@ -83,6 +83,8 @@ async function recordSecurityActivity({ userId, tenantId = null, eventType, summ
       userId,
       tenantId,
       eventType,
+      severity,
+      category,
       summary: String(summary).slice(0, 240),
       ipAddress: getClientIp(req),
       deviceLabel,

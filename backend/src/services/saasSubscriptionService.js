@@ -1892,41 +1892,120 @@ async function assignPlanToTenant(
 }
 
 async function processRefund(paymentId, { amount = null, reason = '' } = {}, adminUser = null) {
-  const payment = await SaasPayment.findById(paymentId);
-  if (!payment) {
-    const err = new Error('SaaS payment not found.');
-    err.statusCode = 404;
-    throw err;
-  }
-  if (payment.status !== 'CAPTURED') {
-    const err = new Error('Only captured payments can be refunded.');
+  const cleanReason = String(reason || '').trim();
+  if (cleanReason.length < 3) {
+    const err = new Error('A refund reason (at least 3 characters) is required.');
     err.statusCode = 400;
     throw err;
   }
 
-  const refundAmount = amount !== null && amount !== undefined ? Number(amount) : payment.amount;
-  const gwRefund = await paymentGateway.createRefund({
-    paymentId: payment.providerPaymentId,
-    amountPaise: Math.round(refundAmount * 100),
-    reason,
-  });
-
-  payment.status = 'REFUNDED';
-  payment.refund = {
-    refundId: gwRefund.refundId,
-    amount: refundAmount,
-    reason,
-    status: 'PROCESSED',
-    refundedAt: new Date(),
-    actorUserId: adminUser?._id || null,
-  };
-  await payment.save();
-
-  if (payment.invoiceId) {
-    await SaasInvoice.updateOne({ _id: payment.invoiceId }, { $set: { status: 'REFUNDED' } });
+  const existing = await SaasPayment.findById(paymentId);
+  if (!existing) {
+    const err = new Error('SaaS payment not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (existing.status !== 'CAPTURED') {
+    const err = new Error('Only captured payments can be refunded.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (existing.refund?.status === 'PENDING') {
+    const err = new Error('A refund is already in progress for this payment.');
+    err.statusCode = 409;
+    throw err;
   }
 
-  return payment;
+  const alreadyRefunded = Number(existing.refund?.amount || 0);
+  const remainingRefundable = Math.max(0, Number(existing.amount || 0) - alreadyRefunded);
+  const refundAmount = amount !== null && amount !== undefined && amount !== '' ? Number(amount) : remainingRefundable;
+
+  if (!Number.isFinite(refundAmount) || refundAmount <= 0) {
+    const err = new Error('Refund amount must be greater than zero.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (refundAmount > remainingRefundable) {
+    const err = new Error(`Refund amount (${refundAmount}) exceeds remaining refundable balance (${remainingRefundable}).`);
+    err.statusCode = 400;
+    throw err;
+  }
+
+  // Atomic concurrency guard so duplicate clicks cannot issue duplicate gateway refunds
+  const locked = await SaasPayment.findOneAndUpdate(
+    {
+      _id: paymentId,
+      status: 'CAPTURED',
+      'refund.status': { $ne: 'PENDING' },
+    },
+    {
+      $set: {
+        'refund.status': 'PENDING',
+        'refund.reason': cleanReason,
+        'refund.actorUserId': adminUser?._id || null,
+      },
+    },
+    { returnDocument: 'after' }
+  );
+  if (!locked) {
+    const err = new Error('Payment is already being refunded or is no longer eligible.');
+    err.statusCode = 409;
+    throw err;
+  }
+
+  try {
+    const gwRefund = await paymentGateway.createRefund({
+      paymentId: locked.providerPaymentId || locked.providerOrderId,
+      amountPaise: Math.round(refundAmount * 100),
+      reason: cleanReason,
+    });
+
+    const totalRefunded = Math.round((alreadyRefunded + refundAmount) * 100) / 100;
+    locked.status = totalRefunded >= Number(locked.amount || 0) ? 'REFUNDED' : 'CAPTURED';
+    locked.refund = {
+      refundId: gwRefund.refundId,
+      amount: totalRefunded,
+      reason: cleanReason,
+      status: 'PROCESSED',
+      refundedAt: new Date(),
+      actorUserId: adminUser?._id || null,
+    };
+    await locked.save();
+
+    if (locked.invoiceId && locked.status === 'REFUNDED') {
+      await SaasInvoice.updateOne({ _id: locked.invoiceId }, { $set: { status: 'REFUNDED' } });
+    }
+
+    const PlatformAuditLog = require('../models/PlatformAuditLog');
+    await PlatformAuditLog.create({
+      actorUserId: adminUser?._id || null,
+      actorRole: adminUser?.role || 'PLATFORM_FINANCE',
+      action: 'SAAS_PAYMENT_REFUNDED',
+      targetEntity: 'SaasPayment',
+      targetId: String(locked._id),
+      tenantId: locked.tenantId,
+      newState: { refundId: gwRefund.refundId, refundAmount, totalRefunded, status: locked.status },
+      reason: cleanReason,
+    }).catch(() => {});
+
+    return locked;
+  } catch (err) {
+    const isAmbiguousTimeout = /ETIMEDOUT|ECONNRESET|ESOCKETTIMEDOUT|EAI_AGAIN|timeout|504/i.test(
+      `${err?.code || ''} ${err?.message || ''}`
+    );
+    await SaasPayment.updateOne(
+      { _id: paymentId, 'refund.status': { $in: ['REQUESTED', 'PENDING'] } },
+      {
+        $set: {
+          'refund.status': isAmbiguousTimeout ? 'REQUESTED' : 'FAILED',
+          'refund.reason': isAmbiguousTimeout
+            ? `${cleanReason} [AMBIGUOUS_TIMEOUT: reconciliation required before retry]`
+            : cleanReason,
+        },
+      }
+    ).catch(() => {});
+    throw err;
+  }
 }
 
 async function withdrawScheduledChanges(tenantId, adminUser = null) {

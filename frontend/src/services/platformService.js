@@ -117,6 +117,12 @@ class PlatformService {
     });
   }
 
+  resendTenantInvitation(tenantId) {
+    return this.request(`/tenants/${tenantId}/resend-invitation`, {
+      method: 'POST',
+    });
+  }
+
   getRevenueReport(params = {}) {
     const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null));
     const qs = new URLSearchParams(clean).toString();
@@ -232,6 +238,52 @@ class PlatformService {
     return this.request('/onboarding');
   }
 
+  retryOnboardingProvisioning(registrationId) {
+    return this.request(`/onboarding/${encodeURIComponent(registrationId)}/retry`, {
+      method: 'POST',
+    });
+  }
+
+  startSupportAccess(payload) {
+    return this.request('/support-access/start', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  revokeSupportAccess(sessionId) {
+    return this.request(`/support-access/${encodeURIComponent(sessionId)}/revoke`, {
+      method: 'POST',
+    });
+  }
+
+  listActiveSupportAccess() {
+    return this.request('/support-access/active');
+  }
+
+  getSupportAccessSnapshot(sessionId) {
+    return this.request(`/support-access/${encodeURIComponent(sessionId)}/snapshot`);
+  }
+
+  async downloadPlatformInvoice(invoiceId, filename = 'saas-invoice.html') {
+    const response = await fetch(`${API_BASE_URL}/platform/billing/invoices/${encodeURIComponent(invoiceId)}/download`, {
+      headers: { Authorization: this.getAuthHeaders().Authorization },
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.message || `Failed to download invoice (${response.status})`);
+    }
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', filename);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  }
+
   listAnnouncements(params = {}) {
     const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null));
     const qs = new URLSearchParams(clean).toString();
@@ -330,6 +382,205 @@ class PlatformService {
 
   verifyBackupRestore(backupId) {
     return this.request(`/backups/${encodeURIComponent(backupId)}/verify-restore`, { method: 'POST' });
+  }
+
+  listUserSessions(userId) {
+    return this.request(`/users/${userId}/sessions`);
+  }
+
+  revokeUserSessions(userId, payload) {
+    return this.request(`/users/${userId}/revoke-sessions`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  resetUserMfa(userId, payload) {
+    return this.request(`/users/${userId}/reset-mfa`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  listSecurityActivity(params = {}) {
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+    const qs = new URLSearchParams(clean).toString();
+    return this.request(`/security-activity${qs ? `?${qs}` : ''}`);
+  }
+
+  async _downloadCsv(path, params = {}, filename = 'export.csv') {
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+    const qs = new URLSearchParams(clean).toString();
+    const response = await fetch(`${API_BASE_URL}/platform${path}${qs ? `?${qs}` : ''}`, {
+      headers: { Authorization: this.getAuthHeaders().Authorization },
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.message || `Export failed (${response.status})`);
+    }
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', filename);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  }
+
+  exportAuditLogsCsv(params = {}) {
+    return this._downloadCsv('/audit-logs/export-csv', params, 'gymos-platform-audit-logs.csv');
+  }
+
+  exportSecurityActivityCsv(params = {}) {
+    return this._downloadCsv('/security-activity/export-csv', params, 'gymos-security-activity.csv');
+  }
+
+  getRetentionPlan() {
+    return this.request('/retention');
+  }
+
+  runRetentionDryRun() {
+    return this.request('/retention/dry-run', { method: 'POST' });
+  }
+
+  executeRetentionCleanup(payload = {}) {
+    return this.request('/retention/run', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async authRequest(endpoint, options = {}) {
+    const res = await fetch(`${API_BASE_URL}/auth${endpoint}`, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...this.getAuthHeaders(),
+        ...options.headers,
+      },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.message || 'Authentication request failed');
+    return data;
+  }
+
+  enrollMfa() {
+    return this.authRequest('/mfa/enroll', { method: 'POST' });
+  }
+
+  verifyMfaEnrollment(code) {
+    return this.authRequest('/mfa/verify', { method: 'POST', body: JSON.stringify({ code }) });
+  }
+
+  cancelMfaEnrollment() {
+    return this.authRequest('/mfa/cancel', { method: 'POST' });
+  }
+
+  disableMfa(payload) {
+    return this.authRequest('/mfa/disable', { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  regenerateRecoveryCodes(payload) {
+    return this.authRequest('/mfa/recovery-codes/regenerate', { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  getHistoricalMetrics(range = '24h') {
+    return this.request(`/metrics/history?range=${encodeURIComponent(range)}`);
+  }
+
+  retryQueueFailedJob(queueName, jobId) {
+    return this.request(`/queues/${encodeURIComponent(queueName)}/failed/${encodeURIComponent(jobId)}/retry`, {
+      method: 'POST',
+    });
+  }
+
+  retryQueueFailedJobsBulk(queueName, payload) {
+    return this.request(`/queues/${encodeURIComponent(queueName)}/failed/retry-bulk`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  listOutboxOperations(params = {}) {
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+    const qs = new URLSearchParams(clean).toString();
+    return this.request(`/outbox${qs ? `?${qs}` : ''}`);
+  }
+
+  retryOutboxDeadLetter(eventId, payload) {
+    return this.request(`/outbox/${eventId}/retry`, { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  listPlatformMigrations(params = {}) {
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+    const qs = new URLSearchParams(clean).toString();
+    return this.request(`/migrations${qs ? `?${qs}` : ''}`);
+  }
+
+  getMigrationFailureSummary(sessionId) {
+    return this.request(`/migrations/${sessionId}/failures`);
+  }
+
+  retryMigrationSession(sessionId, payload) {
+    return this.request(`/migrations/${sessionId}/retry`, { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  cancelMigrationSession(sessionId, payload) {
+    return this.request(`/migrations/${sessionId}/cancel`, { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  getDeviceDiagnostics(deviceId) {
+    return this.request(`/devices/${deviceId}/diagnostics`);
+  }
+
+  getCommunicationHealth(days = 7) {
+    return this.request(`/communications/health?days=${encodeURIComponent(days)}`);
+  }
+
+  getPaymentWebhookHealth(params = {}) {
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+    const qs = new URLSearchParams(clean).toString();
+    return this.request(`/billing/webhook-health${qs ? `?${qs}` : ''}`);
+  }
+
+  reconcilePendingRefund(paymentId, payload) {
+    return this.request(`/billing/payments/${paymentId}/reconcile-refund`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  replayFailedWebhook(webhookId, payload) {
+    return this.request(`/billing/webhooks/${webhookId}/replay`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  listOperationalAlerts(params = {}) {
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+    const qs = new URLSearchParams(clean).toString();
+    return this.request(`/alerts${qs ? `?${qs}` : ''}`);
+  }
+
+  acknowledgeOperationalAlert(alertId) {
+    return this.request(`/alerts/${alertId}/acknowledge`, { method: 'POST' });
+  }
+
+  listOperationalIncidents(params = {}) {
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+    const qs = new URLSearchParams(clean).toString();
+    return this.request(`/incidents${qs ? `?${qs}` : ''}`);
+  }
+
+  createOperationalIncident(payload) {
+    return this.request('/incidents', { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  updateOperationalIncident(incidentId, payload) {
+    return this.request(`/incidents/${incidentId}`, { method: 'PATCH', body: JSON.stringify(payload) });
   }
 }
 

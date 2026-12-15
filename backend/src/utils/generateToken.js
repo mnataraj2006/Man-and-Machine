@@ -6,7 +6,7 @@ const mongoose = require('mongoose');
  * Generate a signed JWT embedding user ID, tokenVersion, jti, and validated tenantId.
  * Accepts either `(userId, tokenVersion, tenantId)` or `(userDocument)`.
  */
-const generateToken = (userOrId, tokenVersion, tenantId) => {
+const generateToken = (userOrId, tokenVersion, tenantId, expiresInOverride = null) => {
   const secret = process.env.JWT_SECRET;
   if (!secret) {
     throw new Error('JWT_SECRET is not configured in environment variables');
@@ -29,7 +29,10 @@ const generateToken = (userOrId, tokenVersion, tenantId) => {
     }
   }
 
-  const expiresIn = process.env.JWT_EXPIRES_IN || '7d';
+  const isValidExpiresIn =
+    (typeof expiresInOverride === 'number' && Number.isFinite(expiresInOverride) && expiresInOverride > 0) ||
+    (typeof expiresInOverride === 'string' && /^\d+(ms|[smhdwy])$/i.test(expiresInOverride.trim()));
+  const expiresIn = isValidExpiresIn ? expiresInOverride : (process.env.JWT_EXPIRES_IN || '7d');
   const payload = {
     id: String(resolvedId),
     tokenVersion: Number(resolvedVersion || 0),

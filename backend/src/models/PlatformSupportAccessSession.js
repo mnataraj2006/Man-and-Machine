@@ -19,6 +19,11 @@ const supportAccessSessionSchema = new mongoose.Schema(
       required: [true, 'Support access reason is required'],
       trim: true,
     },
+    ticketId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'SupportTicket',
+      default: null,
+    },
     readOnly: {
       type: Boolean,
       default: true,
