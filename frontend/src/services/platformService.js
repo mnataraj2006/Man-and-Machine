@@ -117,6 +117,12 @@ class PlatformService {
     });
   }
 
+  resendTenantInvitation(tenantId) {
+    return this.request(`/tenants/${tenantId}/resend-invitation`, {
+      method: 'POST',
+    });
+  }
+
   getRevenueReport(params = {}) {
     const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null));
     const qs = new URLSearchParams(clean).toString();
@@ -230,6 +236,52 @@ class PlatformService {
 
   getOnboardingOverview() {
     return this.request('/onboarding');
+  }
+
+  retryOnboardingProvisioning(registrationId) {
+    return this.request(`/onboarding/${encodeURIComponent(registrationId)}/retry`, {
+      method: 'POST',
+    });
+  }
+
+  startSupportAccess(payload) {
+    return this.request('/support-access/start', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  revokeSupportAccess(sessionId) {
+    return this.request(`/support-access/${encodeURIComponent(sessionId)}/revoke`, {
+      method: 'POST',
+    });
+  }
+
+  listActiveSupportAccess() {
+    return this.request('/support-access/active');
+  }
+
+  getSupportAccessSnapshot(sessionId) {
+    return this.request(`/support-access/${encodeURIComponent(sessionId)}/snapshot`);
+  }
+
+  async downloadPlatformInvoice(invoiceId, filename = 'saas-invoice.html') {
+    const response = await fetch(`${API_BASE_URL}/platform/billing/invoices/${encodeURIComponent(invoiceId)}/download`, {
+      headers: { Authorization: this.getAuthHeaders().Authorization },
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.message || `Failed to download invoice (${response.status})`);
+    }
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', filename);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
   }
 
   listAnnouncements(params = {}) {

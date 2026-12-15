@@ -43,10 +43,12 @@ router.post('/tenants', requirePlatformPermission('MANAGE_TENANTS'), platformCon
 router.get('/tenants/:tenantId', requirePlatformPermission('MANAGE_TENANTS'), platformController.getTenantDetails);
 router.put('/tenants/:tenantId', requirePlatformPermission('MANAGE_TENANTS'), platformController.updateTenant);
 router.patch('/tenants/:tenantId/status', requirePlatformPermission('MANAGE_TENANTS'), platformController.updateTenantStatus);
+router.post('/tenants/:tenantId/resend-invitation', requirePlatformPermission('MANAGE_TENANTS'), platformController.resendTenantInvitation);
 
 // Central Billing & Revenue
 router.get('/billing/payments', requirePlatformPermission('VIEW_BILLING'), platformController.listPayments);
 router.get('/billing/invoices', requirePlatformPermission('VIEW_BILLING'), platformController.listInvoices);
+router.get('/billing/invoices/:id/download', requirePlatformPermission('VIEW_BILLING'), platformController.downloadPlatformInvoice);
 router.get('/billing/revenue-report', requirePlatformPermission('VIEW_BILLING'), platformController.getRevenueReport);
 router.get('/billing/export-csv', requirePlatformPermission('EXPORT_REVENUE'), platformController.exportRevenueCsv);
 
@@ -69,6 +71,7 @@ router.patch('/support/tickets/:id', requirePlatformPermission('MANAGE_SUPPORT')
 router.post('/support-access/start', requirePlatformPermission('SUPPORT_ACCESS'), platformController.startSupportAccess);
 router.post('/support-access/:id/revoke', requirePlatformPermission('SUPPORT_ACCESS'), platformController.revokeSupportAccess);
 router.get('/support-access/active', requirePlatformPermission('SUPPORT_ACCESS'), platformController.listActiveSupportAccess);
+router.get('/support-access/:id/snapshot', requirePlatformPermission('SUPPORT_ACCESS'), platformController.getSupportAccessSnapshot);
 
 // Platform Users
 router.get('/users', requirePlatformPermission('MANAGE_PLATFORM_USERS'), platformController.listPlatformUsers);
@@ -77,6 +80,7 @@ router.patch('/users/:id', requirePlatformPermission('MANAGE_PLATFORM_USERS'), p
 
 // Onboarding Overview
 router.get('/onboarding', requirePlatformPermission('VIEW_DASHBOARD'), platformController.getOnboardingOverview);
+router.post('/onboarding/:id/retry', requirePlatformPermission('MANAGE_TENANTS'), platformController.retryOnboarding);
 
 // Announcements
 router.get('/announcements', requirePlatformPermission('SEND_ANNOUNCEMENTS'), platformController.listAnnouncements);

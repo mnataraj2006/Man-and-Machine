@@ -91,12 +91,33 @@ async function replyAsTenant(tenantId, ticketId, user, body) {
 
 // ─── Platform Support ────────────────────────────────────────────────────────
 
-async function listAllTickets({ status = '', priority = '', page = 1, limit = 30 } = {}) {
+async function listAllTickets({
+  status = '',
+  priority = '',
+  category = '',
+  tenantId = '',
+  assignedToUserId = '',
+  search = '',
+  page = 1,
+  limit = 30,
+} = {}) {
+  const mongoose = require('mongoose');
   const safePage = Math.max(1, Number(page) || 1);
   const safeLimit = Math.min(100, Math.max(1, Number(limit) || 30));
   const filter = {};
   if (status && status !== 'ALL') filter.status = status;
   if (priority && priority !== 'ALL') filter.priority = priority;
+  if (category && category !== 'ALL') filter.category = category;
+  if (tenantId && mongoose.Types.ObjectId.isValid(tenantId)) filter.tenantId = tenantId;
+  if (assignedToUserId === 'UNASSIGNED') {
+    filter.assignedToUserId = null;
+  } else if (assignedToUserId && mongoose.Types.ObjectId.isValid(assignedToUserId)) {
+    filter.assignedToUserId = assignedToUserId;
+  }
+  if (search && String(search).trim()) {
+    const rx = new RegExp(String(search).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    filter.$or = [{ ticketNumber: rx }, { subject: rx }, { description: rx }, { contactPerson: rx }];
+  }
 
   const [total, items] = await Promise.all([
     SupportTicket.countDocuments(filter),
@@ -109,7 +130,15 @@ async function listAllTickets({ status = '', priority = '', page = 1, limit = 30
       .lean(),
   ]);
 
-  return { items, pagination: { page: safePage, limit: safeLimit, total } };
+  return {
+    items,
+    pagination: {
+      page: safePage,
+      limit: safeLimit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / safeLimit)),
+    },
+  };
 }
 
 async function replyAsPlatform(ticketId, actor, { body, isInternalNote = false }, req = null) {
