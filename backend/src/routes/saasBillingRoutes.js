@@ -36,7 +36,7 @@ router.use(protect);
 router.use(
   createRateLimiter({
     windowMs: 60 * 1000,
-    max: 120,
+    max: process.env.NODE_ENV === 'test' ? 1000 : 120,
     keyPrefix: 'saas-billing',
     message: 'Too many billing requests. Please slow down.',
   })

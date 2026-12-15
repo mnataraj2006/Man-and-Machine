@@ -842,7 +842,7 @@ const runScheduledSmsPass = async (now = new Date(), actorUser = null) => {
     if (scopedTenantId) {
       const tenant = await Tenant.findOne({ _id: scopedTenantId, status: 'ACTIVE' }).select('_id name slug').lean();
       if (tenant) {
-        await runWithSystemTenantContext(tenant._id, () =>
+        await runWithSystemTenantContext(tenant._id, 'sms-scheduler-pass', () =>
           runTenantSmsPass({ tenant, now: safeNow, assertLockStillHeld, summary })
         );
         summary.tenantsProcessed += 1;
@@ -852,7 +852,7 @@ const runScheduledSmsPass = async (now = new Date(), actorUser = null) => {
       if (activeTenants.length > 0) {
         for (const tenant of activeTenants) {
           try {
-            await runWithSystemTenantContext(tenant._id, () =>
+            await runWithSystemTenantContext(tenant._id, 'sms-scheduler-pass', () =>
               runTenantSmsPass({ tenant, now: safeNow, assertLockStillHeld, summary })
             );
             summary.tenantsProcessed += 1;
@@ -887,7 +887,8 @@ const runScheduledSmsPass = async (now = new Date(), actorUser = null) => {
 const startSmsScheduler = () => {
   if (schedulerTimer) return;
   schedulerTimer = setInterval(() => {
-    runScheduledSmsPass().catch((err) => {
+    const { trackSchedulerRun } = require('./schedulerHeartbeatService');
+    trackSchedulerRun('smsScheduler', () => runScheduledSmsPass()).catch((err) => {
       console.error('Scheduled communication pass failed:', err.message);
     });
   }, 60 * 1000);

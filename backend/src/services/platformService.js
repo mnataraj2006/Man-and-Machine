@@ -2518,38 +2518,138 @@ async function listAuditLogs({ page = 1, limit = 30, action = '', tenantId = '' 
 async function getSystemHealth() {
   const monitoringService = require('./monitoringService');
   const backupService = require('./backupService');
+  const schedulerHeartbeatService = require('./schedulerHeartbeatService');
+  const maintenanceService = require('./maintenanceService');
+  const redisManager = require('../config/redis');
+  const { getQueueHealthMetrics } = require('../jobs/queueRegistry');
+  const { getQueueRedisHealth } = require('../jobs/queueRedis');
+  const { getAdapterStatus } = require('./socketService');
   const OutboxEvent = require('../models/OutboxEvent');
+
   const dbConnected = mongoose.connection.readyState === 1;
-  const [failedWebhooks, pendingCommands, failedCommands, activeBridges, backupSummary, outboxPending, outboxDeadLetter] = await Promise.all([
-    SaasWebhookEvent.countDocuments({ status: 'FAILED' }),
-    BiometricDeviceCommand.countDocuments({ status: { $in: ['PENDING', 'SENT'] } }),
-    BiometricDeviceCommand.countDocuments({ status: 'FAILED' }),
-    BridgeRegistration.countDocuments({ status: 'ACTIVE' }),
-    backupService.getBackupStatusSummary().catch(() => null),
-    OutboxEvent.countDocuments({ status: { $in: ['PENDING', 'PROCESSING'] } }),
-    OutboxEvent.countDocuments({ status: 'DEAD_LETTER' }),
+  let dbPingMs = null;
+  let dbError = null;
+  if (dbConnected) {
+    try {
+      const t0 = process.hrtime.bigint();
+      await mongoose.connection.db.admin().ping();
+      dbPingMs = Math.round((Number(process.hrtime.bigint() - t0) / 1e6) * 100) / 100;
+    } catch (err) {
+      dbError = err?.message || 'MongoDB ping failed';
+    }
+  } else {
+    dbError = 'Mongoose connection is not in CONNECTED state.';
+  }
+
+  const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000);
+  const [
+    failedWebhooks,
+    failedSaasPayments,
+    pendingCommands,
+    failedCommands,
+    activeBridges,
+    offlineBridges,
+    totalDevices,
+    onlineDevices,
+    backupSummary,
+    outboxPending,
+    outboxDeadLetter,
+    redisHealth,
+    queueHealth,
+    queueRedisHealth,
+    schedulerList,
+    maintenanceState,
+  ] = await Promise.all([
+    dbConnected ? SaasWebhookEvent.countDocuments({ status: 'FAILED' }) : 0,
+    dbConnected ? SaasPayment.countDocuments({ status: 'FAILED', isTestTransaction: { $ne: true }, environment: { $ne: 'SANDBOX' } }) : 0,
+    dbConnected ? BiometricDeviceCommand.countDocuments({ status: { $in: ['PENDING', 'SENT'] } }) : 0,
+    dbConnected ? BiometricDeviceCommand.countDocuments({ status: 'FAILED' }) : 0,
+    dbConnected ? BridgeRegistration.countDocuments({ status: 'ACTIVE' }) : 0,
+    dbConnected ? BridgeRegistration.countDocuments({ status: 'ACTIVE', lastHeartbeatAt: { $lt: fiveMinAgo } }) : 0,
+    dbConnected ? BiometricDevice.countDocuments({}) : 0,
+    dbConnected ? BiometricDevice.countDocuments({ lastSeenAt: { $gte: fiveMinAgo } }) : 0,
+    dbConnected ? backupService.getBackupStatusSummary().catch(() => null) : null,
+    dbConnected ? OutboxEvent.countDocuments({ status: { $in: ['PENDING', 'PROCESSING'] } }) : 0,
+    dbConnected ? OutboxEvent.countDocuments({ status: 'DEAD_LETTER' }) : 0,
+    redisManager.getHealthSummary().catch(() => ({ status: 'UNAVAILABLE', enabled: false })),
+    getQueueHealthMetrics().catch(() => ({ enabled: false, healthy: false, degradedReasons: ['QUEUE_PROBE_FAILED'], queues: {} })),
+    getQueueRedisHealth().catch(() => ({ status: 'UNAVAILABLE', enabled: false })),
+    schedulerHeartbeatService.getAllSchedulerHealth().catch(() => []),
+    maintenanceService.getMaintenanceState().catch(() => ({ active: false, status: 'INACTIVE' })),
   ]);
 
+  const monitoring = monitoringService.collectProductionHealthSnapshot();
+  const schedulersMap = {};
+  for (const s of schedulerList) {
+    schedulersMap[s.schedulerKey] = s.status;
+  }
+
+  const degradedReasons = [];
+  if (!dbConnected || dbError) degradedReasons.push('MONGODB_DISCONNECTED');
+  if (redisHealth.enabled && redisHealth.status !== 'READY') degradedReasons.push(`REDIS_${redisHealth.status}`);
+  if (queueHealth.enabled && !queueHealth.healthy) {
+    degradedReasons.push(...(queueHealth.degradedReasons || ['QUEUE_DEGRADED']));
+  }
+  if (outboxDeadLetter > 0) degradedReasons.push(`OUTBOX_DEAD_LETTER:${outboxDeadLetter}`);
+  if (failedWebhooks > 0) degradedReasons.push(`FAILED_WEBHOOKS:${failedWebhooks}`);
+  const unhealthySchedulers = schedulerList.filter((s) => ['STALE', 'DEGRADED', 'OFFLINE', 'UNAVAILABLE'].includes(s.status));
+  if (unhealthySchedulers.length > 0) {
+    degradedReasons.push(`SCHEDULERS_ATTENTION:${unhealthySchedulers.map((s) => s.schedulerKey).join(',')}`);
+  }
+  if (monitoring.requests?.errorRatePct > 5 && monitoring.requests?.total >= 20) {
+    degradedReasons.push('HIGH_5XX_ERROR_RATE');
+  }
+
+  const overallStatus = !dbConnected || dbError ? 'UNHEALTHY' : degradedReasons.length > 0 ? 'DEGRADED' : 'HEALTHY';
+  const checkedAt = new Date().toISOString();
+
   return {
-    apiStatus: 'HEALTHY',
-    databaseStatus: dbConnected ? 'CONNECTED' : 'DISCONNECTED',
-    checkedAt: new Date().toISOString(),
-    monitoring: monitoringService.collectProductionHealthSnapshot(),
+    overallStatus,
+    apiStatus: overallStatus,
+    databaseStatus: dbConnected && !dbError ? 'CONNECTED' : 'DISCONNECTED',
+    checkedAt,
+    observedAt: checkedAt,
+    degradedReasons,
+    database: {
+      status: dbConnected && !dbError ? 'HEALTHY' : 'UNHEALTHY',
+      connectionState: dbConnected ? 'CONNECTED' : 'DISCONNECTED',
+      latencyMs: dbPingMs,
+      lastCheckedAt: checkedAt,
+      error: dbError,
+    },
+    redis: {
+      enabled: Boolean(redisHealth.enabled),
+      status: redisHealth.enabled ? (redisHealth.status === 'READY' ? 'HEALTHY' : 'DEGRADED') : 'NOT_CONFIGURED',
+      rawState: redisHealth.status || 'DISABLED',
+      latencyMs: redisHealth.lastLatencyMs ?? null,
+      fallbackMode: !redisHealth.enabled || redisHealth.status !== 'READY',
+      lastError: redisHealth.lastErrorMessage || null,
+      socketAdapter: typeof getAdapterStatus === 'function' ? getAdapterStatus() : null,
+      lastCheckedAt: checkedAt,
+    },
+    queues: {
+      ...queueHealth,
+      queueRedis: queueRedisHealth,
+    },
+    monitoring,
     backups: backupSummary,
-    webhooks: { failedEvents: failedWebhooks },
+    webhooks: {
+      failedEvents: failedWebhooks,
+      failedSaasPayments,
+    },
     outbox: { pendingCount: outboxPending, deadLetterCount: outboxDeadLetter },
     biometric: {
       activeBridges,
+      offlineBridges,
+      totalDevices,
+      onlineDevices,
+      offlineDevices: Math.max(0, totalDevices - onlineDevices),
       pendingCommands,
       failedCommands,
     },
-    schedulers: {
-      smsScheduler: 'ACTIVE',
-      biometricRetryScheduler: 'ACTIVE',
-      membershipExpiryScheduler: 'ACTIVE',
-      saasRenewalScheduler: 'ACTIVE',
-      outboxWorker: 'ACTIVE',
-    },
+    schedulerDetails: schedulerList,
+    schedulers: schedulersMap,
+    maintenance: maintenanceState,
   };
 }
 
@@ -2712,13 +2812,16 @@ async function buildSettingsWorkspace(settingsDoc) {
         name: 'Encrypted Backup Engine',
         purpose: 'AES-256-GCM compressed database snapshots and verification records',
         configurationStatus: process.env.BACKUP_ENCRYPTION_KEY || process.env.JWT_SECRET ? 'CONFIGURED' : 'MISCONFIGURED',
-        connectionStatus: backupSummary?.lastBackup?.status || 'NO_BACKUPS_YET',
-        configurationSource: 'Environment Variables (BACKUP_ENCRYPTION_KEY)',
-        lastActivityAt: backupSummary?.lastBackup?.createdAt || null,
-        lastError: backupSummary?.lastBackup?.status === 'FAILED' ? 'Last backup failed' : null,
+        connectionStatus: backupSummary?.latestBackup?.status || 'NO_BACKUPS_YET',
+        configurationSource: backupSummary?.durableStorage?.configured
+          ? `S3 Object Storage (${backupSummary.durableStorage.bucket})`
+          : 'Local Non-Durable Archive (BACKUP_ENCRYPTION_KEY)',
+        lastActivityAt: backupSummary?.latestBackup?.createdAt || null,
+        lastError: backupSummary?.latestBackup?.status === 'FAILED' ? backupSummary.latestBackup.errorMessage || 'Last backup failed' : null,
         testSupported: true,
         details: {
           totalBackups: backupSummary?.totalBackups ?? 0,
+          durableConfigured: Boolean(backupSummary?.durableStorage?.configured),
           encrypted: true,
         },
       },
@@ -2730,9 +2833,9 @@ async function buildSettingsWorkspace(settingsDoc) {
       rateLimitingActive: true,
       platformRolesCount,
       twoFactorAuth: {
-        available: false,
-        status: 'NOT_IMPLEMENTED',
-        note: 'Two-factor authentication (2FA) is not implemented in this release.',
+        available: true,
+        status: 'AVAILABLE',
+        note: 'TOTP Multi-Factor Authentication (MFA) is supported for platform and tenant accounts.',
       },
     },
     featuresSummary: {
@@ -2743,7 +2846,7 @@ async function buildSettingsWorkspace(settingsDoc) {
       freeTrialsEnabled: settingsDoc?.featureFlags?.freeTrialsEnabled !== false,
     },
     operationalHealth: {
-      apiStatus: 'HEALTHY',
+      apiStatus: mongoose.connection.readyState === 1 ? 'HEALTHY' : 'UNHEALTHY',
       databaseConnected: mongoose.connection.readyState === 1,
       activeBridges,
       onlineDevices,
@@ -2752,24 +2855,26 @@ async function buildSettingsWorkspace(settingsDoc) {
       failedWebhooks,
       backupSummary,
     },
+    maintenanceState: require('./maintenanceService').evaluateEffectiveMaintenanceState(
+      settingsDoc?.maintenanceMode?.toObject?.() || settingsDoc?.maintenanceMode || {}
+    ),
     advancedInfo: {
       appVersion,
       nodeEnv: process.env.NODE_ENV || 'development',
       configVersion: settingsDoc?.configVersion || 1,
-      schedulers: {
-        smsScheduler: 'ACTIVE',
-        biometricRetryScheduler: 'ACTIVE',
-        membershipExpiryScheduler: 'ACTIVE',
-        saasRenewalScheduler: 'ACTIVE',
-      },
+      schedulers: await require('./schedulerHeartbeatService')
+        .getAllSchedulerHealth()
+        .then((list) => Object.fromEntries(list.map((s) => [s.schedulerKey, s.status])))
+        .catch(() => ({})),
       envManagedSecrets: [
-        { key: 'MONGO_URI', category: 'Database', configured: Boolean(process.env.MONGO_URI) },
+        { key: 'MONGODB_URI', category: 'Database', configured: Boolean(process.env.MONGODB_URI || process.env.MONGO_URI) },
         { key: 'JWT_SECRET', category: 'Authentication', configured: Boolean(process.env.JWT_SECRET) },
         { key: 'RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET', category: 'Billing', configured: Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) },
         { key: 'RAZORPAY_WEBHOOK_SECRET', category: 'Webhooks', configured: Boolean(process.env.RAZORPAY_WEBHOOK_SECRET || process.env.SAAS_WEBHOOK_SECRET) },
         { key: 'WHATSAPP_ACCESS_TOKEN', category: 'WhatsApp', configured: Boolean(process.env.WHATSAPP_ACCESS_TOKEN) },
         { key: 'COMMUNICATION_ENCRYPTION_KEY', category: 'SMTP Encryption', configured: Boolean(process.env.COMMUNICATION_ENCRYPTION_KEY || process.env.SMTP_ENCRYPTION_KEY) },
         { key: 'BACKUP_ENCRYPTION_KEY', category: 'Backups', configured: Boolean(process.env.BACKUP_ENCRYPTION_KEY) },
+        { key: 'S3_BACKUP_BUCKET', category: 'Durable Backups', configured: Boolean(backupSummary?.durableStorage?.configured) },
       ],
     },
   };
@@ -2778,6 +2883,7 @@ async function buildSettingsWorkspace(settingsDoc) {
 async function getPlatformSettings() {
   const doc = await PlatformSettings.getSettings();
   await doc.populate('updatedBy', 'name email role');
+  await doc.populate('maintenanceMode.updatedBy', 'name email role');
   return doc;
 }
 
@@ -3042,6 +3148,7 @@ async function updatePlatformSettings(data, actor, req = null) {
     };
   }
 
+  let maintenanceAuditAction = null;
   if (data.maintenanceMode && typeof data.maintenanceMode === 'object') {
     const cur = settings.maintenanceMode ? settings.maintenanceMode.toObject?.() || { ...settings.maintenanceMode } : {};
     const start = data.maintenanceMode.scheduledStart ? new Date(data.maintenanceMode.scheduledStart) : null;
@@ -3061,16 +3168,36 @@ async function updatePlatformSettings(data, actor, req = null) {
       err.statusCode = 400;
       throw err;
     }
+    const nextEnabled = data.maintenanceMode.enabled !== undefined ? Boolean(data.maintenanceMode.enabled) : Boolean(cur.enabled);
+    const nextStart = data.maintenanceMode.scheduledStart !== undefined ? start : cur.scheduledStart;
+    const nextEnd = data.maintenanceMode.scheduledEnd !== undefined ? end : cur.scheduledEnd;
+    const nextReason = data.maintenanceMode.reason !== undefined
+      ? String(data.maintenanceMode.reason).trim().slice(0, 300)
+      : cur.reason || '';
+
     settings.maintenanceMode = {
-      enabled: data.maintenanceMode.enabled !== undefined ? Boolean(data.maintenanceMode.enabled) : Boolean(cur.enabled),
+      enabled: nextEnabled,
       message: data.maintenanceMode.message !== undefined ? String(data.maintenanceMode.message).trim().slice(0, 300) : cur.message,
-      scheduledStart: data.maintenanceMode.scheduledStart !== undefined ? start : cur.scheduledStart,
-      scheduledEnd: data.maintenanceMode.scheduledEnd !== undefined ? end : cur.scheduledEnd,
+      scheduledStart: nextStart,
+      scheduledEnd: nextEnd,
       allowPlatformAdmins: true, // Always allow platform admins to avoid lockout
       affectedPortals: Array.isArray(data.maintenanceMode.affectedPortals)
         ? data.maintenanceMode.affectedPortals.filter((p) => ['TENANT_ADMIN', 'MEMBER', 'TRAINER', 'PUBLIC_SIGNUP'].includes(p))
         : cur.affectedPortals || ['TENANT_ADMIN', 'MEMBER', 'TRAINER', 'PUBLIC_SIGNUP'],
+      reason: nextReason,
+      updatedAt: new Date(),
+      updatedBy: actor._id,
     };
+
+    if (Boolean(cur.enabled) !== nextEnabled || String(cur.scheduledStart || '') !== String(nextStart || '')) {
+      if (nextEnabled && (!nextStart || nextStart <= new Date())) {
+        maintenanceAuditAction = 'PLATFORM_MAINTENANCE_ENABLED';
+      } else if (nextStart && nextStart > new Date()) {
+        maintenanceAuditAction = 'PLATFORM_MAINTENANCE_SCHEDULED';
+      } else {
+        maintenanceAuditAction = 'PLATFORM_MAINTENANCE_DISABLED';
+      }
+    }
   }
 
   if (data.featureFlags && typeof data.featureFlags === 'object') {
@@ -3082,16 +3209,28 @@ async function updatePlatformSettings(data, actor, req = null) {
   settings.updatedBy = actor._id;
   await settings.save();
   await settings.populate('updatedBy', 'name email role');
+  await settings.populate('maintenanceMode.updatedBy', 'name email role');
+
+  if (data.maintenanceMode && typeof data.maintenanceMode === 'object') {
+    const maintenanceService = require('./maintenanceService');
+    await maintenanceService.publishMaintenanceUpdate(
+      settings.maintenanceMode.toObject?.() || settings.maintenanceMode
+    );
+  }
+
+  const auditReason =
+    (data.maintenanceMode?.reason && String(data.maintenanceMode.reason).trim()) ||
+    (data.auditCategory ? `Category: ${String(data.auditCategory)}` : 'Platform settings updated');
 
   await recordAuditLog({
     actorUserId: actor._id,
     actorRole: actor.role,
-    action: 'PLATFORM_SETTINGS_UPDATED',
+    action: maintenanceAuditAction || 'PLATFORM_SETTINGS_UPDATED',
     targetEntity: 'PlatformSettings',
     targetId: settings._id,
     previousState: prev,
     newState: redactSettingsDiff(settings.toObject()),
-    reason: data.auditCategory ? `Category: ${String(data.auditCategory)}` : 'Platform settings updated',
+    reason: auditReason,
     req,
   });
 
@@ -3142,9 +3281,9 @@ async function testPlatformIntegration(provider, actor, req = null) {
     const backupService = require('./backupService');
     const summary = await backupService.getBackupStatusSummary().catch(() => null);
     result = {
-      status: summary?.lastBackup ? 'CONNECTED' : 'READY',
-      message: summary?.lastBackup
-        ? `Last backup: ${summary.lastBackup.status} (${new Date(summary.lastBackup.createdAt).toLocaleString()})`
+      status: summary?.latestBackup ? 'CONNECTED' : 'READY',
+      message: summary?.latestBackup
+        ? `Last backup: ${summary.latestBackup.status} (${new Date(summary.latestBackup.createdAt).toLocaleString()})`
         : 'Backup engine ready; no backup runs recorded yet.',
     };
   } else {
@@ -3169,11 +3308,26 @@ async function testPlatformIntegration(provider, actor, req = null) {
 async function getPlatformSettingsHistory({ page = 1, limit = 25, category = '' } = {}) {
   const safePage = Math.max(1, Number(page) || 1);
   const safeLimit = Math.min(100, Math.max(1, Number(limit) || 25));
+  const allActions = [
+    'PLATFORM_SETTINGS_UPDATED',
+    'PLATFORM_INTEGRATION_TESTED',
+    'PLATFORM_MAINTENANCE_ENABLED',
+    'PLATFORM_MAINTENANCE_SCHEDULED',
+    'PLATFORM_MAINTENANCE_DISABLED',
+  ];
   const filter = {
-    action: { $in: ['PLATFORM_SETTINGS_UPDATED', 'PLATFORM_INTEGRATION_TESTED'] },
+    action: { $in: allActions },
   };
   if (category && category !== 'ALL') {
-    filter.reason = { $regex: category, $options: 'i' };
+    if (String(category).toLowerCase() === 'maintenance') {
+      filter.$or = [
+        { action: { $in: ['PLATFORM_MAINTENANCE_ENABLED', 'PLATFORM_MAINTENANCE_SCHEDULED', 'PLATFORM_MAINTENANCE_DISABLED'] } },
+        { reason: { $regex: 'maintenance', $options: 'i' } },
+      ];
+      delete filter.action;
+    } else {
+      filter.reason = { $regex: category, $options: 'i' };
+    }
   }
   const [total, items] = await Promise.all([
     PlatformAuditLog.countDocuments(filter),

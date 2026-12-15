@@ -34,6 +34,12 @@ test.describe('Migration Center 222-Record Reconciliation & Pagination', () => {
     await adminPage.goto('/admin/migration', { waitUntil: 'domcontentloaded' });
     await expect(adminPage.locator('h1', { hasText: 'Migration Center' })).toBeVisible({ timeout: 15_000 });
 
+    const startBtn = adminPage.getByRole('button', { name: /Start Member Migration|Start Migration/i }).first();
+    await startBtn.waitFor({ state: 'visible', timeout: 10_000 }).catch(() => {});
+    if (await startBtn.isVisible().catch(() => false)) {
+      await startBtn.click();
+    }
+
     const fileInput = adminPage.locator('input[type="file"]').first();
     await fileInput.setInputFiles({
       name: 'qa-222-members.csv',

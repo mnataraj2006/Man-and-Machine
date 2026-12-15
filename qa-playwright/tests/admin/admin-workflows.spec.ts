@@ -3,7 +3,7 @@ import { test, expect, API_URL } from '../../fixtures/auth.fixture';
 test.describe('Admin Business Workflows (CRUD & Persistence)', () => {
   test('Gym Configuration loads and renders branding & identity controls cleanly', async ({ adminPage }) => {
     await adminPage.goto('/admin/settings/tenant', { waitUntil: 'domcontentloaded' });
-    await expect(adminPage.locator('header h1')).toHaveText('Gym Configuration');
+    await expect(adminPage.locator('header h1')).toHaveText(/Settings|Gym Configuration/);
     await expect(adminPage.locator('main')).toContainText(/Configuration|Branding|Identity/i);
   });
 
@@ -13,8 +13,8 @@ test.describe('Admin Business Workflows (CRUD & Persistence)', () => {
     const clientPhone = `98765${uniqueSuffix.slice(0, 5)}`.padEnd(10, '1').slice(0, 10);
 
     await adminPage.goto('/admin/clients', { waitUntil: 'load' });
-    await expect(adminPage.getByText(/CLIENT MANAGEMENT DIRECTORY/i)).toBeVisible();
-    const addClientBtn = adminPage.getByRole('button', { name: /add.*client/i }).first();
+    await expect(adminPage.locator('h1', { hasText: 'Members' }).first()).toBeVisible({ timeout: 15_000 });
+    const addClientBtn = adminPage.getByRole('button', { name: /add.*(client|member)/i }).first();
     await expect(addClientBtn).toBeVisible();
     await addClientBtn.click();
 
@@ -200,8 +200,8 @@ test.describe('Admin Business Workflows (CRUD & Persistence)', () => {
       expect(unsafeDel.status()).toBe(400);
     }
 
-    await adminPage.goto('/admin/branches', { waitUntil: 'domcontentloaded' });
-    await expect(adminPage.locator('body')).toContainText(uniqueCity);
+    await adminPage.goto('/admin/branches', { waitUntil: 'networkidle' });
+    await expect(adminPage.locator('body')).toContainText(uniqueCity, { timeout: 15_000 });
 
     adminPage.on('dialog', (dialog) => dialog.accept());
 

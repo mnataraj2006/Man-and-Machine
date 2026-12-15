@@ -90,6 +90,8 @@ import authService from './services/auth.js';
 import { useTheme } from './context/ThemeContext.jsx';
 import { DEFAULT_SAAS_BRAND } from './config/branding.js';
 import { BrandedLoader, PageSkeleton } from './components/UI/LoadingSystem.jsx';
+import MaintenanceScreen from './components/UI/MaintenanceScreen.jsx';
+import { fetchMaintenanceStatus } from './utils/maintenanceClient.js';
 
 const RouteFallback = () => <BrandedLoader message="Preparing your workspace" />;
 
@@ -384,6 +386,7 @@ export default function App() {
   const rrNavigate = useNavigate();
   const { setRoutePath } = useTheme();
   const [, setAuthTick] = useState(0);
+  const [maintenanceState, setMaintenanceState] = useState(null);
 
   const navigate = useCallback(
     (rawPath) => {
@@ -401,13 +404,44 @@ export default function App() {
 
   useEffect(() => {
     const onAuthChange = () => setAuthTick((t) => t + 1);
+    const onMaintenance = (ev) => {
+      if (ev?.detail?.active) {
+        setMaintenanceState(ev.detail);
+      }
+    };
     window.addEventListener('storage', onAuthChange);
     window.addEventListener('mm-auth-changed', onAuthChange);
+    window.addEventListener('mm-maintenance-mode', onMaintenance);
     return () => {
       window.removeEventListener('storage', onAuthChange);
       window.removeEventListener('mm-auth-changed', onAuthChange);
+      window.removeEventListener('mm-maintenance-mode', onMaintenance);
     };
   }, []);
+
+  const refreshMaintenanceStatus = useCallback(async () => {
+    const status = await fetchMaintenanceStatus();
+    if (status?.active) {
+      setMaintenanceState(status);
+    } else {
+      setMaintenanceState(null);
+    }
+    return status;
+  }, []);
+
+  useEffect(() => {
+    const p = location.pathname || '';
+    const isGatedRoute =
+      p.startsWith('/admin') ||
+      p.startsWith('/client') ||
+      p.startsWith('/trainer') ||
+      p.startsWith('/register-gym') ||
+      p.startsWith('/register-member') ||
+      p.startsWith('/signup');
+    if (isGatedRoute && !authService.isPlatformRole(authService.getUser())) {
+      refreshMaintenanceStatus();
+    }
+  }, [location.pathname, refreshMaintenanceStatus]);
 
   useEffect(() => {
     const pathname = location.pathname;
@@ -431,6 +465,19 @@ export default function App() {
   if (location.pathname.length > 1 && location.pathname.endsWith('/')) {
     const clean = location.pathname.replace(/\/+$/, '') || '/';
     return <Navigate to={`${clean}${location.search || ''}`} replace />;
+  }
+
+  const isMaintenanceBlockedRoute =
+    (location.pathname.startsWith('/admin') ||
+      location.pathname.startsWith('/client') ||
+      location.pathname.startsWith('/trainer') ||
+      location.pathname.startsWith('/register-gym') ||
+      location.pathname.startsWith('/register-member') ||
+      location.pathname.startsWith('/signup')) &&
+    !authService.isPlatformRole(authService.getUser());
+
+  if (maintenanceState?.active && isMaintenanceBlockedRoute) {
+    return <MaintenanceScreen maintenance={maintenanceState} onRetry={refreshMaintenanceStatus} />;
   }
 
   return (

@@ -19,6 +19,14 @@ const clientCaptureLimiter = createRateLimiter({
   message: 'Too many capture attempts. Please wait a minute and try again.',
 });
 
+const clientPasswordLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: process.env.NODE_ENV === 'test' ? 500 : 15,
+  keyPrefix: 'client-password',
+  message: 'Too many password change attempts. Please wait 15 minutes and try again.',
+  keyGenerator: (req, ip) => (req.user?._id ? String(req.user._id) : ip),
+});
+
 // All client endpoints require authentication, CLIENT/ADMIN role, and active CLIENT_LOGIN + CLIENT_PORTAL entitlements
 router.use(protect);
 router.use(authorize('CLIENT', 'ADMIN')); // Allow ADMIN to preview if needed
@@ -69,12 +77,12 @@ router.put('/notifications/:id/read', clientController.markNotificationAsRead);
 router.put('/notifications/read-all', clientController.markAllNotificationsAsRead);
 
 // 10. Settings
-router.put('/settings/password', clientController.changePassword);
+router.put('/settings/password', clientPasswordLimiter, clientController.changePassword);
 
 // 11. Biometric Self-Enrollment
 router.get('/biometric/status', requireFeature('BIOMETRIC_INTEGRATION'), clientBioLimiter, clientController.getBiometricStatus);
 router.post('/biometric/consent', requireFeature('BIOMETRIC_INTEGRATION'), authorize('CLIENT'), clientBioLimiter, clientController.recordBiometricConsent);
 router.post('/biometric/consent/withdraw', requireFeature('BIOMETRIC_INTEGRATION'), authorize('CLIENT'), clientBioLimiter, clientController.withdrawBiometricConsent);
-router.post('/biometric/capture', clientCaptureLimiter, clientController.submitBiometricCapture);
+router.post('/biometric/capture', requireFeature('BIOMETRIC_INTEGRATION'), clientCaptureLimiter, clientController.submitBiometricCapture);
 
 module.exports = router;

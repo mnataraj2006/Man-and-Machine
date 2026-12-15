@@ -78,13 +78,13 @@ test.describe('Admin Individual & Bulk Member Deletion + Restoration', () => {
 
     const restoreBtn = adminPage.locator('tr', { hasText: names[0] }).getByRole('button', { name: 'Restore' });
     await restoreBtn.click();
-    const restoreDialog = adminPage.locator('[role="dialog"]').filter({ hasText: 'Restore Member' });
+    const restoreDialog = adminPage.locator('[role="dialog"]').filter({ hasText: `Restore ${names[0]}` });
     await expect(restoreDialog).toBeVisible();
-    await restoreDialog.getByRole('button', { name: 'Confirm Restore' }).click();
+    await restoreDialog.getByRole('button', { name: 'Restore Member' }).click();
     await expect(adminPage.locator('body')).toContainText(/restored/i, { timeout: 10_000 });
 
-    // 4. Switch back to Active Members -> bulk select remaining 2 members -> Delete Selected
-    await adminPage.getByRole('button', { name: 'Active Members' }).click();
+    // 4. Switch back to Members tab -> bulk select remaining 2 members -> Delete Selected
+    await adminPage.getByRole('button', { name: /^Members\s+\d+/i }).click();
     await expect(adminPage.locator('body')).toContainText(names[0], { timeout: 10_000 });
 
     const cb1 = adminPage.locator(`input[aria-label="Select ${names[1]}"]`).first();

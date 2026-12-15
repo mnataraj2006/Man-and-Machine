@@ -60,7 +60,10 @@ const isValidTimezone = (tz) => {
 
 const csvEscape = (val) => {
   if (val === null || val === undefined) return '';
-  const str = String(val).replace(/\r?\n/g, ' ');
+  let str = String(val).replace(/\r?\n/g, ' ');
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
   if (/[",]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }

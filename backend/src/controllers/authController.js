@@ -163,6 +163,29 @@ const login = async (req, res, next) => {
     }
 
     const result = await authService.loginUser({ email, password, tenantSlug, mfaCode, recoveryCode, req });
+    const { isPlatformRole } = require('../utils/platformPermissions');
+    if (!isPlatformRole(result.user?.role)) {
+      const { getMaintenanceState } = require('../services/maintenanceService');
+      const maint = await getMaintenanceState();
+      if (maint.active) {
+        if (maint.retryAfterSeconds) {
+          res.setHeader('Retry-After', String(maint.retryAfterSeconds));
+        }
+        return res.status(503).json({
+          success: false,
+          code: 'MAINTENANCE_MODE',
+          message: maint.message || 'GymOS is temporarily undergoing scheduled maintenance.',
+          maintenance: {
+            active: true,
+            status: maint.status,
+            message: maint.message,
+            scheduledStart: maint.scheduledStart,
+            scheduledEnd: maint.scheduledEnd,
+            retryAfterSeconds: maint.retryAfterSeconds,
+          },
+        });
+      }
+    }
     const tenantId = result.user?.tenantId?._id || result.user?.tenantId || null;
     recordLoginSession({
       user: { _id: result.user?.id || result.user?._id, tenantId },

@@ -89,9 +89,13 @@ function unprotectSecret(raw) {
   }
 
   if (parsed.scheme === 'WIN_DPAPI_LOCAL_MACHINE' && process.platform === 'win32') {
+    const payloadStr = String(parsed.payload || '').trim();
+    if (!payloadStr || !/^[A-Za-z0-9+/=]+$/.test(payloadStr)) {
+      return '';
+    }
     const ps = `
       Add-Type -AssemblyName System.Security;
-      $enc = [Convert]::FromBase64String('${parsed.payload}');
+      $enc = [Convert]::FromBase64String('${payloadStr}');
       $dec = [System.Security.Cryptography.ProtectedData]::Unprotect($enc, $null, [System.Security.Cryptography.DataProtectionScope]::LocalMachine);
       [System.Text.Encoding]::UTF8.GetString($dec)
     `.replace(/\s+/g, ' ').trim();

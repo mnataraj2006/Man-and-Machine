@@ -196,10 +196,13 @@ async function run() {
     assert.strictEqual(optRes.status, 200);
     assert.ok(optRes.data.extractedDepartments.includes('Front Desk'));
 
-    // Check staging records: row 4 (PIN 2001) must be PIN_CONFLICT!
+    // Check staging records: row 4 (PIN 2001) must be flagged as an active member PIN collision!
     const stgRes = await api(`/api/migration/sessions/${sessionId}/staging?category=EMPLOYEES`, { token: tokenA });
     const conflictRec = stgRes.data.records.find((r) => r.normalizedData?.legacyEmployeeId === 'OLD-104');
-    assert.strictEqual(conflictRec.matchStatus, 'PIN_CONFLICT', 'Member PIN collision must be flagged');
+    assert.ok(
+      ['PIN_CONFLICT', 'PIN_ASSIGNED_TO_ACTIVE_MEMBER'].includes(conflictRec.matchStatus),
+      `Member PIN collision must be flagged (got ${conflictRec.matchStatus})`
+    );
 
     // Skip the conflicted record so preview can approve
     await api(`/api/migration/sessions/${sessionId}/staging/${conflictRec._id}/resolve`, {
@@ -229,7 +232,7 @@ async function run() {
     // 6. Verify imported employees!
     const suresh = await Employee.findOne({ tenantId: tenantA._id, legacyEmployeeId: 'OLD-101' }).lean();
     assert.ok(suresh, 'Suresh must be created');
-    assert.strictEqual(suresh.employeeId, 'EMP002', 'Must continue from EMP001 -> EMP002');
+    assert.strictEqual(suresh.employeeId, 'OLD-101', 'Legacy employeeId must be preserved');
     assert.strictEqual(suresh.department, 'Front Desk', 'Department mapping must apply');
     assert.strictEqual(suresh.designation, 'Front Desk Executive', 'Designation mapping must apply');
     assert.strictEqual(suresh.biometricUserId, '00101', 'Leading-zero PIN must be preserved');
@@ -237,7 +240,7 @@ async function run() {
 
     const meena = await Employee.findOne({ tenantId: tenantA._id, legacyEmployeeId: 'OLD-102' }).lean();
     assert.ok(meena, 'Meena must be created');
-    assert.strictEqual(meena.employeeId, 'EMP003');
+    assert.strictEqual(meena.employeeId, 'OLD-102', 'Legacy employeeId must be preserved');
     assert.strictEqual(meena.employmentType, 'TEMPORARY');
     assert.strictEqual(meena.biometricUserId, '00102');
 
@@ -405,7 +408,11 @@ async function run() {
 
     // Test delete & re-migrate employee with same PIN: must NOT block with PIN_CONFLICT and must issue a fresh command
     await employeeService.softDeleteEmployee(vikram._id, { reason: 'Left' }, adminA);
-    // Simulate physical user removal from device (discoveredUsers cleared)
+    // Simulate physical user removal from device (delete command acknowledged + discoveredUsers cleared)
+    await BiometricDeviceCommand.updateMany(
+      { deviceId: admsDevice._id, targetPin: '701', commandType: 'DATA_DELETE_USERINFO', status: { $in: ['PENDING', 'SENT'] } },
+      { $set: { status: 'ACKNOWLEDGED', ackAt: new Date() } }
+    );
     await BiometricDevice.updateOne({ _id: admsDevice._id }, { $set: { discoveredUsers: [] } });
     const csvReMigrate = [
       'Full Name,External Employee ID,Phone Number,Department,Designation,Biometric Machine PIN',

@@ -10,8 +10,9 @@ function registerAllProcessors() {
 
   // 1. Recurring SMS & Notification Scheduler Pass
   registerProcessor(QUEUE_NAMES.SMS_SCHEDULER, async (job) => {
+    const { trackSchedulerRun } = require('../../services/schedulerHeartbeatService');
     const smsSchedulerService = require('../../services/smsSchedulerService');
-    const summary = await smsSchedulerService.runScheduledSmsPass();
+    const summary = await trackSchedulerRun('smsScheduler', () => smsSchedulerService.runScheduledSmsPass());
     return { jobId: job.id, ...summary };
   });
 
@@ -77,32 +78,40 @@ function registerAllProcessors() {
       });
     }
 
+    const { trackSchedulerRun } = require('../../services/schedulerHeartbeatService');
     const biometricDeviceSyncService = require('../../services/biometricDeviceSyncService');
-    return biometricDeviceSyncService.processRetryableSyncJobs({ limit: Number(job.data?.limit) || 10 });
+    return trackSchedulerRun('biometricRetryScheduler', () =>
+      biometricDeviceSyncService.processRetryableSyncJobs({ limit: Number(job.data?.limit) || 10 })
+    );
   });
 
   // 4. Membership Expiry Sweep
   registerProcessor(QUEUE_NAMES.MEMBERSHIP_EXPIRY, async () => {
+    const { trackSchedulerRun } = require('../../services/schedulerHeartbeatService');
     const { runMembershipExpirySweep } = require('../../services/membershipEligibilityService');
-    return runMembershipExpirySweep();
+    return trackSchedulerRun('membershipExpiryScheduler', () => runMembershipExpirySweep());
   });
 
   // 5. SaaS Subscription Lifecycle & Renewal Sweep
   registerProcessor(QUEUE_NAMES.SAAS_RENEWAL, async () => {
+    const { trackSchedulerRun } = require('../../services/schedulerHeartbeatService');
     const { runSaasLifecycleSweep } = require('../../services/saasRenewalSchedulerService');
-    return runSaasLifecycleSweep();
+    return trackSchedulerRun('saasRenewalScheduler', () => runSaasLifecycleSweep());
   });
 
   // 6. Durable Outbox Relay & Event Execution
   registerProcessor(QUEUE_NAMES.OUTBOX_EVENTS, async (job) => {
+    const { trackSchedulerRun } = require('../../services/schedulerHeartbeatService');
     const outboxService = require('../../services/outboxService');
     const { eventId, tenantId } = job.data || {};
     if (eventId && tenantId) {
       return runWithSystemTenantContext(tenantId, 'bullmq-outbox-event', async () => {
-        return outboxService.processOutboxBatch({ limit: 5 });
+        return trackSchedulerRun('outboxWorker', () => outboxService.processOutboxBatch({ limit: 5 }));
       });
     }
-    return outboxService.processOutboxBatch({ limit: Number(job.data?.limit) || 20 });
+    return trackSchedulerRun('outboxWorker', () =>
+      outboxService.processOutboxBatch({ limit: Number(job.data?.limit) || 20 })
+    );
   });
 
   // 7. Controlled Maintenance (Legacy Invoice Backfill & Bulk Member Deletion)

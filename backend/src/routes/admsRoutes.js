@@ -40,11 +40,7 @@ const verifyAdmsAuth = async (req, res, next) => {
     .filter(Boolean);
 
   if (allowedIps.length > 0) {
-    const reqIp =
-      req.headers['x-forwarded-for']?.split(',')[0]?.trim() ||
-      req.ip ||
-      req.socket?.remoteAddress ||
-      '';
+    const reqIp = req.ip || req.socket?.remoteAddress || '';
     if (!allowedIps.includes(reqIp)) {
       return res.status(403).type('text/plain').send('ERROR: Forbidden source IP');
     }
@@ -210,13 +206,8 @@ router.get(['/cdata', '/cdata.aspx'], async (req, res) => {
     const sn = req.query.SN || req.query.sn;
     const networkAddress = extractDeviceNetworkAddress(req);
     const requestPath = `${req.method} ${req.path}`;
-    const device = await biometricDeviceService.handleAdmsHeartbeat(sn, {
-      firmwareVersion: req.query.pushver || '',
-      networkAddress,
-      requestPath,
-    });
-
-    if (!device) {
+    const preCheck = await biometricDeviceService.findActiveDeviceBySN(sn);
+    if (!preCheck) {
       await biometricDeviceService.recordUnregisteredAdmsAttempt({
         tenantId: req.admsTenantId || null,
         serialNumber: sn,
@@ -225,8 +216,17 @@ router.get(['/cdata', '/cdata.aspx'], async (req, res) => {
       }).catch(() => {});
       return res.status(404).type('text/plain').send('ERROR: Device not registered');
     }
-    if (!isBridgeAuthorizedForDevice(req, device)) {
+    if (!isBridgeAuthorizedForDevice(req, preCheck)) {
       return res.status(403).type('text/plain').send('ERROR: Device belongs to another tenant or bridge');
+    }
+    const device = await biometricDeviceService.handleAdmsHeartbeat(sn, {
+      firmwareVersion: req.query.pushver || '',
+      networkAddress,
+      requestPath,
+    });
+
+    if (!device) {
+      return res.status(404).type('text/plain').send('ERROR: Device not registered');
     }
     if (!device.isActive || device.status === 'DISABLED' || device.status === 'REPLACED') {
       return res.status(403).type('text/plain').send('ERROR: Device disabled');
@@ -460,11 +460,8 @@ router.post(['/registry', '/push'], async (req, res) => {
     const sn = req.query.SN || req.query.sn;
     const networkAddress = extractDeviceNetworkAddress(req);
     const requestPath = `${req.method} ${req.path}`;
-    const device = await biometricDeviceService.handleAdmsHeartbeat(sn, {
-      networkAddress,
-      requestPath,
-    });
-    if (!device) {
+    const preCheck = await biometricDeviceService.findActiveDeviceBySN(sn);
+    if (!preCheck) {
       await biometricDeviceService.recordUnregisteredAdmsAttempt({
         tenantId: req.admsTenantId || null,
         serialNumber: sn,
@@ -473,8 +470,15 @@ router.post(['/registry', '/push'], async (req, res) => {
       }).catch(() => {});
       return res.status(404).type('text/plain').send('ERROR: Device not registered');
     }
-    if (!isBridgeAuthorizedForDevice(req, device)) {
+    if (!isBridgeAuthorizedForDevice(req, preCheck)) {
       return res.status(403).type('text/plain').send('ERROR: Device belongs to another tenant or bridge');
+    }
+    const device = await biometricDeviceService.handleAdmsHeartbeat(sn, {
+      networkAddress,
+      requestPath,
+    });
+    if (!device) {
+      return res.status(404).type('text/plain').send('ERROR: Device not registered');
     }
     if (!device.isActive || device.status === 'DISABLED' || device.status === 'REPLACED') {
       return res.status(403).type('text/plain').send('ERROR: Device disabled');

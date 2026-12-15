@@ -63,7 +63,7 @@ export default function LandingHero({ go, scrollToSection }) {
                 width="1280"
                 height="720"
                 loading="eager"
-                fetchPriority="high"
+                fetchpriority="high"
                 className="h-full w-full object-cover opacity-20 saturate-50"
               />
               <div className="absolute inset-0 bg-gradient-to-tr from-[#E8EDF3]/95 via-[#F1F4F8]/75 to-[#E8EDF3]/45" />

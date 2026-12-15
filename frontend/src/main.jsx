@@ -11,6 +11,9 @@ import './styles/theme.css';
 import App from './App.jsx';
 import { ThemeProvider } from './context/ThemeContext.jsx';
 import { reloadOnceForStaleChunk } from './utils/chunkRecovery.js';
+import { installMaintenanceFetchInterceptor } from './utils/maintenanceClient.js';
+
+installMaintenanceFetchInterceptor();
 
 if (typeof window !== 'undefined') {
   window.addEventListener('vite:preloadError', (event) => {

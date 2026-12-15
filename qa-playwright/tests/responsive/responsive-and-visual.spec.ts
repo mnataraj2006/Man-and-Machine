@@ -64,7 +64,7 @@ test.describe('Responsive Layout, Modals & Performance Baselines', () => {
     // Verify Admin Add Client modal fits inside desktop & mobile viewports
     await adminPage.setViewportSize({ width: 390, height: 844 });
     await adminPage.goto('/admin/clients', { waitUntil: 'domcontentloaded' });
-    await adminPage.getByRole('button', { name: /add.*client/i }).first().click();
+    await adminPage.getByRole('button', { name: /add.*(client|member)/i }).first().click();
     await expect(adminPage.getByRole('button', { name: /register client/i })).toBeVisible();
   });
 

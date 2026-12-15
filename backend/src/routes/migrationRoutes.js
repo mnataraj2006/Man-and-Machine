@@ -4,6 +4,15 @@ const { protect, authorize } = require('../middleware/authMiddleware');
 const entitlementService = require('../services/saasUsageEntitlementService');
 const migrationController = require('../controllers/migrationController');
 const { MAX_FILE_BYTES } = require('../services/migrationParserService');
+const { createRateLimiter } = require('../middleware/rateLimitMiddleware');
+
+const migrationHeavyLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: process.env.NODE_ENV === 'test' ? 500 : 30,
+  keyPrefix: 'migration-heavy',
+  message: 'Too many migration upload or execution requests. Please wait a few minutes.',
+  keyGenerator: (req, ip) => (req.tenantId ? `${req.tenantId}:${req.user?._id || ip}` : ip),
+});
 
 const router = express.Router();
 
@@ -55,7 +64,7 @@ router.get('/devices/:deviceId/discovered-users', migrationController.getDeviceD
 
 router.post('/sessions', migrationController.createSession);
 router.get('/sessions/:id', migrationController.getSession);
-router.post('/sessions/:id/upload', upload.single('file'), migrationController.uploadSourceFile);
+router.post('/sessions/:id/upload', migrationHeavyLimiter, upload.single('file'), migrationController.uploadSourceFile);
 router.post('/sessions/:id/restage', migrationController.restageSession);
 router.get('/sessions/:id/plans', migrationController.getSessionPlans);
 router.get('/sessions/:id/member-search', migrationController.searchSessionMembers);
@@ -67,7 +76,7 @@ router.get('/sessions/:id/staging', migrationController.listStagingRecords);
 router.post('/sessions/:id/staging/:recordId/resolve', migrationController.resolveConflict);
 router.post('/sessions/:id/preview', migrationController.generatePreview);
 router.post('/sessions/:id/approve', migrationController.approveSession);
-router.post('/sessions/:id/execute', migrationController.executeSession);
+router.post('/sessions/:id/execute', migrationHeavyLimiter, migrationController.executeSession);
 router.get('/sessions/:id/biometric-sync', migrationController.getBiometricSyncStatus);
 router.get('/sessions/:id/biometric-sync/records', migrationController.listBiometricSyncRecords);
 router.post('/sessions/:id/biometric-sync/retry', migrationController.retryBiometricSync);

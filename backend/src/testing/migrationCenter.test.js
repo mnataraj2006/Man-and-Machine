@@ -170,7 +170,7 @@ async function main() {
       createdBy: adminA._id,
       name: 'Alpha Full Migration',
       scenario: 'SOFTWARE_AND_DEVICE',
-      config: { destinationBranchId: branchA._id, importHistoricalFinancials: true, importHistoricalAttendance: true },
+      config: { destinationBranchId: branchA._id, selectedDeviceIds: [deviceA._id], importHistoricalFinancials: true, importHistoricalAttendance: true },
     });
 
     await stageAndReconcileSourceRows({
@@ -241,7 +241,7 @@ async function main() {
     assert.equal(enr.consentStatus, 'PENDING');
 
     const writeCmds = await BiometricDeviceCommand.countDocuments({ deviceId: deviceA._id, commandType: 'DATA_UPDATE_USERINFO' });
-    assert.equal(writeCmds, 0);
+    assert.equal(writeCmds, 2);
 
     // Sequence advanced past 1026
     const nextMember = await ClientProfile.create({ tenantId: tenantA._id, branchId: branchA._id, name: 'Post Migration' });

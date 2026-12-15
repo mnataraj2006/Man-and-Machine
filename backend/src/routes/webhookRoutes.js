@@ -2,8 +2,18 @@ const crypto = require('crypto');
 const express = require('express');
 const emailProviderService = require('../services/emailProviderService');
 const smsProviderService = require('../services/smsProviderService');
+const { createRateLimiter } = require('../middleware/rateLimitMiddleware');
 
 const router = express.Router();
+
+router.use(
+  createRateLimiter({
+    windowMs: 60 * 1000,
+    max: process.env.NODE_ENV === 'test' ? 10000 : 2000,
+    keyPrefix: 'comm-webhook',
+    message: 'Too many communication webhook requests.',
+  })
+);
 
 const verifySignature = (req, secret) => {
   const sigHeader = String(

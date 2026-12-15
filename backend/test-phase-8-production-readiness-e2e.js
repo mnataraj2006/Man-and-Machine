@@ -178,6 +178,7 @@ async function run() {
     console.log('\nALL PHASE 8 PRODUCTION READINESS TESTS PASSED!');
   } finally {
     fs.rmSync(tempBackupDir, { recursive: true, force: true });
+    server.closeAllConnections?.();
     await new Promise((resolve) => server.close(resolve));
     await mongoose.disconnect();
     await mongodPrimary.stop();
@@ -185,7 +186,9 @@ async function run() {
   }
 }
 
-run().catch((err) => {
-  console.error('Phase 8 readiness test failed:', err);
-  process.exit(1);
-});
+run()
+  .then(() => process.exit(0))
+  .catch((err) => {
+    console.error('Phase 8 readiness test failed:', err);
+    process.exit(1);
+  });

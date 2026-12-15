@@ -11,7 +11,7 @@ const { createRateLimiter } = require('../middleware/rateLimitMiddleware');
 router.use(
   createRateLimiter({
     windowMs: 60 * 1000,
-    max: 120,
+    max: process.env.NODE_ENV === 'test' ? 1000 : 120,
     keyPrefix: 'bio-admin',
     message: 'Too many biometric management requests. Please slow down.',
   })

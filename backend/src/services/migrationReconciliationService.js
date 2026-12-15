@@ -538,6 +538,9 @@ const stageAndReconcileSourceRows = async ({
     if (isDuplicateInFile) {
       validationStatus = 'DUPLICATE';
       validationErrors.push('Duplicate row within uploaded file.');
+    } else if (isPriorImported && ['PAYMENTS', 'ATTENDANCE', 'MEMBERSHIPS'].includes(category)) {
+      validationStatus = 'DUPLICATE';
+      validationErrors.push('Already imported in a previous migration session.');
     }
     seenIdentityKeys.add(sourceIdentityKey);
 
@@ -862,7 +865,9 @@ const stageAndReconcileSourceRows = async ({
       }
     } else {
       // MEMBERSHIPS / PAYMENTS / ATTENDANCE / TRAINERS
-      resolutionAction = validationStatus === 'VALID' ? 'CREATE_NEW' : 'SKIP';
+      if (!isPriorImported) {
+        resolutionAction = validationStatus === 'VALID' ? 'CREATE_NEW' : 'SKIP';
+      }
       if (['MEMBERSHIPS', 'PAYMENTS', 'ATTENDANCE'].includes(category) && normalized.memberRef) {
         const ref = normalized.memberRef;
         const refPhone = normalizeIndianPhone(ref);

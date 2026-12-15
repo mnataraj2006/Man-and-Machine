@@ -11,29 +11,29 @@ router.use(authorizeTenantAdminPortal('GYM_OWNER', 'ADMIN', 'GYM_ADMIN', 'BRANCH
 router.use(requireFeature('FINANCIAL_ANALYTICS'));
 
 // Summary
-router.get('/summary', financeController.getSummary);
+router.get('/summary', requireTenantPermission('reports.view_financial'), financeController.getSummary);
 
 // Invoices
-router.get('/invoices', financeController.getInvoices);
-router.get('/invoices/today', financeController.getTodayInvoices);
-router.get('/invoices/:id', financeController.getInvoiceById);
-router.post('/invoices', financeController.createInvoice);
-router.post('/invoices/:id/payments', financeController.recordInvoicePayment);
+router.get('/invoices', requireTenantPermission('invoices.read'), financeController.getInvoices);
+router.get('/invoices/today', requireTenantPermission('invoices.read'), financeController.getTodayInvoices);
+router.get('/invoices/:id', requireTenantPermission('invoices.read'), financeController.getInvoiceById);
+router.post('/invoices', requireTenantPermission('invoices.create'), financeController.createInvoice);
+router.post('/invoices/:id/payments', requireTenantPermission('payments.create'), financeController.recordInvoicePayment);
 router.patch('/invoices/:id/cancel', requireTenantPermission('payments.refund'), financeController.cancelInvoice);
 router.patch('/invoices/:id/refund', requireTenantPermission('payments.refund'), financeController.refundInvoice);
-router.post('/invoices/:id/reminder', financeController.sendInvoiceReminder);
+router.post('/invoices/:id/reminder', requireTenantPermission('invoices.read'), financeController.sendInvoiceReminder);
 
 // Receipts
-router.get('/payments/:id/receipt', financeController.getPaymentReceipt);
+router.get('/payments/:id/receipt', requireTenantPermission('payments.read'), financeController.getPaymentReceipt);
 
 // Cash Desk Approval Workflow
-router.get('/cash-approvals', financeController.getCashApprovals);
+router.get('/cash-approvals', requireTenantPermission('payments.read'), financeController.getCashApprovals);
 router.post('/cash-approvals/:id/approve', requireTenantPermission('payments.approve'), financeController.approveCashPayment);
 router.post('/cash-approvals/:id/reject', requireTenantPermission('payments.approve'), financeController.rejectCashPayment);
 
 // Collections
-router.get('/collections/daily', financeController.getDailyCollections);
-router.get('/collections/monthly', financeController.getMonthlyCollections);
+router.get('/collections/daily', requireTenantPermission('reports.view_financial'), financeController.getDailyCollections);
+router.get('/collections/monthly', requireTenantPermission('reports.view_financial'), financeController.getMonthlyCollections);
 
 // Expenses
 router.get('/expenses', requireTenantPermission('expenses.read'), financeController.getExpenses);
@@ -42,7 +42,7 @@ router.put('/expenses/:id', requireTenantPermission('expenses.adjust'), financeC
 router.patch('/expenses/:id/cancel', requireTenantPermission('expenses.adjust'), financeController.cancelExpense);
 
 // Finance Config
-router.get('/config', financeController.getConfig);
+router.get('/config', requireTenantPermission('payments.read'), financeController.getConfig);
 router.put('/config', requireTenantPermission('settings.manage'), financeController.updateConfig);
 
 module.exports = router;

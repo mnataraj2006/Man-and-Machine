@@ -132,6 +132,7 @@ const protect = async (req, res, next) => {
               preferences: 1,
               tokenVersion: 1,
               assignedBranches: 1,
+              isDeleted: 1,
             },
           },
           {
@@ -271,6 +272,13 @@ const protect = async (req, res, next) => {
           message: 'Gym account is suspended or inactive. Please settle SaaS billing or contact platform support.',
         });
       }
+    }
+
+    if (user.isDeleted) {
+      return res.status(403).json({
+        success: false,
+        message: 'Account has been deleted. Please contact management.',
+      });
     }
 
     if (user.status === 'PENDING_ACTIVATION' || user.status === 'PENDING') {

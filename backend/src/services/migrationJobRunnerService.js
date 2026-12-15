@@ -6,6 +6,7 @@ const MigrationSession = require('../models/MigrationSession');
 const { executeMigrationSession } = require('./migrationExecutionService');
 const { QUEUE_NAMES, submitJob } = require('../jobs/queueRegistry');
 const { getQueueConfig, getProducerConnection } = require('../jobs/queueRedis');
+const { getActiveTenantContext, runWithSystemTenantContext } = require('../utils/tenantContext');
 
 const WORKER_INSTANCE_ID = `mig-worker:${os.hostname()}:${process.pid}:${crypto.randomBytes(4).toString('hex')}`;
 const JOB_LEASE_MS = 120000;
@@ -173,12 +174,16 @@ async function claimAndExecuteMigrationJob({ migrationJobId = null, sessionId = 
   if (typeof leaseTimer.unref === 'function') leaseTimer.unref();
 
   try {
-    const result = await executeMigrationSession({
-      sessionId: claimed.sessionId,
-      tenantId: claimed.tenantId,
-      actorUserId: claimed.actorUserId,
-      batchSize: claimed.batchSize || 200,
-    });
+    const runExecution = () =>
+      executeMigrationSession({
+        sessionId: claimed.sessionId,
+        tenantId: claimed.tenantId,
+        actorUserId: claimed.actorUserId,
+        batchSize: claimed.batchSize || 200,
+      });
+    const result = !getActiveTenantContext() && claimed.tenantId
+      ? await runWithSystemTenantContext(claimed.tenantId, 'migration-fallback-job', runExecution)
+      : await runExecution();
 
     const finalJobStatus = result?.status === 'CANCELLED' ? 'CANCELLED' : 'COMPLETED';
     await MigrationJob.updateOne(
@@ -284,7 +289,7 @@ function triggerFallbackWorkerPass() {
   });
 }
 
-function startMigrationFallbackWorker() {
+function startMigrationFallbackWorker(autoStartFallback = true) {
   if (fallbackTimer) return;
   fallbackTimer = setInterval(() => {
     processNextFallbackJob().catch((err) => {

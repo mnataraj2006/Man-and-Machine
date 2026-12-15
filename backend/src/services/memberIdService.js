@@ -65,11 +65,11 @@ const getMaxExistingNumericIdInTenant = async (tenantId, session = null) => {
   const tenantObjId = normalizeTenantObjectId(tenantId);
   const scopeFilter = tenantObjId ? { tenantId: tenantObjId } : { tenantId: null };
 
-  const ClientProfile = mongoose.model('ClientProfile');
-  const BiometricUserMapping = mongoose.model('BiometricUserMapping');
-  const BiometricEnrollment = mongoose.model('BiometricEnrollment');
-  const TrainerProfile = mongoose.model('TrainerProfile');
-  const Employee = mongoose.model('Employee');
+  const ClientProfile = require('../models/ClientProfile');
+  const BiometricUserMapping = require('../models/BiometricUserMapping');
+  const BiometricEnrollment = require('../models/BiometricEnrollment');
+  const TrainerProfile = require('../models/TrainerProfile');
+  const Employee = require('../models/Employee');
 
   const attachSession = (q) => (session ? q.session(session) : q);
 
@@ -242,11 +242,11 @@ const findTenantIdCollisions = async ({ tenantId, candidateId, excludeClientProf
   const tenantObjId = normalizeTenantObjectId(tenantId);
   const scopeFilter = tenantObjId ? { tenantId: tenantObjId } : { tenantId: null };
 
-  const ClientProfile = mongoose.model('ClientProfile');
-  const BiometricUserMapping = mongoose.model('BiometricUserMapping');
-  const BiometricEnrollment = mongoose.model('BiometricEnrollment');
-  const TrainerProfile = mongoose.model('TrainerProfile');
-  const Employee = mongoose.model('Employee');
+  const ClientProfile = require('../models/ClientProfile');
+  const BiometricUserMapping = require('../models/BiometricUserMapping');
+  const BiometricEnrollment = require('../models/BiometricEnrollment');
+  const TrainerProfile = require('../models/TrainerProfile');
+  const Employee = require('../models/Employee');
 
   const attachSession = (q) => (session ? q.session(session) : q);
 

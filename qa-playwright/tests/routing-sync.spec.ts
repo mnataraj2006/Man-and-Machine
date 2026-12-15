@@ -1,14 +1,14 @@
 import { test, expect, attachTelemetry } from '../fixtures/auth.fixture';
 
 const ADMIN_ROUTE_MATRIX = [
-  { path: '/admin/dashboard', heading: 'Dashboard', sidebarLabel: 'Dashboard', contentText: /Gym Business Overview/i },
+  { path: '/admin/dashboard', heading: 'Dashboard', sidebarLabel: 'Dashboard', contentText: /Business Overview/i },
   { path: '/admin/branches', heading: 'Branches', sidebarLabel: 'Branches', contentText: /BRANCH/i },
-  { path: '/admin/clients', heading: 'Clients', sidebarLabel: 'Clients', contentText: /Member|Client/i },
+  { path: '/admin/clients', heading: 'Members', sidebarLabel: 'Members', contentText: /Member|Client/i },
   { path: '/admin/membership-plans', heading: 'Membership Plans', sidebarLabel: 'Membership Plans', contentText: /Plan/i },
   { path: '/admin/memberships', heading: 'Memberships', sidebarLabel: 'Memberships', contentText: /MEMBERSHIP/i },
   { path: '/admin/payments', heading: 'Payments', sidebarLabel: 'Payments', contentText: /Payment/i },
   { path: '/admin/trainers', heading: 'Trainers', sidebarLabel: 'Trainers', contentText: /Trainer/i },
-  { path: '/admin/settings/tenant', heading: 'Gym Configuration', sidebarLabel: 'Gym Configuration', contentText: /Configuration|Branding|Identity/i },
+  { path: '/admin/settings?section=gym-profile', heading: 'Settings', sidebarLabel: 'Settings', contentText: /Configuration|Branding|Identity|Gym/i },
   { path: '/admin/settings', heading: 'Settings', sidebarLabel: 'Settings', contentText: /Setting/i },
 ];
 
@@ -83,7 +83,7 @@ test.describe('Complete Platform Routing & Navigation Synchronization', () => {
 
     for (const item of ADMIN_ROUTE_MATRIX) {
       await adminPage.goto(item.path, { waitUntil: 'domcontentloaded' });
-      await expect(adminPage).toHaveURL(new RegExp(`${item.path.replace(/\//g, '\\/')}$`));
+      await expect(adminPage).toHaveURL(new RegExp(`${item.path.replace(/[/?]/g, (m) => `\\${m}`)}$`));
       await expect(adminPage.locator('header h1')).toHaveText(item.heading);
       const sidebarMatches = await adminPage.locator('aside button', { hasText: item.sidebarLabel }).count();
       if (sidebarMatches > 0) {

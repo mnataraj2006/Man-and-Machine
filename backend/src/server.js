@@ -8,6 +8,8 @@ if (process.env.NODE_ENV !== 'test') require('dotenv').config({ path: path.join(
 const connectDB = require('./config/db');
 const { validateEnvironment, getReleaseMetadata } = require('./config/envValidator');
 const { monitoringMiddleware } = require('./services/monitoringService');
+const { maintenanceMiddleware } = require('./middleware/maintenanceMiddleware');
+const { getMaintenanceState, initMaintenancePubSub } = require('./services/maintenanceService');
 const seedAdmin = require('./scripts/seedAdmin');
 const bootstrapPlatformOwner = require('./scripts/bootstrapPlatformOwner');
 const { initSocketServer } = require('./services/socketService');
@@ -214,6 +216,31 @@ app.get('/api/health/ready', async (req, res) => {
   });
 });
 
+app.get('/api/maintenance/status', async (req, res) => {
+  try {
+    const state = await getMaintenanceState();
+    res.status(200).json({
+      success: true,
+      maintenance: {
+        active: state.active,
+        status: state.status,
+        message: state.active || state.status === 'SCHEDULED' ? state.message : '',
+        scheduledStart: state.scheduledStart,
+        scheduledEnd: state.scheduledEnd,
+        retryAfterSeconds: state.retryAfterSeconds,
+      },
+    });
+  } catch {
+    res.status(200).json({
+      success: true,
+      maintenance: { active: false, status: 'INACTIVE', message: '', scheduledStart: null, scheduledEnd: null, retryAfterSeconds: null },
+    });
+  }
+});
+
+// Enforce centralized Platform Maintenance Mode before business APIs (exempts health, platform, webhooks, ADMS, bridges)
+app.use(maintenanceMiddleware);
+
 // Available Membership Plans public / branch endpoint
 app.get('/api/membership-plans/available', async (req, res, next) => {
   try {
@@ -383,15 +410,20 @@ app.use('/api', (req, res, next) => {
     res.on('finish', () => {
       if (res.statusCode >= 200 && res.statusCode < 400) {
         const p = req.originalUrl || '';
+        const tId = req.tenantId || req.user?.tenantId?._id || req.user?.tenantId || null;
         if (p.startsWith('/api/admin') || p.startsWith('/api/biometric') || p.startsWith('/api/branches')) {
-          dashboardCache.clearAllDashboardCache();
+          if (tId) {
+            dashboardCache.invalidateOnAttendance(tId);
+          } else {
+            dashboardCache.clearAllDashboardCache();
+          }
         } else if (p.startsWith('/api/trainer')) {
-          dashboardCache.invalidateAdminDashboards();
-          dashboardCache.invalidateTrainerDashboard(req.user?._id);
-          dashboardCache.invalidateClientDashboard(null);
+          dashboardCache.invalidateAdminDashboards(tId);
+          dashboardCache.invalidateTrainerDashboard(req.user?._id, tId);
+          dashboardCache.invalidateClientDashboard(null, tId);
         } else if (p.startsWith('/api/client')) {
-          dashboardCache.invalidateAdminDashboards();
-          dashboardCache.invalidateClientDashboard(req.user?._id);
+          dashboardCache.invalidateAdminDashboards(tId);
+          dashboardCache.invalidateClientDashboard(req.user?._id, tId);
         }
       }
     });
@@ -502,6 +534,7 @@ const startServer = async () => {
     await ensureRegistrationMultiTenantIndexes();
     const redisManager = require('./config/redis');
     redisManager.initRedis();
+    initMaintenancePubSub();
     if (process.env.ENABLE_LEGACY_SEED_ADMIN === 'true') {
       await seedAdmin();
     }

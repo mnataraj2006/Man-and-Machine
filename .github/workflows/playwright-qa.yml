@@ -33,7 +33,7 @@ jobs:
         run: npm --prefix qa-playwright run typecheck
 
       - name: Run full Playwright QA suite (Chromium)
-        run: npm run test:e2e -- --project=chromium
+        run: npm --prefix qa-playwright run test:e2e -- --project=chromium
 
       - name: Upload Playwright HTML & QA Summary Reports
         if: always()

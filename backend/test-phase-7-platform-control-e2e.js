@@ -245,7 +245,9 @@ async function run() {
       amount: 3000,
       amountPaise: 300000,
       currency: 'INR',
-      provider: 'SANDBOX',
+      provider: 'RAZORPAY',
+      environment: 'LIVE',
+      isTestTransaction: false,
       providerOrderId: 'ord_p7_001',
       status: 'CAPTURED',
       paidAt: new Date(),
@@ -392,13 +394,16 @@ async function run() {
 
     console.log('\nALL 20 PHASE 7 PLATFORM CONTROL CENTER E2E TESTS PASSED!');
   } finally {
+    server.closeAllConnections?.();
     await new Promise((resolve) => server.close(resolve));
     await mongoose.disconnect();
     await mongod.stop();
   }
 }
 
-run().catch((err) => {
-  console.error('Phase 7 E2E test failed:', err);
-  process.exit(1);
-});
+run()
+  .then(() => process.exit(0))
+  .catch((err) => {
+    console.error('Phase 7 E2E test failed:', err);
+    process.exit(1);
+  });

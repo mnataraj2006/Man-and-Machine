@@ -7,7 +7,7 @@ const { createRateLimiter } = require('../middleware/rateLimitMiddleware');
 
 const platformLoginLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
-  max: 25,
+  max: process.env.NODE_ENV === 'test' ? 500 : 25,
   keyPrefix: 'platform-login',
   message: 'Too many platform login attempts.',
 });
@@ -20,7 +20,7 @@ router.use(protect);
 router.use(
   createRateLimiter({
     windowMs: 60 * 1000,
-    max: 150,
+    max: process.env.NODE_ENV === 'test' ? 1000 : 150,
     keyPrefix: 'platform-api',
     message: 'Too many platform control center requests.',
   })
@@ -98,6 +98,7 @@ router.post('/queues/:queueName/failed/:jobId/retry', requirePlatformPermission(
 router.post('/maintenance/legacy-invoice-sync', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.runLegacyInvoiceMaintenance);
 router.get('/backups', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.getBackupStatus);
 router.post('/backups/run', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.runBackupNow);
+router.post('/backups/:backupId/verify-restore', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.verifyBackupRestore);
 router.get('/settings', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.getPlatformSettings);
 router.put('/settings', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.updatePlatformSettings);
 router.post('/settings/test-integration', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.testPlatformIntegration);
