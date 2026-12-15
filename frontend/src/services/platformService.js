@@ -485,6 +485,103 @@ class PlatformService {
   regenerateRecoveryCodes(payload) {
     return this.authRequest('/mfa/recovery-codes/regenerate', { method: 'POST', body: JSON.stringify(payload) });
   }
+
+  getHistoricalMetrics(range = '24h') {
+    return this.request(`/metrics/history?range=${encodeURIComponent(range)}`);
+  }
+
+  retryQueueFailedJob(queueName, jobId) {
+    return this.request(`/queues/${encodeURIComponent(queueName)}/failed/${encodeURIComponent(jobId)}/retry`, {
+      method: 'POST',
+    });
+  }
+
+  retryQueueFailedJobsBulk(queueName, payload) {
+    return this.request(`/queues/${encodeURIComponent(queueName)}/failed/retry-bulk`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  listOutboxOperations(params = {}) {
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+    const qs = new URLSearchParams(clean).toString();
+    return this.request(`/outbox${qs ? `?${qs}` : ''}`);
+  }
+
+  retryOutboxDeadLetter(eventId, payload) {
+    return this.request(`/outbox/${eventId}/retry`, { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  listPlatformMigrations(params = {}) {
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+    const qs = new URLSearchParams(clean).toString();
+    return this.request(`/migrations${qs ? `?${qs}` : ''}`);
+  }
+
+  getMigrationFailureSummary(sessionId) {
+    return this.request(`/migrations/${sessionId}/failures`);
+  }
+
+  retryMigrationSession(sessionId, payload) {
+    return this.request(`/migrations/${sessionId}/retry`, { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  cancelMigrationSession(sessionId, payload) {
+    return this.request(`/migrations/${sessionId}/cancel`, { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  getDeviceDiagnostics(deviceId) {
+    return this.request(`/devices/${deviceId}/diagnostics`);
+  }
+
+  getCommunicationHealth(days = 7) {
+    return this.request(`/communications/health?days=${encodeURIComponent(days)}`);
+  }
+
+  getPaymentWebhookHealth(params = {}) {
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+    const qs = new URLSearchParams(clean).toString();
+    return this.request(`/billing/webhook-health${qs ? `?${qs}` : ''}`);
+  }
+
+  reconcilePendingRefund(paymentId, payload) {
+    return this.request(`/billing/payments/${paymentId}/reconcile-refund`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  replayFailedWebhook(webhookId, payload) {
+    return this.request(`/billing/webhooks/${webhookId}/replay`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  listOperationalAlerts(params = {}) {
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+    const qs = new URLSearchParams(clean).toString();
+    return this.request(`/alerts${qs ? `?${qs}` : ''}`);
+  }
+
+  acknowledgeOperationalAlert(alertId) {
+    return this.request(`/alerts/${alertId}/acknowledge`, { method: 'POST' });
+  }
+
+  listOperationalIncidents(params = {}) {
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+    const qs = new URLSearchParams(clean).toString();
+    return this.request(`/incidents${qs ? `?${qs}` : ''}`);
+  }
+
+  createOperationalIncident(payload) {
+    return this.request('/incidents', { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  updateOperationalIncident(incidentId, payload) {
+    return this.request(`/incidents/${incidentId}`, { method: 'PATCH', body: JSON.stringify(payload) });
+  }
 }
 
 export default new PlatformService();

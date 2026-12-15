@@ -862,6 +862,200 @@ const getPublicBranding = async (req, res, next) => {
   }
 };
 
+const getHistoricalMetrics = async (req, res, next) => {
+  try {
+    const monitoringService = require('../services/monitoringService');
+    const data = await monitoringService.getHistoricalMetrics({ range: req.query?.range || '24h' });
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const retryQueueFailedJobsBulk = async (req, res, next) => {
+  try {
+    const { retryFailedJobsBulk } = require('../jobs/queueRegistry');
+    const { jobIds = [], reason = '' } = req.body || {};
+    if (!String(reason || '').trim()) {
+      return res.status(400).json({ success: false, message: 'A reason is required for bulk job retry.' });
+    }
+    const result = await retryFailedJobsBulk(req.params.queueName, jobIds);
+    await platformService.recordAuditLog({
+      actorUserId: req.user?._id,
+      actorRole: req.user?.role,
+      action: 'PLATFORM_QUEUE_BULK_RETRIED',
+      targetEntity: 'BullMQQueue',
+      targetId: req.params.queueName,
+      newState: result,
+      reason: String(reason).trim(),
+      req,
+    });
+    res.status(200).json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const listOutboxOperations = async (req, res, next) => {
+  try {
+    const ops = require('../services/operationsRecoveryService');
+    const data = await ops.listOutboxOperations(req.query || {});
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const retryOutboxDeadLetter = async (req, res, next) => {
+  try {
+    const ops = require('../services/operationsRecoveryService');
+    const event = await ops.retryOutboxDeadLetter(req.params.id, req.body || {}, req.user, req);
+    res.status(200).json({ success: true, event });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const listPlatformMigrations = async (req, res, next) => {
+  try {
+    const ops = require('../services/operationsRecoveryService');
+    const data = await ops.listPlatformMigrations(req.query || {});
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getMigrationFailureSummary = async (req, res, next) => {
+  try {
+    const ops = require('../services/operationsRecoveryService');
+    const data = await ops.getMigrationFailureSummary(req.params.id);
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const retryMigrationSession = async (req, res, next) => {
+  try {
+    const ops = require('../services/operationsRecoveryService');
+    const result = await ops.retryMigrationSession(req.params.id, req.body || {}, req.user, req);
+    res.status(200).json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const cancelMigrationSession = async (req, res, next) => {
+  try {
+    const ops = require('../services/operationsRecoveryService');
+    const result = await ops.cancelMigrationSession(req.params.id, req.body || {}, req.user, req);
+    res.status(200).json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getDeviceDiagnostics = async (req, res, next) => {
+  try {
+    const ops = require('../services/operationsRecoveryService');
+    const data = await ops.getDeviceDiagnosticTimeline(req.params.id);
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getCommunicationHealth = async (req, res, next) => {
+  try {
+    const ops = require('../services/operationsRecoveryService');
+    const data = await ops.getCommunicationHealth(req.query || {});
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getPaymentWebhookHealth = async (req, res, next) => {
+  try {
+    const ops = require('../services/operationsRecoveryService');
+    const data = await ops.getPaymentWebhookHealth(req.query || {});
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const reconcilePendingRefund = async (req, res, next) => {
+  try {
+    const ops = require('../services/operationsRecoveryService');
+    const payment = await ops.reconcilePendingRefund(req.params.id, req.body || {}, req.user, req);
+    res.status(200).json({ success: true, payment });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const replayFailedWebhook = async (req, res, next) => {
+  try {
+    const ops = require('../services/operationsRecoveryService');
+    const webhook = await ops.replayFailedWebhook(req.params.id, req.body || {}, req.user, req);
+    res.status(200).json({ success: true, webhook });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const listOperationalAlerts = async (req, res, next) => {
+  try {
+    const incSvc = require('../services/incidentAlertService');
+    const data = await incSvc.listAlerts(req.query || {});
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const acknowledgeOperationalAlert = async (req, res, next) => {
+  try {
+    const incSvc = require('../services/incidentAlertService');
+    const alert = await incSvc.acknowledgeAlert(req.params.id, req.user, req);
+    res.status(200).json({ success: true, alert });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const listOperationalIncidents = async (req, res, next) => {
+  try {
+    const incSvc = require('../services/incidentAlertService');
+    const data = await incSvc.listIncidents(req.query || {});
+    res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const createOperationalIncident = async (req, res, next) => {
+  try {
+    const incSvc = require('../services/incidentAlertService');
+    const incident = await incSvc.createIncident(req.body || {}, req.user, req);
+    res.status(201).json({ success: true, incident });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const updateOperationalIncident = async (req, res, next) => {
+  try {
+    const incSvc = require('../services/incidentAlertService');
+    const incident = await incSvc.updateIncident(req.params.id, req.body || {}, req.user, req);
+    res.status(200).json({ success: true, incident });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   getFeatureCatalog,
   getFeatureDetail,
@@ -939,4 +1133,22 @@ module.exports = {
   revokeSupportAccess,
   listActiveSupportAccess,
   getSupportAccessSnapshot,
+  getHistoricalMetrics,
+  retryQueueFailedJobsBulk,
+  listOutboxOperations,
+  retryOutboxDeadLetter,
+  listPlatformMigrations,
+  getMigrationFailureSummary,
+  retryMigrationSession,
+  cancelMigrationSession,
+  getDeviceDiagnostics,
+  getCommunicationHealth,
+  getPaymentWebhookHealth,
+  reconcilePendingRefund,
+  replayFailedWebhook,
+  listOperationalAlerts,
+  acknowledgeOperationalAlert,
+  listOperationalIncidents,
+  createOperationalIncident,
+  updateOperationalIncident,
 };

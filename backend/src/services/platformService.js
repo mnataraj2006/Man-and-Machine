@@ -2737,9 +2737,18 @@ async function sendPlatformAnnouncement(payload = {}, actor, req = null) {
   }
 
   const channelAvail = getAnnouncementChannelAvailability();
-  const safeChannels = (Array.isArray(channels) ? channels : ['IN_APP']).filter(
-    (ch) => channelAvail[ch]?.enabled
-  );
+  const { getCachedPlatformSettings } = require('./platformConfigCache');
+  const platSettings = await getCachedPlatformSettings().catch(() => null);
+  const nd = platSettings?.notificationDefaults || {};
+  const isCriticalAnnouncement = String(priority || '').toUpperCase() === 'CRITICAL';
+  const safeChannels = (Array.isArray(channels) ? channels : ['IN_APP']).filter((ch) => {
+    if (!channelAvail[ch]?.enabled) return false;
+    if (isCriticalAnnouncement) return true;
+    if (ch === 'EMAIL' && nd.emailEnabled === false) return false;
+    if (ch === 'WHATSAPP' && nd.whatsappEnabled === false) return false;
+    if (ch === 'IN_APP' && nd.inAppEnabled === false) return false;
+    return true;
+  });
   if (safeChannels.length === 0) safeChannels.push('IN_APP');
 
   const recipientCount = await resolveAnnouncementRecipientCount({
@@ -3354,7 +3363,7 @@ async function getSystemHealth() {
   const overallStatus = !dbConnected || dbError ? 'UNHEALTHY' : degradedReasons.length > 0 ? 'DEGRADED' : 'HEALTHY';
   const checkedAt = new Date().toISOString();
 
-  return {
+  const healthPayload = {
     overallStatus,
     apiStatus: overallStatus,
     databaseStatus: dbConnected && !dbError ? 'CONNECTED' : 'DISCONNECTED',
@@ -3402,6 +3411,18 @@ async function getSystemHealth() {
     schedulers: schedulersMap,
     maintenance: maintenanceState,
   };
+
+  monitoringService.flushMetricBucket({
+    dbPingMs,
+    redisPingMs: redisHealth?.lastLatencyMs ?? null,
+    queueWaiting: queueHealth?.totals?.waiting || 0,
+    queueFailed: queueHealth?.totals?.failed || 0,
+    outboxPending,
+    outboxDeadLetter,
+  }).catch(() => {});
+  require('./incidentAlertService').evaluateOperationalAlerts(healthPayload).catch(() => {});
+
+  return healthPayload;
 }
 
 const SUPPORTED_CURRENCIES = ['INR', 'USD', 'AED', 'GBP', 'EUR', 'SGD'];

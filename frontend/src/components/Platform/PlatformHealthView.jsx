@@ -18,6 +18,7 @@ import {
   Wifi,
 } from 'lucide-react';
 import platformService from '../../services/platformService';
+import PlatformOperationsPanel from './PlatformOperationsPanel';
 
 const formatDateTime = (val) =>
   val
@@ -672,6 +673,8 @@ export default function PlatformHealthView({ onNotify }) {
               )}
             </div>
           </div>
+
+          <PlatformOperationsPanel onNotify={onNotify} />
         </>
       )}
     </div>

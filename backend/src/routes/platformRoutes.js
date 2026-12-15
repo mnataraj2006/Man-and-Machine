@@ -109,7 +109,27 @@ router.post('/retention/run', requirePlatformPermission('MANAGE_PLATFORM_SETTING
 router.get('/health', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.getSystemHealth);
 router.get('/queues/health', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.getQueuesHealth);
 router.get('/queues/:queueName/failed', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.listQueueFailedJobs);
+router.post('/queues/:queueName/failed/retry-bulk', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.retryQueueFailedJobsBulk);
 router.post('/queues/:queueName/failed/:jobId/retry', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.retryQueueFailedJob);
+
+// Phase 4: Historical Metrics, Outbox, Migrations, Diagnostics, Comms, Webhooks, Alerts & Incidents
+router.get('/metrics/history', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.getHistoricalMetrics);
+router.get('/outbox', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.listOutboxOperations);
+router.post('/outbox/:id/retry', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.retryOutboxDeadLetter);
+router.get('/migrations', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.listPlatformMigrations);
+router.get('/migrations/:id/failures', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.getMigrationFailureSummary);
+router.post('/migrations/:id/retry', requirePlatformPermission('MANAGE_TENANTS'), platformController.retryMigrationSession);
+router.post('/migrations/:id/cancel', requirePlatformPermission('MANAGE_TENANTS'), platformController.cancelMigrationSession);
+router.get('/devices/:id/diagnostics', requirePlatformPermission('VIEW_DEVICE_FLEET'), platformController.getDeviceDiagnostics);
+router.get('/communications/health', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.getCommunicationHealth);
+router.get('/billing/webhook-health', requirePlatformPermission('VIEW_BILLING'), platformController.getPaymentWebhookHealth);
+router.post('/billing/payments/:id/reconcile-refund', requirePlatformPermission('MANAGE_REFUNDS'), platformController.reconcilePendingRefund);
+router.post('/billing/webhooks/:id/replay', requirePlatformPermission('MANAGE_REFUNDS'), platformController.replayFailedWebhook);
+router.get('/alerts', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.listOperationalAlerts);
+router.post('/alerts/:id/acknowledge', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.acknowledgeOperationalAlert);
+router.get('/incidents', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.listOperationalIncidents);
+router.post('/incidents', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.createOperationalIncident);
+router.patch('/incidents/:id', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.updateOperationalIncident);
 router.post('/maintenance/legacy-invoice-sync', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.runLegacyInvoiceMaintenance);
 router.get('/backups', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.getBackupStatus);
 router.post('/backups/run', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.runBackupNow);
