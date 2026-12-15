@@ -45,6 +45,9 @@ const platformSettingsSchema = new mongoose.Schema(
         type: [String],
         default: ['TENANT_ADMIN', 'MEMBER', 'TRAINER', 'PUBLIC_SIGNUP'],
       },
+      reason: { type: String, default: '', trim: true },
+      updatedAt: { type: Date, default: null },
+      updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     },
     platformBranding: {
       primaryColor: { type: String, default: '#EB3E2E', trim: true },

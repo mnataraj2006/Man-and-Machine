@@ -310,8 +310,26 @@ class PlatformService {
     });
   }
 
+  getQueuesHealth() {
+    return this.request('/queues/health');
+  }
+
+  listQueueFailedJobs(queueName, limit = 15) {
+    return this.request(`/queues/${encodeURIComponent(queueName)}/failed?limit=${encodeURIComponent(limit)}`);
+  }
+
+  getBackups(params = {}) {
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+    const qs = new URLSearchParams(clean).toString();
+    return this.request(`/backups${qs ? `?${qs}` : ''}`);
+  }
+
   runBackupNow() {
     return this.request('/backups/run', { method: 'POST' });
+  }
+
+  verifyBackupRestore(backupId) {
+    return this.request(`/backups/${encodeURIComponent(backupId)}/verify-restore`, { method: 'POST' });
   }
 }
 

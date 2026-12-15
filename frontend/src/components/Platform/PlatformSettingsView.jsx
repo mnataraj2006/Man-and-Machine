@@ -133,6 +133,7 @@ function normalizeDraft(s) {
       scheduledEnd: s.maintenanceMode?.scheduledEnd
         ? new Date(s.maintenanceMode.scheduledEnd).toISOString().slice(0, 16)
         : '',
+      reason: s.maintenanceMode?.reason || '',
       allowPlatformAdmins: true,
       affectedPortals: Array.isArray(s.maintenanceMode?.affectedPortals)
         ? s.maintenanceMode.affectedPortals
@@ -169,6 +170,7 @@ export default function PlatformSettingsView({
   onRefresh,
   onSaveSettings,
   onNotify,
+  onNavigateSection,
 }) {
   const { theme, resolvedTheme, setTheme, isSaving: isThemeSaving } = useTheme();
   const [activeTab, setActiveTab] = useState('general');
@@ -191,6 +193,21 @@ export default function PlatformSettingsView({
   const [copiedCode, setCopiedCode] = useState(false);
   const [testerBusy, setTesterBusy] = useState(false);
   const [testerError, setTesterError] = useState('');
+  const [maintenanceHistory, setMaintenanceHistory] = useState([]);
+
+  useEffect(() => {
+    if (activeTab !== 'maintenance') return;
+    let cancelled = false;
+    platformService
+      .getSettingsHistory({ category: 'maintenance', limit: 8 })
+      .then((res) => {
+        if (!cancelled) setMaintenanceHistory(res.items || []);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, settings?.configVersion]);
 
   useEffect(() => {
     if (activeTab !== 'payments') return;
@@ -1104,7 +1121,10 @@ export default function PlatformSettingsView({
                     <div>Auth Rate Limiting: <strong className="text-emerald-400">ACTIVE</strong></div>
                     <div>Platform RBAC Roles: <strong className="text-white">{securityOverview.platformRolesCount ?? 0}</strong></div>
                     <div className="rounded-lg border border-[#2D2D2D] bg-[#16161A] p-2.5 text-[#9CA0A8]">
-                      Two-Factor Auth (2FA): <strong className="text-amber-300">Unavailable (Not Implemented)</strong>
+                      Two-Factor Auth (2FA):{' '}
+                      <strong className={securityOverview.twoFactorAuth?.available ? 'text-emerald-400' : 'text-amber-300'}>
+                        {securityOverview.twoFactorAuth?.available ? 'Available (TOTP MFA)' : 'Unavailable'}
+                      </strong>
                     </div>
                   </div>
                   <div className="pt-2 border-t border-[#2A2A32] space-y-2">
@@ -1639,12 +1659,13 @@ export default function PlatformSettingsView({
                     Centralized summary of platform feature flags. Full feature toggles, plan mappings, and gym overrides live in Feature Management.
                   </p>
                 </div>
-                <a
-                  href="/platform/features"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#D62E1F] px-4 py-2 text-xs font-bold uppercase text-white"
+                <button
+                  type="button"
+                  onClick={() => onNavigateSection?.('features')}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#D62E1F] px-4 py-2 text-xs font-bold uppercase text-white cursor-pointer"
                 >
                   Open Feature Management <ExternalLink className="h-3.5 w-3.5" />
-                </a>
+                </button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4">
@@ -1696,17 +1717,70 @@ export default function PlatformSettingsView({
           {/* 8. MAINTENANCE */}
           {activeTab === 'maintenance' && (
             <div className="space-y-4">
-              <div>
-                <h2 className="text-base font-bold uppercase text-white">Maintenance & Operational Health</h2>
-                <p className="text-[#8E8E8E] mt-0.5">
-                  Control platform maintenance mode and view live operational readiness. Platform administrators always retain access.
-                </p>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-bold uppercase text-white">Maintenance &amp; Operational Health</h2>
+                  <p className="text-[#8E8E8E] mt-0.5">
+                    Control platform maintenance mode and view live operational readiness. Platform administrators always retain access.
+                  </p>
+                </div>
+                <StatusPill status={workspace?.maintenanceState?.status || (draft.maintenanceMode.enabled ? 'ACTIVE' : 'INACTIVE')} />
               </div>
+
               <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#202027]">
+                  <div className="text-[11px] text-[#9CA0A8]">
+                    Last updated:{' '}
+                    <strong className="text-white">
+                      {settings?.maintenanceMode?.updatedAt
+                        ? new Date(settings.maintenanceMode.updatedAt).toLocaleString()
+                        : 'Never'}
+                    </strong>
+                    {settings?.maintenanceMode?.updatedBy?.name && (
+                      <span> by <strong className="text-white">{settings.maintenanceMode.updatedBy.name}</strong></span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDraft((d) => ({
+                          ...d,
+                          maintenanceMode: {
+                            ...d.maintenanceMode,
+                            enabled: true,
+                            scheduledStart: '',
+                          },
+                        }))
+                      }
+                      className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-[11px] font-semibold text-rose-300 cursor-pointer"
+                    >
+                      Enable Now
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDraft((d) => ({
+                          ...d,
+                          maintenanceMode: {
+                            ...d.maintenanceMode,
+                            enabled: false,
+                            scheduledStart: '',
+                            scheduledEnd: '',
+                          },
+                        }))
+                      }
+                      className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-300 cursor-pointer"
+                    >
+                      Disable Maintenance
+                    </button>
+                  </div>
+                </div>
+
                 <label className="flex items-center justify-between gap-3 cursor-pointer">
                   <div>
                     <div className="font-bold text-white">Enable Maintenance Mode</div>
-                    <div className="text-[11px] text-[#9CA0A8]">Displays maintenance banner and restricts non-platform portals.</div>
+                    <div className="text-[11px] text-[#9CA0A8]">Returns HTTP 503 (MAINTENANCE_MODE) on tenant, trainer, member, and public signup portals.</div>
                   </div>
                   <input
                     type="checkbox"
@@ -1728,6 +1802,20 @@ export default function PlatformSettingsView({
                       setDraft((d) => ({
                         ...d,
                         maintenanceMode: { ...d.maintenanceMode, message: e.target.value },
+                      }))
+                    }
+                    className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[#9CA0A8] uppercase text-[11px] mb-1">Reason for Change (Audit Log)</label>
+                  <input
+                    value={draft.maintenanceMode.reason || ''}
+                    placeholder="e.g. Database index migration or urgent hotfix"
+                    onChange={(e) =>
+                      setDraft((d) => ({
+                        ...d,
+                        maintenanceMode: { ...d.maintenanceMode, reason: e.target.value },
                       }))
                     }
                     className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
@@ -1764,18 +1852,20 @@ export default function PlatformSettingsView({
                   </div>
                 </div>
                 <div className="flex items-center gap-2 text-[11px] text-emerald-400">
-                  <CheckCircle2 className="h-3.5 w-3.5" /> Platform Administrators are always exempt from maintenance lockouts.
+                  <CheckCircle2 className="h-3.5 w-3.5" /> Platform Administrators, health probes, webhooks, ADMS devices, and GymOS Connect heartbeats remain exempt.
                 </div>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-3">
                   <div className="text-[11px] uppercase text-[#9CA0A8]">Backend API</div>
-                  <div className="font-bold text-emerald-400 mt-1">{operationalHealth.apiStatus || 'HEALTHY'}</div>
+                  <div className={`font-bold mt-1 ${operationalHealth.databaseConnected ? 'text-emerald-400' : 'text-rose-400'}`}>
+                    {operationalHealth.apiStatus || 'UNAVAILABLE'}
+                  </div>
                 </div>
                 <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-3">
                   <div className="text-[11px] uppercase text-[#9CA0A8]">MongoDB</div>
-                  <div className="font-bold text-emerald-400 mt-1">
+                  <div className={`font-bold mt-1 ${operationalHealth.databaseConnected ? 'text-emerald-400' : 'text-rose-400'}`}>
                     {operationalHealth.databaseConnected ? 'CONNECTED' : 'DISCONNECTED'}
                   </div>
                 </div>
@@ -1788,6 +1878,23 @@ export default function PlatformSettingsView({
                   <div className="font-bold text-white mt-1">{operationalHealth.failedWebhooks ?? 0}</div>
                 </div>
               </div>
+
+              {maintenanceHistory.length > 0 && (
+                <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-2">
+                  <div className="text-[11px] font-bold uppercase text-[#9CA0A8]">Recent Maintenance History</div>
+                  <div className="divide-y divide-[#202027]">
+                    {maintenanceHistory.map((h) => (
+                      <div key={h._id} className="py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <div>
+                          <span className="font-mono text-[#F24B3D]">{h.action}</span>
+                          {h.reason && <span className="ml-2 text-white">— {h.reason}</span>}
+                        </div>
+                        <span className="font-mono text-[#9CA0A8]">{new Date(h.createdAt).toLocaleString()}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -1880,14 +1987,18 @@ export default function PlatformSettingsView({
                 <div>
                   <div className="font-bold text-white">Latest Encrypted Backup</div>
                   <div className="text-[11px] text-[#9CA0A8]">
-                    {operationalHealth.backupSummary?.lastBackup
-                      ? `${operationalHealth.backupSummary.lastBackup.backupId} • ${operationalHealth.backupSummary.lastBackup.status} • ${new Date(operationalHealth.backupSummary.lastBackup.createdAt).toLocaleString()}`
+                    {operationalHealth.backupSummary?.latestBackup
+                      ? `${operationalHealth.backupSummary.latestBackup.backupId} • ${operationalHealth.backupSummary.latestBackup.status} • ${operationalHealth.backupSummary.latestBackup.storageTarget} • ${new Date(operationalHealth.backupSummary.latestBackup.createdAt).toLocaleString()}`
                       : 'No verified backup runs recorded yet.'}
                   </div>
                 </div>
-                <a href="/platform/health" className="text-[#F24B3D] font-semibold hover:underline">
-                  View System Health →
-                </a>
+                <button
+                  type="button"
+                  onClick={() => onNavigateSection?.('health')}
+                  className="text-[#F24B3D] font-semibold hover:underline cursor-pointer"
+                >
+                  View System Health &amp; Backup History →
+                </button>
               </div>
             </div>
           )}
@@ -1916,7 +2027,9 @@ export default function PlatformSettingsView({
                 </div>
                 <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-3">
                   <div className="text-[11px] uppercase text-[#9CA0A8]">Background Schedulers</div>
-                  <div className="font-bold text-emerald-400 mt-1">4 ACTIVE</div>
+                  <div className="font-bold text-white mt-1">
+                    {Object.values(advancedInfo.schedulers || {}).filter((s) => s === 'HEALTHY').length} / {Object.keys(advancedInfo.schedulers || {}).length || 5} HEALTHY
+                  </div>
                 </div>
               </div>
               <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-2">

@@ -18,6 +18,21 @@ const backupRecordSchema = new mongoose.Schema(
       enum: ['ATLAS_SNAPSHOT', 'LOCAL_ENCRYPTED_ARCHIVE', 'S3_OBJECT_STORAGE'],
       default: 'LOCAL_ENCRYPTED_ARCHIVE',
     },
+    remoteBucket: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    remoteKey: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    uploadStatus: {
+      type: String,
+      enum: ['NOT_APPLICABLE', 'PENDING', 'UPLOADED', 'FAILED'],
+      default: 'NOT_APPLICABLE',
+    },
     archivePath: {
       type: String,
       select: false,
@@ -53,6 +68,10 @@ const backupRecordSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.Mixed,
       default: {},
     },
+    completedAt: {
+      type: Date,
+      default: null,
+    },
     verifiedAt: {
       type: Date,
       default: null,
@@ -65,6 +84,15 @@ const backupRecordSchema = new mongoose.Schema(
       type: String,
       enum: ['', 'PASSED', 'FAILED'],
       default: '',
+    },
+    restoreTestError: {
+      type: String,
+      default: '',
+    },
+    triggeredBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
     },
     errorMessage: {
       type: String,

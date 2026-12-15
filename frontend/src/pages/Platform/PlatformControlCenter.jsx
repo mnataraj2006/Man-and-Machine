@@ -9,6 +9,7 @@ import PlatformRevenueView from '../../components/Platform/PlatformRevenueView';
 import PlatformDevicesView from '../../components/Platform/PlatformDevicesView';
 import PlatformAnnouncementsView from '../../components/Platform/PlatformAnnouncementsView';
 import PlatformSettingsView from '../../components/Platform/PlatformSettingsView';
+import PlatformHealthView from '../../components/Platform/PlatformHealthView';
 import platformService from '../../services/platformService';
 import saasBillingService from '../../services/saasBillingService';
 import PlatformBillingAdmin from '../Admin/PlatformBillingAdmin';
@@ -1190,59 +1191,7 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
         )}
 
         {section === 'health' && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h1 className="mm-page-title">System Health &amp; Worker Telemetry</h1>
-                <p className="text-xs text-[#9CA0A8] mt-0.5">
-                  Live application, MongoDB replica set, outbox queue, bridge fleet, and webhook telemetry.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={loadSection}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A2A32] bg-[#16161A] px-3.5 py-2 text-xs font-semibold text-[#C2C5CC] hover:text-white cursor-pointer"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
-                Refresh
-              </button>
-            </div>
-
-            {!health ? (
-              <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-8 text-center text-xs text-[#9CA0A8]">
-                Loading system health telemetry...
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-1">
-                  <div className="text-xs text-[#9CA0A8]">API Service Status</div>
-                  <div className="text-lg font-bold text-emerald-400">{health.apiStatus || 'UNKNOWN'}</div>
-                  <div className="text-xs text-[#C2C5CC] font-mono">MongoDB: {health.databaseStatus || 'UNKNOWN'}</div>
-                </div>
-                <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-1">
-                  <div className="text-xs text-[#9CA0A8]">Durable Outbox Worker</div>
-                  <div className="text-lg font-bold text-[#F5F5F7]">
-                    {health.schedulers?.outboxWorker || 'UNKNOWN'}
-                  </div>
-                  <div className="text-xs text-[#C2C5CC] mm-tabular">
-                    Pending: {health.outbox?.pendingCount ?? 0} • Dead-letter:{' '}
-                    <span className={(health.outbox?.deadLetterCount ?? 0) > 0 ? 'text-red-400 font-semibold' : ''}>
-                      {health.outbox?.deadLetterCount ?? 0}
-                    </span>
-                  </div>
-                </div>
-                <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-1">
-                  <div className="text-xs text-[#9CA0A8]">Biometric Bridges &amp; Webhooks</div>
-                  <div className="text-lg font-bold text-[#F5F5F7] mm-tabular">
-                    {health.biometric?.activeBridges ?? 0} Active Bridges
-                  </div>
-                  <div className="text-xs text-[#C2C5CC] mm-tabular">
-                    Failed Webhooks: {health.webhooks?.failedEvents ?? 0}
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
+          <PlatformHealthView onNotify={showNotice} />
         )}
 
         {section === 'settings' && (
@@ -1253,6 +1202,7 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
             error={settingsError}
             onRefresh={loadSection}
             onNotify={showNotice}
+            onNavigateSection={handleSelectSection}
             onSaveSettings={async (payload) => {
               const res = await platformService.updateSettings(payload);
               setSettings(res.settings);

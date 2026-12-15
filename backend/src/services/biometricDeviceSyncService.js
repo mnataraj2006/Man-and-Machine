@@ -725,7 +725,8 @@ const startBiometricRetryScheduler = () => {
   if (process.env.NODE_ENV === 'test' || biometricRetryTimer) return;
   biometricRetryTimer = setInterval(() => {
     if (mongoose.connection.readyState !== 1) return;
-    processRetryableSyncJobs({ limit: 5 }).catch((err) => {
+    const { trackSchedulerRun } = require('./schedulerHeartbeatService');
+    trackSchedulerRun('biometricRetryScheduler', () => processRetryableSyncJobs({ limit: 5 })).catch((err) => {
       console.error('Biometric retry scheduler error:', err.message);
     });
   }, 60 * 1000);

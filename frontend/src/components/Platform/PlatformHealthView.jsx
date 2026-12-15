@@ -1,0 +1,679 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Activity,
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  Cpu,
+  CreditCard,
+  Database,
+  GitBranch,
+  HardDrive,
+  Info,
+  Layers,
+  RefreshCw,
+  Server,
+  ShieldAlert,
+  ShieldCheck,
+  Wifi,
+} from 'lucide-react';
+import platformService from '../../services/platformService';
+
+const formatDateTime = (val) =>
+  val
+    ? new Date(val).toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      })
+    : '—';
+
+const formatBytes = (bytes) => {
+  const n = Number(bytes || 0);
+  if (n <= 0) return '0 B';
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+};
+
+const formatDuration = (sec) => {
+  const s = Math.max(0, Math.floor(Number(sec || 0)));
+  const d = Math.floor(s / 86400);
+  const h = Math.floor((s % 86400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (d > 0) return `${d}d ${h}h ${m}m`;
+  if (h > 0) return `${h}h ${m}m`;
+  return `${m}m ${s % 60}s`;
+};
+
+function HealthStatusBadge({ status }) {
+  const s = String(status || 'UNAVAILABLE').toUpperCase();
+  const cls =
+    s === 'HEALTHY' || s === 'CONNECTED' || s === 'VERIFIED' || s === 'PASSED' || s === 'UPLOADED'
+      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+      : s === 'DEGRADED' || s === 'STALE' || s === 'SCHEDULED' || s === 'RUNNING' || s === 'NOT_CONFIGURED'
+      ? 'bg-amber-500/15 text-amber-300 border-amber-500/35'
+      : s === 'UNHEALTHY' || s === 'OFFLINE' || s === 'DISCONNECTED' || s === 'FAILED'
+      ? 'bg-rose-500/15 text-rose-300 border-rose-500/35'
+      : 'bg-zinc-500/15 text-zinc-300 border-zinc-500/35';
+
+  return (
+    <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase ${cls}`}>
+      {s.replace(/_/g, ' ')}
+    </span>
+  );
+}
+
+export default function PlatformHealthView({ onNotify }) {
+  const [health, setHealth] = useState(null);
+  const [backupsData, setBackupsData] = useState(null);
+  const [failedJobsByQueue, setFailedJobsByQueue] = useState({});
+  const [expandedQueue, setExpandedQueue] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [autoRefresh, setAutoRefresh] = useState(true);
+  const [lastFetchedAt, setLastFetchedAt] = useState(null);
+  const [isStale, setIsStale] = useState(false);
+  const [runningBackup, setRunningBackup] = useState(false);
+  const [verifyingBackupId, setVerifyingBackupId] = useState('');
+  const inFlightRef = useRef(false);
+
+  const loadHealth = useCallback(async ({ silent = false } = {}) => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
+    if (!silent) setLoading(true);
+    setError('');
+    try {
+      const [hRes, bRes] = await Promise.all([
+        platformService.getSystemHealth(),
+        platformService.getBackups({ limit: 10 }).catch(() => null),
+      ]);
+      setHealth(hRes.health || null);
+      if (bRes) setBackupsData(bRes);
+      setLastFetchedAt(Date.now());
+      setIsStale(false);
+    } catch (err) {
+      setError(err.message || 'Unable to load system health telemetry.');
+    } finally {
+      inFlightRef.current = false;
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadHealth();
+  }, [loadHealth]);
+
+  useEffect(() => {
+    if (!autoRefresh) return undefined;
+    const timer = setInterval(() => {
+      loadHealth({ silent: true });
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [autoRefresh, loadHealth]);
+
+  useEffect(() => {
+    const staleTimer = setInterval(() => {
+      if (lastFetchedAt && Date.now() - lastFetchedAt > 75000) {
+        setIsStale(true);
+      }
+    }, 15000);
+    return () => clearInterval(staleTimer);
+  }, [lastFetchedAt]);
+
+  const handleInspectFailedJobs = async (queueName) => {
+    if (expandedQueue === queueName) {
+      setExpandedQueue('');
+      return;
+    }
+    setExpandedQueue(queueName);
+    try {
+      const res = await platformService.listQueueFailedJobs(queueName, 10);
+      setFailedJobsByQueue((prev) => ({ ...prev, [queueName]: res.jobs || [] }));
+    } catch (err) {
+      onNotify?.('error', err.message || 'Failed to inspect queue jobs.');
+    }
+  };
+
+  const handleRunBackup = async () => {
+    if (runningBackup) return;
+    setRunningBackup(true);
+    try {
+      const res = await platformService.runBackupNow();
+      onNotify?.(
+        'success',
+        `Backup ${res.backup?.backupId || ''} completed (${res.backup?.storageTarget || 'LOCAL'}).`
+      );
+      await loadHealth({ silent: true });
+    } catch (err) {
+      onNotify?.('error', err.message || 'Backup execution failed.');
+    } finally {
+      setRunningBackup(false);
+    }
+  };
+
+  const handleVerifyRestore = async (backupId) => {
+    if (verifyingBackupId) return;
+    setVerifyingBackupId(backupId);
+    try {
+      await platformService.verifyBackupRestore(backupId);
+      onNotify?.('success', `Backup ${backupId} checksum & decryption verified.`);
+      await loadHealth({ silent: true });
+    } catch (err) {
+      onNotify?.('error', err.message || 'Backup restore verification failed.');
+    } finally {
+      setVerifyingBackupId('');
+    }
+  };
+
+  const monitoring = health?.monitoring || {};
+  const requests = monitoring.requests || {};
+  const release = monitoring.release || {};
+  const db = health?.database || {};
+  const redis = health?.redis || {};
+  const queues = health?.queues || {};
+  const queueEntries = Object.entries(queues.queues || {});
+  const schedulers = health?.schedulerDetails || [];
+  const biometric = health?.biometric || {};
+  const webhooks = health?.webhooks || {};
+  const backupSummary = backupsData || health?.backups || {};
+  const backupItems = backupsData?.items || [];
+  const alerts = monitoring.activeAlerts || [];
+  const degradedReasons = health?.degradedReasons || [];
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-[#202027]">
+        <div>
+          <h1 className="mm-page-title">System Health &amp; Observability</h1>
+          <p className="text-xs text-[#9CA0A8] mt-0.5">
+            Evidence-based telemetry across API runtime, MongoDB, Redis, BullMQ workers, schedulers, and backups.
+          </p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px] font-mono text-[#9CA0A8]">
+            <span>Last observed: {formatDateTime(health?.observedAt || health?.checkedAt)}</span>
+            {isStale && (
+              <span className="text-amber-300 font-semibold">
+                STALE DATA (last refresh &gt; 75s ago)
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex items-center gap-2 rounded-lg border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-xs text-[#C2C5CC] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={autoRefresh}
+              onChange={(e) => setAutoRefresh(e.target.checked)}
+              className="accent-[#D62E1F]"
+            />
+            Auto-refresh (30s)
+          </label>
+          <button
+            type="button"
+            onClick={() => loadHealth()}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#D62E1F] hover:bg-[#BD2417] px-3.5 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-60"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      {/* External Uptime Monitoring Disclosure */}
+      <div className="rounded-xl border border-[#2A2A32] bg-[#111114] px-4 py-3 flex items-start gap-3 text-xs text-[#C2C5CC]">
+        <Info className="h-4 w-4 text-sky-400 shrink-0 mt-0.5" aria-hidden="true" />
+        <div>
+          <strong className="text-white">Independent External Uptime Monitoring Required:</strong> Because this portal depends on the GymOS backend API, complete backend or network outages must be monitored externally via <code className="font-mono text-sky-300">GET /api/health</code> and <code className="font-mono text-sky-300">GET /api/health/ready</code>.
+        </div>
+      </div>
+
+      {error && !health && (
+        <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-5 flex items-center justify-between gap-4 text-xs">
+          <div>
+            <div className="font-bold uppercase text-rose-300">Health Telemetry Unavailable</div>
+            <div className="text-rose-200/80 mt-0.5">{error}</div>
+          </div>
+          <button
+            type="button"
+            onClick={() => loadHealth()}
+            className="rounded-lg bg-[#D62E1F] px-3.5 py-2 font-semibold text-white cursor-pointer"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {loading && !health && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 animate-pulse">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="h-28 rounded-xl border border-[#202027] bg-[#16161A]" />
+          ))}
+        </div>
+      )}
+
+      {health && (
+        <>
+          {/* 1. Overall System Status */}
+          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#9CA0A8]">
+                1. Overall System Status
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <HealthStatusBadge status={health.overallStatus} />
+                {health.maintenance?.active && <HealthStatusBadge status="MAINTENANCE_ACTIVE" />}
+              </div>
+              {degradedReasons.length > 0 && (
+                <div className="text-xs text-amber-300 font-mono mt-1">
+                  Reasons: {degradedReasons.join(' • ')}
+                </div>
+              )}
+            </div>
+            <div className="text-xs text-[#9CA0A8] font-mono space-y-1">
+              <div>Uptime: <span className="text-white">{formatDuration(monitoring.uptimeSeconds)}</span></div>
+              <div>Instance: <span className="text-white">{monitoring.instanceId || 'UNAVAILABLE'}</span></div>
+            </div>
+          </div>
+
+          {/* 2. Application & API Performance (Instance-Local Scope) */}
+          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-bold uppercase text-white flex items-center gap-2">
+                  <Activity className="h-4 w-4 text-[#F24B3D]" /> 2. Application &amp; API Performance
+                </h2>
+                <p className="text-[11px] text-[#9CA0A8]">
+                  Scope: <strong className="text-amber-300">INSTANCE_LOCAL</strong> ({monitoring.instanceId || 'unknown'}) — Window: last {requests.sampleCount ?? 0} / {requests.maxSamples ?? 500} requests. Multi-instance percentiles are not averaged.
+                </p>
+              </div>
+              <HealthStatusBadge status={health.overallStatus} />
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3 text-xs">
+              <div className="rounded-lg border border-[#202027] bg-[#111114] p-3">
+                <div className="text-[#9CA0A8]">p50 / p95 / p99</div>
+                <div className="font-mono font-bold text-white mt-1">
+                  {requests.p50Ms ?? 0} / {requests.p95Ms ?? 0} / {requests.p99Ms ?? 0} ms
+                </div>
+              </div>
+              <div className="rounded-lg border border-[#202027] bg-[#111114] p-3">
+                <div className="text-[#9CA0A8]">Total Requests</div>
+                <div className="font-mono font-bold text-white mt-1">{requests.total ?? 0}</div>
+              </div>
+              <div className="rounded-lg border border-[#202027] bg-[#111114] p-3">
+                <div className="text-[#9CA0A8]">HTTP 4xx / 5xx</div>
+                <div className="font-mono font-bold text-white mt-1">
+                  {requests.error4xxCount ?? 0} /{' '}
+                  <span className={(requests.error5xxCount ?? 0) > 0 ? 'text-rose-400' : 'text-emerald-400'}>
+                    {requests.error5xxCount ?? 0}
+                  </span>
+                </div>
+              </div>
+              <div className="rounded-lg border border-[#202027] bg-[#111114] p-3">
+                <div className="text-[#9CA0A8]">5xx Error Rate</div>
+                <div className="font-mono font-bold text-white mt-1">{requests.errorRatePct ?? 0}%</div>
+              </div>
+              <div className="rounded-lg border border-[#202027] bg-[#111114] p-3">
+                <div className="text-[#9CA0A8]">Memory (RSS / Heap)</div>
+                <div className="font-mono font-bold text-white mt-1">
+                  {monitoring.memory?.rssMb ?? 0} / {monitoring.memory?.heapUsedMb ?? 0} MB
+                </div>
+              </div>
+              <div className="rounded-lg border border-[#202027] bg-[#111114] p-3">
+                <div className="text-[#9CA0A8]">Event-Loop Lag</div>
+                <div className="font-mono font-bold text-white mt-1">
+                  {monitoring.eventLoopLagMs !== null && monitoring.eventLoopLagMs !== undefined
+                    ? `${monitoring.eventLoopLagMs} ms`
+                    : 'UNAVAILABLE'}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 3. MongoDB and Redis */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+            <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold uppercase text-white flex items-center gap-2">
+                  <Database className="h-4 w-4 text-[#F24B3D]" /> 3A. MongoDB
+                </h2>
+                <HealthStatusBadge status={db.status} />
+              </div>
+              <dl className="space-y-1.5 text-[#C2C5CC]">
+                <div className="flex justify-between">
+                  <dt className="text-[#9CA0A8]">Connection State</dt>
+                  <dd className="font-mono text-white">{db.connectionState || 'DISCONNECTED'}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-[#9CA0A8]">Ping Latency</dt>
+                  <dd className="font-mono text-white">
+                    {db.latencyMs !== null && db.latencyMs !== undefined ? `${db.latencyMs} ms` : 'UNAVAILABLE'}
+                  </dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-[#9CA0A8]">Last Checked</dt>
+                  <dd className="font-mono">{formatDateTime(db.lastCheckedAt)}</dd>
+                </div>
+                {db.error && <div className="text-rose-400 font-mono pt-1">Error: {db.error}</div>}
+              </dl>
+            </div>
+
+            <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold uppercase text-white flex items-center gap-2">
+                  <Server className="h-4 w-4 text-[#F24B3D]" /> 3B. Redis
+                </h2>
+                <HealthStatusBadge status={redis.status} />
+              </div>
+              <dl className="space-y-1.5 text-[#C2C5CC]">
+                <div className="flex justify-between">
+                  <dt className="text-[#9CA0A8]">Raw State</dt>
+                  <dd className="font-mono text-white">{redis.rawState || 'DISABLED'}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-[#9CA0A8]">Ping Latency</dt>
+                  <dd className="font-mono text-white">
+                    {redis.latencyMs !== null && redis.latencyMs !== undefined ? `${redis.latencyMs} ms` : 'UNAVAILABLE'}
+                  </dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-[#9CA0A8]">Mode</dt>
+                  <dd className="font-mono text-white">
+                    {redis.fallbackMode ? 'DEGRADED / IN-MEMORY FALLBACK' : 'DISTRIBUTED'}
+                  </dd>
+                </div>
+                {redis.lastError && <div className="text-rose-400 font-mono pt-1">Last Error: {redis.lastError}</div>}
+              </dl>
+            </div>
+          </div>
+
+          {/* 4. Workers & Background Queues */}
+          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-bold uppercase text-white flex items-center gap-2">
+                  <Layers className="h-4 w-4 text-[#F24B3D]" /> 4. Workers &amp; Background Queues
+                </h2>
+                <p className="text-[11px] text-[#9CA0A8]">
+                  Mode: <strong className="text-white">{queues.mode || 'legacy'}</strong> • Distributed Workers:{' '}
+                  <strong className="text-white">{queues.totalDistributedWorkers ?? 0}</strong> • Outbox Pending:{' '}
+                  <strong className="text-white">{health.outbox?.pendingCount ?? 0}</strong> • Outbox Dead-Letter:{' '}
+                  <strong className={(health.outbox?.deadLetterCount ?? 0) > 0 ? 'text-rose-400' : 'text-emerald-400'}>
+                    {health.outbox?.deadLetterCount ?? 0}
+                  </strong>
+                </p>
+              </div>
+              <HealthStatusBadge status={queues.enabled ? (queues.healthy ? 'HEALTHY' : 'DEGRADED') : 'NOT_CONFIGURED'} />
+            </div>
+
+            {!queues.enabled ? (
+              <div className="rounded-lg border border-[#202027] bg-[#111114] p-3 text-[#9CA0A8]">
+                BullMQ Queue Redis is disabled (<code className="font-mono">mode={queues.mode || 'legacy'}</code>). Background jobs execute via legacy in-process schedulers and durable MongoDB Outbox.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead>
+                    <tr className="border-b border-[#2A2A32] text-left text-[#9CA0A8] uppercase text-[11px]">
+                      <th className="py-2 pr-3">Queue</th>
+                      <th className="py-2 pr-3">Workers</th>
+                      <th className="py-2 pr-3">Waiting</th>
+                      <th className="py-2 pr-3">Active</th>
+                      <th className="py-2 pr-3">Delayed</th>
+                      <th className="py-2 pr-3">Failed</th>
+                      <th className="py-2 pr-3">Oldest Age</th>
+                      <th className="py-2 text-right">Inspect</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {queueEntries.map(([qName, qStats]) => (
+                      <React.Fragment key={qName}>
+                        <tr className="border-b border-[#1E1E24]">
+                          <td className="py-2.5 pr-3 font-mono font-semibold text-white">{qName}</td>
+                          <td className="py-2.5 pr-3 font-mono">{qStats.distributedWorkerCount ?? 0}</td>
+                          <td className="py-2.5 pr-3 font-mono">{qStats.waiting ?? 0}</td>
+                          <td className="py-2.5 pr-3 font-mono">{qStats.active ?? 0}</td>
+                          <td className="py-2.5 pr-3 font-mono">{qStats.delayed ?? 0}</td>
+                          <td className={`py-2.5 pr-3 font-mono ${(qStats.failed ?? 0) > 0 ? 'text-rose-400 font-bold' : ''}`}>
+                            {qStats.failed ?? 0}
+                          </td>
+                          <td className="py-2.5 pr-3 font-mono">{qStats.oldestPendingAgeMs ? `${Math.round(qStats.oldestPendingAgeMs / 1000)}s` : '0s'}</td>
+                          <td className="py-2.5 text-right">
+                            {(qStats.failed ?? 0) > 0 ? (
+                              <button
+                                type="button"
+                                onClick={() => handleInspectFailedJobs(qName)}
+                                className="rounded-lg border border-[#2A2A32] px-2.5 py-1 text-[11px] text-white hover:border-[#F24B3D] cursor-pointer"
+                              >
+                                {expandedQueue === qName ? 'Hide Failed' : 'View Failed'}
+                              </button>
+                            ) : (
+                              <span className="text-[#9CA0A8]">—</span>
+                            )}
+                          </td>
+                        </tr>
+                        {expandedQueue === qName && (
+                          <tr>
+                            <td colSpan={8} className="bg-[#111114] p-3">
+                              {(failedJobsByQueue[qName] || []).length === 0 ? (
+                                <span className="text-[#9CA0A8]">No failed job records found.</span>
+                              ) : (
+                                <div className="space-y-1.5">
+                                  {failedJobsByQueue[qName].map((fj) => (
+                                    <div key={fj.id} className="border-b border-[#202027] pb-1.5 flex justify-between gap-2">
+                                      <div>
+                                        <span className="font-mono text-white">#{fj.id} {fj.name}</span>
+                                        <span className="text-rose-300 ml-2">{fj.failedReason}</span>
+                                      </div>
+                                      <span className="font-mono text-[#9CA0A8]">{formatDateTime(fj.finishedOn)}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {/* 5. Scheduler Health */}
+          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3 text-xs">
+            <h2 className="text-sm font-bold uppercase text-white flex items-center gap-2">
+              <Clock className="h-4 w-4 text-[#F24B3D]" /> 5. Scheduler Health (Heartbeat-Verified)
+            </h2>
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-[#2A2A32] text-left text-[#9CA0A8] uppercase text-[11px]">
+                    <th className="py-2 pr-3">Scheduler</th>
+                    <th className="py-2 pr-3">Status</th>
+                    <th className="py-2 pr-3">Last Heartbeat</th>
+                    <th className="py-2 pr-3">Last Success</th>
+                    <th className="py-2 pr-3">Next Expected</th>
+                    <th className="py-2">Notes / Last Error</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {schedulers.map((sc) => (
+                    <tr key={sc.schedulerKey} className="border-b border-[#1E1E24]">
+                      <td className="py-2.5 pr-3">
+                        <div className="font-semibold text-white">{sc.displayName}</div>
+                        <div className="font-mono text-[11px] text-[#9CA0A8]">{sc.schedulerKey} ({sc.mode})</div>
+                      </td>
+                      <td className="py-2.5 pr-3"><HealthStatusBadge status={sc.status} /></td>
+                      <td className="py-2.5 pr-3 font-mono text-[#C2C5CC]">{formatDateTime(sc.lastHeartbeatAt)}</td>
+                      <td className="py-2.5 pr-3 font-mono text-[#C2C5CC]">{formatDateTime(sc.lastSuccessAt)}</td>
+                      <td className="py-2.5 pr-3 font-mono text-[#C2C5CC]">{formatDateTime(sc.nextExpectedAt)}</td>
+                      <td className="py-2.5 text-[#9CA0A8]">{sc.lastError || sc.reason || 'OK'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* 6. Biometric & GymOS Connect + 7. Payment & Webhook Health */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+            <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-2.5">
+              <h2 className="text-sm font-bold uppercase text-white flex items-center gap-2">
+                <Wifi className="h-4 w-4 text-[#F24B3D]" /> 6. Biometric &amp; GymOS Connect Health
+              </h2>
+              <div className="grid grid-cols-2 gap-2 text-[#C2C5CC]">
+                <div>Active Bridges: <strong className="text-white font-mono">{biometric.activeBridges ?? 0}</strong></div>
+                <div>Offline Bridges (&gt;5m): <strong className="text-amber-300 font-mono">{biometric.offlineBridges ?? 0}</strong></div>
+                <div>Online Devices: <strong className="text-emerald-400 font-mono">{biometric.onlineDevices ?? 0} / {biometric.totalDevices ?? 0}</strong></div>
+                <div>Pending / Failed Cmds: <strong className="text-white font-mono">{biometric.pendingCommands ?? 0} / <span className={(biometric.failedCommands ?? 0) > 0 ? 'text-rose-400' : ''}>{biometric.failedCommands ?? 0}</span></strong></div>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-2.5">
+              <h2 className="text-sm font-bold uppercase text-white flex items-center gap-2">
+                <CreditCard className="h-4 w-4 text-[#F24B3D]" /> 7. Payment &amp; Webhook Health
+              </h2>
+              <div className="grid grid-cols-2 gap-2 text-[#C2C5CC]">
+                <div>Failed Webhooks: <strong className={`font-mono ${(webhooks.failedEvents ?? 0) > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>{webhooks.failedEvents ?? 0}</strong></div>
+                <div>Failed Live Payments: <strong className={`font-mono ${(webhooks.failedSaasPayments ?? 0) > 0 ? 'text-amber-300' : 'text-white'}`}>{webhooks.failedSaasPayments ?? 0}</strong></div>
+              </div>
+            </div>
+          </div>
+
+          {/* 8. Backup & Recovery Status */}
+          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-bold uppercase text-white flex items-center gap-2">
+                  <HardDrive className="h-4 w-4 text-[#F24B3D]" /> 8. Backup &amp; Recovery Status
+                </h2>
+                <p className="text-[11px] text-[#9CA0A8]">
+                  Storage Target: <strong className="text-white">{backupSummary?.durableStorage?.configured ? `S3 (${backupSummary.durableStorage.bucket})` : 'LOCAL NON-DURABLE ARCHIVE'}</strong> •
+                  Verified: <strong className="text-emerald-400">{backupSummary?.totalVerified ?? 0}</strong> • Failed: <strong className="text-rose-400">{backupSummary?.totalFailed ?? 0}</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleRunBackup}
+                disabled={runningBackup}
+                className="rounded-lg bg-[#D62E1F] hover:bg-[#BD2417] px-3.5 py-2 font-semibold text-white cursor-pointer disabled:opacity-50"
+              >
+                {runningBackup ? 'Running Backup...' : 'Run Encrypted Backup'}
+              </button>
+            </div>
+
+            {backupSummary?.durableStorage && !backupSummary.durableStorage.configured && (
+              <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-amber-200">
+                <strong>Non-Durable Backup Mode:</strong> S3 off-host storage is not configured (missing: {(backupSummary.durableStorage.missingVars || []).join(', ')}). Local encrypted archives do not survive ephemeral container restarts. Use MongoDB Atlas snapshots/PITR or configure S3 backup storage for production DR.
+              </div>
+            )}
+
+            {backupItems.length === 0 ? (
+              <div className="text-[#9CA0A8] py-2">No backup executions recorded yet.</div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead>
+                    <tr className="border-b border-[#2A2A32] text-left text-[#9CA0A8] uppercase text-[11px]">
+                      <th className="py-2 pr-3">Backup ID</th>
+                      <th className="py-2 pr-3">Created</th>
+                      <th className="py-2 pr-3">Storage</th>
+                      <th className="py-2 pr-3">Size</th>
+                      <th className="py-2 pr-3">Status / Upload</th>
+                      <th className="py-2 pr-3">Restore Check</th>
+                      <th className="py-2 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {backupItems.map((b) => (
+                      <tr key={b._id || b.backupId} className="border-b border-[#1E1E24]">
+                        <td className="py-2.5 pr-3 font-mono text-white">{b.backupId}</td>
+                        <td className="py-2.5 pr-3 font-mono text-[#C2C5CC]">{formatDateTime(b.createdAt)}</td>
+                        <td className="py-2.5 pr-3 font-mono text-[#C2C5CC]">{b.storageTarget}</td>
+                        <td className="py-2.5 pr-3 font-mono">{formatBytes(b.sizeBytes)}</td>
+                        <td className="py-2.5 pr-3 space-x-1.5">
+                          <HealthStatusBadge status={b.status} />
+                          {b.uploadStatus && b.uploadStatus !== 'NOT_APPLICABLE' && (
+                            <HealthStatusBadge status={b.uploadStatus} />
+                          )}
+                        </td>
+                        <td className="py-2.5 pr-3">
+                          {b.lastRestoreTestStatus ? (
+                            <HealthStatusBadge status={b.lastRestoreTestStatus} />
+                          ) : (
+                            <span className="text-[#9CA0A8]">Not tested</span>
+                          )}
+                        </td>
+                        <td className="py-2.5 text-right">
+                          {b.status === 'VERIFIED' && (
+                            <button
+                              type="button"
+                              disabled={verifyingBackupId === b.backupId}
+                              onClick={() => handleVerifyRestore(b.backupId)}
+                              className="rounded-lg border border-[#2A2A32] px-2.5 py-1 text-[11px] text-white hover:border-[#F24B3D] cursor-pointer disabled:opacity-50"
+                            >
+                              {verifyingBackupId === b.backupId ? 'Verifying...' : 'Verify Integrity'}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {/* 9. Application Release Info + 10. Current Operational Alerts */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+            <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-2.5">
+              <h2 className="text-sm font-bold uppercase text-white flex items-center gap-2">
+                <GitBranch className="h-4 w-4 text-[#F24B3D]" /> 9. Application Release Information
+              </h2>
+              <dl className="space-y-1.5 text-[#C2C5CC]">
+                <div className="flex justify-between"><dt className="text-[#9CA0A8]">Version</dt><dd className="font-mono text-white">{release.version || '1.0.0'}</dd></div>
+                <div className="flex justify-between"><dt className="text-[#9CA0A8]">Environment</dt><dd className="font-mono text-white">{release.environment || 'development'}</dd></div>
+                <div className="flex justify-between"><dt className="text-[#9CA0A8]">Git Commit</dt><dd className="font-mono text-white">{release.gitCommit || 'local'}</dd></div>
+                <div className="flex justify-between"><dt className="text-[#9CA0A8]">Started At</dt><dd className="font-mono text-white">{formatDateTime(release.startedAt)}</dd></div>
+                <div className="flex justify-between"><dt className="text-[#9CA0A8]">Node.js</dt><dd className="font-mono text-white">{release.nodeVersion || '—'}</dd></div>
+              </dl>
+            </div>
+
+            <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-2.5">
+              <h2 className="text-sm font-bold uppercase text-white flex items-center gap-2">
+                <ShieldAlert className="h-4 w-4 text-amber-400" /> 10. Current Operational Alerts
+              </h2>
+              {alerts.length === 0 && degradedReasons.length === 0 ? (
+                <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 flex items-center gap-2 text-emerald-300">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <span>No active runtime alerts detected on this instance.</span>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {alerts.map((a, idx) => (
+                    <div key={`${a.code}-${idx}`} className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-2.5 text-rose-200">
+                      <span className="font-mono font-bold mr-2">[{a.severity}] {a.code}:</span>
+                      {a.message}
+                    </div>
+                  ))}
+                  {degradedReasons.map((r) => (
+                    <div key={r} className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-amber-200 font-mono">
+                      [DEGRADED] {r}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

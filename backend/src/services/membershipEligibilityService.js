@@ -458,7 +458,8 @@ const startMembershipExpiryScheduler = () => {
   if (expiryTimer) return expiryTimer;
   const intervalMs = 5 * 60 * 1000;
   expiryTimer = setInterval(() => {
-    runMembershipExpirySweep().catch((err) => {
+    const { trackSchedulerRun } = require('./schedulerHeartbeatService');
+    trackSchedulerRun('membershipExpiryScheduler', () => runMembershipExpirySweep()).catch((err) => {
       console.error('Membership expiry sweep error:', err.message);
     });
   }, intervalMs);
@@ -466,7 +467,8 @@ const startMembershipExpiryScheduler = () => {
 
   // Run an initial sweep shortly after startup
   const bootTimer = setTimeout(() => {
-    runMembershipExpirySweep().catch(() => {});
+    const { trackSchedulerRun } = require('./schedulerHeartbeatService');
+    trackSchedulerRun('membershipExpiryScheduler', () => runMembershipExpirySweep()).catch(() => {});
   }, 10000);
   if (typeof bootTimer.unref === 'function') bootTimer.unref();
 

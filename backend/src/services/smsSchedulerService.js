@@ -887,7 +887,8 @@ const runScheduledSmsPass = async (now = new Date(), actorUser = null) => {
 const startSmsScheduler = () => {
   if (schedulerTimer) return;
   schedulerTimer = setInterval(() => {
-    runScheduledSmsPass().catch((err) => {
+    const { trackSchedulerRun } = require('./schedulerHeartbeatService');
+    trackSchedulerRun('smsScheduler', () => runScheduledSmsPass()).catch((err) => {
       console.error('Scheduled communication pass failed:', err.message);
     });
   }, 60 * 1000);

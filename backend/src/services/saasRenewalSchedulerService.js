@@ -211,7 +211,8 @@ async function runSaasLifecycleSweep({ now = new Date() } = {}) {
 function startSaasRenewalScheduler(intervalMs = 60 * 60 * 1000) {
   if (renewalTimer) return;
   renewalTimer = setInterval(() => {
-    runSaasLifecycleSweep().catch((err) => {
+    const { trackSchedulerRun } = require('./schedulerHeartbeatService');
+    trackSchedulerRun('saasRenewalScheduler', () => runSaasLifecycleSweep()).catch((err) => {
       console.error('SaaS renewal sweep error:', err.message);
     });
   }, intervalMs);
