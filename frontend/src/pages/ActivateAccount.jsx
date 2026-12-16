@@ -1,16 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Eye,
-  EyeOff,
-  Lock,
-  ArrowLeft,
-  ArrowRight,
-  CheckCircle2,
-  AlertCircle,
-  ShieldCheck,
-} from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import authService from '../services/auth.js';
-import BrandLogo from '../components/Brand/BrandLogo.jsx';
+import AuthLayout from '../components/Auth/AuthLayout.jsx';
+import AuthHeader from '../components/Auth/AuthHeader.jsx';
+import AuthForm from '../components/Auth/AuthForm.jsx';
+import PasswordInput from '../components/Auth/PasswordInput.jsx';
+import AuthButton from '../components/Auth/AuthButton.jsx';
+import AuthAlert from '../components/Auth/AuthAlert.jsx';
+import AuthLoadingState from '../components/Auth/AuthLoadingState.jsx';
 
 export default function ActivateAccount({ token, onNavigate }) {
   const [verifying, setVerifying] = useState(true);
@@ -19,8 +16,6 @@ export default function ActivateAccount({ token, onNavigate }) {
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
   const [submitError, setSubmitError] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activatedSuccess, setActivatedSuccess] = useState(false);
@@ -35,9 +30,7 @@ export default function ActivateAccount({ token, onNavigate }) {
         setVerifying(true);
         setVerifyError(null);
         const res = await authService.verifyActivationToken(token);
-        if (isMounted) {
-          setAccountInfo(res.account);
-        }
+        if (isMounted) setAccountInfo(res.account);
       } catch (err) {
         if (isMounted) {
           setVerifyError(err.message || 'This activation link is invalid or expired.');
@@ -47,9 +40,8 @@ export default function ActivateAccount({ token, onNavigate }) {
       }
     };
 
-    if (token) {
-      checkToken();
-    } else {
+    if (token) checkToken();
+    else {
       setVerifyError('Missing activation token.');
       setVerifying(false);
     }
@@ -60,23 +52,24 @@ export default function ActivateAccount({ token, onNavigate }) {
   }, [token]);
 
   const getPasswordStrength = (pass) => {
-    if (!pass) return { score: 0, label: '', color: 'bg-transparent' };
+    if (!pass) return { score: 0, label: '', color: '#E2E8F0' };
     let score = 0;
     if (pass.length >= 8) score += 1;
     if (/[A-Z]/.test(pass)) score += 1;
     if (/[0-9]/.test(pass)) score += 1;
     if (/[^A-Za-z0-9]/.test(pass)) score += 1;
 
-    if (score <= 1) return { score: 1, label: 'Weak (use 8+ chars with letters & numbers)', color: 'bg-[#D62E1F]' };
-    if (score === 2) return { score: 2, label: 'Fair (min 8 chars with letter & number)', color: 'bg-amber-500' };
-    if (score === 3) return { score: 3, label: 'Strong', color: 'bg-emerald-500' };
-    return { score: 4, label: 'Maximum Security', color: 'bg-emerald-400' };
+    if (score <= 1) return { score: 1, label: 'Weak — use 8+ characters with letters & numbers', color: '#DC2626' };
+    if (score === 2) return { score: 2, label: 'Fair — add uppercase or symbols to strengthen', color: '#D97706' };
+    if (score === 3) return { score: 3, label: 'Good password', color: '#059669' };
+    return { score: 4, label: 'Strong password', color: '#059669' };
   };
 
   const strength = getPasswordStrength(password);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setSubmitError(null);
 
     if (!password || password.length < 8 || !/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
@@ -95,11 +88,8 @@ export default function ActivateAccount({ token, onNavigate }) {
       setActivatedSuccess(true);
       setTimeout(() => {
         const target = `${loginPath}?activated=1`;
-        if (onNavigate) {
-          onNavigate(target);
-        } else {
-          window.location.href = target;
-        }
+        if (onNavigate) onNavigate(target);
+        else window.location.href = target;
       }, 1200);
     } catch (err) {
       setSubmitError(err.message || 'Activation failed. Please request a fresh invitation.');
@@ -115,162 +105,107 @@ export default function ActivateAccount({ token, onNavigate }) {
   };
 
   return (
-    <div className="min-h-screen bg-[#09090B] text-[#F5F5F5] flex flex-col justify-between selection:bg-[#D62E1F] selection:text-white">
-      <header className="h-16 px-6 sm:px-10 border-b border-[#252525] bg-[#111111] flex items-center justify-between">
-        <a href={loginPath} onClick={goToLogin} className="flex items-center">
-          <BrandLogo variant="compact" theme="dark" size="sm" />
-        </a>
+    <AuthLayout onNavigate={onNavigate} mobileBackHref={loginPath} mobileBackLabel="Sign In">
+      {verifying ? (
+        <AuthLoadingState message="Verifying invitation link…" />
+      ) : verifyError ? (
+        <div className="space-y-6">
+          <AuthHeader
+            title="Invitation link invalid"
+            subtitle="This invitation link is invalid or has already been used."
+            backLabel="Back to Sign In"
+            backHref={loginPath}
+            onBack={goToLogin}
+          />
+          <AuthAlert tone="error" message={verifyError} />
+          <AuthButton variant="primary" onClick={goToLogin}>
+            <span>Go to Sign In</span>
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+          </AuthButton>
+        </div>
+      ) : activatedSuccess ? (
+        <div className="space-y-6">
+          <AuthHeader
+            title="Account activated"
+            subtitle="Your password has been saved. Redirecting you to sign in…"
+          />
+          <AuthAlert tone="success" message="Your account is ready to use." />
+          <AuthButton variant="primary" onClick={goToLogin}>
+            <span>Continue to Sign In</span>
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+          </AuthButton>
+        </div>
+      ) : (
+        <div className="space-y-6">
+          <AuthHeader
+            title="Set your password"
+            subtitle={
+              accountInfo?.name
+                ? `Welcome, ${accountInfo.name} (${accountInfo.email})${accountInfo?.branch?.city ? ` · ${accountInfo.branch.city}` : ''}.`
+                : 'Create a password to activate your account.'
+            }
+            backLabel="Back to Sign In"
+            backHref={loginPath}
+            onBack={goToLogin}
+          />
 
-        <a
-          href={loginPath}
-          onClick={goToLogin}
-          className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#C2C5CC] hover:text-[#F24B3D] transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Sign In</span>
-        </a>
-      </header>
+          <AuthAlert tone="error" message={submitError} />
 
-      <main className="flex-1 flex items-center justify-center p-6">
-        <div className="w-full max-w-md bg-[#16161A] border border-[#2A2A32] rounded-lg p-6 sm:p-8 shadow-lg space-y-6">
-          {verifying ? (
-            <div className="py-10 flex flex-col items-center justify-center gap-3 text-center">
-              <div className="w-8 h-8 border-2 border-[#EB3E2E] border-t-transparent rounded-full animate-spin" />
-              <p className="text-xs uppercase font-mono tracking-wider text-[#C2C5CC]">
-                Verifying single-use invitation link...
-              </p>
-            </div>
-          ) : verifyError ? (
-            <div className="space-y-5 text-center py-4">
-              <div className="w-12 h-12 rounded-xl bg-[#D62E1F]/15 border border-[#EB3E2E]/40 flex items-center justify-center text-[#F24B3D] mx-auto">
-                <AlertCircle className="w-6 h-6" />
-              </div>
-              <div className="space-y-2">
-                <h1 className="mm-page-title text-2xl">INVITATION LINK INVALID</h1>
-                <p className="text-sm text-[#C2C5CC] leading-relaxed">{verifyError}</p>
-              </div>
-              <button
-                type="button"
-                onClick={goToLogin}
-                className="mm-btn-primary w-full rounded-xl"
-              >
-                <span>Go to Sign In</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
-          ) : activatedSuccess ? (
-            <div className="space-y-4 text-center py-6">
-              <div className="w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-400 mx-auto">
-                <CheckCircle2 className="w-6 h-6" />
-              </div>
-              <h1 className="mm-page-title text-2xl">ACCOUNT ACTIVATED</h1>
-              <p className="text-sm text-[#C2C5CC]">
-                Your password has been saved securely. Redirecting to login...
-              </p>
-            </div>
-          ) : (
-            <>
-              <div className="space-y-2 border-b border-[#252525] pb-5">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-[#F24B3D]">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  COACH ACCOUNT ACTIVATION
-                </span>
-                <h1 className="mm-page-title text-2xl sm:text-3xl">SET YOUR PASSWORD</h1>
-                <p className="text-xs text-[#C2C5CC]">
-                  Welcome, <strong className="text-[#F5F5F5]">{accountInfo?.name}</strong> ({accountInfo?.email})
-                  {accountInfo?.branch?.city ? ` • ${accountInfo.branch.city} Branch` : ''}.
-                </p>
-              </div>
+          <AuthForm onSubmit={handleSubmit}>
+            <div className="space-y-1.5">
+              <PasswordInput
+                id="new-password"
+                label="New password"
+                required
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Minimum 8 characters (letters & numbers)"
+              />
 
-              {submitError && (
-                <div className="p-3.5 rounded-xl bg-[#111111] border border-[#EB3E2E] text-xs text-[#F5F5F5] flex items-start gap-2.5">
-                  <AlertCircle className="w-4 h-4 text-[#F24B3D] shrink-0 mt-0.5" />
-                  <span>{submitError}</span>
+              {password && (
+                <div className="space-y-1.5 pt-1">
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {[1, 2, 3, 4].map((lvl) => (
+                      <div
+                        key={lvl}
+                        className="h-1 rounded-full transition-colors"
+                        style={{
+                          backgroundColor: strength.score >= lvl ? strength.color : '#E2E8F0',
+                        }}
+                      />
+                    ))}
+                  </div>
+                  <span className="text-[12px] block" style={{ color: '#64748B' }}>
+                    {strength.label}
+                  </span>
                 </div>
               )}
+            </div>
 
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="space-y-1.5">
-                  <label htmlFor="new-password" className="block text-xs font-bold uppercase tracking-wider text-[#F5F5F5]">
-                    New Password
-                  </label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-[#9CA0A8] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      id="new-password"
-                      type={showPassword ? 'text' : 'password'}
-                      required
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Minimum 8 chars (letters & numbers)"
-                      className="mm-input pl-10 pr-10"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((p) => !p)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9CA0A8] hover:text-[#F5F5F5] cursor-pointer"
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
+            <PasswordInput
+              id="confirm-password"
+              label="Confirm password"
+              required
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Re-enter your password"
+            />
 
-                  {password && (
-                    <div className="space-y-1 pt-1">
-                      <div className="grid grid-cols-4 gap-1">
-                        {[1, 2, 3, 4].map((lvl) => (
-                          <div
-                            key={lvl}
-                            className={`h-1 rounded-full ${
-                              strength.score >= lvl ? strength.color : 'bg-[#252525]'
-                            }`}
-                          />
-                        ))}
-                      </div>
-                      <span className="text-[11px] text-[#C2C5CC] block">{strength.label}</span>
-                    </div>
-                  )}
-                </div>
-
-                <div className="space-y-1.5">
-                  <label htmlFor="confirm-password" className="block text-xs font-bold uppercase tracking-wider text-[#F5F5F5]">
-                    Confirm Password
-                  </label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-[#9CA0A8] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      id="confirm-password"
-                      type={showConfirm ? 'text' : 'password'}
-                      required
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="Re-enter your password"
-                      className="mm-input pl-10 pr-10"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowConfirm((p) => !p)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9CA0A8] hover:text-[#F5F5F5] cursor-pointer"
-                      aria-label={showConfirm ? 'Hide password' : 'Show password'}
-                    >
-                      {showConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="mm-btn-primary w-full rounded-xl min-h-[48px] mt-2"
-                >
-                  <span>{isSubmitting ? 'ACTIVATING ACCOUNT...' : 'ACTIVATE ACCOUNT'}</span>
-                  {!isSubmitting && <ArrowRight className="w-4 h-4" />}
-                </button>
-              </form>
-            </>
-          )}
+            <AuthButton
+              type="submit"
+              variant="primary"
+              loading={isSubmitting}
+              loadingText="Activating account…"
+              className="mt-1"
+            >
+              <span>Activate Account</span>
+              {!isSubmitting && <ArrowRight className="w-4 h-4" aria-hidden="true" />}
+            </AuthButton>
+          </AuthForm>
         </div>
-      </main>
-    </div>
+      )}
+    </AuthLayout>
   );
 }
