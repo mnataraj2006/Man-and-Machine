@@ -47,18 +47,27 @@ function StatusBadge({ status }) {
 export default function PlatformTenantDetail({
   selectedDetail,
   detailLoading,
+  initialTab = 'OVERVIEW',
   plans = [],
   onCloseDetail,
   onRefreshDetail,
   onOpenEditModal,
   onUpdateStatus,
+  onRestoreTenant,
+  onCompleteOnboarding,
+  onSelectSection,
   onNotify,
   onSupportSessionChanged,
 }) {
-  const [activeTab, setActiveTab] = useState('OVERVIEW');
+  const [activeTab, setActiveTab] = useState(initialTab || 'OVERVIEW');
+  const [auditSearch, setAuditSearch] = useState('');
   const [statusModal, setStatusModal] = useState(null);
   const [statusReason, setStatusReason] = useState('');
   const [busy, setBusy] = useState(false);
+
+  React.useEffect(() => {
+    if (initialTab) setActiveTab(initialTab);
+  }, [initialTab]);
 
   // Subscription action modals
   const [assignModalOpen, setAssignModalOpen] = useState(false);
@@ -93,6 +102,7 @@ export default function PlatformTenantDetail({
   const financeSummary = selectedDetail?.financeSummary || {};
   const supportHistory = selectedDetail?.supportHistory || [];
   const auditHistory = selectedDetail?.auditHistory || [];
+  const migrationHistory = selectedDetail?.migrationHistory || [];
 
   const proposedPlan = useMemo(
     () => plans.find((p) => p._id === assignForm.planId) || null,
@@ -240,12 +250,15 @@ export default function PlatformTenantDetail({
 
   const tabs = [
     { id: 'OVERVIEW', label: 'Overview' },
-    { id: 'SUBSCRIPTION', label: 'Subscription & Limits' },
-    { id: 'FEATURES', label: 'Features' },
-    { id: 'USERS', label: `Users & Branches (${users.length}/${branches.length})` },
-    { id: 'DEVICES', label: `Devices & Connect (${devices.length})` },
+    { id: 'OWNER', label: 'Owner & Access' },
+    { id: 'SUBSCRIPTION', label: 'Subscription & Billing' },
+    { id: 'BRANCHES', label: `Branches (${branches.length})` },
+    { id: 'DEVICES', label: `Biometric Devices (${devices.length})` },
+    { id: 'CONNECT', label: `GymOS Connect (${bridges.length})` },
+    { id: 'FEATURES', label: 'Features & Limits' },
+    { id: 'MIGRATIONS', label: `Migrations (${migrationHistory.length})` },
     { id: 'SUPPORT', label: `Support (${supportHistory.length})` },
-    { id: 'ACTIVITY', label: 'Activity & Audit' },
+    { id: 'AUDIT', label: 'Activity & Audit' },
   ];
 
   return (
@@ -582,35 +595,122 @@ export default function PlatformTenantDetail({
         </div>
       )}
 
-      {/* DEVICES & CONNECT TAB */}
+      {/* DEVICES TAB */}
       {activeTab === 'DEVICES' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
+        <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-bold uppercase text-white flex items-center gap-2">
               <Cpu className="h-4 w-4 text-[#F24B3D]" /> Biometric Devices ({devices.length})
             </h3>
-            {devices.length === 0 ? <p className="text-[#9CA0A8]">No devices registered.</p> : devices.map((d) => (
-              <div key={d._id} className="rounded-lg border border-[#202027] bg-[#111114] p-3 flex justify-between">
+            {onSelectSection && (
+              <button type="button" onClick={() => onSelectSection('devices')} className="text-xs font-semibold text-[#F24B3D] hover:underline cursor-pointer">
+                Open Device Fleet →
+              </button>
+            )}
+          </div>
+          {devices.length === 0 ? <p className="text-[#9CA0A8]">No biometric devices registered for this gym.</p> : devices.map((d) => (
+            <div key={d._id} className="rounded-lg border border-[#202027] bg-[#111114] p-3 flex justify-between items-center">
+              <div>
+                <div className="font-semibold text-white">{d.deviceName} ({d.model})</div>
+                <div className="font-mono text-[#9CA0A8]">SN: {d.serialNumber} • Last seen: {formatDate(d.lastSeenAt)}</div>
+              </div>
+              <StatusBadge status={d.status} />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* GYM OS CONNECT TAB */}
+      {activeTab === 'CONNECT' && (
+        <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
+          <h3 className="text-sm font-bold uppercase text-white">GymOS Connect Bridges ({bridges.length})</h3>
+          {bridges.length === 0 ? <p className="text-[#9CA0A8]">No GymOS Connect bridges registered.</p> : bridges.map((b) => (
+            <div key={b._id} className="rounded-lg border border-[#202027] bg-[#111114] p-3 flex justify-between items-center">
+              <div>
+                <div className="font-semibold text-white">{b.bridgeName} ({b.bridgeId})</div>
+                <div className="font-mono text-[#9CA0A8]">v{b.softwareVersion || '2.0.0'} • Pending: {b.queuePending || 0} • Heartbeat: {formatDate(b.lastHeartbeatAt)}</div>
+              </div>
+              <StatusBadge status={b.status} />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* OWNER & ACCESS TAB */}
+      {activeTab === 'OWNER' && (
+        <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-bold uppercase text-white">Gym Owner &amp; Staff Accounts</h3>
+            {owner && owner.status !== 'ACTIVE' && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleResendInvitation}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#D62E1F] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+              >
+                <Mail className="h-3.5 w-3.5" /> Resend Activation Invitation
+              </button>
+            )}
+          </div>
+          {owner ? (
+            <div className="rounded-lg border border-[#202027] bg-[#111114] p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="font-semibold text-white">{owner.name} ({owner.role})</div>
+                <div className="text-[#9CA0A8]">{owner.email} • {owner.phone || '—'}</div>
+              </div>
+              <StatusBadge status={owner.status} />
+            </div>
+          ) : (
+            <p className="text-[#9CA0A8]">No primary owner account assigned.</p>
+          )}
+          <div className="space-y-2">
+            <div className="text-xs font-bold uppercase text-[#9CA0A8]">Gym Users ({users.length})</div>
+            {users.map((u) => (
+              <div key={u._id} className="rounded-lg border border-[#202027] bg-[#111114] p-3 flex justify-between items-center">
                 <div>
-                  <div className="font-semibold text-white">{d.deviceName} ({d.model})</div>
-                  <div className="font-mono text-[#9CA0A8]">SN: {d.serialNumber}</div>
+                  <div className="font-semibold text-white">{u.name}</div>
+                  <div className="text-[#9CA0A8]">{u.email} • {u.role}</div>
                 </div>
-                <StatusBadge status={d.status} />
+                <StatusBadge status={u.status} />
               </div>
             ))}
           </div>
-          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
-            <h3 className="text-sm font-bold uppercase text-white">GymOS Connect Bridges ({bridges.length})</h3>
-            {bridges.length === 0 ? <p className="text-[#9CA0A8]">No bridges registered.</p> : bridges.map((b) => (
-              <div key={b._id} className="rounded-lg border border-[#202027] bg-[#111114] p-3 flex justify-between">
-                <div>
-                  <div className="font-semibold text-white">{b.bridgeName} ({b.bridgeId})</div>
-                  <div className="font-mono text-[#9CA0A8]">v{b.softwareVersion || '2.0.0'} • Pending: {b.queuePending || 0}</div>
-                </div>
-                <StatusBadge status={b.status} />
+        </div>
+      )}
+
+      {/* BRANCHES TAB */}
+      {activeTab === 'BRANCHES' && (
+        <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
+          <h3 className="text-sm font-bold uppercase text-white">Branches ({branches.length})</h3>
+          {branches.length === 0 ? <p className="text-[#9CA0A8]">No branches registered for this gym.</p> : branches.map((b) => (
+            <div key={b._id} className="rounded-lg border border-[#202027] bg-[#111114] p-3 flex justify-between items-center">
+              <div>
+                <div className="font-semibold text-white">{b.name} ({b.code || 'MAIN'})</div>
+                <div className="text-[#9CA0A8]">{b.city || '—'} • {b.phone || '—'}</div>
               </div>
-            ))}
-          </div>
+              <StatusBadge status={b.isActive === false ? 'INACTIVE' : 'ACTIVE'} />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* MIGRATIONS TAB */}
+      {activeTab === 'MIGRATIONS' && (
+        <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
+          <h3 className="text-sm font-bold uppercase text-white">Migration History ({migrationHistory.length})</h3>
+          {migrationHistory.length === 0 ? (
+            <p className="text-[#9CA0A8]">No data migration sessions recorded for this gym.</p>
+          ) : migrationHistory.map((m) => (
+            <div key={m._id} className="rounded-lg border border-[#202027] bg-[#111114] p-3 flex flex-wrap justify-between items-center gap-2">
+              <div>
+                <div className="font-semibold text-white">{m.name || 'Migration Session'} ({m.migrationType})</div>
+                <div className="text-[#9CA0A8]">
+                  Total: {m.progress?.totalRecords ?? 0} • Success: {m.progress?.successCount ?? 0} • Failed: {m.progress?.failedCount ?? 0} • {formatDate(m.createdAt)}
+                </div>
+              </div>
+              <StatusBadge status={m.status} />
+            </div>
+          ))}
         </div>
       )}
 
@@ -633,14 +733,33 @@ export default function PlatformTenantDetail({
       )}
 
       {/* ACTIVITY & AUDIT TAB */}
-      {activeTab === 'ACTIVITY' && (
+      {(activeTab === 'ACTIVITY' || activeTab === 'AUDIT') && (
         <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
-          <h3 className="text-sm font-bold uppercase text-white flex items-center gap-2">
-            <Activity className="h-4 w-4 text-[#F24B3D]" /> Administrative Audit History ({auditHistory.length})
-          </h3>
-          {auditHistory.length === 0 ? <p className="text-[#9CA0A8]">No audit events recorded for this tenant.</p> : (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-bold uppercase text-white flex items-center gap-2">
+              <Activity className="h-4 w-4 text-[#F24B3D]" /> Administrative Audit History ({auditHistory.length})
+            </h3>
+            <input
+              type="text"
+              value={auditSearch}
+              onChange={(e) => setAuditSearch(e.target.value)}
+              placeholder="Filter audit events…"
+              className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-1.5 text-xs text-white"
+            />
+          </div>
+          {auditHistory.length === 0 ? <p className="text-[#9CA0A8]">No audit events recorded for this gym.</p> : (
             <div className="divide-y divide-[#202027]">
-              {auditHistory.map((log) => (
+              {auditHistory
+                .filter((log) => {
+                  if (!auditSearch.trim()) return true;
+                  const q = auditSearch.toLowerCase();
+                  return (
+                    String(log.action || '').toLowerCase().includes(q) ||
+                    String(log.reason || '').toLowerCase().includes(q) ||
+                    String(log.actorUserId?.name || log.actorRole || '').toLowerCase().includes(q)
+                  );
+                })
+                .map((log) => (
                 <div key={log._id} className="py-2.5 flex justify-between gap-3">
                   <div>
                     <span className="font-mono text-[#F24B3D]">{log.action}</span>

@@ -105,9 +105,27 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
   });
   const [tenantSearch, setTenantSearch] = useState('');
   const [tenantStatusFilter, setTenantStatusFilter] = useState('ALL');
+  const [tenantEnvironment, setTenantEnvironment] = useState('LIVE');
+  const [tenantTab, setTenantTab] = useState('directory');
+  const [tenantFilters, setTenantFilters] = useState({
+    subscriptionStatus: 'ALL',
+    planId: '',
+    onboardingStatus: 'ALL',
+    paymentStatus: 'ALL',
+    deviceConnectivity: 'ALL',
+    bridgeConnectivity: 'ALL',
+    from: '',
+    to: '',
+    upcomingRenewals: '',
+    sortBy: 'createdAt',
+    sortDir: 'desc',
+  });
   const [tenantPage, setTenantPage] = useState(1);
   const [tenantLimit, setTenantLimit] = useState(25);
+  const [tenantsLastRefreshed, setTenantsLastRefreshed] = useState(null);
+  const [tenantsExporting, setTenantsExporting] = useState(false);
   const [tenantsError, setTenantsError] = useState('');
+  const tenantsAbortRef = React.useRef(null);
   const [selectedTenantDetail, setSelectedTenantDetail] = useState(null);
   const [tenantDetailLoading, setTenantDetailLoading] = useState(false);
   const [devicesData, setDevicesData] = useState({ items: [] });
@@ -232,21 +250,42 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
           setDashboardLastRefreshed(res.refreshedAt || new Date().toISOString());
         }
       } else if (section === 'tenants') {
+        if (tenantsAbortRef.current) tenantsAbortRef.current.abort();
+        const controller = new AbortController();
+        tenantsAbortRef.current = controller;
         setTenantsError('');
         const [res, obRes, pRes] = await Promise.all([
-          platformService.listTenants({
-            search: tenantSearch,
-            status: tenantStatusFilter,
-            planId: tenantPlanFilter,
-            page: tenantPage,
-            limit: tenantLimit,
-          }),
-          platformService.getOnboardingOverview().catch(() => null),
+          platformService.listTenants(
+            {
+              search: tenantSearch,
+              status: tenantStatusFilter,
+              environment: tenantEnvironment,
+              tab: tenantTab === 'archived' ? 'archived' : 'directory',
+              planId: tenantFilters.planId || tenantPlanFilter,
+              subscriptionStatus: tenantFilters.subscriptionStatus,
+              onboardingStatus: tenantFilters.onboardingStatus,
+              paymentStatus: tenantFilters.paymentStatus,
+              deviceConnectivity: tenantFilters.deviceConnectivity,
+              bridgeConnectivity: tenantFilters.bridgeConnectivity,
+              from: tenantFilters.from,
+              to: tenantFilters.to,
+              upcomingRenewals: tenantFilters.upcomingRenewals,
+              sortBy: tenantFilters.sortBy,
+              sortDir: tenantFilters.sortDir,
+              page: tenantPage,
+              limit: tenantLimit,
+            },
+            { signal: controller.signal }
+          ),
+          platformService.getOnboardingOverview({ environment: tenantEnvironment }).catch(() => null),
           saasBillingService.listAllPlans().catch(() => ({ plans: [] })),
         ]);
-        setTenantsData(res);
-        if (obRes) setOnboardingData(obRes);
-        setTenantPlans(pRes.plans || []);
+        if (!controller.signal.aborted) {
+          setTenantsData(res);
+          setTenantsLastRefreshed(new Date().toISOString());
+          if (obRes) setOnboardingData(obRes);
+          setTenantPlans(pRes.plans || []);
+        }
         const deepTenantId = resolveTenantIdFromPath(activePath);
         if (deepTenantId) {
           setTenantDetailLoading(true);
@@ -337,7 +376,7 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
     } finally {
       setLoading(false);
     }
-  }, [section, tenantSearch, tenantStatusFilter, tenantPage, tenantLimit, dashboardPeriod, dashboardCustomRange, dashboardEnvironment, dashboardGymQuery, revenueFilters, deviceFilters, announcementFilters, supportFilters, activePath, showNotice]);
+  }, [section, tenantSearch, tenantStatusFilter, tenantEnvironment, tenantTab, tenantFilters, tenantPage, tenantLimit, dashboardPeriod, dashboardCustomRange, dashboardEnvironment, dashboardGymQuery, revenueFilters, deviceFilters, announcementFilters, supportFilters, activePath, showNotice]);
 
   useEffect(() => {
     if (section !== 'plans' && section !== 'not_found') {
@@ -657,12 +696,30 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
             error={tenantsError}
             search={tenantSearch}
             statusFilter={tenantStatusFilter}
+            environment={tenantEnvironment}
+            activeTab={tenantTab}
+            filters={tenantFilters}
             page={tenantPage}
             limit={tenantLimit}
+            lastRefreshedAt={tenantsLastRefreshed}
+            exporting={tenantsExporting}
             selectedDetail={selectedTenantDetail}
             detailLoading={tenantDetailLoading}
             onNotify={showNotice}
+            onSelectSection={handleSelectSection}
             onSupportSessionChanged={loadActiveSupportSessions}
+            onTabChange={(nextTab) => {
+              setTenantTab(nextTab);
+              setTenantPage(1);
+            }}
+            onEnvironmentChange={(nextEnv) => {
+              setTenantEnvironment(nextEnv);
+              setTenantPage(1);
+            }}
+            onFiltersChange={(nextFilters) => {
+              setTenantFilters(nextFilters);
+              setTenantPage(1);
+            }}
             onSearchChange={(val) => {
               setTenantSearch(val);
               setTenantPage(1);
@@ -671,6 +728,19 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
             onClearSearch={() => {
               setTenantSearch('');
               setTenantStatusFilter('ALL');
+              setTenantFilters({
+                subscriptionStatus: 'ALL',
+                planId: '',
+                onboardingStatus: 'ALL',
+                paymentStatus: 'ALL',
+                deviceConnectivity: 'ALL',
+                bridgeConnectivity: 'ALL',
+                from: '',
+                to: '',
+                upcomingRenewals: '',
+                sortBy: 'createdAt',
+                sortDir: 'desc',
+              });
               setTenantPage(1);
             }}
             onStatusChange={(val) => {
@@ -683,6 +753,26 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
               setTenantPage(1);
             }}
             onRefresh={loadSection}
+            onExportCsv={async () => {
+              setTenantsExporting(true);
+              try {
+                await platformService.exportTenantsCsv(
+                  {
+                    search: tenantSearch,
+                    status: tenantStatusFilter,
+                    environment: tenantEnvironment,
+                    tab: tenantTab === 'archived' ? 'archived' : 'directory',
+                    ...tenantFilters,
+                  },
+                  `gymos-gyms-${tenantEnvironment.toLowerCase()}.csv`
+                );
+                showNotice('success', 'Gym directory exported');
+              } catch (err) {
+                showNotice('error', err.message || 'Failed to export gym directory');
+              } finally {
+                setTenantsExporting(false);
+              }
+            }}
             onOpenDetail={async (tenantId) => {
               if (onNavigate) onNavigate(`/platform/tenants/${tenantId}`);
               setTenantDetailLoading(true);
@@ -690,7 +780,7 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
                 const detail = await platformService.getTenantDetails(tenantId);
                 setSelectedTenantDetail(detail);
               } catch (err) {
-                showNotice('error', err.message || 'Failed to load tenant details');
+                showNotice('error', err.message || 'Failed to load gym details');
               } finally {
                 setTenantDetailLoading(false);
               }
@@ -700,18 +790,29 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
               if (onNavigate) onNavigate('/platform/tenants');
             }}
             onCreateTenant={async (payload) => {
-              await platformService.createTenant(payload);
-              showNotice('success', 'Tenant created successfully.');
+              const created = await platformService.createTenant(payload);
+              showNotice('success', 'Gym provisioned successfully.');
               await loadSection();
+              return created;
             }}
             onUpdateTenant={async (tenantId, payload) => {
               await platformService.updateTenant(tenantId, payload);
-              showNotice('success', 'Tenant updated successfully.');
+              showNotice('success', 'Gym updated successfully.');
               await loadSection();
             }}
             onUpdateStatus={async (tenantId, status, reason) => {
               await platformService.updateTenantStatus(tenantId, { status, reason });
-              showNotice('success', `Tenant status updated to ${status}.`);
+              showNotice('success', `Gym status updated to ${status}.`);
+              await loadSection();
+            }}
+            onRestoreTenant={async (tenantId, reason) => {
+              await platformService.restoreTenant(tenantId, { reason });
+              showNotice('success', 'Archived gym restored.');
+              await loadSection();
+            }}
+            onCompleteOnboarding={async (tenantId) => {
+              await platformService.completeTenantOnboarding(tenantId);
+              showNotice('success', 'Gym onboarding marked as completed.');
               await loadSection();
             }}
           />

@@ -88,9 +88,37 @@ class PlatformService {
     });
   }
 
-  listTenants(params = {}) {
-    const qs = new URLSearchParams(params).toString();
-    return this.request(`/tenants${qs ? `?${qs}` : ''}`);
+  listTenants(params = {}, options = {}) {
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+    const qs = new URLSearchParams(clean).toString();
+    return this.request(`/tenants${qs ? `?${qs}` : ''}`, options);
+  }
+
+  async exportTenantsCsv(params = {}, filename = 'gymos-gyms.csv') {
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+    const qs = new URLSearchParams(clean).toString();
+    const response = await fetch(`${API_BASE_URL}/platform/tenants/export-csv${qs ? `?${qs}` : ''}`, {
+      headers: { Authorization: this.getAuthHeaders().Authorization },
+    });
+    if (!response.ok) {
+      if (response.status === 401) {
+        authService.logout();
+        if (window.location.pathname !== '/login') {
+          window.location.href = '/login';
+        }
+      }
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.message || `Export failed (${response.status})`);
+    }
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', filename);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
   }
 
   getTenantDetails(tenantId) {
@@ -115,6 +143,19 @@ class PlatformService {
     return this.request(`/tenants/${tenantId}/status`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
+    });
+  }
+
+  restoreTenant(tenantId, payload) {
+    return this.request(`/tenants/${tenantId}/restore`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  completeTenantOnboarding(tenantId) {
+    return this.request(`/tenants/${tenantId}/complete-onboarding`, {
+      method: 'POST',
     });
   }
 
@@ -262,8 +303,10 @@ class PlatformService {
     return this.request(`/users/${id}`, { method: 'PATCH', body: JSON.stringify(payload) });
   }
 
-  getOnboardingOverview() {
-    return this.request('/onboarding');
+  getOnboardingOverview(params = {}) {
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+    const qs = new URLSearchParams(clean).toString();
+    return this.request(`/onboarding${qs ? `?${qs}` : ''}`);
   }
 
   retryOnboardingProvisioning(registrationId) {
