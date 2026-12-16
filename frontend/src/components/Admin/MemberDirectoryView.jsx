@@ -33,6 +33,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import PortalActionMenu from '../Common/PortalActionMenu.jsx';
+import SortDropdown, { SortColumnHeader } from '../Common/SortDropdown.jsx';
 import DeletedMembersPanel from './DeletedMembersPanel.jsx';
 import useMediaQuery from '../../hooks/useMediaQuery.js';
 
@@ -64,8 +65,8 @@ export const MEMBER_SORT_OPTIONS = [
   { id: 'expiryDate_desc', label: 'Expiry date (latest first)', sortBy: 'expiryDate', sortOrder: 'desc' },
   { id: 'lastAttendanceAt_desc', label: 'Last attendance (most recent first)', sortBy: 'lastAttendanceAt', sortOrder: 'desc' },
   { id: 'lastAttendanceAt_asc', label: 'Last attendance (oldest first)', sortBy: 'lastAttendanceAt', sortOrder: 'asc' },
-  { id: 'membershipStatus_asc', label: 'Membership status', sortBy: 'membershipStatus', sortOrder: 'asc' },
-  { id: 'biometricStatus_asc', label: 'Biometric enrollment status', sortBy: 'biometricStatus', sortOrder: 'asc' },
+  { id: 'membershipStatus_asc', label: 'Membership status', sortBy: 'membershipStatus', sortOrder: 'asc', singleDirection: true },
+  { id: 'biometricStatus_asc', label: 'Biometric enrollment status', sortBy: 'biometricStatus', sortOrder: 'asc', singleDirection: true },
 ];
 
 const SORTABLE_COLUMN_FIELDS = {
@@ -264,7 +265,6 @@ export default function MemberDirectoryView({
   });
 
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
-  const [showSortMenu, setShowSortMenu] = useState(false);
   const [showColumnSettings, setShowColumnSettings] = useState(false);
   const [openRowMenuId, setOpenRowMenuId] = useState(null);
   const [selectedIds, setSelectedIds] = useState([]);
@@ -281,7 +281,6 @@ export default function MemberDirectoryView({
   const [bulkBioResult, setBulkBioResult] = useState(null);
 
   const colMenuRef = useRef(null);
-  const sortMenuRef = useRef(null);
 
   useEffect(() => {
     const clear = () => {
@@ -313,7 +312,6 @@ export default function MemberDirectoryView({
   useEffect(() => {
     const closeMenus = () => {
       setOpenRowMenuId(null);
-      setShowSortMenu(false);
       setShowColumnSettings(false);
     };
     const onKey = (e) => {
@@ -890,106 +888,21 @@ export default function MemberDirectoryView({
               Filters
             </button>
 
-            <div className="relative" ref={sortMenuRef} onClick={(e) => e.stopPropagation()}>
-              {(() => {
-                const activeSortOption = MEMBER_SORT_OPTIONS.find(
-                  (opt) => opt.sortBy === sortBy && opt.sortOrder === sortOrder
-                );
-                const isCustomSort = sortBy !== 'createdAt' || sortOrder !== 'desc';
-                return (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowSortMenu((p) => !p);
-                        setShowColumnSettings(false);
-                      }}
-                      aria-haspopup="listbox"
-                      aria-expanded={showSortMenu}
-                      aria-label={
-                        activeSortOption
-                          ? `Sort by: ${activeSortOption.label}`
-                          : 'Sort by'
-                      }
-                      className={`min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium border cursor-pointer ${
-                        showSortMenu || isCustomSort
-                          ? 'bg-red-50/60 border-[#D62E1F]/40 text-[#D62E1F]'
-                          : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
-                      }`}
-                    >
-                      <ArrowUpDown className="w-3.5 h-3.5 shrink-0" />
-                      <span>Sort by</span>
-                      {isCustomSort && activeSortOption && (
-                        <span className="hidden md:inline text-[12px] font-normal text-slate-600 max-w-[130px] truncate">
-                          · {activeSortOption.label}
-                        </span>
-                      )}
-                    </button>
-                    {showSortMenu && (
-                      <div
-                        role="listbox"
-                        aria-label="Sort members"
-                        className="absolute left-0 sm:left-auto sm:right-0 top-full mt-1.5 z-30 w-72 max-w-[calc(100vw-2rem)] bg-white border border-slate-200 rounded-lg shadow-lg p-2 space-y-1"
-                      >
-                        <div className="flex items-center justify-between px-2 py-1.5 border-b border-slate-100">
-                          <span className="text-[13px] font-semibold text-slate-900">Sort Members</span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (onResetSort) onResetSort();
-                              else onSortChange('createdAt', 'desc');
-                              setShowSortMenu(false);
-                            }}
-                            disabled={!isCustomSort}
-                            className="inline-flex items-center gap-1 text-[12px] font-medium text-[#D62E1F] hover:underline disabled:opacity-40 disabled:no-underline cursor-pointer disabled:cursor-default"
-                          >
-                            <RotateCcw className="w-3 h-3" />
-                            Reset to Default
-                          </button>
-                        </div>
-                        <div className="max-h-72 overflow-y-auto py-0.5 space-y-0.5">
-                          {MEMBER_SORT_OPTIONS.map((opt) => {
-                            const isSelected =
-                              opt.sortBy === sortBy &&
-                              (opt.sortBy === 'membershipStatus' || opt.sortBy === 'biometricStatus'
-                                ? true
-                                : opt.sortOrder === sortOrder);
-                            return (
-                              <button
-                                key={opt.id}
-                                type="button"
-                                role="option"
-                                aria-selected={isSelected}
-                                onClick={() => {
-                                  onSortChange(opt.sortBy, opt.sortOrder);
-                                  setShowSortMenu(false);
-                                }}
-                                className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-md text-left text-[13px] transition-colors cursor-pointer ${
-                                  isSelected
-                                    ? 'bg-red-50 text-[#D62E1F] font-semibold'
-                                    : 'text-slate-700 hover:bg-slate-50'
-                                }`}
-                              >
-                                <span className="truncate">{opt.label}</span>
-                                {isSelected && <Check className="w-3.5 h-3.5 shrink-0 text-[#D62E1F]" />}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-                  </>
-                );
-              })()}
-            </div>
+            <SortDropdown
+              title="Sort Members"
+              options={MEMBER_SORT_OPTIONS}
+              sortBy={sortBy}
+              sortOrder={sortOrder}
+              defaultSortBy="createdAt"
+              defaultSortOrder="desc"
+              onChange={onSortChange}
+              onReset={onResetSort}
+            />
 
             <div className="relative" ref={colMenuRef} onClick={(e) => e.stopPropagation()}>
               <button
                 type="button"
-                onClick={() => {
-                  setShowColumnSettings((p) => !p);
-                  setShowSortMenu(false);
-                }}
+                onClick={() => setShowColumnSettings((p) => !p)}
                 className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
                 <Columns3 className="w-3.5 h-3.5" />
@@ -1493,29 +1406,16 @@ export default function MemberDirectoryView({
                   </th>
                   {visibleColumns.map((col) => {
                     const sortField = SORTABLE_COLUMN_FIELDS[col.key] || null;
-                    const sortable = Boolean(sortField);
-                    const isActiveSort = sortable && sortBy === sortField;
                     return (
                       <th key={col.key} className="py-3 px-3 whitespace-nowrap">
-                        {sortable ? (
-                          <button
-                            type="button"
-                            onClick={() => onSortChange(sortField)}
-                            className={`inline-flex items-center gap-1 hover:text-slate-900 cursor-pointer ${
-                              isActiveSort ? 'text-[#D62E1F]' : ''
-                            }`}
-                          >
-                            <span>{col.label}</span>
-                            {isActiveSort ? (
-                              sortOrder === 'asc' ? (
-                                <ArrowUp className="w-3.5 h-3.5 text-[#D62E1F]" />
-                              ) : (
-                                <ArrowDown className="w-3.5 h-3.5 text-[#D62E1F]" />
-                              )
-                            ) : (
-                              <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
-                            )}
-                          </button>
+                        {sortField ? (
+                          <SortColumnHeader
+                            label={col.label}
+                            field={sortField}
+                            sortBy={sortBy}
+                            sortOrder={sortOrder}
+                            onSort={onSortChange}
+                          />
                         ) : (
                           col.label
                         )}

@@ -416,8 +416,8 @@ export default function Employees({ onNavigate }) {
       </div>
 
       {/* SEARCH & FILTERS */}
-      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="relative">
+      <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-3.5 flex flex-wrap xl:flex-nowrap items-center gap-2.5">
+        <div className="relative flex-1 min-w-[220px]">
           <Search className="w-4 h-4 text-[#9CA0A8] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
@@ -437,7 +437,7 @@ export default function Employees({ onNavigate }) {
             setBranchFilter(e.target.value);
             setPage(1);
           }}
-          className="mm-select"
+          className="mm-select w-full sm:w-auto sm:min-w-[140px]"
         >
           <option value="ALL">All Branches</option>
           {branches.map((b) => (
@@ -453,7 +453,7 @@ export default function Employees({ onNavigate }) {
             setDepartmentFilter(e.target.value);
             setPage(1);
           }}
-          className="mm-select"
+          className="mm-select w-full sm:w-auto sm:min-w-[155px]"
         >
           <option value="ALL">All Departments</option>
           {overview.departments.map((dept) => (
@@ -469,7 +469,7 @@ export default function Employees({ onNavigate }) {
             setStatusFilter(e.target.value);
             setPage(1);
           }}
-          className="mm-select"
+          className="mm-select w-full sm:w-auto sm:min-w-[135px]"
         >
           <option value="ALL">All Statuses</option>
           <option value="ACTIVE">Active</option>
@@ -481,7 +481,6 @@ export default function Employees({ onNavigate }) {
         </select>
 
         <SortDropdown
-          theme="dark"
           title={viewMode === 'deleted' ? 'Sort Deleted Employees' : 'Sort Employees'}
           options={viewMode === 'deleted' ? DELETED_EMPLOYEE_SORT_OPTIONS : ACTIVE_EMPLOYEE_SORT_OPTIONS}
           sortBy={sortBy}
@@ -490,6 +489,7 @@ export default function Employees({ onNavigate }) {
           defaultSortOrder="desc"
           onChange={handleSortChange}
           onReset={handleResetSort}
+          buttonHeightClass="h-[38px]"
         />
       </div>
 

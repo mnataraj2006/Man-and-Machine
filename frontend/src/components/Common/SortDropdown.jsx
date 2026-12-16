@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { ArrowUpDown, ArrowUp, ArrowDown, Check, RotateCcw } from 'lucide-react';
 
 export function SortColumnHeader({
@@ -7,31 +7,26 @@ export function SortColumnHeader({
   sortBy,
   sortOrder,
   onSort,
-  theme = 'light',
   className = '',
 }) {
   const isActive = sortBy === field;
-  const activeColor = theme === 'dark' ? 'text-[#F24B3D]' : 'text-[#D62E1F]';
-  const hoverColor = theme === 'dark' ? 'hover:text-white' : 'hover:text-slate-900';
-  const idleIconColor = theme === 'dark' ? 'text-[#6E737D]' : 'text-slate-400';
 
   return (
     <button
       type="button"
       onClick={() => onSort(field)}
-      className={`inline-flex items-center gap-1 cursor-pointer transition-colors ${hoverColor} ${
-        isActive ? activeColor : ''
-      } ${className}`}
+      style={isActive ? { color: 'var(--accent-primary)' } : undefined}
+      className={`inline-flex items-center gap-1 cursor-pointer transition-colors hover:opacity-90 ${className}`}
     >
       <span>{label}</span>
       {isActive ? (
         sortOrder === 'asc' ? (
-          <ArrowUp className={`w-3.5 h-3.5 shrink-0 ${activeColor}`} />
+          <ArrowUp className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-primary)' }} />
         ) : (
-          <ArrowDown className={`w-3.5 h-3.5 shrink-0 ${activeColor}`} />
+          <ArrowDown className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-primary)' }} />
         )
       ) : (
-        <ArrowUpDown className={`w-3.5 h-3.5 shrink-0 ${idleIconColor}`} />
+        <ArrowUpDown className="w-3.5 h-3.5 shrink-0 opacity-60" />
       )}
     </button>
   );
@@ -46,11 +41,19 @@ export default function SortDropdown({
   onChange,
   onReset,
   title = 'Sort by',
-  theme = 'light',
+  buttonHeightClass = 'min-h-[38px]',
   className = '',
 }) {
   const [open, setOpen] = useState(false);
-  const menuRef = useRef(null);
+  const [hoveredId, setHoveredId] = useState(null);
+  const [placement, setPlacement] = useState({
+    vertical: 'bottom',
+    horizontal: 'right',
+    maxListHeight: 288,
+  });
+
+  const containerRef = useRef(null);
+  const buttonRef = useRef(null);
 
   useEffect(() => {
     const close = () => setOpen(false);
@@ -65,30 +68,47 @@ export default function SortDropdown({
     };
   }, []);
 
+  useLayoutEffect(() => {
+    if (!open || !buttonRef.current) return;
+
+    const updatePosition = () => {
+      if (!buttonRef.current) return;
+      const rect = buttonRef.current.getBoundingClientRect();
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const panelWidth = Math.min(288, vw - 24);
+      const spaceBelow = vh - rect.bottom - 16;
+      const spaceAbove = rect.top - 16;
+
+      const vertical = spaceBelow < 240 && spaceAbove > spaceBelow ? 'top' : 'bottom';
+      const availableVertical = vertical === 'bottom' ? spaceBelow : spaceAbove;
+      const maxListHeight = Math.max(160, Math.min(288, availableVertical - 52));
+
+      // Prefer right-aligned to the button unless that would clip off the left edge
+      let horizontal = 'right';
+      if (rect.right - panelWidth < 12) {
+        horizontal = rect.left + panelWidth <= vw - 12 ? 'left' : 'left';
+      }
+
+      setPlacement({ vertical, horizontal, maxListHeight });
+    };
+
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [open]);
+
   const isCustomSort = sortBy !== defaultSortBy || sortOrder !== defaultSortOrder;
   const activeOption =
     options.find((opt) => opt.sortBy === sortBy && opt.sortOrder === sortOrder) ||
     options.find((opt) => opt.sortBy === sortBy && opt.singleDirection);
 
-  const isDark = theme === 'dark';
-
-  const buttonClasses = isDark
-    ? open || isCustomSort
-      ? 'bg-[#D62E1F]/15 border-[#F24B3D]/50 text-[#F24B3D]'
-      : 'bg-[#16161A] border-[#2A2A32] text-[#E5E7EB] hover:border-[#3A3A44] hover:text-white'
-    : open || isCustomSort
-      ? 'bg-red-50/60 border-[#D62E1F]/40 text-[#D62E1F]'
-      : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50';
-
-  const panelClasses = isDark
-    ? 'bg-[#16161A] border-[#2A2A32] shadow-2xl'
-    : 'bg-white border-slate-200 shadow-lg';
-
-  const headerBorderClasses = isDark ? 'border-[#25252D]' : 'border-slate-100';
-  const titleClasses = isDark ? 'text-white' : 'text-slate-900';
-  const subLabelClasses = isDark ? 'text-[#9CA0A8]' : 'text-slate-600';
-
   const handleReset = () => {
+    if (!isCustomSort) return;
     if (onReset) onReset();
     else onChange(defaultSortBy, defaultSortOrder);
     setOpen(false);
@@ -97,19 +117,38 @@ export default function SortDropdown({
   const DirectionIcon =
     sortOrder === 'asc' ? ArrowUp : sortOrder === 'desc' ? ArrowDown : ArrowUpDown;
 
+  const isHighlighted = open || isCustomSort;
+
+  const panelPositionStyle = {
+    ...(placement.vertical === 'top'
+      ? { bottom: 'calc(100% + 6px)' }
+      : { top: 'calc(100% + 6px)' }),
+    ...(placement.horizontal === 'left' ? { left: 0 } : { right: 0 }),
+    width: 'min(18rem, calc(100vw - 1.5rem))',
+    backgroundColor: 'var(--bg-card)',
+    borderColor: 'var(--border-primary)',
+    boxShadow: 'var(--shadow-elevated)',
+  };
+
   return (
     <div
-      className={`relative ${className}`}
-      ref={menuRef}
+      className={`relative shrink-0 ${className}`}
+      ref={containerRef}
       onClick={(e) => e.stopPropagation()}
     >
       <button
+        ref={buttonRef}
         type="button"
         onClick={() => setOpen((p) => !p)}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={activeOption ? `Sort by: ${activeOption.label}` : 'Sort by'}
-        className={`min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium border cursor-pointer transition-colors ${buttonClasses}`}
+        style={{
+          backgroundColor: isHighlighted ? 'var(--accent-soft)' : 'var(--bg-card)',
+          borderColor: isHighlighted ? 'var(--accent-primary)' : 'var(--border-primary)',
+          color: isHighlighted ? 'var(--accent-primary)' : 'var(--text-primary)',
+        }}
+        className={`${buttonHeightClass} inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium border cursor-pointer transition-colors whitespace-nowrap`}
       >
         {isCustomSort ? (
           <DirectionIcon className="w-3.5 h-3.5 shrink-0" />
@@ -119,7 +158,8 @@ export default function SortDropdown({
         <span>Sort by</span>
         {activeOption && (
           <span
-            className={`hidden md:inline text-[12px] font-normal max-w-[155px] truncate ${subLabelClasses}`}
+            className="hidden 2xl:inline text-[12px] font-normal max-w-[130px] truncate"
+            style={{ color: isHighlighted ? 'var(--accent-primary)' : 'var(--text-secondary)' }}
           >
             · {activeOption.label}
           </span>
@@ -130,35 +170,58 @@ export default function SortDropdown({
         <div
           role="listbox"
           aria-label={title}
-          className={`absolute left-0 sm:left-auto sm:right-0 top-full mt-1.5 z-30 w-72 max-w-[calc(100vw-2rem)] border rounded-lg p-2 space-y-1 ${panelClasses}`}
+          style={panelPositionStyle}
+          className="absolute z-50 border rounded-lg p-2 space-y-1"
         >
-          <div className={`flex items-center justify-between px-2 py-1.5 border-b ${headerBorderClasses}`}>
-            <span className={`text-[13px] font-semibold ${titleClasses}`}>{title}</span>
+          <div
+            className="flex items-center justify-between gap-2 px-2 py-1.5 border-b"
+            style={{ borderColor: 'var(--border-secondary)' }}
+          >
+            <span
+              className="text-[13px] font-semibold"
+              style={{ color: 'var(--text-primary)' }}
+            >
+              {title}
+            </span>
             <button
               type="button"
               onClick={handleReset}
               disabled={!isCustomSort}
-              className={`inline-flex items-center gap-1 text-[12px] font-medium hover:underline disabled:opacity-40 disabled:no-underline cursor-pointer disabled:cursor-default ${
-                isDark ? 'text-[#F24B3D]' : 'text-[#D62E1F]'
+              style={{
+                color: isCustomSort ? 'var(--accent-primary)' : 'var(--text-muted)',
+                opacity: isCustomSort ? 1 : 0.5,
+              }}
+              className={`inline-flex items-center gap-1 text-[12px] font-medium transition-opacity ${
+                isCustomSort ? 'hover:underline cursor-pointer' : 'cursor-not-allowed'
               }`}
             >
-              <RotateCcw className="w-3 h-3" />
-              Reset to Default
+              <RotateCcw className="w-3 h-3 shrink-0" />
+              <span>Reset to Default</span>
             </button>
           </div>
 
-          <div className="max-h-72 overflow-y-auto py-0.5 space-y-0.5">
+          <div
+            style={{ maxHeight: `${placement.maxListHeight}px` }}
+            className="overflow-y-auto overscroll-contain py-0.5 space-y-0.5 pr-0.5"
+          >
             {options.map((opt) => {
               const isSelected = opt.singleDirection
                 ? opt.sortBy === sortBy
                 : opt.sortBy === sortBy && opt.sortOrder === sortOrder;
-              const optionClasses = isSelected
-                ? isDark
-                  ? 'bg-[#D62E1F]/15 text-[#F24B3D] font-semibold'
-                  : 'bg-red-50 text-[#D62E1F] font-semibold'
-                : isDark
-                  ? 'text-[#D1D5DB] hover:bg-[#1E1E24]'
-                  : 'text-slate-700 hover:bg-slate-50';
+              const isHovered = hoveredId === opt.id;
+              const isDisabled = Boolean(opt.disabled);
+
+              let bgColor = 'transparent';
+              let textColor = 'var(--text-primary)';
+              if (isDisabled) {
+                textColor = 'var(--text-muted)';
+              } else if (isSelected) {
+                bgColor = 'var(--accent-soft)';
+                textColor = 'var(--accent-primary)';
+              } else if (isHovered) {
+                bgColor = 'var(--bg-hover)';
+                textColor = 'var(--text-primary)';
+              }
 
               return (
                 <button
@@ -166,16 +229,28 @@ export default function SortDropdown({
                   type="button"
                   role="option"
                   aria-selected={isSelected}
+                  disabled={isDisabled}
+                  onMouseEnter={() => setHoveredId(opt.id)}
+                  onMouseLeave={() => setHoveredId(null)}
                   onClick={() => {
+                    if (isDisabled) return;
                     onChange(opt.sortBy, opt.sortOrder);
                     setOpen(false);
                   }}
-                  className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-md text-left text-[13px] transition-colors cursor-pointer ${optionClasses}`}
+                  style={{
+                    backgroundColor: bgColor,
+                    color: textColor,
+                    opacity: isDisabled ? 0.5 : 1,
+                  }}
+                  className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-md text-left text-[13px] transition-colors ${
+                    isSelected ? 'font-semibold' : 'font-normal'
+                  } ${isDisabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                 >
                   <span className="truncate">{opt.label}</span>
                   {isSelected && (
                     <Check
-                      className={`w-3.5 h-3.5 shrink-0 ${isDark ? 'text-[#F24B3D]' : 'text-[#D62E1F]'}`}
+                      className="w-3.5 h-3.5 shrink-0"
+                      style={{ color: 'var(--accent-primary)' }}
                     />
                   )}
                 </button>
