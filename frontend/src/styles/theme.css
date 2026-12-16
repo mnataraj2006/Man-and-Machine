@@ -33,6 +33,9 @@ html[data-theme="dark"] {
   --warning: #FBBF24;
   --danger: #F87171;
   --info: #60A5FA;
+  --banner-warning-bg: rgba(245, 158, 11, 0.12);
+  --banner-warning-border: rgba(245, 158, 11, 0.32);
+  --banner-warning-text: #FDE68A;
 
   --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.28);
   --shadow-elevated: 0 14px 36px rgba(0, 0, 0, 0.55);
@@ -87,6 +90,9 @@ html[data-theme="light"] {
   --warning: #B45309;
   --danger: #B91C1C;
   --info: #1D4ED8;
+  --banner-warning-bg: #FFFBEB;
+  --banner-warning-border: #FDE68A;
+  --banner-warning-text: #92400E;
 
   --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
   --shadow-elevated: 0 12px 32px rgba(15, 23, 42, 0.14);
