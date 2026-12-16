@@ -721,6 +721,8 @@ export default function PlatformTenantsView({
                   ? 'No archived gyms'
                   : hasFilters
                   ? 'No gyms match your search or filters'
+                  : (tenantsData?.countsByEnvironment?.total || 0) > 0
+                  ? 'No gyms in this environment scope'
                   : 'No registered gyms yet'}
               </p>
               <p className="text-xs text-[#9CA0A8]">
@@ -728,8 +730,30 @@ export default function PlatformTenantsView({
                   ? 'Try adjusting or clearing your filters.'
                   : activeTab === 'archived'
                   ? 'Archived gyms remain recoverable here.'
+                  : (tenantsData?.countsByEnvironment?.total || 0) > 0
+                  ? `${tenantsData.countsByEnvironment.live} Production gym(s) and ${tenantsData.countsByEnvironment.sandbox} Sandbox gym(s) exist.`
                   : 'Click Onboard Gym to provision a new gym organization.'}
               </p>
+              {!hasFilters && activeTab !== 'archived' && (tenantsData?.countsByEnvironment?.total || 0) > 0 && (
+                <div className="mt-2 flex flex-wrap justify-center gap-2">
+                  {tenantsData.countsByEnvironment.sandbox > 0 && environment !== 'SANDBOX' && (
+                    <button
+                      type="button"
+                      onClick={() => onEnvironmentChange?.('SANDBOX')}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-200 cursor-pointer"
+                    >
+                      View Sandbox Gyms ({tenantsData.countsByEnvironment.sandbox})
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onEnvironmentChange?.('ALL')}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#D62E1F] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                  >
+                    View All Gyms
+                  </button>
+                </div>
+              )}
               {hasFilters && (
                 <button
                   type="button"
@@ -1065,29 +1089,58 @@ export default function PlatformTenantsView({
             <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-3">
               <h3 className="text-xs font-bold uppercase tracking-wider text-white">Self-Registration Provisioning Queue</h3>
               <div className="space-y-2">
-                {pendingRegistrations.map((reg) => (
-                  <div key={reg._id} className="rounded-lg border border-[#24242C] bg-[#111114] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <div>
-                      <div className="font-semibold text-white">{reg.gymName}</div>
-                      <div className="text-[11px] text-[#9CA0A8]">{reg.owner?.email} • {reg.status}</div>
+                {pendingRegistrations.map((reg) => {
+                  const provStatus = reg.provisioningStatus || reg.status || 'PENDING';
+                  const failMsg = reg.failureReason || reg.payment?.failureReason || reg.provisioningError || '';
+                  const targetGymId = reg.activatedTenantId || reg.provisionedTenantId || null;
+                  return (
+                    <div key={reg._id} className="rounded-lg border border-[#24242C] bg-[#111114] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="font-semibold text-white">
+                          {reg.gym?.name || reg.gymName || '—'}{' '}
+                          <span className="font-mono text-[11px] text-[#9CA0A8]">({reg.registrationRef})</span>
+                        </div>
+                        <div className="text-[11px] text-[#9CA0A8]">
+                          {reg.owner?.email} • {reg.planId?.name || 'Plan'} ({reg.environment || 'SANDBOX'}) • Payment: {reg.payment?.status || 'PENDING'} • Provisioning: <strong className="text-white">{provStatus}</strong>
+                        </div>
+                        {failMsg && (
+                          <div className="text-[11px] text-rose-400 truncate max-w-xl" title={failMsg}>{failMsg}</div>
+                        )}
+                        {(reg.lastAttemptAt || reg.updatedAt) && (
+                          <div className="text-[10px] text-[#6B7280]">Last attempt: {formatDate(reg.lastAttemptAt || reg.updatedAt)}</div>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {reg.payment?.status === 'CAPTURED' && provStatus !== 'COMPLETED' && provStatus !== 'PROVISIONED' && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await platformService.retryOnboardingProvisioning(reg._id);
+                                onNotify?.('success', `Provisioned ${reg.gym?.name || reg.registrationRef}.`);
+                                onRefresh?.();
+                              } catch (err) {
+                                onNotify?.('error', err.message || 'Retry failed');
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#D62E1F] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                          >
+                            <RotateCcw className="h-3 w-3" /> Retry Provisioning
+                          </button>
+                        )}
+                        {targetGymId && (
+                          <button
+                            type="button"
+                            onClick={() => openGymDetailWithTab(targetGymId, 'OVERVIEW')}
+                            className="rounded-lg border border-[#2A2A32] px-3 py-1.5 text-xs text-white hover:border-[#F24B3D] cursor-pointer"
+                          >
+                            Open Gym
+                          </button>
+                        )}
+                      </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        try {
-                          await platformService.retryOnboardingProvisioning(reg._id);
-                          onNotify?.('success', 'Provisioning retried successfully.');
-                          onRefresh?.();
-                        } catch (err) {
-                          onNotify?.('error', err.message || 'Retry failed');
-                        }
-                      }}
-                      className="rounded-lg bg-[#D62E1F] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
-                    >
-                      Retry Provisioning
-                    </button>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}

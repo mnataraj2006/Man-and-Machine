@@ -1512,7 +1512,6 @@ async function listTenants(query = {}) {
     }
     if (Object.keys(filter.createdAt).length === 0) delete filter.createdAt;
   }
-
   if (search && String(search).trim()) {
     const cleanSearch = String(search).trim();
     const rx = new RegExp(cleanSearch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
@@ -1544,9 +1543,11 @@ async function listTenants(query = {}) {
   }
 
   // Fetch matching tenants in environment for summary + secondary filters (scalable lean projection)
-  const [envAllTenants, candidateTenants] = await Promise.all([
+  const [envAllTenants, candidateTenants, liveCount, sandboxCount] = await Promise.all([
     Tenant.find(envFilter).select('_id status onboarding isTestTenant createdAt').lean(),
     Tenant.find(filter).sort({ createdAt: -1 }).lean(),
+    Tenant.countDocuments({ isTestTenant: { $ne: true }, status: { $ne: 'ARCHIVED' } }),
+    Tenant.countDocuments({ isTestTenant: true, status: { $ne: 'ARCHIVED' } }),
   ]);
 
   const envAllIds = envAllTenants.map((t) => t._id);
@@ -1812,6 +1813,11 @@ async function listTenants(query = {}) {
 
   return {
     environment: envMode,
+    countsByEnvironment: {
+      live: liveCount,
+      sandbox: sandboxCount,
+      total: liveCount + sandboxCount,
+    },
     summary,
     items: pagedItems,
     pagination: {
@@ -2569,6 +2575,12 @@ async function listPlatformBillingPayments({
   ]);
 
   return {
+    environment: envMode,
+    countsByEnvironment: {
+      live: liveCount,
+      sandbox: sandboxCount,
+      total: liveCount + sandboxCount,
+    },
     items,
     pagination: {
       page: safePage,
@@ -3907,17 +3919,25 @@ async function getOnboardingOverview({ environment = 'LIVE' } = {}) {
     };
   });
 
+  const enrichedPendingRegs = pendingRegs.map((reg) => ({
+    ...reg,
+    provisioningStatus: reg.status,
+    failureReason: reg.payment?.failureReason || '',
+    lastAttemptAt: reg.updatedAt || reg.createdAt,
+  }));
+
   return {
     environment: envMode,
     summary,
     tenants: tenantProgress,
-    pendingRegistrations: pendingRegs,
+    pendingRegistrations: enrichedPendingRegs,
   };
 }
 
 async function retryOnboardingProvisioning(registrationId, actor, req = null) {
   const PendingGymRegistration = require('../models/PendingGymRegistration');
   const publicGymRegistrationService = require('./publicGymRegistrationService');
+  const entitlementService = require('./saasUsageEntitlementService');
 
   const reg = await PendingGymRegistration.findById(registrationId).select('+owner.passwordHash');
   if (!reg) {
@@ -3931,9 +3951,12 @@ async function retryOnboardingProvisioning(registrationId, actor, req = null) {
     throw err;
   }
   if (reg.status === 'COMPLETED' && reg.activatedTenantId) {
-    const err = new Error('This registration has already been provisioned.');
-    err.statusCode = 409;
-    throw err;
+    return {
+      alreadyCompleted: true,
+      reconciledExisting: true,
+      tenantId: reg.activatedTenantId,
+      tenant: { _id: reg.activatedTenantId },
+    };
   }
 
   const provisioned = await publicGymRegistrationService.finalizePendingRegistration({
@@ -3942,21 +3965,38 @@ async function retryOnboardingProvisioning(registrationId, actor, req = null) {
     signature: reg.payment?.signature || '',
     source: 'PLATFORM_ADMIN_RETRY',
   });
+  const targetTenantId = provisioned?.tenant?._id || reg.activatedTenantId || null;
+  if (targetTenantId) {
+    entitlementService.invalidateEntitlementCache(targetTenantId);
+  }
+  try {
+    const redisManager = require('../config/redis');
+    await redisManager.delPattern?.('platform:dashboard:*');
+  } catch {
+    // Cache invalidation best-effort
+  }
+
   await recordAuditLog({
     actorUserId: actor._id,
     actorRole: actor.role,
     action: 'ONBOARDING_PROVISIONING_RETRIED',
     targetEntity: 'PendingGymRegistration',
     targetId: reg._id,
-    tenantId: provisioned?.tenant?._id || reg.activatedTenantId || null,
-    newState: { status: 'COMPLETED', registrationRef: reg.registrationRef },
-    reason: 'Manual provisioning retry from Platform Onboarding Console',
+    tenantId: targetTenantId,
+    newState: {
+      status: 'COMPLETED',
+      registrationRef: reg.registrationRef,
+      reconciledExisting: Boolean(provisioned?.reconciledExisting),
+    },
+    reason: provisioned?.reconciledExisting
+      ? 'Reconciled pending registration with existing gym workspace'
+      : 'Manual provisioning retry from Platform Onboarding Console',
     req,
   });
 
   return {
     ...provisioned,
-    tenantId: provisioned?.tenant?._id || reg.activatedTenantId || null,
+    tenantId: targetTenantId,
   };
 }
 
@@ -4513,6 +4553,12 @@ async function listAuditLogs({ page = 1, limit = 30, action = '', tenantId = '',
   }));
 
   return {
+    environment: envMode,
+    countsByEnvironment: {
+      live: liveCount,
+      sandbox: sandboxCount,
+      total: liveCount + sandboxCount,
+    },
     items,
     pagination: {
       page: safePage,
@@ -4588,6 +4634,12 @@ async function listSecurityActivity({ page = 1, limit = 30, eventType = '', seve
   ]);
 
   return {
+    environment: envMode,
+    countsByEnvironment: {
+      live: liveCount,
+      sandbox: sandboxCount,
+      total: liveCount + sandboxCount,
+    },
     items,
     pagination: {
       page: safePage,
