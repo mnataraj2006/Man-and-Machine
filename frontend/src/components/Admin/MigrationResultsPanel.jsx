@@ -357,9 +357,11 @@ export default function MigrationResultsPanel({
                 <div className="text-emerald-700">Imported / Reconciled</div>
                 <div className="text-base font-semibold text-emerald-800 mt-0.5">{succeededCount}</div>
               </div>
-              <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200/80">
-                <div className="text-slate-500">Skipped</div>
-                <div className="text-base font-semibold text-slate-900 mt-0.5">{skippedCount}</div>
+              <div className="p-2.5 rounded-md bg-amber-50/50 border border-amber-200/80">
+                <div className="text-amber-700">Skipped / Excluded</div>
+                <div className="text-base font-semibold text-amber-800 mt-0.5">
+                  {skippedCount + Number(session?.previewSummary?.excludedCount || 0)}
+                </div>
               </div>
               <button
                 type="button"
@@ -377,6 +379,19 @@ export default function MigrationResultsPanel({
                   {failedCount}
                 </div>
               </button>
+              <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200/80">
+                <div className="text-slate-500">Pending / Unprocessed</div>
+                <div className="text-base font-semibold text-slate-900 mt-0.5">
+                  {Math.max(
+                    0,
+                    (totalCount || processedCount) -
+                      succeededCount -
+                      skippedCount -
+                      failedCount -
+                      Number(session?.previewSummary?.excludedCount || 0)
+                  )}
+                </div>
+              </div>
               <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200/80">
                 <div className="text-slate-500">Import progress</div>
                 <div className="text-base font-semibold text-slate-900 mt-0.5">{pct}%</div>

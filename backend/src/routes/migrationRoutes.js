@@ -86,6 +86,7 @@ router.post('/sessions/:id/retry-failed-imports', migrationController.retryFaile
 router.post('/sessions/:id/recover-staff', migrationController.recoverStaffMigration);
 router.post('/sessions/:id/pause', migrationController.pauseSession);
 router.post('/sessions/:id/cancel', migrationController.cancelSession);
+router.delete('/sessions/:id', migrationController.deleteDraftSession);
 router.get('/sessions/:id/rollback/preview', migrationController.previewRollback);
 router.post('/sessions/:id/rollback', migrationController.executeRollback);
 router.put('/sessions/:id/cutover', migrationController.updateCutoverChecklist);

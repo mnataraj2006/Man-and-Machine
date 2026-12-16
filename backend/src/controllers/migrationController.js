@@ -53,14 +53,33 @@ const {
 
 const getTenantId = (req) => req.user?.tenantId?._id || req.user?.tenantId || null;
 
+function computeReconciledCounts(session) {
+  const prog = session?.progress || {};
+  const sourceTotal = Array.isArray(session?.sources)
+    ? session.sources.reduce((sum, src) => sum + Number(src.rowCount || 0), 0)
+    : 0;
+  const total = Math.max(0, Number(prog.total || sourceTotal || 0));
+  const imported = Math.max(0, Number(prog.succeeded || 0));
+  const failed = Math.max(0, Number(prog.failed || 0));
+  const skipped = Math.max(0, Number(prog.skipped || 0));
+  const excluded = Math.max(0, Number(session?.previewSummary?.excludedCount || 0));
+  const pending = Math.max(0, total - imported - failed - skipped - excluded);
+  return { total, imported, failed, skipped, excluded, pending };
+}
+
 exports.getOverview = async (req, res) => {
   try {
     const tenantId = getTenantId(req);
-    const sessions = await MigrationSession.find({ tenantId })
+    const sessionsRaw = await MigrationSession.find({ tenantId })
       .sort({ createdAt: -1 })
-      .limit(50)
+      .limit(100)
       .populate('createdBy', 'name email')
+      .populate('branchId', 'name city')
       .lean();
+    const sessions = sessionsRaw.map((s) => ({
+      ...s,
+      reconciledCounts: computeReconciledCounts(s),
+    }));
 
     const Employee = require('../models/Employee');
     const activeCount = sessions.filter((s) => !['COMPLETED', 'FAILED', 'CANCELLED', 'ROLLED_BACK'].includes(s.status)).length;
@@ -195,10 +214,12 @@ exports.getSessionStaffOptions = async (req, res) => {
 exports.getSession = async (req, res) => {
   try {
     const tenantId = getTenantId(req);
-    const session = await MigrationSession.findOne({ _id: req.params.id, tenantId })
+    const sessionDoc = await MigrationSession.findOne({ _id: req.params.id, tenantId })
       .populate('createdBy', 'name email')
+      .populate('branchId', 'name city')
       .lean();
-    if (!session) return res.status(404).json({ success: false, message: 'Migration session not found.' });
+    if (!sessionDoc) return res.status(404).json({ success: false, message: 'Migration session not found.' });
+    const session = { ...sessionDoc, reconciledCounts: computeReconciledCounts(sessionDoc) };
     res.json({ success: true, session });
   } catch (err) {
     res.status(err.statusCode || 500).json({ success: false, message: err.message });
@@ -846,6 +867,36 @@ exports.cancelSession = async (req, res) => {
     );
     if (!session) return res.status(409).json({ success: false, message: 'Migration session cannot be cancelled.' });
     res.json({ success: true, session });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  }
+};
+
+exports.deleteDraftSession = async (req, res) => {
+  try {
+    const tenantId = getTenantId(req);
+    const session = await MigrationSession.findOne({ _id: req.params.id, tenantId });
+    if (!session) return res.status(404).json({ success: false, message: 'Migration session not found.' });
+
+    const protectedStatuses = ['COMPLETED', 'PARTIALLY_COMPLETED', 'RUNNING', 'ROLLBACK_IN_PROGRESS', 'ROLLED_BACK'];
+    if (protectedStatuses.includes(session.status)) {
+      return res.status(409).json({
+        success: false,
+        message: 'Completed, active, or rolled-back migration sessions cannot be deleted.',
+      });
+    }
+
+    const committedCount = await MigrationRecord.countDocuments({ sessionId: session._id, tenantId });
+    if (committedCount > 0) {
+      return res.status(409).json({
+        success: false,
+        message: 'Sessions with committed business records cannot be deleted.',
+      });
+    }
+
+    await MigrationStagingRecord.deleteMany({ sessionId: session._id, tenantId });
+    await MigrationSession.deleteOne({ _id: session._id, tenantId });
+    res.json({ success: true, deletedSessionId: String(session._id) });
   } catch (err) {
     res.status(err.statusCode || 500).json({ success: false, message: err.message });
   }
