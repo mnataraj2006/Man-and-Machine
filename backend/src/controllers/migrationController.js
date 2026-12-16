@@ -886,8 +886,15 @@ exports.deleteDraftSession = async (req, res) => {
       });
     }
 
-    const committedCount = await MigrationRecord.countDocuments({ sessionId: session._id, tenantId });
-    if (committedCount > 0) {
+    const committedCount = await MigrationStagingRecord.countDocuments({
+      sessionId: session._id,
+      tenantId,
+      $or: [
+        { executionStatus: 'PROCESSED' },
+        { createdTargetId: { $ne: null } },
+      ],
+    });
+    if (committedCount > 0 || Number(session?.progress?.successCount || 0) > 0) {
       return res.status(409).json({
         success: false,
         message: 'Sessions with committed business records cannot be deleted.',
