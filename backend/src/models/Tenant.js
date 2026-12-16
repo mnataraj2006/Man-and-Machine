@@ -210,6 +210,10 @@ const tenantSchema = new mongoose.Schema(
       default: 'LIVE',
       index: true,
     },
+    archivedAt: { type: Date, default: null },
+    archivedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    archiveReason: { type: String, trim: true, default: '' },
+    preArchiveStatus: { type: String, enum: ['ACTIVE', 'SUSPENDED', 'INACTIVE', ''], default: '' },
   },
   {
     timestamps: true,
@@ -217,6 +221,7 @@ const tenantSchema = new mongoose.Schema(
 );
 
 tenantSchema.index({ 'config.admsBridgeKey': 1 }, { sparse: true });
+tenantSchema.index({ isTestTenant: 1, status: 1, createdAt: -1 });
 
 const Tenant = mongoose.model('Tenant', tenantSchema);
 

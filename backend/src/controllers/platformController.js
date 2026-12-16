@@ -102,6 +102,45 @@ const updateTenantStatus = async (req, res, next) => {
   }
 };
 
+const restoreTenant = async (req, res, next) => {
+  try {
+    const tenant = await platformService.restoreArchivedTenant(
+      req.params.tenantId,
+      req.body || {},
+      req.user,
+      req
+    );
+    res.status(200).json({ success: true, tenant });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const completeTenantOnboarding = async (req, res, next) => {
+  try {
+    const tenant = await platformService.completeTenantOnboarding(
+      req.params.tenantId,
+      req.user,
+      req
+    );
+    res.status(200).json({ success: true, tenant });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const exportTenantsCsv = async (req, res, next) => {
+  try {
+    const csv = await platformService.exportTenantsCsv(req.user, req);
+    const env = String(req.query?.environment || 'LIVE').toLowerCase();
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="gymos-gyms-${env}.csv"`);
+    res.status(200).send(csv);
+  } catch (err) {
+    next(err);
+  }
+};
+
 const resendTenantInvitation = async (req, res, next) => {
   try {
     const invitation = await platformService.resendTenantOwnerInvitation(
@@ -330,7 +369,7 @@ const updatePlatformUser = async (req, res, next) => {
 
 const getOnboardingOverview = async (req, res, next) => {
   try {
-    const data = await platformService.getOnboardingOverview();
+    const data = await platformService.getOnboardingOverview(req.query || {});
     res.status(200).json({ success: true, ...data });
   } catch (err) {
     next(err);
@@ -1098,10 +1137,13 @@ module.exports = {
   getDashboard,
   exportDashboardCsv,
   listTenants,
+  exportTenantsCsv,
   getTenantDetails,
   createTenant,
   updateTenant,
   updateTenantStatus,
+  restoreTenant,
+  completeTenantOnboarding,
   resendTenantInvitation,
   listPayments,
   listInvoices,

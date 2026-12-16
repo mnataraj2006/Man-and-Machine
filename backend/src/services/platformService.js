@@ -1455,88 +1455,216 @@ async function getPlatformDashboard({
   return payload;
 }
 
-async function listTenants({ page = 1, limit = 20, search = '', status = '', planId = '', environment = 'ALL' } = {}) {
+async function listTenants(query = {}) {
+  const {
+    page = 1,
+    limit = 25,
+    search = '',
+    status = 'ALL',
+    planId = '',
+    environment = 'LIVE',
+    tab = 'directory',
+    subscriptionStatus = 'ALL',
+    onboardingStatus = 'ALL',
+    paymentStatus = 'ALL',
+    deviceConnectivity = 'ALL',
+    bridgeConnectivity = 'ALL',
+    from = '',
+    to = '',
+    upcomingRenewals = '',
+    sortBy = 'createdAt',
+    sortDir = 'desc',
+  } = query;
+
   const safePage = Math.max(1, Number(page) || 1);
-  const safeLimit = Math.min(100, Math.max(1, Number(limit) || 20));
-  const envMode = ['LIVE', 'SANDBOX', 'ALL'].includes(String(environment || 'ALL').toUpperCase())
-    ? String(environment || 'ALL').toUpperCase()
-    : 'ALL';
-  const filter = {};
-  if (envMode === 'LIVE') filter.isTestTenant = { $ne: true };
-  else if (envMode === 'SANDBOX') filter.isTestTenant = true;
-  if (status && status !== 'ALL') filter.status = status;
-  else filter.status = { $ne: 'ARCHIVED' };
+  const safeLimit = [10, 25, 50, 100].includes(Number(limit)) ? Number(limit) : Math.min(100, Math.max(1, Number(limit) || 25));
+  const envMode = ['LIVE', 'SANDBOX', 'ALL'].includes(String(environment || 'LIVE').toUpperCase())
+    ? String(environment || 'LIVE').toUpperCase()
+    : 'LIVE';
+  const envFilter =
+    envMode === 'LIVE'
+      ? { isTestTenant: { $ne: true } }
+      : envMode === 'SANDBOX'
+      ? { isTestTenant: true }
+      : {};
+
+  const filter = { ...envFilter };
+  if (tab === 'archived') {
+    filter.status = 'ARCHIVED';
+  } else if (status && status !== 'ALL') {
+    filter.status = status;
+  } else {
+    filter.status = { $ne: 'ARCHIVED' };
+  }
+
+  if (from || to) {
+    filter.createdAt = {};
+    if (from) {
+      const dFrom = new Date(from);
+      if (!Number.isNaN(dFrom.getTime())) filter.createdAt.$gte = dFrom;
+    }
+    if (to) {
+      const dTo = new Date(to);
+      if (!Number.isNaN(dTo.getTime())) {
+        dTo.setHours(23, 59, 59, 999);
+        filter.createdAt.$lte = dTo;
+      }
+    }
+    if (Object.keys(filter.createdAt).length === 0) delete filter.createdAt;
+  }
   if (search && String(search).trim()) {
     const cleanSearch = String(search).trim();
     const rx = new RegExp(cleanSearch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-    const orClauses = [{ name: rx }, { slug: rx }, { contactEmail: rx }, { contactPhone: rx }, { city: rx }];
+    const [ownerTenantIds, branchTenantIds] = await Promise.all([
+      User.find({ role: { $in: ['ADMIN', 'GYM_OWNER'] }, $or: [{ name: rx }, { email: rx }, { phone: rx }] }).distinct('tenantId'),
+      Branch.find({ $or: [{ name: rx }, { city: rx }, { code: rx }] }).distinct('tenantId'),
+    ]);
+    const orClauses = [
+      { name: rx },
+      { slug: rx },
+      { contactEmail: rx },
+      { contactPhone: rx },
+      { city: rx },
+      { state: rx },
+    ];
+    if (ownerTenantIds.length > 0) orClauses.push({ _id: { $in: ownerTenantIds } });
+    if (branchTenantIds.length > 0) orClauses.push({ _id: { $in: branchTenantIds } });
     if (mongoose.Types.ObjectId.isValid(cleanSearch)) {
       orClauses.push({ _id: new mongoose.Types.ObjectId(cleanSearch) });
-      const matchingBranchTenantIds = await Branch.find({ _id: cleanSearch }).distinct('tenantId');
-      if (matchingBranchTenantIds.length > 0) {
-        orClauses.push({ _id: { $in: matchingBranchTenantIds } });
-      }
     }
     filter.$or = orClauses;
   }
 
   if (planId && mongoose.Types.ObjectId.isValid(planId)) {
     const subTenantIds = await SaasSubscription.find({ planId }).distinct('tenantId');
-    filter._id = { $in: subTenantIds };
+    filter._id = filter._id?.$in
+      ? { $in: subTenantIds.filter((id) => filter._id.$in.some((x) => String(x) === String(id))) }
+      : { $in: subTenantIds };
   }
 
-  const [total, tenants, liveCount, sandboxCount] = await Promise.all([
-    Tenant.countDocuments(filter),
-    Tenant.find(filter)
-      .sort({ createdAt: -1 })
-      .skip((safePage - 1) * safeLimit)
-      .limit(safeLimit)
-      .lean(),
+  // Fetch matching tenants in environment for summary + secondary filters (scalable lean projection)
+  const [envAllTenants, candidateTenants, liveCount, sandboxCount] = await Promise.all([
+    Tenant.find(envFilter).select('_id status onboarding isTestTenant createdAt').lean(),
+    Tenant.find(filter).sort({ createdAt: -1 }).lean(),
     Tenant.countDocuments({ isTestTenant: { $ne: true }, status: { $ne: 'ARCHIVED' } }),
     Tenant.countDocuments({ isTestTenant: true, status: { $ne: 'ARCHIVED' } }),
   ]);
 
-  const tenantIds = tenants.map((t) => t._id);
-  const [subs, branchesList, membersAgg, membershipsAgg, employeesAgg, trainersAgg, devicesAgg, owners] =
-    await Promise.all([
-      SaasSubscription.find({ tenantId: { $in: tenantIds } })
-        .sort({ createdAt: -1 })
-        .populate('planId', 'name code')
-        .lean(),
-      Branch.find({ tenantId: { $in: tenantIds } })
-        .select('tenantId _id name city code isActive')
-        .sort({ createdAt: 1 })
-        .lean(),
-      ClientProfile.aggregate([
-        { $match: { tenantId: { $in: tenantIds }, isDeleted: { $ne: true } } },
-        {
-          $group: {
-            _id: '$tenantId',
-            total: { $sum: 1 },
-            active: { $sum: { $cond: [{ $eq: ['$status', 'ACTIVE'] }, 1, 0] } },
-          },
+  const envAllIds = envAllTenants.map((t) => t._id);
+  const candidateIds = candidateTenants.map((t) => t._id);
+  const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000);
+  const now = new Date();
+  const renewalCutoff = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+
+  const [
+    envSubs,
+    subs,
+    branchesList,
+    membersAgg,
+    membershipsAgg,
+    employeesAgg,
+    trainersAgg,
+    devicesAgg,
+    bridgesAgg,
+    owners,
+    invoicesAgg,
+    failedPaymentsAgg,
+  ] = await Promise.all([
+    SaasSubscription.find({ tenantId: { $in: envAllIds } }).select('tenantId status currentPeriodEnd').lean(),
+    SaasSubscription.find({ tenantId: { $in: candidateIds } })
+      .sort({ createdAt: -1 })
+      .populate('planId', 'name code')
+      .lean(),
+    Branch.find({ tenantId: { $in: candidateIds } })
+      .select('tenantId _id name city code isActive updatedAt')
+      .sort({ createdAt: 1 })
+      .lean(),
+    ClientProfile.aggregate([
+      { $match: { tenantId: { $in: candidateIds }, isDeleted: { $ne: true } } },
+      {
+        $group: {
+          _id: '$tenantId',
+          total: { $sum: 1 },
+          active: { $sum: { $cond: [{ $eq: ['$status', 'ACTIVE'] }, 1, 0] } },
+          lastAt: { $max: '$createdAt' },
         },
-      ]),
-      Membership.aggregate([
-        { $match: { tenantId: { $in: tenantIds }, isDeleted: { $ne: true }, status: 'ACTIVE' } },
-        { $group: { _id: '$tenantId', count: { $sum: 1 } } },
-      ]),
-      Employee.aggregate([
-        { $match: { tenantId: { $in: tenantIds }, isDeleted: { $ne: true }, employmentStatus: 'ACTIVE' } },
-        { $group: { _id: '$tenantId', count: { $sum: 1 } } },
-      ]),
-      TrainerProfile.aggregate([
-        { $match: { tenantId: { $in: tenantIds } } },
-        { $group: { _id: '$tenantId', count: { $sum: 1 } } },
-      ]),
-      BiometricDevice.aggregate([
-        { $match: { tenantId: { $in: tenantIds }, status: { $ne: 'REPLACED' } } },
-        { $group: { _id: '$tenantId', count: { $sum: 1 } } },
-      ]),
-      User.find({ tenantId: { $in: tenantIds }, role: 'ADMIN' })
-        .select('tenantId name email phone lastLoginAt')
-        .lean(),
-    ]);
+      },
+    ]),
+    Membership.aggregate([
+      { $match: { tenantId: { $in: candidateIds }, isDeleted: { $ne: true }, status: 'ACTIVE' } },
+      { $group: { _id: '$tenantId', count: { $sum: 1 } } },
+    ]),
+    Employee.aggregate([
+      { $match: { tenantId: { $in: candidateIds }, isDeleted: { $ne: true }, employmentStatus: 'ACTIVE' } },
+      { $group: { _id: '$tenantId', count: { $sum: 1 } } },
+    ]),
+    TrainerProfile.aggregate([
+      { $match: { tenantId: { $in: candidateIds } } },
+      { $group: { _id: '$tenantId', count: { $sum: 1 } } },
+    ]),
+    BiometricDevice.aggregate([
+      { $match: { tenantId: { $in: candidateIds }, status: { $ne: 'REPLACED' } } },
+      {
+        $group: {
+          _id: '$tenantId',
+          total: { $sum: 1 },
+          online: { $sum: { $cond: [{ $or: [{ $gte: ['$lastSeenAt', fiveMinAgo] }, { $eq: ['$status', 'ONLINE'] }] }, 1, 0] } },
+        },
+      },
+    ]),
+    BridgeRegistration.aggregate([
+      { $match: { tenantId: { $in: candidateIds }, status: 'ACTIVE' } },
+      {
+        $group: {
+          _id: '$tenantId',
+          total: { $sum: 1 },
+          online: { $sum: { $cond: [{ $gte: ['$lastHeartbeatAt', fiveMinAgo] }, 1, 0] } },
+        },
+      },
+    ]),
+    User.find({ tenantId: { $in: candidateIds }, role: { $in: ['ADMIN', 'GYM_OWNER'] } })
+      .select('tenantId name email phone status lastLoginAt')
+      .lean(),
+    SaasInvoice.aggregate([
+      { $match: { tenantId: { $in: candidateIds }, status: { $in: ['ISSUED', 'OVERDUE'] } } },
+      { $group: { _id: '$tenantId', count: { $sum: 1 }, total: { $sum: '$totalAmount' } } },
+    ]),
+    SaasPayment.aggregate([
+      { $match: { tenantId: { $in: candidateIds }, status: 'FAILED' } },
+      { $group: { _id: '$tenantId', count: { $sum: 1 } } },
+    ]),
+  ]);
+
+  // Environment-scoped summary metrics
+  const envSubMap = new Map();
+  for (const s of envSubs) {
+    if (!envSubMap.has(String(s.tenantId))) envSubMap.set(String(s.tenantId), s);
+  }
+  const summary = {
+    totalGyms: envAllTenants.filter((t) => t.status !== 'ARCHIVED').length,
+    activeGyms: envAllTenants.filter((t) => t.status === 'ACTIVE').length,
+    suspendedGyms: envAllTenants.filter((t) => t.status === 'SUSPENDED').length,
+    archivedGyms: envAllTenants.filter((t) => t.status === 'ARCHIVED').length,
+    payingGyms: 0,
+    trialGyms: 0,
+    pendingOnboarding: envAllTenants.filter((t) => t.status !== 'ARCHIVED' && !t.onboarding?.isCompleted).length,
+    expiredSubscriptions: 0,
+    upcomingRenewals: 0,
+  };
+  for (const t of envAllTenants) {
+    if (t.status === 'ARCHIVED') continue;
+    const sub = envSubMap.get(String(t._id));
+    if (sub?.status === 'ACTIVE') {
+      summary.payingGyms += 1;
+      if (sub.currentPeriodEnd && new Date(sub.currentPeriodEnd) >= now && new Date(sub.currentPeriodEnd) <= renewalCutoff) {
+        summary.upcomingRenewals += 1;
+      }
+    } else if (sub?.status === 'TRIALING') {
+      summary.trialGyms += 1;
+    } else if (sub?.status === 'EXPIRED') {
+      summary.expiredSubscriptions += 1;
+    }
+  }
 
   const subMap = new Map();
   for (const s of subs) {
@@ -1544,31 +1672,71 @@ async function listTenants({ page = 1, limit = 20, search = '', status = '', pla
   }
   const branchCountMap = new Map();
   const primaryBranchMap = new Map();
+  const branchLastMap = new Map();
   for (const b of branchesList) {
     const key = String(b.tenantId);
     if (!primaryBranchMap.has(key)) primaryBranchMap.set(key, b);
-    if (b.isActive !== false) {
-      branchCountMap.set(key, (branchCountMap.get(key) || 0) + 1);
+    if (b.isActive !== false) branchCountMap.set(key, (branchCountMap.get(key) || 0) + 1);
+    if (b.updatedAt) {
+      const ts = new Date(b.updatedAt).getTime();
+      if (!branchLastMap.has(key) || ts > branchLastMap.get(key)) branchLastMap.set(key, ts);
     }
   }
   const memberMap = new Map(membersAgg.map((m) => [String(m._id), m]));
   const membershipMap = new Map(membershipsAgg.map((m) => [String(m._id), m.count]));
   const employeeMap = new Map(employeesAgg.map((e) => [String(e._id), e.count]));
   const trainerMap = new Map(trainersAgg.map((tr) => [String(tr._id), tr.count]));
-  const deviceMap = new Map(devicesAgg.map((d) => [String(d._id), d.count]));
+  const deviceMap = new Map(devicesAgg.map((d) => [String(d._id), d]));
+  const bridgeMap = new Map(bridgesAgg.map((b) => [String(b._id), b]));
   const ownerMap = new Map(owners.map((o) => [String(o.tenantId), o]));
+  const invoiceMap = new Map(invoicesAgg.map((i) => [String(i._id), i]));
+  const failedPayMap = new Map(failedPaymentsAgg.map((p) => [String(p._id), p.count]));
 
-  const items = tenants.map((t) => {
+  let enriched = candidateTenants.map((t) => {
     const idStr = String(t._id);
     const sub = subMap.get(idStr) || null;
     const owner = ownerMap.get(idStr) || null;
     const primaryBranch = primaryBranchMap.get(idStr) || null;
-    const memberStat = memberMap.get(idStr) || { total: 0, active: 0 };
+    const memberStat = memberMap.get(idStr) || { total: 0, active: 0, lastAt: null };
+    const devStat = deviceMap.get(idStr) || { total: 0, online: 0 };
+    const brgStat = bridgeMap.get(idStr) || { total: 0, online: 0 };
+    const invStat = invoiceMap.get(idStr) || { count: 0, total: 0 };
+    const failedPayCount = failedPayMap.get(idStr) || 0;
+
+    let derivedOnboardingStatus = 'IN_PROGRESS';
+    if (t.onboarding?.isCompleted) derivedOnboardingStatus = 'COMPLETED';
+    else if (!owner) derivedOnboardingStatus = 'BLOCKED';
+    else if ((t.onboarding?.currentStep || 1) <= 1 && (branchCountMap.get(idStr) || 0) === 0) derivedOnboardingStatus = 'NOT_STARTED';
+
+    let connectivityStatus = 'NOT_CONFIGURED';
+    if (devStat.total > 0 || brgStat.total > 0) {
+      const totalNodes = devStat.total + brgStat.total;
+      const onlineNodes = devStat.online + brgStat.online;
+      if (onlineNodes === totalNodes) connectivityStatus = 'ONLINE';
+      else if (onlineNodes > 0) connectivityStatus = 'PARTIALLY_ONLINE';
+      else connectivityStatus = 'OFFLINE';
+    }
+
+    const derivedPaymentStatus =
+      failedPayCount > 0 ? 'FAILED' : invStat.count > 0 ? 'OUTSTANDING' : sub?.status === 'ACTIVE' ? 'CURRENT' : 'NONE';
+
+    const lastTimestamps = [t.updatedAt, owner?.lastLoginAt, memberStat.lastAt, branchLastMap.get(idStr)]
+      .filter(Boolean)
+      .map((d) => new Date(d).getTime())
+      .filter((ms) => !Number.isNaN(ms));
+
     return {
       ...t,
+      environment: t.isTestTenant ? 'SANDBOX' : 'LIVE',
       owner,
       primaryBranch,
       subscription: sub,
+      onboardingStatus: derivedOnboardingStatus,
+      connectivityStatus,
+      paymentStatus: derivedPaymentStatus,
+      outstandingInvoicesCount: invStat.count,
+      outstandingInvoicesAmount: invStat.total,
+      lastActiveAt: lastTimestamps.length > 0 ? new Date(Math.max(...lastTimestamps)).toISOString() : t.createdAt,
       counts: {
         branches: branchCountMap.get(idStr) || 0,
         totalMembers: memberStat.total || 0,
@@ -1576,10 +1744,72 @@ async function listTenants({ page = 1, limit = 20, search = '', status = '', pla
         activeMemberships: membershipMap.get(idStr) || 0,
         employees: employeeMap.get(idStr) || 0,
         trainers: trainerMap.get(idStr) || 0,
-        devices: deviceMap.get(idStr) || 0,
+        devices: devStat.total || 0,
+        devicesOnline: devStat.online || 0,
+        bridges: brgStat.total || 0,
+        bridgesOnline: brgStat.online || 0,
       },
     };
   });
+
+  // Apply secondary filters
+  if (subscriptionStatus && subscriptionStatus !== 'ALL') {
+    enriched = enriched.filter((g) =>
+      subscriptionStatus === 'NONE' ? !g.subscription : g.subscription?.status === subscriptionStatus
+    );
+  }
+  if (onboardingStatus && onboardingStatus !== 'ALL') {
+    enriched = enriched.filter((g) => g.onboardingStatus === onboardingStatus);
+  }
+  if (paymentStatus && paymentStatus !== 'ALL') {
+    enriched = enriched.filter((g) => g.paymentStatus === paymentStatus);
+  }
+  if (deviceConnectivity && deviceConnectivity !== 'ALL') {
+    enriched = enriched.filter((g) => {
+      if (deviceConnectivity === 'ONLINE') return g.counts.devices > 0 && g.counts.devicesOnline === g.counts.devices;
+      if (deviceConnectivity === 'OFFLINE') return g.counts.devices > 0 && g.counts.devicesOnline === 0;
+      if (deviceConnectivity === 'NOT_CONFIGURED') return g.counts.devices === 0;
+      return true;
+    });
+  }
+  if (bridgeConnectivity && bridgeConnectivity !== 'ALL') {
+    enriched = enriched.filter((g) => {
+      if (bridgeConnectivity === 'ONLINE') return g.counts.bridges > 0 && g.counts.bridgesOnline === g.counts.bridges;
+      if (bridgeConnectivity === 'OFFLINE') return g.counts.bridges > 0 && g.counts.bridgesOnline === 0;
+      if (bridgeConnectivity === 'NOT_CONFIGURED') return g.counts.bridges === 0;
+      return true;
+    });
+  }
+  if (String(upcomingRenewals) === 'true' || String(upcomingRenewals) === '7d') {
+    enriched = enriched.filter(
+      (g) =>
+        g.subscription?.status === 'ACTIVE' &&
+        g.subscription?.currentPeriodEnd &&
+        new Date(g.subscription.currentPeriodEnd) >= now &&
+        new Date(g.subscription.currentPeriodEnd) <= renewalCutoff
+    );
+  }
+
+  // Server-side sorting
+  const dir = String(sortDir || 'desc').toLowerCase() === 'asc' ? 1 : -1;
+  enriched.sort((a, b) => {
+    if (sortBy === 'name') return (a.name || '').localeCompare(b.name || '') * dir;
+    if (sortBy === 'memberCount') return (a.counts.totalMembers - b.counts.totalMembers) * dir;
+    if (sortBy === 'branchCount') return (a.counts.branches - b.counts.branches) * dir;
+    if (sortBy === 'planName') return (a.subscription?.planId?.name || 'Z').localeCompare(b.subscription?.planId?.name || 'Z') * dir;
+    if (sortBy === 'renewalDate') {
+      const aTime = a.subscription?.currentPeriodEnd ? new Date(a.subscription.currentPeriodEnd).getTime() : 0;
+      const bTime = b.subscription?.currentPeriodEnd ? new Date(b.subscription.currentPeriodEnd).getTime() : 0;
+      return (aTime - bTime) * dir;
+    }
+    if (sortBy === 'lastActivity') {
+      return (new Date(a.lastActiveAt).getTime() - new Date(b.lastActiveAt).getTime()) * dir;
+    }
+    return (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()) * dir;
+  });
+
+  const total = enriched.length;
+  const pagedItems = enriched.slice((safePage - 1) * safeLimit, safePage * safeLimit);
 
   return {
     environment: envMode,
@@ -1588,7 +1818,8 @@ async function listTenants({ page = 1, limit = 20, search = '', status = '', pla
       sandbox: sandboxCount,
       total: liveCount + sandboxCount,
     },
-    items,
+    summary,
+    items: pagedItems,
     pagination: {
       page: safePage,
       limit: safeLimit,
@@ -1655,12 +1886,12 @@ async function getTenantFullOverview(tenantId) {
     PlatformSupportAccessSession.findOne({ tenantId, status: 'ACTIVE', expiresAt: { $gt: now } })
       .populate('supportUserId', 'name email role')
       .lean(),
-    ClientProfile.countDocuments({ tenantId }),
-    ClientProfile.countDocuments({ tenantId, status: 'ACTIVE' }),
-    Employee.countDocuments({ tenantId, status: 'ACTIVE' }),
+    ClientProfile.countDocuments({ tenantId, isDeleted: { $ne: true } }),
+    ClientProfile.countDocuments({ tenantId, isDeleted: { $ne: true }, status: 'ACTIVE' }),
+    Employee.countDocuments({ tenantId, isDeleted: { $ne: true }, employmentStatus: 'ACTIVE' }),
     TrainerProfile.countDocuments({ tenantId }),
-    Membership.countDocuments({ tenantId, status: 'ACTIVE' }),
-    Membership.countDocuments({ tenantId, status: 'ACTIVE', expiryDate: { $gte: now, $lte: expiringCutoff } }),
+    Membership.countDocuments({ tenantId, isDeleted: { $ne: true }, status: 'ACTIVE' }),
+    Membership.countDocuments({ tenantId, isDeleted: { $ne: true }, status: 'ACTIVE', expiryDate: { $gte: now, $lte: expiringCutoff } }),
     Membership.find({ tenantId })
       .select('planName status startDate expiryDate userId')
       .populate('userId', 'name')
@@ -1679,6 +1910,14 @@ async function getTenantFullOverview(tenantId) {
       { $group: { _id: null, total: { $sum: '$amount' } } },
     ]),
   ]);
+
+  const MigrationSession = require('../models/MigrationSession');
+  const migrationHistory = await MigrationSession.find({ tenantId })
+    .select('name migrationType status sourcePlatform progress createdAt updatedAt')
+    .sort({ createdAt: -1 })
+    .limit(20)
+    .lean()
+    .catch(() => []);
 
   return {
     tenant,
@@ -1719,6 +1958,7 @@ async function getTenantFullOverview(tenantId) {
       currentMonthRevenue: monthRevenueAgg[0]?.total || 0,
     },
     devices,
+    migrationHistory,
     supportHistory: tickets,
     auditHistory: auditLogs,
   };
@@ -1815,6 +2055,7 @@ async function createTenant(payload = {}, actor, req = null) {
   const validStatuses = ['ACTIVE', 'INACTIVE', 'SUSPENDED'];
   const status = saveAsDraft ? 'INACTIVE' : validStatuses.includes(payload.status) ? payload.status : 'ACTIVE';
 
+  const isTestTenant = Boolean(payload.isTestTenant || payload.environment === 'SANDBOX');
   const tenant = await Tenant.create({
     name,
     slug,
@@ -1826,7 +2067,8 @@ async function createTenant(payload = {}, actor, req = null) {
     country: String(payload.country || 'India').trim(),
     website: String(payload.website || '').trim(),
     status,
-    isTestTenant: Boolean(payload.isTestTenant),
+    isTestTenant,
+    billingEnvironment: isTestTenant ? 'SANDBOX' : 'LIVE',
   });
 
   const branchCodeBase = slug
@@ -2051,6 +2293,17 @@ async function updateTenantStatus(tenantId, { status, reason = '' }, actor, req 
   }
 
   const previousStatus = tenant.status;
+  if (status === 'ARCHIVED' && previousStatus !== 'ARCHIVED') {
+    tenant.preArchiveStatus = ['ACTIVE', 'SUSPENDED', 'INACTIVE'].includes(previousStatus) ? previousStatus : 'ACTIVE';
+    tenant.archivedAt = new Date();
+    tenant.archivedBy = actor._id;
+    tenant.archiveReason = String(reason).trim();
+  } else if (status !== 'ARCHIVED' && previousStatus === 'ARCHIVED') {
+    tenant.archivedAt = null;
+    tenant.archivedBy = null;
+    tenant.archiveReason = '';
+    tenant.preArchiveStatus = '';
+  }
   tenant.status = status;
   await tenant.save();
 
@@ -2072,6 +2325,129 @@ async function updateTenantStatus(tenantId, { status, reason = '' }, actor, req 
   });
 
   return tenant;
+}
+
+async function restoreArchivedTenant(tenantId, { reason = '' } = {}, actor, req = null) {
+  if (!String(reason || '').trim()) {
+    const err = new Error('A reason is required to restore an archived gym.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const tenant = await Tenant.findById(tenantId);
+  if (!tenant) {
+    const err = new Error('Gym not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (tenant.status !== 'ARCHIVED') {
+    const err = new Error('Only archived gyms can be restored.');
+    err.statusCode = 409;
+    throw err;
+  }
+  const restoredStatus = ['ACTIVE', 'SUSPENDED', 'INACTIVE'].includes(tenant.preArchiveStatus)
+    ? tenant.preArchiveStatus
+    : 'ACTIVE';
+  tenant.status = restoredStatus;
+  tenant.archivedAt = null;
+  tenant.archivedBy = null;
+  tenant.archiveReason = '';
+  tenant.preArchiveStatus = '';
+  await tenant.save();
+
+  await Branch.updateMany({ tenantId: tenant._id }, { $set: { isActive: restoredStatus === 'ACTIVE' } });
+  const entitlementService = require('./saasUsageEntitlementService');
+  entitlementService.invalidateEntitlementCache(tenant._id);
+
+  await recordAuditLog({
+    actorUserId: actor._id,
+    actorRole: actor.role,
+    action: 'TENANT_RESTORED',
+    targetEntity: 'Tenant',
+    targetId: tenant._id,
+    tenantId: tenant._id,
+    previousState: { status: 'ARCHIVED' },
+    newState: { status: restoredStatus },
+    reason: String(reason).trim(),
+    req,
+  });
+
+  return tenant;
+}
+
+async function completeTenantOnboarding(tenantId, actor, req = null) {
+  const tenant = await Tenant.findById(tenantId);
+  if (!tenant) {
+    const err = new Error('Gym not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  const [branchCount, activeOwner] = await Promise.all([
+    Branch.countDocuments({ tenantId: tenant._id }),
+    User.findOne({ tenantId: tenant._id, role: { $in: ['ADMIN', 'GYM_OWNER'] }, status: 'ACTIVE' }).select('_id').lean(),
+  ]);
+  if (branchCount === 0 || !activeOwner) {
+    const err = new Error('Cannot complete onboarding until an active owner and at least one branch exist.');
+    err.statusCode = 409;
+    throw err;
+  }
+  tenant.onboarding = {
+    ...(tenant.onboarding || {}),
+    isCompleted: true,
+    completedAt: new Date(),
+    currentStep: 7,
+  };
+  await tenant.save();
+
+  await recordAuditLog({
+    actorUserId: actor._id,
+    actorRole: actor.role,
+    action: 'TENANT_ONBOARDING_COMPLETED',
+    targetEntity: 'Tenant',
+    targetId: tenant._id,
+    tenantId: tenant._id,
+    newState: { isCompleted: true },
+    reason: 'Marked onboarding completed from Gym Management',
+    req,
+  });
+
+  return tenant;
+}
+
+async function exportTenantsCsv(actor, req = null) {
+  const query = req?.query || {};
+  const data = await listTenants({ ...query, page: 1, limit: 5000 });
+  const exportTs = new Date().toISOString();
+  const header = 'GymName,GymID,Environment,Location,RegistrationDate,Plan,SubscriptionStatus,RenewalDate,Branches,Members,AccountStatus,OnboardingStatus,ExportedAt\n';
+  const rows = (data.items || [])
+    .map((g) =>
+      [
+        neutralizeCsvFormula(g.name || ''),
+        neutralizeCsvFormula(String(g._id || '')),
+        neutralizeCsvFormula(g.environment || (g.isTestTenant ? 'SANDBOX' : 'LIVE')),
+        neutralizeCsvFormula(g.city || g.primaryBranch?.city || ''),
+        g.createdAt ? new Date(g.createdAt).toISOString() : '',
+        neutralizeCsvFormula(g.subscription?.planId?.name || 'Unassigned'),
+        neutralizeCsvFormula(g.subscription?.status || 'NONE'),
+        g.subscription?.currentPeriodEnd ? new Date(g.subscription.currentPeriodEnd).toISOString() : '',
+        g.counts?.branches ?? 0,
+        g.counts?.totalMembers ?? 0,
+        neutralizeCsvFormula(g.status || ''),
+        neutralizeCsvFormula(g.onboardingStatus || ''),
+        exportTs,
+      ].join(',')
+    )
+    .join('\n');
+
+  await recordAuditLog({
+    actorUserId: actor._id,
+    actorRole: actor.role,
+    action: 'EXPORT_GYM_DIRECTORY_CSV',
+    targetEntity: 'Tenant',
+    reason: `Exported ${(data.items || []).length} gyms (${data.environment})`,
+    req,
+  });
+
+  return header + rows;
 }
 
 function resolveRevenueDateRange({ preset = '30d', from = '', to = '' } = {}) {
@@ -3438,11 +3814,27 @@ async function resetUserMfa(targetUserId, { reason = '', currentPassword = '' } 
   return { userId: target._id, mfaEnabled: false, tokenVersion: target.tokenVersion };
 }
 
-async function getOnboardingOverview() {
+async function getOnboardingOverview({ environment = 'LIVE' } = {}) {
   const PendingGymRegistration = require('../models/PendingGymRegistration');
+  const envMode = ['LIVE', 'SANDBOX', 'ALL'].includes(String(environment || 'LIVE').toUpperCase())
+    ? String(environment || 'LIVE').toUpperCase()
+    : 'LIVE';
+  const envFilter =
+    envMode === 'LIVE'
+      ? { isTestTenant: { $ne: true }, status: { $ne: 'ARCHIVED' } }
+      : envMode === 'SANDBOX'
+      ? { isTestTenant: true, status: { $ne: 'ARCHIVED' } }
+      : { status: { $ne: 'ARCHIVED' } };
+  const pendingFilter =
+    envMode === 'LIVE'
+      ? { isTestTenant: { $ne: true } }
+      : envMode === 'SANDBOX'
+      ? { isTestTenant: true }
+      : {};
+
   const [tenants, pendingRegs] = await Promise.all([
-    Tenant.find({}).sort({ createdAt: -1 }).limit(100).lean(),
-    PendingGymRegistration.find({})
+    Tenant.find(envFilter).sort({ createdAt: -1 }).limit(150).lean(),
+    PendingGymRegistration.find(pendingFilter)
       .select('-owner.passwordHash')
       .populate('planId', 'name code')
       .sort({ createdAt: -1 })
@@ -3454,7 +3846,7 @@ async function getOnboardingOverview() {
   const [branchesAgg, plansAgg, empAgg, devAgg, subsAgg, owners] = await Promise.all([
     Branch.aggregate([{ $match: { tenantId: { $in: tenantIds } } }, { $group: { _id: '$tenantId', count: { $sum: 1 } } }]),
     MembershipPlan.aggregate([{ $match: { tenantId: { $in: tenantIds } } }, { $group: { _id: '$tenantId', count: { $sum: 1 } } }]),
-    Employee.aggregate([{ $match: { tenantId: { $in: tenantIds } } }, { $group: { _id: '$tenantId', count: { $sum: 1 } } }]),
+    Employee.aggregate([{ $match: { tenantId: { $in: tenantIds }, isDeleted: { $ne: true } } }, { $group: { _id: '$tenantId', count: { $sum: 1 } } }]),
     BiometricDevice.aggregate([{ $match: { tenantId: { $in: tenantIds } } }, { $group: { _id: '$tenantId', count: { $sum: 1 } } }]),
     SaasSubscription.find({ tenantId: { $in: tenantIds }, status: { $in: ['TRIALING', 'ACTIVE'] } }).select('tenantId status').lean(),
     User.find({ tenantId: { $in: tenantIds }, role: { $in: ['ADMIN', 'GYM_OWNER'] } })
@@ -3469,6 +3861,7 @@ async function getOnboardingOverview() {
   const sSet = new Set(subsAgg.map((x) => String(x.tenantId)));
   const ownerMap = new Map(owners.map((o) => [String(o.tenantId), o]));
 
+  const summary = { pending: 0, inProgress: 0, blocked: 0, completed: 0 };
   const tenantProgress = tenants.map((t) => {
     const id = String(t._id);
     const owner = ownerMap.get(id) || null;
@@ -3482,20 +3875,47 @@ async function getOnboardingOverview() {
       biometricSetupCompleted: dSet.has(id),
       subscriptionActivated: sSet.has(id),
     };
+    const pendingRequirements = [];
+    if (!checks.ownerActivated) pendingRequirements.push('Owner Activation');
+    if (!checks.firstBranchCreated) pendingRequirements.push('Initial Branch');
+    if (!checks.subscriptionActivated) pendingRequirements.push('Subscription');
+    if (!checks.membershipPlansConfigured) pendingRequirements.push('Membership Plans');
+
     const done = Object.values(checks).filter(Boolean).length;
     const completionPercent = Math.round((done / Object.keys(checks).length) * 100);
+    let onboardingStatus = 'IN_PROGRESS';
+    if (t.onboarding?.isCompleted) {
+      onboardingStatus = 'COMPLETED';
+      summary.completed += 1;
+    } else if (!owner) {
+      onboardingStatus = 'BLOCKED';
+      summary.blocked += 1;
+    } else if (!checks.ownerActivated) {
+      onboardingStatus = 'PENDING';
+      summary.pending += 1;
+    } else {
+      summary.inProgress += 1;
+    }
+
     return {
       tenantId: t._id,
       name: t.name,
       slug: t.slug,
       status: t.status,
+      environment: t.isTestTenant ? 'SANDBOX' : 'LIVE',
       isTestTenant: Boolean(t.isTestTenant),
+      registrationSource: t.isTestTenant ? 'Sandbox' : 'Gym Workspace',
+      ownerName: owner?.name || '',
       ownerStatus: owner?.status || 'MISSING',
       ownerEmail: owner?.email || t.contactEmail || '',
       createdAt: t.createdAt,
+      updatedAt: t.updatedAt,
       checks,
+      pendingRequirements,
+      onboardingStatus,
       completionPercent,
-      stuck: completionPercent < 70 || owner?.status === 'PENDING_ACTIVATION',
+      canComplete: Boolean(checks.ownerActivated && checks.firstBranchCreated && !t.onboarding?.isCompleted),
+      stuck: onboardingStatus === 'BLOCKED' || (completionPercent < 70 && onboardingStatus !== 'COMPLETED'),
     };
   });
 
@@ -3507,6 +3927,8 @@ async function getOnboardingOverview() {
   }));
 
   return {
+    environment: envMode,
+    summary,
     tenants: tenantProgress,
     pendingRegistrations: enrichedPendingRegs,
   };
@@ -5964,11 +6386,14 @@ module.exports = {
   platformLogin,
   getPlatformDashboard,
   listTenants,
+  exportTenantsCsv,
   getTenantFullOverview,
   createTenant,
   resendTenantOwnerInvitation,
   updateTenant,
   updateTenantStatus,
+  restoreArchivedTenant,
+  completeTenantOnboarding,
   listPlatformBillingPayments,
   listPlatformBillingInvoices,
   getRevenueReport,

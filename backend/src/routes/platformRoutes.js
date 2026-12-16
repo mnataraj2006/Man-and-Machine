@@ -41,10 +41,13 @@ router.patch('/features/:key/status', requirePlatformPermission('MANAGE_PLANS'),
 
 // Tenant Management
 router.get('/tenants', requirePlatformPermission('MANAGE_TENANTS'), platformController.listTenants);
+router.get('/tenants/export-csv', requirePlatformPermission('MANAGE_TENANTS'), platformController.exportTenantsCsv);
 router.post('/tenants', requirePlatformPermission('MANAGE_TENANTS'), platformController.createTenant);
 router.get('/tenants/:tenantId', requirePlatformPermission('MANAGE_TENANTS'), platformController.getTenantDetails);
 router.put('/tenants/:tenantId', requirePlatformPermission('MANAGE_TENANTS'), platformController.updateTenant);
 router.patch('/tenants/:tenantId/status', requirePlatformPermission('MANAGE_TENANTS'), platformController.updateTenantStatus);
+router.post('/tenants/:tenantId/restore', requirePlatformPermission('MANAGE_TENANTS'), platformController.restoreTenant);
+router.post('/tenants/:tenantId/complete-onboarding', requirePlatformPermission('MANAGE_TENANTS'), platformController.completeTenantOnboarding);
 router.post('/tenants/:tenantId/resend-invitation', requirePlatformPermission('MANAGE_TENANTS'), platformController.resendTenantInvitation);
 
 // Central Billing & Revenue
