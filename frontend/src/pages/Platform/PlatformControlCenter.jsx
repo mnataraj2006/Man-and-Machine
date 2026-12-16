@@ -75,8 +75,20 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
 
   const [dashboard, setDashboard] = useState(null);
   const [dashboardPeriod, setDashboardPeriod] = useState(30);
+  const [dashboardCustomRange, setDashboardCustomRange] = useState({ from: '', to: '' });
   const [dashboardEnvironment, setDashboardEnvironment] = useState('LIVE');
+  const [dashboardGymQuery, setDashboardGymQuery] = useState({
+    gymSearch: '',
+    gymStatus: 'ALL',
+    gymSortBy: 'lastActivity',
+    gymSortDir: 'desc',
+    gymPage: 1,
+    gymLimit: 8,
+  });
+  const [dashboardExporting, setDashboardExporting] = useState(false);
+  const [dashboardLastRefreshed, setDashboardLastRefreshed] = useState(null);
   const [dashboardError, setDashboardError] = useState('');
+  const dashboardAbortRef = React.useRef(null);
   const [tenantsData, setTenantsData] = useState({ items: [], pagination: {} });
   const [onboardingData, setOnboardingData] = useState(null);
   const [tenantPlans, setTenantPlans] = useState([]);
@@ -201,9 +213,24 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
     setLoading(true);
     try {
       if (section === 'dashboard') {
+        if (dashboardAbortRef.current) dashboardAbortRef.current.abort();
+        const controller = new AbortController();
+        dashboardAbortRef.current = controller;
         setDashboardError('');
-        const res = await platformService.getDashboard({ days: dashboardPeriod, environment: dashboardEnvironment });
-        setDashboard(res);
+        const params = {
+          days: dashboardPeriod,
+          environment: dashboardEnvironment,
+          ...dashboardGymQuery,
+        };
+        if (dashboardPeriod === 'custom' && dashboardCustomRange.from && dashboardCustomRange.to) {
+          params.from = dashboardCustomRange.from;
+          params.to = dashboardCustomRange.to;
+        }
+        const res = await platformService.getDashboard(params, { signal: controller.signal });
+        if (!controller.signal.aborted) {
+          setDashboard(res);
+          setDashboardLastRefreshed(res.refreshedAt || new Date().toISOString());
+        }
       } else if (section === 'tenants') {
         setTenantsError('');
         const [res, obRes, pRes] = await Promise.all([
@@ -290,6 +317,7 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
         setSettingsWorkspace(res.workspace || null);
       }
     } catch (err) {
+      if (err?.name === 'AbortError') return;
       if (section === 'dashboard') {
         setDashboardError(err.message || 'Unable to load platform dashboard');
       } else if (section === 'tenants') {
@@ -309,7 +337,7 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
     } finally {
       setLoading(false);
     }
-  }, [section, tenantSearch, tenantStatusFilter, tenantPage, tenantLimit, dashboardPeriod, dashboardEnvironment, revenueFilters, deviceFilters, announcementFilters, supportFilters, activePath, showNotice]);
+  }, [section, tenantSearch, tenantStatusFilter, tenantPage, tenantLimit, dashboardPeriod, dashboardCustomRange, dashboardEnvironment, dashboardGymQuery, revenueFilters, deviceFilters, announcementFilters, supportFilters, activePath, showNotice]);
 
   useEffect(() => {
     if (section !== 'plans' && section !== 'not_found') {
@@ -544,15 +572,72 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
             loading={loading}
             error={dashboardError}
             periodDays={dashboardPeriod}
-            onChangePeriod={setDashboardPeriod}
+            customRange={dashboardCustomRange}
+            onChangePeriod={(nextPeriod) => {
+              setDashboardPeriod(nextPeriod);
+              setDashboardGymQuery((q) => ({ ...q, gymPage: 1 }));
+            }}
+            onChangeCustomRange={(nextRange) => {
+              setDashboardCustomRange(nextRange);
+              if (nextRange.from && nextRange.to) setDashboardPeriod('custom');
+            }}
             environment={dashboardEnvironment}
-            onChangeEnvironment={setDashboardEnvironment}
-            onRefresh={loadSection}
-            onExportCsv={async () => {
+            onChangeEnvironment={(nextEnv) => {
+              setDashboardEnvironment(nextEnv);
+              setDashboardGymQuery((q) => ({ ...q, gymPage: 1 }));
+            }}
+            gymQuery={dashboardGymQuery}
+            onChangeGymQuery={setDashboardGymQuery}
+            lastRefreshedAt={dashboardLastRefreshed}
+            exporting={dashboardExporting}
+            onRefresh={async () => {
+              if (dashboardAbortRef.current) dashboardAbortRef.current.abort();
+              const controller = new AbortController();
+              dashboardAbortRef.current = controller;
+              setLoading(true);
+              setDashboardError('');
               try {
-                await platformService.exportRevenueCsv();
+                const params = {
+                  days: dashboardPeriod,
+                  environment: dashboardEnvironment,
+                  refresh: '1',
+                  ...dashboardGymQuery,
+                };
+                if (dashboardPeriod === 'custom' && dashboardCustomRange.from && dashboardCustomRange.to) {
+                  params.from = dashboardCustomRange.from;
+                  params.to = dashboardCustomRange.to;
+                }
+                const res = await platformService.getDashboard(params, { signal: controller.signal });
+                if (!controller.signal.aborted) {
+                  setDashboard(res);
+                  setDashboardLastRefreshed(res.refreshedAt || new Date().toISOString());
+                }
               } catch (err) {
-                showNotice('error', err.message || 'Failed to export SaaS CSV');
+                if (err?.name !== 'AbortError') {
+                  setDashboardError(err.message || 'Unable to refresh platform dashboard');
+                  showNotice('error', err.message || 'Failed to refresh dashboard');
+                }
+              } finally {
+                setLoading(false);
+              }
+            }}
+            onExportCsv={async () => {
+              setDashboardExporting(true);
+              try {
+                const params = {
+                  days: dashboardPeriod,
+                  environment: dashboardEnvironment,
+                };
+                if (dashboardPeriod === 'custom' && dashboardCustomRange.from && dashboardCustomRange.to) {
+                  params.from = dashboardCustomRange.from;
+                  params.to = dashboardCustomRange.to;
+                }
+                await platformService.exportDashboardCsv(params, `gymos-platform-overview-${dashboardEnvironment.toLowerCase()}.csv`);
+                showNotice('success', 'Platform overview report exported');
+              } catch (err) {
+                showNotice('error', err.message || 'Failed to export platform report');
+              } finally {
+                setDashboardExporting(false);
               }
             }}
             onSelectSection={handleSelectSection}

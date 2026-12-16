@@ -144,13 +144,65 @@ async function platformLogin({ email, password, mfaCode = '', recoveryCode = '',
   };
 }
 
-function buildDateBuckets(days) {
+function resolveDashboardDateWindow({ days = 30, from = '', to = '' } = {}) {
+  const now = new Date();
+  const todayEnd = new Date(now);
+  todayEnd.setHours(23, 59, 59, 999);
+
+  const parsedFrom = from ? new Date(from) : null;
+  const parsedTo = to ? new Date(to) : null;
+  const isCustom = Boolean(
+    parsedFrom &&
+    parsedTo &&
+    !Number.isNaN(parsedFrom.getTime()) &&
+    !Number.isNaN(parsedTo.getTime()) &&
+    parsedFrom <= parsedTo
+  );
+
+  let periodStart;
+  let periodEnd;
+  let periodDays;
+
+  if (isCustom) {
+    periodStart = new Date(parsedFrom);
+    periodStart.setHours(0, 0, 0, 0);
+    periodEnd = new Date(parsedTo);
+    periodEnd.setHours(23, 59, 59, 999);
+    periodDays = Math.max(1, Math.min(366, Math.round((periodEnd - periodStart) / 86400000) + 1));
+  } else {
+    periodDays = [7, 30, 90].includes(Number(days)) ? Number(days) : 30;
+    periodEnd = todayEnd;
+    periodStart = new Date(now);
+    periodStart.setHours(0, 0, 0, 0);
+    periodStart.setDate(periodStart.getDate() - (periodDays - 1));
+  }
+
+  const prevDurationMs = periodEnd.getTime() - periodStart.getTime() + 1;
+  const previousPeriodEnd = new Date(periodStart.getTime() - 1);
+  const previousPeriodStart = new Date(previousPeriodEnd.getTime() - prevDurationMs + 1);
+
+  return {
+    isCustom,
+    periodDays,
+    periodStart,
+    periodEnd,
+    previousPeriodStart,
+    previousPeriodEnd,
+  };
+}
+
+function buildDateBuckets(days, startDate = null) {
   const buckets = [];
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  for (let i = days - 1; i >= 0; i -= 1) {
-    const d = new Date(today);
-    d.setDate(d.getDate() - i);
+  const start = startDate ? new Date(startDate) : new Date();
+  if (!startDate) {
+    start.setHours(0, 0, 0, 0);
+    start.setDate(start.getDate() - (days - 1));
+  } else {
+    start.setHours(0, 0, 0, 0);
+  }
+  for (let i = 0; i < days; i += 1) {
+    const d = new Date(start);
+    d.setDate(d.getDate() + i);
     const key = d.toISOString().slice(0, 10);
     buckets.push({
       date: key,
@@ -160,25 +212,95 @@ function buildDateBuckets(days) {
   return buckets;
 }
 
-async function getPlatformDashboard({ days = 30, environment = 'LIVE' } = {}) {
-  const safeDays = [7, 30, 90].includes(Number(days)) ? Number(days) : 30;
+function calcPctChange(current, previous) {
+  const curr = Number(current || 0);
+  const prev = Number(previous || 0);
+  if (!Number.isFinite(prev) || prev <= 0) return null;
+  return Math.round(((curr - prev) / prev) * 1000) / 10;
+}
+
+function computeNormalizedMonthlyMrr(subscription) {
+  if (!subscription || subscription.status !== 'ACTIVE' || !subscription.planId?.pricing) return 0;
+  const pricing = subscription.planId.pricing;
+  const price =
+    subscription.customPriceOverride !== null && subscription.customPriceOverride !== undefined
+      ? Number(subscription.customPriceOverride)
+      : subscription.billingInterval === 'ANNUAL'
+        ? Number(pricing.annual || 0) / 12
+        : subscription.billingInterval === 'QUARTERLY'
+          ? Number(pricing.quarterly || 0) / 3
+          : Number(pricing.monthly || 0);
+  return price * (1 - (Number(subscription.discountPercent || 0) / 100));
+}
+
+async function getPlatformDashboard({
+  days = 30,
+  from = '',
+  to = '',
+  environment = 'LIVE',
+  refresh = false,
+  gymSearch = '',
+  gymStatus = 'ALL',
+  gymSortBy = 'lastActivity',
+  gymSortDir = 'desc',
+  gymPage = 1,
+  gymLimit = 8,
+} = {}) {
   const envMode = ['LIVE', 'SANDBOX', 'ALL'].includes(String(environment || 'LIVE').toUpperCase())
     ? String(environment || 'LIVE').toUpperCase()
     : 'LIVE';
+  const windowInfo = resolveDashboardDateWindow({ days, from, to });
+  const { isCustom, periodDays, periodStart, periodEnd, previousPeriodStart, previousPeriodEnd } = windowInfo;
+
+  const safeGymPage = Math.max(1, Number(gymPage) || 1);
+  const safeGymLimit = Math.min(50, Math.max(5, Number(gymLimit) || 8));
+  const cleanGymSearch = String(gymSearch || '').trim();
+  const cleanGymStatus = String(gymStatus || 'ALL').toUpperCase();
+  const cleanGymSortBy = String(gymSortBy || 'lastActivity');
+  const cleanGymSortDir = String(gymSortDir || 'desc').toLowerCase() === 'asc' ? 1 : -1;
+
+  // Redis short-TTL cache for default overview queries (bypassed on explicit refresh or custom table pagination/search)
+  const redisManager = require('../config/redis');
+  const canUseCache =
+    !refresh &&
+    !cleanGymSearch &&
+    cleanGymStatus === 'ALL' &&
+    safeGymPage === 1 &&
+    cleanGymSortBy === 'lastActivity' &&
+    cleanGymSortDir === -1;
+  const cacheKey = `platform:dashboard:v2:${envMode}:${periodStart.toISOString().slice(0, 10)}:${periodEnd.toISOString().slice(0, 10)}:${safeGymLimit}`;
+  if (canUseCache) {
+    try {
+      const cached = await redisManager.getJson(cacheKey);
+      if (cached) return { ...cached, cached: true };
+    } catch {
+      // Cache miss or unavailable; continue live query
+    }
+  }
+
   const tenantEnvFilter =
     envMode === 'LIVE'
       ? { isTestTenant: { $ne: true } }
       : envMode === 'SANDBOX'
       ? { isTestTenant: true }
       : {};
-  const matchingTenants = await Tenant.find(tenantEnvFilter).select('_id').lean();
+  const matchingTenants = await Tenant.find(tenantEnvFilter)
+    .select('_id name slug city status isTestTenant createdAt updatedAt')
+    .lean();
   const scopedTenantIds = matchingTenants.map((t) => t._id);
   const tenantScopeMatch = envMode === 'ALL' ? {} : { tenantId: { $in: scopedTenantIds } };
+
   const saasPaymentEnvMatch =
     envMode === 'LIVE'
       ? { environment: { $ne: 'SANDBOX' }, isTestTransaction: { $ne: true } }
       : envMode === 'SANDBOX'
       ? { $or: [{ environment: 'SANDBOX' }, { isTestTransaction: true }] }
+      : {};
+  const saasInvoiceEnvMatch =
+    envMode === 'LIVE'
+      ? { environment: { $ne: 'SANDBOX' }, isTestInvoice: { $ne: true } }
+      : envMode === 'SANDBOX'
+      ? { $or: [{ environment: 'SANDBOX' }, { isTestInvoice: true }] }
       : {};
 
   const now = new Date();
@@ -186,45 +308,98 @@ async function getPlatformDashboard({ days = 30, environment = 'LIVE' } = {}) {
   startOfToday.setHours(0, 0, 0, 0);
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
   const expiringCutoff = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-  const trendStart = new Date(startOfToday);
-  trendStart.setDate(trendStart.getDate() - (safeDays - 1));
+  const fiveMinAgo = new Date(now.getTime() - 5 * 60 * 1000);
+
+  const OperationalIncident = require('../models/OperationalIncident');
+  const OperationalAlert = require('../models/OperationalAlert');
+  const MigrationSession = require('../models/MigrationSession');
 
   const [
-    saasAnalytics,
-    tenantStatusAgg,
+    systemHealth,
+    openIncidents,
+    openOperationalAlerts,
+    allPlans,
+    scopedSubscriptions,
     allBranches,
     memberStatusAgg,
+    unassignedMemberCount,
     membershipAgg,
+    membershipPeriodBreakdown,
     totalEmployees,
     activeEmployees,
     totalTrainers,
     todayAttendanceAgg,
-    gymRevenueAgg,
+    gymRevenuePeriodAgg,
+    gymRevenueTotalAgg,
+    saasPaymentStatsAgg,
+    saasPaymentByCurrencyAgg,
+    saasPaymentTrendAgg,
+    saasRefundPeriodAgg,
+    saasInvoiceStatsAgg,
+    saasPreviousPeriodCollectedAgg,
+    newTenantsInPeriod,
+    newTenantsPrevPeriod,
+    tenantRegTrendAgg,
+    subConversionTrendAgg,
+    subCancelTrendAgg,
     deviceAgg,
-    failedPaymentsCount,
+    failedBiometricCmds,
+    pendingBiometricCmds,
+    bridgeStatsAgg,
     openTicketsCount,
+    highPriorityTicketsCount,
+    failedMigrationsCount,
+    pendingMigrationsCount,
+    pendingOnboardingCount,
     branchMembersAgg,
     branchMembershipsAgg,
     branchTodayAttendanceAgg,
     branchMonthRevenueAgg,
+    tenantBranchCountsAgg,
+    tenantMemberCountsAgg,
+    tenantActiveMembershipCountsAgg,
+    tenantDeviceCountsAgg,
+    tenantBridgeCountsAgg,
     membershipTrendAgg,
-    revenueTrendAgg,
+    gymRevenueTrendAgg,
     attendanceTrendAgg,
-    recentClients,
-    recentMemberships,
-    recentPayments,
+    recentTenants,
+    recentSaasPayments,
+    recentAuditLogs,
+    recentMigrations,
+    recentTickets,
     recentEmployees,
   ] = await Promise.all([
-    saasSubscriptionService.getPlatformAnalytics(),
-    Tenant.aggregate([{ $match: tenantEnvFilter }, { $group: { _id: '$status', count: { $sum: 1 } } }]),
+    getSystemHealth().catch(() => null),
+    OperationalIncident.find({ status: { $in: ['OPEN', 'INVESTIGATING', 'IDENTIFIED', 'MONITORING'] } })
+      .select('title severity status startedAt')
+      .sort({ startedAt: -1 })
+      .limit(10)
+      .lean()
+      .catch(() => []),
+    OperationalAlert.find({ status: { $in: ['OPEN', 'ACKNOWLEDGED'] } })
+      .select('title severity category status createdAt')
+      .sort({ createdAt: -1 })
+      .limit(10)
+      .lean()
+      .catch(() => []),
+    SaasPlan.find({}).select('name code pricing sortOrder').sort({ sortOrder: 1 }).lean(),
+    SaasSubscription.find(tenantScopeMatch)
+      .populate('planId', 'name code pricing')
+      .populate('tenantId', 'name isTestTenant status')
+      .lean(),
     Branch.find(tenantScopeMatch)
-      .select('name city code isActive tenantId createdAt')
-      .populate('tenantId', 'name slug status')
+      .select('name city code isActive tenantId createdAt updatedAt')
+      .populate('tenantId', 'name slug status isTestTenant')
       .sort({ isActive: -1, createdAt: 1 })
       .lean(),
-    ClientProfile.aggregate([{ $match: tenantScopeMatch }, { $group: { _id: '$status', count: { $sum: 1 } } }]),
+    ClientProfile.aggregate([
+      { $match: { ...tenantScopeMatch, isDeleted: { $ne: true } } },
+      { $group: { _id: '$status', count: { $sum: 1 } } },
+    ]),
+    ClientProfile.countDocuments({ ...tenantScopeMatch, isDeleted: { $ne: true }, status: 'ACTIVE', branchId: null }),
     Membership.aggregate([
-      { $match: tenantScopeMatch },
+      { $match: { ...tenantScopeMatch, isDeleted: { $ne: true } } },
       {
         $group: {
           _id: null,
@@ -248,8 +423,49 @@ async function getPlatformDashboard({ days = 30, environment = 'LIVE' } = {}) {
         },
       },
     ]),
-    Employee.countDocuments(tenantScopeMatch),
-    Employee.countDocuments({ ...tenantScopeMatch, status: { $ne: 'INACTIVE' } }),
+    Membership.aggregate([
+      {
+        $match: {
+          ...tenantScopeMatch,
+          isDeleted: { $ne: true },
+          createdAt: { $gte: periodStart, $lte: periodEnd },
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          totalCreated: { $sum: 1 },
+          newInitial: {
+            $sum: {
+              $cond: [
+                {
+                  $and: [
+                    { $eq: [{ $ifNull: ['$transactionType', 'INITIAL'] }, 'INITIAL'] },
+                    { $not: [{ $regexMatch: { input: { $ifNull: ['$notes', ''] }, regex: /migrated|imported/i } }] },
+                  ],
+                },
+                1,
+                0,
+              ],
+            },
+          },
+          renewals: {
+            $sum: { $cond: [{ $ne: [{ $ifNull: ['$transactionType', 'INITIAL'] }, 'INITIAL'] }, 1, 0] },
+          },
+          importedHistorical: {
+            $sum: {
+              $cond: [
+                { $regexMatch: { input: { $ifNull: ['$notes', ''] }, regex: /migrated|imported/i } },
+                1,
+                0,
+              ],
+            },
+          },
+        },
+      },
+    ]),
+    Employee.countDocuments({ ...tenantScopeMatch, isDeleted: { $ne: true } }),
+    Employee.countDocuments({ ...tenantScopeMatch, isDeleted: { $ne: true }, employmentStatus: 'ACTIVE' }),
     TrainerProfile.countDocuments(tenantScopeMatch),
     Attendance.aggregate([
       { $match: { ...tenantScopeMatch, checkInTime: { $gte: startOfToday } } },
@@ -261,12 +477,7 @@ async function getPlatformDashboard({ days = 30, environment = 'LIVE' } = {}) {
           currentlyActive: {
             $sum: {
               $cond: [
-                {
-                  $and: [
-                    { $eq: ['$checkOutTime', null] },
-                    { $ne: ['$eventType', 'CHECK_OUT'] },
-                  ],
-                },
+                { $and: [{ $eq: ['$checkOutTime', null] }, { $ne: ['$eventType', 'CHECK_OUT'] }] },
                 1,
                 0,
               ],
@@ -276,16 +487,148 @@ async function getPlatformDashboard({ days = 30, environment = 'LIVE' } = {}) {
       },
     ]),
     Payment.aggregate([
+      { $match: { ...tenantScopeMatch, status: 'PAID', date: { $gte: periodStart, $lte: periodEnd } } },
+      { $group: { _id: null, total: { $sum: '$amount' }, count: { $sum: 1 } } },
+    ]),
+    Payment.aggregate([
       { $match: { ...tenantScopeMatch, status: 'PAID' } },
       {
         $group: {
           _id: null,
           totalCollected: { $sum: '$amount' },
-          currentMonthCollected: {
-            $sum: { $cond: [{ $gte: ['$date', startOfMonth] }, '$amount', 0] },
+          currentMonthCollected: { $sum: { $cond: [{ $gte: ['$date', startOfMonth] }, '$amount', 0] } },
+        },
+      },
+    ]),
+    SaasPayment.aggregate([
+      { $match: saasPaymentEnvMatch },
+      {
+        $group: {
+          _id: null,
+          collectedAllTime: { $sum: { $cond: [{ $eq: ['$status', 'CAPTURED'] }, '$amount', 0] } },
+          collectedAllTimeCount: { $sum: { $cond: [{ $eq: ['$status', 'CAPTURED'] }, 1, 0] } },
+          collectedPeriod: {
+            $sum: {
+              $cond: [
+                {
+                  $and: [
+                    { $eq: ['$status', 'CAPTURED'] },
+                    { $gte: [{ $ifNull: ['$paidAt', '$createdAt'] }, periodStart] },
+                    { $lte: [{ $ifNull: ['$paidAt', '$createdAt'] }, periodEnd] },
+                  ],
+                },
+                '$amount',
+                0,
+              ],
+            },
+          },
+          collectedPeriodCount: {
+            $sum: {
+              $cond: [
+                {
+                  $and: [
+                    { $eq: ['$status', 'CAPTURED'] },
+                    { $gte: [{ $ifNull: ['$paidAt', '$createdAt'] }, periodStart] },
+                    { $lte: [{ $ifNull: ['$paidAt', '$createdAt'] }, periodEnd] },
+                  ],
+                },
+                1,
+                0,
+              ],
+            },
+          },
+          failedCount: { $sum: { $cond: [{ $eq: ['$status', 'FAILED'] }, 1, 0] } },
+          failedAmount: { $sum: { $cond: [{ $eq: ['$status', 'FAILED'] }, '$amount', 0] } },
+        },
+      },
+    ]),
+    SaasPayment.aggregate([
+      {
+        $match: {
+          ...saasPaymentEnvMatch,
+          status: 'CAPTURED',
+          $or: [{ paidAt: { $gte: periodStart, $lte: periodEnd } }, { createdAt: { $gte: periodStart, $lte: periodEnd } }],
+        },
+      },
+      { $group: { _id: { $ifNull: ['$currency', 'INR'] }, total: { $sum: '$amount' }, count: { $sum: 1 } } },
+    ]),
+    SaasPayment.aggregate([
+      {
+        $match: {
+          ...saasPaymentEnvMatch,
+          status: 'CAPTURED',
+          $expr: {
+            $and: [
+              { $gte: [{ $ifNull: ['$paidAt', '$createdAt'] }, periodStart] },
+              { $lte: [{ $ifNull: ['$paidAt', '$createdAt'] }, periodEnd] },
+            ],
           },
         },
       },
+      {
+        $group: {
+          _id: { $dateToString: { format: '%Y-%m-%d', date: { $ifNull: ['$paidAt', '$createdAt'] } } },
+          amount: { $sum: '$amount' },
+          count: { $sum: 1 },
+        },
+      },
+    ]),
+    SaasPayment.aggregate([
+      {
+        $match: {
+          ...saasPaymentEnvMatch,
+          status: 'REFUNDED',
+          createdAt: { $gte: periodStart, $lte: periodEnd },
+        },
+      },
+      { $group: { _id: null, total: { $sum: '$refund.amount' }, count: { $sum: 1 } } },
+    ]),
+    SaasInvoice.aggregate([
+      { $match: { ...saasInvoiceEnvMatch, status: { $in: ['ISSUED', 'OVERDUE'] } } },
+      {
+        $group: {
+          _id: null,
+          totalAmount: { $sum: '$totalAmount' },
+          totalCount: { $sum: 1 },
+          overdueCount: { $sum: { $cond: [{ $eq: ['$status', 'OVERDUE'] }, 1, 0] } },
+          overdueAmount: { $sum: { $cond: [{ $eq: ['$status', 'OVERDUE'] }, '$totalAmount', 0] } },
+        },
+      },
+    ]),
+    SaasPayment.aggregate([
+      {
+        $match: {
+          ...saasPaymentEnvMatch,
+          status: 'CAPTURED',
+          $expr: {
+            $and: [
+              { $gte: [{ $ifNull: ['$paidAt', '$createdAt'] }, previousPeriodStart] },
+              { $lte: [{ $ifNull: ['$paidAt', '$createdAt'] }, previousPeriodEnd] },
+            ],
+          },
+        },
+      },
+      { $group: { _id: null, total: { $sum: '$amount' } } },
+    ]),
+    Tenant.countDocuments({ ...tenantEnvFilter, createdAt: { $gte: periodStart, $lte: periodEnd } }),
+    Tenant.countDocuments({ ...tenantEnvFilter, createdAt: { $gte: previousPeriodStart, $lte: previousPeriodEnd } }),
+    Tenant.aggregate([
+      { $match: { ...tenantEnvFilter, createdAt: { $gte: periodStart, $lte: periodEnd } } },
+      { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } }, count: { $sum: 1 } } },
+    ]),
+    SaasSubscription.aggregate([
+      { $match: { ...tenantScopeMatch, createdAt: { $gte: periodStart, $lte: periodEnd } } },
+      {
+        $group: {
+          _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
+          trials: { $sum: { $cond: [{ $eq: ['$status', 'TRIALING'] }, 1, 0] } },
+          paid: { $sum: { $cond: [{ $eq: ['$status', 'ACTIVE'] }, 1, 0] } },
+        },
+      },
+    ]),
+    SaasSubscription.aggregate([
+      { $match: { ...tenantScopeMatch, cancelledAt: { $gte: periodStart, $lte: periodEnd } } },
+      { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$cancelledAt' } }, count: { $sum: 1 } } },
     ]),
     BiometricDevice.aggregate([
       { $match: tenantScopeMatch },
@@ -293,19 +636,35 @@ async function getPlatformDashboard({ days = 30, environment = 'LIVE' } = {}) {
         $group: {
           _id: null,
           total: { $sum: 1 },
-          online: { $sum: { $cond: [{ $eq: ['$status', 'ONLINE'] }, 1, 0] } },
-          offline: { $sum: { $cond: [{ $ne: ['$status', 'ONLINE'] }, 1, 0] } },
+          online: { $sum: { $cond: [{ $gte: ['$lastSeenAt', fiveMinAgo] }, 1, 0] } },
+          statusOnline: { $sum: { $cond: [{ $eq: ['$status', 'ONLINE'] }, 1, 0] } },
         },
       },
     ]),
-    SaasPayment.countDocuments({ status: 'FAILED', ...saasPaymentEnvMatch }),
+    BiometricDeviceCommand.countDocuments({ ...tenantScopeMatch, status: 'FAILED' }),
+    BiometricDeviceCommand.countDocuments({ ...tenantScopeMatch, status: { $in: ['PENDING', 'SENT'] } }),
+    BridgeRegistration.aggregate([
+      { $match: { ...tenantScopeMatch, status: 'ACTIVE' } },
+      {
+        $group: {
+          _id: null,
+          total: { $sum: 1 },
+          connected: { $sum: { $cond: [{ $gte: ['$lastHeartbeatAt', fiveMinAgo] }, 1, 0] } },
+          lastHeartbeatAt: { $max: '$lastHeartbeatAt' },
+        },
+      },
+    ]),
     SupportTicket.countDocuments({ ...tenantScopeMatch, status: { $in: ['OPEN', 'IN_PROGRESS'] } }),
+    SupportTicket.countDocuments({ ...tenantScopeMatch, status: { $in: ['OPEN', 'IN_PROGRESS'] }, priority: { $in: ['HIGH', 'URGENT', 'CRITICAL'] } }),
+    MigrationSession.countDocuments({ ...tenantScopeMatch, status: 'FAILED' }).catch(() => 0),
+    MigrationSession.countDocuments({ ...tenantScopeMatch, status: { $nin: ['COMPLETED', 'FAILED', 'CANCELLED', 'ROLLED_BACK'] } }).catch(() => 0),
+    Tenant.countDocuments({ ...tenantEnvFilter, onboardingStatus: { $in: ['PENDING', 'IN_PROGRESS'] } }).catch(() => 0),
     ClientProfile.aggregate([
-      { $match: { ...tenantScopeMatch, status: 'ACTIVE', branchId: { $ne: null } } },
+      { $match: { ...tenantScopeMatch, isDeleted: { $ne: true }, status: 'ACTIVE', branchId: { $ne: null } } },
       { $group: { _id: '$branchId', count: { $sum: 1 } } },
     ]),
     Membership.aggregate([
-      { $match: { ...tenantScopeMatch, status: 'ACTIVE', branchId: { $ne: null } } },
+      { $match: { ...tenantScopeMatch, isDeleted: { $ne: true }, status: 'ACTIVE', branchId: { $ne: null } } },
       { $group: { _id: '$branchId', count: { $sum: 1 } } },
     ]),
     Attendance.aggregate([
@@ -316,67 +675,409 @@ async function getPlatformDashboard({ days = 30, environment = 'LIVE' } = {}) {
       { $match: { ...tenantScopeMatch, status: 'PAID', date: { $gte: startOfMonth }, branchId: { $ne: null } } },
       { $group: { _id: '$branchId', total: { $sum: '$amount' } } },
     ]),
+    Branch.aggregate([
+      { $match: tenantScopeMatch },
+      { $group: { _id: '$tenantId', count: { $sum: 1 }, lastAt: { $max: '$updatedAt' } } },
+    ]),
+    ClientProfile.aggregate([
+      { $match: { ...tenantScopeMatch, isDeleted: { $ne: true } } },
+      { $group: { _id: '$tenantId', count: { $sum: 1 }, lastAt: { $max: '$createdAt' } } },
+    ]),
     Membership.aggregate([
-      { $match: { ...tenantScopeMatch, createdAt: { $gte: trendStart } } },
+      { $match: { ...tenantScopeMatch, isDeleted: { $ne: true }, status: 'ACTIVE' } },
+      { $group: { _id: '$tenantId', count: { $sum: 1 } } },
+    ]),
+    BiometricDevice.aggregate([
+      { $match: tenantScopeMatch },
+      {
+        $group: {
+          _id: '$tenantId',
+          total: { $sum: 1 },
+          online: { $sum: { $cond: [{ $or: [{ $gte: ['$lastSeenAt', fiveMinAgo] }, { $eq: ['$status', 'ONLINE'] }] }, 1, 0] } },
+        },
+      },
+    ]),
+    BridgeRegistration.aggregate([
+      { $match: { ...tenantScopeMatch, status: 'ACTIVE' } },
+      {
+        $group: {
+          _id: '$tenantId',
+          total: { $sum: 1 },
+          online: { $sum: { $cond: [{ $gte: ['$lastHeartbeatAt', fiveMinAgo] }, 1, 0] } },
+        },
+      },
+    ]),
+    Membership.aggregate([
+      { $match: { ...tenantScopeMatch, isDeleted: { $ne: true }, createdAt: { $gte: periodStart, $lte: periodEnd } } },
       {
         $group: {
           _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
-          count: { $sum: 1 },
+          total: { $sum: 1 },
+          newInitial: {
+            $sum: {
+              $cond: [
+                {
+                  $and: [
+                    { $eq: [{ $ifNull: ['$transactionType', 'INITIAL'] }, 'INITIAL'] },
+                    { $not: [{ $regexMatch: { input: { $ifNull: ['$notes', ''] }, regex: /migrated|imported/i } }] },
+                  ],
+                },
+                1,
+                0,
+              ],
+            },
+          },
+          renewals: {
+            $sum: { $cond: [{ $ne: [{ $ifNull: ['$transactionType', 'INITIAL'] }, 'INITIAL'] }, 1, 0] },
+          },
+          imported: {
+            $sum: {
+              $cond: [{ $regexMatch: { input: { $ifNull: ['$notes', ''] }, regex: /migrated|imported/i } }, 1, 0],
+            },
+          },
         },
       },
     ]),
     Payment.aggregate([
-      { $match: { ...tenantScopeMatch, status: 'PAID', date: { $gte: trendStart } } },
-      {
-        $group: {
-          _id: { $dateToString: { format: '%Y-%m-%d', date: '$date' } },
-          amount: { $sum: '$amount' },
-        },
-      },
+      { $match: { ...tenantScopeMatch, status: 'PAID', date: { $gte: periodStart, $lte: periodEnd } } },
+      { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$date' } }, amount: { $sum: '$amount' } } },
     ]),
     Attendance.aggregate([
-      { $match: { ...tenantScopeMatch, checkInTime: { $gte: trendStart } } },
-      {
-        $group: {
-          _id: { $dateToString: { format: '%Y-%m-%d', date: '$checkInTime' } },
-          count: { $sum: 1 },
-        },
-      },
+      { $match: { ...tenantScopeMatch, checkInTime: { $gte: periodStart, $lte: periodEnd } } },
+      { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$checkInTime' } }, count: { $sum: 1 } } },
     ]),
-    ClientProfile.find(tenantScopeMatch)
-      .select('name branchId createdAt')
-      .populate('branchId', 'name city')
+    Tenant.find(tenantEnvFilter).select('name slug status isTestTenant createdAt').sort({ createdAt: -1 }).limit(5).lean(),
+    SaasPayment.find(saasPaymentEnvMatch)
+      .select('amount status environment tenantId planId paidAt createdAt')
+      .populate('tenantId', 'name')
+      .populate('planId', 'name')
+      .sort({ createdAt: -1 })
+      .limit(5)
+      .lean(),
+    PlatformAuditLog.find(envMode === 'ALL' ? {} : { $or: [{ tenantId: null }, tenantScopeMatch] })
+      .select('action targetEntity tenantId reason createdAt')
+      .populate('tenantId', 'name')
+      .sort({ createdAt: -1 })
+      .limit(6)
+      .lean()
+      .catch(() => []),
+    MigrationSession.find(tenantScopeMatch)
+      .select('name migrationType status tenantId progress createdAt updatedAt')
+      .populate('tenantId', 'name')
+      .sort({ updatedAt: -1 })
+      .limit(4)
+      .lean()
+      .catch(() => []),
+    SupportTicket.find(tenantScopeMatch)
+      .select('ticketNumber subject status priority tenantId createdAt')
+      .populate('tenantId', 'name')
       .sort({ createdAt: -1 })
       .limit(4)
-      .lean(),
-    Membership.find(tenantScopeMatch)
-      .select('planName status branchId userId createdAt')
+      .lean()
+      .catch(() => []),
+    Employee.find({ ...tenantScopeMatch, isDeleted: { $ne: true } })
+      .select('fullName designation branchId tenantId createdAt')
       .populate('branchId', 'name city')
-      .populate('userId', 'name')
-      .sort({ createdAt: -1 })
-      .limit(4)
-      .lean(),
-    Payment.find({ ...tenantScopeMatch, status: 'PAID' })
-      .select('amount description branchId userId date createdAt')
-      .populate('branchId', 'name city')
-      .populate('userId', 'name')
-      .sort({ date: -1 })
-      .limit(4)
-      .lean(),
-    Employee.find(tenantScopeMatch)
-      .select('name role branchId createdAt')
-      .populate('branchId', 'name city')
+      .populate('tenantId', 'name')
       .sort({ createdAt: -1 })
       .limit(3)
       .lean(),
   ]);
 
+  // Tenant counts
   const tenantCounts = { ACTIVE: 0, SUSPENDED: 0, INACTIVE: 0 };
-  for (const row of tenantStatusAgg) {
-    if (tenantCounts[row._id] !== undefined) tenantCounts[row._id] = row.count;
+  for (const t of matchingTenants) {
+    if (tenantCounts[t.status] !== undefined) tenantCounts[t.status] += 1;
   }
 
-  const memberCounts = { total: 0, active: 0, inactive: 0 };
+  // Subscription metrics & plan distribution (scoped to selected environment)
+  const subStatusCounts = {
+    TRIALING: 0,
+    ACTIVE: 0,
+    PAST_DUE: 0,
+    GRACE_PERIOD: 0,
+    SUSPENDED: 0,
+    CANCELLED: 0,
+    EXPIRED: 0,
+  };
+  let mrr = 0;
+  let liveMrr = 0;
+  let sandboxMrr = 0;
+  let livePayingGyms = 0;
+  let sandboxPayingGyms = 0;
+  let liveTrialGyms = 0;
+  let sandboxTrialGyms = 0;
+  let expiringSubscriptionsCount = 0;
+  let upcomingTrialExpirations = 0;
+  let cancelledInPeriod = 0;
+  let convertedToPaidTotal = 0;
+  let totalTrialsEvaluated = 0;
+
+  const planContribMap = new Map();
+  for (const p of allPlans) {
+    planContribMap.set(String(p._id), {
+      planId: String(p._id),
+      planName: p.name,
+      planCode: p.code,
+      totalGyms: 0,
+      activeGyms: 0,
+      trialingGyms: 0,
+      mrrContribution: 0,
+    });
+  }
+
+  const subByTenantId = new Map();
+  for (const s of scopedSubscriptions) {
+    const tid = String(s.tenantId?._id || s.tenantId || '');
+    if (tid && !subByTenantId.has(tid)) subByTenantId.set(tid, s);
+
+    if (subStatusCounts[s.status] !== undefined) subStatusCounts[s.status] += 1;
+    const isSandboxTenant = Boolean(s.tenantId?.isTestTenant);
+    const monthly = computeNormalizedMonthlyMrr(s);
+    if (s.status === 'ACTIVE') {
+      if (isSandboxTenant) {
+        sandboxPayingGyms += 1;
+        sandboxMrr += monthly;
+      } else {
+        livePayingGyms += 1;
+        liveMrr += monthly;
+      }
+      if (envMode !== 'ALL' || !isSandboxTenant) {
+        mrr += monthly;
+      }
+      if (s.currentPeriodEnd && new Date(s.currentPeriodEnd) >= now && new Date(s.currentPeriodEnd) <= expiringCutoff) {
+        expiringSubscriptionsCount += 1;
+      }
+    }
+    if (s.status === 'TRIALING') {
+      if (isSandboxTenant) sandboxTrialGyms += 1;
+      else liveTrialGyms += 1;
+      if (s.trialEndDate && new Date(s.trialEndDate) >= now && new Date(s.trialEndDate) <= expiringCutoff) {
+        upcomingTrialExpirations += 1;
+      }
+    }
+    if (s.cancelledAt && new Date(s.cancelledAt) >= periodStart && new Date(s.cancelledAt) <= periodEnd) {
+      cancelledInPeriod += 1;
+    }
+    if (s.trialEndDate || s.status === 'TRIALING') {
+      totalTrialsEvaluated += 1;
+      if (s.status === 'ACTIVE') convertedToPaidTotal += 1;
+    }
+
+    const pid = String(s.planId?._id || '');
+    if (pid) {
+      if (!planContribMap.has(pid)) {
+        planContribMap.set(pid, {
+          planId: pid,
+          planName: s.planId?.name || 'Custom Plan',
+          planCode: s.planId?.code || '',
+          totalGyms: 0,
+          activeGyms: 0,
+          trialingGyms: 0,
+          mrrContribution: 0,
+        });
+      }
+      const entry = planContribMap.get(pid);
+      entry.totalGyms += 1;
+      if (s.status === 'ACTIVE') {
+        entry.activeGyms += 1;
+        if (envMode !== 'ALL' || !isSandboxTenant) {
+          entry.mrrContribution = Math.round((entry.mrrContribution + monthly) * 100) / 100;
+        }
+      } else if (s.status === 'TRIALING') {
+        entry.trialingGyms += 1;
+      }
+    }
+  }
+
+  mrr = Math.round(mrr * 100) / 100;
+  const arr = Math.round(mrr * 12 * 100) / 100;
+  liveMrr = Math.round(liveMrr * 100) / 100;
+  sandboxMrr = Math.round(sandboxMrr * 100) / 100;
+
+  const payingGyms = envMode === 'SANDBOX' ? sandboxPayingGyms : envMode === 'ALL' ? livePayingGyms : livePayingGyms;
+  const trialGyms = envMode === 'SANDBOX' ? sandboxTrialGyms : envMode === 'ALL' ? liveTrialGyms + sandboxTrialGyms : liveTrialGyms;
+  const churnDenom = subStatusCounts.ACTIVE + subStatusCounts.TRIALING + cancelledInPeriod;
+  const churnRatePct = churnDenom > 0 ? Math.round((cancelledInPeriod / churnDenom) * 1000) / 10 : null;
+  const trialToPaidRatePct = totalTrialsEvaluated > 0 ? Math.round((convertedToPaidTotal / totalTrialsEvaluated) * 1000) / 10 : null;
+  const arpu = payingGyms > 0 ? Math.round((mrr / payingGyms) * 100) / 100 : null;
+
+  const saasPayStats = saasPaymentStatsAgg[0] || {
+    collectedAllTime: 0,
+    collectedAllTimeCount: 0,
+    collectedPeriod: 0,
+    collectedPeriodCount: 0,
+    failedCount: 0,
+    failedAmount: 0,
+  };
+  const saasPrevCollected = saasPreviousPeriodCollectedAgg[0]?.total || 0;
+  const saasRefundStats = saasRefundPeriodAgg[0] || { total: 0, count: 0 };
+  const saasInvStats = saasInvoiceStatsAgg[0] || { totalAmount: 0, totalCount: 0, overdueCount: 0, overdueAmount: 0 };
+
+  const gymPeriodStats = gymRevenuePeriodAgg[0] || { total: 0, count: 0 };
+  const gymTotalStats = gymRevenueTotalAgg[0] || { totalCollected: 0, currentMonthCollected: 0 };
+
+  // Platform Health & Infrastructure
+  const criticalIncidents = openIncidents.filter((i) => i.severity === 'CRITICAL');
+  let platformHealthStatus = 'UNKNOWN';
+  let platformHealthLabel = 'Unknown';
+  if (systemHealth) {
+    if (systemHealth.maintenanceState?.active) {
+      platformHealthStatus = 'MAINTENANCE';
+      platformHealthLabel = 'Maintenance';
+    } else if (systemHealth.databaseStatus !== 'CONNECTED') {
+      platformHealthStatus = 'MAJOR_OUTAGE';
+      platformHealthLabel = 'Major Outage';
+    } else if (criticalIncidents.length > 0 || (systemHealth.queueHealth?.enabled && !systemHealth.queueHealth?.healthy)) {
+      platformHealthStatus = 'PARTIAL_OUTAGE';
+      platformHealthLabel = 'Partial Outage';
+    } else if ((systemHealth.degradedReasons || []).length > 0 || systemHealth.overallStatus === 'DEGRADED') {
+      platformHealthStatus = 'DEGRADED';
+      platformHealthLabel = 'Degraded Performance';
+    } else {
+      platformHealthStatus = 'OPERATIONAL';
+      platformHealthLabel = 'Operational';
+    }
+  }
+
+  const deviceStats = deviceAgg[0] || { total: 0, online: 0, statusOnline: 0 };
+  const effectiveOnlineDevices = Math.max(deviceStats.online || 0, deviceStats.statusOnline || 0);
+  const offlineDevices = Math.max(0, (deviceStats.total || 0) - effectiveOnlineDevices);
+  const bridgeStats = bridgeStatsAgg[0] || { total: 0, connected: 0, lastHeartbeatAt: null };
+  const disconnectedBridges = Math.max(0, (bridgeStats.total || 0) - (bridgeStats.connected || 0));
+
+  const infrastructureItems = [
+    {
+      key: 'api',
+      label: 'Backend API',
+      status: systemHealth ? (systemHealth.monitoring?.requests?.errorRatePct > 5 && systemHealth.monitoring?.requests?.total >= 20 ? 'DEGRADED' : 'OPERATIONAL') : 'UNKNOWN',
+      summary: systemHealth ? `${systemHealth.monitoring?.requests?.errorRatePct ?? 0}% error rate` : 'Unavailable',
+      section: 'health',
+    },
+    {
+      key: 'mongodb',
+      label: 'MongoDB',
+      status: !systemHealth ? 'UNKNOWN' : systemHealth.databaseStatus === 'CONNECTED' ? 'OPERATIONAL' : 'OUTAGE',
+      summary: systemHealth?.dbPingMs !== null && systemHealth?.dbPingMs !== undefined ? `${systemHealth.dbPingMs} ms ping` : (systemHealth?.databaseStatus || 'Unavailable'),
+      section: 'health',
+    },
+    {
+      key: 'redis',
+      label: 'Redis Cache',
+      status: !systemHealth ? 'UNKNOWN' : !systemHealth.redisHealth?.enabled ? 'NOT_MONITORED' : systemHealth.redisHealth?.status === 'READY' ? 'OPERATIONAL' : 'DEGRADED',
+      summary: systemHealth?.redisHealth?.enabled ? (systemHealth.redisHealth.status || 'UNKNOWN') : 'Not configured',
+      section: 'health',
+    },
+    {
+      key: 'queues',
+      label: 'Background Queues',
+      status: !systemHealth ? 'UNKNOWN' : !systemHealth.queueHealth?.enabled ? 'NOT_MONITORED' : systemHealth.queueHealth?.healthy ? 'OPERATIONAL' : 'DEGRADED',
+      summary: systemHealth?.queueHealth?.enabled ? `${systemHealth.outboxDeadLetter || 0} dead-letter` : 'In-process mode',
+      section: 'operations',
+    },
+    {
+      key: 'bridges',
+      label: 'GymOS Connect Bridges',
+      status: bridgeStats.total === 0 ? 'NOT_MONITORED' : disconnectedBridges > 0 ? 'DEGRADED' : 'OPERATIONAL',
+      summary: bridgeStats.total === 0 ? 'No bridges registered' : `${bridgeStats.connected}/${bridgeStats.total} connected`,
+      section: 'devices',
+    },
+    {
+      key: 'devices',
+      label: 'Biometric Device Fleet',
+      status: deviceStats.total === 0 ? 'NOT_MONITORED' : offlineDevices > 0 ? 'DEGRADED' : 'OPERATIONAL',
+      summary: deviceStats.total === 0 ? 'No devices registered' : `${effectiveOnlineDevices}/${deviceStats.total} online • ${failedBiometricCmds} failed cmds`,
+      section: 'devices',
+    },
+    {
+      key: 'realtime',
+      label: 'Real-time Sockets',
+      status: !systemHealth ? 'UNKNOWN' : systemHealth.socketAdapter?.mode ? 'OPERATIONAL' : 'NOT_MONITORED',
+      summary: systemHealth?.socketAdapter?.mode ? `${systemHealth.socketAdapter.mode} adapter` : 'Not monitored',
+      section: 'health',
+    },
+    {
+      key: 'backups',
+      label: 'Backups & Recovery',
+      status: !systemHealth?.backupSummary ? 'NOT_MONITORED' : systemHealth.backupSummary.lastFailedAt && (!systemHealth.backupSummary.lastSuccessAt || new Date(systemHealth.backupSummary.lastFailedAt) > new Date(systemHealth.backupSummary.lastSuccessAt)) ? 'OUTAGE' : 'OPERATIONAL',
+      summary: systemHealth?.backupSummary?.lastSuccessAt
+        ? `Last: ${new Date(systemHealth.backupSummary.lastSuccessAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}`
+        : 'No verified backup',
+      section: 'backups',
+    },
+    {
+      key: 'payments',
+      label: 'Payment Webhooks',
+      status: !systemHealth ? 'UNKNOWN' : (systemHealth.failedWebhooks || 0) > 0 ? 'DEGRADED' : 'OPERATIONAL',
+      summary: `${systemHealth?.failedWebhooks || 0} failed webhooks`,
+      section: 'revenue',
+    },
+    {
+      key: 'notifications',
+      label: 'Notification Services',
+      status: systemHealth?.schedulers?.notificationOutbox === 'OFFLINE' ? 'DEGRADED' : systemHealth ? 'OPERATIONAL' : 'NOT_MONITORED',
+      summary: `${systemHealth?.outboxPending || 0} pending outbox`,
+      section: 'operations',
+    },
+  ];
+
+  // Prioritized Requires Attention Alerts (real counts only, never fabricated)
+  const alerts = [];
+  if (systemHealth && systemHealth.databaseStatus !== 'CONNECTED') {
+    alerts.push({ id: 'db-down', severity: 'critical', count: 1, title: 'MongoDB connectivity failure detected', scope: 'Global Infrastructure', section: 'health' });
+  }
+  if (criticalIncidents.length > 0) {
+    alerts.push({ id: 'critical-incidents', severity: 'critical', count: criticalIncidents.length, title: `${criticalIncidents.length} active critical platform incident${criticalIncidents.length === 1 ? '' : 's'}`, scope: 'Platform Incidents', section: 'incidents' });
+  }
+  if (systemHealth?.outboxDeadLetter > 0) {
+    alerts.push({ id: 'outbox-dlq', severity: 'critical', count: systemHealth.outboxDeadLetter, title: `${systemHealth.outboxDeadLetter} dead-letter outbox job${systemHealth.outboxDeadLetter === 1 ? '' : 's'} require recovery`, scope: 'Background Queues', section: 'operations' });
+  }
+  if (offlineDevices > 0) {
+    alerts.push({ id: 'offline-devices', severity: 'warning', count: offlineDevices, title: `${offlineDevices} biometric device${offlineDevices === 1 ? '' : 's'} offline`, scope: envMode, section: 'devices', query: 'status=OFFLINE' });
+  }
+  if (disconnectedBridges > 0) {
+    alerts.push({ id: 'disconnected-bridges', severity: 'warning', count: disconnectedBridges, title: `${disconnectedBridges} GymOS Connect bridge${disconnectedBridges === 1 ? '' : 's'} disconnected`, scope: envMode, section: 'devices' });
+  }
+  if (failedBiometricCmds > 0) {
+    alerts.push({ id: 'failed-biometric-cmds', severity: 'warning', count: failedBiometricCmds, title: `${failedBiometricCmds} failed biometric sync command${failedBiometricCmds === 1 ? '' : 's'}`, scope: envMode, section: 'devices' });
+  }
+  if (saasPayStats.failedCount > 0) {
+    alerts.push({ id: 'failed-saas-payments', severity: 'warning', count: saasPayStats.failedCount, title: `${saasPayStats.failedCount} failed SaaS subscription payment${saasPayStats.failedCount === 1 ? '' : 's'}`, scope: envMode, section: 'revenue', query: 'status=FAILED' });
+  }
+  if (expiringSubscriptionsCount > 0) {
+    alerts.push({ id: 'expiring-saas-subs', severity: 'warning', count: expiringSubscriptionsCount, title: `${expiringSubscriptionsCount} SaaS subscription${expiringSubscriptionsCount === 1 ? '' : 's'} expiring within 7 days`, scope: envMode, section: 'tenants' });
+  }
+  if (saasInvStats.overdueCount > 0) {
+    alerts.push({ id: 'overdue-saas-invoices', severity: 'warning', count: saasInvStats.overdueCount, title: `${saasInvStats.overdueCount} overdue SaaS invoice${saasInvStats.overdueCount === 1 ? '' : 's'}`, scope: envMode, section: 'revenue' });
+  }
+  if (highPriorityTicketsCount > 0) {
+    alerts.push({ id: 'high-priority-tickets', severity: 'warning', count: highPriorityTicketsCount, title: `${highPriorityTicketsCount} high-priority support ticket${highPriorityTicketsCount === 1 ? '' : 's'} open`, scope: envMode, section: 'support' });
+  }
+  if (failedMigrationsCount > 0) {
+    alerts.push({ id: 'failed-migrations', severity: 'warning', count: failedMigrationsCount, title: `${failedMigrationsCount} failed customer migration${failedMigrationsCount === 1 ? '' : 's'}`, scope: envMode, section: 'operations' });
+  }
+  if (newTenantsInPeriod > 0) {
+    alerts.push({ id: 'new-gym-registrations', severity: 'info', count: newTenantsInPeriod, title: `${newTenantsInPeriod} new gym registration${newTenantsInPeriod === 1 ? '' : 's'} in selected period`, scope: envMode, section: 'tenants' });
+  }
+  if (pendingOnboardingCount > 0) {
+    alerts.push({ id: 'pending-onboarding', severity: 'info', count: pendingOnboardingCount, title: `${pendingOnboardingCount} gym${pendingOnboardingCount === 1 ? '' : 's'} pending onboarding`, scope: envMode, section: 'tenants' });
+  }
+  if (pendingMigrationsCount > 0) {
+    alerts.push({ id: 'pending-migrations', severity: 'info', count: pendingMigrationsCount, title: `${pendingMigrationsCount} pending customer migration${pendingMigrationsCount === 1 ? '' : 's'}`, scope: envMode, section: 'operations' });
+  }
+  if (upcomingTrialExpirations > 0) {
+    alerts.push({ id: 'upcoming-trials', severity: 'info', count: upcomingTrialExpirations, title: `${upcomingTrialExpirations} trial${upcomingTrialExpirations === 1 ? '' : 's'} expiring within 7 days`, scope: envMode, section: 'tenants' });
+  }
+  const membershipsSummary = membershipAgg[0] || { active: 0, expiringSoon: 0, expired: 0 };
+  if (membershipsSummary.expiringSoon > 0) {
+    alerts.push({ id: 'expiring-memberships', severity: 'info', count: membershipsSummary.expiringSoon, title: `${membershipsSummary.expiringSoon} gym member membership${membershipsSummary.expiringSoon === 1 ? '' : 's'} expiring within 7 days`, scope: 'Gym Ecosystem', section: 'tenants' });
+  }
+  if (openTicketsCount > 0 && highPriorityTicketsCount === 0) {
+    alerts.push({ id: 'open-support-tickets', severity: 'info', count: openTicketsCount, title: `${openTicketsCount} open support ticket${openTicketsCount === 1 ? '' : 's'} awaiting action`, scope: envMode, section: 'support' });
+  }
+
+  // Ecosystem member & branch stats (reconciling Issue A)
+  const memberCounts = { total: 0, active: 0, inactive: 0, unassignedBranch: unassignedMemberCount };
   for (const row of memberStatusAgg) {
     memberCounts.total += row.count;
     if (row._id === 'ACTIVE') memberCounts.active += row.count;
@@ -385,7 +1086,6 @@ async function getPlatformDashboard({ days = 30, environment = 'LIVE' } = {}) {
 
   const activeBranches = allBranches.filter((b) => b.isActive !== false).length;
   const inactiveBranches = allBranches.length - activeBranches;
-
   const branchMemberMap = new Map(branchMembersAgg.map((r) => [String(r._id), r.count]));
   const branchMembershipMap = new Map(branchMembershipsAgg.map((r) => [String(r._id), r.count]));
   const branchAttendanceMap = new Map(branchTodayAttendanceAgg.map((r) => [String(r._id), r.count]));
@@ -397,7 +1097,7 @@ async function getPlatformDashboard({ days = 30, environment = 'LIVE' } = {}) {
     location: b.city || b.code || '—',
     code: b.code || '',
     tenantId: b.tenantId?._id || null,
-    tenantName: b.tenantId?.name || 'Man & Machine',
+    tenantName: b.tenantId?.name || 'Gym',
     activeMembers: branchMemberMap.get(String(b._id)) || 0,
     activeMemberships: branchMembershipMap.get(String(b._id)) || 0,
     todayCheckIns: branchAttendanceMap.get(String(b._id)) || 0,
@@ -406,122 +1106,253 @@ async function getPlatformDashboard({ days = 30, environment = 'LIVE' } = {}) {
     isActive: b.isActive !== false,
   }));
 
-  const buckets = buildDateBuckets(safeDays);
-  const membershipTrendMap = new Map(membershipTrendAgg.map((r) => [r._id, r.count]));
-  const revenueTrendMap = new Map(revenueTrendAgg.map((r) => [r._id, r.amount]));
-  const attendanceTrendMap = new Map(attendanceTrendAgg.map((r) => [r._id, r.count]));
+  // Scalable Gym & Branch Overview
+  const tBranchMap = new Map(tenantBranchCountsAgg.map((r) => [String(r._id), r]));
+  const tMemberMap = new Map(tenantMemberCountsAgg.map((r) => [String(r._id), r]));
+  const tMembershipMap = new Map(tenantActiveMembershipCountsAgg.map((r) => [String(r._id), r.count]));
+  const tDeviceMap = new Map(tenantDeviceCountsAgg.map((r) => [String(r._id), r]));
+  const tBridgeMap = new Map(tenantBridgeCountsAgg.map((r) => [String(r._id), r]));
 
-  const membershipTrends = buckets.map((b) => ({
-    ...b,
-    value: membershipTrendMap.get(b.date) || 0,
-  }));
-  const revenueTrends = buckets.map((b) => ({
-    ...b,
-    value: revenueTrendMap.get(b.date) || 0,
-  }));
-  const attendanceTrends = buckets.map((b) => ({
-    ...b,
-    value: attendanceTrendMap.get(b.date) || 0,
-  }));
+  let gymRows = matchingTenants.map((t) => {
+    const id = String(t._id);
+    const sub = subByTenantId.get(id);
+    const br = tBranchMap.get(id) || { count: 0, lastAt: null };
+    const mem = tMemberMap.get(id) || { count: 0, lastAt: null };
+    const dev = tDeviceMap.get(id) || { total: 0, online: 0 };
+    const bdg = tBridgeMap.get(id) || { total: 0, online: 0 };
+    const lastTs = [t.updatedAt, br.lastAt, mem.lastAt].filter(Boolean).map((d) => new Date(d).getTime());
+    return {
+      id,
+      name: t.name || 'Unnamed Gym',
+      slug: t.slug || '',
+      environment: t.isTestTenant ? 'SANDBOX' : 'LIVE',
+      location: t.city || '—',
+      planName: sub?.planId?.name || 'Unassigned',
+      subscriptionStatus: sub?.status || 'NONE',
+      branchCount: br.count || 0,
+      memberCount: mem.count || 0,
+      activeMemberships: tMembershipMap.get(id) || 0,
+      devicesOnline: dev.online || 0,
+      devicesTotal: dev.total || 0,
+      bridgesOnline: bdg.online || 0,
+      bridgesTotal: bdg.total || 0,
+      lastActivityAt: lastTs.length > 0 ? new Date(Math.max(...lastTs)).toISOString() : t.createdAt,
+      status: t.status || 'ACTIVE',
+    };
+  });
 
-  const attendanceToday = todayAttendanceAgg[0] || {
-    totalCheckIns: 0,
-    uniqueMembers: [],
-    currentlyActive: 0,
-  };
+  if (cleanGymSearch) {
+    const q = cleanGymSearch.toLowerCase();
+    gymRows = gymRows.filter(
+      (g) =>
+        g.name.toLowerCase().includes(q) ||
+        g.location.toLowerCase().includes(q) ||
+        g.planName.toLowerCase().includes(q)
+    );
+  }
+  if (cleanGymStatus !== 'ALL') {
+    gymRows = gymRows.filter((g) => g.status === cleanGymStatus || g.subscriptionStatus === cleanGymStatus);
+  }
+
+  gymRows.sort((a, b) => {
+    const dir = cleanGymSortDir;
+    if (cleanGymSortBy === 'name') return a.name.localeCompare(b.name) * dir;
+    if (cleanGymSortBy === 'members') return (a.memberCount - b.memberCount) * dir;
+    if (cleanGymSortBy === 'branches') return (a.branchCount - b.branchCount) * dir;
+    if (cleanGymSortBy === 'status') return a.status.localeCompare(b.status) * dir;
+    return (new Date(a.lastActivityAt).getTime() - new Date(b.lastActivityAt).getTime()) * dir;
+  });
+
+  const totalGymRows = gymRows.length;
+  const pagedGyms = gymRows.slice((safeGymPage - 1) * safeGymLimit, safeGymPage * safeGymLimit);
+
+  // Analytics buckets
+  const buckets = buildDateBuckets(periodDays, periodStart);
+  const saasRevMap = new Map(saasPaymentTrendAgg.map((r) => [r._id, r.amount]));
+  const tenantRegMap = new Map(tenantRegTrendAgg.map((r) => [r._id, r.count]));
+  const subConvMap = new Map(subConversionTrendAgg.map((r) => [r._id, r]));
+  const subCancelMap = new Map(subCancelTrendAgg.map((r) => [r._id, r.count]));
+  const memTrendMap = new Map(membershipTrendAgg.map((r) => [r._id, r]));
+  const gymRevMap = new Map(gymRevenueTrendAgg.map((r) => [r._id, r.amount]));
+  const attTrendMap = new Map(attendanceTrendAgg.map((r) => [r._id, r.count]));
+
+  const saasRevenueTrend = buckets.map((b) => ({ ...b, value: saasRevMap.get(b.date) || 0 }));
+  const gymRegistrationTrend = buckets.map((b) => ({
+    ...b,
+    registrations: tenantRegMap.get(b.date) || 0,
+    trials: subConvMap.get(b.date)?.trials || 0,
+    paid: subConvMap.get(b.date)?.paid || 0,
+    cancelled: subCancelMap.get(b.date) || 0,
+  }));
+  const membershipTrends = buckets.map((b) => {
+    const row = memTrendMap.get(b.date);
+    return {
+      ...b,
+      value: row?.total || 0,
+      newInitial: row?.newInitial || 0,
+      renewals: row?.renewals || 0,
+      imported: row?.imported || 0,
+    };
+  });
+  const revenueTrends = buckets.map((b) => ({ ...b, value: gymRevMap.get(b.date) || 0 }));
+  const attendanceTrends = buckets.map((b) => ({ ...b, value: attTrendMap.get(b.date) || 0 }));
+
+  const attendanceToday = todayAttendanceAgg[0] || { totalCheckIns: 0, uniqueMembers: [], currentlyActive: 0 };
   const uniqueMembersToday = (attendanceToday.uniqueMembers || []).filter(Boolean).length;
+  const memBreakdown = membershipPeriodBreakdown[0] || { totalCreated: 0, newInitial: 0, renewals: 0, importedHistorical: 0 };
 
-  const membershipsSummary = membershipAgg[0] || { active: 0, expiringSoon: 0, expired: 0 };
-  const gymRevenue = gymRevenueAgg[0] || { totalCollected: 0, currentMonthCollected: 0 };
-  const devicesSummary = deviceAgg[0] || { total: 0, online: 0, offline: 0 };
-
-  const alerts = [];
-  if (membershipsSummary.expiringSoon > 0) {
-    alerts.push({
-      id: 'expiring-memberships',
-      severity: 'warning',
-      title: `${membershipsSummary.expiringSoon} membership${membershipsSummary.expiringSoon === 1 ? '' : 's'} expiring within 7 days`,
-      section: 'tenants',
-    });
-  }
-  if (inactiveBranches > 0) {
-    alerts.push({
-      id: 'inactive-branches',
-      severity: 'warning',
-      title: `${inactiveBranches} inactive branch${inactiveBranches === 1 ? '' : 'es'} detected`,
-      section: 'tenants',
-    });
-  }
-  if (devicesSummary.offline > 0) {
-    alerts.push({
-      id: 'offline-devices',
-      severity: 'danger',
-      title: `${devicesSummary.offline} biometric device${devicesSummary.offline === 1 ? '' : 's'} offline`,
-      section: 'devices',
-    });
-  }
-  if (failedPaymentsCount > 0) {
-    alerts.push({
-      id: 'failed-saas-payments',
-      severity: 'danger',
-      title: `${failedPaymentsCount} failed SaaS payment${failedPaymentsCount === 1 ? '' : 's'} require review`,
-      section: 'revenue',
-    });
-  }
-  if (openTicketsCount > 0) {
-    alerts.push({
-      id: 'open-support-tickets',
-      severity: 'info',
-      title: `${openTicketsCount} open support ticket${openTicketsCount === 1 ? '' : 's'} awaiting action`,
-      section: 'support',
-    });
-  }
-
+  // Platform-first Recent Activity (Issue C fixed: never undefined/null/NaN)
   const recentActivity = [
-    ...recentClients.map((c) => ({
-      id: `client-${c._id}`,
-      type: 'Member Registered',
-      name: c.name || 'Member',
-      branch: c.branchId?.name || c.branchId?.city || 'Main',
-      timestamp: c.createdAt,
+    ...recentTenants.map((t) => ({
+      id: `tenant-${t._id}`,
+      type: t.isTestTenant ? 'Sandbox Gym Registered' : 'Gym Registered',
+      name: t.name || 'New Gym',
+      branch: t.slug || 'Platform',
+      category: 'TENANT',
+      timestamp: t.createdAt,
     })),
-    ...recentMemberships.map((m) => ({
-      id: `membership-${m._id}`,
-      type: `Membership ${m.status === 'ACTIVE' ? 'Activated' : m.status}`,
-      name: m.userId?.name ? `${m.userId.name} • ${m.planName}` : m.planName,
-      branch: m.branchId?.name || m.branchId?.city || 'Main',
-      timestamp: m.createdAt,
+    ...recentSaasPayments.map((p) => ({
+      id: `saas-pay-${p._id}`,
+      type: p.status === 'CAPTURED' ? 'SaaS Payment Received' : p.status === 'FAILED' ? 'SaaS Payment Failed' : `SaaS Payment ${p.status}`,
+      name: `₹${Number(p.amount || 0).toLocaleString('en-IN')}${p.planId?.name ? ` • ${p.planId.name}` : ''}`,
+      branch: p.tenantId?.name || 'Platform Billing',
+      category: 'BILLING',
+      timestamp: p.paidAt || p.createdAt,
     })),
-    ...recentPayments.map((p) => ({
-      id: `payment-${p._id}`,
-      type: 'Payment Received',
-      name: `₹${Number(p.amount || 0).toLocaleString('en-IN')}${p.userId?.name ? ` • ${p.userId.name}` : ''}`,
-      branch: p.branchId?.name || p.branchId?.city || 'Main',
-      timestamp: p.date || p.createdAt,
+    ...recentMigrations.map((m) => ({
+      id: `migration-${m._id}`,
+      type: `Migration ${m.status === 'COMPLETED' ? 'Completed' : m.status === 'FAILED' ? 'Failed' : 'Updated'}`,
+      name: `${m.name || 'Data Import'} (${m.migrationType || 'MEMBERS'})`,
+      branch: m.tenantId?.name || 'Platform',
+      category: 'MIGRATION',
+      timestamp: m.updatedAt || m.createdAt,
+    })),
+    ...recentTickets.map((tk) => ({
+      id: `ticket-${tk._id}`,
+      type: `Support Ticket ${tk.status || 'OPEN'}`,
+      name: tk.subject || tk.ticketNumber || 'Support Request',
+      branch: tk.tenantId?.name || 'Support',
+      category: 'SUPPORT',
+      timestamp: tk.createdAt,
+    })),
+    ...recentAuditLogs.map((log) => ({
+      id: `audit-${log._id}`,
+      type: String(log.action || 'PLATFORM_EVENT').replace(/_/g, ' '),
+      name: log.reason || log.targetEntity || 'Platform Configuration',
+      branch: log.tenantId?.name || 'Platform',
+      category: 'SECURITY',
+      timestamp: log.createdAt,
     })),
     ...recentEmployees.map((e) => ({
       id: `employee-${e._id}`,
       type: 'Staff Added',
-      name: `${e.name}${e.role ? ` (${e.role})` : ''}`,
-      branch: e.branchId?.name || e.branchId?.city || 'Main',
+      name: `${e.fullName || 'Staff Member'}${e.designation ? ` (${e.designation})` : ''}`,
+      branch: e.tenantId?.name ? `${e.tenantId.name} • ${e.branchId?.name || 'Main'}` : (e.branchId?.name || e.branchId?.city || 'Main'),
+      category: 'STAFF',
       timestamp: e.createdAt,
     })),
-    ...allBranches.slice(-2).map((b) => ({
-      id: `branch-${b._id}`,
-      type: 'Branch Active',
-      name: b.name,
-      branch: b.city || b.name,
-      timestamp: b.createdAt,
-    })),
   ]
-    .filter((item) => item.timestamp)
+    .filter((item) => item.timestamp && !Number.isNaN(new Date(item.timestamp).getTime()))
     .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
-    .slice(0, 10);
+    .slice(0, 12);
 
-  return {
+  const payload = {
     environment: envMode,
-    periodDays: safeDays,
-    summary: {
+    periodDays,
+    dateRange: {
+      from: periodStart.toISOString().slice(0, 10),
+      to: periodEnd.toISOString().slice(0, 10),
+      isCustom,
+      previousFrom: previousPeriodStart.toISOString().slice(0, 10),
+      previousTo: previousPeriodEnd.toISOString().slice(0, 10),
+    },
+    refreshedAt: new Date().toISOString(),
+    platformHealth: {
+      status: platformHealthStatus,
+      label: platformHealthLabel,
+      criticalIncidents: criticalIncidents.length,
+      degradedReasons: systemHealth?.degradedReasons || [],
+      checkedAt: systemHealth?.checkedAt || null,
+    },
+    infrastructure: {
+      items: infrastructureItems,
+    },
+    saasBusiness: {
+      totalGyms: matchingTenants.length,
+      activeGyms: tenantCounts.ACTIVE,
+      suspendedGyms: tenantCounts.SUSPENDED,
+      inactiveGyms: tenantCounts.INACTIVE,
+      payingGyms,
+      trialGyms,
+      mrr,
+      arr,
+      newRegistrations: newTenantsInPeriod,
+      newRegistrationsPrev: newTenantsPrevPeriod,
+      newRegistrationsPct: calcPctChange(newTenantsInPeriod, newTenantsPrevPeriod),
+      expiringSubscriptions: expiringSubscriptionsCount,
+      expiredSubscriptions: subStatusCounts.EXPIRED,
+      failedPaymentsCount: saasPayStats.failedCount,
+      failedPaymentsAmount: saasPayStats.failedAmount,
+      outstandingInvoicesCount: saasInvStats.totalCount,
+      outstandingInvoicesAmount: saasInvStats.totalAmount,
+      overdueInvoicesCount: saasInvStats.overdueCount,
+      cancelledSubscriptions: cancelledInPeriod,
+      churnRatePct,
+      trialToPaidRatePct,
+      arpu,
+      subscriptionStatusCounts: subStatusCounts,
+      byEnvironment: envMode === 'ALL'
+        ? {
+            live: {
+              totalGyms: matchingTenants.filter((t) => !t.isTestTenant).length,
+              payingGyms: livePayingGyms,
+              trialGyms: liveTrialGyms,
+              mrr: liveMrr,
+              arr: Math.round(liveMrr * 12 * 100) / 100,
+            },
+            sandbox: {
+              totalGyms: matchingTenants.filter((t) => t.isTestTenant).length,
+              payingGyms: sandboxPayingGyms,
+              trialGyms: sandboxTrialGyms,
+              mrr: sandboxMrr,
+              arr: Math.round(sandboxMrr * 12 * 100) / 100,
+            },
+          }
+        : null,
+    },
+    saasRevenue: {
+      mrr,
+      arr,
+      confirmedCollectedInPeriod: saasPayStats.collectedPeriod || 0,
+      confirmedCollectedInPeriodCount: saasPayStats.collectedPeriodCount || 0,
+      confirmedCollectedInPeriodPrev: saasPrevCollected,
+      confirmedCollectedInPeriodPct: calcPctChange(saasPayStats.collectedPeriod || 0, saasPrevCollected),
+      confirmedCollectedAllTime: saasPayStats.collectedAllTime || 0,
+      outstandingInvoicesAmount: saasInvStats.totalAmount || 0,
+      outstandingInvoicesCount: saasInvStats.totalCount || 0,
+      failedPaymentsCount: saasPayStats.failedCount || 0,
+      failedPaymentsAmount: saasPayStats.failedAmount || 0,
+      refundedInPeriod: saasRefundStats.total || 0,
+      currencyBreakdown: saasPaymentByCurrencyAgg.map((c) => ({ currency: c._id || 'INR', total: c.total || 0, count: c.count || 0 })),
+    },
+    gymEcosystemRevenue: {
+      confirmedCollectionsInPeriod: gymPeriodStats.total || 0,
+      paymentCountInPeriod: gymPeriodStats.count || 0,
+      confirmedCollectionsMonth: gymTotalStats.currentMonthCollected || 0,
+      confirmedCollectionsTotal: gymTotalStats.totalCollected || 0,
+      currency: 'INR',
+    },
+    analytics: {
+      saasRevenueTrend,
+      gymRegistrationTrend,
+      planDistribution: Array.from(planContribMap.values()),
+      gymEcosystemTrends: {
+        membershipTrend: membershipTrends,
+        gymRevenueTrend: revenueTrends,
+        attendanceTrend: attendanceTrends,
+      },
+    },
+    gymEcosystem: {
       branches: {
         total: allBranches.length,
         active: activeBranches,
@@ -532,6 +1363,9 @@ async function getPlatformDashboard({ days = 30, environment = 'LIVE' } = {}) {
         active: membershipsSummary.active,
         expiringSoon: membershipsSummary.expiringSoon,
         expired: membershipsSummary.expired,
+        newInPeriod: memBreakdown.newInitial,
+        renewalsInPeriod: memBreakdown.renewals,
+        importedInPeriod: memBreakdown.importedHistorical,
       },
       staff: {
         totalEmployees,
@@ -543,14 +1377,31 @@ async function getPlatformDashboard({ days = 30, environment = 'LIVE' } = {}) {
         uniqueMembers: uniqueMembersToday,
         currentlyActive: attendanceToday.currentlyActive || 0,
       },
-      revenue: {
-        gymCollectedTotal: gymRevenue.totalCollected || 0,
-        gymCurrentMonth: gymRevenue.currentMonthCollected || 0,
-        saasCollectedTotal: saasAnalytics.collectedRevenue || 0,
-        mrr: saasAnalytics.mrr || 0,
-        arr: saasAnalytics.arr || 0,
+    },
+    gymsOverview: {
+      items: pagedGyms,
+      pagination: {
+        page: safeGymPage,
+        limit: safeGymLimit,
+        total: totalGymRows,
+        totalPages: Math.max(1, Math.ceil(totalGymRows / safeGymLimit)),
       },
-      devices: devicesSummary,
+    },
+    // Backward-compatible properties
+    summary: {
+      branches: { total: allBranches.length, active: activeBranches, inactive: inactiveBranches },
+      members: memberCounts,
+      memberships: { active: membershipsSummary.active, expiringSoon: membershipsSummary.expiringSoon, expired: membershipsSummary.expired },
+      staff: { totalEmployees, activeEmployees, trainers: totalTrainers },
+      attendanceToday: { checkIns: attendanceToday.totalCheckIns || 0, uniqueMembers: uniqueMembersToday, currentlyActive: attendanceToday.currentlyActive || 0 },
+      revenue: {
+        gymCollectedTotal: gymTotalStats.totalCollected || 0,
+        gymCurrentMonth: gymTotalStats.currentMonthCollected || 0,
+        saasCollectedTotal: saasPayStats.collectedAllTime || 0,
+        mrr,
+        arr,
+      },
+      devices: { total: deviceStats.total || 0, online: effectiveOnlineDevices, offline: offlineDevices },
     },
     branches,
     attendance: {
@@ -559,11 +1410,11 @@ async function getPlatformDashboard({ days = 30, environment = 'LIVE' } = {}) {
       currentlyActive: attendanceToday.currentlyActive || 0,
     },
     revenue: {
-      gymCollectedTotal: gymRevenue.totalCollected || 0,
-      gymCurrentMonth: gymRevenue.currentMonthCollected || 0,
-      mrr: saasAnalytics.mrr || 0,
-      arr: saasAnalytics.arr || 0,
-      saasCollectedTotal: saasAnalytics.collectedRevenue || 0,
+      gymCollectedTotal: gymTotalStats.totalCollected || 0,
+      gymCurrentMonth: gymTotalStats.currentMonthCollected || 0,
+      mrr,
+      arr,
+      saasCollectedTotal: saasPayStats.collectedAllTime || 0,
     },
     membershipTrends,
     revenueTrends,
@@ -571,27 +1422,37 @@ async function getPlatformDashboard({ days = 30, environment = 'LIVE' } = {}) {
     alerts,
     recentActivity,
     businessOverview: {
-      totalTenants: envMode === 'LIVE' ? saasAnalytics.totalGyms : scopedTenantIds.length,
+      totalTenants: matchingTenants.length,
       tenantStatusCounts: tenantCounts,
-      subscriptionStatusCounts: saasAnalytics.statusCounts,
+      subscriptionStatusCounts: subStatusCounts,
       totalBranches: activeBranches,
       totalActiveGymMembers: memberCounts.active,
-      totalBiometricDevices: devicesSummary.total,
-      onlineDevices: devicesSummary.online,
-      offlineDevices: devicesSummary.offline,
+      totalBiometricDevices: deviceStats.total || 0,
+      onlineDevices: effectiveOnlineDevices,
+      offlineDevices,
       openSupportTickets: openTicketsCount,
     },
     revenueOverview: {
-      mrr: saasAnalytics.mrr,
-      arr: saasAnalytics.arr,
-      collectedRevenue: saasAnalytics.collectedRevenue,
-      outstandingInvoicesAmount: saasAnalytics.outstandingInvoicesAmount,
-      outstandingInvoicesCount: saasAnalytics.outstandingInvoicesCount,
-      refundedTotal: saasAnalytics.refundedTotal,
-      failedPaymentsCount,
-      planDistribution: saasAnalytics.planDistribution,
+      mrr,
+      arr,
+      collectedRevenue: saasPayStats.collectedAllTime || 0,
+      outstandingInvoicesAmount: saasInvStats.totalAmount || 0,
+      outstandingInvoicesCount: saasInvStats.totalCount || 0,
+      refundedTotal: saasRefundStats.total || 0,
+      failedPaymentsCount: saasPayStats.failedCount || 0,
+      planDistribution: Array.from(planContribMap.values()),
     },
   };
+
+  if (canUseCache) {
+    try {
+      await redisManager.setJson(cacheKey, payload, 45);
+    } catch {
+      // Ignore cache write errors
+    }
+  }
+
+  return payload;
 }
 
 async function listTenants({ page = 1, limit = 20, search = '', status = '', planId = '' } = {}) {
@@ -1697,6 +2558,67 @@ async function exportRevenueCsv(actor, req = null) {
   });
 
   return header + rows;
+}
+
+async function exportDashboardCsv(actor, req = null) {
+  const query = req?.query || {};
+  const data = await getPlatformDashboard({
+    days: query.days,
+    from: query.from,
+    to: query.to,
+    environment: query.environment || 'LIVE',
+    refresh: true,
+    gymLimit: 1000,
+  });
+
+  const exportTs = new Date().toISOString();
+  const lines = [
+    'Section,Metric,Value,Currency,Environment,PeriodFrom,PeriodTo,ExportedAt',
+    ['Metadata', 'Environment Scope', neutralizeCsvFormula(data.environment), '', neutralizeCsvFormula(data.environment), data.dateRange.from, data.dateRange.to, exportTs].join(','),
+    ['SaaS Business', 'Total Registered Gyms', data.saasBusiness.totalGyms, '', data.environment, data.dateRange.from, data.dateRange.to, exportTs].join(','),
+    ['SaaS Business', 'Active Gyms', data.saasBusiness.activeGyms, '', data.environment, data.dateRange.from, data.dateRange.to, exportTs].join(','),
+    ['SaaS Business', 'Paying Gyms', data.saasBusiness.payingGyms, '', data.environment, data.dateRange.from, data.dateRange.to, exportTs].join(','),
+    ['SaaS Business', 'Trial Gyms', data.saasBusiness.trialGyms, '', data.environment, data.dateRange.from, data.dateRange.to, exportTs].join(','),
+    ['GymOS SaaS Revenue', 'Monthly Recurring Revenue (MRR)', data.saasRevenue.mrr, 'INR', data.environment, data.dateRange.from, data.dateRange.to, exportTs].join(','),
+    ['GymOS SaaS Revenue', 'Annual Recurring Revenue (ARR)', data.saasRevenue.arr, 'INR', data.environment, data.dateRange.from, data.dateRange.to, exportTs].join(','),
+    ['GymOS SaaS Revenue', 'Confirmed SaaS Collections (Period)', data.saasRevenue.confirmedCollectedInPeriod, 'INR', data.environment, data.dateRange.from, data.dateRange.to, exportTs].join(','),
+    ['GymOS SaaS Revenue', 'Outstanding SaaS Invoices', data.saasRevenue.outstandingInvoicesAmount, 'INR', data.environment, data.dateRange.from, data.dateRange.to, exportTs].join(','),
+    ['GymOS SaaS Revenue', 'Refunded SaaS Payments (Period)', data.saasRevenue.refundedInPeriod, 'INR', data.environment, data.dateRange.from, data.dateRange.to, exportTs].join(','),
+    ['Gym Ecosystem Revenue', 'Confirmed Gym Member Collections (Period)', data.gymEcosystemRevenue.confirmedCollectionsInPeriod, 'INR', data.environment, data.dateRange.from, data.dateRange.to, exportTs].join(','),
+    ['Gym Ecosystem Revenue', 'Confirmed Gym Member Collections (Month)', data.gymEcosystemRevenue.confirmedCollectionsMonth, 'INR', data.environment, data.dateRange.from, data.dateRange.to, exportTs].join(','),
+    ['Gym Ecosystem', 'Active Branches', data.gymEcosystem.branches.active, '', data.environment, data.dateRange.from, data.dateRange.to, exportTs].join(','),
+    ['Gym Ecosystem', 'Total Members (Non-Deleted)', data.gymEcosystem.members.total, '', data.environment, data.dateRange.from, data.dateRange.to, exportTs].join(','),
+    ['Gym Ecosystem', 'Active Memberships', data.gymEcosystem.memberships.active, '', data.environment, data.dateRange.from, data.dateRange.to, exportTs].join(','),
+    '',
+    'GymName,Environment,Location,Plan,SubscriptionStatus,Branches,Members,ActiveMemberships,DevicesOnline,DevicesTotal,Status,LastActivityAt',
+    ...(data.gymsOverview?.items || []).map((g) =>
+      [
+        neutralizeCsvFormula(g.name),
+        neutralizeCsvFormula(g.environment),
+        neutralizeCsvFormula(g.location),
+        neutralizeCsvFormula(g.planName),
+        neutralizeCsvFormula(g.subscriptionStatus),
+        g.branchCount,
+        g.memberCount,
+        g.activeMemberships,
+        g.devicesOnline,
+        g.devicesTotal,
+        neutralizeCsvFormula(g.status),
+        g.lastActivityAt || '',
+      ].join(',')
+    ),
+  ];
+
+  await recordAuditLog({
+    actorUserId: actor._id,
+    actorRole: actor.role,
+    action: 'EXPORT_PLATFORM_OVERVIEW_CSV',
+    targetEntity: 'PlatformDashboard',
+    reason: `Exported platform overview (${data.environment}, ${data.dateRange.from} to ${data.dateRange.to})`,
+    req,
+  });
+
+  return lines.join('\n');
 }
 
 function computeDeviceHealth(device, cmdStats = { pending: 0, failed: 0 }) {
@@ -4991,6 +5913,7 @@ module.exports = {
   listPlatformBillingInvoices,
   getRevenueReport,
   exportRevenueCsv,
+  exportDashboardCsv,
   listGlobalDeviceFleet,
   getFleetDeviceDetail,
   queueFleetDeviceCommand,

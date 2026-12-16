@@ -35,7 +35,16 @@ const getDashboard = async (req, res, next) => {
   try {
     const data = await platformService.getPlatformDashboard({
       days: req.query?.days,
+      from: req.query?.from,
+      to: req.query?.to,
       environment: req.query?.environment,
+      refresh: req.query?.refresh,
+      gymSearch: req.query?.gymSearch,
+      gymStatus: req.query?.gymStatus,
+      gymSortBy: req.query?.gymSortBy,
+      gymSortDir: req.query?.gymSortDir,
+      gymPage: req.query?.gymPage,
+      gymLimit: req.query?.gymLimit,
     });
     res.status(200).json({ success: true, ...data });
   } catch (err) {
@@ -138,6 +147,18 @@ const exportRevenueCsv = async (req, res, next) => {
     const csv = await platformService.exportRevenueCsv(req.user, req);
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', 'attachment; filename="man-and-machine-saas-revenue.csv"');
+    res.status(200).send(csv);
+  } catch (err) {
+    next(err);
+  }
+};
+
+const exportDashboardCsv = async (req, res, next) => {
+  try {
+    const csv = await platformService.exportDashboardCsv(req.user, req);
+    const env = String(req.query?.environment || 'LIVE').toLowerCase();
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="gymos-platform-overview-${env}.csv"`);
     res.status(200).send(csv);
   } catch (err) {
     next(err);
@@ -1075,6 +1096,7 @@ module.exports = {
   login,
   getMe,
   getDashboard,
+  exportDashboardCsv,
   listTenants,
   getTenantDetails,
   createTenant,

@@ -29,6 +29,7 @@ router.use(
 
 router.get('/auth/me', requirePlatformPermission(null), platformController.getMe);
 router.get('/dashboard', requirePlatformPermission('VIEW_DASHBOARD'), platformController.getDashboard);
+router.get('/dashboard/export-csv', requirePlatformPermission('EXPORT_REVENUE'), platformController.exportDashboardCsv);
 router.get('/features', requirePlatformPermission('VIEW_DASHBOARD'), platformController.getFeatureCatalog);
 router.put('/features/plan-matrix', requirePlatformPermission('MANAGE_PLANS'), platformController.bulkUpdatePlanMatrix);
 router.get('/features/gyms', requirePlatformPermission('VIEW_DASHBOARD'), platformController.searchOverrideGyms);

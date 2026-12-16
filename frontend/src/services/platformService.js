@@ -36,9 +36,10 @@ class PlatformService {
     return authService.login({ email, password, mfaCode, recoveryCode });
   }
 
-  getDashboard(params = {}) {
-    const qs = new URLSearchParams(params).toString();
-    return this.request(`/dashboard${qs ? `?${qs}` : ''}`);
+  getDashboard(params = {}, options = {}) {
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+    const qs = new URLSearchParams(clean).toString();
+    return this.request(`/dashboard${qs ? `?${qs}` : ''}`, options);
   }
 
   getFeatureCatalog() {
@@ -141,6 +142,33 @@ class PlatformService {
 
   getExportCsvUrl() {
     return `${API_BASE_URL}/platform/billing/export-csv`;
+  }
+
+  async exportDashboardCsv(params = {}, filename = 'gymos-platform-overview.csv') {
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+    const qs = new URLSearchParams(clean).toString();
+    const response = await fetch(`${API_BASE_URL}/platform/dashboard/export-csv${qs ? `?${qs}` : ''}`, {
+      headers: { Authorization: this.getAuthHeaders().Authorization },
+    });
+    if (!response.ok) {
+      if (response.status === 401) {
+        authService.logout();
+        if (window.location.pathname !== '/login') {
+          window.location.href = '/login';
+        }
+      }
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.message || `Export failed (${response.status})`);
+    }
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', filename);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
   }
 
   async exportRevenueCsv(params = {}, filename = 'saas-revenue-report.csv') {
