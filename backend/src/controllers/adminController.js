@@ -1402,7 +1402,17 @@ const getClients = async (req, res, next) => {
     const { page, limit, skip, sortBy, sortOrder, search, searchRegex } = parsePagination(req.query, {
       defaultLimit: 25,
       maxLimit: 100,
-      allowedSortFields: ['createdAt', 'name', 'email', 'status'],
+      allowedSortFields: [
+        'createdAt',
+        'name',
+        'email',
+        'status',
+        'clientId',
+        'expiryDate',
+        'lastAttendanceAt',
+        'membershipStatus',
+        'biometricStatus',
+      ],
       defaultSortBy: 'createdAt',
       defaultSortOrder: 'desc',
     });
@@ -1680,6 +1690,88 @@ const getClients = async (req, res, next) => {
       }
     }
 
+    const {
+      compareMemberIds,
+      compareNullableDates,
+      compareStrings,
+      getMembershipStatusRank,
+      getBiometricStatusRank,
+    } = require('../utils/memberSort');
+    const BiometricEnrollment = require('../models/BiometricEnrollment');
+    const BiometricUserMapping = require('../models/BiometricUserMapping');
+
+    const resolveEffectiveMembership = (combined) => {
+      let activeMembership = null;
+      for (const m of combined) {
+        if (
+          m.status === 'ACTIVE' &&
+          new Date(m.startDate) <= endOfToday &&
+          new Date(m.expiryDate) >= now
+        ) {
+          if (!activeMembership || new Date(m.expiryDate) > new Date(activeMembership.expiryDate)) {
+            activeMembership = m;
+          }
+        }
+      }
+      const latestMembership = activeMembership
+        ? null
+        : [...combined].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))[0] || null;
+
+      let effectiveStatus = 'NO_MEMBERSHIP';
+      let effectiveExpiry = null;
+      if (activeMembership) {
+        const expMs = new Date(activeMembership.expiryDate).getTime();
+        const isExpiringSoon = expMs >= now.getTime() && expMs <= sevenDaysFromNow.getTime();
+        effectiveStatus = isExpiringSoon ? 'EXPIRING_SOON' : 'ACTIVE';
+        effectiveExpiry = activeMembership.expiryDate;
+      } else if (latestMembership) {
+        const isCancelled = latestMembership.status === 'CANCELLED';
+        const isPending = latestMembership.status === 'PENDING' || latestMembership.status === 'PENDING_PAYMENT';
+        const isFrozen = latestMembership.status === 'FROZEN';
+        const isExpired =
+          !isCancelled &&
+          !isPending &&
+          !isFrozen &&
+          (latestMembership.status === 'EXPIRED' || new Date(latestMembership.expiryDate) < now);
+        effectiveStatus = isExpired ? 'EXPIRED' : latestMembership.status;
+        effectiveExpiry = latestMembership.expiryDate;
+      }
+      return { activeMembership, latestMembership, effectiveStatus, effectiveExpiry };
+    };
+
+    const resolveBiometricStatus = (enrs = [], mappedDevices = new Set()) => {
+      const deviceCount = Math.max(
+        mappedDevices.size,
+        new Set(enrs.map((e) => String(e.assignedDeviceId || '')).filter(Boolean)).size
+      );
+      if (enrs.some((e) => e.status === 'ENROLLED')) {
+        return { biometricStatus: 'ENROLLED', biometricDeviceCount: deviceCount };
+      }
+      if (enrs.some((e) => e.deviceUserSyncStatus === 'FAILED' || e.status === 'FAILED')) {
+        return { biometricStatus: 'SYNC_FAILED', biometricDeviceCount: deviceCount };
+      }
+      if (enrs.some((e) => ['PENDING', 'SENT'].includes(e.deviceUserSyncStatus) || e.status === 'PENDING_SYNC')) {
+        return { biometricStatus: 'SYNC_PENDING', biometricDeviceCount: deviceCount };
+      }
+      if (
+        mappedDevices.size > 0 ||
+        enrs.some((e) =>
+          ['DEVICE_USER_READY', 'FACE_ENROLLMENT_PENDING', 'AWAITING_PHYSICAL_ENROLLMENT', 'APPROVED'].includes(e.status)
+        )
+      ) {
+        return { biometricStatus: 'ENROLLMENT_REQUIRED', biometricDeviceCount: deviceCount };
+      }
+      return { biometricStatus: 'NOT_CONFIGURED', biometricDeviceCount: 0 };
+    };
+
+    const CUSTOM_SORT_FIELDS = new Set([
+      'clientId',
+      'expiryDate',
+      'lastAttendanceAt',
+      'membershipStatus',
+      'biometricStatus',
+    ]);
+    const useCaseInsensitiveCollation = sortBy === 'name' || sortBy === 'email';
     const sortField = sortBy === 'createdAt' ? 'sortDate' : sortBy;
     let total = 0;
     let pageItems = [];
@@ -1687,28 +1779,218 @@ const getClients = async (req, res, next) => {
     if (!includeUsers && !includeWalkIns) {
       total = 0;
       pageItems = [];
+    } else if (CUSTOM_SORT_FIELDS.has(sortBy)) {
+      const [matchedUsers, matchedWalkIns] = await Promise.all([
+        includeUsers
+          ? User.find(userMatch).select('name email phone status branchId createdAt').lean()
+          : Promise.resolve([]),
+        includeWalkIns
+          ? ClientProfile.find(walkInMatch)
+              .select('clientId name email phone branchId trainerId fitnessGoal experienceLevel age gender address joiningDate createdAt')
+              .lean()
+          : Promise.resolve([]),
+      ]);
+
+      const allMatched = [
+        ...matchedUsers.map((u) => ({ ...u, source: 'USER', sortDate: u.createdAt })),
+        ...matchedWalkIns.map((p) => ({
+          ...p,
+          source: 'WALKIN',
+          status: 'NOT_CREATED',
+          sortDate: p.joiningDate || p.createdAt,
+        })),
+      ];
+
+      total = allMatched.length;
+
+      if (total > 0) {
+        const allUserIds = matchedUsers.map((u) => u._id);
+        const userProfiles =
+          allUserIds.length > 0
+            ? await ClientProfile.find({ ...tenantMatch, userId: { $in: allUserIds } })
+                .select('_id userId clientId')
+                .lean()
+            : [];
+        const userProfileByUserId = new Map(userProfiles.map((p) => [String(p.userId), p]));
+        const getProfileIdForItem = (item) =>
+          item.source === 'USER' ? userProfileByUserId.get(String(item._id))?._id || null : item._id;
+
+        if (sortBy === 'clientId') {
+          for (const item of allMatched) {
+            item._sortClientId =
+              item.source === 'USER'
+                ? userProfileByUserId.get(String(item._id))?.clientId || ''
+                : item.clientId || '';
+          }
+          allMatched.sort(
+            (a, b) =>
+              compareMemberIds(a._sortClientId, b._sortClientId, sortOrder) ||
+              compareNullableDates(a.sortDate, b.sortDate, -1) ||
+              String(a._id).localeCompare(String(b._id))
+          );
+        } else if (sortBy === 'expiryDate' || sortBy === 'membershipStatus') {
+          const allProfileIds = [
+            ...userProfiles.map((p) => p._id),
+            ...matchedWalkIns.map((p) => p._id),
+          ];
+          const allMems = await Membership.find({
+            ...tenantMatch,
+            $or: [
+              ...(allUserIds.length > 0 ? [{ userId: { $in: allUserIds } }] : []),
+              ...(allProfileIds.length > 0 ? [{ clientProfileId: { $in: allProfileIds } }] : []),
+            ],
+          })
+            .select('userId clientProfileId status startDate expiryDate createdAt')
+            .lean();
+
+          const memsByUser = new Map();
+          const memsByProfile = new Map();
+          for (const m of allMems) {
+            if (m.userId) {
+              const k = String(m.userId);
+              if (!memsByUser.has(k)) memsByUser.set(k, []);
+              memsByUser.get(k).push(m);
+            }
+            if (m.clientProfileId) {
+              const k = String(m.clientProfileId);
+              if (!memsByProfile.has(k)) memsByProfile.set(k, []);
+              memsByProfile.get(k).push(m);
+            }
+          }
+
+          for (const item of allMatched) {
+            const uId = item.source === 'USER' ? item._id : null;
+            const pId = getProfileIdForItem(item);
+            const seen = new Set();
+            const combined = [];
+            for (const m of [
+              ...(uId ? memsByUser.get(String(uId)) || [] : []),
+              ...(pId ? memsByProfile.get(String(pId)) || [] : []),
+            ]) {
+              const mid = String(m._id);
+              if (!seen.has(mid)) {
+                seen.add(mid);
+                combined.push(m);
+              }
+            }
+            const { effectiveStatus, effectiveExpiry } = resolveEffectiveMembership(combined);
+            item._sortExpiry = effectiveExpiry;
+            item._sortMemStatus = effectiveStatus;
+          }
+
+          if (sortBy === 'expiryDate') {
+            allMatched.sort(
+              (a, b) =>
+                compareNullableDates(a._sortExpiry, b._sortExpiry, sortOrder) ||
+                compareStrings(a.name, b.name, 1) ||
+                String(a._id).localeCompare(String(b._id))
+            );
+          } else {
+            allMatched.sort(
+              (a, b) =>
+                (getMembershipStatusRank(a._sortMemStatus) - getMembershipStatusRank(b._sortMemStatus)) * sortOrder ||
+                compareNullableDates(a._sortExpiry, b._sortExpiry, 1) ||
+                compareStrings(a.name, b.name, 1) ||
+                String(a._id).localeCompare(String(b._id))
+            );
+          }
+        } else if (sortBy === 'lastAttendanceAt') {
+          const allProfileIds = [
+            ...userProfiles.map((p) => p._id),
+            ...matchedWalkIns.map((p) => p._id),
+          ];
+          const attRows =
+            allProfileIds.length > 0
+              ? await Attendance.aggregate([
+                  { $match: { clientProfileId: { $in: allProfileIds } } },
+                  { $group: { _id: '$clientProfileId', lastAttendanceAt: { $max: '$checkInTime' } } },
+                ])
+              : [];
+          const attByPid = new Map(attRows.map((r) => [String(r._id), r.lastAttendanceAt]));
+          for (const item of allMatched) {
+            const pId = getProfileIdForItem(item);
+            item._sortLastAtt = pId ? attByPid.get(String(pId)) || null : null;
+          }
+          allMatched.sort(
+            (a, b) =>
+              compareNullableDates(a._sortLastAtt, b._sortLastAtt, sortOrder) ||
+              compareStrings(a.name, b.name, 1) ||
+              String(a._id).localeCompare(String(b._id))
+          );
+        } else if (sortBy === 'biometricStatus') {
+          const allProfileIds = [
+            ...userProfiles.map((p) => p._id),
+            ...matchedWalkIns.map((p) => p._id),
+          ];
+          const [enrs, mappings] =
+            allProfileIds.length > 0
+              ? await Promise.all([
+                  BiometricEnrollment.find({ clientProfileId: { $in: allProfileIds } })
+                    .select('clientProfileId assignedDeviceId status deviceUserSyncStatus')
+                    .lean(),
+                  BiometricUserMapping.find({ clientProfileId: { $in: allProfileIds }, status: 'ACTIVE' })
+                    .select('clientProfileId deviceId')
+                    .lean(),
+                ])
+              : [[], []];
+          const enrByPid = new Map();
+          for (const e of enrs) {
+            const k = String(e.clientProfileId);
+            if (!enrByPid.has(k)) enrByPid.set(k, []);
+            enrByPid.get(k).push(e);
+          }
+          const mapByPid = new Map();
+          for (const m of mappings) {
+            const k = String(m.clientProfileId);
+            if (!mapByPid.has(k)) mapByPid.set(k, new Set());
+            if (m.deviceId) mapByPid.get(k).add(String(m.deviceId));
+          }
+          for (const item of allMatched) {
+            const pId = getProfileIdForItem(item);
+            const pidKey = pId ? String(pId) : null;
+            const bio = pidKey
+              ? resolveBiometricStatus(enrByPid.get(pidKey) || [], mapByPid.get(pidKey) || new Set())
+              : { biometricStatus: 'NOT_CONFIGURED' };
+            item._sortBioStatus = bio.biometricStatus;
+          }
+          allMatched.sort(
+            (a, b) =>
+              (getBiometricStatusRank(a._sortBioStatus) - getBiometricStatusRank(b._sortBioStatus)) * sortOrder ||
+              compareStrings(a.name, b.name, 1) ||
+              String(a._id).localeCompare(String(b._id))
+          );
+        }
+
+        pageItems = allMatched.slice(skip, skip + limit);
+      }
     } else if (includeUsers && !includeWalkIns) {
+      let userQuery = User.find(userMatch)
+        .sort({ [sortBy]: sortOrder, _id: sortOrder })
+        .skip(skip)
+        .limit(limit)
+        .select('name email phone status branchId createdAt');
+      if (useCaseInsensitiveCollation) {
+        userQuery = userQuery.collation({ locale: 'en', strength: 2 });
+      }
       const [countRes, users] = await Promise.all([
         User.countDocuments(userMatch),
-        User.find(userMatch)
-          .sort({ [sortBy]: sortOrder, _id: sortOrder })
-          .skip(skip)
-          .limit(limit)
-          .select('name email phone status branchId createdAt')
-          .lean(),
+        userQuery.lean(),
       ]);
       total = countRes;
       pageItems = users.map((u) => ({ ...u, source: 'USER', sortDate: u.createdAt }));
     } else if (!includeUsers && includeWalkIns) {
       const walkInSort = sortBy === 'createdAt' ? 'createdAt' : sortBy;
+      let walkInQuery = ClientProfile.find(walkInMatch)
+        .sort({ [walkInSort]: sortOrder, _id: sortOrder })
+        .skip(skip)
+        .limit(limit)
+        .select('clientId name email phone branchId trainerId fitnessGoal experienceLevel age gender address joiningDate createdAt');
+      if (useCaseInsensitiveCollation) {
+        walkInQuery = walkInQuery.collation({ locale: 'en', strength: 2 });
+      }
       const [countRes, walkIns] = await Promise.all([
         ClientProfile.countDocuments(walkInMatch),
-        ClientProfile.find(walkInMatch)
-          .sort({ [walkInSort]: sortOrder, _id: sortOrder })
-          .skip(skip)
-          .limit(limit)
-          .select('clientId name email phone branchId trainerId fitnessGoal experienceLevel age gender address joiningDate createdAt')
-          .lean(),
+        walkInQuery.lean(),
       ]);
       total = countRes;
       pageItems = walkIns.map((p) => ({
@@ -1760,7 +2042,11 @@ const getClients = async (req, res, next) => {
           },
         },
       ];
-      const aggRes = await User.aggregate(pipeline);
+      let agg = User.aggregate(pipeline);
+      if (useCaseInsensitiveCollation) {
+        agg = agg.collation({ locale: 'en', strength: 2 });
+      }
+      const aggRes = await agg;
       total = aggRes[0]?.metadata?.[0]?.total || 0;
       pageItems = aggRes[0]?.items || [];
     }
@@ -1839,22 +2125,7 @@ const getClients = async (req, res, next) => {
           combined.push(m);
         }
       }
-      let activeMembership = null;
-      for (const m of combined) {
-        if (
-          m.status === 'ACTIVE' &&
-          new Date(m.startDate) <= endOfToday &&
-          new Date(m.expiryDate) >= now
-        ) {
-          if (!activeMembership || new Date(m.expiryDate) > new Date(activeMembership.expiryDate)) {
-            activeMembership = m;
-          }
-        }
-      }
-      const latestMembership = activeMembership
-        ? null
-        : combined.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))[0] || null;
-      return { activeMembership, latestMembership };
+      return resolveEffectiveMembership(combined);
     };
 
     const trainerIds = new Set();
@@ -1872,9 +2143,6 @@ const getClients = async (req, res, next) => {
         trainerPhotoMap.set(String(tp.userId), serializeTrainerPhoto(tp));
       }
     }
-
-    const BiometricEnrollment = require('../models/BiometricEnrollment');
-    const BiometricUserMapping = require('../models/BiometricUserMapping');
 
     const [
       pageEnrollments,
@@ -1941,28 +2209,7 @@ const getClients = async (req, res, next) => {
       if (!pid) return { biometricStatus: 'NOT_CONFIGURED', biometricDeviceCount: 0 };
       const enrs = bioEnrByProfile.get(String(pid)) || [];
       const mappedDevices = bioMapDevicesByProfile.get(String(pid)) || new Set();
-      const deviceCount = Math.max(
-        mappedDevices.size,
-        new Set(enrs.map((e) => String(e.assignedDeviceId || '')).filter(Boolean)).size
-      );
-      if (enrs.some((e) => e.status === 'ENROLLED')) {
-        return { biometricStatus: 'ENROLLED', biometricDeviceCount: deviceCount };
-      }
-      if (enrs.some((e) => e.deviceUserSyncStatus === 'FAILED' || e.status === 'FAILED')) {
-        return { biometricStatus: 'SYNC_FAILED', biometricDeviceCount: deviceCount };
-      }
-      if (enrs.some((e) => ['PENDING', 'SENT'].includes(e.deviceUserSyncStatus) || e.status === 'PENDING_SYNC')) {
-        return { biometricStatus: 'SYNC_PENDING', biometricDeviceCount: deviceCount };
-      }
-      if (
-        mappedDevices.size > 0 ||
-        enrs.some((e) =>
-          ['DEVICE_USER_READY', 'FACE_ENROLLMENT_PENDING', 'AWAITING_PHYSICAL_ENROLLMENT', 'APPROVED'].includes(e.status)
-        )
-      ) {
-        return { biometricStatus: 'ENROLLMENT_REQUIRED', biometricDeviceCount: deviceCount };
-      }
-      return { biometricStatus: 'NOT_CONFIGURED', biometricDeviceCount: 0 };
+      return resolveBiometricStatus(enrs, mappedDevices);
     };
 
     // Operational summary from centralized memberStatsService (excludes deleted/orphaned records)

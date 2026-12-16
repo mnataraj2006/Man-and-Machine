@@ -671,16 +671,52 @@ async function getDeletedMembers({ tenantId, adminUser, query = {} }) {
     filter.$or = [{ name: rx }, { clientId: rx }, { phone: rx }, { email: rx }];
   }
 
-  const [items, total] = await Promise.all([
-    ClientProfile.find(filter)
+  const allowedDeletedSortFields = ['deletedAt', 'name', 'clientId', 'createdAt'];
+  const sortBy = allowedDeletedSortFields.includes(String(query.sortBy))
+    ? String(query.sortBy)
+    : 'deletedAt';
+  const sortOrder = String(query.sortOrder).toLowerCase() === 'asc' ? 1 : -1;
+
+  let items;
+  let total;
+
+  if (sortBy === 'clientId') {
+    const { compareMemberIds, compareNullableDates } = require('../utils/memberSort');
+    const allMatched = await ClientProfile.find(filter)
+      .select('_id clientId deletedAt')
+      .lean();
+    total = allMatched.length;
+    allMatched.sort(
+      (a, b) =>
+        compareMemberIds(a.clientId, b.clientId, sortOrder) ||
+        compareNullableDates(a.deletedAt, b.deletedAt, -1) ||
+        String(a._id).localeCompare(String(b._id))
+    );
+    const pageIds = allMatched.slice(skip, skip + limit).map((d) => d._id);
+    const pageDocs =
+      pageIds.length > 0
+        ? await ClientProfile.find({ _id: { $in: pageIds } })
+            .populate('branchId', 'name city')
+            .populate('deletedBy', 'name email role')
+            .lean()
+        : [];
+    const byId = new Map(pageDocs.map((d) => [String(d._id), d]));
+    items = pageIds.map((id) => byId.get(String(id))).filter(Boolean);
+  } else {
+    let findQuery = ClientProfile.find(filter)
       .populate('branchId', 'name city')
       .populate('deletedBy', 'name email role')
-      .sort({ deletedAt: -1 })
+      .sort({ [sortBy]: sortOrder, _id: sortOrder })
       .skip(skip)
-      .limit(limit)
-      .lean(),
-    ClientProfile.countDocuments(filter),
-  ]);
+      .limit(limit);
+    if (sortBy === 'name') {
+      findQuery = findQuery.collation({ locale: 'en', strength: 2 });
+    }
+    [items, total] = await Promise.all([
+      findQuery.lean(),
+      ClientProfile.countDocuments(filter),
+    ]);
+  }
 
   const pins = items.map((i) => i.clientId).filter((c) => STRICT_PIN_RE.test(String(c || '')));
   const cmds = pins.length
@@ -727,6 +763,7 @@ async function getDeletedMembers({ tenantId, adminUser, query = {} }) {
       email: m.email || '',
       branch: m.branchId ? { _id: m.branchId._id, name: m.branchId.name, city: m.branchId.city } : null,
       deletedAt: m.deletedAt,
+      createdAt: m.createdAt,
       deletedBy: m.deletedBy ? { _id: m.deletedBy._id, name: m.deletedBy.name, email: m.deletedBy.email } : null,
       deletionReason: m.deletionReason || '',
       biometricRemovalStatus: liveBioStatus,

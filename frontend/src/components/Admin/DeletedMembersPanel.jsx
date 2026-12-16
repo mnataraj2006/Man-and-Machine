@@ -10,10 +10,25 @@ import {
   ChevronLeft,
   ChevronRight,
   CheckCircle2,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+  Check,
 } from 'lucide-react';
 import adminService from '../../services/adminService.js';
 import useMediaQuery from '../../hooks/useMediaQuery.js';
 import BulkDeletionProgressModal, { ACTIVE_BULK_DELETE_STORAGE_KEY } from './BulkDeletionProgressModal.jsx';
+
+const DELETED_SORT_OPTIONS = [
+  { id: 'deletedAt_desc', label: 'Recently deleted', sortBy: 'deletedAt', sortOrder: 'desc' },
+  { id: 'deletedAt_asc', label: 'Oldest deleted', sortBy: 'deletedAt', sortOrder: 'asc' },
+  { id: 'name_asc', label: 'Member name (A–Z)', sortBy: 'name', sortOrder: 'asc' },
+  { id: 'name_desc', label: 'Member name (Z–A)', sortBy: 'name', sortOrder: 'desc' },
+  { id: 'clientId_asc', label: 'Member ID (ascending)', sortBy: 'clientId', sortOrder: 'asc' },
+  { id: 'clientId_desc', label: 'Member ID (descending)', sortBy: 'clientId', sortOrder: 'desc' },
+  { id: 'createdAt_desc', label: 'Registration date (newest first)', sortBy: 'createdAt', sortOrder: 'desc' },
+  { id: 'createdAt_asc', label: 'Registration date (oldest first)', sortBy: 'createdAt', sortOrder: 'asc' },
+];
 
 function formatDateTime(val) {
   if (!val) return '—';
@@ -88,6 +103,10 @@ export default function DeletedMembersPanel({
   const [branchId, setBranchId] = useState('ALL');
   const [deletedFrom, setDeletedFrom] = useState('');
   const [deletedTo, setDeletedTo] = useState('');
+  const [sortBy, setSortBy] = useState('deletedAt');
+  const [sortOrder, setSortOrder] = useState('desc');
+  const [showSortMenu, setShowSortMenu] = useState(false);
+  const sortMenuRef = useRef(null);
 
   // Selection state (supports cross-page selection)
   const [selectedIds, setSelectedIds] = useState(() => new Set());
@@ -167,6 +186,8 @@ export default function DeletedMembersPanel({
       const res = await adminService.getDeletedMembers({
         page,
         limit,
+        sortBy,
+        sortOrder,
         search: search || undefined,
         branchId: branchId !== 'ALL' ? branchId : undefined,
         deletedFrom: deletedFrom || undefined,
@@ -187,7 +208,37 @@ export default function DeletedMembersPanel({
     } finally {
       setLoading(false);
     }
-  }, [page, limit, search, branchId, deletedFrom, deletedTo, onDeletedCountChange]);
+  }, [page, limit, sortBy, sortOrder, search, branchId, deletedFrom, deletedTo, onDeletedCountChange]);
+
+  useEffect(() => {
+    const close = () => setShowSortMenu(false);
+    const onKey = (e) => {
+      if (e.key === 'Escape') setShowSortMenu(false);
+    };
+    document.addEventListener('click', close);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('click', close);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, []);
+
+  const handleDeletedSortChange = (field, explicitOrder = null) => {
+    if (explicitOrder === 'asc' || explicitOrder === 'desc') {
+      if (sortBy === field && sortOrder === explicitOrder) return;
+      setSortBy(field);
+      setSortOrder(explicitOrder);
+      setPage(1);
+      return;
+    }
+    if (sortBy === field) {
+      setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortBy(field);
+      setSortOrder(field === 'deletedAt' || field === 'createdAt' ? 'desc' : 'asc');
+    }
+    setPage(1);
+  };
 
   useEffect(() => {
     fetchDeleted();
@@ -455,6 +506,87 @@ export default function DeletedMembersPanel({
               className="h-9 px-2.5 rounded-[6px] border border-slate-200 bg-white text-[12px] text-slate-700"
             />
           </div>
+
+          <div className="relative" ref={sortMenuRef} onClick={(e) => e.stopPropagation()}>
+            {(() => {
+              const activeOpt = DELETED_SORT_OPTIONS.find(
+                (o) => o.sortBy === sortBy && o.sortOrder === sortOrder
+              );
+              const isCustom = sortBy !== 'deletedAt' || sortOrder !== 'desc';
+              return (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setShowSortMenu((p) => !p)}
+                    aria-haspopup="listbox"
+                    aria-expanded={showSortMenu}
+                    aria-label={activeOpt ? `Sort deleted members by: ${activeOpt.label}` : 'Sort deleted members'}
+                    className={`h-9 inline-flex items-center gap-1.5 px-3 rounded-[6px] border text-[13px] font-medium cursor-pointer ${
+                      showSortMenu || isCustom
+                        ? 'bg-red-50/60 border-[#D62E1F]/40 text-[#D62E1F]'
+                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <ArrowUpDown className="w-3.5 h-3.5 shrink-0" />
+                    <span>Sort by</span>
+                    {isCustom && activeOpt && (
+                      <span className="hidden md:inline text-[12px] font-normal text-slate-600 max-w-[130px] truncate">
+                        · {activeOpt.label}
+                      </span>
+                    )}
+                  </button>
+                  {showSortMenu && (
+                    <div
+                      role="listbox"
+                      aria-label="Sort deleted members"
+                      className="absolute left-0 sm:left-auto sm:right-0 top-full mt-1.5 z-30 w-72 max-w-[calc(100vw-2rem)] bg-white border border-slate-200 rounded-lg shadow-lg p-2 space-y-1"
+                    >
+                      <div className="flex items-center justify-between px-2 py-1.5 border-b border-slate-100">
+                        <span className="text-[13px] font-semibold text-slate-900">Sort Deleted Members</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            handleDeletedSortChange('deletedAt', 'desc');
+                            setShowSortMenu(false);
+                          }}
+                          disabled={!isCustom}
+                          className="inline-flex items-center gap-1 text-[12px] font-medium text-[#D62E1F] hover:underline disabled:opacity-40 disabled:no-underline cursor-pointer disabled:cursor-default"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          Reset to Default
+                        </button>
+                      </div>
+                      <div className="max-h-64 overflow-y-auto py-0.5 space-y-0.5">
+                        {DELETED_SORT_OPTIONS.map((opt) => {
+                          const selected = opt.sortBy === sortBy && opt.sortOrder === sortOrder;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              role="option"
+                              aria-selected={selected}
+                              onClick={() => {
+                                handleDeletedSortChange(opt.sortBy, opt.sortOrder);
+                                setShowSortMenu(false);
+                              }}
+                              className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-md text-left text-[13px] transition-colors cursor-pointer ${
+                                selected
+                                  ? 'bg-red-50 text-[#D62E1F] font-semibold'
+                                  : 'text-slate-700 hover:bg-slate-50'
+                              }`}
+                            >
+                              <span className="truncate">{opt.label}</span>
+                              {selected && <Check className="w-3.5 h-3.5 shrink-0 text-[#D62E1F]" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
+          </div>
         </div>
 
         <div className="flex items-center gap-3 text-[13px] text-slate-500">
@@ -591,9 +723,47 @@ export default function DeletedMembersPanel({
                     className="h-4 w-4 rounded border-slate-300 text-[#D62E1F] focus:ring-[#D62E1F] cursor-pointer"
                   />
                 </th>
-                <th className="py-3 px-4">Member</th>
+                <th className="py-3 px-4">
+                  <button
+                    type="button"
+                    onClick={() => handleDeletedSortChange('name')}
+                    className={`inline-flex items-center gap-1 uppercase tracking-wider hover:text-slate-800 cursor-pointer ${
+                      sortBy === 'name' ? 'text-[#D62E1F]' : ''
+                    }`}
+                  >
+                    <span>Member</span>
+                    {sortBy === 'name' ? (
+                      sortOrder === 'asc' ? (
+                        <ArrowUp className="w-3.5 h-3.5 text-[#D62E1F]" />
+                      ) : (
+                        <ArrowDown className="w-3.5 h-3.5 text-[#D62E1F]" />
+                      )
+                    ) : (
+                      <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
+                    )}
+                  </button>
+                </th>
                 <th className="py-3 px-4">Branch</th>
-                <th className="py-3 px-4">Deleted By &amp; Date</th>
+                <th className="py-3 px-4">
+                  <button
+                    type="button"
+                    onClick={() => handleDeletedSortChange('deletedAt')}
+                    className={`inline-flex items-center gap-1 uppercase tracking-wider hover:text-slate-800 cursor-pointer ${
+                      sortBy === 'deletedAt' ? 'text-[#D62E1F]' : ''
+                    }`}
+                  >
+                    <span>Deleted By &amp; Date</span>
+                    {sortBy === 'deletedAt' ? (
+                      sortOrder === 'asc' ? (
+                        <ArrowUp className="w-3.5 h-3.5 text-[#D62E1F]" />
+                      ) : (
+                        <ArrowDown className="w-3.5 h-3.5 text-[#D62E1F]" />
+                      )
+                    ) : (
+                      <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
+                    )}
+                  </button>
+                </th>
                 <th className="py-3 px-4">Biometric Cleanup</th>
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>

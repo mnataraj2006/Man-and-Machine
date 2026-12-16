@@ -59,8 +59,30 @@ export default function Clients({ onNavigate = null }) {
   const [totalCount, setTotalCount] = useState(0);
   const [searchParams] = useSearchParams();
   const [summary, setSummary] = useState(null);
-  const [sortBy, setSortBy] = useState('createdAt');
-  const [sortOrder, setSortOrder] = useState('desc');
+  const [sortBy, setSortBy] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem('mm_members_sort_state');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (typeof parsed.sortBy === 'string' && parsed.sortBy) return parsed.sortBy;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return 'createdAt';
+  });
+  const [sortOrder, setSortOrder] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem('mm_members_sort_state');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.sortOrder === 'asc' || parsed.sortOrder === 'desc') return parsed.sortOrder;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return 'desc';
+  });
   const [search, setSearch] = useState(() => searchParams.get('search') || '');
   const [appliedSearch, setAppliedSearch] = useState(() => searchParams.get('search') || '');
   const [branchFilter, setBranchFilter] = useState(selectedBranch);
@@ -468,6 +490,14 @@ export default function Clients({ onNavigate = null }) {
   }, []);
 
   useEffect(() => {
+    try {
+      sessionStorage.setItem('mm_members_sort_state', JSON.stringify({ sortBy, sortOrder }));
+    } catch {
+      // ignore storage errors
+    }
+  }, [sortBy, sortOrder]);
+
+  useEffect(() => {
     fetchClients();
   }, [fetchClients]);
 
@@ -521,13 +551,27 @@ export default function Clients({ onNavigate = null }) {
     setPage(1);
   };
 
-  const handleSortChange = (field) => {
+  const handleSortChange = (field, explicitOrder = null) => {
+    if (explicitOrder === 'asc' || explicitOrder === 'desc') {
+      if (sortBy === field && sortOrder === explicitOrder) return;
+      setSortBy(field);
+      setSortOrder(explicitOrder);
+      setPage(1);
+      return;
+    }
     if (sortBy === field) {
       setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
     } else {
       setSortBy(field);
-      setSortOrder('asc');
+      setSortOrder(field === 'createdAt' || field === 'lastAttendanceAt' ? 'desc' : 'asc');
     }
+    setPage(1);
+  };
+
+  const handleResetSort = () => {
+    if (sortBy === 'createdAt' && sortOrder === 'desc') return;
+    setSortBy('createdAt');
+    setSortOrder('desc');
     setPage(1);
   };
 
@@ -1632,6 +1676,7 @@ export default function Clients({ onNavigate = null }) {
         sortBy={sortBy}
         sortOrder={sortOrder}
         onSortChange={handleSortChange}
+        onResetSort={handleResetSort}
         loading={loading}
         error={error}
         onRetry={fetchClients}

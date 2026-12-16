@@ -300,6 +300,105 @@ async function run() {
     assert.strictEqual(crossBulk.status, 200);
     assert.strictEqual(crossBulk.data.archivedCount, 0, 'Tenant B must not archive Tenant A members');
 
+    // 8b. Backend Sorting Verification (name, clientId natural sort, expiryDate, lastAttendanceAt, membershipStatus, biometricStatus, pagination)
+    const Attendance = require('../models/Attendance');
+    await Attendance.create([
+      {
+        tenantId: tenantA._id,
+        branchId: branchA1._id,
+        clientProfileId: prof2._id,
+        subjectType: 'CLIENT',
+        date: new Date('2026-01-10T00:00:00.000Z'),
+        checkInTime: new Date('2026-01-10T09:00:00.000Z'),
+      },
+      {
+        tenantId: tenantA._id,
+        branchId: branchA1._id,
+        clientProfileId: prof1._id,
+        userId: user1._id,
+        subjectType: 'CLIENT',
+        date: new Date('2026-02-15T00:00:00.000Z'),
+        checkInTime: new Date('2026-02-15T10:00:00.000Z'),
+      },
+    ]);
+
+    const sortNameAsc = await api('/api/admin/clients?sortBy=name&sortOrder=asc&limit=25', { token: tokenA });
+    assert.deepStrictEqual(
+      sortNameAsc.data.clients.map((c) => c.name),
+      ['Divya Menon', 'Karthik Raja', 'Suresh Babu']
+    );
+
+    const sortNameDesc = await api('/api/admin/clients?sortBy=name&sortOrder=desc&limit=25', { token: tokenA });
+    assert.deepStrictEqual(
+      sortNameDesc.data.clients.map((c) => c.name),
+      ['Suresh Babu', 'Karthik Raja', 'Divya Menon']
+    );
+
+    // Pagination + sort across full dataset (page 1 & page 2 with limit=2)
+    const sortNamePage1 = await api('/api/admin/clients?sortBy=name&sortOrder=asc&page=1&limit=2', { token: tokenA });
+    const sortNamePage2 = await api('/api/admin/clients?sortBy=name&sortOrder=asc&page=2&limit=2', { token: tokenA });
+    assert.deepStrictEqual(sortNamePage1.data.clients.map((c) => c.name), ['Divya Menon', 'Karthik Raja']);
+    assert.deepStrictEqual(sortNamePage2.data.clients.map((c) => c.name), ['Suresh Babu']);
+
+    // Natural Member ID sort (add '2' and 'MEM-2', 'MEM-10' style check via temporary walk-in or existing IDs)
+    const walkInNum2 = await ClientProfile.create({
+      tenantId: tenantA._id,
+      branchId: branchA2._id,
+      clientId: '2',
+      name: 'Zara Two',
+      phone: '9000000088',
+    });
+    const sortIdAsc = await api('/api/admin/clients?sortBy=clientId&sortOrder=asc&limit=25', { token: tokenA });
+    assert.strictEqual(sortIdAsc.data.clients[0].clientId, '2', 'Natural sort must place "2" before "1001"');
+    assert.deepStrictEqual(
+      sortIdAsc.data.clients.map((c) => c.clientId),
+      ['2', '1001', '1002', '1003']
+    );
+    const sortIdDesc = await api('/api/admin/clients?sortBy=clientId&sortOrder=desc&limit=25', { token: tokenA });
+    assert.deepStrictEqual(
+      sortIdDesc.data.clients.map((c) => c.clientId),
+      ['1003', '1002', '1001', '2']
+    );
+    await ClientProfile.deleteOne({ _id: walkInNum2._id });
+
+    // Expiry date sort (missing expiry dates must always appear last)
+    const sortExpAsc = await api('/api/admin/clients?sortBy=expiryDate&sortOrder=asc&limit=25', { token: tokenA });
+    assert.deepStrictEqual(
+      sortExpAsc.data.clients.map((c) => c.clientId),
+      ['1002', '1001', '1003'],
+      'Earliest expiry first, no-membership last'
+    );
+    const sortExpDesc = await api('/api/admin/clients?sortBy=expiryDate&sortOrder=desc&limit=25', { token: tokenA });
+    assert.deepStrictEqual(
+      sortExpDesc.data.clients.map((c) => c.clientId),
+      ['1001', '1002', '1003'],
+      'Latest expiry first, no-membership still last'
+    );
+
+    // Last attendance sort (missing attendance must always appear last)
+    const sortAttDesc = await api('/api/admin/clients?sortBy=lastAttendanceAt&sortOrder=desc&limit=25', { token: tokenA });
+    assert.deepStrictEqual(
+      sortAttDesc.data.clients.map((c) => c.clientId),
+      ['1001', '1002', '1003']
+    );
+    const sortAttAsc = await api('/api/admin/clients?sortBy=lastAttendanceAt&sortOrder=asc&limit=25', { token: tokenA });
+    assert.deepStrictEqual(
+      sortAttAsc.data.clients.map((c) => c.clientId),
+      ['1002', '1001', '1003']
+    );
+
+    // Membership status & Biometric status sort
+    const sortMemStatus = await api('/api/admin/clients?sortBy=membershipStatus&sortOrder=asc&limit=25', { token: tokenA });
+    assert.deepStrictEqual(
+      sortMemStatus.data.clients.map((c) => c.membership?.status || 'NO_MEMBERSHIP'),
+      ['EXPIRING_SOON', 'EXPIRED', 'NO_MEMBERSHIP']
+    );
+    const sortBioStatus = await api('/api/admin/clients?sortBy=biometricStatus&sortOrder=asc&limit=25', { token: tokenA });
+    assert.deepStrictEqual(
+      sortBioStatus.data.clients.map((c) => c.biometricStatus),
+      ['ENROLLED', 'ENROLLMENT_REQUIRED', 'NOT_CONFIGURED']
+    );
+
     // 9. Bulk Archive in Tenant A
     const archiveRes = await api('/api/admin/clients/bulk-archive', {
       method: 'POST',

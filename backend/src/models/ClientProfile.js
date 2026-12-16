@@ -147,6 +147,8 @@ clientProfileSchema.index({ tenantId: 1, userId: 1, createdAt: -1 });
 clientProfileSchema.index({ branchId: 1, trainerId: 1, createdAt: -1 });
 clientProfileSchema.index({ trainerId: 1 });
 clientProfileSchema.index({ tenantId: 1, isDeleted: 1, deletedAt: -1 });
+clientProfileSchema.index({ tenantId: 1, isDeleted: 1, createdAt: -1 });
+clientProfileSchema.index({ tenantId: 1, isDeleted: 1, name: 1 });
 
 // Automatically assign permanent sequential numeric Member ID on creation
 clientProfileSchema.pre('save', async function () {

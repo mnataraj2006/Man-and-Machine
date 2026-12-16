@@ -196,6 +196,7 @@ const attendanceSchema = new mongoose.Schema(
 // Compound index to quickly fetch user and branch attendance by date
 attendanceSchema.index({ userId: 1, date: -1 });
 attendanceSchema.index({ clientProfileId: 1, date: -1 });
+attendanceSchema.index({ clientProfileId: 1, checkInTime: -1 });
 attendanceSchema.index({ employeeId: 1, date: -1 });
 attendanceSchema.index({ branchId: 1, date: -1 });
 attendanceSchema.index({ tenantId: 1, date: -1 });
