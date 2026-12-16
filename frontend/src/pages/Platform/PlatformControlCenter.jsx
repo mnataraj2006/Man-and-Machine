@@ -183,6 +183,7 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
   const [featuresError, setFeaturesError] = useState('');
   const [revenueData, setRevenueData] = useState({ report: null, paymentsData: { items: [], pagination: {} }, invoices: [] });
   const [revenueError, setRevenueError] = useState('');
+  const revenueAbortRef = React.useRef(null);
   const [revenueFilters, setRevenueFilters] = useState({
     preset: '30d',
     from: '',
@@ -302,26 +303,47 @@ export default function PlatformControlCenter({ currentPath: propCurrentPath, on
         setFeaturesPlans(res.plans || []);
         setFeaturesSummary(res.summary || null);
       } else if (section === 'revenue') {
+        if (revenueAbortRef.current) revenueAbortRef.current.abort();
+        const controller = new AbortController();
+        revenueAbortRef.current = controller;
         setRevenueError('');
-        const [rep, pay, inv] = await Promise.all([
-          platformService.getRevenueReport({
-            preset: revenueFilters.preset,
-            from: revenueFilters.from,
-            to: revenueFilters.to,
-            granularity: revenueFilters.granularity,
-            tenantId: revenueFilters.tenantId,
-            planId: revenueFilters.planId,
-            status: revenueFilters.status,
-            provider: revenueFilters.provider,
-          }),
-          platformService.listPayments(revenueFilters),
-          platformService.listInvoices({ limit: 25 }),
+        const [repRes, payRes, invRes] = await Promise.allSettled([
+          platformService.getRevenueReport(
+            {
+              preset: revenueFilters.preset,
+              from: revenueFilters.from,
+              to: revenueFilters.to,
+              granularity: revenueFilters.granularity,
+              tenantId: revenueFilters.tenantId,
+              planId: revenueFilters.planId,
+              status: revenueFilters.status,
+              provider: revenueFilters.provider,
+              environment: revenueFilters.environment,
+            },
+            { signal: controller.signal }
+          ),
+          platformService.listPayments(revenueFilters, { signal: controller.signal }),
+          platformService.listInvoices({ limit: 25 }, { signal: controller.signal }),
         ]);
-        setRevenueData({
-          report: rep,
-          paymentsData: pay,
-          invoices: inv.items || [],
-        });
+        if (controller.signal.aborted) return;
+
+        const aborted = [repRes, payRes, invRes].some((r) => r.status === 'rejected' && r.reason?.name === 'AbortError');
+        if (aborted) return;
+
+        const failedPrimary = repRes.status === 'rejected' || payRes.status === 'rejected';
+        if (failedPrimary) {
+          const rawMsg = repRes.reason?.message || payRes.reason?.message || '';
+          const safeMsg = /ReferenceError|TypeError|is not defined/i.test(rawMsg) || !rawMsg
+            ? 'Revenue information is temporarily unavailable. Please try again.'
+            : rawMsg;
+          setRevenueError(safeMsg);
+          showNotice('error', safeMsg);
+        }
+        setRevenueData((prev) => ({
+          report: repRes.status === 'fulfilled' ? repRes.value : prev.report,
+          paymentsData: payRes.status === 'fulfilled' ? payRes.value : prev.paymentsData,
+          invoices: invRes.status === 'fulfilled' ? (invRes.value.items || []) : prev.invoices,
+        }));
       } else if (section === 'devices') {
         setDevicesError('');
         const res = await platformService.listDeviceFleet(deviceFilters);

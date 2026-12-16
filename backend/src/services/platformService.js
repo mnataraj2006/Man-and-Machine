@@ -2546,23 +2546,37 @@ async function listPlatformBillingPayments({
 } = {}) {
   const safePage = Math.max(1, Number(page) || 1);
   const safeLimit = Math.min(100, Math.max(1, Number(limit) || 25));
+  const rawEnv = String(environment || 'LIVE').trim().toUpperCase();
+  if (!['LIVE', 'SANDBOX', 'ALL'].includes(rawEnv)) {
+    const err = new Error('Invalid environment filter. Use LIVE, SANDBOX, or ALL.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const envMode = rawEnv;
   const range = resolveRevenueDateRange({ preset, from, to });
-  const envMode = String(environment || 'LIVE').toUpperCase();
-  const filter = buildPaymentMatchFilter({
+
+  const baseCountFilter = buildPaymentMatchFilter({
     start: range.start,
     end: range.end,
     tenantId,
     planId,
     status,
     provider,
-    includeSandbox: envMode === 'ALL' || envMode === 'SANDBOX',
+    includeSandbox: true,
   });
-  if (envMode === 'SANDBOX') {
-    filter.$and = [{ $or: [{ environment: 'SANDBOX' }, { isTestTransaction: true }] }];
-  }
-  await applyPaymentSearchFilter(filter, search);
+  await applyPaymentSearchFilter(baseCountFilter, search);
 
-  const [total, items] = await Promise.all([
+  const liveEnvClause = { environment: { $ne: 'SANDBOX' }, isTestTransaction: { $ne: true } };
+  const sandboxEnvClause = { $or: [{ environment: 'SANDBOX' }, { isTestTransaction: true }] };
+
+  const filter = { ...baseCountFilter };
+  if (envMode === 'LIVE') {
+    filter.$and = [...(filter.$and || []), liveEnvClause];
+  } else if (envMode === 'SANDBOX') {
+    filter.$and = [...(filter.$and || []), sandboxEnvClause];
+  }
+
+  const [total, items, liveCount, sandboxCount] = await Promise.all([
     SaasPayment.countDocuments(filter),
     SaasPayment.find(filter)
       .populate('tenantId', 'name slug city')
@@ -2572,6 +2586,8 @@ async function listPlatformBillingPayments({
       .skip((safePage - 1) * safeLimit)
       .limit(safeLimit)
       .lean(),
+    SaasPayment.countDocuments({ ...baseCountFilter, $and: [...(baseCountFilter.$and || []), liveEnvClause] }),
+    SaasPayment.countDocuments({ ...baseCountFilter, $and: [...(baseCountFilter.$and || []), sandboxEnvClause] }),
   ]);
 
   return {
@@ -2620,8 +2636,16 @@ async function getRevenueReport(query = {}) {
     planId = '',
     status = '',
     provider = '',
+    environment = 'LIVE',
   } = query || {};
 
+  const rawEnv = String(environment || 'LIVE').trim().toUpperCase();
+  if (!['LIVE', 'SANDBOX', 'ALL'].includes(rawEnv)) {
+    const err = new Error('Invalid environment filter. Use LIVE, SANDBOX, or ALL.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const envMode = rawEnv;
   const range = resolveRevenueDateRange({ preset, from, to });
   const baseMatch = buildPaymentMatchFilter({
     start: range.start,
@@ -2630,6 +2654,7 @@ async function getRevenueReport(query = {}) {
     planId,
     status,
     provider,
+    includeSandbox: envMode === 'ALL' || envMode === 'SANDBOX',
   });
   const prevMatch = buildPaymentMatchFilter({
     start: range.prevStart,
@@ -2638,7 +2663,13 @@ async function getRevenueReport(query = {}) {
     planId,
     status,
     provider,
+    includeSandbox: envMode === 'ALL' || envMode === 'SANDBOX',
   });
+  if (envMode === 'SANDBOX') {
+    const sbx = { $or: [{ environment: 'SANDBOX' }, { isTestTransaction: true }] };
+    baseMatch.$and = [...(baseMatch.$and || []), sbx];
+    prevMatch.$and = [...(prevMatch.$and || []), sbx];
+  }
 
   const dateFormat = granularity === 'monthly' ? '%Y-%m' : granularity === 'weekly' ? '%Y-W%V' : '%Y-%m-%d';
 
@@ -4553,12 +4584,6 @@ async function listAuditLogs({ page = 1, limit = 30, action = '', tenantId = '',
   }));
 
   return {
-    environment: envMode,
-    countsByEnvironment: {
-      live: liveCount,
-      sandbox: sandboxCount,
-      total: liveCount + sandboxCount,
-    },
     items,
     pagination: {
       page: safePage,
@@ -4634,12 +4659,6 @@ async function listSecurityActivity({ page = 1, limit = 30, eventType = '', seve
   ]);
 
   return {
-    environment: envMode,
-    countsByEnvironment: {
-      live: liveCount,
-      sandbox: sandboxCount,
-      total: liveCount + sandboxCount,
-    },
     items,
     pagination: {
       page: safePage,

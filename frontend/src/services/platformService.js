@@ -165,20 +165,21 @@ class PlatformService {
     });
   }
 
-  getRevenueReport(params = {}) {
+  getRevenueReport(params = {}, options = {}) {
     const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null));
     const qs = new URLSearchParams(clean).toString();
-    return this.request(`/billing/revenue-report${qs ? `?${qs}` : ''}`);
+    return this.request(`/billing/revenue-report${qs ? `?${qs}` : ''}`, options);
   }
 
-  listPayments(params = {}) {
-    const qs = new URLSearchParams(params).toString();
-    return this.request(`/billing/payments${qs ? `?${qs}` : ''}`);
+  listPayments(params = {}, options = {}) {
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+    const qs = new URLSearchParams(clean).toString();
+    return this.request(`/billing/payments${qs ? `?${qs}` : ''}`, options);
   }
 
-  listInvoices(params = {}) {
+  listInvoices(params = {}, options = {}) {
     const qs = new URLSearchParams(params).toString();
-    return this.request(`/billing/invoices${qs ? `?${qs}` : ''}`);
+    return this.request(`/billing/invoices${qs ? `?${qs}` : ''}`, options);
   }
 
   getExportCsvUrl() {

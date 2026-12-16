@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, LogOut, ChevronDown } from 'lucide-react';
 import useMobileDrawer from '../../hooks/useMobileDrawer.js';
 import { useTheme } from '../../context/ThemeContext.jsx';
@@ -28,7 +28,57 @@ export default function DashboardMobileDrawer({
 }) {
   const { resolvedTheme } = useTheme();
   const [expandedGroups, setExpandedGroups] = useState({});
+  const drawerRef = useRef(null);
+  const closeBtnRef = useRef(null);
+  const triggerRef = useRef(null);
+  const wasOpenRef = useRef(false);
   useMobileDrawer({ isOpen, onClose, currentPath });
+
+  // Accessible focus management & inert state so hidden drawers never retain focus under aria-hidden
+  useEffect(() => {
+    const el = drawerRef.current;
+    if (!el) return;
+    el.inert = !isOpen;
+
+    if (isOpen && !wasOpenRef.current) {
+      triggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      requestAnimationFrame(() => {
+        closeBtnRef.current?.focus();
+      });
+    } else if (!isOpen && wasOpenRef.current) {
+      if (el.contains(document.activeElement) && document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+      if (triggerRef.current && document.contains(triggerRef.current)) {
+        triggerRef.current.focus();
+      }
+      triggerRef.current = null;
+    }
+    wasOpenRef.current = isOpen;
+  }, [isOpen]);
+
+  // Focus trap inside drawer while open
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const handleTab = (e) => {
+      if (e.key !== 'Tab' || !drawerRef.current) return;
+      const focusables = drawerRef.current.querySelectorAll(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener('keydown', handleTab);
+    return () => window.removeEventListener('keydown', handleTab);
+  }, [isOpen]);
 
   useEffect(() => {
     const next = {};
@@ -44,6 +94,7 @@ export default function DashboardMobileDrawer({
 
   return (
     <div
+      ref={drawerRef}
       id={id}
       role="dialog"
       aria-modal="true"
@@ -82,6 +133,7 @@ export default function DashboardMobileDrawer({
           />
 
           <button
+            ref={closeBtnRef}
             type="button"
             onClick={onClose}
             aria-label="Close navigation menu"

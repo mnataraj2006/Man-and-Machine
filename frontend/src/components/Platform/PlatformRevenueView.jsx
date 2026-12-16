@@ -85,18 +85,31 @@ export default function PlatformRevenueView({
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold uppercase tracking-wider text-white">Platform Revenue</h1>
-          <p className="text-xs text-[#9CA0A8] mt-0.5">
-            Monitor revenue, collections, transactions, and financial performance across all tenants.
+          <h1 className="text-[28px] leading-tight font-semibold tracking-tight text-[var(--text-primary)]">
+            Platform revenue
+          </h1>
+          <p className="text-[13px] text-[var(--text-muted)] mt-0.5">
+            Monitor SaaS subscriptions, collections, transactions, and financial performance across gyms.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <select
+            aria-label="Revenue environment"
+            value={filters.environment || 'LIVE'}
+            onChange={(e) => onChangeFilter({ environment: e.target.value, page: 1 })}
+            className="h-9 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 text-[13px] font-medium text-[var(--text-primary)]"
+          >
+            <option value="LIVE">Production</option>
+            <option value="SANDBOX">Sandbox</option>
+            <option value="ALL">All Environments</option>
+          </select>
+
+          <select
             aria-label="Revenue date range"
             value={filters.preset}
             onChange={(e) => onChangeFilter({ preset: e.target.value, page: 1 })}
-            className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-xs text-white"
+            className="h-9 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 text-[13px] text-[var(--text-primary)]"
           >
             {DATE_PRESETS.map((p) => (
               <option key={p.id} value={p.id}>
@@ -108,16 +121,17 @@ export default function PlatformRevenueView({
           <button
             type="button"
             onClick={onExportCsv}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#2A2A32] bg-[#16161A] px-3.5 py-2 text-xs font-semibold text-[#D0D0D0] hover:border-[#F24B3D] cursor-pointer"
+            className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-3.5 text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" /> Export CSV
           </button>
           <button
             type="button"
+            disabled={loading}
             onClick={onRefresh}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#D62E1F] px-3.5 py-2 text-xs font-bold uppercase text-white cursor-pointer"
+            className="h-9 inline-flex items-center gap-1.5 rounded-lg bg-[#D62E1F] hover:bg-[#BE2618] disabled:opacity-60 px-3.5 text-[13px] font-medium text-white cursor-pointer"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'motion-safe:animate-spin' : ''}`} /> Refresh
           </button>
         </div>
       </div>
@@ -149,17 +163,18 @@ export default function PlatformRevenueView({
       {/* Loading State */}
       {loading && !report && <RevenueSkeleton />}
 
-      {/* Error State */}
+      {/* Error State (High-Contrast) */}
       {!loading && error && !report && (
-        <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div role="alert" className="rounded-lg border border-rose-500/40 bg-[var(--bg-card)] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h2 className="text-sm font-bold uppercase text-rose-300">Unable to load revenue data</h2>
-            <p className="text-xs text-rose-200/80 mt-0.5">{error}</p>
+            <h2 className="text-[15px] font-semibold text-[var(--danger)]">Unable to load revenue data</h2>
+            <p className="text-[13px] text-[var(--text-secondary)] mt-1">{error}</p>
           </div>
           <button
             type="button"
+            disabled={loading}
             onClick={onRefresh}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#D62E1F] px-4 py-2 text-xs font-bold uppercase text-white cursor-pointer shrink-0"
+            className="h-9 inline-flex items-center gap-1.5 rounded-lg bg-[#D62E1F] hover:bg-[#BE2618] disabled:opacity-60 px-4 text-[13px] font-medium text-white cursor-pointer shrink-0"
           >
             <RefreshCw className="h-3.5 w-3.5" /> Retry
           </button>
@@ -168,6 +183,14 @@ export default function PlatformRevenueView({
 
       {report && (
         <>
+          {error && (
+            <div role="alert" className="rounded-lg border border-rose-500/40 bg-[var(--bg-card)] px-4 py-2.5 flex items-center justify-between gap-3 text-[13px] text-[var(--danger)]">
+              <span>Showing last known revenue data — refresh failed: {error}</span>
+              <button type="button" onClick={onRefresh} className="font-medium underline cursor-pointer shrink-0">
+                Retry
+              </button>
+            </div>
+          )}
           {/* Top 6 KPI Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-4">
