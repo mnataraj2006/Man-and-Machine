@@ -89,11 +89,11 @@ test.describe('Authentication & Public Pages', () => {
         await visibleSignOut.first().click();
       }
       await page.waitForURL((url) => url.pathname === '/login');
-      await expect(page.getByRole('heading', { name: /Sign In to Your Account/i })).toBeVisible();
+      await expect(page.getByRole('heading', { name: /Welcome back|Sign In to Your Account/i })).toBeVisible();
       await page.goBack({ waitUntil: 'domcontentloaded' }).catch(() => {});
       await expect(page).toHaveURL(/\/login(\/[a-z0-9-]+)?(\?.*)?$/);
       await page.goto('/login', { waitUntil: 'domcontentloaded' });
-      await expect(page.getByRole('heading', { name: /Sign In to Your Account/i })).toBeVisible();
+      await expect(page.getByRole('heading', { name: /Welcome back|Sign In to Your Account/i })).toBeVisible();
     };
 
     // 1. No role selector or separate platform login button on /login

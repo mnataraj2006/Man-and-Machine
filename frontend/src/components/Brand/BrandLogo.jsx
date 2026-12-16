@@ -123,7 +123,7 @@ export default function BrandLogo({
         <span className="flex flex-col min-w-0">
           <span
             className={`font-extrabold tracking-tight truncate leading-none ${s.tenantText} ${leadColor}`}
-            style={{ fontFamily: "'Barlow', sans-serif" }}
+            style={{ fontFamily: "'Barlow', sans-serif", ...(theme === 'dark' ? { color: '#FFFFFF' } : {}) }}
           >
             {displayName}
           </span>
@@ -146,7 +146,9 @@ export default function BrandLogo({
         className={`inline-flex items-baseline font-extrabold leading-none tracking-[-0.035em] ${effectiveSize.wordmark}`}
         style={{ fontFamily: "'Barlow', sans-serif" }}
       >
-        <span className={leadColor}>{DEFAULT_SAAS_BRAND.wordmarkLead}</span>
+        <span className={leadColor} style={theme === 'dark' ? { color: '#FFFFFF' } : undefined}>
+          {DEFAULT_SAAS_BRAND.wordmarkLead}
+        </span>
         <span className="relative inline-flex flex-col items-stretch">
           <span className={accentColor}>{DEFAULT_SAAS_BRAND.wordmarkAccent}</span>
           <span
