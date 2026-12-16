@@ -778,6 +778,7 @@ const getEmployeeOverview = async (query = {}, adminUser = null) => {
     deletedEmployees,
     withoutBiometricId,
     departments,
+    designations,
   ] = await Promise.all([
     Employee.countDocuments(filter),
     Employee.countDocuments({ ...filter, employmentStatus: { $in: ['ACTIVE', 'ON_LEAVE'] } }),
@@ -791,6 +792,7 @@ const getEmployeeOverview = async (query = {}, adminUser = null) => {
       $or: [{ biometricUserId: '' }, { biometricUserId: null }, { biometricUserId: { $exists: false } }],
     }),
     Employee.distinct('department', filter),
+    Employee.distinct('designation', filter),
   ]);
 
   return {
@@ -802,6 +804,7 @@ const getEmployeeOverview = async (query = {}, adminUser = null) => {
     deletedEmployees,
     withoutBiometricId,
     departments: departments.filter(Boolean).sort((a, b) => a.localeCompare(b)),
+    designations: designations.filter(Boolean).sort((a, b) => a.localeCompare(b)),
   };
 };
 
@@ -817,16 +820,39 @@ const listEmployees = async (query = {}, adminUser = null) => {
   if (query.department && query.department !== 'ALL') {
     filter.department = query.department.trim();
   }
+  if (query.designation && query.designation !== 'ALL') {
+    filter.designation = query.designation.trim();
+  }
   if (query.employmentStatus && query.employmentStatus !== 'ALL') {
-    if (deletedOnly) {
-      filter.previousEmploymentStatus = query.employmentStatus.toUpperCase();
+    const stUpper = String(query.employmentStatus).toUpperCase();
+    if (stUpper === 'INACTIVE_OR_TERMINATED') {
+      const group = ['INACTIVE', 'RESIGNED', 'TERMINATED'];
+      if (deletedOnly) filter.previousEmploymentStatus = { $in: group };
+      else filter.employmentStatus = { $in: group };
+    } else if (stUpper === 'ACTIVE_GROUP') {
+      const group = ['ACTIVE', 'ON_LEAVE'];
+      if (deletedOnly) filter.previousEmploymentStatus = { $in: group };
+      else filter.employmentStatus = { $in: group };
+    } else if (deletedOnly) {
+      filter.previousEmploymentStatus = stUpper;
     } else {
-      filter.employmentStatus = query.employmentStatus.toUpperCase();
+      filter.employmentStatus = stUpper;
     }
   }
   if (query.biometricStatus && query.biometricStatus !== 'ALL') {
     if (query.biometricStatus === 'UNLINKED') {
-      filter.$or = [{ biometricUserId: '' }, { biometricUserId: null }, { biometricEnrollmentStatus: 'NOT_LINKED' }];
+      filter.$and = filter.$and || [];
+      filter.$and.push({
+        $or: [{ biometricUserId: '' }, { biometricUserId: null }, { biometricEnrollmentStatus: 'NOT_LINKED' }],
+      });
+    } else if (query.biometricStatus === 'NO_BIOMETRIC') {
+      if (!deletedOnly && !filter.employmentStatus) {
+        filter.employmentStatus = 'ACTIVE';
+      }
+      filter.$and = filter.$and || [];
+      filter.$and.push({
+        $or: [{ biometricUserId: '' }, { biometricUserId: null }, { biometricUserId: { $exists: false } }],
+      });
     } else {
       filter.biometricEnrollmentStatus = query.biometricStatus;
     }
