@@ -35,11 +35,11 @@ function RevenueSkeleton() {
     <div className="space-y-5 animate-pulse">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="h-24 rounded-lg border border-[#202027] bg-[#16161A]" />
+          <div key={i} className="h-24 rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-card)]" />
         ))}
       </div>
-      <div className="h-56 rounded-lg border border-[#202027] bg-[#16161A]" />
-      <div className="h-64 rounded-lg border border-[#202027] bg-[#16161A]" />
+      <div className="h-56 rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-card)]" />
+      <div className="h-64 rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-card)]" />
     </div>
   );
 }
@@ -138,23 +138,23 @@ export default function PlatformRevenueView({
 
       {/* Custom Date Range Inputs */}
       {filters.preset === 'custom' && (
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[#2A2A32] bg-[#16161A] p-3.5 text-xs">
-          <label className="flex items-center gap-2 text-[#9CA0A8]">
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-3.5 text-xs">
+          <label className="flex items-center gap-2 text-[var(--text-muted)]">
             <span>From</span>
             <input
               type="date"
               value={filters.from}
               onChange={(e) => onChangeFilter({ from: e.target.value, page: 1 })}
-              className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-1.5 text-white"
+              className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 text-[var(--text-primary)]"
             />
           </label>
-          <label className="flex items-center gap-2 text-[#9CA0A8]">
+          <label className="flex items-center gap-2 text-[var(--text-muted)]">
             <span>To</span>
             <input
               type="date"
               value={filters.to}
               onChange={(e) => onChangeFilter({ to: e.target.value, page: 1 })}
-              className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-1.5 text-white"
+              className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 text-[var(--text-primary)]"
             />
           </label>
         </div>
@@ -193,17 +193,17 @@ export default function PlatformRevenueView({
           )}
           {/* Top 6 KPI Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-4">
-              <div className="flex items-center justify-between text-[11px] uppercase text-[#9CA0A8]">
+            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
+              <div className="flex items-center justify-between text-xs font-medium text-[var(--text-secondary)]">
                 <span>Total Revenue</span>
-                <IndianRupee className="h-4 w-4 text-emerald-400" />
+                <IndianRupee className="h-4 w-4 text-emerald-500" />
               </div>
-              <div className="mt-1.5 text-2xl font-bold font-mono text-emerald-400">
+              <div className="mt-1.5 text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
                 {formatCurrency(summary.totalRevenue)}
               </div>
               <div className="mt-1 text-[11px] flex items-center gap-1">
                 {summary.growthPercent === null || summary.growthPercent === undefined ? (
-                  <span className="text-[#9CA0A8]">
+                  <span className="text-[var(--text-muted)]">
                     {summary.totalRevenue > 0 ? 'New revenue (no prior-period baseline)' : 'No previous-period revenue'}
                   </span>
                 ) : (
@@ -223,65 +223,65 @@ export default function PlatformRevenueView({
               </div>
             </div>
 
-            <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-4">
-              <div className="flex items-center justify-between text-[11px] uppercase text-[#9CA0A8]">
+            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
+              <div className="flex items-center justify-between text-xs font-medium text-[var(--text-secondary)]">
                 <span>Net Revenue</span>
-                <TrendingUp className="h-4 w-4 text-[#F24B3D]" />
+                <TrendingUp className="h-4 w-4 text-[var(--text-muted)]" />
               </div>
-              <div className="mt-1.5 text-2xl font-bold font-mono text-white">
+              <div className="mt-1.5 text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
                 {formatCurrency(summary.netRevenue)}
               </div>
-              <div className="mt-1 text-[11px] text-[#9CA0A8]">
+              <div className="mt-1 text-[11px] text-[var(--text-muted)]">
                 MRR: {formatCurrency(report.mrr)} • ARR: {formatCurrency(report.arr)}
               </div>
             </div>
 
-            <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-4">
-              <div className="flex items-center justify-between text-[11px] uppercase text-[#9CA0A8]">
+            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
+              <div className="flex items-center justify-between text-xs font-medium text-[var(--text-secondary)]">
                 <span>Successful Payments</span>
-                <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                <CheckCircle2 className="h-4 w-4 text-emerald-500" />
               </div>
-              <div className="mt-1.5 text-2xl font-bold font-mono text-white">
+              <div className="mt-1.5 text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
                 {summary.successfulPayments ?? 0}
               </div>
-              <div className="mt-1 text-[11px] text-[#9CA0A8]">
+              <div className="mt-1 text-[11px] text-[var(--text-muted)]">
                 Avg Transaction: {formatCurrency(summary.averageTransaction)}
               </div>
             </div>
 
-            <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-4">
-              <div className="flex items-center justify-between text-[11px] uppercase text-[#9CA0A8]">
+            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
+              <div className="flex items-center justify-between text-xs font-medium text-[var(--text-secondary)]">
                 <span>Average Transaction</span>
-                <CreditCard className="h-4 w-4 text-[#F24B3D]" />
+                <CreditCard className="h-4 w-4 text-[var(--text-muted)]" />
               </div>
-              <div className="mt-1.5 text-2xl font-bold font-mono text-white">
+              <div className="mt-1.5 text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
                 {formatCurrency(summary.averageTransaction)}
               </div>
-              <div className="mt-1 text-[11px] text-[#9CA0A8]">Settled CAPTURED payments</div>
+              <div className="mt-1 text-[11px] text-[var(--text-muted)]">Settled CAPTURED payments</div>
             </div>
 
-            <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-4">
-              <div className="flex items-center justify-between text-[11px] uppercase text-[#9CA0A8]">
+            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
+              <div className="flex items-center justify-between text-xs font-medium text-[var(--text-secondary)]">
                 <span>Refunds</span>
-                <Activity className="h-4 w-4 text-rose-400" />
+                <Activity className="h-4 w-4 text-rose-500" />
               </div>
-              <div className="mt-1.5 text-2xl font-bold font-mono text-rose-400">
+              <div className="mt-1.5 text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
                 {formatCurrency(summary.refundsAmount)}
               </div>
-              <div className="mt-1 text-[11px] text-[#9CA0A8]">
+              <div className="mt-1 text-[11px] text-[var(--text-muted)]">
                 {summary.refundCount ?? 0} refunds • {summary.refundRate ?? 0}% rate
               </div>
             </div>
 
-            <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-4">
-              <div className="flex items-center justify-between text-[11px] uppercase text-[#9CA0A8]">
+            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
+              <div className="flex items-center justify-between text-xs font-medium text-[var(--text-secondary)]">
                 <span>Pending Payments</span>
-                <AlertTriangle className="h-4 w-4 text-amber-400" />
+                <AlertTriangle className="h-4 w-4 text-amber-500" />
               </div>
-              <div className="mt-1.5 text-2xl font-bold font-mono text-amber-400">
+              <div className="mt-1.5 text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
                 {formatCurrency(summary.pendingAmount)}
               </div>
-              <div className="mt-1 text-[11px] text-[#9CA0A8]">
+              <div className="mt-1 text-[11px] text-[var(--text-muted)]">
                 {summary.pendingCount ?? 0} pending • {summary.failedCount ?? 0} failed
               </div>
             </div>
@@ -292,13 +292,13 @@ export default function PlatformRevenueView({
           summary.pendingCount === 0 &&
           summary.failedCount === 0 &&
           summary.refundCount === 0 ? (
-            <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-8 text-center space-y-3">
-              <p className="text-sm font-bold text-white">No revenue recorded for this period.</p>
-              <p className="text-xs text-[#9CA0A8]">Try selecting a wider date range or clearing filters.</p>
+            <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-8 text-center space-y-3">
+              <p className="text-sm font-bold text-[var(--text-primary)]">No revenue recorded for this period.</p>
+              <p className="text-xs text-[var(--text-muted)]">Try selecting a wider date range or clearing filters.</p>
               <button
                 type="button"
                 onClick={() => onChangeFilter({ preset: 'thisYear', tenantId: '', planId: '', status: 'ALL', provider: 'ALL', page: 1 })}
-                className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-4 py-2 text-xs font-semibold text-white hover:border-[#F24B3D] cursor-pointer"
+                className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] hover:border-[#F24B3D] cursor-pointer"
               >
                 Change Date Range
               </button>
@@ -306,20 +306,20 @@ export default function PlatformRevenueView({
           ) : (
             <>
               {/* Revenue Trend Chart */}
-              <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-4">
+              <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h2 className="text-sm font-bold uppercase text-white">Revenue Trend</h2>
-                    <p className="text-[11px] text-[#9CA0A8]">Confirmed settled SaaS revenue over time</p>
+                    <h2 className="text-sm font-bold uppercase text-[var(--text-primary)]">Revenue Trend</h2>
+                    <p className="text-[11px] text-[var(--text-muted)]">Confirmed settled SaaS revenue over time</p>
                   </div>
-                  <div className="inline-flex rounded-xl border border-[#2A2A32] bg-[#16161A] p-1 text-xs">
+                  <div className="inline-flex rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-1 text-xs">
                     {['daily', 'weekly', 'monthly'].map((g) => (
                       <button
                         key={g}
                         type="button"
                         onClick={() => onChangeFilter({ granularity: g })}
                         className={`rounded-lg px-3 py-1 font-semibold capitalize cursor-pointer ${
-                          filters.granularity === g ? 'bg-[#D62E1F] text-white' : 'text-[#9CA0A8] hover:text-white'
+                          filters.granularity === g ? 'bg-[#D62E1F] text-white' : 'text-[var(--text-muted)] hover:text-white'
                         }`}
                       >
                         {g}
@@ -329,11 +329,11 @@ export default function PlatformRevenueView({
                 </div>
 
                 {trend.length === 0 ? (
-                  <div className="h-32 flex items-center justify-center text-xs text-[#9CA0A8]">
+                  <div className="h-32 flex items-center justify-center text-xs text-[var(--text-muted)]">
                     No settled transactions in this period.
                   </div>
                 ) : (
-                  <div className="h-40 flex items-end gap-1.5 border-b border-[#202027] pb-2 overflow-x-auto">
+                  <div className="h-40 flex items-end gap-1.5 border-b border-[var(--border-secondary)] pb-2 overflow-x-auto">
                     {trend.map((pt) => {
                       const pct = Math.max((Number(pt.revenue || 0) / maxTrend) * 100, 8);
                       return (
@@ -346,7 +346,7 @@ export default function PlatformRevenueView({
                             className="w-full max-w-[32px] rounded-t bg-emerald-500/85 hover:bg-emerald-400 transition-all"
                             style={{ height: `${pct}%` }}
                           />
-                          <span className="text-[11px] font-mono text-[#9CA0A8] truncate max-w-full">{pt.label}</span>
+                          <span className="text-[11px] font-mono text-[var(--text-muted)] truncate max-w-full">{pt.label}</span>
                         </div>
                       );
                     })}
@@ -356,13 +356,13 @@ export default function PlatformRevenueView({
 
               {/* Collection Status, Payment Attention & Insights */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
-                <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
-                  <h2 className="text-sm font-bold uppercase text-white">Collection Status</h2>
+                <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
+                  <h2 className="text-sm font-bold uppercase text-[var(--text-primary)]">Collection Status</h2>
                   {[
                     ['Successful', collectionStatus.successful, 'text-emerald-400'],
                     ['Pending', collectionStatus.pending, 'text-amber-400'],
                     ['Failed', collectionStatus.failed, 'text-rose-400'],
-                    ['Refunded', collectionStatus.refunded, 'text-[#C2C5CC]'],
+                    ['Refunded', collectionStatus.refunded, 'text-[var(--text-secondary)]'],
                   ].map(([lbl, stat, cls]) => (
                     <div key={lbl} className="flex items-center justify-between border-b border-[#222] py-1.5">
                       <span className="text-[#D0D0D0]">{lbl} ({stat?.count ?? 0})</span>
@@ -371,8 +371,8 @@ export default function PlatformRevenueView({
                   ))}
                 </div>
 
-                <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
-                  <h2 className="text-sm font-bold uppercase text-white">Payment Issues</h2>
+                <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
+                  <h2 className="text-sm font-bold uppercase text-[var(--text-primary)]">Payment Issues</h2>
                   {(summary.pendingCount || 0) === 0 && (summary.failedCount || 0) === 0 ? (
                     <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-emerald-300">
                       No payment issues requiring attention.
@@ -401,12 +401,12 @@ export default function PlatformRevenueView({
                   )}
                 </div>
 
-                <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
-                  <h2 className="text-sm font-bold uppercase text-white">Revenue Insights</h2>
+                <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
+                  <h2 className="text-sm font-bold uppercase text-[var(--text-primary)]">Revenue Insights</h2>
                   {insights.length === 0 ? (
-                    <p className="text-[#9CA0A8]">Insufficient data for period insights.</p>
+                    <p className="text-[var(--text-muted)]">Insufficient data for period insights.</p>
                   ) : (
-                    <ul className="space-y-2 text-[#C2C5CC]">
+                    <ul className="space-y-2 text-[var(--text-secondary)]">
                       {insights.map((ins, i) => (
                         <li key={i} className="border-l-2 border-[#F24B3D] pl-2.5 py-0.5">
                           {ins}
@@ -419,18 +419,18 @@ export default function PlatformRevenueView({
 
               {/* Revenue by Tenant & By Plan & By Payment Method */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-                <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
+                <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-sm font-bold uppercase text-white">Revenue by Tenant</h2>
-                    <span className="text-[11px] text-[#9CA0A8]">Top {topTenants.length} highlighted</span>
+                    <h2 className="text-sm font-bold uppercase text-[var(--text-primary)]">Revenue by Tenant</h2>
+                    <span className="text-[11px] text-[var(--text-muted)]">Top {topTenants.length} highlighted</span>
                   </div>
                   {byTenant.length === 0 ? (
-                    <p className="text-[#9CA0A8]">No tenant collections in this period.</p>
+                    <p className="text-[var(--text-muted)]">No tenant collections in this period.</p>
                   ) : (
                     <div className="overflow-x-auto">
                       <table className="w-full">
                         <thead>
-                          <tr className="border-b border-[#2A2A32] text-left text-[#9CA0A8] uppercase text-[11px]">
+                          <tr className="border-b border-[var(--border-primary)] text-left text-[var(--text-muted)] uppercase text-[11px]">
                             <th className="py-2 pr-2">Tenant</th>
                             <th className="py-2 pr-2 text-right">Revenue</th>
                             <th className="py-2 pr-2 text-right">Txns</th>
@@ -442,9 +442,9 @@ export default function PlatformRevenueView({
                             <tr
                               key={t.tenantId}
                               onClick={() => t.tenantId && onOpenTenant(t.tenantId)}
-                              className="border-b border-[#1E1E24] hover:bg-[#1E1E24] cursor-pointer"
+                              className="border-b border-[var(--border-secondary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
                             >
-                              <td className="py-2.5 pr-2 font-semibold text-white">{t.name}</td>
+                              <td className="py-2.5 pr-2 font-semibold text-[var(--text-primary)]">{t.name}</td>
                               <td className="py-2.5 pr-2 text-right font-mono text-emerald-400">
                                 {formatCurrency(t.revenue)}
                               </td>
@@ -459,17 +459,17 @@ export default function PlatformRevenueView({
                 </div>
 
                 <div className="space-y-4">
-                  <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
-                    <h2 className="text-sm font-bold uppercase text-white">Revenue by Plan</h2>
+                  <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
+                    <h2 className="text-sm font-bold uppercase text-[var(--text-primary)]">Revenue by Plan</h2>
                     {byPlan.length === 0 ? (
-                      <p className="text-[#9CA0A8]">No plan revenue in this period.</p>
+                      <p className="text-[var(--text-muted)]">No plan revenue in this period.</p>
                     ) : (
                       <div className="space-y-2">
                         {byPlan.map((p) => (
                           <div key={p.planId || p.planName} className="flex items-center justify-between border-b border-[#222] py-1.5">
                             <div>
-                              <span className="font-semibold text-white">{p.planName}</span>
-                              <span className="text-[#9CA0A8]"> • {p.successfulPayments} txns (avg {formatCurrency(p.averageTransactionValue)})</span>
+                              <span className="font-semibold text-[var(--text-primary)]">{p.planName}</span>
+                              <span className="text-[var(--text-muted)]"> • {p.successfulPayments} txns (avg {formatCurrency(p.averageTransactionValue)})</span>
                             </div>
                             <span className="font-mono font-bold text-emerald-400">{formatCurrency(p.revenue)}</span>
                           </div>
@@ -478,18 +478,18 @@ export default function PlatformRevenueView({
                     )}
                   </div>
 
-                  <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
-                    <h2 className="text-sm font-bold uppercase text-white">Revenue by Payment Method</h2>
+                  <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
+                    <h2 className="text-sm font-bold uppercase text-[var(--text-primary)]">Revenue by Payment Method</h2>
                     {byMethod.length === 0 ? (
-                      <p className="text-[#9CA0A8]">No payment method breakdown available.</p>
+                      <p className="text-[var(--text-muted)]">No payment method breakdown available.</p>
                     ) : (
                       <div className="space-y-2">
                         {byMethod.map((m) => (
                           <div key={m.provider} className="flex items-center justify-between border-b border-[#222] py-1.5">
-                            <span className="font-semibold text-white">
+                            <span className="font-semibold text-[var(--text-primary)]">
                               {m.provider} ({m.count} txns)
                             </span>
-                            <span className="font-mono text-white">
+                            <span className="font-mono text-[var(--text-primary)]">
                               {formatCurrency(m.amount)} ({m.percentage}%)
                             </span>
                           </div>
@@ -504,14 +504,14 @@ export default function PlatformRevenueView({
 
           {/* Recent Refunds (when present) */}
           {recentRefunds.length > 0 && (
-            <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-3 text-xs">
-              <h2 className="text-sm font-bold uppercase text-white">Recent Refunds ({recentRefunds.length})</h2>
+            <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3 text-xs">
+              <h2 className="text-sm font-bold uppercase text-[var(--text-primary)]">Recent Refunds ({recentRefunds.length})</h2>
               <div className="space-y-2">
                 {recentRefunds.map((r) => (
                   <div key={r._id} className="flex flex-wrap items-center justify-between border-b border-[#222] py-2 gap-2">
                     <div>
-                      <span className="font-semibold text-white">{r.tenantId?.name || 'Tenant'}</span>
-                      <span className="text-[#9CA0A8]"> • {r.planId?.name || 'Plan'} • {formatDate(r.refundedAt || r.createdAt)}</span>
+                      <span className="font-semibold text-[var(--text-primary)]">{r.tenantId?.name || 'Tenant'}</span>
+                      <span className="text-[var(--text-muted)]"> • {r.planId?.name || 'Plan'} • {formatDate(r.refundedAt || r.createdAt)}</span>
                     </div>
                     <span className="font-mono text-rose-400">
                       Refunded {formatCurrency(r.refund?.amount || r.refundedAmount || r.amount)} / {formatCurrency(r.amount)}
@@ -524,9 +524,9 @@ export default function PlatformRevenueView({
           )}
 
           {/* Recent Transactions + Search + Filters + Pagination */}
-          <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-4 text-xs">
+          <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-sm font-bold uppercase text-white">
+              <h2 className="text-sm font-bold uppercase text-[var(--text-primary)]">
                 Transactions ({pagination.total ?? payments.length})
               </h2>
               <button
@@ -540,19 +540,19 @@ export default function PlatformRevenueView({
 
             <div className="flex flex-col sm:flex-row flex-wrap gap-2">
               <div className="relative flex-1 min-w-[180px]">
-                <Search className="h-3.5 w-3.5 text-[#9CA0A8] absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="h-3.5 w-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   value={filters.search}
                   onChange={(e) => onChangeFilter({ search: e.target.value, page: 1 })}
                   placeholder="Search order ID, payment ID, tenant, plan..."
-                  className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] pl-8 pr-8 py-2 text-white"
+                  className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] pl-8 pr-8 py-2 text-[var(--text-primary)]"
                 />
                 {filters.search && (
                   <button
                     type="button"
                     aria-label="Clear transaction search"
                     onClick={() => onChangeFilter({ search: '', page: 1 })}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9CA0A8] hover:text-white cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -563,7 +563,7 @@ export default function PlatformRevenueView({
                 aria-label="Filter transactions by status"
                 value={filters.status}
                 onChange={(e) => onChangeFilter({ status: e.target.value, page: 1 })}
-                className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
+                className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
               >
                 <option value="ALL">All Statuses</option>
                 <option value="CAPTURED">Successful</option>
@@ -576,7 +576,7 @@ export default function PlatformRevenueView({
                 aria-label="Filter transactions by method"
                 value={filters.provider}
                 onChange={(e) => onChangeFilter({ provider: e.target.value, page: 1 })}
-                className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
+                className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
               >
                 <option value="ALL">All Methods</option>
                 {(filterOptions.providers || []).map((pr) => (
@@ -590,7 +590,7 @@ export default function PlatformRevenueView({
                 aria-label="Filter transactions by tenant"
                 value={filters.tenantId}
                 onChange={(e) => onChangeFilter({ tenantId: e.target.value, page: 1 })}
-                className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
+                className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
               >
                 <option value="">All Tenants</option>
                 {(filterOptions.tenants || []).map((t) => (
@@ -604,7 +604,7 @@ export default function PlatformRevenueView({
                 aria-label="Filter transactions by environment"
                 value={filters.environment || 'LIVE'}
                 onChange={(e) => onChangeFilter({ environment: e.target.value, page: 1 })}
-                className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
+                className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
               >
                 <option value="LIVE">Live Environment</option>
                 <option value="SANDBOX">Sandbox Only</option>
@@ -615,7 +615,7 @@ export default function PlatformRevenueView({
                 aria-label="Filter transactions by plan"
                 value={filters.planId}
                 onChange={(e) => onChangeFilter({ planId: e.target.value, page: 1 })}
-                className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
+                className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
               >
                 <option value="">All Plans</option>
                 {(filterOptions.plans || []).map((pl) => (
@@ -627,12 +627,12 @@ export default function PlatformRevenueView({
             </div>
 
             {payments.length === 0 ? (
-              <div className="py-6 text-center text-[#9CA0A8]">No transactions match the current filters.</div>
+              <div className="py-6 text-center text-[var(--text-muted)]">No transactions match the current filters.</div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full">
                   <thead>
-                    <tr className="border-b border-[#2A2A32] text-left text-[#9CA0A8] uppercase text-[11px]">
+                    <tr className="border-b border-[var(--border-primary)] text-left text-[var(--text-muted)] uppercase text-[11px]">
                       <th className="py-2 pr-2">Date</th>
                       <th className="py-2 pr-2">Transaction</th>
                       <th className="py-2 pr-2">Tenant</th>
@@ -648,15 +648,15 @@ export default function PlatformRevenueView({
                       const alreadyRefunded = Number(p.refund?.amount || 0);
                       const remaining = Math.max(0, Number(p.amount || 0) - alreadyRefunded);
                       return (
-                      <tr key={p._id} className="border-b border-[#1E1E24]">
-                        <td className="py-2.5 pr-2 text-[#9CA0A8]">{formatDate(p.paidAt || p.createdAt)}</td>
-                        <td className="py-2.5 pr-2 font-mono text-[11px] text-white">
+                      <tr key={p._id} className="border-b border-[var(--border-secondary)]">
+                        <td className="py-2.5 pr-2 text-[var(--text-muted)]">{formatDate(p.paidAt || p.createdAt)}</td>
+                        <td className="py-2.5 pr-2 font-mono text-[11px] text-[var(--text-primary)]">
                           {p.providerPaymentId || p.providerOrderId || p._id.slice(-8)}
                         </td>
-                        <td className="py-2.5 pr-2 font-semibold text-white">{p.tenantId?.name || '—'}</td>
-                        <td className="py-2.5 pr-2 text-[#C2C5CC]">{p.planId?.name || '—'}</td>
+                        <td className="py-2.5 pr-2 font-semibold text-[var(--text-primary)]">{p.tenantId?.name || '—'}</td>
+                        <td className="py-2.5 pr-2 text-[var(--text-secondary)]">{p.planId?.name || '—'}</td>
                         <td className="py-2.5 pr-2 font-mono">{p.provider}</td>
-                        <td className="py-2.5 pr-2 text-right font-mono text-white">
+                        <td className="py-2.5 pr-2 text-right font-mono text-[var(--text-primary)]">
                           {formatCurrency(p.amount)}
                         </td>
                         <td className="py-2.5 pr-2 font-mono text-[#F24B3D]">
@@ -678,7 +678,7 @@ export default function PlatformRevenueView({
                               Refund
                             </button>
                           ) : (
-                            <span className="text-[#9CA0A8]">—</span>
+                            <span className="text-[var(--text-muted)]">—</span>
                           )}
                         </td>
                       </tr>
@@ -688,7 +688,7 @@ export default function PlatformRevenueView({
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-[#9CA0A8]">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-[var(--text-muted)]">
               <span>
                 Page {pagination.page} of {pagination.totalPages || 1} ({pagination.total ?? 0} total)
               </span>
@@ -697,7 +697,7 @@ export default function PlatformRevenueView({
                   type="button"
                   disabled={filters.page <= 1}
                   onClick={() => onChangeFilter({ page: filters.page - 1 })}
-                  className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-1.5 disabled:opacity-40 cursor-pointer"
+                  className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 disabled:opacity-40 cursor-pointer"
                 >
                   Previous
                 </button>
@@ -705,7 +705,7 @@ export default function PlatformRevenueView({
                   type="button"
                   disabled={filters.page >= (pagination.totalPages || 1)}
                   onClick={() => onChangeFilter({ page: filters.page + 1 })}
-                  className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-1.5 disabled:opacity-40 cursor-pointer"
+                  className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 disabled:opacity-40 cursor-pointer"
                 >
                   Next
                 </button>
@@ -715,22 +715,22 @@ export default function PlatformRevenueView({
 
           {/* Recent Invoices */}
           {invoices && invoices.length > 0 && (
-            <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-5 space-y-2 text-xs">
-              <h2 className="text-sm font-bold uppercase text-white">Recent SaaS Invoices ({invoices.length})</h2>
+            <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-2 text-xs">
+              <h2 className="text-sm font-bold uppercase text-[var(--text-primary)]">Recent SaaS Invoices ({invoices.length})</h2>
               {invoices.slice(0, 10).map((inv) => (
                 <div key={inv._id} className="flex flex-wrap items-center justify-between gap-2 border-b border-[#222] py-2">
                   <span className="font-mono">
                     {inv.invoiceNumber} • {inv.tenantId?.name || 'Tenant'} • {inv.planName}
                   </span>
                   <div className="flex items-center gap-3">
-                    <span className="font-mono text-white">
+                    <span className="font-mono text-[var(--text-primary)]">
                       {formatCurrency(inv.totalAmount)} ({inv.status})
                     </span>
                     {onDownloadInvoice && (
                       <button
                         type="button"
                         onClick={() => onDownloadInvoice(inv._id, `${inv.invoiceNumber || 'saas-invoice'}.html`)}
-                        className="rounded-lg border border-[#2A2A32] px-2.5 py-1 text-[11px] text-[#C2C5CC] hover:border-[#F24B3D] hover:text-white cursor-pointer"
+                        className="rounded-lg border border-[var(--border-primary)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)] hover:border-[#F24B3D] hover:text-[var(--text-primary)] cursor-pointer"
                       >
                         Download
                       </button>
@@ -770,28 +770,28 @@ export default function PlatformRevenueView({
                 setRefunding(false);
               }
             }}
-            className="w-full max-w-md rounded-xl border border-[#2A2A32] bg-[#16161A] p-6 space-y-4 text-xs"
+            className="w-full max-w-md rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4 text-xs"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold uppercase text-white">Issue SaaS Refund</h3>
-              <button type="button" onClick={() => setRefundTarget(null)} className="text-[#9CA0A8] hover:text-white cursor-pointer"><X className="h-4 w-4" /></button>
+              <h3 className="text-base font-bold uppercase text-[var(--text-primary)]">Issue SaaS Refund</h3>
+              <button type="button" onClick={() => setRefundTarget(null)} className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"><X className="h-4 w-4" /></button>
             </div>
-            <div className="text-[#C2C5CC] space-y-1">
-              <div>Tenant: <strong className="text-white">{refundTarget.tenantId?.name || '—'}</strong></div>
-              <div>Provider Ref: <strong className="font-mono text-white">{refundTarget.providerPaymentId || refundTarget.providerOrderId}</strong> ({refundTarget.environment || 'LIVE'})</div>
+            <div className="text-[var(--text-secondary)] space-y-1">
+              <div>Tenant: <strong className="text-[var(--text-primary)]">{refundTarget.tenantId?.name || '—'}</strong></div>
+              <div>Provider Ref: <strong className="font-mono text-[var(--text-primary)]">{refundTarget.providerPaymentId || refundTarget.providerOrderId}</strong> ({refundTarget.environment || 'LIVE'})</div>
               <div>Max Refundable: <strong className="text-emerald-400">{formatCurrency(refundTarget.remainingRefundable)}</strong></div>
             </div>
             {refundError && <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-2.5 text-rose-300">{refundError}</div>}
             <div>
-              <label className="block text-[#9CA0A8] mb-1">Refund Amount (INR) *</label>
-              <input type="number" step="0.01" min="1" max={refundTarget.remainingRefundable} required value={refundAmount} onChange={(e) => setRefundAmount(e.target.value)} className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white" />
+              <label className="block text-[var(--text-muted)] mb-1">Refund Amount (INR) *</label>
+              <input type="number" step="0.01" min="1" max={refundTarget.remainingRefundable} required value={refundAmount} onChange={(e) => setRefundAmount(e.target.value)} className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]" />
             </div>
             <div>
-              <label className="block text-[#9CA0A8] mb-1">Reason *</label>
-              <input required placeholder="Reason for full or partial refund *" value={refundReason} onChange={(e) => setRefundReason(e.target.value)} className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white" />
+              <label className="block text-[var(--text-muted)] mb-1">Reason *</label>
+              <input required placeholder="Reason for full or partial refund *" value={refundReason} onChange={(e) => setRefundReason(e.target.value)} className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]" />
             </div>
             <div className="flex justify-end gap-2 pt-1">
-              <button type="button" onClick={() => setRefundTarget(null)} className="rounded-lg border border-[#2A2A32] px-4 py-2 text-white cursor-pointer">Cancel</button>
+              <button type="button" onClick={() => setRefundTarget(null)} className="rounded-lg border border-[var(--border-primary)] px-4 py-2 text-[var(--text-primary)] cursor-pointer">Cancel</button>
               <button type="submit" disabled={refunding} className="rounded-lg bg-[#D62E1F] px-4 py-2 font-bold uppercase text-white cursor-pointer disabled:opacity-50">
                 {refunding ? 'Processing...' : 'Confirm Refund'}
               </button>

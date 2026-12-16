@@ -426,7 +426,7 @@ export default function PlatformPlanEditor({
 
   if (loading) {
     return (
-      <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-8 text-xs text-[#9CA0A8]">
+      <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-8 text-xs text-[var(--text-muted)]">
         Loading subscription plan editor...
       </div>
     );
@@ -439,7 +439,7 @@ export default function PlatformPlanEditor({
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-lg border border-[#2A2A32] bg-[#16161A] px-3 py-1.5 text-white cursor-pointer"
+          className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 text-[var(--text-primary)] cursor-pointer"
         >
           Back to Plans & Subscriptions
         </button>
@@ -455,15 +455,15 @@ export default function PlatformPlanEditor({
           <button
             type="button"
             onClick={handleCancelClick}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#9CA0A8] hover:text-white cursor-pointer mb-1.5"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer mb-1.5"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Back to Plans & Subscriptions</span>
           </button>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">
             {isNew ? 'Create Subscription Plan' : `Edit Plan: ${originalDraft.name || 'Subscription Plan'}`}
           </h1>
-          <p className="text-xs text-[#9CA0A8] mt-0.5">
+          <p className="text-xs text-[var(--text-muted)] mt-0.5">
             {isNew
               ? 'Configure plan identity, billing periods, usage limits, and publishing visibility.'
               : 'Update pricing, capacity limits, and lifecycle policy without affecting historical invoices.'}
@@ -478,7 +478,7 @@ export default function PlatformPlanEditor({
       )}
 
       {/* 5 Editor Tabs */}
-      <div className="border-b border-[#2A2A32] flex items-center gap-1 overflow-x-auto" role="tablist" aria-label="Plan editor sections">
+      <div className="border-b border-[var(--border-primary)] flex items-center gap-1 overflow-x-auto" role="tablist" aria-label="Plan editor sections">
         {EDITOR_TABS.map((t) => {
           const active = activeTab === t.id;
           return (
@@ -489,7 +489,7 @@ export default function PlatformPlanEditor({
               aria-selected={active}
               onClick={() => setActiveTab(t.id)}
               className={`px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
-                active ? 'border-[#D62E1F] text-white' : 'border-transparent text-[#9CA0A8] hover:text-white'
+                active ? 'border-[#D62E1F] text-[var(--text-primary)]' : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }`}
             >
               {t.label}
@@ -502,10 +502,10 @@ export default function PlatformPlanEditor({
       {/* TAB 1: GENERAL                                                    */}
       {/* ================================================================= */}
       {activeTab === 'GENERAL' && (
-        <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-4 max-w-3xl text-xs">
+        <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4 max-w-3xl text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block font-medium text-[#C2C5CC] mb-1">Plan Name *</label>
+              <label className="block font-medium text-[var(--text-secondary)] mb-1">Plan Name *</label>
               <input
                 value={draft.name}
                 onChange={(e) => {
@@ -517,41 +517,41 @@ export default function PlatformPlanEditor({
                   }));
                 }}
                 placeholder="e.g., Basic, Pro, Enterprise"
-                className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs text-white"
+                className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)]"
               />
             </div>
 
             <div>
-              <label className="block font-medium text-[#C2C5CC] mb-1">Display Label (Optional)</label>
+              <label className="block font-medium text-[var(--text-secondary)] mb-1">Display Label (Optional)</label>
               <input
                 value={draft.displayLabel}
                 onChange={(e) => setDraft((d) => ({ ...d, displayLabel: e.target.value }))}
                 placeholder="e.g., Gym Operations"
-                className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs text-white"
+                className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)]"
               />
-              <p className="text-[11px] text-[#9CA0A8] mt-1">
+              <p className="text-[11px] text-[var(--text-muted)] mt-1">
                 Appears as a short subtitle under the plan name on the public pricing page.
               </p>
             </div>
           </div>
 
           <div>
-            <label className="block font-medium text-[#C2C5CC] mb-1">Description</label>
+            <label className="block font-medium text-[var(--text-secondary)] mb-1">Description</label>
             <textarea
               rows={3}
               value={draft.description}
               onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))}
               placeholder="Summarize who this plan is built for and its key benefits..."
-              className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs text-white"
+              className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)]"
             />
           </div>
 
           <div className="max-w-xs">
-            <label className="block font-medium text-[#C2C5CC] mb-1">Status</label>
+            <label className="block font-medium text-[var(--text-secondary)] mb-1">Status</label>
             <select
               value={draft.status}
               onChange={(e) => setDraft((d) => ({ ...d, status: e.target.value }))}
-              className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs text-white"
+              className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)]"
             >
               <option value="DRAFT">Draft</option>
               <option value="PUBLISHED">Published</option>
@@ -560,18 +560,18 @@ export default function PlatformPlanEditor({
           </div>
 
           {/* Collapsed Advanced Settings */}
-          <div className="border-t border-[#202027] pt-3">
+          <div className="border-t border-[var(--border-secondary)] pt-3">
             <button
               type="button"
               onClick={() => setShowAdvancedCode((v) => !v)}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#9CA0A8] hover:text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
             >
               <span>Advanced Settings</span>
               <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showAdvancedCode ? 'rotate-180' : ''}`} />
             </button>
             {showAdvancedCode && (
-              <div className="mt-3 rounded-lg border border-[#202027] bg-[#111114] p-3.5 space-y-2 max-w-sm">
-                <label className="block font-medium text-[#C2C5CC]">Internal Plan Code</label>
+              <div className="mt-3 rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] p-3.5 space-y-2 max-w-sm">
+                <label className="block font-medium text-[var(--text-secondary)]">Internal Plan Code</label>
                 <input
                   value={draft.code}
                   disabled={!isNew}
@@ -580,9 +580,9 @@ export default function PlatformPlanEditor({
                     setDraft((d) => ({ ...d, code: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '') }));
                   }}
                   placeholder="AUTO_GENERATED"
-                  className="w-full rounded-lg border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-xs font-mono text-white disabled:opacity-60"
+                  className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-xs font-mono text-[var(--text-primary)] disabled:opacity-60"
                 />
-                <p className="text-[11px] text-[#9CA0A8]">
+                <p className="text-[11px] text-[var(--text-muted)]">
                   {isNew
                     ? 'Auto-suggested from plan name. Used as a unique system identifier.'
                     : 'Locked on existing plans to protect active subscriptions and billing references.'}
@@ -599,16 +599,16 @@ export default function PlatformPlanEditor({
       {activeTab === 'PRICING' && (
         <div className="space-y-4 max-w-4xl text-xs">
           {/* Billing Periods Table */}
-          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#202027]">
-              <h2 className="text-sm font-semibold text-white">Billing Periods</h2>
-              <p className="text-[11px] text-[#9CA0A8] mt-0.5">
+          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
+            <div className="px-4 py-3 border-b border-[var(--border-secondary)]">
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">Billing Periods</h2>
+              <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
                 Set the total subscription price for each billing cycle. Effective monthly rate and savings vs monthly are calculated automatically.
               </p>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[#111114] border-b border-[#2A2A32] text-[#9CA0A8]">
+                <thead className="bg-[var(--bg-secondary)] border-b border-[var(--border-primary)] text-[var(--text-muted)]">
                   <tr>
                     <th className="px-4 py-2.5 font-semibold">Billing Period</th>
                     <th className="px-4 py-2.5 font-semibold">Total Price (₹)</th>
@@ -616,7 +616,7 @@ export default function PlatformPlanEditor({
                     <th className="px-4 py-2.5 font-semibold text-right">Savings vs Monthly</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#202027]">
+                <tbody className="divide-y divide-[var(--border-secondary)]">
                   {BILLING_PERIODS.map((bp) => {
                     const price = Number(draft[bp.key] || 0);
                     const monthlyBase = Number(draft.monthly || 0);
@@ -629,8 +629,8 @@ export default function PlatformPlanEditor({
                     return (
                       <tr key={bp.key}>
                         <td className="px-4 py-2.5">
-                          <div className="font-medium text-white">{bp.label}</div>
-                          <div className="text-[11px] text-[#9CA0A8]">{bp.durationText}</div>
+                          <div className="font-medium text-[var(--text-primary)]">{bp.label}</div>
+                          <div className="text-[11px] text-[var(--text-muted)]">{bp.durationText}</div>
                         </td>
                         <td className="px-4 py-2.5">
                           <input
@@ -639,19 +639,19 @@ export default function PlatformPlanEditor({
                             value={draft[bp.key]}
                             onChange={(e) => setDraft((d) => ({ ...d, [bp.key]: e.target.value }))}
                             aria-label={`${bp.label} total price`}
-                            className="w-36 rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-1.5 text-xs text-white tabular-nums"
+                            className="w-36 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-1.5 text-xs text-[var(--text-primary)] tabular-nums"
                           />
                         </td>
-                        <td className="px-4 py-2.5 text-right font-medium text-white tabular-nums">
+                        <td className="px-4 py-2.5 text-right font-medium text-[var(--text-primary)] tabular-nums">
                           {formatCurrency(effMonthly)}/mo
                         </td>
                         <td className="px-4 py-2.5 text-right tabular-nums">
                           {savingsPct === null ? (
-                            <span className="text-[#9CA0A8]">—</span>
+                            <span className="text-[var(--text-muted)]">—</span>
                           ) : savingsPct > 0 ? (
                             <span className="font-semibold text-emerald-400">{savingsPct.toFixed(1)}%</span>
                           ) : (
-                            <span className="text-[#9CA0A8]">0%</span>
+                            <span className="text-[var(--text-muted)]">0%</span>
                           )}
                         </td>
                       </tr>
@@ -664,39 +664,39 @@ export default function PlatformPlanEditor({
 
           {/* Setup Fee, Trial Duration, Tax Configuration */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-3">
-              <h3 className="text-sm font-semibold text-white">Setup Fee & Free Trial</h3>
+            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-3">
+              <h3 className="text-sm font-semibold text-[var(--text-primary)]">Setup Fee & Free Trial</h3>
               <div>
-                <label className="block font-medium text-[#C2C5CC] mb-1">One-time setup fee (₹)</label>
+                <label className="block font-medium text-[var(--text-secondary)] mb-1">One-time setup fee (₹)</label>
                 <input
                   type="number"
                   min="0"
                   value={draft.setupFee}
                   onChange={(e) => setDraft((d) => ({ ...d, setupFee: e.target.value }))}
-                  className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs text-white"
+                  className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)]"
                 />
-                <p className="text-[11px] text-[#9CA0A8] mt-1">Charged once on initial subscription checkout (enter 0 for no setup fee).</p>
+                <p className="text-[11px] text-[var(--text-muted)] mt-1">Charged once on initial subscription checkout (enter 0 for no setup fee).</p>
               </div>
               <div>
-                <label className="block font-medium text-[#C2C5CC] mb-1">Free trial duration (days)</label>
+                <label className="block font-medium text-[var(--text-secondary)] mb-1">Free trial duration (days)</label>
                 <input
                   type="number"
                   min="0"
                   max="365"
                   value={draft.trialDays}
                   onChange={(e) => setDraft((d) => ({ ...d, trialDays: e.target.value }))}
-                  className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs text-white"
+                  className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)]"
                 />
-                <p className="text-[11px] text-[#9CA0A8] mt-1">
+                <p className="text-[11px] text-[var(--text-muted)] mt-1">
                   Trial begins when a new gym registers or activates a trial on this plan (enter 0 for immediate billing).
                 </p>
               </div>
             </div>
 
-            <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-3">
-              <h3 className="text-sm font-semibold text-white">Tax Configuration</h3>
+            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-3">
+              <h3 className="text-sm font-semibold text-[var(--text-primary)]">Tax Configuration</h3>
               <div>
-                <label className="block font-medium text-[#C2C5CC] mb-1">Tax Handling</label>
+                <label className="block font-medium text-[var(--text-secondary)] mb-1">Tax Handling</label>
                 <select
                   value={draft.taxInclusive ? 'INCLUSIVE' : draft.taxMode}
                   onChange={(e) => {
@@ -707,7 +707,7 @@ export default function PlatformPlanEditor({
                       setDraft((d) => ({ ...d, taxMode: v, taxInclusive: false }));
                     }
                   }}
-                  className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs text-white"
+                  className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)]"
                 >
                   <option value="PLATFORM_DEFAULT">Use platform tax settings (GST added)</option>
                   <option value="INCLUSIVE">Tax included in price</option>
@@ -718,34 +718,34 @@ export default function PlatformPlanEditor({
 
               {!draft.taxInclusive && draft.taxMode === 'CUSTOM_RATE' && (
                 <div>
-                  <label className="block font-medium text-[#C2C5CC] mb-1">Custom tax rate (%)</label>
+                  <label className="block font-medium text-[var(--text-secondary)] mb-1">Custom tax rate (%)</label>
                   <input
                     type="number"
                     min="0"
                     max="28"
                     value={draft.customTaxRatePercent}
                     onChange={(e) => setDraft((d) => ({ ...d, customTaxRatePercent: e.target.value }))}
-                    className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs text-white"
+                    className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)]"
                   />
                 </div>
               )}
 
               {/* Live Pricing Preview */}
-              <div className="rounded-lg border border-[#202027] bg-[#111114] p-3 space-y-1.5 text-[11px]">
-                <div className="font-semibold text-white mb-1">Monthly Checkout Preview</div>
-                <div className="flex justify-between text-[#C2C5CC]">
+              <div className="rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] p-3 space-y-1.5 text-[11px]">
+                <div className="font-semibold text-[var(--text-primary)] mb-1">Monthly Checkout Preview</div>
+                <div className="flex justify-between text-[var(--text-secondary)]">
                   <span>Subscription price</span>
                   <span className="tabular-nums">{formatCurrency(pricingSummary.subscriptionPrice)}</span>
                 </div>
-                <div className="flex justify-between text-[#C2C5CC]">
+                <div className="flex justify-between text-[var(--text-secondary)]">
                   <span>One-time setup fee</span>
                   <span className="tabular-nums">{formatCurrency(pricingSummary.setupFee)}</span>
                 </div>
-                <div className="flex justify-between text-[#C2C5CC]">
+                <div className="flex justify-between text-[var(--text-secondary)]">
                   <span>{draft.taxInclusive ? 'Tax (included)' : `Applicable tax (${pricingSummary.taxRate}%)`}</span>
                   <span className="tabular-nums">{formatCurrency(pricingSummary.taxAmount)}</span>
                 </div>
-                <div className="flex justify-between font-bold text-white border-t border-[#202027] pt-1.5">
+                <div className="flex justify-between font-bold text-[var(--text-primary)] border-t border-[var(--border-secondary)] pt-1.5">
                   <span>Total payable</span>
                   <span className="tabular-nums">{formatCurrency(pricingSummary.totalPayable)}</span>
                 </div>
@@ -754,22 +754,22 @@ export default function PlatformPlanEditor({
           </div>
 
           {/* Clearly Separated Promotional Discounts */}
-          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4">
+          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
             <button
               type="button"
               onClick={() => setShowPromoDiscounts((v) => !v)}
               className="flex items-center justify-between w-full text-left cursor-pointer"
             >
               <div>
-                <div className="text-sm font-semibold text-white">Promotional Discounts (Optional)</div>
-                <div className="text-[11px] text-[#9CA0A8]">
+                <div className="text-sm font-semibold text-[var(--text-primary)]">Promotional Discounts (Optional)</div>
+                <div className="text-[11px] text-[var(--text-muted)]">
                   Additional promotional percentage deducted on top of the billing period price at checkout and on the public pricing page.
                 </div>
               </div>
-              <ChevronDown className={`h-4 w-4 text-[#9CA0A8] transition-transform ${showPromoDiscounts ? 'rotate-180' : ''}`} />
+              <ChevronDown className={`h-4 w-4 text-[var(--text-muted)] transition-transform ${showPromoDiscounts ? 'rotate-180' : ''}`} />
             </button>
             {showPromoDiscounts && (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 pt-3 border-t border-[#202027]">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 pt-3 border-t border-[var(--border-secondary)]">
                 {[
                   { field: 'discountMonthly', label: 'Monthly Promo (%)' },
                   { field: 'discountQuarterly', label: 'Quarterly Promo (%)' },
@@ -777,14 +777,14 @@ export default function PlatformPlanEditor({
                   { field: 'discountAnnual', label: 'Annual Promo (%)' },
                 ].map((item) => (
                   <div key={item.field}>
-                    <label className="block text-[11px] text-[#C2C5CC] mb-1">{item.label}</label>
+                    <label className="block text-[11px] text-[var(--text-secondary)] mb-1">{item.label}</label>
                     <input
                       type="number"
                       min="0"
                       max="100"
                       value={draft[item.field]}
                       onChange={(e) => setDraft((d) => ({ ...d, [item.field]: e.target.value }))}
-                      className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-1.5 text-xs text-white"
+                      className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
                     />
                   </div>
                 ))}
@@ -804,27 +804,27 @@ export default function PlatformPlanEditor({
             { title: 'Communication Allowances', items: COMM_LIMITS },
             { title: 'Storage & Integrations', items: INFRA_LIMITS },
           ].map((group) => (
-            <div key={group.title} className="rounded-xl border border-[#2A2A32] bg-[#16161A] overflow-hidden">
-              <div className="px-4 py-3 border-b border-[#202027]">
-                <h2 className="text-sm font-semibold text-white">{group.title}</h2>
+            <div key={group.title} className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
+              <div className="px-4 py-3 border-b border-[var(--border-secondary)]">
+                <h2 className="text-sm font-semibold text-[var(--text-primary)]">{group.title}</h2>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-[#111114] border-b border-[#2A2A32] text-[#9CA0A8]">
+                  <thead className="bg-[var(--bg-secondary)] border-b border-[var(--border-primary)] text-[var(--text-muted)]">
                     <tr>
                       <th className="px-4 py-2.5 font-semibold">Resource</th>
                       <th className="px-4 py-2.5 font-semibold">Maximum</th>
                       <th className="px-4 py-2.5 font-semibold text-right">Unlimited</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#202027]">
+                  <tbody className="divide-y divide-[var(--border-secondary)]">
                     {group.items.map((lim) => {
                       const isUnlimited = Number(draft[lim.key]) < 0;
                       return (
                         <tr key={lim.key}>
                           <td className="px-4 py-2.5">
-                            <div className="font-medium text-white">{lim.label}</div>
-                            <div className="text-[11px] text-[#9CA0A8]">{lim.help}</div>
+                            <div className="font-medium text-[var(--text-primary)]">{lim.label}</div>
+                            <div className="text-[11px] text-[var(--text-muted)]">{lim.help}</div>
                           </td>
                           <td className="px-4 py-2.5">
                             {isUnlimited ? (
@@ -837,7 +837,7 @@ export default function PlatformPlanEditor({
                                 value={draft[lim.key]}
                                 onChange={(e) => setDraft((d) => ({ ...d, [lim.key]: e.target.value }))}
                                 aria-label={`${lim.label} maximum`}
-                                className="w-32 rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-1.5 text-xs text-white tabular-nums"
+                                className="w-32 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-1.5 text-xs text-[var(--text-primary)] tabular-nums"
                               />
                             )}
                           </td>
@@ -855,7 +855,7 @@ export default function PlatformPlanEditor({
                                 aria-label={`Unlimited ${lim.label}`}
                                 className="h-4 w-4 accent-[#D62E1F] rounded cursor-pointer"
                               />
-                              <span className="text-[#C2C5CC]">{isUnlimited ? 'Yes' : 'No'}</span>
+                              <span className="text-[var(--text-secondary)]">{isUnlimited ? 'Yes' : 'No'}</span>
                             </label>
                           </td>
                         </tr>
@@ -874,10 +874,10 @@ export default function PlatformPlanEditor({
       {/* ================================================================= */}
       {activeTab === 'FEATURES' && (
         <div className="space-y-4 max-w-4xl text-xs">
-          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-white">Plan Feature Summary</h2>
-              <p className="text-[11px] text-[#9CA0A8] mt-0.5">
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">Plan Feature Summary</h2>
+              <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
                 Feature assignments are centrally managed in Feature Management to keep dependencies and gym overrides synchronized.
               </p>
             </div>
@@ -897,10 +897,10 @@ export default function PlatformPlanEditor({
           </div>
 
           {isNew && allPlans.length > 0 && (
-            <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div className="font-semibold text-white">Copy Initial Features from an Existing Plan</div>
-                <div className="text-[11px] text-[#9CA0A8]">
+                <div className="font-semibold text-[var(--text-primary)]">Copy Initial Features from an Existing Plan</div>
+                <div className="text-[11px] text-[var(--text-muted)]">
                   Quickly pre-fill this draft plan with a validated feature set before publishing.
                 </div>
               </div>
@@ -912,7 +912,7 @@ export default function PlatformPlanEditor({
                     setDraft((d) => ({ ...d, enabledFeatures: [...src.enabledFeatures] }));
                   }
                 }}
-                className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs text-white"
+                className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)]"
               >
                 <option value="">Select plan to copy from...</option>
                 {allPlans.map((p) => (
@@ -927,14 +927,14 @@ export default function PlatformPlanEditor({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {groupedFeatures.map(([cat, { included }]) =>
               included.length > 0 ? (
-                <div key={cat} className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-2">
-                  <div className="text-xs font-semibold text-white">{cat}</div>
+                <div key={cat} className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-2">
+                  <div className="text-xs font-semibold text-[var(--text-primary)]">{cat}</div>
                   <ul className="space-y-1.5">
                     {included.map((f) => (
-                      <li key={f.key} className="flex items-center gap-2 text-xs text-[#C2C5CC]">
+                      <li key={f.key} className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
                         <Check className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
                         <span>{f.displayName}</span>
-                        {f.isSystemCore && <Lock className="h-3 w-3 text-[#9CA0A8]" />}
+                        {f.isSystemCore && <Lock className="h-3 w-3 text-[var(--text-muted)]" />}
                       </li>
                     ))}
                   </ul>
@@ -943,21 +943,21 @@ export default function PlatformPlanEditor({
             )}
           </div>
 
-          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4">
+          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
             <button
               type="button"
               onClick={() => setShowExcludedFeatures((v) => !v)}
-              className="flex items-center justify-between w-full text-xs font-medium text-[#9CA0A8] hover:text-white cursor-pointer"
+              className="flex items-center justify-between w-full text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
             >
               <span>Excluded features</span>
               <ChevronDown className={`h-4 w-4 transition-transform ${showExcludedFeatures ? 'rotate-180' : ''}`} />
             </button>
             {showExcludedFeatures && (
-              <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 pt-3 border-t border-[#202027]">
+              <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 pt-3 border-t border-[var(--border-secondary)]">
                 {featureCatalog
                   .filter((f) => !(draft.enabledFeatures || []).includes(f.key))
                   .map((f) => (
-                    <div key={f.key} className="text-xs text-[#9CA0A8]">
+                    <div key={f.key} className="text-xs text-[var(--text-muted)]">
                       • {f.displayName} <span className="text-[11px]">({f.category})</span>
                     </div>
                   ))}
@@ -972,9 +972,9 @@ export default function PlatformPlanEditor({
       {/* ================================================================= */}
       {activeTab === 'PUBLISHING' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 max-w-5xl text-xs items-start">
-          <div className="lg:col-span-7 rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-4">
+          <div className="lg:col-span-7 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4">
             <div className="space-y-2">
-              <div className="font-semibold text-white">Plan Visibility</div>
+              <div className="font-semibold text-[var(--text-primary)]">Plan Visibility</div>
               <div className="space-y-2">
                 {[
                   {
@@ -1002,7 +1002,7 @@ export default function PlatformPlanEditor({
                   <label
                     key={opt.id}
                     className={`flex items-start gap-3 rounded-lg border p-3 cursor-pointer ${
-                      opt.checked ? 'border-[#D62E1F] bg-[#D62E1F]/10' : 'border-[#2A2A32] bg-[#111114]'
+                      opt.checked ? 'border-[#D62E1F] bg-[#D62E1F]/10' : 'border-[var(--border-primary)] bg-[var(--bg-secondary)]'
                     }`}
                   >
                     <input
@@ -1013,15 +1013,15 @@ export default function PlatformPlanEditor({
                       className="mt-0.5 accent-[#D62E1F]"
                     />
                     <div>
-                      <div className="font-semibold text-white">{opt.label}</div>
-                      <div className="text-[11px] text-[#9CA0A8]">{opt.desc}</div>
+                      <div className="font-semibold text-[var(--text-primary)]">{opt.label}</div>
+                      <div className="text-[11px] text-[var(--text-muted)]">{opt.desc}</div>
                     </div>
                   </label>
                 ))}
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#202027]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[var(--border-secondary)]">
               <label className="flex items-center gap-2.5 cursor-pointer">
                 <input
                   type="checkbox"
@@ -1030,25 +1030,25 @@ export default function PlatformPlanEditor({
                   className="h-4 w-4 accent-[#D62E1F] rounded"
                 />
                 <div>
-                  <div className="font-semibold text-white">Highlight as recommended</div>
-                  <div className="text-[11px] text-[#9CA0A8]">Displays a Recommended badge on pricing cards</div>
+                  <div className="font-semibold text-[var(--text-primary)]">Highlight as recommended</div>
+                  <div className="text-[11px] text-[var(--text-muted)]">Displays a Recommended badge on pricing cards</div>
                 </div>
               </label>
 
               <div>
-                <label className="block font-medium text-[#C2C5CC] mb-1">Display Order</label>
+                <label className="block font-medium text-[var(--text-secondary)] mb-1">Display Order</label>
                 <input
                   type="number"
                   min="1"
                   value={draft.sortOrder}
                   onChange={(e) => setDraft((d) => ({ ...d, sortOrder: e.target.value }))}
-                  className="w-28 rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-1.5 text-xs text-white"
+                  className="w-28 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
                 />
               </div>
             </div>
 
-            <div className="space-y-2 pt-2 border-t border-[#202027]">
-              <div className="font-semibold text-white">Policy for Existing Subscribers</div>
+            <div className="space-y-2 pt-2 border-t border-[var(--border-secondary)]">
+              <div className="font-semibold text-[var(--text-primary)]">Policy for Existing Subscribers</div>
               {[
                 {
                   id: 'GRANDFATHER_EXISTING',
@@ -1069,7 +1069,7 @@ export default function PlatformPlanEditor({
                 <label
                   key={pol.id}
                   className={`flex items-start gap-3 rounded-lg border p-3 cursor-pointer ${
-                    draft.subscriberPolicy === pol.id ? 'border-[#D62E1F] bg-[#D62E1F]/10' : 'border-[#2A2A32] bg-[#111114]'
+                    draft.subscriberPolicy === pol.id ? 'border-[#D62E1F] bg-[#D62E1F]/10' : 'border-[var(--border-primary)] bg-[var(--bg-secondary)]'
                   }`}
                 >
                   <input
@@ -1080,8 +1080,8 @@ export default function PlatformPlanEditor({
                     className="mt-0.5 accent-[#D62E1F]"
                   />
                   <div>
-                    <div className="font-semibold text-white">{pol.label}</div>
-                    <div className="text-[11px] text-[#9CA0A8]">{pol.desc}</div>
+                    <div className="font-semibold text-[var(--text-primary)]">{pol.label}</div>
+                    <div className="text-[11px] text-[var(--text-muted)]">{pol.desc}</div>
                   </div>
                 </label>
               ))}
@@ -1089,9 +1089,9 @@ export default function PlatformPlanEditor({
           </div>
 
           {/* Public Pricing Card Preview */}
-          <div className="lg:col-span-5 rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
+          <div className="lg:col-span-5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#9CA0A8]">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 Public Pricing Preview
               </span>
               {draft.isRecommended && (
@@ -1101,20 +1101,20 @@ export default function PlatformPlanEditor({
               )}
             </div>
             <div>
-              <h3 className="text-lg font-bold text-white">{draft.name || 'Untitled Plan'}</h3>
+              <h3 className="text-lg font-bold text-[var(--text-primary)]">{draft.name || 'Untitled Plan'}</h3>
               {draft.displayLabel && <div className="text-xs text-[#F24B3D] font-medium">{draft.displayLabel}</div>}
-              <p className="text-xs text-[#9CA0A8] mt-1">{draft.description || 'Plan description appears here.'}</p>
+              <p className="text-xs text-[var(--text-muted)] mt-1">{draft.description || 'Plan description appears here.'}</p>
             </div>
-            <div className="pt-2 border-t border-[#202027]">
-              <div className="text-2xl font-bold text-white tabular-nums">
+            <div className="pt-2 border-t border-[var(--border-secondary)]">
+              <div className="text-2xl font-bold text-[var(--text-primary)] tabular-nums">
                 {formatCurrency(pricingSummary.subscriptionPrice)}
-                <span className="text-xs font-normal text-[#9CA0A8]"> / month</span>
+                <span className="text-xs font-normal text-[var(--text-muted)]"> / month</span>
               </div>
               {Number(draft.trialDays) > 0 && (
                 <div className="text-[11px] text-emerald-400 mt-0.5">{draft.trialDays}-day free trial</div>
               )}
             </div>
-            <div className="text-[11px] text-[#C2C5CC] space-y-1 pt-2 border-t border-[#202027]">
+            <div className="text-[11px] text-[var(--text-secondary)] space-y-1 pt-2 border-t border-[var(--border-secondary)]">
               <div>
                 • {Number(draft.maxActiveClients) < 0 ? 'Unlimited' : draft.maxActiveClients} active members ·{' '}
                 {Number(draft.maxBranches) < 0 ? 'Unlimited' : draft.maxBranches}{' '}
@@ -1136,9 +1136,9 @@ export default function PlatformPlanEditor({
       )}
 
       {/* Sticky Bottom Action Bar */}
-      <div className="fixed bottom-0 left-0 lg:left-64 right-0 z-30 border-t border-[#2A2A32] bg-[#111114]/95 px-4 sm:px-8 py-3">
+      <div className="fixed bottom-0 left-0 lg:left-64 right-0 z-30 border-t border-[var(--border-primary)] bg-[var(--bg-secondary)]/95 px-4 sm:px-8 py-3">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
-          <div className="text-xs text-[#9CA0A8]">
+          <div className="text-xs text-[var(--text-muted)]">
             {isDirty ? (
               <span className="text-amber-400 font-medium">Unsaved changes</span>
             ) : (
@@ -1149,7 +1149,7 @@ export default function PlatformPlanEditor({
             <button
               type="button"
               onClick={handleCancelClick}
-              className="rounded-lg border border-[#2A2A32] bg-[#16161A] px-3.5 py-2 text-xs font-medium text-[#C2C5CC] hover:text-white cursor-pointer"
+              className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
             >
               Cancel
             </button>
@@ -1160,7 +1160,7 @@ export default function PlatformPlanEditor({
                   setDraft(originalDraft);
                   setValidationError('');
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A2A32] bg-[#16161A] px-3.5 py-2 text-xs font-medium text-[#C2C5CC] hover:text-white cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>Discard Changes</span>
@@ -1171,7 +1171,7 @@ export default function PlatformPlanEditor({
                 type="button"
                 disabled={previewLoading}
                 onClick={handleOpenImpactPreview}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A2A32] bg-[#16161A] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#1E1E24] cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
               >
                 <Eye className="h-3.5 w-3.5" />
                 <span>{previewLoading ? 'Checking Impact...' : 'Preview Impact'}</span>
@@ -1183,7 +1183,7 @@ export default function PlatformPlanEditor({
                   type="button"
                   disabled={saving}
                   onClick={() => handleSave('DRAFT')}
-                  className="rounded-lg border border-[#2A2A32] bg-[#16161A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1E1E24] cursor-pointer"
+                  className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
                 >
                   Save Draft
                 </button>
@@ -1220,11 +1220,11 @@ export default function PlatformPlanEditor({
           aria-modal="true"
           aria-label="Plan change impact preview"
         >
-          <div className="w-full max-w-2xl rounded-xl border border-[#2A2A32] bg-[#16161A] p-6 space-y-4 max-h-[88vh] overflow-y-auto text-xs">
+          <div className="w-full max-w-2xl rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4 max-h-[88vh] overflow-y-auto text-xs">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-base font-bold text-white">Plan Change Impact Preview</h3>
-                <p className="text-xs text-[#9CA0A8] mt-0.5">
+                <h3 className="text-base font-bold text-[var(--text-primary)]">Plan Change Impact Preview</h3>
+                <p className="text-xs text-[var(--text-muted)] mt-0.5">
                   {draft.name} · {impactModal.affectedSubscribersCount || 0} active{' '}
                   {impactModal.affectedSubscribersCount === 1 ? 'gym' : 'gyms'} subscribed
                 </p>
@@ -1233,33 +1233,33 @@ export default function PlatformPlanEditor({
                 type="button"
                 onClick={() => setImpactModal(null)}
                 aria-label="Close impact preview"
-                className="p-1.5 rounded-lg border border-[#2A2A32] text-[#9CA0A8] hover:text-white cursor-pointer"
+                className="p-1.5 rounded-lg border border-[var(--border-primary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             {buildDiffRows.length > 0 ? (
-              <table className="w-full text-left text-xs border border-[#202027] rounded-lg overflow-hidden">
-                <thead className="bg-[#111114] text-[#9CA0A8]">
+              <table className="w-full text-left text-xs border border-[var(--border-secondary)] rounded-lg overflow-hidden">
+                <thead className="bg-[var(--bg-secondary)] text-[var(--text-muted)]">
                   <tr>
                     <th className="px-3 py-2 font-semibold">Setting</th>
                     <th className="px-3 py-2 font-semibold">Previous</th>
                     <th className="px-3 py-2 font-semibold">New</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#202027]">
+                <tbody className="divide-y divide-[var(--border-secondary)]">
                   {buildDiffRows.map((r) => (
                     <tr key={r.label}>
-                      <td className="px-3 py-2 font-medium text-white">{r.label}</td>
-                      <td className="px-3 py-2 text-[#9CA0A8]">{r.prev}</td>
+                      <td className="px-3 py-2 font-medium text-[var(--text-primary)]">{r.label}</td>
+                      <td className="px-3 py-2 text-[var(--text-muted)]">{r.prev}</td>
                       <td className="px-3 py-2 font-semibold text-emerald-400">{r.next}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             ) : (
-              <div className="rounded-lg border border-[#202027] bg-[#111114] p-3 text-[#9CA0A8]">
+              <div className="rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] p-3 text-[var(--text-muted)]">
                 No pricing or usage limit changes detected in draft.
               </div>
             )}
@@ -1278,12 +1278,12 @@ export default function PlatformPlanEditor({
             )}
 
             <div>
-              <label className="block font-medium text-[#C2C5CC] mb-1">Change summary (optional)</label>
+              <label className="block font-medium text-[var(--text-secondary)] mb-1">Change summary (optional)</label>
               <input
                 value={changeSummary}
                 onChange={(e) => setChangeSummary(e.target.value)}
                 placeholder="e.g., Adjusted annual pricing and member limits"
-                className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs text-white"
+                className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)]"
               />
             </div>
 
@@ -1291,7 +1291,7 @@ export default function PlatformPlanEditor({
               <button
                 type="button"
                 onClick={() => setImpactModal(null)}
-                className="rounded-lg border border-[#2A2A32] bg-[#111114] px-4 py-2 text-xs font-medium text-[#C2C5CC] hover:text-white cursor-pointer"
+                className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-4 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 Cancel
               </button>

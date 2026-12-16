@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { PlatformMetricStrip } from './PlatformUI';
 import {
   Activity,
   Archive,
@@ -68,7 +69,7 @@ const CONNECTIVITY_STYLE = {
   ONLINE: 'text-emerald-400',
   PARTIALLY_ONLINE: 'text-amber-300',
   OFFLINE: 'text-rose-400',
-  NOT_CONFIGURED: 'text-[#9CA0A8]',
+  NOT_CONFIGURED: 'text-[var(--text-muted)]',
 };
 
 const OPTIONAL_COLUMNS = [
@@ -96,11 +97,11 @@ function TenantsSkeleton() {
     <div className="space-y-3 motion-safe:animate-pulse">
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
         {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="h-20 rounded-xl border border-[#202027] bg-[#16161A]" />
+          <div key={i} className="h-20 rounded-xl border border-[var(--border-secondary)] bg-[var(--bg-card)]" />
         ))}
       </div>
       {Array.from({ length: 5 }).map((_, i) => (
-        <div key={i} className="h-14 rounded-xl border border-[#202027] bg-[#16161A]" />
+        <div key={i} className="h-14 rounded-xl border border-[var(--border-secondary)] bg-[var(--bg-card)]" />
       ))}
     </div>
   );
@@ -347,10 +348,10 @@ export default function PlatformTenantsView({
         />
         {editingTenant && (
           <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-            <div className="w-full max-w-lg rounded-xl border border-[#2A2A32] bg-[#16161A] p-6 space-y-4">
+            <div className="w-full max-w-lg rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold uppercase text-white">Edit Gym — {editingTenant.name}</h3>
-                <button type="button" onClick={() => setEditingTenant(null)} className="text-[#9CA0A8] hover:text-white cursor-pointer">
+                <h3 className="text-sm font-bold uppercase text-[var(--text-primary)]">Edit Gym — {editingTenant.name}</h3>
+                <button type="button" onClick={() => setEditingTenant(null)} className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer">
                   <X className="h-4 w-4" />
                 </button>
               </div>
@@ -362,18 +363,18 @@ export default function PlatformTenantsView({
                   value={editForm.name}
                   onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
                   placeholder="Gym Name"
-                  className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white"
+                  className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]"
                 />
                 <div className="grid grid-cols-2 gap-3">
-                  <input type="text" value={editForm.city} onChange={(e) => setEditForm({ ...editForm, city: e.target.value })} placeholder="City" className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white" />
-                  <input type="text" value={editForm.state} onChange={(e) => setEditForm({ ...editForm, state: e.target.value })} placeholder="State" className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white" />
+                  <input type="text" value={editForm.city} onChange={(e) => setEditForm({ ...editForm, city: e.target.value })} placeholder="City" className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]" />
+                  <input type="text" value={editForm.state} onChange={(e) => setEditForm({ ...editForm, state: e.target.value })} placeholder="State" className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]" />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
-                  <input type="email" value={editForm.contactEmail} onChange={(e) => setEditForm({ ...editForm, contactEmail: e.target.value })} placeholder="Contact Email" className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white" />
-                  <input type="text" value={editForm.contactPhone} onChange={(e) => setEditForm({ ...editForm, contactPhone: e.target.value })} placeholder="Contact Phone" className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white" />
+                  <input type="email" value={editForm.contactEmail} onChange={(e) => setEditForm({ ...editForm, contactEmail: e.target.value })} placeholder="Contact Email" className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]" />
+                  <input type="text" value={editForm.contactPhone} onChange={(e) => setEditForm({ ...editForm, contactPhone: e.target.value })} placeholder="Contact Phone" className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]" />
                 </div>
                 <div className="flex justify-end gap-2 pt-2">
-                  <button type="button" onClick={() => setEditingTenant(null)} className="rounded-lg border border-[#2A2A32] px-4 py-2 text-xs text-[#C2C5CC] cursor-pointer">Cancel</button>
+                  <button type="button" onClick={() => setEditingTenant(null)} className="rounded-lg border border-[var(--border-primary)] px-4 py-2 text-xs text-[var(--text-secondary)] cursor-pointer">Cancel</button>
                   <button type="submit" disabled={submitting} className="rounded-lg bg-[#D62E1F] px-4 py-2 text-xs font-bold text-white cursor-pointer disabled:opacity-50">
                     {submitting ? 'Saving…' : 'Save Changes'}
                   </button>
@@ -395,7 +396,7 @@ export default function PlatformTenantsView({
   return (
     <div className="space-y-5">
       {/* 1. Compact Header */}
-      <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4 pb-4 border-b border-[#202027]">
+      <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4 pb-4 border-b border-[var(--border-secondary)]">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="mm-page-title">Gym Management</h1>
@@ -410,7 +411,7 @@ export default function PlatformTenantsView({
               {environment === 'LIVE' ? 'Production Gyms' : environment === 'SANDBOX' ? 'Sandbox Test Gyms' : 'All Gyms'}
             </span>
           </div>
-          <p className="text-xs text-[#9CA0A8] mt-1">
+          <p className="text-xs text-[var(--text-muted)] mt-1">
             Manage registered gyms, subscriptions, onboarding and account lifecycles.
             {lastRefreshedAt && (
               <span className="ml-2 font-mono text-[11px] text-[#6B7280]">
@@ -425,7 +426,7 @@ export default function PlatformTenantsView({
             aria-label="Gym management environment"
             value={environment}
             onChange={(e) => onEnvironmentChange?.(e.target.value)}
-            className="min-h-[38px] rounded-lg border border-[#2A2A32] bg-[#16161A] px-3 py-1.5 text-xs font-semibold text-white"
+            className="min-h-[38px] rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)]"
           >
             <option value="LIVE">Production Gyms</option>
             <option value="SANDBOX">Sandbox Test Gyms</option>
@@ -435,7 +436,7 @@ export default function PlatformTenantsView({
           <button
             type="button"
             onClick={onRefresh}
-            className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-[#2A2A32] bg-[#16161A] px-3 py-1.5 text-xs font-semibold text-[#C2C5CC] hover:text-white cursor-pointer"
+            className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'motion-safe:animate-spin' : ''}`} aria-hidden="true" /> Refresh
           </button>
@@ -444,7 +445,7 @@ export default function PlatformTenantsView({
             type="button"
             disabled={exporting}
             onClick={onExportCsv}
-            className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-[#2A2A32] bg-[#16161A] px-3 py-1.5 text-xs font-semibold text-[#C2C5CC] hover:text-white hover:border-[#F24B3D] disabled:opacity-50 cursor-pointer"
+            className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[#F24B3D] disabled:opacity-50 cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" /> {exporting ? 'Exporting…' : 'Export'}
           </button>
@@ -470,7 +471,7 @@ export default function PlatformTenantsView({
 
       {/* Primary 3 Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-xl border border-[#2A2A32] bg-[#16161A] p-1 text-xs">
+        <div className="inline-flex rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-1 text-xs">
           {[
             { id: 'directory', label: `Gym Directory (${summary.totalGyms ?? pagination.total ?? 0})` },
             { id: 'onboarding', label: `Onboarding (${summary.pendingOnboarding ?? 0})` },
@@ -481,7 +482,7 @@ export default function PlatformTenantsView({
               type="button"
               onClick={() => onTabChange?.(tab.id)}
               className={`rounded-lg px-3.5 py-1.5 font-semibold cursor-pointer transition ${
-                activeTab === tab.id ? 'bg-[#D62E1F] text-white' : 'text-[#9CA0A8] hover:text-white'
+                activeTab === tab.id ? 'bg-[#D62E1F] text-white' : 'text-[var(--text-muted)] hover:text-white'
               }`}
             >
               {tab.label}
@@ -524,42 +525,31 @@ export default function PlatformTenantsView({
         <>
           {/* Summary Metrics Strip */}
           {activeTab === 'directory' && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-              {[
-                { label: 'Total Gyms', value: summary.totalGyms, onClick: () => { onStatusChange('ALL'); onFiltersChange?.({ ...filters, subscriptionStatus: 'ALL', onboardingStatus: 'ALL' }); } },
-                { label: 'Active Gyms', value: summary.activeGyms, accent: 'text-emerald-400', onClick: () => onStatusChange('ACTIVE') },
-                { label: 'Paying Gyms', value: summary.payingGyms, accent: 'text-emerald-400', onClick: () => onFiltersChange?.({ ...filters, subscriptionStatus: 'ACTIVE' }) },
-                { label: 'Trial Gyms', value: summary.trialGyms, accent: 'text-sky-400', onClick: () => onFiltersChange?.({ ...filters, subscriptionStatus: 'TRIALING' }) },
-                { label: 'Pending Onboarding', value: summary.pendingOnboarding, accent: 'text-amber-300', onClick: () => onTabChange?.('onboarding') },
-                { label: 'Suspended Gyms', value: summary.suspendedGyms, accent: 'text-rose-400', onClick: () => onStatusChange('SUSPENDED') },
-              ].map((m) => (
-                <button
-                  key={m.label}
-                  type="button"
-                  onClick={m.onClick}
-                  className="text-left rounded-xl border border-[#2A2A32] bg-[#16161A] px-3.5 py-2.5 hover:border-[#F24B3D]/60 transition-colors cursor-pointer"
-                >
-                  <div className="text-[11px] text-[#9CA0A8] truncate">{m.label}</div>
-                  <div className={`text-xl font-bold mm-tabular mt-0.5 ${m.accent || 'text-white'}`}>
-                    {m.value === undefined || m.value === null ? '—' : m.value}
-                  </div>
-                </button>
-              ))}
-            </div>
+            <PlatformMetricStrip
+              columns={6}
+              items={[
+                { label: 'Total Gyms', value: summary.totalGyms ?? '—', onClick: () => { onStatusChange('ALL'); onFiltersChange?.({ ...filters, subscriptionStatus: 'ALL', onboardingStatus: 'ALL' }); } },
+                { label: 'Active Gyms', value: summary.activeGyms ?? '—', onClick: () => onStatusChange('ACTIVE') },
+                { label: 'Paying Gyms', value: summary.payingGyms ?? '—', onClick: () => onFiltersChange?.({ ...filters, subscriptionStatus: 'ACTIVE' }) },
+                { label: 'Trial Gyms', value: summary.trialGyms ?? '—', onClick: () => onFiltersChange?.({ ...filters, subscriptionStatus: 'TRIALING' }) },
+                { label: 'Pending Onboarding', value: summary.pendingOnboarding ?? '—', onClick: () => onTabChange?.('onboarding') },
+                { label: 'Suspended Gyms', value: summary.suspendedGyms ?? '—', onClick: () => onStatusChange('SUSPENDED') },
+              ]}
+            />
           )}
 
           {/* Search, Filters & Column Visibility Toolbar */}
-          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-3.5 space-y-3">
+          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-3.5 space-y-3">
             <div className="flex flex-col lg:flex-row gap-2.5">
               <div className="relative flex-1">
-                <Search className="h-3.5 w-3.5 text-[#9CA0A8] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                <Search className="h-3.5 w-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 <input
                   type="text"
                   value={searchDraft}
                   onChange={(e) => setSearchDraft(e.target.value)}
                   placeholder="Search by gym name, ID, slug, owner name/email, phone, location, branch…"
                   aria-label="Search gyms"
-                  className="w-full min-h-[38px] rounded-lg border border-[#2A2A32] bg-[#111114] pl-9 pr-8 py-1.5 text-xs text-white placeholder-[#6B7280]"
+                  className="w-full min-h-[38px] rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] pl-9 pr-8 py-1.5 text-xs text-[var(--text-primary)] placeholder-[#6B7280]"
                 />
                 {searchDraft && (
                   <button
@@ -569,7 +559,7 @@ export default function PlatformTenantsView({
                       onSearchChange?.('');
                     }}
                     aria-label="Clear search"
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9CA0A8] hover:text-white cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -582,7 +572,7 @@ export default function PlatformTenantsView({
                     aria-label="Filter gym account status"
                     value={statusFilter}
                     onChange={(e) => onStatusChange?.(e.target.value)}
-                    className="min-h-[38px] rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-1.5 text-xs text-white"
+                    className="min-h-[38px] rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
                   >
                     <option value="ALL">All Account Statuses</option>
                     <option value="ACTIVE">Active</option>
@@ -597,7 +587,7 @@ export default function PlatformTenantsView({
                   className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold cursor-pointer ${
                     showFiltersPanel || activeFilterCount > 0
                       ? 'border-[#F24B3D] bg-[#D62E1F]/15 text-white'
-                      : 'border-[#2A2A32] bg-[#111114] text-[#C2C5CC] hover:text-white'
+                      : 'border-[var(--border-primary)] bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   <Filter className="h-3.5 w-3.5" aria-hidden="true" />
@@ -608,15 +598,15 @@ export default function PlatformTenantsView({
                   <button
                     type="button"
                     onClick={() => setShowColumnsMenu((v) => !v)}
-                    className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-1.5 text-xs font-semibold text-[#C2C5CC] hover:text-white cursor-pointer"
+                    className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                   >
                     <Columns className="h-3.5 w-3.5" aria-hidden="true" /> Columns
                   </button>
                   {showColumnsMenu && (
-                    <div className="absolute right-0 mt-1.5 w-56 z-30 rounded-xl border border-[#2A2A32] bg-[#16161A] p-2.5 shadow-xl space-y-1.5">
-                      <div className="text-[11px] font-bold uppercase text-[#9CA0A8] px-1">Optional Columns</div>
+                    <div className="absolute right-0 mt-1.5 w-56 z-30 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-2.5 shadow-xl space-y-1.5">
+                      <div className="text-[11px] font-bold uppercase text-[var(--text-muted)] px-1">Optional Columns</div>
                       {OPTIONAL_COLUMNS.map((col) => (
-                        <label key={col.key} className="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-[#1E1E24] text-xs text-white cursor-pointer">
+                        <label key={col.key} className="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-[var(--bg-elevated)] text-xs text-[var(--text-primary)] cursor-pointer">
                           <input
                             type="checkbox"
                             checked={Boolean(visibleCols[col.key])}
@@ -636,7 +626,7 @@ export default function PlatformTenantsView({
                       setSearchDraft('');
                       onClearSearch?.();
                     }}
-                    className="min-h-[38px] inline-flex items-center gap-1 rounded-lg border border-[#2A2A32] px-3 py-1.5 text-xs text-amber-300 hover:text-white cursor-pointer"
+                    className="min-h-[38px] inline-flex items-center gap-1 rounded-lg border border-[var(--border-primary)] px-3 py-1.5 text-xs text-amber-300 hover:text-[var(--text-primary)] cursor-pointer"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" /> Clear All
                   </button>
@@ -645,12 +635,12 @@ export default function PlatformTenantsView({
             </div>
 
             {showFiltersPanel && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2.5 border-t border-[#202027] text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2.5 border-t border-[var(--border-secondary)] text-xs">
                 <select
                   aria-label="Filter subscription status"
                   value={filters.subscriptionStatus || 'ALL'}
                   onChange={(e) => onFiltersChange?.({ ...filters, subscriptionStatus: e.target.value })}
-                  className="rounded-lg border border-[#2A2A32] bg-[#111114] px-2.5 py-2 text-white"
+                  className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-2.5 py-2 text-[var(--text-primary)]"
                 >
                   <option value="ALL">All Subscription Statuses</option>
                   <option value="TRIALING">Trial</option>
@@ -665,7 +655,7 @@ export default function PlatformTenantsView({
                   aria-label="Filter subscription plan"
                   value={filters.planId || ''}
                   onChange={(e) => onFiltersChange?.({ ...filters, planId: e.target.value })}
-                  className="rounded-lg border border-[#2A2A32] bg-[#111114] px-2.5 py-2 text-white"
+                  className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-2.5 py-2 text-[var(--text-primary)]"
                 >
                   <option value="">All Plans</option>
                   {plans.map((p) => (
@@ -677,7 +667,7 @@ export default function PlatformTenantsView({
                   aria-label="Filter onboarding status"
                   value={filters.onboardingStatus || 'ALL'}
                   onChange={(e) => onFiltersChange?.({ ...filters, onboardingStatus: e.target.value })}
-                  className="rounded-lg border border-[#2A2A32] bg-[#111114] px-2.5 py-2 text-white"
+                  className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-2.5 py-2 text-[var(--text-primary)]"
                 >
                   <option value="ALL">All Onboarding Statuses</option>
                   <option value="NOT_STARTED">Not Started</option>
@@ -690,7 +680,7 @@ export default function PlatformTenantsView({
                   aria-label="Filter device connectivity"
                   value={filters.deviceConnectivity || 'ALL'}
                   onChange={(e) => onFiltersChange?.({ ...filters, deviceConnectivity: e.target.value })}
-                  className="rounded-lg border border-[#2A2A32] bg-[#111114] px-2.5 py-2 text-white"
+                  className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-2.5 py-2 text-[var(--text-primary)]"
                 >
                   <option value="ALL">All Device Connectivity</option>
                   <option value="ONLINE">Devices Online</option>
@@ -714,9 +704,9 @@ export default function PlatformTenantsView({
               </button>
             </div>
           ) : items.length === 0 ? (
-            <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-8 text-center space-y-2">
-              <Building2 className="h-8 w-8 text-[#9CA0A8] mx-auto" aria-hidden="true" />
-              <p className="text-sm font-semibold text-white">
+            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-8 text-center space-y-2">
+              <Building2 className="h-8 w-8 text-[var(--text-muted)] mx-auto" aria-hidden="true" />
+              <p className="text-sm font-semibold text-[var(--text-primary)]">
                 {activeTab === 'archived'
                   ? 'No archived gyms'
                   : hasFilters
@@ -725,7 +715,7 @@ export default function PlatformTenantsView({
                   ? 'No gyms in this environment scope'
                   : 'No registered gyms yet'}
               </p>
-              <p className="text-xs text-[#9CA0A8]">
+              <p className="text-xs text-[var(--text-muted)]">
                 {hasFilters
                   ? 'Try adjusting or clearing your filters.'
                   : activeTab === 'archived'
@@ -768,38 +758,38 @@ export default function PlatformTenantsView({
               )}
             </div>
           ) : (
-            <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] overflow-hidden">
+            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
               {/* Desktop Table */}
               <div className="hidden xl:block overflow-x-auto">
                 <table className="w-full text-xs">
-                  <thead className="sticky top-0 bg-[#111114] z-10">
-                    <tr className="border-b border-[#2A2A32] text-left text-[#9CA0A8] uppercase text-[11px]">
+                  <thead className="sticky top-0 bg-[var(--bg-secondary)] z-10">
+                    <tr className="border-b border-[var(--border-primary)] text-left text-[var(--text-muted)] uppercase text-[11px]">
                       <th className="py-3 pl-4 pr-3">
-                        <button type="button" onClick={() => handleSort('name')} className="inline-flex items-center gap-1 cursor-pointer hover:text-white">
+                        <button type="button" onClick={() => handleSort('name')} className="inline-flex items-center gap-1 cursor-pointer hover:text-[var(--text-primary)]">
                           Gym {renderSortIcon('name')}
                         </button>
                       </th>
                       <th className="py-3 px-2.5">Env</th>
                       <th className="py-3 px-2.5">Owner &amp; Contact</th>
                       <th className="py-3 px-2.5">
-                        <button type="button" onClick={() => handleSort('planName')} className="inline-flex items-center gap-1 cursor-pointer hover:text-white">
+                        <button type="button" onClick={() => handleSort('planName')} className="inline-flex items-center gap-1 cursor-pointer hover:text-[var(--text-primary)]">
                           Plan {renderSortIcon('planName')}
                         </button>
                       </th>
                       <th className="py-3 px-2.5">Subscription</th>
                       <th className="py-3 px-2.5 text-right">
-                        <button type="button" onClick={() => handleSort('branchCount')} className="inline-flex items-center gap-1 cursor-pointer hover:text-white">
+                        <button type="button" onClick={() => handleSort('branchCount')} className="inline-flex items-center gap-1 cursor-pointer hover:text-[var(--text-primary)]">
                           Branches {renderSortIcon('branchCount')}
                         </button>
                       </th>
                       <th className="py-3 px-2.5 text-right">
-                        <button type="button" onClick={() => handleSort('memberCount')} className="inline-flex items-center gap-1 cursor-pointer hover:text-white">
+                        <button type="button" onClick={() => handleSort('memberCount')} className="inline-flex items-center gap-1 cursor-pointer hover:text-[var(--text-primary)]">
                           Members {renderSortIcon('memberCount')}
                         </button>
                       </th>
                       <th className="py-3 px-2.5">Connectivity</th>
                       <th className="py-3 px-2.5">
-                        <button type="button" onClick={() => handleSort('renewalDate')} className="inline-flex items-center gap-1 cursor-pointer hover:text-white">
+                        <button type="button" onClick={() => handleSort('renewalDate')} className="inline-flex items-center gap-1 cursor-pointer hover:text-[var(--text-primary)]">
                           Renewal {renderSortIcon('renewalDate')}
                         </button>
                       </th>
@@ -809,14 +799,14 @@ export default function PlatformTenantsView({
                       {visibleCols.trainers && <th className="py-3 px-2.5 text-right">Trainers</th>}
                       {visibleCols.createdAt && (
                         <th className="py-3 px-2.5">
-                          <button type="button" onClick={() => handleSort('createdAt')} className="inline-flex items-center gap-1 cursor-pointer hover:text-white">
+                          <button type="button" onClick={() => handleSort('createdAt')} className="inline-flex items-center gap-1 cursor-pointer hover:text-[var(--text-primary)]">
                             Registered {renderSortIcon('createdAt')}
                           </button>
                         </th>
                       )}
                       {visibleCols.lastActiveAt && (
                         <th className="py-3 px-2.5">
-                          <button type="button" onClick={() => handleSort('lastActivity')} className="inline-flex items-center gap-1 cursor-pointer hover:text-white">
+                          <button type="button" onClick={() => handleSort('lastActivity')} className="inline-flex items-center gap-1 cursor-pointer hover:text-[var(--text-primary)]">
                             Last Active {renderSortIcon('lastActivity')}
                           </button>
                         </th>
@@ -830,15 +820,15 @@ export default function PlatformTenantsView({
                   </thead>
                   <tbody>
                     {items.map((g) => (
-                      <tr key={g._id} className="border-b border-[#202027] hover:bg-[#1E1E24]/80 transition-colors">
+                      <tr key={g._id} className="border-b border-[var(--border-secondary)] hover:bg-[var(--bg-elevated)]/80 transition-colors">
                         <td className="py-3 pl-4 pr-3 max-w-[220px]">
                           <button
                             type="button"
                             onClick={() => openGymDetailWithTab(g._id, 'OVERVIEW')}
                             className="text-left group cursor-pointer"
                           >
-                            <div className="font-semibold text-white group-hover:text-[#F24B3D] truncate">{g.name}</div>
-                            <div className="text-[11px] text-[#9CA0A8] font-mono truncate">
+                            <div className="font-semibold text-[var(--text-primary)] group-hover:text-[#F24B3D] truncate">{g.name}</div>
+                            <div className="text-[11px] text-[var(--text-muted)] font-mono truncate">
                               {g.slug} • {String(g._id).slice(-6)}
                             </div>
                           </button>
@@ -850,32 +840,32 @@ export default function PlatformTenantsView({
                           />
                         </td>
                         <td className="py-3 px-2.5 max-w-[200px]">
-                          <div className="text-white truncate">{g.owner?.name || 'No Owner'}</div>
-                          <div className="text-[11px] text-[#9CA0A8] truncate">{g.owner?.email || g.contactEmail || '—'}</div>
+                          <div className="text-[var(--text-primary)] truncate">{g.owner?.name || 'No Owner'}</div>
+                          <div className="text-[11px] text-[var(--text-muted)] truncate">{g.owner?.email || g.contactEmail || '—'}</div>
                         </td>
-                        <td className="py-3 px-2.5 text-white whitespace-nowrap">{g.subscription?.planId?.name || 'Unassigned'}</td>
+                        <td className="py-3 px-2.5 text-[var(--text-primary)] whitespace-nowrap">{g.subscription?.planId?.name || 'Unassigned'}</td>
                         <td className="py-3 px-2.5">
                           <Badge
                             label={(g.subscription?.status || 'NONE').replace(/_/g, ' ')}
                             className={SUB_STATUS_STYLE[g.subscription?.status || 'NONE'] || SUB_STATUS_STYLE.NONE}
                           />
                         </td>
-                        <td className="py-3 px-2.5 text-right font-mono text-white">{g.counts?.branches ?? 0}</td>
-                        <td className="py-3 px-2.5 text-right font-mono text-white">{g.counts?.totalMembers ?? 0}</td>
+                        <td className="py-3 px-2.5 text-right font-mono text-[var(--text-primary)]">{g.counts?.branches ?? 0}</td>
+                        <td className="py-3 px-2.5 text-right font-mono text-[var(--text-primary)]">{g.counts?.totalMembers ?? 0}</td>
                         <td className="py-3 px-2.5 whitespace-nowrap">
-                          <div className={`text-[11px] font-semibold ${CONNECTIVITY_STYLE[g.connectivityStatus] || 'text-[#9CA0A8]'}`}>
+                          <div className={`text-[11px] font-semibold ${CONNECTIVITY_STYLE[g.connectivityStatus] || 'text-[var(--text-muted)]'}`}>
                             {g.counts?.devicesOnline ?? 0}/{g.counts?.devices ?? 0} dev • {g.counts?.bridgesOnline ?? 0}/{g.counts?.bridges ?? 0} brg
                           </div>
                         </td>
-                        <td className="py-3 px-2.5 text-[11px] text-[#C2C5CC] whitespace-nowrap">
+                        <td className="py-3 px-2.5 text-[11px] text-[var(--text-secondary)] whitespace-nowrap">
                           {formatDate(g.subscription?.currentPeriodEnd || g.subscription?.trialEndDate)}
                         </td>
-                        {visibleCols.location && <td className="py-3 px-2.5 text-[#C2C5CC]">{g.city || g.primaryBranch?.city || '—'}</td>}
+                        {visibleCols.location && <td className="py-3 px-2.5 text-[var(--text-secondary)]">{g.city || g.primaryBranch?.city || '—'}</td>}
                         {visibleCols.activeMemberships && <td className="py-3 px-2.5 text-right font-mono">{g.counts?.activeMemberships ?? 0}</td>}
                         {visibleCols.employees && <td className="py-3 px-2.5 text-right font-mono">{g.counts?.employees ?? 0}</td>}
                         {visibleCols.trainers && <td className="py-3 px-2.5 text-right font-mono">{g.counts?.trainers ?? 0}</td>}
-                        {visibleCols.createdAt && <td className="py-3 px-2.5 text-[11px] text-[#9CA0A8]">{formatDate(g.createdAt)}</td>}
-                        {visibleCols.lastActiveAt && <td className="py-3 px-2.5 text-[11px] text-[#9CA0A8]">{formatDateTime(g.lastActiveAt)}</td>}
+                        {visibleCols.createdAt && <td className="py-3 px-2.5 text-[11px] text-[var(--text-muted)]">{formatDate(g.createdAt)}</td>}
+                        {visibleCols.lastActiveAt && <td className="py-3 px-2.5 text-[11px] text-[var(--text-muted)]">{formatDateTime(g.lastActiveAt)}</td>}
                         {visibleCols.onboardingStatus && (
                           <td className="py-3 px-2.5">
                             <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${ONBOARDING_STYLE[g.onboardingStatus] || ONBOARDING_STYLE.IN_PROGRESS}`}>
@@ -893,7 +883,7 @@ export default function PlatformTenantsView({
                             <button
                               type="button"
                               onClick={() => openGymDetailWithTab(g._id, 'OVERVIEW')}
-                              className="rounded-lg border border-[#2A2A32] bg-[#111114] px-2.5 py-1 text-[11px] font-semibold text-white hover:border-[#F24B3D] cursor-pointer"
+                              className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[#F24B3D] cursor-pointer"
                             >
                               View
                             </button>
@@ -901,24 +891,24 @@ export default function PlatformTenantsView({
                               type="button"
                               aria-label={`More actions for ${g.name}`}
                               onClick={() => setOpenMenuId(openMenuId === g._id ? null : g._id)}
-                              className="rounded-lg border border-[#2A2A32] bg-[#111114] p-1.5 text-[#C2C5CC] hover:text-white cursor-pointer"
+                              className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                             >
                               <MoreVertical className="h-3.5 w-3.5" />
                             </button>
                             {openMenuId === g._id && (
-                              <div className="absolute right-0 top-full mt-1 w-52 z-30 rounded-xl border border-[#2A2A32] bg-[#16161A] p-1.5 shadow-2xl text-left text-xs space-y-0.5">
-                                <button type="button" onClick={() => openGymDetailWithTab(g._id, 'OVERVIEW')} className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#1E1E24] text-white cursor-pointer">View Gym Details</button>
-                                <button type="button" onClick={() => { setOpenMenuId(null); openEditModal(g); }} className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#1E1E24] text-white cursor-pointer">Edit Gym Information</button>
-                                <button type="button" onClick={() => openGymDetailWithTab(g._id, 'OWNER')} className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#1E1E24] text-white cursor-pointer">Manage Owner Account</button>
-                                <button type="button" onClick={() => openGymDetailWithTab(g._id, 'SUBSCRIPTION')} className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#1E1E24] text-white cursor-pointer">Manage Subscription</button>
-                                <button type="button" onClick={() => openGymDetailWithTab(g._id, 'BRANCHES')} className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#1E1E24] text-white cursor-pointer">View Branches</button>
-                                <button type="button" onClick={() => openGymDetailWithTab(g._id, 'DEVICES')} className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#1E1E24] text-white cursor-pointer">View Biometric Devices</button>
-                                <button type="button" onClick={() => openGymDetailWithTab(g._id, 'CONNECT')} className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#1E1E24] text-white cursor-pointer">View GymOS Connect</button>
-                                <button type="button" onClick={() => openGymDetailWithTab(g._id, 'FEATURES')} className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#1E1E24] text-white cursor-pointer">Manage Feature Entitlements</button>
-                                <button type="button" onClick={() => openGymDetailWithTab(g._id, 'MIGRATIONS')} className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#1E1E24] text-white cursor-pointer">View Migration History</button>
-                                <button type="button" onClick={() => openGymDetailWithTab(g._id, 'SUPPORT')} className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#1E1E24] text-white cursor-pointer">View Support Tickets</button>
-                                <button type="button" onClick={() => openGymDetailWithTab(g._id, 'AUDIT')} className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#1E1E24] text-white cursor-pointer">View Activity History</button>
-                                <div className="border-t border-[#24242C] my-1" />
+                              <div className="absolute right-0 top-full mt-1 w-52 z-30 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-1.5 shadow-2xl text-left text-xs space-y-0.5">
+                                <button type="button" onClick={() => openGymDetailWithTab(g._id, 'OVERVIEW')} className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] cursor-pointer">View Gym Details</button>
+                                <button type="button" onClick={() => { setOpenMenuId(null); openEditModal(g); }} className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] cursor-pointer">Edit Gym Information</button>
+                                <button type="button" onClick={() => openGymDetailWithTab(g._id, 'OWNER')} className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] cursor-pointer">Manage Owner Account</button>
+                                <button type="button" onClick={() => openGymDetailWithTab(g._id, 'SUBSCRIPTION')} className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] cursor-pointer">Manage Subscription</button>
+                                <button type="button" onClick={() => openGymDetailWithTab(g._id, 'BRANCHES')} className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] cursor-pointer">View Branches</button>
+                                <button type="button" onClick={() => openGymDetailWithTab(g._id, 'DEVICES')} className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] cursor-pointer">View Biometric Devices</button>
+                                <button type="button" onClick={() => openGymDetailWithTab(g._id, 'CONNECT')} className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] cursor-pointer">View GymOS Connect</button>
+                                <button type="button" onClick={() => openGymDetailWithTab(g._id, 'FEATURES')} className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] cursor-pointer">Manage Feature Entitlements</button>
+                                <button type="button" onClick={() => openGymDetailWithTab(g._id, 'MIGRATIONS')} className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] cursor-pointer">View Migration History</button>
+                                <button type="button" onClick={() => openGymDetailWithTab(g._id, 'SUPPORT')} className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] cursor-pointer">View Support Tickets</button>
+                                <button type="button" onClick={() => openGymDetailWithTab(g._id, 'AUDIT')} className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] cursor-pointer">View Activity History</button>
+                                <div className="border-t border-[var(--border-primary)] my-1" />
                                 {g.status === 'ARCHIVED' ? (
                                   <button
                                     type="button"
@@ -968,11 +958,11 @@ export default function PlatformTenantsView({
               {/* Mobile & Tablet Adaptive Cards */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3.5 xl:hidden">
                 {items.map((g) => (
-                  <div key={g._id} className="rounded-xl border border-[#2A2A32] bg-[#111114] p-3.5 space-y-2.5">
+                  <div key={g._id} className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-3.5 space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
                       <button type="button" onClick={() => openGymDetailWithTab(g._id, 'OVERVIEW')} className="text-left min-w-0 cursor-pointer">
-                        <div className="text-sm font-bold text-white truncate">{g.name}</div>
-                        <div className="text-[11px] text-[#9CA0A8] truncate">{g.owner?.email || g.contactEmail || g.slug}</div>
+                        <div className="text-sm font-bold text-[var(--text-primary)] truncate">{g.name}</div>
+                        <div className="text-[11px] text-[var(--text-muted)] truncate">{g.owner?.email || g.contactEmail || g.slug}</div>
                       </button>
                       <Badge label={g.status || 'ACTIVE'} className={ACCOUNT_STATUS_STYLE[g.status] || ACCOUNT_STATUS_STYLE.INACTIVE} />
                     </div>
@@ -983,23 +973,23 @@ export default function PlatformTenantsView({
                       />
                       <Badge
                         label={g.subscription?.planId?.name || 'No Plan'}
-                        className="bg-[#16161A] text-white border-[#2A2A32]"
+                        className="bg-[var(--bg-card)] text-[var(--text-primary)] border-[var(--border-primary)]"
                       />
                       <Badge
                         label={(g.subscription?.status || 'NONE').replace(/_/g, ' ')}
                         className={SUB_STATUS_STYLE[g.subscription?.status || 'NONE'] || SUB_STATUS_STYLE.NONE}
                       />
                     </div>
-                    <div className="grid grid-cols-3 gap-2 text-[11px] pt-2 border-t border-[#202027]">
-                      <div><span className="text-[#9CA0A8] block">Branches</span><span className="font-mono text-white">{g.counts?.branches ?? 0}</span></div>
-                      <div><span className="text-[#9CA0A8] block">Members</span><span className="font-mono text-white">{g.counts?.totalMembers ?? 0}</span></div>
-                      <div><span className="text-[#9CA0A8] block">Devices</span><span className="font-mono text-white">{g.counts?.devicesOnline ?? 0}/{g.counts?.devices ?? 0}</span></div>
+                    <div className="grid grid-cols-3 gap-2 text-[11px] pt-2 border-t border-[var(--border-secondary)]">
+                      <div><span className="text-[var(--text-muted)] block">Branches</span><span className="font-mono text-[var(--text-primary)]">{g.counts?.branches ?? 0}</span></div>
+                      <div><span className="text-[var(--text-muted)] block">Members</span><span className="font-mono text-[var(--text-primary)]">{g.counts?.totalMembers ?? 0}</span></div>
+                      <div><span className="text-[var(--text-muted)] block">Devices</span><span className="font-mono text-[var(--text-primary)]">{g.counts?.devicesOnline ?? 0}/{g.counts?.devices ?? 0}</span></div>
                     </div>
                     <div className="flex items-center justify-between pt-1">
                       <button type="button" onClick={() => openGymDetailWithTab(g._id, 'OVERVIEW')} className="text-xs font-semibold text-[#F24B3D] cursor-pointer">
                         View Details →
                       </button>
-                      <button type="button" onClick={() => openEditModal(g)} className="text-xs text-[#C2C5CC] hover:text-white cursor-pointer">
+                      <button type="button" onClick={() => openEditModal(g)} className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer">
                         Edit
                       </button>
                     </div>
@@ -1008,17 +998,17 @@ export default function PlatformTenantsView({
               </div>
 
               {/* Pagination Footer */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 border-t border-[#202027] text-xs text-[#9CA0A8]">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 border-t border-[var(--border-secondary)] text-xs text-[var(--text-muted)]">
                 <div className="flex items-center gap-3">
                   <span>
-                    Showing <strong className="text-white">{startIdx}–{endIdx}</strong> of{' '}
-                    <strong className="text-white">{pagination.total}</strong> gyms
+                    Showing <strong className="text-[var(--text-primary)]">{startIdx}–{endIdx}</strong> of{' '}
+                    <strong className="text-[var(--text-primary)]">{pagination.total}</strong> gyms
                   </span>
                   <select
                     aria-label="Gyms per page"
                     value={limit}
                     onChange={(e) => onLimitChange?.(Number(e.target.value))}
-                    className="rounded-lg border border-[#2A2A32] bg-[#111114] px-2 py-1 text-xs text-white"
+                    className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-2 py-1 text-xs text-[var(--text-primary)]"
                   >
                     {[10, 25, 50, 100].map((sz) => (
                       <option key={sz} value={sz}>{sz} / page</option>
@@ -1030,7 +1020,7 @@ export default function PlatformTenantsView({
                     type="button"
                     disabled={pagination.page <= 1}
                     onClick={() => onPageChange?.(1)}
-                    className="rounded-lg border border-[#2A2A32] px-2.5 py-1 disabled:opacity-40 cursor-pointer hover:text-white"
+                    className="rounded-lg border border-[var(--border-primary)] px-2.5 py-1 disabled:opacity-40 cursor-pointer hover:text-[var(--text-primary)]"
                   >
                     First
                   </button>
@@ -1038,18 +1028,18 @@ export default function PlatformTenantsView({
                     type="button"
                     disabled={pagination.page <= 1}
                     onClick={() => onPageChange?.(Math.max(1, pagination.page - 1))}
-                    className="rounded-lg border border-[#2A2A32] px-2 py-1 disabled:opacity-40 cursor-pointer hover:text-white"
+                    className="rounded-lg border border-[var(--border-primary)] px-2 py-1 disabled:opacity-40 cursor-pointer hover:text-[var(--text-primary)]"
                   >
                     <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
-                  <span className="px-2 font-mono text-white">
+                  <span className="px-2 font-mono text-[var(--text-primary)]">
                     {pagination.page} / {pagination.totalPages}
                   </span>
                   <button
                     type="button"
                     disabled={pagination.page >= pagination.totalPages}
                     onClick={() => onPageChange?.(pagination.page + 1)}
-                    className="rounded-lg border border-[#2A2A32] px-2 py-1 disabled:opacity-40 cursor-pointer hover:text-white"
+                    className="rounded-lg border border-[var(--border-primary)] px-2 py-1 disabled:opacity-40 cursor-pointer hover:text-[var(--text-primary)]"
                   >
                     <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -1057,7 +1047,7 @@ export default function PlatformTenantsView({
                     type="button"
                     disabled={pagination.page >= pagination.totalPages}
                     onClick={() => onPageChange?.(pagination.totalPages)}
-                    className="rounded-lg border border-[#2A2A32] px-2.5 py-1 disabled:opacity-40 cursor-pointer hover:text-white"
+                    className="rounded-lg border border-[var(--border-primary)] px-2.5 py-1 disabled:opacity-40 cursor-pointer hover:text-[var(--text-primary)]"
                   >
                     Last
                   </button>
@@ -1078,30 +1068,30 @@ export default function PlatformTenantsView({
               { label: 'Blocked', value: onboardingSummary.blocked, cls: 'text-rose-400' },
               { label: 'Completed', value: onboardingSummary.completed, cls: 'text-emerald-400' },
             ].map((s) => (
-              <div key={s.label} className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-4 py-3">
-                <div className="text-[11px] text-[#9CA0A8]">{s.label}</div>
+              <div key={s.label} className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-4 py-3">
+                <div className="text-[11px] text-[var(--text-muted)]">{s.label}</div>
                 <div className={`text-2xl font-bold mm-tabular mt-0.5 ${s.cls}`}>{s.value}</div>
               </div>
             ))}
           </div>
 
           {pendingRegistrations.length > 0 && (
-            <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-white">Self-Registration Provisioning Queue</h3>
+            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]">Self-Registration Provisioning Queue</h3>
               <div className="space-y-2">
                 {pendingRegistrations.map((reg) => {
                   const provStatus = reg.provisioningStatus || reg.status || 'PENDING';
                   const failMsg = reg.failureReason || reg.payment?.failureReason || reg.provisioningError || '';
                   const targetGymId = reg.activatedTenantId || reg.provisionedTenantId || null;
                   return (
-                    <div key={reg._id} className="rounded-lg border border-[#24242C] bg-[#111114] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div key={reg._id} className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
                       <div className="space-y-0.5 min-w-0">
-                        <div className="font-semibold text-white">
+                        <div className="font-semibold text-[var(--text-primary)]">
                           {reg.gym?.name || reg.gymName || '—'}{' '}
-                          <span className="font-mono text-[11px] text-[#9CA0A8]">({reg.registrationRef})</span>
+                          <span className="font-mono text-[11px] text-[var(--text-muted)]">({reg.registrationRef})</span>
                         </div>
-                        <div className="text-[11px] text-[#9CA0A8]">
-                          {reg.owner?.email} • {reg.planId?.name || 'Plan'} ({reg.environment || 'SANDBOX'}) • Payment: {reg.payment?.status || 'PENDING'} • Provisioning: <strong className="text-white">{provStatus}</strong>
+                        <div className="text-[11px] text-[var(--text-muted)]">
+                          {reg.owner?.email} • {reg.planId?.name || 'Plan'} ({reg.environment || 'SANDBOX'}) • Payment: {reg.payment?.status || 'PENDING'} • Provisioning: <strong className="text-[var(--text-primary)]">{provStatus}</strong>
                         </div>
                         {failMsg && (
                           <div className="text-[11px] text-rose-400 truncate max-w-xl" title={failMsg}>{failMsg}</div>
@@ -1132,7 +1122,7 @@ export default function PlatformTenantsView({
                           <button
                             type="button"
                             onClick={() => openGymDetailWithTab(targetGymId, 'OVERVIEW')}
-                            className="rounded-lg border border-[#2A2A32] px-3 py-1.5 text-xs text-white hover:border-[#F24B3D] cursor-pointer"
+                            className="rounded-lg border border-[var(--border-primary)] px-3 py-1.5 text-xs text-[var(--text-primary)] hover:border-[#F24B3D] cursor-pointer"
                           >
                             Open Gym
                           </button>
@@ -1145,14 +1135,14 @@ export default function PlatformTenantsView({
             </div>
           )}
 
-          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] overflow-hidden">
+          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
             {onboardingTenants.length === 0 ? (
-              <div className="p-8 text-center text-xs text-[#9CA0A8]">No gyms in onboarding for this environment.</div>
+              <div className="p-8 text-center text-xs text-[var(--text-muted)]">No gyms in onboarding for this environment.</div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead>
-                    <tr className="border-b border-[#2A2A32] bg-[#111114] text-left text-[#9CA0A8] uppercase text-[11px]">
+                    <tr className="border-b border-[var(--border-primary)] bg-[var(--bg-secondary)] text-left text-[var(--text-muted)] uppercase text-[11px]">
                       <th className="py-3 pl-4 pr-3">Gym</th>
                       <th className="py-3 px-2.5">Owner</th>
                       <th className="py-3 px-2.5">Env</th>
@@ -1164,16 +1154,16 @@ export default function PlatformTenantsView({
                   </thead>
                   <tbody>
                     {onboardingTenants.map((ob) => (
-                      <tr key={ob.tenantId} className="border-b border-[#202027] hover:bg-[#1E1E24]/70">
+                      <tr key={ob.tenantId} className="border-b border-[var(--border-secondary)] hover:bg-[var(--bg-elevated)]/70">
                         <td className="py-3 pl-4 pr-3">
-                          <button type="button" onClick={() => openGymDetailWithTab(ob.tenantId, 'OVERVIEW')} className="text-left font-semibold text-white hover:text-[#F24B3D] cursor-pointer">
+                          <button type="button" onClick={() => openGymDetailWithTab(ob.tenantId, 'OVERVIEW')} className="text-left font-semibold text-[var(--text-primary)] hover:text-[#F24B3D] cursor-pointer">
                             {ob.name}
                           </button>
-                          <div className="text-[11px] text-[#9CA0A8]">{ob.registrationSource} • {formatDate(ob.createdAt)}</div>
+                          <div className="text-[11px] text-[var(--text-muted)]">{ob.registrationSource} • {formatDate(ob.createdAt)}</div>
                         </td>
                         <td className="py-3 px-2.5">
-                          <div className="text-white">{ob.ownerName || '—'}</div>
-                          <div className="text-[11px] text-[#9CA0A8]">{ob.ownerEmail} ({ob.ownerStatus})</div>
+                          <div className="text-[var(--text-primary)]">{ob.ownerName || '—'}</div>
+                          <div className="text-[11px] text-[var(--text-muted)]">{ob.ownerEmail} ({ob.ownerStatus})</div>
                         </td>
                         <td className="py-3 px-2.5">
                           <Badge label={ob.environment} className={ob.isTestTenant ? 'bg-amber-500/15 text-amber-300 border-amber-500/30' : 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25'} />
@@ -1183,10 +1173,10 @@ export default function PlatformTenantsView({
                             <div className="flex-1 h-1.5 rounded-full bg-[#24242C] overflow-hidden">
                               <div className="h-full bg-[#D62E1F]" style={{ width: `${ob.completionPercent}%` }} />
                             </div>
-                            <span className="font-mono text-[11px] text-white">{ob.completionPercent}%</span>
+                            <span className="font-mono text-[11px] text-[var(--text-primary)]">{ob.completionPercent}%</span>
                           </div>
                         </td>
-                        <td className="py-3 px-2.5 text-[11px] text-[#C2C5CC]">
+                        <td className="py-3 px-2.5 text-[11px] text-[var(--text-secondary)]">
                           {(ob.pendingRequirements || []).length > 0 ? ob.pendingRequirements.join(', ') : 'All mandatory complete'}
                         </td>
                         <td className="py-3 px-2.5">
@@ -1206,7 +1196,7 @@ export default function PlatformTenantsView({
                                   onNotify?.('error', err.message || 'Failed to resend invitation');
                                 }
                               }}
-                              className="rounded-lg border border-[#2A2A32] px-2.5 py-1 text-[11px] text-[#C2C5CC] hover:text-white cursor-pointer"
+                              className="rounded-lg border border-[var(--border-primary)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                             >
                               Resend Invite
                             </button>
@@ -1223,7 +1213,7 @@ export default function PlatformTenantsView({
                           <button
                             type="button"
                             onClick={() => openGymDetailWithTab(ob.tenantId, 'OVERVIEW')}
-                            className="rounded-lg border border-[#2A2A32] px-2.5 py-1 text-[11px] text-white hover:border-[#F24B3D] cursor-pointer"
+                            className="rounded-lg border border-[var(--border-primary)] px-2.5 py-1 text-[11px] text-[var(--text-primary)] hover:border-[#F24B3D] cursor-pointer"
                           >
                             Inspect
                           </button>
@@ -1241,13 +1231,13 @@ export default function PlatformTenantsView({
       {/* 6-Step Onboard Gym Wizard Modal */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl rounded-2xl border border-[#2A2A32] bg-[#16161A] p-6 space-y-5 max-h-[90vh] overflow-y-auto">
+          <div className="w-full max-w-2xl rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-5 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-base font-bold text-white">Onboard New Gym</h2>
-                <p className="text-xs text-[#9CA0A8]">Step {wizardStep} of 6</p>
+                <h2 className="text-base font-bold text-[var(--text-primary)]">Onboard New Gym</h2>
+                <p className="text-xs text-[var(--text-muted)]">Step {wizardStep} of 6</p>
               </div>
-              <button type="button" onClick={() => setShowAddModal(false)} className="text-[#9CA0A8] hover:text-white cursor-pointer">
+              <button type="button" onClick={() => setShowAddModal(false)} className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -1261,7 +1251,7 @@ export default function PlatformTenantsView({
                       ? 'bg-[#D62E1F] text-white'
                       : wizardStep > idx + 1
                       ? 'bg-emerald-500/20 text-emerald-300'
-                      : 'bg-[#111114] text-[#9CA0A8]'
+                      : 'bg-[var(--bg-secondary)] text-[var(--text-muted)]'
                   }`}
                 >
                   {label}
@@ -1274,71 +1264,71 @@ export default function PlatformTenantsView({
             {wizardStep === 1 && (
               <div className="space-y-3 text-xs">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <input type="text" value={addForm.name} onChange={(e) => setAddForm({ ...addForm, name: e.target.value })} placeholder="Gym Organization Name *" className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white" />
-                  <select value={addForm.environment} onChange={(e) => setAddForm({ ...addForm, environment: e.target.value })} className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white">
+                  <input type="text" value={addForm.name} onChange={(e) => setAddForm({ ...addForm, name: e.target.value })} placeholder="Gym Organization Name *" className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]" />
+                  <select value={addForm.environment} onChange={(e) => setAddForm({ ...addForm, environment: e.target.value })} className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]">
                     <option value="LIVE">Production Gym</option>
                     <option value="SANDBOX">Sandbox Test Gym</option>
                   </select>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <input type="email" value={addForm.contactEmail} onChange={(e) => setAddForm({ ...addForm, contactEmail: e.target.value })} placeholder="Gym Contact Email" className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white" />
-                  <input type="text" value={addForm.contactPhone} onChange={(e) => setAddForm({ ...addForm, contactPhone: e.target.value })} placeholder="Gym Contact Phone" className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white" />
+                  <input type="email" value={addForm.contactEmail} onChange={(e) => setAddForm({ ...addForm, contactEmail: e.target.value })} placeholder="Gym Contact Email" className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]" />
+                  <input type="text" value={addForm.contactPhone} onChange={(e) => setAddForm({ ...addForm, contactPhone: e.target.value })} placeholder="Gym Contact Phone" className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]" />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <input type="text" value={addForm.city} onChange={(e) => setAddForm({ ...addForm, city: e.target.value })} placeholder="City / Location" className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white" />
-                  <input type="text" value={addForm.state} onChange={(e) => setAddForm({ ...addForm, state: e.target.value })} placeholder="State" className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white" />
+                  <input type="text" value={addForm.city} onChange={(e) => setAddForm({ ...addForm, city: e.target.value })} placeholder="City / Location" className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]" />
+                  <input type="text" value={addForm.state} onChange={(e) => setAddForm({ ...addForm, state: e.target.value })} placeholder="State" className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]" />
                 </div>
-                <input type="text" value={addForm.address} onChange={(e) => setAddForm({ ...addForm, address: e.target.value })} placeholder="Street Address" className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white" />
+                <input type="text" value={addForm.address} onChange={(e) => setAddForm({ ...addForm, address: e.target.value })} placeholder="Street Address" className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]" />
               </div>
             )}
 
             {wizardStep === 2 && (
               <div className="space-y-3 text-xs">
-                <label className="flex items-center gap-2 text-[#C2C5CC]">
+                <label className="flex items-center gap-2 text-[var(--text-secondary)]">
                   <input type="checkbox" checked={addForm.saveAsDraft} onChange={(e) => setAddForm({ ...addForm, saveAsDraft: e.target.checked })} />
                   <span>Save as onboarding draft (defer owner activation invitation)</span>
                 </label>
-                <input type="text" value={addForm.ownerName} onChange={(e) => setAddForm({ ...addForm, ownerName: e.target.value })} placeholder="Owner Full Name" className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white" />
+                <input type="text" value={addForm.ownerName} onChange={(e) => setAddForm({ ...addForm, ownerName: e.target.value })} placeholder="Owner Full Name" className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]" />
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <input type="email" value={addForm.ownerEmail} onChange={(e) => setAddForm({ ...addForm, ownerEmail: e.target.value })} placeholder="Owner Email (for activation link)" className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white" />
-                  <input type="text" value={addForm.ownerPhone} onChange={(e) => setAddForm({ ...addForm, ownerPhone: e.target.value })} placeholder="Owner Phone" className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white" />
+                  <input type="email" value={addForm.ownerEmail} onChange={(e) => setAddForm({ ...addForm, ownerEmail: e.target.value })} placeholder="Owner Email (for activation link)" className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]" />
+                  <input type="text" value={addForm.ownerPhone} onChange={(e) => setAddForm({ ...addForm, ownerPhone: e.target.value })} placeholder="Owner Phone" className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]" />
                 </div>
               </div>
             )}
 
             {wizardStep === 3 && (
               <div className="space-y-3 text-xs">
-                <select value={addForm.planId} onChange={(e) => setAddForm({ ...addForm, planId: e.target.value })} className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white">
+                <select value={addForm.planId} onChange={(e) => setAddForm({ ...addForm, planId: e.target.value })} className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]">
                   <option value="">Select SaaS Plan (Optional during draft)</option>
                   {plans.map((p) => (
                     <option key={p._id} value={p._id}>{p.name} ({p.code})</option>
                   ))}
                 </select>
                 <div className="grid grid-cols-2 gap-3">
-                  <select value={addForm.billingInterval} onChange={(e) => setAddForm({ ...addForm, billingInterval: e.target.value })} className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white">
+                  <select value={addForm.billingInterval} onChange={(e) => setAddForm({ ...addForm, billingInterval: e.target.value })} className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]">
                     <option value="MONTHLY">Monthly</option>
                     <option value="QUARTERLY">Quarterly</option>
                     <option value="ANNUAL">Annual</option>
                   </select>
-                  <input type="number" min={0} max={90} value={addForm.trialDays} onChange={(e) => setAddForm({ ...addForm, trialDays: Number(e.target.value) })} placeholder="Trial Days (0 = Active)" className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white" />
+                  <input type="number" min={0} max={90} value={addForm.trialDays} onChange={(e) => setAddForm({ ...addForm, trialDays: Number(e.target.value) })} placeholder="Trial Days (0 = Active)" className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]" />
                 </div>
               </div>
             )}
 
             {wizardStep === 4 && (
               <div className="space-y-3 text-xs">
-                <input type="text" value={addForm.branchName} onChange={(e) => setAddForm({ ...addForm, branchName: e.target.value })} placeholder={`Initial Branch Name (defaults to "${addForm.name || 'Gym'} Main")`} className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white" />
-                <input type="text" value={addForm.openingHours} onChange={(e) => setAddForm({ ...addForm, openingHours: e.target.value })} placeholder="Operating Hours" className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white" />
+                <input type="text" value={addForm.branchName} onChange={(e) => setAddForm({ ...addForm, branchName: e.target.value })} placeholder={`Initial Branch Name (defaults to "${addForm.name || 'Gym'} Main")`} className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]" />
+                <input type="text" value={addForm.openingHours} onChange={(e) => setAddForm({ ...addForm, openingHours: e.target.value })} placeholder="Operating Hours" className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]" />
               </div>
             )}
 
             {wizardStep === 5 && (
-              <div className="rounded-xl border border-[#2A2A32] bg-[#111114] p-4 space-y-2 text-xs">
-                <div><span className="text-[#9CA0A8]">Gym:</span> <strong className="text-white">{addForm.name}</strong> ({addForm.environment})</div>
-                <div><span className="text-[#9CA0A8]">Location:</span> <span className="text-white">{addForm.city || '—'}, {addForm.state || '—'}</span></div>
-                <div><span className="text-[#9CA0A8]">Owner:</span> <span className="text-white">{addForm.saveAsDraft ? 'Deferred (Draft)' : `${addForm.ownerName} (${addForm.ownerEmail})`}</span></div>
-                <div><span className="text-[#9CA0A8]">Plan:</span> <span className="text-white">{plans.find((p) => p._id === addForm.planId)?.name || 'None selected'} • {addForm.billingInterval} • {addForm.trialDays}d trial</span></div>
-                <div><span className="text-[#9CA0A8]">Initial Branch:</span> <span className="text-white">{addForm.branchName || `${addForm.name} Main`}</span></div>
+              <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-4 space-y-2 text-xs">
+                <div><span className="text-[var(--text-muted)]">Gym:</span> <strong className="text-[var(--text-primary)]">{addForm.name}</strong> ({addForm.environment})</div>
+                <div><span className="text-[var(--text-muted)]">Location:</span> <span className="text-[var(--text-primary)]">{addForm.city || '—'}, {addForm.state || '—'}</span></div>
+                <div><span className="text-[var(--text-muted)]">Owner:</span> <span className="text-[var(--text-primary)]">{addForm.saveAsDraft ? 'Deferred (Draft)' : `${addForm.ownerName} (${addForm.ownerEmail})`}</span></div>
+                <div><span className="text-[var(--text-muted)]">Plan:</span> <span className="text-[var(--text-primary)]">{plans.find((p) => p._id === addForm.planId)?.name || 'None selected'} • {addForm.billingInterval} • {addForm.trialDays}d trial</span></div>
+                <div><span className="text-[var(--text-muted)]">Initial Branch:</span> <span className="text-[var(--text-primary)]">{addForm.branchName || `${addForm.name} Main`}</span></div>
               </div>
             )}
 
@@ -1355,14 +1345,14 @@ export default function PlatformTenantsView({
               </div>
             )}
 
-            <div className="flex items-center justify-between pt-2 border-t border-[#202027]">
+            <div className="flex items-center justify-between pt-2 border-t border-[var(--border-secondary)]">
               {wizardStep < 6 ? (
                 <>
                   <button
                     type="button"
                     disabled={wizardStep === 1}
                     onClick={() => setWizardStep((s) => Math.max(1, s - 1))}
-                    className="rounded-lg border border-[#2A2A32] px-4 py-2 text-xs text-[#C2C5CC] disabled:opacity-40 cursor-pointer"
+                    className="rounded-lg border border-[var(--border-primary)] px-4 py-2 text-xs text-[var(--text-secondary)] disabled:opacity-40 cursor-pointer"
                   >
                     Previous
                   </button>
@@ -1413,24 +1403,24 @@ export default function PlatformTenantsView({
       {/* Edit Gym Modal */}
       {editingTenant && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <div className="w-full max-w-lg rounded-xl border border-[#2A2A32] bg-[#16161A] p-6 space-y-4">
+          <div className="w-full max-w-lg rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold uppercase text-white">Edit Gym — {editingTenant.name}</h3>
-              <button type="button" onClick={() => setEditingTenant(null)} className="text-[#9CA0A8] hover:text-white cursor-pointer"><X className="h-4 w-4" /></button>
+              <h3 className="text-sm font-bold uppercase text-[var(--text-primary)]">Edit Gym — {editingTenant.name}</h3>
+              <button type="button" onClick={() => setEditingTenant(null)} className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"><X className="h-4 w-4" /></button>
             </div>
             {formError && <p className="text-xs text-rose-400">{formError}</p>}
             <form onSubmit={handleEditSubmit} className="space-y-3 text-xs">
-              <input type="text" required value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} placeholder="Gym Name" className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white" />
+              <input type="text" required value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} placeholder="Gym Name" className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]" />
               <div className="grid grid-cols-2 gap-3">
-                <input type="text" value={editForm.city} onChange={(e) => setEditForm({ ...editForm, city: e.target.value })} placeholder="City" className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white" />
-                <input type="text" value={editForm.state} onChange={(e) => setEditForm({ ...editForm, state: e.target.value })} placeholder="State" className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white" />
+                <input type="text" value={editForm.city} onChange={(e) => setEditForm({ ...editForm, city: e.target.value })} placeholder="City" className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]" />
+                <input type="text" value={editForm.state} onChange={(e) => setEditForm({ ...editForm, state: e.target.value })} placeholder="State" className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]" />
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <input type="email" value={editForm.contactEmail} onChange={(e) => setEditForm({ ...editForm, contactEmail: e.target.value })} placeholder="Contact Email" className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white" />
-                <input type="text" value={editForm.contactPhone} onChange={(e) => setEditForm({ ...editForm, contactPhone: e.target.value })} placeholder="Contact Phone" className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white" />
+                <input type="email" value={editForm.contactEmail} onChange={(e) => setEditForm({ ...editForm, contactEmail: e.target.value })} placeholder="Contact Email" className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]" />
+                <input type="text" value={editForm.contactPhone} onChange={(e) => setEditForm({ ...editForm, contactPhone: e.target.value })} placeholder="Contact Phone" className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]" />
               </div>
               <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setEditingTenant(null)} className="rounded-lg border border-[#2A2A32] px-4 py-2 text-xs text-[#C2C5CC] cursor-pointer">Cancel</button>
+                <button type="button" onClick={() => setEditingTenant(null)} className="rounded-lg border border-[var(--border-primary)] px-4 py-2 text-xs text-[var(--text-secondary)] cursor-pointer">Cancel</button>
                 <button type="submit" disabled={submitting} className="rounded-lg bg-[#D62E1F] px-4 py-2 text-xs font-bold text-white cursor-pointer disabled:opacity-50">{submitting ? 'Saving…' : 'Save Changes'}</button>
               </div>
             </form>
@@ -1441,13 +1431,13 @@ export default function PlatformTenantsView({
       {/* Lifecycle Confirmation Modal */}
       {statusConfirm && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-xl border border-[#2A2A32] bg-[#16161A] p-6 space-y-4">
-            <h3 className="text-sm font-bold uppercase text-white">
+          <div className="w-full max-w-md rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4">
+            <h3 className="text-sm font-bold uppercase text-[var(--text-primary)]">
               {statusConfirm.isRestore
                 ? `Restore Archived Gym — ${statusConfirm.tenant.name}`
                 : `${statusConfirm.nextStatus} Gym — ${statusConfirm.tenant.name}`}
             </h3>
-            <p className="text-xs text-[#C2C5CC]">
+            <p className="text-xs text-[var(--text-secondary)]">
               {statusConfirm.nextStatus === 'ARCHIVED'
                 ? 'Archiving disables all branches and portal access while preserving financial records, audit history, and gym data.'
                 : statusConfirm.isRestore
@@ -1462,7 +1452,7 @@ export default function PlatformTenantsView({
                 value={statusReason}
                 onChange={(e) => setStatusReason(e.target.value)}
                 placeholder="Administrative reason (required for audit log)…"
-                className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-white"
+                className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]"
               />
               {statusConfirm.nextStatus === 'ARCHIVED' && (
                 <input
@@ -1471,11 +1461,11 @@ export default function PlatformTenantsView({
                   value={archiveConfirmName}
                   onChange={(e) => setArchiveConfirmName(e.target.value)}
                   placeholder={`Type "${statusConfirm.tenant.name}" to confirm archival`}
-                  className="w-full rounded-lg border border-amber-500/40 bg-[#111114] px-3 py-2 text-white"
+                  className="w-full rounded-lg border border-amber-500/40 bg-[var(--bg-secondary)] px-3 py-2 text-[var(--text-primary)]"
                 />
               )}
               <div className="flex justify-end gap-2 pt-1">
-                <button type="button" onClick={() => setStatusConfirm(null)} className="rounded-lg border border-[#2A2A32] px-4 py-2 text-xs text-[#C2C5CC] cursor-pointer">Cancel</button>
+                <button type="button" onClick={() => setStatusConfirm(null)} className="rounded-lg border border-[var(--border-primary)] px-4 py-2 text-xs text-[var(--text-secondary)] cursor-pointer">Cancel</button>
                 <button type="submit" disabled={submitting} className="rounded-lg bg-[#D62E1F] px-4 py-2 text-xs font-bold text-white cursor-pointer disabled:opacity-50">
                   {submitting ? 'Applying…' : 'Confirm'}
                 </button>

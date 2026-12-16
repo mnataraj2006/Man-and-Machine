@@ -66,10 +66,10 @@ function FeaturesSkeleton() {
     <div className="space-y-4 animate-pulse" aria-busy="true" aria-label="Loading Feature Management">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="h-20 rounded-xl border border-[#2A2A32] bg-[#16161A]" />
+          <div key={i} className="h-20 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)]" />
         ))}
       </div>
-      <div className="h-96 rounded-xl border border-[#2A2A32] bg-[#16161A]" />
+      <div className="h-96 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)]" />
     </div>
   );
 }
@@ -599,8 +599,8 @@ export default function PlatformFeaturesView({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">Feature Management</h1>
-          <p className="text-xs sm:text-sm text-[#9CA0A8] mt-0.5">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">Feature Management</h1>
+          <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
             Manage feature availability across subscription plans and individual gyms.
           </p>
         </div>
@@ -609,7 +609,7 @@ export default function PlatformFeaturesView({
             <button
               type="button"
               onClick={() => onNavigateSection('plans')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-xs font-medium text-[#C2C5CC] hover:text-white hover:bg-[#1E1E24] cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
             >
               <ExternalLink className="h-3.5 w-3.5" />
               <span>Subscription Plans</span>
@@ -618,7 +618,7 @@ export default function PlatformFeaturesView({
           <button
             type="button"
             onClick={onRefresh}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-xs font-medium text-[#C2C5CC] hover:text-white hover:bg-[#1E1E24] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
@@ -634,26 +634,26 @@ export default function PlatformFeaturesView({
 
       {/* Compact Summary */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-4 py-3">
-          <div className="text-[11px] font-medium text-[#9CA0A8]">Total Features</div>
-          <div className="text-xl font-bold text-white mt-0.5 tabular-nums">{totalFeatures}</div>
+        <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-4 py-3">
+          <div className="text-[11px] font-medium text-[var(--text-muted)]">Total Features</div>
+          <div className="text-xl font-bold text-[var(--text-primary)] mt-0.5 tabular-nums">{totalFeatures}</div>
         </div>
-        <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-4 py-3">
-          <div className="text-[11px] font-medium text-[#9CA0A8]">Active Features</div>
+        <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-4 py-3">
+          <div className="text-[11px] font-medium text-[var(--text-muted)]">Active Features</div>
           <div className="text-xl font-bold text-emerald-400 mt-0.5 tabular-nums">{activeFeatures}</div>
         </div>
-        <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-4 py-3">
-          <div className="text-[11px] font-medium text-[#9CA0A8]">Subscription Plans</div>
-          <div className="text-xl font-bold text-white mt-0.5 tabular-nums">{totalPlans}</div>
+        <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-4 py-3">
+          <div className="text-[11px] font-medium text-[var(--text-muted)]">Subscription Plans</div>
+          <div className="text-xl font-bold text-[var(--text-primary)] mt-0.5 tabular-nums">{totalPlans}</div>
         </div>
-        <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-4 py-3">
-          <div className="text-[11px] font-medium text-[#9CA0A8]">Gyms with Overrides</div>
+        <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-4 py-3">
+          <div className="text-[11px] font-medium text-[var(--text-muted)]">Gyms with Overrides</div>
           <div className="text-xl font-bold text-amber-400 mt-0.5 tabular-nums">{gymsWithOverrides}</div>
         </div>
       </div>
 
       {/* Navigation Tabs */}
-      <div className="border-b border-[#2A2A32] flex items-center gap-1 overflow-x-auto" role="tablist" aria-label="Feature management sections">
+      <div className="border-b border-[var(--border-primary)] flex items-center gap-1 overflow-x-auto" role="tablist" aria-label="Feature management sections">
         {TABS.map((tab) => {
           const active = activeTab === tab.id;
           return (
@@ -665,8 +665,8 @@ export default function PlatformFeaturesView({
               onClick={() => setActiveTab(tab.id)}
               className={`px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
                 active
-                  ? 'border-[#D62E1F] text-white'
-                  : 'border-transparent text-[#9CA0A8] hover:text-white'
+                  ? 'border-[#D62E1F] text-[var(--text-primary)]'
+                  : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }`}
             >
               {tab.label}
@@ -686,16 +686,16 @@ export default function PlatformFeaturesView({
       {activeTab === 'PLAN_ACCESS' && (
         <div className="space-y-4">
           {/* Search, Filter & Scoped Bulk Controls */}
-          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-3">
+          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
               <div className="md:col-span-4 relative">
-                <Search className="h-4 w-4 text-[#9CA0A8] absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="h-4 w-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   value={matrixSearch}
                   onChange={(e) => setMatrixSearch(e.target.value)}
                   placeholder="Search features..."
                   aria-label="Search features in plan access matrix"
-                  className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] pl-9 pr-3 py-2 text-xs text-white placeholder-[#9CA0A8]"
+                  className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] pl-9 pr-3 py-2 text-xs text-[var(--text-primary)] placeholder-[#9CA0A8]"
                 />
               </div>
               <div className="md:col-span-3">
@@ -703,7 +703,7 @@ export default function PlatformFeaturesView({
                   value={matrixCategory}
                   onChange={(e) => setMatrixCategory(e.target.value)}
                   aria-label="Filter by category"
-                  className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs text-white"
+                  className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)]"
                 >
                   <option value="ALL">All Categories</option>
                   {categories.map((c) => (
@@ -718,14 +718,14 @@ export default function PlatformFeaturesView({
                   value={matrixAvailability}
                   onChange={(e) => setMatrixAvailability(e.target.value)}
                   aria-label="Filter by availability"
-                  className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs text-white"
+                  className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)]"
                 >
                   <option value="ALL">All Statuses</option>
                   <option value="ACTIVE">Active Only</option>
                   <option value="INACTIVE">Inactive Only</option>
                 </select>
               </div>
-              <label className="md:col-span-3 inline-flex items-center gap-2 text-xs text-[#C2C5CC] cursor-pointer select-none px-1">
+              <label className="md:col-span-3 inline-flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer select-none px-1">
                 <input
                   type="checkbox"
                   checked={onlyDifferences}
@@ -737,14 +737,14 @@ export default function PlatformFeaturesView({
             </div>
 
             {plans.length > 0 && (
-              <div className="pt-2.5 border-t border-[#202027] flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="pt-2.5 border-t border-[var(--border-secondary)] flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[#9CA0A8] font-medium">Bulk edit plan:</span>
+                  <span className="text-[var(--text-muted)] font-medium">Bulk edit plan:</span>
                   <select
                     value={bulkTargetPlanId}
                     onChange={(e) => setBulkTargetPlanId(e.target.value)}
                     aria-label="Select plan for bulk action"
-                    className="rounded-lg border border-[#2A2A32] bg-[#111114] px-2.5 py-1.5 text-xs text-white"
+                    className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-2.5 py-1.5 text-xs text-[var(--text-primary)]"
                   >
                     {plans.map((p) => (
                       <option key={p._id} value={p._id}>
@@ -755,14 +755,14 @@ export default function PlatformFeaturesView({
                   <button
                     type="button"
                     onClick={handleBulkEnableOptional}
-                    className="rounded-lg border border-[#2A2A32] bg-[#111114] px-2.5 py-1.5 text-xs font-medium text-[#C2C5CC] hover:text-white hover:bg-[#1E1E24] cursor-pointer"
+                    className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
                   >
                     Enable All Active
                   </button>
                   <button
                     type="button"
                     onClick={handleBulkDisableOptional}
-                    className="rounded-lg border border-[#2A2A32] bg-[#111114] px-2.5 py-1.5 text-xs font-medium text-[#C2C5CC] hover:text-white hover:bg-[#1E1E24] cursor-pointer"
+                    className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
                   >
                     Disable Optional
                   </button>
@@ -770,12 +770,12 @@ export default function PlatformFeaturesView({
 
                 {plans.length >= 2 && (
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[#9CA0A8]">Copy from:</span>
+                    <span className="text-[var(--text-muted)]">Copy from:</span>
                     <select
                       value={copySourcePlanId}
                       onChange={(e) => setCopySourcePlanId(e.target.value)}
                       aria-label="Source plan to copy features from"
-                      className="rounded-lg border border-[#2A2A32] bg-[#111114] px-2.5 py-1.5 text-xs text-white"
+                      className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-2.5 py-1.5 text-xs text-[var(--text-primary)]"
                     >
                       {plans.map((p) => (
                         <option key={p._id} value={p._id}>
@@ -787,7 +787,7 @@ export default function PlatformFeaturesView({
                       type="button"
                       disabled={copySourcePlanId === bulkTargetPlanId}
                       onClick={handleCopyFromPlan}
-                      className="rounded-lg border border-[#2A2A32] bg-[#111114] px-2.5 py-1.5 text-xs font-medium text-[#C2C5CC] hover:text-white disabled:opacity-40 cursor-pointer"
+                      className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-40 cursor-pointer"
                     >
                       Apply Copy
                     </button>
@@ -812,13 +812,13 @@ export default function PlatformFeaturesView({
 
           {/* Mobile Single-Plan Selector (< 640px) */}
           {plans.length > 0 && (
-            <div className="sm:hidden flex items-center justify-between gap-2 rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2.5">
-              <span className="text-xs font-medium text-[#9CA0A8]">Editing Plan:</span>
+            <div className="sm:hidden flex items-center justify-between gap-2 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2.5">
+              <span className="text-xs font-medium text-[var(--text-muted)]">Editing Plan:</span>
               <select
                 value={mobileFocusPlanId}
                 onChange={(e) => setMobileFocusPlanId(e.target.value)}
                 aria-label="Select plan to edit on mobile"
-                className="rounded-lg border border-[#2A2A32] bg-[#111114] px-2.5 py-1.5 text-xs font-semibold text-white"
+                className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)]"
               >
                 {plans.map((p) => (
                   <option key={p._id} value={p._id}>
@@ -830,12 +830,12 @@ export default function PlatformFeaturesView({
           )}
 
           {/* Plan Comparison Matrix Table */}
-          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] overflow-hidden">
+          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
             <div className="overflow-x-auto max-h-[68vh]">
               <table className="w-full text-left text-xs border-collapse">
-                <thead className="sticky top-0 z-20 bg-[#111114] border-b border-[#2A2A32]">
+                <thead className="sticky top-0 z-20 bg-[var(--bg-secondary)] border-b border-[var(--border-primary)]">
                   <tr>
-                    <th className="sticky left-0 z-30 bg-[#111114] px-4 py-3 font-semibold text-[#C2C5CC] min-w-[230px] border-r border-[#202027]">
+                    <th className="sticky left-0 z-30 bg-[var(--bg-secondary)] px-4 py-3 font-semibold text-[var(--text-secondary)] min-w-[230px] border-r border-[var(--border-secondary)]">
                       Feature
                     </th>
                     {plans.map((plan) => {
@@ -846,11 +846,11 @@ export default function PlatformFeaturesView({
                           key={plan._id}
                           className={`${isMobileVisible ? 'table-cell' : 'hidden sm:table-cell'} px-4 py-3 text-center min-w-[140px]`}
                         >
-                          <div className="font-semibold text-white">
+                          <div className="font-semibold text-[var(--text-primary)]">
                             {plan.name}
                             {isDirty && <span className="ml-1.5 text-[#F24B3D]">*</span>}
                           </div>
-                          <div className="text-[11px] font-normal text-[#9CA0A8] mt-0.5">
+                          <div className="text-[11px] font-normal text-[var(--text-muted)] mt-0.5">
                             {plan.subscribersCount || 0} active {plan.subscribersCount === 1 ? 'gym' : 'gyms'}
                           </div>
                         </th>
@@ -858,20 +858,20 @@ export default function PlatformFeaturesView({
                     })}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#202027]">
+                <tbody className="divide-y divide-[var(--border-secondary)]">
                   {groupedMatrixFeatures.length === 0 ? (
                     <tr>
-                      <td colSpan={Math.max(2, plans.length + 1)} className="px-4 py-10 text-center text-[#9CA0A8]">
+                      <td colSpan={Math.max(2, plans.length + 1)} className="px-4 py-10 text-center text-[var(--text-muted)]">
                         No features match your current filter.
                       </td>
                     </tr>
                   ) : (
                     groupedMatrixFeatures.map(([categoryName, categoryFeatures]) => (
                       <React.Fragment key={categoryName}>
-                        <tr className="bg-[#111114]/60">
+                        <tr className="bg-[var(--bg-secondary)]/60">
                           <td
                             colSpan={Math.max(2, plans.length + 1)}
-                            className="px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-[#9CA0A8]"
+                            className="px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]"
                           >
                             {categoryName}
                           </td>
@@ -879,14 +879,14 @@ export default function PlatformFeaturesView({
                         {categoryFeatures.map((feature) => {
                           const isDisabledGlobally = feature.supportedByCode === false || feature.isActive === false;
                           return (
-                            <tr key={feature.key} className="hover:bg-[#1E1E24]/50">
-                              <td className="sticky left-0 z-10 bg-[#16161A] px-4 py-2.5 border-r border-[#202027]">
-                                <div className="flex items-center gap-1.5 font-medium text-white">
+                            <tr key={feature.key} className="hover:bg-[var(--bg-elevated)]/50">
+                              <td className="sticky left-0 z-10 bg-[var(--bg-card)] px-4 py-2.5 border-r border-[var(--border-secondary)]">
+                                <div className="flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
                                   <span>{feature.displayName}</span>
                                   {feature.isSystemCore && (
                                     <span
                                       title="Protected core platform capability"
-                                      className="inline-flex items-center gap-0.5 text-[10px] font-medium text-[#9CA0A8] border border-[#2A2A32] rounded px-1.5 py-0.5"
+                                      className="inline-flex items-center gap-0.5 text-[10px] font-medium text-[var(--text-muted)] border border-[var(--border-primary)] rounded px-1.5 py-0.5"
                                     >
                                       <Lock className="h-2.5 w-2.5" />
                                       Core
@@ -897,7 +897,7 @@ export default function PlatformFeaturesView({
                                   )}
                                 </div>
                                 {(feature.dependsOn || []).length > 0 && (
-                                  <div className="text-[11px] text-[#9CA0A8] mt-0.5">
+                                  <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
                                     Requires:{' '}
                                     {feature.dependsOn
                                       .map((depKey) => featureByKey.get(depKey)?.displayName || depKey)
@@ -929,7 +929,7 @@ export default function PlatformFeaturesView({
                                       />
                                       <span
                                         className={`text-[11px] font-medium ${
-                                          draftIncluded ? 'text-emerald-400' : 'text-[#9CA0A8]'
+                                          draftIncluded ? 'text-emerald-400' : 'text-[var(--text-muted)]'
                                         }`}
                                       >
                                         {draftIncluded ? 'Enabled' : 'Disabled'}
@@ -951,8 +951,8 @@ export default function PlatformFeaturesView({
 
           {/* Sticky Unsaved Draft Action Bar */}
           {pendingChangesCount > 0 && (
-            <div className="sticky bottom-3 z-30 rounded-xl border border-[#F24B3D]/50 bg-[#16161A] px-4 py-3 shadow-lg flex flex-wrap items-center justify-between gap-3">
-              <div className="text-xs text-white">
+            <div className="sticky bottom-3 z-30 rounded-xl border border-[#F24B3D]/50 bg-[var(--bg-card)] px-4 py-3 shadow-lg flex flex-wrap items-center justify-between gap-3">
+              <div className="text-xs text-[var(--text-primary)]">
                 <strong className="font-semibold">{pendingChangesCount}</strong> unsaved{' '}
                 {pendingChangesCount === 1 ? 'change' : 'changes'} across{' '}
                 <strong className="font-semibold">{dirtyPlanIds.length}</strong>{' '}
@@ -962,7 +962,7 @@ export default function PlatformFeaturesView({
                 <button
                   type="button"
                   onClick={handleDiscardMatrix}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs font-medium text-[#C2C5CC] hover:text-white cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   <span>Discard Changes</span>
@@ -987,15 +987,15 @@ export default function PlatformFeaturesView({
       {/* =================================================================== */}
       {activeTab === 'CATALOG' && (
         <div className="space-y-4">
-          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5">
+          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5">
             <div className="lg:col-span-5 relative">
-              <Search className="h-4 w-4 text-[#9CA0A8] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="h-4 w-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 value={catalogSearch}
                 onChange={(e) => setCatalogSearch(e.target.value)}
                 placeholder="Search by feature name or description..."
                 aria-label="Search feature catalog"
-                className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] pl-9 pr-3 py-2 text-xs text-white placeholder-[#9CA0A8]"
+                className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] pl-9 pr-3 py-2 text-xs text-[var(--text-primary)] placeholder-[#9CA0A8]"
               />
             </div>
             <div className="lg:col-span-3">
@@ -1003,7 +1003,7 @@ export default function PlatformFeaturesView({
                 value={catalogCategory}
                 onChange={(e) => setCatalogCategory(e.target.value)}
                 aria-label="Filter catalog by category"
-                className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs text-white"
+                className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)]"
               >
                 <option value="ALL">All Categories</option>
                 {categories.map((c) => (
@@ -1018,7 +1018,7 @@ export default function PlatformFeaturesView({
                 value={catalogAvailability}
                 onChange={(e) => setCatalogAvailability(e.target.value)}
                 aria-label="Filter catalog by availability"
-                className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs text-white"
+                className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)]"
               >
                 <option value="ALL">All Availability</option>
                 <option value="ACTIVE">Active</option>
@@ -1030,7 +1030,7 @@ export default function PlatformFeaturesView({
                 value={catalogSort}
                 onChange={(e) => setCatalogSort(e.target.value)}
                 aria-label="Sort feature catalog"
-                className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs text-white"
+                className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)]"
               >
                 <option value="CATEGORY">Sort: Category</option>
                 <option value="NAME">Sort: Name</option>
@@ -1040,10 +1040,10 @@ export default function PlatformFeaturesView({
             </div>
           </div>
 
-          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] overflow-hidden">
+          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[#111114] border-b border-[#2A2A32] text-[#9CA0A8]">
+                <thead className="bg-[var(--bg-secondary)] border-b border-[var(--border-primary)] text-[var(--text-muted)]">
                   <tr>
                     <th className="px-4 py-3 font-semibold">Feature Name</th>
                     <th className="px-4 py-3 font-semibold">Category</th>
@@ -1053,10 +1053,10 @@ export default function PlatformFeaturesView({
                     <th className="px-4 py-3 font-semibold text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#202027]">
+                <tbody className="divide-y divide-[var(--border-secondary)]">
                   {filteredCatalog.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-4 py-10 text-center text-[#9CA0A8]">
+                      <td colSpan={6} className="px-4 py-10 text-center text-[var(--text-muted)]">
                         No features match your filters.
                       </td>
                     </tr>
@@ -1068,22 +1068,22 @@ export default function PlatformFeaturesView({
                           setShowTechDetails(false);
                           setDetailFeature(f);
                         }}
-                        className="hover:bg-[#1E1E24]/60 cursor-pointer"
+                        className="hover:bg-[var(--bg-elevated)]/60 cursor-pointer"
                       >
                         <td className="px-4 py-3 max-w-xs">
-                          <div className="flex items-center gap-1.5 font-semibold text-white">
+                          <div className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
                             <span>{f.displayName}</span>
                             {f.isSystemCore && (
-                              <Lock className="h-3 w-3 text-[#9CA0A8]" aria-label="Protected core capability" />
+                              <Lock className="h-3 w-3 text-[var(--text-muted)]" aria-label="Protected core capability" />
                             )}
                           </div>
-                          <div className="text-[11px] text-[#9CA0A8] truncate mt-0.5">{f.description}</div>
+                          <div className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">{f.description}</div>
                         </td>
-                        <td className="px-4 py-3 text-[#C2C5CC] whitespace-nowrap">{f.category}</td>
+                        <td className="px-4 py-3 text-[var(--text-secondary)] whitespace-nowrap">{f.category}</td>
                         <td className="px-4 py-3 whitespace-nowrap">
                           <span
                             className={`inline-flex items-center gap-1.5 text-xs font-medium ${
-                              f.isActive ? 'text-emerald-400' : 'text-[#9CA0A8]'
+                              f.isActive ? 'text-emerald-400' : 'text-[var(--text-muted)]'
                             }`}
                           >
                             <span
@@ -1092,10 +1092,10 @@ export default function PlatformFeaturesView({
                             {f.isActive ? 'Active' : f.supportedByCode === false ? 'Planned' : 'Inactive'}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-[#C2C5CC]">
+                        <td className="px-4 py-3 text-[var(--text-secondary)]">
                           {(f.plans || []).length > 0 ? f.plans.map((p) => p.name).join(', ') : 'None'}
                         </td>
-                        <td className="px-4 py-3 text-right font-medium text-white tabular-nums">
+                        <td className="px-4 py-3 text-right font-medium text-[var(--text-primary)] tabular-nums">
                           {f.tenantsCount ?? 0}
                         </td>
                         <td
@@ -1109,7 +1109,7 @@ export default function PlatformFeaturesView({
                                 setShowTechDetails(false);
                                 setDetailFeature(f);
                               }}
-                              className="rounded-lg border border-[#2A2A32] bg-[#111114] px-2.5 py-1 text-[11px] font-medium text-[#C2C5CC] hover:text-white cursor-pointer"
+                              className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                             >
                               Details
                             </button>
@@ -1117,7 +1117,7 @@ export default function PlatformFeaturesView({
                               <button
                                 type="button"
                                 onClick={() => setStatusConfirm({ feature: f, nextActive: !f.isActive })}
-                                className="rounded-lg border border-[#2A2A32] bg-[#111114] px-2.5 py-1 text-[11px] font-medium text-[#C2C5CC] hover:text-white cursor-pointer"
+                                className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                               >
                                 {f.isActive ? 'Disable' : 'Enable'}
                               </button>
@@ -1140,22 +1140,22 @@ export default function PlatformFeaturesView({
       {activeTab === 'OVERRIDES' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           {/* Searchable Paginated Gym Selector */}
-          <div className="lg:col-span-4 rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-3">
+          <div className="lg:col-span-4 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-3">
             <div>
-              <h2 className="text-sm font-semibold text-white">Select Registered Gym</h2>
-              <p className="text-[11px] text-[#9CA0A8] mt-0.5">
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">Select Registered Gym</h2>
+              <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
                 Search by gym name, slug, city, or owner name/email.
               </p>
             </div>
 
             <div className="relative">
-              <Search className="h-4 w-4 text-[#9CA0A8] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="h-4 w-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 value={gymSearchInput}
                 onChange={(e) => setGymSearchInput(e.target.value)}
                 placeholder="Search gyms..."
                 aria-label="Search registered gyms"
-                className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] pl-9 pr-3 py-2 text-xs text-white placeholder-[#9CA0A8]"
+                className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] pl-9 pr-3 py-2 text-xs text-[var(--text-primary)] placeholder-[#9CA0A8]"
               />
             </div>
 
@@ -1165,11 +1165,11 @@ export default function PlatformFeaturesView({
               </div>
             )}
 
-            <div className="divide-y divide-[#202027] border border-[#202027] rounded-lg overflow-hidden">
+            <div className="divide-y divide-[var(--border-secondary)] border border-[var(--border-secondary)] rounded-lg overflow-hidden">
               {gymsLoading ? (
-                <div className="p-4 text-xs text-[#9CA0A8]">Searching gyms...</div>
+                <div className="p-4 text-xs text-[var(--text-muted)]">Searching gyms...</div>
               ) : gymsList.length === 0 ? (
-                <div className="p-4 text-xs text-[#9CA0A8]">No matching gyms found.</div>
+                <div className="p-4 text-xs text-[var(--text-muted)]">No matching gyms found.</div>
               ) : (
                 gymsList.map((g) => {
                   const selected = String(g.tenantId) === String(selectedGymId);
@@ -1179,18 +1179,18 @@ export default function PlatformFeaturesView({
                       type="button"
                       onClick={() => setSelectedGymId(g.tenantId)}
                       className={`w-full text-left px-3 py-2.5 transition-colors cursor-pointer ${
-                        selected ? 'bg-[#D62E1F]/12 border-l-2 border-l-[#D62E1F]' : 'hover:bg-[#1E1E24]/60'
+                        selected ? 'bg-[#D62E1F]/12 border-l-2 border-l-[#D62E1F]' : 'hover:bg-[var(--bg-elevated)]/60'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-white truncate">{g.name}</span>
+                        <span className="text-xs font-semibold text-[var(--text-primary)] truncate">{g.name}</span>
                         {g.activeOverridesCount > 0 && (
                           <span className="text-[10px] font-semibold text-amber-400 shrink-0">
                             {g.activeOverridesCount} {g.activeOverridesCount === 1 ? 'override' : 'overrides'}
                           </span>
                         )}
                       </div>
-                      <div className="text-[11px] text-[#9CA0A8] mt-0.5 flex items-center justify-between gap-2">
+                      <div className="text-[11px] text-[var(--text-muted)] mt-0.5 flex items-center justify-between gap-2">
                         <span className="truncate">{g.planName}</span>
                         <span>{g.subscriptionStatus}</span>
                       </div>
@@ -1200,7 +1200,7 @@ export default function PlatformFeaturesView({
               )}
             </div>
 
-            <div className="flex items-center justify-between text-[11px] text-[#9CA0A8]">
+            <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
               <span>
                 Page {gymsPagination.page} of {gymsPagination.totalPages} ({gymsPagination.total} total)
               </span>
@@ -1210,7 +1210,7 @@ export default function PlatformFeaturesView({
                   disabled={gymPage <= 1 || gymsLoading}
                   onClick={() => setGymPage((p) => Math.max(1, p - 1))}
                   aria-label="Previous gyms page"
-                  className="p-1.5 rounded border border-[#2A2A32] bg-[#111114] disabled:opacity-40 cursor-pointer"
+                  className="p-1.5 rounded border border-[var(--border-primary)] bg-[var(--bg-secondary)] disabled:opacity-40 cursor-pointer"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
                 </button>
@@ -1219,7 +1219,7 @@ export default function PlatformFeaturesView({
                   disabled={gymPage >= (gymsPagination.totalPages || 1) || gymsLoading}
                   onClick={() => setGymPage((p) => p + 1)}
                   aria-label="Next gyms page"
-                  className="p-1.5 rounded border border-[#2A2A32] bg-[#111114] disabled:opacity-40 cursor-pointer"
+                  className="p-1.5 rounded border border-[var(--border-primary)] bg-[var(--bg-secondary)] disabled:opacity-40 cursor-pointer"
                 >
                   <ChevronRight className="h-3.5 w-3.5" />
                 </button>
@@ -1230,11 +1230,11 @@ export default function PlatformFeaturesView({
           {/* Selected Gym Effective Access + History */}
           <div className="lg:col-span-8 space-y-4">
             {!selectedGymId ? (
-              <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-8 text-center text-xs text-[#9CA0A8]">
+              <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-8 text-center text-xs text-[var(--text-muted)]">
                 Select a gym from the list to review its subscription entitlements and manage overrides.
               </div>
             ) : gymDetailLoading ? (
-              <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-8 text-center text-xs text-[#9CA0A8]">
+              <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-8 text-center text-xs text-[var(--text-muted)]">
                 Loading gym entitlements...
               </div>
             ) : gymDetailError ? (
@@ -1244,42 +1244,42 @@ export default function PlatformFeaturesView({
             ) : gymDetail ? (
               <>
                 {/* Selected Gym Summary */}
-                <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
                       <Building2 className="h-4 w-4 text-[#F24B3D]" />
-                      <h2 className="text-base font-bold text-white">{gymDetail.gym.name}</h2>
+                      <h2 className="text-base font-bold text-[var(--text-primary)]">{gymDetail.gym.name}</h2>
                       {gymDetail.gym.city && (
-                        <span className="text-xs text-[#9CA0A8]">· {gymDetail.gym.city}</span>
+                        <span className="text-xs text-[var(--text-muted)]">· {gymDetail.gym.city}</span>
                       )}
                     </div>
-                    <div className="text-xs text-[#9CA0A8] mt-1">
-                      Plan: <strong className="text-white">{gymDetail.gym.planName}</strong> · Status:{' '}
-                      <strong className="text-white">{gymDetail.gym.subscriptionStatus}</strong>
+                    <div className="text-xs text-[var(--text-muted)] mt-1">
+                      Plan: <strong className="text-[var(--text-primary)]">{gymDetail.gym.planName}</strong> · Status:{' '}
+                      <strong className="text-[var(--text-primary)]">{gymDetail.gym.subscriptionStatus}</strong>
                     </div>
                   </div>
                   <div className="flex items-center gap-4 text-xs">
                     <div>
-                      <div className="text-[11px] text-[#9CA0A8]">Effective Features</div>
-                      <div className="font-bold text-white tabular-nums">{gymDetail.gym.effectiveFeaturesCount}</div>
+                      <div className="text-[11px] text-[var(--text-muted)]">Effective Features</div>
+                      <div className="font-bold text-[var(--text-primary)] tabular-nums">{gymDetail.gym.effectiveFeaturesCount}</div>
                     </div>
                     <div>
-                      <div className="text-[11px] text-[#9CA0A8]">Active Overrides</div>
+                      <div className="text-[11px] text-[var(--text-muted)]">Active Overrides</div>
                       <div className="font-bold text-amber-400 tabular-nums">{gymDetail.gym.activeOverridesCount}</div>
                     </div>
                   </div>
                 </div>
 
                 {/* Effective Feature Access Table */}
-                <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] overflow-hidden">
-                  <div className="px-4 py-3 border-b border-[#202027] flex items-center justify-between">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-[#C2C5CC]">
+                <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
+                  <div className="px-4 py-3 border-b border-[var(--border-secondary)] flex items-center justify-between">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                       Effective Feature Access
                     </h3>
                   </div>
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs">
-                      <thead className="bg-[#111114] border-b border-[#2A2A32] text-[#9CA0A8]">
+                      <thead className="bg-[var(--bg-secondary)] border-b border-[var(--border-primary)] text-[var(--text-muted)]">
                         <tr>
                           <th className="px-4 py-2.5 font-semibold">Feature</th>
                           <th className="px-4 py-2.5 font-semibold">Plan Access</th>
@@ -1289,23 +1289,23 @@ export default function PlatformFeaturesView({
                           <th className="px-4 py-2.5 font-semibold text-right">Action</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#202027]">
+                      <tbody className="divide-y divide-[var(--border-secondary)]">
                         {(gymDetail.features || []).map((row) => (
-                          <tr key={row.key} className="hover:bg-[#1E1E24]/50">
+                          <tr key={row.key} className="hover:bg-[var(--bg-elevated)]/50">
                             <td className="px-4 py-2.5">
-                              <div className="font-medium text-white flex items-center gap-1.5">
+                              <div className="font-medium text-[var(--text-primary)] flex items-center gap-1.5">
                                 <span>{row.displayName}</span>
-                                {row.isSystemCore && <Lock className="h-3 w-3 text-[#9CA0A8]" />}
+                                {row.isSystemCore && <Lock className="h-3 w-3 text-[var(--text-muted)]" />}
                               </div>
                               {row.blockedReason && (
                                 <div className="text-[11px] text-amber-400 mt-0.5">{row.blockedReason}</div>
                               )}
                             </td>
-                            <td className="px-4 py-2.5 text-[#C2C5CC]">
+                            <td className="px-4 py-2.5 text-[var(--text-secondary)]">
                               {row.planIncluded ? 'Included' : 'Not Included'}
                             </td>
                             <td className="px-4 py-2.5">
-                              {row.overrideStatus === 'NONE' && <span className="text-[#9CA0A8]">None</span>}
+                              {row.overrideStatus === 'NONE' && <span className="text-[var(--text-muted)]">None</span>}
                               {row.overrideStatus === 'ACTIVE' && row.overrideMode === 'GRANT' && (
                                 <span className="font-medium text-emerald-400">Granted</span>
                               )}
@@ -1316,19 +1316,19 @@ export default function PlatformFeaturesView({
                                 <span className="font-medium text-sky-400">Scheduled ({row.overrideMode})</span>
                               )}
                               {row.overrideStatus === 'EXPIRED' && (
-                                <span className="text-[#9CA0A8]">Expired</span>
+                                <span className="text-[var(--text-muted)]">Expired</span>
                               )}
                             </td>
                             <td className="px-4 py-2.5">
                               <span
                                 className={`font-semibold ${
-                                  row.effectiveEnabled ? 'text-emerald-400' : 'text-[#9CA0A8]'
+                                  row.effectiveEnabled ? 'text-emerald-400' : 'text-[var(--text-muted)]'
                                 }`}
                               >
                                 {row.effectiveEnabled ? 'Enabled' : 'Disabled'}
                               </span>
                             </td>
-                            <td className="px-4 py-2.5 text-[#9CA0A8] whitespace-nowrap">
+                            <td className="px-4 py-2.5 text-[var(--text-muted)] whitespace-nowrap">
                               {row.expiresAt ? formatDate(row.expiresAt) : '—'}
                             </td>
                             <td className="px-4 py-2.5 text-right">
@@ -1336,7 +1336,7 @@ export default function PlatformFeaturesView({
                                 type="button"
                                 disabled={!gymDetail.gym.hasSubscription}
                                 onClick={() => openOverrideModal(row)}
-                                className="rounded-lg border border-[#2A2A32] bg-[#111114] px-2.5 py-1 text-[11px] font-medium text-[#C2C5CC] hover:text-white disabled:opacity-40 cursor-pointer"
+                                className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-40 cursor-pointer"
                               >
                                 {row.overrideStatus === 'ACTIVE' || row.overrideStatus === 'SCHEDULED'
                                   ? 'Edit'
@@ -1351,19 +1351,19 @@ export default function PlatformFeaturesView({
                 </div>
 
                 {/* Override Audit History */}
-                <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] overflow-hidden">
-                  <div className="px-4 py-3 border-b border-[#202027] flex items-center gap-2">
-                    <History className="h-3.5 w-3.5 text-[#9CA0A8]" />
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-[#C2C5CC]">
+                <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
+                  <div className="px-4 py-3 border-b border-[var(--border-secondary)] flex items-center gap-2">
+                    <History className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                       Override Audit History
                     </h3>
                   </div>
                   {(gymDetail.history || []).length === 0 ? (
-                    <div className="p-4 text-xs text-[#9CA0A8]">No override history recorded for this gym yet.</div>
+                    <div className="p-4 text-xs text-[var(--text-muted)]">No override history recorded for this gym yet.</div>
                   ) : (
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-xs">
-                        <thead className="bg-[#111114] border-b border-[#2A2A32] text-[#9CA0A8]">
+                        <thead className="bg-[var(--bg-secondary)] border-b border-[var(--border-primary)] text-[var(--text-muted)]">
                           <tr>
                             <th className="px-4 py-2.5 font-semibold">Feature</th>
                             <th className="px-4 py-2.5 font-semibold">Previous</th>
@@ -1374,16 +1374,16 @@ export default function PlatformFeaturesView({
                             <th className="px-4 py-2.5 font-semibold">Expiry</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-[#202027]">
+                        <tbody className="divide-y divide-[var(--border-secondary)]">
                           {gymDetail.history.map((h, idx) => (
                             <tr key={`${h.featureKey}-${idx}`}>
-                              <td className="px-4 py-2.5 font-medium text-white">{h.featureName}</td>
-                              <td className="px-4 py-2.5 text-[#9CA0A8]">{h.previousAccess || '—'}</td>
-                              <td className="px-4 py-2.5 font-medium text-[#C2C5CC]">{h.newAccess || '—'}</td>
-                              <td className="px-4 py-2.5 text-[#C2C5CC]">{h.reason || '—'}</td>
-                              <td className="px-4 py-2.5 text-[#9CA0A8]">{h.actorName || 'Platform Admin'}</td>
-                              <td className="px-4 py-2.5 text-[#9CA0A8] whitespace-nowrap">{formatDateTime(h.timestamp)}</td>
-                              <td className="px-4 py-2.5 text-[#9CA0A8] whitespace-nowrap">{formatDate(h.expiresAt)}</td>
+                              <td className="px-4 py-2.5 font-medium text-[var(--text-primary)]">{h.featureName}</td>
+                              <td className="px-4 py-2.5 text-[var(--text-muted)]">{h.previousAccess || '—'}</td>
+                              <td className="px-4 py-2.5 font-medium text-[var(--text-secondary)]">{h.newAccess || '—'}</td>
+                              <td className="px-4 py-2.5 text-[var(--text-secondary)]">{h.reason || '—'}</td>
+                              <td className="px-4 py-2.5 text-[var(--text-muted)]">{h.actorName || 'Platform Admin'}</td>
+                              <td className="px-4 py-2.5 text-[var(--text-muted)] whitespace-nowrap">{formatDateTime(h.timestamp)}</td>
+                              <td className="px-4 py-2.5 text-[var(--text-muted)] whitespace-nowrap">{formatDate(h.expiresAt)}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -1407,51 +1407,51 @@ export default function PlatformFeaturesView({
           aria-modal="true"
           aria-label={`${detailFeature.displayName} details`}
         >
-          <div className="w-full max-w-lg bg-[#16161A] border-l border-[#2A2A32] h-full overflow-y-auto p-6 space-y-5">
+          <div className="w-full max-w-lg bg-[var(--bg-card)] border-l border-[var(--border-primary)] h-full overflow-y-auto p-6 space-y-5">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <div className="text-[11px] font-medium text-[#9CA0A8]">{detailFeature.category}</div>
-                <h2 className="text-lg font-bold text-white mt-0.5">{detailFeature.displayName}</h2>
+                <div className="text-[11px] font-medium text-[var(--text-muted)]">{detailFeature.category}</div>
+                <h2 className="text-lg font-bold text-[var(--text-primary)] mt-0.5">{detailFeature.displayName}</h2>
               </div>
               <button
                 type="button"
                 onClick={() => setDetailFeature(null)}
                 aria-label="Close feature details"
-                className="p-1.5 rounded-lg border border-[#2A2A32] text-[#9CA0A8] hover:text-white cursor-pointer"
+                className="p-1.5 rounded-lg border border-[var(--border-primary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <p className="text-xs text-[#C2C5CC] leading-relaxed">{detailFeature.description}</p>
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{detailFeature.description}</p>
 
             <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="rounded-lg border border-[#2A2A32] bg-[#111114] p-3">
-                <div className="text-[11px] text-[#9CA0A8]">Global Availability</div>
-                <div className={`font-semibold mt-0.5 ${detailFeature.isActive ? 'text-emerald-400' : 'text-[#9CA0A8]'}`}>
+              <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-3">
+                <div className="text-[11px] text-[var(--text-muted)]">Global Availability</div>
+                <div className={`font-semibold mt-0.5 ${detailFeature.isActive ? 'text-emerald-400' : 'text-[var(--text-muted)]'}`}>
                   {detailFeature.isActive ? 'Active' : detailFeature.supportedByCode === false ? 'Not Implemented' : 'Disabled'}
                 </div>
               </div>
-              <div className="rounded-lg border border-[#2A2A32] bg-[#111114] p-3">
-                <div className="text-[11px] text-[#9CA0A8]">Gyms with Effective Access</div>
-                <div className="font-semibold text-white mt-0.5 tabular-nums">{detailFeature.tenantsCount ?? 0}</div>
+              <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-3">
+                <div className="text-[11px] text-[var(--text-muted)]">Gyms with Effective Access</div>
+                <div className="font-semibold text-[var(--text-primary)] mt-0.5 tabular-nums">{detailFeature.tenantsCount ?? 0}</div>
               </div>
             </div>
 
             {detailFeature.isSystemCore ? (
-              <div className="rounded-lg border border-[#2A2A32] bg-[#111114] p-3 text-xs text-[#C2C5CC] flex items-start gap-2">
-                <Lock className="h-4 w-4 text-[#9CA0A8] shrink-0 mt-0.5" />
+              <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-3 text-xs text-[var(--text-secondary)] flex items-start gap-2">
+                <Lock className="h-4 w-4 text-[var(--text-muted)] shrink-0 mt-0.5" />
                 <span>
                   This is a protected core platform capability required for authentication, tenant isolation, or financial record integrity. It cannot be disabled globally.
                 </span>
               </div>
             ) : detailFeature.supportedByCode !== false ? (
-              <div className="flex items-center justify-between rounded-lg border border-[#2A2A32] bg-[#111114] p-3 text-xs">
-                <span className="text-[#C2C5CC]">Global platform switch</span>
+              <div className="flex items-center justify-between rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-3 text-xs">
+                <span className="text-[var(--text-secondary)]">Global platform switch</span>
                 <button
                   type="button"
                   onClick={() => setStatusConfirm({ feature: detailFeature, nextActive: !detailFeature.isActive })}
-                  className="rounded-lg border border-[#2A2A32] bg-[#16161A] px-3 py-1.5 font-medium text-white hover:bg-[#1E1E24] cursor-pointer"
+                  className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
                 >
                   {detailFeature.isActive ? 'Disable Globally' : 'Enable Globally'}
                 </button>
@@ -1459,15 +1459,15 @@ export default function PlatformFeaturesView({
             ) : null}
 
             <div className="space-y-1.5">
-              <div className="text-xs font-semibold text-white">Included Subscription Plans</div>
+              <div className="text-xs font-semibold text-[var(--text-primary)]">Included Subscription Plans</div>
               {(detailFeature.plans || []).length === 0 ? (
-                <div className="text-xs text-[#9CA0A8]">Not assigned to any subscription plan.</div>
+                <div className="text-xs text-[var(--text-muted)]">Not assigned to any subscription plan.</div>
               ) : (
                 <div className="flex flex-wrap gap-1.5">
                   {detailFeature.plans.map((p) => (
                     <span
                       key={p._id}
-                      className="rounded-md border border-[#2A2A32] bg-[#111114] px-2.5 py-1 text-xs text-white"
+                      className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-2.5 py-1 text-xs text-[var(--text-primary)]"
                     >
                       {p.name}
                     </span>
@@ -1477,11 +1477,11 @@ export default function PlatformFeaturesView({
             </div>
 
             <div className="space-y-1.5">
-              <div className="text-xs font-semibold text-white">Dependencies</div>
+              <div className="text-xs font-semibold text-[var(--text-primary)]">Dependencies</div>
               {(detailFeature.dependsOn || []).length === 0 ? (
-                <div className="text-xs text-[#9CA0A8]">No prerequisite features required.</div>
+                <div className="text-xs text-[var(--text-muted)]">No prerequisite features required.</div>
               ) : (
-                <div className="text-xs text-[#C2C5CC]">
+                <div className="text-xs text-[var(--text-secondary)]">
                   Requires:{' '}
                   {detailFeature.dependsOn
                     .map((k) => featureByKey.get(k)?.displayName || k)
@@ -1491,18 +1491,18 @@ export default function PlatformFeaturesView({
             </div>
 
             <div className="space-y-2">
-              <div className="text-xs font-semibold text-white">Recent Changes</div>
+              <div className="text-xs font-semibold text-[var(--text-primary)]">Recent Changes</div>
               {(detailFeature.recentChanges || []).length === 0 ? (
-                <div className="text-xs text-[#9CA0A8]">No recent changes recorded.</div>
+                <div className="text-xs text-[var(--text-muted)]">No recent changes recorded.</div>
               ) : (
                 <div className="space-y-1.5">
                   {detailFeature.recentChanges.map((rc, i) => (
-                    <div key={i} className="rounded-lg border border-[#202027] bg-[#111114] px-3 py-2 text-[11px]">
-                      <div className="flex items-center justify-between text-white font-medium">
+                    <div key={i} className="rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] px-3 py-2 text-[11px]">
+                      <div className="flex items-center justify-between text-[var(--text-primary)] font-medium">
                         <span>{rc.action}</span>
-                        <span className="text-[#9CA0A8]">{formatDateTime(rc.createdAt)}</span>
+                        <span className="text-[var(--text-muted)]">{formatDateTime(rc.createdAt)}</span>
                       </div>
-                      {rc.reason && <div className="text-[#9CA0A8] mt-0.5">{rc.reason}</div>}
+                      {rc.reason && <div className="text-[var(--text-muted)] mt-0.5">{rc.reason}</div>}
                     </div>
                   ))}
                 </div>
@@ -1510,17 +1510,17 @@ export default function PlatformFeaturesView({
             </div>
 
             {/* Collapsed Advanced Technical Details */}
-            <div className="border-t border-[#202027] pt-3">
+            <div className="border-t border-[var(--border-secondary)] pt-3">
               <button
                 type="button"
                 onClick={() => setShowTechDetails((v) => !v)}
-                className="flex items-center justify-between w-full text-xs font-medium text-[#9CA0A8] hover:text-white cursor-pointer"
+                className="flex items-center justify-between w-full text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 <span>Advanced technical details</span>
                 <ChevronDown className={`h-4 w-4 transition-transform ${showTechDetails ? 'rotate-180' : ''}`} />
               </button>
               {showTechDetails && (
-                <div className="mt-2.5 rounded-lg border border-[#202027] bg-[#111114] p-3 space-y-1.5 text-[11px] font-mono text-[#9CA0A8]">
+                <div className="mt-2.5 rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] p-3 space-y-1.5 text-[11px] font-mono text-[var(--text-muted)]">
                   <div>Feature Key: {detailFeature.key}</div>
                   <div>Config Type: {detailFeature.configType || 'BOOLEAN'}</div>
                   <div>Supported By Code: {detailFeature.supportedByCode !== false ? 'true' : 'false'}</div>
@@ -1542,11 +1542,11 @@ export default function PlatformFeaturesView({
           aria-modal="true"
           aria-label="Review plan feature changes"
         >
-          <div className="w-full max-w-2xl rounded-xl border border-[#2A2A32] bg-[#16161A] p-6 space-y-4 max-h-[88vh] overflow-y-auto">
+          <div className="w-full max-w-2xl rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4 max-h-[88vh] overflow-y-auto">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-base font-bold text-white">Review Plan Access Changes</h3>
-                <p className="text-xs text-[#9CA0A8] mt-0.5">
+                <h3 className="text-base font-bold text-[var(--text-primary)]">Review Plan Access Changes</h3>
+                <p className="text-xs text-[var(--text-muted)] mt-0.5">
                   Verify the impact on existing and future gym subscriptions before saving.
                 </p>
               </div>
@@ -1554,7 +1554,7 @@ export default function PlatformFeaturesView({
                 type="button"
                 onClick={() => setMatrixPreview(null)}
                 aria-label="Close impact preview"
-                className="p-1.5 rounded-lg border border-[#2A2A32] text-[#9CA0A8] hover:text-white cursor-pointer"
+                className="p-1.5 rounded-lg border border-[var(--border-primary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1565,12 +1565,12 @@ export default function PlatformFeaturesView({
                 const addedNames = (pv.addedFeatures || []).map((k) => featureByKey.get(k)?.displayName || k);
                 const removedNames = (pv.removedFeatures || []).map((k) => featureByKey.get(k)?.displayName || k);
                 return (
-                  <div key={pv.planId} className="rounded-lg border border-[#2A2A32] bg-[#111114] p-4 space-y-2.5 text-xs">
+                  <div key={pv.planId} className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-4 space-y-2.5 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="font-semibold text-white">
+                      <div className="font-semibold text-[var(--text-primary)]">
                         {pv.planName} (v{pv.currentVersion} → v{pv.nextVersion})
                       </div>
-                      <span className="text-[11px] text-[#9CA0A8]">
+                      <span className="text-[11px] text-[var(--text-muted)]">
                         {pv.affectedSubscribersCount} active{' '}
                         {pv.affectedSubscribersCount === 1 ? 'gym' : 'gyms'} on this plan
                       </span>
@@ -1587,7 +1587,7 @@ export default function PlatformFeaturesView({
                       </div>
                     )}
 
-                    <div className="rounded-md border border-[#202027] bg-[#16161A] p-2.5 text-[11px] text-[#C2C5CC] space-y-1">
+                    <div className="rounded-md border border-[var(--border-secondary)] bg-[var(--bg-card)] p-2.5 text-[11px] text-[var(--text-secondary)] space-y-1">
                       <div>
                         • <strong>Future subscriptions:</strong> Will receive the updated feature set immediately upon signup or renewal.
                       </div>
@@ -1615,14 +1615,14 @@ export default function PlatformFeaturesView({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#C2C5CC] mb-1">
+              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
                 Change summary (optional, recorded in audit log)
               </label>
               <input
                 value={changeNote}
                 onChange={(e) => setChangeNote(e.target.value)}
                 placeholder="e.g., Added Biometric Integration to Pro plan"
-                className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs text-white placeholder-[#9CA0A8]"
+                className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder-[#9CA0A8]"
               />
             </div>
 
@@ -1630,7 +1630,7 @@ export default function PlatformFeaturesView({
               <button
                 type="button"
                 onClick={() => setMatrixPreview(null)}
-                className="rounded-lg border border-[#2A2A32] bg-[#111114] px-4 py-2 text-xs font-medium text-[#C2C5CC] hover:text-white cursor-pointer"
+                className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-4 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 Cancel
               </button>
@@ -1657,11 +1657,11 @@ export default function PlatformFeaturesView({
           aria-modal="true"
           aria-label="Confirm global feature status change"
         >
-          <div className="w-full max-w-md rounded-xl border border-[#2A2A32] bg-[#16161A] p-6 space-y-4">
-            <h3 className="text-base font-bold text-white">
+          <div className="w-full max-w-md rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4">
+            <h3 className="text-base font-bold text-[var(--text-primary)]">
               {statusConfirm.nextActive ? 'Enable Feature Globally' : 'Disable Feature Globally'}
             </h3>
-            <p className="text-xs text-[#C2C5CC] leading-relaxed">
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
               {statusConfirm.nextActive
                 ? `Enable "${statusConfirm.feature.displayName}" across GymOS so plans and gym overrides can grant access.`
                 : `Disable "${statusConfirm.feature.displayName}" globally? All ${statusConfirm.feature.tenantsCount || 0} gym(s) currently using this feature will lose access immediately. Existing member, payment, invoice, and attendance records will be preserved.`}
@@ -1670,7 +1670,7 @@ export default function PlatformFeaturesView({
               <button
                 type="button"
                 onClick={() => setStatusConfirm(null)}
-                className="rounded-lg border border-[#2A2A32] bg-[#111114] px-4 py-2 text-xs font-medium text-[#C2C5CC] hover:text-white cursor-pointer"
+                className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-4 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 Cancel
               </button>
@@ -1699,12 +1699,12 @@ export default function PlatformFeaturesView({
         >
           <form
             onSubmit={handleSaveOverride}
-            className="w-full max-w-lg rounded-xl border border-[#2A2A32] bg-[#16161A] p-6 space-y-4"
+            className="w-full max-w-lg rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-base font-bold text-white">Manage Feature Override</h3>
-                <p className="text-xs text-[#9CA0A8] mt-0.5">
+                <h3 className="text-base font-bold text-[var(--text-primary)]">Manage Feature Override</h3>
+                <p className="text-xs text-[var(--text-muted)] mt-0.5">
                   {overrideModal.displayName} · {gymDetail?.gym?.name}
                 </p>
               </div>
@@ -1712,7 +1712,7 @@ export default function PlatformFeaturesView({
                 type="button"
                 onClick={() => setOverrideModal(null)}
                 aria-label="Close override modal"
-                className="p-1.5 rounded-lg border border-[#2A2A32] text-[#9CA0A8] hover:text-white cursor-pointer"
+                className="p-1.5 rounded-lg border border-[var(--border-primary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1725,7 +1725,7 @@ export default function PlatformFeaturesView({
             )}
 
             <div className="space-y-1.5">
-              <div className="text-xs font-medium text-[#C2C5CC]">Access Rule</div>
+              <div className="text-xs font-medium text-[var(--text-secondary)]">Access Rule</div>
               <div className="grid grid-cols-3 gap-2">
                 {[
                   { id: 'PLAN_DEFAULT', label: 'Use Plan Default', disabled: false },
@@ -1740,7 +1740,7 @@ export default function PlatformFeaturesView({
                     className={`rounded-lg border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                       overrideForm.mode === opt.id
                         ? 'border-[#D62E1F] bg-[#D62E1F]/15 text-white'
-                        : 'border-[#2A2A32] bg-[#111114] text-[#C2C5CC] hover:text-white'
+                        : 'border-[var(--border-primary)] bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     {opt.label}
@@ -1748,7 +1748,7 @@ export default function PlatformFeaturesView({
                 ))}
               </div>
               {overrideModal.isSystemCore && (
-                <div className="text-[11px] text-[#9CA0A8]">
+                <div className="text-[11px] text-[var(--text-muted)]">
                   Protected core capabilities cannot be restricted.
                 </div>
               )}
@@ -1757,7 +1757,7 @@ export default function PlatformFeaturesView({
             {overrideForm.mode !== 'PLAN_DEFAULT' && (
               <>
                 <div className="space-y-1.5">
-                  <div className="text-xs font-medium text-[#C2C5CC]">Duration</div>
+                  <div className="text-xs font-medium text-[var(--text-secondary)]">Duration</div>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
@@ -1765,7 +1765,7 @@ export default function PlatformFeaturesView({
                       className={`rounded-lg border px-3 py-2 text-xs font-semibold cursor-pointer ${
                         overrideForm.durationType === 'PERMANENT'
                           ? 'border-[#D62E1F] bg-[#D62E1F]/15 text-white'
-                          : 'border-[#2A2A32] bg-[#111114] text-[#C2C5CC]'
+                          : 'border-[var(--border-primary)] bg-[var(--bg-secondary)] text-[var(--text-secondary)]'
                       }`}
                     >
                       Permanent
@@ -1776,7 +1776,7 @@ export default function PlatformFeaturesView({
                       className={`rounded-lg border px-3 py-2 text-xs font-semibold cursor-pointer ${
                         overrideForm.durationType === 'TEMPORARY'
                           ? 'border-[#D62E1F] bg-[#D62E1F]/15 text-white'
-                          : 'border-[#2A2A32] bg-[#111114] text-[#C2C5CC]'
+                          : 'border-[var(--border-primary)] bg-[var(--bg-secondary)] text-[var(--text-secondary)]'
                       }`}
                     >
                       Temporary (with Expiry)
@@ -1787,35 +1787,35 @@ export default function PlatformFeaturesView({
                 {overrideForm.durationType === 'TEMPORARY' && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] text-[#9CA0A8] mb-1">Start Date (Optional)</label>
+                      <label className="block text-[11px] text-[var(--text-muted)] mb-1">Start Date (Optional)</label>
                       <input
                         type="datetime-local"
                         value={overrideForm.startsAt}
                         onChange={(e) => setOverrideForm((f) => ({ ...f, startsAt: e.target.value }))}
-                        className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs text-white"
+                        className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-[#9CA0A8] mb-1">Expiration Date *</label>
+                      <label className="block text-[11px] text-[var(--text-muted)] mb-1">Expiration Date *</label>
                       <input
                         type="datetime-local"
                         required
                         value={overrideForm.expiresAt}
                         onChange={(e) => setOverrideForm((f) => ({ ...f, expiresAt: e.target.value }))}
-                        className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs text-white"
+                        className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)]"
                       />
                     </div>
                   </div>
                 )}
 
                 <div>
-                  <label className="block text-xs font-medium text-[#C2C5CC] mb-1">Reason for Override *</label>
+                  <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Reason for Override *</label>
                   <input
                     required
                     value={overrideForm.reason}
                     onChange={(e) => setOverrideForm((f) => ({ ...f, reason: e.target.value }))}
                     placeholder="Enter business reason..."
-                    className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs text-white placeholder-[#9CA0A8]"
+                    className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder-[#9CA0A8]"
                   />
                   <div className="flex flex-wrap gap-1.5 mt-2">
                     {OVERRIDE_REASON_PRESETS.map((preset) => (
@@ -1823,7 +1823,7 @@ export default function PlatformFeaturesView({
                         key={preset}
                         type="button"
                         onClick={() => setOverrideForm((f) => ({ ...f, reason: preset }))}
-                        className="rounded border border-[#2A2A32] bg-[#111114] px-2 py-0.5 text-[11px] text-[#9CA0A8] hover:text-white cursor-pointer"
+                        className="rounded border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-2 py-0.5 text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                       >
                         {preset}
                       </button>
@@ -1837,7 +1837,7 @@ export default function PlatformFeaturesView({
               <button
                 type="button"
                 onClick={() => setOverrideModal(null)}
-                className="rounded-lg border border-[#2A2A32] bg-[#111114] px-4 py-2 text-xs font-medium text-[#C2C5CC] hover:text-white cursor-pointer"
+                className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-4 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 Cancel
               </button>

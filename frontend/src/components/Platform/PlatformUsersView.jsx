@@ -226,13 +226,13 @@ export default function PlatformUsersView({ users = [], onRefresh, onNotify }) {
     <div className="space-y-5">
       <div>
         <h1 className="mm-page-title">Platform Staff, MFA &amp; Session Governance</h1>
-        <p className="text-xs text-[#9CA0A8] mt-0.5">
+        <p className="text-xs text-[var(--text-muted)] mt-0.5">
           Manage platform staff roles, enforce TOTP MFA, inspect active session metadata, and revoke compromised sessions.
         </p>
       </div>
 
       {/* Self-service MFA Enrollment & Recovery */}
-      <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-3">
+      <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             {myMfaEnabled ? (
@@ -241,10 +241,10 @@ export default function PlatformUsersView({ users = [], onRefresh, onNotify }) {
               <ShieldAlert className="h-5 w-5 text-amber-400" />
             )}
             <div>
-              <h2 className="text-sm font-bold text-[#F5F5F7]">
+              <h2 className="text-sm font-bold text-[var(--text-primary)]">
                 Your Account MFA Status: {myMfaEnabled ? 'Enabled (TOTP)' : 'Not Enrolled'}
               </h2>
-              <p className="text-xs text-[#9CA0A8]">
+              <p className="text-xs text-[var(--text-muted)]">
                 Single-use recovery codes and TOTP verification protect privileged platform operations.
               </p>
             </div>
@@ -265,7 +265,7 @@ export default function PlatformUsersView({ users = [], onRefresh, onNotify }) {
                 <button
                   type="button"
                   onClick={() => setRegenForm((f) => ({ ...f, open: !f.open }))}
-                  className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-1.5 text-xs font-semibold text-[#C2C5CC] hover:text-white cursor-pointer"
+                  className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                 >
                   Regenerate Recovery Codes
                 </button>
@@ -282,19 +282,19 @@ export default function PlatformUsersView({ users = [], onRefresh, onNotify }) {
         </div>
 
         {mfaPending && (
-          <form onSubmit={handleVerifyMfaEnroll} className="rounded-lg border border-[#2A2A32] bg-[#111114] p-4 space-y-3">
-            <div className="text-xs text-[#F5F5F7] font-semibold">Complete TOTP Setup</div>
+          <form onSubmit={handleVerifyMfaEnroll} className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-4 space-y-3">
+            <div className="text-xs text-[var(--text-primary)] font-semibold">Complete TOTP Setup</div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
               <div className="space-y-1.5">
-                <div className="text-[#9CA0A8]">Authenticator Secret (Base32):</div>
-                <div className="font-mono text-emerald-300 bg-[#16161A] p-2 rounded border border-[#2A2A32] select-all break-all">
+                <div className="text-[var(--text-muted)]">Authenticator Secret (Base32):</div>
+                <div className="font-mono text-emerald-300 bg-[var(--bg-card)] p-2 rounded border border-[var(--border-primary)] select-all break-all">
                   {mfaPending.secret}
                 </div>
-                <div className="text-[11px] text-[#9CA0A8] break-all">URI: {mfaPending.otpauthUri}</div>
+                <div className="text-[11px] text-[var(--text-muted)] break-all">URI: {mfaPending.otpauthUri}</div>
               </div>
               <div className="space-y-1.5">
-                <div className="text-[#9CA0A8]">Single-Use Recovery Codes (save securely now):</div>
-                <div className="grid grid-cols-3 gap-1.5 font-mono text-[11px] text-amber-300 bg-[#16161A] p-2 rounded border border-[#2A2A32]">
+                <div className="text-[var(--text-muted)]">Single-Use Recovery Codes (save securely now):</div>
+                <div className="grid grid-cols-3 gap-1.5 font-mono text-[11px] text-amber-300 bg-[var(--bg-card)] p-2 rounded border border-[var(--border-primary)]">
                   {(mfaPending.recoveryCodes || []).map((c) => (
                     <span key={c}>{c}</span>
                   ))}
@@ -318,7 +318,7 @@ export default function PlatformUsersView({ users = [], onRefresh, onNotify }) {
                   platformService.cancelMfaEnrollment().catch(() => {});
                   setMfaPending(null);
                 }}
-                className="rounded-lg border border-[#2A2A32] px-3 py-2 text-xs text-[#9CA0A8] hover:text-white cursor-pointer"
+                className="rounded-lg border border-[var(--border-primary)] px-3 py-2 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 Cancel
               </button>
@@ -336,7 +336,7 @@ export default function PlatformUsersView({ users = [], onRefresh, onNotify }) {
         )}
 
         {regenForm.open && (
-          <form onSubmit={handleRegenerateCodes} className="rounded-lg border border-[#2A2A32] bg-[#111114] p-3 flex flex-wrap items-center gap-2 text-xs">
+          <form onSubmit={handleRegenerateCodes} className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-3 flex flex-wrap items-center gap-2 text-xs">
             <input
               required
               type="password"
@@ -359,7 +359,7 @@ export default function PlatformUsersView({ users = [], onRefresh, onNotify }) {
         )}
 
         {disableMfaForm.open && (
-          <form onSubmit={handleDisableMyMfa} className="rounded-lg border border-red-500/30 bg-[#111114] p-3 flex flex-wrap items-center gap-2 text-xs">
+          <form onSubmit={handleDisableMyMfa} className="rounded-lg border border-red-500/30 bg-[var(--bg-secondary)] p-3 flex flex-wrap items-center gap-2 text-xs">
             <input
               required
               type="password"
@@ -383,12 +383,12 @@ export default function PlatformUsersView({ users = [], onRefresh, onNotify }) {
       </div>
 
       {/* Create Staff Form + Role Permission Preview */}
-      <form onSubmit={handleCreate} className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-4">
+      <form onSubmit={handleCreate} className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-[#F5F5F7] flex items-center gap-2">
+          <h2 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
             <UserPlus className="h-4 w-4 text-[#F24B3D]" /> Add Platform Staff User
           </h2>
-          <label className="inline-flex items-center gap-2 text-xs text-[#C2C5CC] cursor-pointer">
+          <label className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
             <input
               type="checkbox"
               checked={form.sendInvite}
@@ -413,8 +413,8 @@ export default function PlatformUsersView({ users = [], onRefresh, onNotify }) {
             <option value="PLATFORM_OWNER">PLATFORM_OWNER</option>
           </select>
         </div>
-        <div className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-[11px] text-[#9CA0A8]">
-          <span className="font-semibold text-[#C2C5CC]">Role Permission Preview ({form.role}): </span>
+        <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-[11px] text-[var(--text-muted)]">
+          <span className="font-semibold text-[var(--text-secondary)]">Role Permission Preview ({form.role}): </span>
           {(ROLE_PERMISSION_PREVIEW[form.role] || []).join(' • ')}
         </div>
         <button type="submit" disabled={creating} className="min-h-[40px] rounded-lg bg-[#D62E1F] hover:bg-[#BD2417] px-4 py-2 text-xs font-semibold text-white cursor-pointer">
@@ -423,7 +423,7 @@ export default function PlatformUsersView({ users = [], onRefresh, onNotify }) {
       </form>
 
       {/* Staff Directory */}
-      <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] overflow-hidden">
+      <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
         <div className="mm-table-wrap">
           <table className="mm-table">
             <thead>
@@ -444,14 +444,14 @@ export default function PlatformUsersView({ users = [], onRefresh, onNotify }) {
                 return (
                   <tr key={u._id}>
                     <td>
-                      <div className="font-semibold text-[#F5F5F7]">
+                      <div className="font-semibold text-[var(--text-primary)]">
                         {u.name} {isSelf && <span className="text-[10px] text-amber-400">(You)</span>}
                       </div>
-                      <div className="text-xs text-[#9CA0A8]">{u.email}</div>
+                      <div className="text-xs text-[var(--text-muted)]">{u.email}</div>
                     </td>
-                    <td className="font-mono text-xs text-[#C2C5CC]">{u.role}</td>
+                    <td className="font-mono text-xs text-[var(--text-secondary)]">{u.role}</td>
                     <td className="text-xs">
-                      <span className={u.mfaEnabled ? 'text-emerald-400 font-medium' : 'text-[#9CA0A8]'}>
+                      <span className={u.mfaEnabled ? 'text-emerald-400 font-medium' : 'text-[var(--text-muted)]'}>
                         {u.mfaEnabled ? 'Enrolled' : 'Not enrolled'}
                       </span>
                     </td>
@@ -475,7 +475,7 @@ export default function PlatformUsersView({ users = [], onRefresh, onNotify }) {
                         )}
                       </div>
                     </td>
-                    <td className="text-xs text-[#9CA0A8] mm-tabular">
+                    <td className="text-xs text-[var(--text-muted)] mm-tabular">
                       {u.lastActivityAt || u.lastLoginAt
                         ? new Date(u.lastActivityAt || u.lastLoginAt).toLocaleString('en-IN')
                         : 'Never'}
@@ -485,7 +485,7 @@ export default function PlatformUsersView({ users = [], onRefresh, onNotify }) {
                         <button
                           type="button"
                           onClick={() => openSessionsModal(u)}
-                          className="rounded-lg border border-[#2A2A32] bg-[#111114] px-2.5 py-1 text-[11px] font-semibold text-[#C2C5CC] hover:text-white cursor-pointer"
+                          className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                         >
                           Sessions (v{u.tokenVersion || 0})
                         </button>
@@ -505,7 +505,7 @@ export default function PlatformUsersView({ users = [], onRefresh, onNotify }) {
                         <button
                           type="button"
                           onClick={() => openEditModal(u)}
-                          className="rounded-lg border border-[#2A2A32] bg-[#111114] px-2.5 py-1 text-[11px] font-semibold text-[#C2C5CC] hover:border-[#F24B3D] hover:text-white cursor-pointer"
+                          className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-secondary)] hover:border-[#F24B3D] hover:text-[var(--text-primary)] cursor-pointer"
                         >
                           Manage
                         </button>
@@ -522,14 +522,14 @@ export default function PlatformUsersView({ users = [], onRefresh, onNotify }) {
       {/* Edit Role / Status Modal */}
       {editTarget && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <form onSubmit={handleSaveEdit} className="w-full max-w-md rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-4">
+          <form onSubmit={handleSaveEdit} className="w-full max-w-md rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[#F5F5F7]">Manage {editTarget.name}</h3>
-              <button type="button" onClick={() => setEditTarget(null)} className="text-[#9CA0A8] hover:text-white cursor-pointer"><X className="h-4 w-4" /></button>
+              <h3 className="text-sm font-bold text-[var(--text-primary)]">Manage {editTarget.name}</h3>
+              <button type="button" onClick={() => setEditTarget(null)} className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"><X className="h-4 w-4" /></button>
             </div>
             <div className="space-y-3 text-xs">
               <div>
-                <label className="block text-[#9CA0A8] mb-1">Role</label>
+                <label className="block text-[var(--text-muted)] mb-1">Role</label>
                 <select value={editRole} onChange={(e) => setEditRole(e.target.value)} className="mm-select w-full">
                   <option value="PLATFORM_SUPPORT">PLATFORM_SUPPORT</option>
                   <option value="PLATFORM_FINANCE">PLATFORM_FINANCE</option>
@@ -537,12 +537,12 @@ export default function PlatformUsersView({ users = [], onRefresh, onNotify }) {
                   <option value="PLATFORM_ADMIN">PLATFORM_ADMIN</option>
                   <option value="PLATFORM_OWNER">PLATFORM_OWNER</option>
                 </select>
-                <div className="mt-1 text-[11px] text-[#9CA0A8]">
+                <div className="mt-1 text-[11px] text-[var(--text-muted)]">
                   {(ROLE_PERMISSION_PREVIEW[editRole] || []).join(' • ')}
                 </div>
               </div>
               <div>
-                <label className="block text-[#9CA0A8] mb-1">Account Status</label>
+                <label className="block text-[var(--text-muted)] mb-1">Account Status</label>
                 <select value={editStatus} onChange={(e) => setEditStatus(e.target.value)} className="mm-select w-full">
                   <option value="ACTIVE">ACTIVE</option>
                   <option value="SUSPENDED">SUSPENDED</option>
@@ -556,7 +556,7 @@ export default function PlatformUsersView({ users = [], onRefresh, onNotify }) {
                 </label>
               )}
               <div>
-                <label className="block text-[#9CA0A8] mb-1">Administrative Reason (required for role/status changes)</label>
+                <label className="block text-[var(--text-muted)] mb-1">Administrative Reason (required for role/status changes)</label>
                 <input
                   required={editRole !== editTarget.role || editStatus !== editTarget.status}
                   placeholder="e.g., Role rotation / offboarding"
@@ -567,7 +567,7 @@ export default function PlatformUsersView({ users = [], onRefresh, onNotify }) {
               </div>
             </div>
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setEditTarget(null)} className="rounded-lg border border-[#2A2A32] px-3 py-1.5 text-xs text-[#C2C5CC] cursor-pointer">Cancel</button>
+              <button type="button" onClick={() => setEditTarget(null)} className="rounded-lg border border-[var(--border-primary)] px-3 py-1.5 text-xs text-[var(--text-secondary)] cursor-pointer">Cancel</button>
               <button type="submit" disabled={savingEdit} className="rounded-lg bg-[#D62E1F] px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer">
                 {savingEdit ? 'Saving...' : 'Save & Invalidate Sessions'}
               </button>
@@ -579,30 +579,30 @@ export default function PlatformUsersView({ users = [], onRefresh, onNotify }) {
       {/* Session Inspection & All-Session Revocation Modal */}
       {sessionTarget && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <div className="w-full max-w-lg rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-4">
+          <div className="w-full max-w-lg rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[#F5F5F7]">Session Governance — {sessionTarget.email}</h3>
-              <button type="button" onClick={() => setSessionTarget(null)} className="text-[#9CA0A8] hover:text-white cursor-pointer"><X className="h-4 w-4" /></button>
+              <h3 className="text-sm font-bold text-[var(--text-primary)]">Session Governance — {sessionTarget.email}</h3>
+              <button type="button" onClick={() => setSessionTarget(null)} className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"><X className="h-4 w-4" /></button>
             </div>
             {sessionLoading ? (
-              <div className="text-xs text-[#9CA0A8] py-4 flex items-center gap-2"><RefreshCw className="h-3.5 w-3.5 animate-spin" /> Loading session metadata...</div>
+              <div className="text-xs text-[var(--text-muted)] py-4 flex items-center gap-2"><RefreshCw className="h-3.5 w-3.5 animate-spin" /> Loading session metadata...</div>
             ) : (
               <div className="space-y-3 text-xs">
-                <div className="rounded-lg border border-[#2A2A32] bg-[#111114] p-3 grid grid-cols-2 gap-2">
-                  <div><span className="text-[#9CA0A8]">Token Version:</span> <span className="font-mono text-[#F5F5F7]">v{sessionData?.user?.tokenVersion ?? 0}</span></div>
-                  <div><span className="text-[#9CA0A8]">Revocation Scope:</span> <span className="text-amber-300">All active sessions</span></div>
-                  <div><span className="text-[#9CA0A8]">Last Login:</span> {sessionData?.user?.lastLoginAt ? new Date(sessionData.user.lastLoginAt).toLocaleString('en-IN') : 'Never'}</div>
-                  <div><span className="text-[#9CA0A8]">Last Activity:</span> {sessionData?.user?.lastActivityAt ? new Date(sessionData.user.lastActivityAt).toLocaleString('en-IN') : '—'}</div>
+                <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-3 grid grid-cols-2 gap-2">
+                  <div><span className="text-[var(--text-muted)]">Token Version:</span> <span className="font-mono text-[var(--text-primary)]">v{sessionData?.user?.tokenVersion ?? 0}</span></div>
+                  <div><span className="text-[var(--text-muted)]">Revocation Scope:</span> <span className="text-amber-300">All active sessions</span></div>
+                  <div><span className="text-[var(--text-muted)]">Last Login:</span> {sessionData?.user?.lastLoginAt ? new Date(sessionData.user.lastLoginAt).toLocaleString('en-IN') : 'Never'}</div>
+                  <div><span className="text-[var(--text-muted)]">Last Activity:</span> {sessionData?.user?.lastActivityAt ? new Date(sessionData.user.lastActivityAt).toLocaleString('en-IN') : '—'}</div>
                 </div>
                 <div className="max-h-44 overflow-y-auto space-y-1.5">
                   {(sessionData?.sessions || []).length === 0 ? (
-                    <div className="text-[#9CA0A8] text-center py-3">No individual login session records recorded.</div>
+                    <div className="text-[var(--text-muted)] text-center py-3">No individual login session records recorded.</div>
                   ) : (
                     (sessionData?.sessions || []).map((s) => (
-                      <div key={s._id} className="rounded border border-[#2A2A32] bg-[#111114] p-2 flex justify-between items-center">
+                      <div key={s._id} className="rounded border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-2 flex justify-between items-center">
                         <div>
-                          <div className="text-[#F5F5F7] font-medium">{s.deviceLabel || 'Web Session'} • {s.ipAddress || '—'}</div>
-                          <div className="text-[11px] text-[#9CA0A8]">Created {new Date(s.createdAt).toLocaleString('en-IN')}</div>
+                          <div className="text-[var(--text-primary)] font-medium">{s.deviceLabel || 'Web Session'} • {s.ipAddress || '—'}</div>
+                          <div className="text-[11px] text-[var(--text-muted)]">Created {new Date(s.createdAt).toLocaleString('en-IN')}</div>
                         </div>
                         <span className={`text-[10px] font-semibold px-2 py-0.5 rounded ${s.isRevoked ? 'bg-red-500/15 text-red-300' : 'bg-emerald-500/15 text-emerald-300'}`}>
                           {s.isRevoked ? 'REVOKED' : 'ACTIVE'}
@@ -611,7 +611,7 @@ export default function PlatformUsersView({ users = [], onRefresh, onNotify }) {
                     ))
                   )}
                 </div>
-                <form onSubmit={handleRevokeAllSessions} className="space-y-2 pt-2 border-t border-[#2A2A32]">
+                <form onSubmit={handleRevokeAllSessions} className="space-y-2 pt-2 border-t border-[var(--border-primary)]">
                   <input
                     required
                     placeholder="Reason for revoking all sessions (required)"
@@ -620,7 +620,7 @@ export default function PlatformUsersView({ users = [], onRefresh, onNotify }) {
                     className="mm-input w-full"
                   />
                   <div className="flex justify-end gap-2">
-                    <button type="button" onClick={() => setSessionTarget(null)} className="rounded-lg border border-[#2A2A32] px-3 py-1.5 text-xs text-[#C2C5CC] cursor-pointer">Close</button>
+                    <button type="button" onClick={() => setSessionTarget(null)} className="rounded-lg border border-[var(--border-primary)] px-3 py-1.5 text-xs text-[var(--text-secondary)] cursor-pointer">Close</button>
                     <button type="submit" disabled={revoking} className="rounded-lg bg-red-600 hover:bg-red-700 px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer">
                       {revoking ? 'Revoking...' : 'Revoke All Sessions'}
                     </button>
@@ -635,12 +635,12 @@ export default function PlatformUsersView({ users = [], onRefresh, onNotify }) {
       {/* Admin MFA Reset Modal */}
       {mfaResetTarget && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-          <form onSubmit={handleResetMfa} className="w-full max-w-md rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-4">
+          <form onSubmit={handleResetMfa} className="w-full max-w-md rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[#F5F5F7] flex items-center gap-2"><KeyRound className="h-4 w-4 text-amber-400" /> Reset MFA for {mfaResetTarget.email}</h3>
-              <button type="button" onClick={() => setMfaResetTarget(null)} className="text-[#9CA0A8] hover:text-white cursor-pointer"><X className="h-4 w-4" /></button>
+              <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2"><KeyRound className="h-4 w-4 text-amber-400" /> Reset MFA for {mfaResetTarget.email}</h3>
+              <button type="button" onClick={() => setMfaResetTarget(null)} className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"><X className="h-4 w-4" /></button>
             </div>
-            <p className="text-xs text-[#9CA0A8]">
+            <p className="text-xs text-[var(--text-muted)]">
               This clears the user&apos;s TOTP secret and recovery codes and immediately revokes all active sessions.
             </p>
             <div className="space-y-3 text-xs">
@@ -661,7 +661,7 @@ export default function PlatformUsersView({ users = [], onRefresh, onNotify }) {
               />
             </div>
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setMfaResetTarget(null)} className="rounded-lg border border-[#2A2A32] px-3 py-1.5 text-xs text-[#C2C5CC] cursor-pointer">Cancel</button>
+              <button type="button" onClick={() => setMfaResetTarget(null)} className="rounded-lg border border-[var(--border-primary)] px-3 py-1.5 text-xs text-[var(--text-secondary)] cursor-pointer">Cancel</button>
               <button type="submit" disabled={resettingMfa} className="rounded-lg bg-amber-600 hover:bg-amber-700 px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer">
                 {resettingMfa ? 'Resetting...' : 'Reset MFA & Revoke Sessions'}
               </button>

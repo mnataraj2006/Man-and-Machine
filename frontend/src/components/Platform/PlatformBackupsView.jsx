@@ -69,7 +69,7 @@ export default function PlatformBackupsView({ onNotify }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="mm-page-title">Backups &amp; Disaster Recovery</h1>
-          <p className="text-xs text-[#9CA0A8] mt-0.5">
+          <p className="text-xs text-[var(--text-muted)] mt-0.5">
             Encrypted logical snapshots, off-host S3 persistence status, and isolated restore verification. Direct production DB restore is intentionally disabled.
           </p>
         </div>
@@ -77,7 +77,7 @@ export default function PlatformBackupsView({ onNotify }) {
           <button
             type="button"
             onClick={loadBackups}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-xs font-semibold text-[#C2C5CC] hover:text-white cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
           </button>
@@ -101,44 +101,44 @@ export default function PlatformBackupsView({ onNotify }) {
 
       {/* Summary Strip */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-        <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-1">
-          <div className="text-[#9CA0A8] uppercase text-[11px] font-semibold">Storage Durability</div>
-          <div className="flex items-center gap-2 text-sm font-bold text-[#F5F5F7]">
+        <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-1">
+          <div className="text-[var(--text-muted)] uppercase text-[11px] font-semibold">Storage Durability</div>
+          <div className="flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
             {isDurableS3 ? <ShieldCheck className="h-4 w-4 text-emerald-400" /> : <ShieldAlert className="h-4 w-4 text-amber-400" />}
             <span>{isDurableS3 ? 'S3 Off-Host Storage' : 'Local Non-Durable Archive'}</span>
           </div>
-          <div className="text-[11px] text-[#9CA0A8]">
+          <div className="text-[11px] text-[var(--text-muted)]">
             {isDurableS3 ? 'Remote persistence verified.' : 'Configure S3 credentials for durable off-host backups.'}
           </div>
         </div>
 
-        <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-1">
-          <div className="text-[#9CA0A8] uppercase text-[11px] font-semibold">Latest Backup</div>
-          <div className="text-sm font-bold text-[#F5F5F7] font-mono">
+        <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-1">
+          <div className="text-[var(--text-muted)] uppercase text-[11px] font-semibold">Latest Backup</div>
+          <div className="text-sm font-bold text-[var(--text-primary)] font-mono">
             {lastDurable?.backupId || 'None recorded'}
           </div>
-          <div className="text-[11px] text-[#9CA0A8]">
+          <div className="text-[11px] text-[var(--text-muted)]">
             {lastDurable?.createdAt ? `${new Date(lastDurable.createdAt).toLocaleString('en-IN')} (${formatBytes(lastDurable.sizeBytes)})` : 'Run a backup to create the first snapshot.'}
           </div>
         </div>
 
-        <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 space-y-1">
-          <div className="text-[#9CA0A8] uppercase text-[11px] font-semibold">Latest Restore Verification</div>
-          <div className="flex items-center gap-1.5 text-sm font-bold text-[#F5F5F7]">
+        <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-1">
+          <div className="text-[var(--text-muted)] uppercase text-[11px] font-semibold">Latest Restore Verification</div>
+          <div className="flex items-center gap-1.5 text-sm font-bold text-[var(--text-primary)]">
             {lastDurable?.restoreVerification?.status === 'PASSED' ? (
               <><CheckCircle2 className="h-4 w-4 text-emerald-400" /> PASSED (Isolated DB)</>
             ) : (
               <><AlertTriangle className="h-4 w-4 text-amber-400" /> {lastDurable?.restoreVerification?.status || 'NOT_VERIFIED'}</>
             )}
           </div>
-          <div className="text-[11px] text-[#9CA0A8]">
+          <div className="text-[11px] text-[var(--text-muted)]">
             {lastDurable?.restoreVerification?.verifiedAt ? new Date(lastDurable.restoreVerification.verifiedAt).toLocaleString('en-IN') : 'Verify restore in an isolated database.'}
           </div>
         </div>
       </div>
 
       {/* Backup History Table */}
-      <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] overflow-hidden">
+      <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
         <div className="mm-table-wrap">
           <table className="mm-table">
             <thead>
@@ -154,18 +154,18 @@ export default function PlatformBackupsView({ onNotify }) {
             </thead>
             <tbody>
               {loading && backups.length === 0 ? (
-                <tr><td colSpan={7} className="text-center text-xs text-[#9CA0A8] py-8">Loading backup history...</td></tr>
+                <tr><td colSpan={7} className="text-center text-xs text-[var(--text-muted)] py-8">Loading backup history...</td></tr>
               ) : backups.length === 0 ? (
-                <tr><td colSpan={7} className="text-center text-xs text-[#9CA0A8] py-8">No backup records found.</td></tr>
+                <tr><td colSpan={7} className="text-center text-xs text-[var(--text-muted)] py-8">No backup records found.</td></tr>
               ) : (
                 backups.map((b) => (
                   <tr key={b._id || b.backupId}>
-                    <td className="font-mono text-xs text-[#F5F5F7]">{b.backupId}</td>
-                    <td className="text-xs text-[#9CA0A8] mm-tabular">{new Date(b.createdAt).toLocaleString('en-IN')}</td>
-                    <td className="text-xs text-[#C2C5CC]">
+                    <td className="font-mono text-xs text-[var(--text-primary)]">{b.backupId}</td>
+                    <td className="text-xs text-[var(--text-muted)] mm-tabular">{new Date(b.createdAt).toLocaleString('en-IN')}</td>
+                    <td className="text-xs text-[var(--text-secondary)]">
                       {b.storageTarget} • {b.uploadStatus || 'NOT_APPLICABLE'}
                     </td>
-                    <td className="text-xs text-[#C2C5CC] mm-tabular">{formatBytes(b.sizeBytes)}</td>
+                    <td className="text-xs text-[var(--text-secondary)] mm-tabular">{formatBytes(b.sizeBytes)}</td>
                     <td>
                       <span className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${
                         b.status === 'VERIFIED'
@@ -177,7 +177,7 @@ export default function PlatformBackupsView({ onNotify }) {
                         {b.status}
                       </span>
                     </td>
-                    <td className="text-xs text-[#C2C5CC]">
+                    <td className="text-xs text-[var(--text-secondary)]">
                       {b.restoreVerification?.status || 'PENDING'}
                     </td>
                     <td className="text-right">
@@ -186,7 +186,7 @@ export default function PlatformBackupsView({ onNotify }) {
                           type="button"
                           disabled={verifyingId === b.backupId}
                           onClick={() => handleVerifyRestore(b.backupId)}
-                          className="rounded-lg border border-[#2A2A32] bg-[#111114] px-2.5 py-1 text-[11px] font-semibold text-[#C2C5CC] hover:text-white cursor-pointer"
+                          className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                         >
                           {verifyingId === b.backupId ? 'Verifying...' : 'Verify Restore'}
                         </button>

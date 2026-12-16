@@ -92,7 +92,7 @@ function PriorityBadge({ priority }) {
       : p === 'HIGH'
       ? 'text-amber-400'
       : p === 'LOW'
-      ? 'text-[#9CA0A8]'
+      ? 'text-[var(--text-muted)]'
       : 'text-emerald-400';
   return <span className={`font-mono text-[11px] font-bold uppercase ${cls}`}>{p}</span>;
 }
@@ -102,10 +102,10 @@ function AnnouncementsSkeleton() {
     <div className="space-y-4 animate-pulse">
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         {Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="h-20 rounded-lg border border-[#202027] bg-[#16161A]" />
+          <div key={i} className="h-20 rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-card)]" />
         ))}
       </div>
-      <div className="h-64 rounded-lg border border-[#202027] bg-[#16161A]" />
+      <div className="h-64 rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-card)]" />
     </div>
   );
 }
@@ -308,8 +308,8 @@ export default function PlatformAnnouncementsView({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold uppercase tracking-wider text-white">Announcements</h1>
-          <p className="text-xs text-[#9CA0A8] mt-0.5">
+          <h1 className="text-2xl font-bold uppercase tracking-wider text-[var(--text-primary)]">Announcements</h1>
+          <p className="text-xs text-[var(--text-muted)] mt-0.5">
             Manage platform communications, publish important updates, and track announcement activity across tenants.
           </p>
         </div>
@@ -317,7 +317,7 @@ export default function PlatformAnnouncementsView({
           <button
             type="button"
             onClick={onRefresh}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#2A2A32] bg-[#16161A] px-3.5 py-2 text-xs font-semibold text-[#D0D0D0] hover:border-[#F24B3D] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3.5 py-2 text-xs font-semibold text-[#D0D0D0] hover:border-[#F24B3D] cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
           </button>
@@ -355,11 +355,11 @@ export default function PlatformAnnouncementsView({
           {/* Summary Cards (Clickable Filters) */}
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
             {[
-              { label: 'Total Announcements', val: summary.total, filter: 'ALL', cls: 'text-white' },
+              { label: 'Total Announcements', val: summary.total, filter: 'ALL', cls: 'text-[var(--text-primary)]' },
               { label: 'Published', val: summary.published, filter: 'PUBLISHED', cls: 'text-emerald-400' },
               { label: 'Scheduled', val: summary.scheduled, filter: 'SCHEDULED', cls: 'text-sky-300' },
               { label: 'Drafts', val: summary.drafts, filter: 'DRAFT', cls: 'text-amber-300' },
-              { label: 'Expired / Archived', val: summary.expiredOrArchived, filter: 'ARCHIVED', cls: 'text-[#C2C5CC]' },
+              { label: 'Expired / Archived', val: summary.expiredOrArchived, filter: 'ARCHIVED', cls: 'text-[var(--text-secondary)]' },
             ].map((card) => (
               <button
                 key={card.label}
@@ -367,32 +367,32 @@ export default function PlatformAnnouncementsView({
                 onClick={() => onChangeFilter({ status: card.filter, page: 1 })}
                 className={`text-left rounded-lg border p-4 transition-colors cursor-pointer ${
                   filters.status === card.filter
-                    ? 'border-[#F24B3D] bg-[#1E1E24]'
-                    : 'border-[#2A2A32] bg-[#16161A] hover:border-[#F24B3D]/50'
+                    ? 'border-[#F24B3D] bg-[var(--bg-elevated)]'
+                    : 'border-[var(--border-primary)] bg-[var(--bg-card)] hover:border-[#F24B3D]/50'
                 }`}
               >
-                <div className="text-[11px] uppercase text-[#9CA0A8]">{card.label}</div>
+                <div className="text-[11px] uppercase text-[var(--text-muted)]">{card.label}</div>
                 <div className={`mt-1 text-2xl font-bold font-mono ${card.cls}`}>{card.val ?? 0}</div>
               </button>
             ))}
           </div>
 
           {/* Search & Filters */}
-          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 rounded-lg border border-[#2A2A32] bg-[#16161A] p-3.5 text-xs">
+          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-3.5 text-xs">
             <div className="relative flex-1 min-w-[200px]">
-              <Search className="h-3.5 w-3.5 text-[#9CA0A8] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="h-3.5 w-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 value={filters.search}
                 onChange={(e) => onChangeFilter({ search: e.target.value, page: 1 })}
                 placeholder="Search announcement title or message..."
-                className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] pl-8 pr-8 py-2 text-white"
+                className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] pl-8 pr-8 py-2 text-[var(--text-primary)]"
               />
               {filters.search && (
                 <button
                   type="button"
                   aria-label="Clear announcement search"
                   onClick={() => onChangeFilter({ search: '', page: 1 })}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9CA0A8] hover:text-white cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -403,7 +403,7 @@ export default function PlatformAnnouncementsView({
               aria-label="Filter announcements by status"
               value={filters.status}
               onChange={(e) => onChangeFilter({ status: e.target.value, page: 1 })}
-              className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
+              className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
             >
               <option value="ALL">All Statuses</option>
               <option value="PUBLISHED">Published</option>
@@ -417,7 +417,7 @@ export default function PlatformAnnouncementsView({
               aria-label="Filter announcements by category"
               value={filters.category}
               onChange={(e) => onChangeFilter({ category: e.target.value, page: 1 })}
-              className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
+              className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
             >
               <option value="ALL">All Types</option>
               <option value="ANNOUNCEMENT">General</option>
@@ -434,7 +434,7 @@ export default function PlatformAnnouncementsView({
               aria-label="Filter announcements by priority"
               value={filters.priority}
               onChange={(e) => onChangeFilter({ priority: e.target.value, page: 1 })}
-              className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
+              className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
             >
               <option value="ALL">All Priorities</option>
               <option value="LOW">Low</option>
@@ -447,7 +447,7 @@ export default function PlatformAnnouncementsView({
               aria-label="Sort announcements"
               value={filters.sort}
               onChange={(e) => onChangeFilter({ sort: e.target.value, page: 1 })}
-              className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
+              className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
             >
               <option value="newest">Sort: Newest</option>
               <option value="oldest">Sort: Oldest</option>
@@ -458,14 +458,14 @@ export default function PlatformAnnouncementsView({
 
           {/* Empty State */}
           {announcements.length === 0 ? (
-            <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-8 text-center space-y-3 text-xs">
-              <p className="text-sm font-bold text-white">No announcements found</p>
-              <p className="text-[#9CA0A8]">Create an announcement or adjust your filters.</p>
+            <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-8 text-center space-y-3 text-xs">
+              <p className="text-sm font-bold text-[var(--text-primary)]">No announcements found</p>
+              <p className="text-[var(--text-muted)]">Create an announcement or adjust your filters.</p>
               <div className="flex justify-center gap-2">
                 <button
                   type="button"
                   onClick={onResetFilters}
-                  className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-4 py-2 font-semibold text-white cursor-pointer"
+                  className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-4 py-2 font-semibold text-[var(--text-primary)] cursor-pointer"
                 >
                   Reset filters
                 </button>
@@ -481,10 +481,10 @@ export default function PlatformAnnouncementsView({
           ) : (
             <>
               {/* Desktop Table */}
-              <div className="hidden lg:block rounded-lg border border-[#2A2A32] bg-[#16161A] p-4 overflow-x-auto text-xs">
+              <div className="hidden lg:block rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 overflow-x-auto text-xs">
                 <table className="w-full">
                   <thead>
-                    <tr className="border-b border-[#2A2A32] text-left text-[#9CA0A8] uppercase text-[11px]">
+                    <tr className="border-b border-[var(--border-primary)] text-left text-[var(--text-muted)] uppercase text-[11px]">
                       <th className="py-2.5 pr-3">Title</th>
                       <th className="py-2.5 pr-3">Type</th>
                       <th className="py-2.5 pr-3">Audience</th>
@@ -496,35 +496,35 @@ export default function PlatformAnnouncementsView({
                   </thead>
                   <tbody>
                     {announcements.map((a) => (
-                      <tr key={a._id} className="border-b border-[#1E1E24] hover:bg-[#1E1E24] transition-colors">
+                      <tr key={a._id} className="border-b border-[var(--border-secondary)] hover:bg-[var(--bg-elevated)] transition-colors">
                         <td className="py-3 pr-3">
                           <button
                             type="button"
                             onClick={() => setDetailItem(a)}
-                            className="text-left font-bold text-white hover:text-[#F24B3D] cursor-pointer"
+                            className="text-left font-bold text-[var(--text-primary)] hover:text-[#F24B3D] cursor-pointer"
                           >
                             {a.title}
                           </button>
-                          <div className="text-[11px] text-[#9CA0A8]">
+                          <div className="text-[11px] text-[var(--text-muted)]">
                             {(a.channels || ['IN_APP']).join(', ')} • {a.recipientCount || 0} recipients
                           </div>
                         </td>
-                        <td className="py-3 pr-3 font-mono text-[11px] text-[#C2C5CC]">{a.category}</td>
-                        <td className="py-3 pr-3 text-[#C2C5CC]">{a.targetScope}</td>
+                        <td className="py-3 pr-3 font-mono text-[11px] text-[var(--text-secondary)]">{a.category}</td>
+                        <td className="py-3 pr-3 text-[var(--text-secondary)]">{a.targetScope}</td>
                         <td className="py-3 pr-3">
                           <PriorityBadge priority={a.priority} />
                         </td>
                         <td className="py-3 pr-3">
                           <StatusBadge status={a.status} />
                         </td>
-                        <td className="py-3 pr-3 text-[#9CA0A8]">
+                        <td className="py-3 pr-3 text-[var(--text-muted)]">
                           {formatDateTime(a.publishedAt || a.scheduledAt || a.createdAt)}
                         </td>
                         <td className="py-3 text-right whitespace-nowrap space-x-1">
                           <button
                             type="button"
                             onClick={() => setDetailItem(a)}
-                            className="rounded-lg border border-[#343434] px-2 py-1 text-[11px] text-white cursor-pointer"
+                            className="rounded-lg border border-[#343434] px-2 py-1 text-[11px] text-[var(--text-primary)] cursor-pointer"
                             title="View"
                           >
                             <Eye className="h-3 w-3 inline" />
@@ -569,7 +569,7 @@ export default function PlatformAnnouncementsView({
                             <button
                               type="button"
                               onClick={() => onArchiveAnnouncement(a._id)}
-                              className="rounded-lg border border-[#343434] px-2 py-1 text-[11px] text-[#9CA0A8] cursor-pointer"
+                              className="rounded-lg border border-[#343434] px-2 py-1 text-[11px] text-[var(--text-muted)] cursor-pointer"
                               title="Archive"
                             >
                               <Archive className="h-3 w-3 inline" />
@@ -604,24 +604,24 @@ export default function PlatformAnnouncementsView({
               {/* Mobile Cards */}
               <div className="grid grid-cols-1 gap-3 lg:hidden text-xs">
                 {announcements.map((a) => (
-                  <div key={a._id} className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-4 space-y-2.5">
+                  <div key={a._id} className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="font-bold text-white">{a.title}</div>
-                        <div className="text-[11px] text-[#9CA0A8]">
+                        <div className="font-bold text-[var(--text-primary)]">{a.title}</div>
+                        <div className="text-[11px] text-[var(--text-muted)]">
                           {a.category} • <PriorityBadge priority={a.priority} />
                         </div>
                       </div>
                       <StatusBadge status={a.status} />
                     </div>
-                    <div className="text-[11px] text-[#9CA0A8]">
+                    <div className="text-[11px] text-[var(--text-muted)]">
                       {a.targetScope} • {a.recipientCount || 0} recipients • {formatDateTime(a.publishedAt || a.scheduledAt || a.createdAt)}
                     </div>
                     <div className="flex flex-wrap gap-2 pt-1">
                       <button
                         type="button"
                         onClick={() => setDetailItem(a)}
-                        className="flex-1 rounded-lg border border-[#343434] py-1.5 text-white cursor-pointer"
+                        className="flex-1 rounded-lg border border-[#343434] py-1.5 text-[var(--text-primary)] cursor-pointer"
                       >
                         View
                       </button>
@@ -638,7 +638,7 @@ export default function PlatformAnnouncementsView({
               </div>
 
               {/* Pagination */}
-              <div className="flex items-center justify-between text-xs text-[#9CA0A8]">
+              <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
                 <span>
                   Page {pagination.page} of {pagination.totalPages || 1} ({pagination.total ?? announcements.length} total)
                 </span>
@@ -647,7 +647,7 @@ export default function PlatformAnnouncementsView({
                     type="button"
                     disabled={filters.page <= 1}
                     onClick={() => onChangeFilter({ page: filters.page - 1 })}
-                    className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-1.5 disabled:opacity-40 cursor-pointer"
+                    className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 disabled:opacity-40 cursor-pointer"
                   >
                     Previous
                   </button>
@@ -655,7 +655,7 @@ export default function PlatformAnnouncementsView({
                     type="button"
                     disabled={filters.page >= (pagination.totalPages || 1)}
                     onClick={() => onChangeFilter({ page: filters.page + 1 })}
-                    className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-1.5 disabled:opacity-40 cursor-pointer"
+                    className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 disabled:opacity-40 cursor-pointer"
                   >
                     Next
                   </button>
@@ -669,13 +669,13 @@ export default function PlatformAnnouncementsView({
       {/* Create / Edit Announcement Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 overflow-y-auto">
-          <div className="w-full max-w-3xl rounded-lg border border-[#2B2B2B] bg-[#16161A] p-6 space-y-5 text-xs my-8 max-h-[90vh] overflow-y-auto">
+          <div className="w-full max-w-3xl rounded-lg border border-[#2B2B2B] bg-[var(--bg-card)] p-6 space-y-5 text-xs my-8 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold uppercase text-white flex items-center gap-2">
+              <h2 className="text-base font-bold uppercase text-[var(--text-primary)] flex items-center gap-2">
                 <Bell className="h-4 w-4 text-[#F24B3D]" />
                 {editingId ? 'Edit Announcement' : 'Create Platform Announcement'}
               </h2>
-              <button type="button" onClick={() => setShowModal(false)} className="text-[#9CA0A8] hover:text-white cursor-pointer">
+              <button type="button" onClick={() => setShowModal(false)} className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -689,7 +689,7 @@ export default function PlatformAnnouncementsView({
             {/* Quick Templates */}
             {!editingId && (
               <div className="space-y-1.5">
-                <div className="text-[11px] uppercase text-[#9CA0A8]">Quick Templates (Editable)</div>
+                <div className="text-[11px] uppercase text-[var(--text-muted)]">Quick Templates (Editable)</div>
                 <div className="flex flex-wrap gap-1.5">
                   {TEMPLATES.map((tpl) => (
                     <button
@@ -705,7 +705,7 @@ export default function PlatformAnnouncementsView({
                           priority: tpl.priority,
                         }))
                       }
-                      className="rounded-lg border border-[#2A2A32] bg-[#16161A] px-2.5 py-1 text-[11px] text-[#D0D0D0] hover:border-[#F24B3D] cursor-pointer"
+                      className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-2.5 py-1 text-[11px] text-[#D0D0D0] hover:border-[#F24B3D] cursor-pointer"
                     >
                       {tpl.label}
                     </button>
@@ -715,20 +715,20 @@ export default function PlatformAnnouncementsView({
             )}
 
             {/* Section A — Content */}
-            <div className="space-y-3 rounded-xl border border-[#2A2A32] bg-[#16161A] p-4">
+            <div className="space-y-3 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
               <div className="font-bold uppercase text-[#F24B3D] text-[11px]">1. Announcement Content</div>
               <input
                 required
                 placeholder="Announcement Title *"
                 value={form.title}
                 onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-                className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
+                className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
               />
               <input
                 placeholder="Short Summary (optional)"
                 value={form.summary}
                 onChange={(e) => setForm((f) => ({ ...f, summary: e.target.value }))}
-                className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
+                className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
               />
               <textarea
                 required
@@ -736,13 +736,13 @@ export default function PlatformAnnouncementsView({
                 placeholder="Full announcement message *"
                 value={form.message}
                 onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))}
-                className="w-full rounded-xl border border-[#2A2A32] bg-[#16161A] p-3 text-white"
+                className="w-full rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-3 text-[var(--text-primary)]"
               />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <select
                   value={form.category}
                   onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
-                  className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
+                  className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                 >
                   <option value="ANNOUNCEMENT">General Announcement</option>
                   <option value="UPDATE">Platform Update</option>
@@ -756,7 +756,7 @@ export default function PlatformAnnouncementsView({
                 <select
                   value={form.priority}
                   onChange={(e) => setForm((f) => ({ ...f, priority: e.target.value }))}
-                  className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
+                  className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                 >
                   <option value="LOW">Low Priority</option>
                   <option value="NORMAL">Normal Priority</option>
@@ -767,13 +767,13 @@ export default function PlatformAnnouncementsView({
             </div>
 
             {/* Section B — Audience Targeting */}
-            <div className="space-y-3 rounded-xl border border-[#2A2A32] bg-[#16161A] p-4">
+            <div className="space-y-3 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
               <div className="font-bold uppercase text-[#F24B3D] text-[11px]">2. Audience Targeting</div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <select
                   value={form.targetScope}
                   onChange={(e) => setForm((f) => ({ ...f, targetScope: e.target.value, targetIds: [] }))}
-                  className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
+                  className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                 >
                   <option value="ALL_ACTIVE">All Active Tenants</option>
                   <option value="SPECIFIC_TENANTS">Selected Tenants</option>
@@ -785,7 +785,7 @@ export default function PlatformAnnouncementsView({
                 <select
                   value={form.targetAudience}
                   onChange={(e) => setForm((f) => ({ ...f, targetAudience: e.target.value }))}
-                  className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-white"
+                  className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-[var(--text-primary)]"
                 >
                   <option value="BRANCH_ADMINS">Branch Administrators</option>
                   <option value="PLATFORM_ADMINS">Platform Administrators</option>
@@ -799,7 +799,7 @@ export default function PlatformAnnouncementsView({
                     value={targetSearch}
                     onChange={(e) => setTargetSearch(e.target.value)}
                     placeholder="Filter targets..."
-                    className="w-full rounded-lg border border-[#2A2A32] bg-[#16161A] px-3 py-1.5 text-white"
+                    className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-1.5 text-[var(--text-primary)]"
                   />
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-32 overflow-y-auto">
                     {targetPool.map((item) => {
@@ -808,7 +808,7 @@ export default function PlatformAnnouncementsView({
                         <label
                           key={item._id}
                           className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 cursor-pointer ${
-                            checked ? 'border-[#F24B3D] bg-[#D62E1F]/10 text-white' : 'border-[#2C2C2C] text-[#9CA0A8]'
+                            checked ? 'border-[#F24B3D] bg-[#D62E1F]/10 text-white' : 'border-[#2C2C2C] text-[var(--text-muted)]'
                           }`}
                         >
                           <input
@@ -829,7 +829,7 @@ export default function PlatformAnnouncementsView({
 
             {/* Section C — Delivery Channels & Section D — Schedule */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2.5 rounded-xl border border-[#2A2A32] bg-[#16161A] p-4">
+              <div className="space-y-2.5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
                 <div className="font-bold uppercase text-[#F24B3D] text-[11px]">3. Delivery Channels</div>
                 {['IN_APP', 'EMAIL', 'WHATSAPP'].map((ch) => {
                   const cfg = channelAvailability[ch] || { enabled: false, reason: 'Not configured' };
@@ -838,7 +838,7 @@ export default function PlatformAnnouncementsView({
                     <label
                       key={ch}
                       className={`flex items-start justify-between gap-2 rounded-lg border p-2 ${
-                        cfg.enabled ? 'border-[#2A2A32] cursor-pointer' : 'border-[#202027] opacity-55 cursor-not-allowed'
+                        cfg.enabled ? 'border-[var(--border-primary)] cursor-pointer' : 'border-[var(--border-secondary)] opacity-55 cursor-not-allowed'
                       }`}
                     >
                       <div className="flex items-center gap-2">
@@ -848,34 +848,34 @@ export default function PlatformAnnouncementsView({
                           checked={checked}
                           onChange={() => toggleChannel(ch)}
                         />
-                        <span className="font-semibold text-white">{ch}</span>
+                        <span className="font-semibold text-[var(--text-primary)]">{ch}</span>
                       </div>
-                      <span className="text-[11px] text-[#9CA0A8]">{cfg.reason}</span>
+                      <span className="text-[11px] text-[var(--text-muted)]">{cfg.reason}</span>
                     </label>
                   );
                 })}
               </div>
 
-              <div className="space-y-2.5 rounded-xl border border-[#2A2A32] bg-[#16161A] p-4">
+              <div className="space-y-2.5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
                 <div className="font-bold uppercase text-[#F24B3D] text-[11px] flex items-center gap-1.5">
                   <Calendar className="h-3.5 w-3.5" /> 4. Schedule &amp; Expiry
                 </div>
                 <div>
-                  <label className="block text-[11px] text-[#9CA0A8] mb-1">Schedule Time (for scheduled publish)</label>
+                  <label className="block text-[11px] text-[var(--text-muted)] mb-1">Schedule Time (for scheduled publish)</label>
                   <input
                     type="datetime-local"
                     value={form.scheduledAt}
                     onChange={(e) => setForm((f) => ({ ...f, scheduledAt: e.target.value }))}
-                    className="w-full rounded-lg border border-[#2A2A32] bg-[#16161A] px-2.5 py-1.5 text-white"
+                    className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-2.5 py-1.5 text-[var(--text-primary)]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-[#9CA0A8] mb-1">Optional Expiry Time</label>
+                  <label className="block text-[11px] text-[var(--text-muted)] mb-1">Optional Expiry Time</label>
                   <input
                     type="datetime-local"
                     value={form.expiresAt}
                     onChange={(e) => setForm((f) => ({ ...f, expiresAt: e.target.value }))}
-                    className="w-full rounded-lg border border-[#2A2A32] bg-[#16161A] px-2.5 py-1.5 text-white"
+                    className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-2.5 py-1.5 text-[var(--text-primary)]"
                   />
                 </div>
               </div>
@@ -891,7 +891,7 @@ export default function PlatformAnnouncementsView({
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
-                className="rounded-xl border border-[#2A2A32] px-4 py-2 text-white cursor-pointer"
+                className="rounded-xl border border-[var(--border-primary)] px-4 py-2 text-[var(--text-primary)] cursor-pointer"
               >
                 Cancel
               </button>
@@ -899,7 +899,7 @@ export default function PlatformAnnouncementsView({
                 type="button"
                 disabled={submitting}
                 onClick={() => submitForm('DRAFT')}
-                className="rounded-xl border border-[#343434] bg-[#16161A] px-4 py-2 font-semibold text-white cursor-pointer"
+                className="rounded-xl border border-[#343434] bg-[var(--bg-card)] px-4 py-2 font-semibold text-[var(--text-primary)] cursor-pointer"
               >
                 Save as Draft
               </button>
@@ -927,45 +927,45 @@ export default function PlatformAnnouncementsView({
       {/* Detail Modal */}
       {detailItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 overflow-y-auto">
-          <div className="w-full max-w-2xl rounded-lg border border-[#2B2B2B] bg-[#16161A] p-6 space-y-4 text-xs my-8">
+          <div className="w-full max-w-2xl rounded-lg border border-[#2B2B2B] bg-[var(--bg-card)] p-6 space-y-4 text-xs my-8">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-base font-bold uppercase text-white">{detailItem.title}</h3>
-                <div className="text-[11px] text-[#9CA0A8]">
+                <h3 className="text-base font-bold uppercase text-[var(--text-primary)]">{detailItem.title}</h3>
+                <div className="text-[11px] text-[var(--text-muted)]">
                   {detailItem.category} • <PriorityBadge priority={detailItem.priority} /> •{' '}
                   <StatusBadge status={detailItem.status} />
                 </div>
               </div>
-              <button type="button" onClick={() => setDetailItem(null)} className="text-[#9CA0A8] hover:text-white cursor-pointer">
+              <button type="button" onClick={() => setDetailItem(null)} className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer">
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             {detailItem.summary && <p className="text-[#D0D0D0] font-semibold">{detailItem.summary}</p>}
-            <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-4 text-[#C2C5CC] whitespace-pre-wrap">
+            <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 text-[var(--text-secondary)] whitespace-pre-wrap">
               {detailItem.message}
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-3">
-                <div className="text-[11px] uppercase text-[#9CA0A8]">Recipients</div>
-                <div className="font-mono text-lg font-bold text-white">{detailItem.recipientCount || 0}</div>
+              <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-3">
+                <div className="text-[11px] uppercase text-[var(--text-muted)]">Recipients</div>
+                <div className="font-mono text-lg font-bold text-[var(--text-primary)]">{detailItem.recipientCount || 0}</div>
               </div>
-              <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-3">
-                <div className="text-[11px] uppercase text-[#9CA0A8]">Delivered</div>
+              <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-3">
+                <div className="text-[11px] uppercase text-[var(--text-muted)]">Delivered</div>
                 <div className="font-mono text-lg font-bold text-emerald-400">{detailItem.deliveredCount || 0}</div>
               </div>
-              <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-3">
-                <div className="text-[11px] uppercase text-[#9CA0A8]">Failed</div>
+              <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-3">
+                <div className="text-[11px] uppercase text-[var(--text-muted)]">Failed</div>
                 <div className="font-mono text-lg font-bold text-rose-400">{detailItem.failedCount || 0}</div>
               </div>
-              <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-3">
-                <div className="text-[11px] uppercase text-[#9CA0A8]">Channels</div>
-                <div className="font-mono text-white mt-1">{(detailItem.channels || ['IN_APP']).join(', ')}</div>
+              <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-3">
+                <div className="text-[11px] uppercase text-[var(--text-muted)]">Channels</div>
+                <div className="font-mono text-[var(--text-primary)] mt-1">{(detailItem.channels || ['IN_APP']).join(', ')}</div>
               </div>
             </div>
 
-            <div className="text-[11px] text-[#9CA0A8] space-y-1">
+            <div className="text-[11px] text-[var(--text-muted)] space-y-1">
               <div>Created by: {detailItem.sentByUserId?.name || 'Platform Admin'} on {formatDateTime(detailItem.createdAt)}</div>
               {detailItem.scheduledAt && <div>Scheduled for: {formatDateTime(detailItem.scheduledAt)}</div>}
               {detailItem.publishedAt && <div>Published: {formatDateTime(detailItem.publishedAt)}</div>}
@@ -978,16 +978,16 @@ export default function PlatformAnnouncementsView({
       {/* Delete Confirmation Modal */}
       {deleteTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-          <div className="w-full max-w-md rounded-lg border border-[#2A2A32] bg-[#16161A] p-6 space-y-4 text-xs">
-            <h3 className="text-base font-bold uppercase text-white">Delete {deleteTarget.title}?</h3>
-            <p className="text-[#9CA0A8]">
+          <div className="w-full max-w-md rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4 text-xs">
+            <h3 className="text-base font-bold uppercase text-[var(--text-primary)]">Delete {deleteTarget.title}?</h3>
+            <p className="text-[var(--text-muted)]">
               This draft/archived announcement has no delivery history and will be permanently removed.
             </p>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setDeleteTarget(null)}
-                className="rounded-xl border border-[#2A2A32] px-4 py-2 text-white cursor-pointer"
+                className="rounded-xl border border-[var(--border-primary)] px-4 py-2 text-[var(--text-primary)] cursor-pointer"
               >
                 Cancel
               </button>

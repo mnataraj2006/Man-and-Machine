@@ -20,6 +20,7 @@ import {
 import saasBillingService from '../../services/saasBillingService';
 import platformService from '../../services/platformService';
 import PlatformPlanEditor from '../../components/Platform/PlatformPlanEditor';
+import { PlatformMetricStrip } from '../../components/Platform/PlatformUI';
 import PortalActionMenu from '../../components/Common/PortalActionMenu';
 
 const formatCurrency = (val) => `₹${Number(val || 0).toLocaleString('en-IN')}`;
@@ -53,8 +54,8 @@ const suggestPlanCode = (name) =>
 function PlanStatusText({ status }) {
   const s = String(status || 'DRAFT').toUpperCase();
   if (s === 'PUBLISHED') return <span className="font-semibold text-emerald-400">Published</span>;
-  if (s === 'INACTIVE') return <span className="font-medium text-[#9CA0A8]">Inactive</span>;
-  if (s === 'ARCHIVED') return <span className="font-medium text-[#9CA0A8]">Archived</span>;
+  if (s === 'INACTIVE') return <span className="font-medium text-[var(--text-muted)]">Inactive</span>;
+  if (s === 'ARCHIVED') return <span className="font-medium text-[var(--text-muted)]">Archived</span>;
   return <span className="font-semibold text-amber-400">Draft</span>;
 }
 
@@ -63,10 +64,10 @@ function PlansSkeleton() {
     <div className="space-y-4 animate-pulse" aria-busy="true" aria-label="Loading subscription plans">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="h-20 rounded-xl border border-[#2A2A32] bg-[#16161A]" />
+          <div key={i} className="h-20 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)]" />
         ))}
       </div>
-      <div className="h-72 rounded-xl border border-[#2A2A32] bg-[#16161A]" />
+      <div className="h-72 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)]" />
     </div>
   );
 }
@@ -326,8 +327,8 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">Plans & Subscriptions</h1>
-          <p className="text-xs sm:text-sm text-[#9CA0A8] mt-0.5">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">Plans & Subscriptions</h1>
+          <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
             Manage subscription plans, pricing, billing periods and usage limits.
           </p>
         </div>
@@ -338,7 +339,7 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
               setPreviewPlanFilter(null);
               setShowPricingPreview(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-xs font-medium text-[#C2C5CC] hover:text-white hover:bg-[#1E1E24] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
           >
             <Eye className="h-3.5 w-3.5" />
             <span>Preview Pricing Page</span>
@@ -348,7 +349,7 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
             onClick={loadAll}
             aria-label="Refresh plans"
             title="Refresh plans"
-            className="inline-flex items-center justify-center rounded-lg border border-[#2A2A32] bg-[#16161A] p-2 text-[#9CA0A8] hover:text-white hover:bg-[#1E1E24] cursor-pointer"
+            className="inline-flex items-center justify-center rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
           </button>
@@ -391,43 +392,34 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
         </div>
       ) : (
         <>
-          {/* 4 Compact Summary Cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-4 py-3">
-              <div className="text-[11px] font-medium text-[#9CA0A8]">Total Plans</div>
-              <div className="text-xl font-bold text-white mt-0.5 tabular-nums">{summary.totalPlans}</div>
-            </div>
-            <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-4 py-3">
-              <div className="text-[11px] font-medium text-[#9CA0A8]">Active Plans</div>
-              <div className="text-xl font-bold text-emerald-400 mt-0.5 tabular-nums">{summary.activePlans}</div>
-            </div>
-            <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-4 py-3">
-              <div className="text-[11px] font-medium text-[#9CA0A8]">Draft / Inactive Plans</div>
-              <div className="text-xl font-bold text-[#C2C5CC] mt-0.5 tabular-nums">{summary.draftOrInactive}</div>
-            </div>
-            <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] px-4 py-3">
-              <div className="text-[11px] font-medium text-[#9CA0A8]">Active Subscriptions</div>
-              <div className="text-xl font-bold text-white mt-0.5 tabular-nums">{summary.activeSubscriptions}</div>
-            </div>
-          </div>
+          {/* 4 Compact Summary Metrics */}
+          <PlatformMetricStrip
+            columns={4}
+            items={[
+              { label: 'Total Plans', value: summary.totalPlans },
+              { label: 'Active Plans', value: summary.activePlans },
+              { label: 'Draft / Inactive Plans', value: summary.draftOrInactive },
+              { label: 'Active Subscriptions', value: summary.activeSubscriptions },
+            ]}
+          />
 
           {/* Compact Filter & Sort Toolbar */}
           <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5">
             <div className="relative flex-1 min-w-[200px]">
-              <Search className="h-3.5 w-3.5 text-[#9CA0A8] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="h-3.5 w-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search plans..."
                 aria-label="Search plans"
-                className="w-full rounded-lg border border-[#2A2A32] bg-[#16161A] pl-9 pr-8 py-2 text-xs text-white placeholder-[#9CA0A8]"
+                className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] pl-9 pr-8 py-2 text-xs text-[var(--text-primary)] placeholder-[#9CA0A8]"
               />
               {search && (
                 <button
                   type="button"
                   onClick={() => setSearch('')}
                   aria-label="Clear search"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9CA0A8] hover:text-white cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -438,7 +430,7 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               aria-label="Filter by plan status"
-              className="rounded-lg border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-xs text-white"
+              className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-xs text-[var(--text-primary)]"
             >
               <option value="ALL">All Statuses</option>
               <option value="PUBLISHED">Published</option>
@@ -451,7 +443,7 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
               value={visibilityFilter}
               onChange={(e) => setVisibilityFilter(e.target.value)}
               aria-label="Filter by visibility"
-              className="rounded-lg border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-xs text-white"
+              className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-xs text-[var(--text-primary)]"
             >
               <option value="ALL">All Visibility</option>
               <option value="PUBLIC">Public</option>
@@ -463,7 +455,7 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
               aria-label="Sort plans"
-              className="rounded-lg border border-[#2A2A32] bg-[#16161A] px-3 py-2 text-xs text-white"
+              className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-xs text-[var(--text-primary)]"
             >
               <option value="ORDER">Sort: Display Order</option>
               <option value="NAME">Sort: Name</option>
@@ -474,10 +466,10 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
           </div>
 
           {/* Professional 6-Column Plan Table */}
-          <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] overflow-visible">
+          <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-visible">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[#111114] border-b border-[#2A2A32] text-[#9CA0A8]">
+                <thead className="bg-[var(--bg-secondary)] border-b border-[var(--border-primary)] text-[var(--text-muted)]">
                   <tr>
                     <th className="px-4 py-3 font-semibold">Plan</th>
                     <th className="px-4 py-3 font-semibold">Pricing</th>
@@ -487,10 +479,10 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
                     <th className="px-4 py-3 font-semibold text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#202027]">
+                <tbody className="divide-y divide-[var(--border-secondary)]">
                   {filteredPlans.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-4 py-10 text-center text-[#9CA0A8]">
+                      <td colSpan={6} className="px-4 py-10 text-center text-[var(--text-muted)]">
                         {plans.length === 0
                           ? 'No subscription plans configured yet. Click "+ Add Plan" to create your first plan.'
                           : 'No subscription plans match your filters.'}
@@ -505,15 +497,15 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
                       const membersLim = p.limits?.maxActiveClients ?? p.limits?.maxActiveMembers ?? 0;
 
                       return (
-                        <tr key={p._id} className="hover:bg-[#1E1E24]/50">
+                        <tr key={p._id} className="hover:bg-[var(--bg-elevated)]/50">
                           <td className="px-4 py-3">
-                            <div className="flex items-center gap-2 font-semibold text-white">
+                            <div className="flex items-center gap-2 font-semibold text-[var(--text-primary)]">
                               <span>{p.name}</span>
                               {p.isRecommended && (
                                 <span className="text-[10px] font-semibold text-[#F24B3D]">Recommended</span>
                               )}
                             </div>
-                            <div className="text-[11px] text-[#9CA0A8] mt-0.5">
+                            <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
                               {p.displayLabel ? `${p.displayLabel} · ` : ''}
                               {visibilityLabel}
                               {Number(p.trialDays) > 0 ? ` · ${p.trialDays}-day trial` : ''}
@@ -521,20 +513,20 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
                           </td>
 
                           <td className="px-4 py-3 whitespace-nowrap">
-                            <div className="font-semibold text-white tabular-nums">
+                            <div className="font-semibold text-[var(--text-primary)] tabular-nums">
                               {formatCurrency(p.pricing?.monthly)}/month
                             </div>
-                            <div className="text-[11px] text-[#9CA0A8]">
+                            <div className="text-[11px] text-[var(--text-muted)]">
                               {annualMonthly ? `${formatCurrency(annualMonthly)}/mo billed annually` : 'Monthly billing'}
                             </div>
                           </td>
 
-                          <td className="px-4 py-3 text-[#C2C5CC]">
+                          <td className="px-4 py-3 text-[var(--text-secondary)]">
                             <div>
                               {pluralizeLimit(membersLim, 'member', 'members')} ·{' '}
                               {pluralizeLimit(p.limits?.maxBranches ?? 1, 'branch', 'branches')}
                             </div>
-                            <div className="text-[11px] text-[#9CA0A8]">
+                            <div className="text-[11px] text-[var(--text-muted)]">
                               {pluralizeLimit(p.limits?.maxBiometricDevices ?? 0, 'device', 'devices')}
                             </div>
                           </td>
@@ -544,7 +536,7 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
                               type="button"
                               onClick={() => navigateTo(`/platform/tenants?planId=${p._id}`)}
                               title="View subscribed gyms"
-                              className="inline-flex items-center gap-1 font-semibold text-white hover:text-[#F24B3D] underline-offset-2 hover:underline tabular-nums cursor-pointer"
+                              className="inline-flex items-center gap-1 font-semibold text-[var(--text-primary)] hover:text-[#F24B3D] underline-offset-2 hover:underline tabular-nums cursor-pointer"
                             >
                               <span>{activeCount}</span>
                             </button>
@@ -559,7 +551,7 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
                               <button
                                 type="button"
                                 onClick={() => navigateTo(`/platform/plans/${p._id}/edit`)}
-                                className="rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1E1E24] cursor-pointer"
+                                className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
                               >
                                 Edit
                               </button>
@@ -576,7 +568,7 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
                                     aria-haspopup="menu"
                                     aria-expanded={openMenuPlanId === p._id}
                                     onClick={() => setOpenMenuPlanId((prev) => (prev === p._id ? null : p._id))}
-                                    className="rounded-lg border border-[#2A2A32] bg-[#111114] p-1.5 text-[#9CA0A8] hover:text-white cursor-pointer"
+                                    className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                                   >
                                     <MoreVertical className="h-3.5 w-3.5" />
                                   </button>
@@ -589,7 +581,7 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
                                       setOpenMenuPlanId(null);
                                       openDetails(p);
                                     }}
-                                    className="w-full px-3.5 py-2 text-[#C2C5CC] hover:bg-[#1E1E24] hover:text-white flex items-center gap-2 cursor-pointer"
+                                    className="w-full px-3.5 py-2 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] flex items-center gap-2 cursor-pointer"
                                   >
                                     <Eye className="h-3.5 w-3.5" /> View Details
                                   </button>
@@ -599,7 +591,7 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
                                       setOpenMenuPlanId(null);
                                       navigateTo(`/platform/tenants?planId=${p._id}`);
                                     }}
-                                    className="w-full px-3.5 py-2 text-[#C2C5CC] hover:bg-[#1E1E24] hover:text-white flex items-center gap-2 cursor-pointer"
+                                    className="w-full px-3.5 py-2 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] flex items-center gap-2 cursor-pointer"
                                   >
                                     <Building2 className="h-3.5 w-3.5" /> View Subscribed Gyms
                                   </button>
@@ -609,7 +601,7 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
                                       setOpenMenuPlanId(null);
                                       openDuplicate(p);
                                     }}
-                                    className="w-full px-3.5 py-2 text-[#C2C5CC] hover:bg-[#1E1E24] hover:text-white flex items-center gap-2 cursor-pointer"
+                                    className="w-full px-3.5 py-2 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] flex items-center gap-2 cursor-pointer"
                                   >
                                     <Copy className="h-3.5 w-3.5" /> Duplicate Plan
                                   </button>
@@ -619,7 +611,7 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
                                       setOpenMenuPlanId(null);
                                       openVersions(p);
                                     }}
-                                    className="w-full px-3.5 py-2 text-[#C2C5CC] hover:bg-[#1E1E24] hover:text-white flex items-center gap-2 cursor-pointer"
+                                    className="w-full px-3.5 py-2 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] flex items-center gap-2 cursor-pointer"
                                   >
                                     <History className="h-3.5 w-3.5" /> Version History
                                   </button>
@@ -630,11 +622,11 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
                                       setPreviewPlanFilter(p);
                                       setShowPricingPreview(true);
                                     }}
-                                    className="w-full px-3.5 py-2 text-[#C2C5CC] hover:bg-[#1E1E24] hover:text-white flex items-center gap-2 cursor-pointer"
+                                    className="w-full px-3.5 py-2 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] flex items-center gap-2 cursor-pointer"
                                   >
                                     <Sparkles className="h-3.5 w-3.5" /> Preview Public Plan
                                   </button>
-                                  <div className="my-1 border-t border-[#202027]" />
+                                  <div className="my-1 border-t border-[var(--border-secondary)]" />
                                   {p.status !== 'PUBLISHED' ? (
                                     <button
                                       type="button"
@@ -642,7 +634,7 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
                                         setOpenMenuPlanId(null);
                                         setStatusConfirm({ plan: p, nextStatus: 'PUBLISHED' });
                                       }}
-                                      className="w-full px-3.5 py-2 text-emerald-400 hover:bg-[#1E1E24] flex items-center gap-2 cursor-pointer"
+                                      className="w-full px-3.5 py-2 text-emerald-400 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
                                     >
                                       <Check className="h-3.5 w-3.5" /> Activate Plan
                                     </button>
@@ -653,7 +645,7 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
                                         setOpenMenuPlanId(null);
                                         setStatusConfirm({ plan: p, nextStatus: 'INACTIVE' });
                                       }}
-                                      className="w-full px-3.5 py-2 text-amber-400 hover:bg-[#1E1E24] flex items-center gap-2 cursor-pointer"
+                                      className="w-full px-3.5 py-2 text-amber-400 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
                                     >
                                       <Archive className="h-3.5 w-3.5" /> Deactivate Plan
                                     </button>
@@ -665,7 +657,7 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
                                         setOpenMenuPlanId(null);
                                         setStatusConfirm({ plan: p, nextStatus: 'ARCHIVED' });
                                       }}
-                                      className="w-full px-3.5 py-2 text-[#C2C5CC] hover:bg-[#1E1E24] flex items-center gap-2 cursor-pointer"
+                                      className="w-full px-3.5 py-2 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
                                     >
                                       <Archive className="h-3.5 w-3.5" /> Archive Plan
                                     </button>
@@ -677,7 +669,7 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
                                         setOpenMenuPlanId(null);
                                         setDeleteConfirm(p);
                                       }}
-                                      className="w-full px-3.5 py-2 text-red-400 hover:bg-[#1E1E24] flex items-center gap-2 cursor-pointer"
+                                      className="w-full px-3.5 py-2 text-red-400 hover:bg-[var(--bg-elevated)] flex items-center gap-2 cursor-pointer"
                                     >
                                       <Trash2 className="h-3.5 w-3.5" /> Delete Plan
                                     </button>
@@ -707,13 +699,13 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
           aria-modal="true"
           aria-label="Plan details"
         >
-          <div className="w-full max-w-lg bg-[#16161A] border-l border-[#2A2A32] h-full overflow-y-auto p-6 space-y-5 text-xs">
+          <div className="w-full max-w-lg bg-[var(--bg-card)] border-l border-[var(--border-primary)] h-full overflow-y-auto p-6 space-y-5 text-xs">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <div className="text-[11px] text-[#9CA0A8]">
+                <div className="text-[11px] text-[var(--text-muted)]">
                   <PlanStatusText status={detailData.plan?.status} /> · {detailData.plan?.isPublic !== false ? 'Public' : 'Private'}
                 </div>
-                <h2 className="text-lg font-bold text-white mt-0.5">{detailData.plan?.name}</h2>
+                <h2 className="text-lg font-bold text-[var(--text-primary)] mt-0.5">{detailData.plan?.name}</h2>
                 {detailData.plan?.displayLabel && (
                   <div className="text-xs text-[#F24B3D]">{detailData.plan.displayLabel}</div>
                 )}
@@ -722,18 +714,18 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
                 type="button"
                 onClick={() => setDetailData(null)}
                 aria-label="Close plan details"
-                className="p-1.5 rounded-lg border border-[#2A2A32] text-[#9CA0A8] hover:text-white cursor-pointer"
+                className="p-1.5 rounded-lg border border-[var(--border-primary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             {detailLoading ? (
-              <div className="text-[#9CA0A8]">Loading plan details...</div>
+              <div className="text-[var(--text-muted)]">Loading plan details...</div>
             ) : (
               <>
                 {detailData.plan?.description && (
-                  <p className="text-[#C2C5CC] leading-relaxed">{detailData.plan.description}</p>
+                  <p className="text-[var(--text-secondary)] leading-relaxed">{detailData.plan.description}</p>
                 )}
 
                 <div className="flex flex-wrap gap-2">
@@ -754,7 +746,7 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
                       setDetailData(null);
                       navigateTo('/platform/features?tab=PLAN_ACCESS');
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-1.5 font-medium text-white cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-1.5 font-medium text-[var(--text-primary)] cursor-pointer"
                   >
                     <ExternalLink className="h-3.5 w-3.5" /> Manage Features
                   </button>
@@ -765,27 +757,27 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
                       setDetailData(null);
                       navigateTo(`/platform/tenants?planId=${id}`);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-1.5 font-medium text-[#C2C5CC] hover:text-white cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-1.5 font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                   >
                     <Building2 className="h-3.5 w-3.5" /> View Subscribed Gyms ({detailData.usage?.activeSubscriptions || 0})
                   </button>
                 </div>
 
-                <div className="rounded-lg border border-[#202027] bg-[#111114] p-3.5 space-y-2">
-                  <div className="font-semibold text-white">Billing & Pricing</div>
-                  <div className="grid grid-cols-2 gap-2 text-[11px] text-[#C2C5CC]">
-                    <div>Monthly: <strong className="text-white">{formatCurrency(detailData.plan?.pricing?.monthly)}</strong></div>
-                    <div>Quarterly: <strong className="text-white">{formatCurrency(detailData.plan?.pricing?.quarterly)}</strong></div>
-                    <div>Half-yearly: <strong className="text-white">{formatCurrency(detailData.plan?.pricing?.halfYearly)}</strong></div>
-                    <div>Annual: <strong className="text-white">{formatCurrency(detailData.plan?.pricing?.annual)}</strong></div>
-                    <div>Setup Fee: <strong className="text-white">{formatCurrency(detailData.plan?.pricing?.setupFee)}</strong></div>
-                    <div>Trial: <strong className="text-white">{detailData.plan?.trialDays || 0} days</strong></div>
+                <div className="rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] p-3.5 space-y-2">
+                  <div className="font-semibold text-[var(--text-primary)]">Billing & Pricing</div>
+                  <div className="grid grid-cols-2 gap-2 text-[11px] text-[var(--text-secondary)]">
+                    <div>Monthly: <strong className="text-[var(--text-primary)]">{formatCurrency(detailData.plan?.pricing?.monthly)}</strong></div>
+                    <div>Quarterly: <strong className="text-[var(--text-primary)]">{formatCurrency(detailData.plan?.pricing?.quarterly)}</strong></div>
+                    <div>Half-yearly: <strong className="text-[var(--text-primary)]">{formatCurrency(detailData.plan?.pricing?.halfYearly)}</strong></div>
+                    <div>Annual: <strong className="text-[var(--text-primary)]">{formatCurrency(detailData.plan?.pricing?.annual)}</strong></div>
+                    <div>Setup Fee: <strong className="text-[var(--text-primary)]">{formatCurrency(detailData.plan?.pricing?.setupFee)}</strong></div>
+                    <div>Trial: <strong className="text-[var(--text-primary)]">{detailData.plan?.trialDays || 0} days</strong></div>
                   </div>
                 </div>
 
-                <div className="rounded-lg border border-[#202027] bg-[#111114] p-3.5 space-y-2">
-                  <div className="font-semibold text-white">Usage Limits</div>
-                  <div className="grid grid-cols-2 gap-2 text-[11px] text-[#C2C5CC]">
+                <div className="rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] p-3.5 space-y-2">
+                  <div className="font-semibold text-[var(--text-primary)]">Usage Limits</div>
+                  <div className="grid grid-cols-2 gap-2 text-[11px] text-[var(--text-secondary)]">
                     <div>{pluralizeLimit(detailData.plan?.limits?.maxBranches ?? 1, 'branch', 'branches')}</div>
                     <div>{pluralizeLimit(detailData.plan?.limits?.maxActiveClients ?? 0, 'member', 'members')}</div>
                     <div>{pluralizeLimit(detailData.plan?.limits?.maxTrainers ?? 0, 'trainer', 'trainers')}</div>
@@ -796,12 +788,12 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
                 </div>
 
                 <div className="space-y-1.5">
-                  <div className="font-semibold text-white">
+                  <div className="font-semibold text-[var(--text-primary)]">
                     Included Features ({detailData.plan?.enabledFeatures?.length || 0})
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {(detailData.plan?.enabledFeatures || []).map((k) => (
-                      <span key={k} className="rounded border border-[#2A2A32] bg-[#111114] px-2 py-1 text-[11px] text-[#C2C5CC]">
+                      <span key={k} className="rounded border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-2 py-1 text-[11px] text-[var(--text-secondary)]">
                         {featureNameMap.get(k) || k}
                       </span>
                     ))}
@@ -823,21 +815,21 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
           aria-modal="true"
           aria-label="Duplicate plan"
         >
-          <form onSubmit={handleDuplicateSubmit} className="w-full max-w-md rounded-xl border border-[#2A2A32] bg-[#16161A] p-6 space-y-4 text-xs">
+          <form onSubmit={handleDuplicateSubmit} className="w-full max-w-md rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4 text-xs">
             <div className="flex items-start justify-between">
               <div>
-                <h3 className="text-base font-bold text-white">Duplicate Plan</h3>
-                <p className="text-[#9CA0A8] mt-0.5">
+                <h3 className="text-base font-bold text-[var(--text-primary)]">Duplicate Plan</h3>
+                <p className="text-[var(--text-muted)] mt-0.5">
                   Creates a new draft copy of "{duplicateModal.name}" without copying existing subscribers or billing history.
                 </p>
               </div>
-              <button type="button" onClick={() => setDuplicateModal(null)} className="text-[#9CA0A8] hover:text-white cursor-pointer">
+              <button type="button" onClick={() => setDuplicateModal(null)} className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer">
                 <X className="h-4 w-4" />
               </button>
             </div>
             {dupError && <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-2.5 text-red-400">{dupError}</div>}
             <div>
-              <label className="block font-medium text-[#C2C5CC] mb-1">New Plan Name *</label>
+              <label className="block font-medium text-[var(--text-secondary)] mb-1">New Plan Name *</label>
               <input
                 required
                 value={dupName}
@@ -845,20 +837,20 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
                   setDupName(e.target.value);
                   setDupCode(suggestPlanCode(e.target.value));
                 }}
-                className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs text-white"
+                className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-xs text-[var(--text-primary)]"
               />
             </div>
             <div>
-              <label className="block font-medium text-[#C2C5CC] mb-1">Plan Code *</label>
+              <label className="block font-medium text-[var(--text-secondary)] mb-1">Plan Code *</label>
               <input
                 required
                 value={dupCode}
                 onChange={(e) => setDupCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''))}
-                className="w-full rounded-lg border border-[#2A2A32] bg-[#111114] px-3 py-2 text-xs font-mono text-white"
+                className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-3 py-2 text-xs font-mono text-[var(--text-primary)]"
               />
             </div>
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setDuplicateModal(null)} className="rounded-lg border border-[#2A2A32] bg-[#111114] px-4 py-2 text-[#C2C5CC] cursor-pointer">
+              <button type="button" onClick={() => setDuplicateModal(null)} className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-4 py-2 text-[var(--text-secondary)] cursor-pointer">
                 Cancel
               </button>
               <button type="submit" disabled={mutating} className="rounded-lg bg-[#D62E1F] px-4 py-2 font-semibold text-white cursor-pointer">
@@ -879,37 +871,37 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
           aria-modal="true"
           aria-label="Plan version history"
         >
-          <div className="w-full max-w-2xl rounded-xl border border-[#2A2A32] bg-[#16161A] p-6 space-y-4 max-h-[85vh] overflow-y-auto text-xs">
+          <div className="w-full max-w-2xl rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4 max-h-[85vh] overflow-y-auto text-xs">
             <div className="flex items-start justify-between">
               <div>
-                <h3 className="text-base font-bold text-white">Version History — {versionsData.plan?.name}</h3>
-                <p className="text-[#9CA0A8] mt-0.5">
+                <h3 className="text-base font-bold text-[var(--text-primary)]">Version History — {versionsData.plan?.name}</h3>
+                <p className="text-[var(--text-muted)] mt-0.5">
                   Restoring an earlier version safely creates a new plan version without altering historical invoices.
                 </p>
               </div>
-              <button type="button" onClick={() => setVersionsData(null)} className="text-[#9CA0A8] hover:text-white cursor-pointer">
+              <button type="button" onClick={() => setVersionsData(null)} className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer">
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             {versionsData.versions.length === 0 ? (
-              <div className="text-[#9CA0A8]">No historical versions recorded yet.</div>
+              <div className="text-[var(--text-muted)]">No historical versions recorded yet.</div>
             ) : (
               <div className="space-y-2.5">
                 {versionsData.versions.map((v, idx) => (
-                  <div key={v._id || v.version} className="rounded-lg border border-[#202027] bg-[#111114] p-3.5 space-y-1.5">
+                  <div key={v._id || v.version} className="rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-secondary)] p-3.5 space-y-1.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="font-semibold text-white">
+                      <div className="font-semibold text-[var(--text-primary)]">
                         Version {v.version} {idx === 0 ? '(Current)' : ''} · {formatCurrency(v.pricing?.monthly)}/month
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="text-[11px] text-[#9CA0A8]">{formatDateTime(v.createdAt)}</span>
+                        <span className="text-[11px] text-[var(--text-muted)]">{formatDateTime(v.createdAt)}</span>
                         {idx > 0 && (
                           <button
                             type="button"
                             disabled={restoringVersion === v.version}
                             onClick={() => handleRestoreVersion(versionsData.plan._id, v.version)}
-                            className="inline-flex items-center gap-1 rounded border border-[#2A2A32] bg-[#16161A] px-2 py-1 text-[11px] font-medium text-white hover:bg-[#1E1E24] cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded border border-[var(--border-primary)] bg-[var(--bg-card)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
                           >
                             <RotateCcw className="h-3 w-3" />
                             <span>{restoringVersion === v.version ? 'Restoring...' : 'Restore'}</span>
@@ -917,7 +909,7 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
                         )}
                       </div>
                     </div>
-                    <div className="text-[11px] text-[#C2C5CC]">
+                    <div className="text-[11px] text-[var(--text-secondary)]">
                       {v.changeSummary || 'Plan configuration updated'} · {v.enabledFeatures?.length || 0} features ·{' '}
                       {pluralizeLimit(v.limits?.maxActiveClients ?? 0, 'member', 'members')}
                       {v.createdBy?.name ? ` · By ${v.createdBy.name}` : ''}
@@ -940,21 +932,21 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
           aria-modal="true"
           aria-label="Confirm plan status change"
         >
-          <div className="w-full max-w-md rounded-xl border border-[#2A2A32] bg-[#16161A] p-6 space-y-4 text-xs">
-            <h3 className="text-base font-bold text-white">
+          <div className="w-full max-w-md rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4 text-xs">
+            <h3 className="text-base font-bold text-[var(--text-primary)]">
               {statusConfirm.nextStatus === 'PUBLISHED'
                 ? 'Activate & Publish Plan'
                 : statusConfirm.nextStatus === 'ARCHIVED'
                   ? 'Archive Plan'
                   : 'Deactivate Plan'}
             </h3>
-            <p className="text-[#C2C5CC] leading-relaxed">
+            <p className="text-[var(--text-secondary)] leading-relaxed">
               {statusConfirm.nextStatus === 'PUBLISHED'
                 ? `Make "${statusConfirm.plan.name}" active so gyms can subscribe to it.`
                 : `Changing "${statusConfirm.plan.name}" to ${statusConfirm.nextStatus.toLowerCase()} prevents new gyms from subscribing and hides it from public pricing. Existing active subscriptions continue uninterrupted and historical financial records remain intact.`}
             </p>
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setStatusConfirm(null)} className="rounded-lg border border-[#2A2A32] bg-[#111114] px-4 py-2 text-[#C2C5CC] cursor-pointer">
+              <button type="button" onClick={() => setStatusConfirm(null)} className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-4 py-2 text-[var(--text-secondary)] cursor-pointer">
                 Cancel
               </button>
               <button type="button" disabled={mutating} onClick={handleConfirmStatus} className="rounded-lg bg-[#D62E1F] px-4 py-2 font-semibold text-white cursor-pointer">
@@ -975,13 +967,13 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
           aria-modal="true"
           aria-label="Confirm plan deletion"
         >
-          <div className="w-full max-w-md rounded-xl border border-[#2A2A32] bg-[#16161A] p-6 space-y-4 text-xs">
-            <h3 className="text-base font-bold text-white">Delete Unused Plan</h3>
-            <p className="text-[#C2C5CC]">
+          <div className="w-full max-w-md rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4 text-xs">
+            <h3 className="text-base font-bold text-[var(--text-primary)]">Delete Unused Plan</h3>
+            <p className="text-[var(--text-secondary)]">
               Are you sure you want to permanently delete "{deleteConfirm.name}"? Plans with any historical subscriptions or billing records cannot be deleted.
             </p>
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setDeleteConfirm(null)} className="rounded-lg border border-[#2A2A32] bg-[#111114] px-4 py-2 text-[#C2C5CC] cursor-pointer">
+              <button type="button" onClick={() => setDeleteConfirm(null)} className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-4 py-2 text-[var(--text-secondary)] cursor-pointer">
                 Cancel
               </button>
               <button type="button" disabled={mutating} onClick={handleConfirmDelete} className="rounded-lg bg-red-600 px-4 py-2 font-semibold text-white cursor-pointer">
@@ -1002,15 +994,15 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
           aria-modal="true"
           aria-label="Public pricing page preview"
         >
-          <div className="w-full max-w-4xl rounded-xl border border-[#2A2A32] bg-[#16161A] p-6 space-y-4 max-h-[88vh] overflow-y-auto text-xs">
+          <div className="w-full max-w-4xl rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 space-y-4 max-h-[88vh] overflow-y-auto text-xs">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-base font-bold text-white">Public Pricing Page Preview</h3>
-                <p className="text-[#9CA0A8] mt-0.5">
+                <h3 className="text-base font-bold text-[var(--text-primary)]">Public Pricing Page Preview</h3>
+                <p className="text-[var(--text-muted)] mt-0.5">
                   Reflects published public plans as gyms see them on the GymOS pricing page.
                 </p>
               </div>
-              <button type="button" onClick={() => setShowPricingPreview(false)} className="text-[#9CA0A8] hover:text-white cursor-pointer">
+              <button type="button" onClick={() => setShowPricingPreview(false)} className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -1022,24 +1014,24 @@ export default function PlatformBillingAdmin({ activePath = '/platform/plans', o
               ).map((p) => (
                 <div
                   key={p._id}
-                  className={`rounded-xl border p-4 space-y-3 bg-[#111114] ${
-                    p.isRecommended ? 'border-[#D62E1F]' : 'border-[#2A2A32]'
+                  className={`rounded-xl border p-4 space-y-3 bg-[var(--bg-secondary)] ${
+                    p.isRecommended ? 'border-[#D62E1F]' : 'border-[var(--border-primary)]'
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-sm text-white">{p.name}</span>
+                    <span className="font-bold text-sm text-[var(--text-primary)]">{p.name}</span>
                     {p.isRecommended && (
                       <span className="rounded bg-[#D62E1F] px-2 py-0.5 text-[10px] font-bold text-white">
                         Recommended
                       </span>
                     )}
                   </div>
-                  <div className="text-2xl font-bold text-white tabular-nums">
+                  <div className="text-2xl font-bold text-[var(--text-primary)] tabular-nums">
                     {formatCurrency(p.pricing?.monthly)}
-                    <span className="text-xs font-normal text-[#9CA0A8]"> / month</span>
+                    <span className="text-xs font-normal text-[var(--text-muted)]"> / month</span>
                   </div>
-                  {p.description && <p className="text-[11px] text-[#9CA0A8]">{p.description}</p>}
-                  <div className="text-[11px] text-[#C2C5CC] space-y-1 pt-2 border-t border-[#202027]">
+                  {p.description && <p className="text-[11px] text-[var(--text-muted)]">{p.description}</p>}
+                  <div className="text-[11px] text-[var(--text-secondary)] space-y-1 pt-2 border-t border-[var(--border-secondary)]">
                     <div>• {pluralizeLimit(p.limits?.maxActiveClients ?? 0, 'member', 'members')}</div>
                     <div>• {pluralizeLimit(p.limits?.maxBranches ?? 1, 'branch', 'branches')}</div>
                     <div>• {p.enabledFeatures?.length || 0} platform features</div>

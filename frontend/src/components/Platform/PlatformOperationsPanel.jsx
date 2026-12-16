@@ -104,13 +104,13 @@ export default function PlatformOperationsPanel({ onNotify, mode = 'all' }) {
   };
 
   return (
-    <div className="rounded-xl border border-[#2A2A32] bg-[#16161A] p-5 space-y-4">
+    <div className="rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-bold text-[#F5F5F7]">
+          <h1 className="text-2xl sm:text-[26px] font-semibold tracking-tight text-[var(--text-primary)]">
             {mode === 'incidents' ? 'Incidents & Operational Alerts' : mode === 'operations' ? 'Operations & Recovery Center' : 'Operations, Recovery & Incident Center'}
-          </h2>
-          <p className="text-xs text-[#9CA0A8]">
+          </h1>
+          <p className="text-sm text-[var(--text-secondary)] mt-0.5">
             {mode === 'incidents'
               ? 'Investigate active operational incidents, acknowledge deduplicated alerts, and record verified resolutions.'
               : 'Manage durable outbox dead-letters, platform-wide migrations, communication/payment health, and historical metrics.'}
@@ -118,13 +118,13 @@ export default function PlatformOperationsPanel({ onNotify, mode = 'all' }) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {visibleTabs.length > 1 && (
-            <div className="inline-flex flex-wrap rounded-lg border border-[#2A2A32] bg-[#111114] p-0.5 text-xs">
+            <div className="inline-flex flex-wrap rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-0.5 text-xs">
               {visibleTabs.map((t) => (
                 <button
                   key={t.id}
                   type="button"
                   onClick={() => setTab(t.id)}
-                  className={`px-2.5 py-1.5 rounded-md font-semibold cursor-pointer ${tab === t.id ? 'bg-[#D62E1F] text-white' : 'text-[#9CA0A8] hover:text-white'}`}
+                  className={`px-2.5 py-1.5 rounded-md font-semibold cursor-pointer ${tab === t.id ? 'bg-[#D62E1F] text-white' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}`}
                 >
                   {t.label}
                 </button>
@@ -134,7 +134,7 @@ export default function PlatformOperationsPanel({ onNotify, mode = 'all' }) {
           <button
             type="button"
             onClick={loadTab}
-            className="inline-flex items-center gap-1 rounded-lg border border-[#2A2A32] bg-[#111114] px-2.5 py-1.5 text-xs text-[#C2C5CC] hover:text-white cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] px-2.5 py-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
           </button>
@@ -143,7 +143,7 @@ export default function PlatformOperationsPanel({ onNotify, mode = 'all' }) {
 
       {tab === 'incidents' && (
         <div className="space-y-4">
-          <form onSubmit={handleCreateIncident} className="grid grid-cols-1 md:grid-cols-5 gap-2 text-xs rounded-lg border border-[#2A2A32] bg-[#111114] p-3">
+          <form onSubmit={handleCreateIncident} className="grid grid-cols-1 md:grid-cols-5 gap-2 text-xs rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-3">
             <input required placeholder="Incident title" value={incForm.title} onChange={(e) => setIncForm((f) => ({ ...f, title: e.target.value }))} className="mm-input md:col-span-2" />
             <input required placeholder="Affected service (e.g. MongoDB)" value={incForm.affectedService} onChange={(e) => setIncForm((f) => ({ ...f, affectedService: e.target.value }))} className="mm-input" />
             <select value={incForm.severity} onChange={(e) => setIncForm((f) => ({ ...f, severity: e.target.value }))} className="mm-select">
@@ -159,23 +159,23 @@ export default function PlatformOperationsPanel({ onNotify, mode = 'all' }) {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
             <div className="space-y-2">
-              <div className="font-semibold text-[#F5F5F7] flex items-center gap-1.5"><ShieldAlert className="h-3.5 w-3.5 text-[#F24B3D]" /> Active &amp; Recent Incidents</div>
+              <div className="font-semibold text-[var(--text-primary)] flex items-center gap-1.5"><ShieldAlert className="h-3.5 w-3.5 text-[#F24B3D]" /> Active &amp; Recent Incidents</div>
               {incidents.length === 0 ? (
-                <div className="rounded-lg border border-[#2A2A32] bg-[#111114] p-4 text-[#9CA0A8]">No incidents recorded.</div>
+                <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-4 text-[var(--text-muted)]">No incidents recorded.</div>
               ) : (
                 incidents.map((inc) => (
-                  <div key={inc._id} className="rounded-lg border border-[#2A2A32] bg-[#111114] p-3 space-y-1.5">
+                  <div key={inc._id} className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-3 space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono font-bold text-[#F5F5F7]">{inc.incidentNumber} • {inc.title}</span>
+                      <span className="font-mono font-bold text-[var(--text-primary)]">{inc.incidentNumber} • {inc.title}</span>
                       <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/35">{inc.status}</span>
                     </div>
-                    <div className="text-[11px] text-[#9CA0A8]">Service: {inc.affectedService} • Severity: {inc.severity}</div>
+                    <div className="text-[11px] text-[var(--text-muted)]">Service: {inc.affectedService} • Severity: {inc.severity}</div>
                     {inc.status !== 'RESOLVED' && (
                       <div className="flex gap-2 pt-1">
                         <button
                           type="button"
                           onClick={() => platformService.updateOperationalIncident(inc._id, { status: 'INVESTIGATING' }).then(loadTab)}
-                          className="rounded border border-[#2A2A32] px-2 py-1 text-[11px] text-[#C2C5CC] hover:text-white cursor-pointer"
+                          className="rounded border border-[var(--border-primary)] px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                         >
                           Investigate
                         </button>
@@ -194,21 +194,21 @@ export default function PlatformOperationsPanel({ onNotify, mode = 'all' }) {
             </div>
 
             <div className="space-y-2">
-              <div className="font-semibold text-[#F5F5F7] flex items-center gap-1.5"><Bell className="h-3.5 w-3.5 text-amber-400" /> Deduplicated Alerts</div>
+              <div className="font-semibold text-[var(--text-primary)] flex items-center gap-1.5"><Bell className="h-3.5 w-3.5 text-amber-400" /> Deduplicated Alerts</div>
               {alerts.length === 0 ? (
-                <div className="rounded-lg border border-[#2A2A32] bg-[#111114] p-4 text-[#9CA0A8]">No operational alerts fired.</div>
+                <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-4 text-[var(--text-muted)]">No operational alerts fired.</div>
               ) : (
                 alerts.map((a) => (
-                  <div key={a._id} className="rounded-lg border border-[#2A2A32] bg-[#111114] p-3 flex items-start justify-between gap-2">
+                  <div key={a._id} className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-3 flex items-start justify-between gap-2">
                     <div>
-                      <div className="font-semibold text-[#F5F5F7]">{a.code} ({a.occurrenceCount}x)</div>
-                      <div className="text-[11px] text-[#9CA0A8]">{a.message}</div>
+                      <div className="font-semibold text-[var(--text-primary)]">{a.code} ({a.occurrenceCount}x)</div>
+                      <div className="text-[11px] text-[var(--text-muted)]">{a.message}</div>
                     </div>
                     {a.status === 'FIRING' ? (
                       <button
                         type="button"
                         onClick={() => platformService.acknowledgeOperationalAlert(a._id).then(loadTab)}
-                        className="rounded border border-[#2A2A32] px-2 py-1 text-[11px] text-[#C2C5CC] hover:text-white cursor-pointer shrink-0"
+                        className="rounded border border-[var(--border-primary)] px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
                       >
                         Acknowledge
                       </button>
@@ -226,7 +226,7 @@ export default function PlatformOperationsPanel({ onNotify, mode = 'all' }) {
       {tab === 'outbox' && (
         <div className="space-y-3 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap gap-3 text-[#C2C5CC]">
+            <div className="flex flex-wrap gap-3 text-[var(--text-secondary)]">
               <span>Pending: <strong>{outbox.counts?.PENDING || 0}</strong></span>
               <span>Processing: <strong>{outbox.counts?.PROCESSING || 0}</strong></span>
               <span className="text-rose-300">Dead Letter: <strong>{outbox.counts?.DEAD_LETTER || 0}</strong></span>
@@ -245,14 +245,14 @@ export default function PlatformOperationsPanel({ onNotify, mode = 'all' }) {
               </thead>
               <tbody>
                 {(outbox.items || []).length === 0 ? (
-                  <tr><td colSpan={6} className="text-center text-[#9CA0A8] py-6">No matching outbox events.</td></tr>
+                  <tr><td colSpan={6} className="text-center text-[var(--text-muted)] py-6">No matching outbox events.</td></tr>
                 ) : (
                   (outbox.items || []).map((ev) => (
                     <tr key={ev._id}>
-                      <td className="font-mono text-[#F5F5F7]">{ev.eventType}</td>
+                      <td className="font-mono text-[var(--text-primary)]">{ev.eventType}</td>
                       <td>{ev.tenantName}</td>
                       <td>{ev.status}</td>
-                      <td className="text-[#9CA0A8]">{ev.failureClass || '—'}</td>
+                      <td className="text-[var(--text-muted)]">{ev.failureClass || '—'}</td>
                       <td className="max-w-xs truncate text-rose-300">{ev.lastError || '—'}</td>
                       <td className="text-right">
                         {ev.retryEligible ? (
@@ -265,12 +265,12 @@ export default function PlatformOperationsPanel({ onNotify, mode = 'all' }) {
                               onNotify?.('Outbox event re-queued.', 'success');
                               loadTab();
                             }}
-                            className="inline-flex items-center gap-1 rounded border border-[#2A2A32] px-2 py-1 text-[11px] text-[#C2C5CC] hover:text-white cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded border border-[var(--border-primary)] px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                           >
                             <RotateCcw className="h-3 w-3" /> Retry
                           </button>
                         ) : (
-                          <span className="text-[#9CA0A8]">—</span>
+                          <span className="text-[var(--text-muted)]">—</span>
                         )}
                       </td>
                     </tr>
@@ -300,11 +300,11 @@ export default function PlatformOperationsPanel({ onNotify, mode = 'all' }) {
               </thead>
               <tbody>
                 {migrations.length === 0 ? (
-                  <tr><td colSpan={5} className="text-center text-[#9CA0A8] py-6">No migration sessions found.</td></tr>
+                  <tr><td colSpan={5} className="text-center text-[var(--text-muted)] py-6">No migration sessions found.</td></tr>
                 ) : (
                   migrations.map((m) => (
                     <tr key={m._id}>
-                      <td><div className="font-semibold text-[#F5F5F7]">{m.tenantName}</div><div className="text-[11px] text-[#9CA0A8]">{m.branchName}</div></td>
+                      <td><div className="font-semibold text-[var(--text-primary)]">{m.tenantName}</div><div className="text-[11px] text-[var(--text-muted)]">{m.branchName}</div></td>
                       <td>{m.title}</td>
                       <td>{m.status} {m.isStalled && <span className="text-rose-300 font-bold">(STALLED)</span>}</td>
                       <td>{m.progressPct}% ({m.counts?.importedRows || 0}/{m.counts?.totalRows || 0})</td>
@@ -319,7 +319,7 @@ export default function PlatformOperationsPanel({ onNotify, mode = 'all' }) {
                               onNotify?.('Migration re-queued.', 'success');
                               loadTab();
                             }}
-                            className="rounded border border-[#2A2A32] px-2 py-1 text-[11px] text-[#C2C5CC] hover:text-white cursor-pointer"
+                            className="rounded border border-[var(--border-primary)] px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                           >
                             Retry
                           </button>
@@ -336,22 +336,22 @@ export default function PlatformOperationsPanel({ onNotify, mode = 'all' }) {
 
       {tab === 'comms' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-          <div className="rounded-lg border border-[#2A2A32] bg-[#111114] p-3 space-y-2">
-            <div className="font-semibold text-[#F5F5F7]">Communication Channels (Last 7d)</div>
-            <div className="text-[#C2C5CC] space-y-1">
+          <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-3 space-y-2">
+            <div className="font-semibold text-[var(--text-primary)]">Communication Channels (Last 7d)</div>
+            <div className="text-[var(--text-secondary)] space-y-1">
               <div>In-App: <strong>{commHealth?.channelsConfigured?.inAppEnabled ? 'ENABLED' : 'DISABLED'}</strong></div>
               <div>Email (SMTP): <strong>{commHealth?.channelsConfigured?.emailEnabled ? 'CONFIGURED' : 'NOT_CONFIGURED'}</strong></div>
               <div>WhatsApp: <strong>{commHealth?.channelsConfigured?.whatsappEnabled ? 'CONFIGURED' : 'NOT_CONFIGURED'}</strong></div>
               <div>SMS: <strong>{commHealth?.channelsConfigured?.smsEnabled ? 'CONFIGURED' : 'NOT_CONFIGURED'}</strong></div>
             </div>
           </div>
-          <div className="rounded-lg border border-[#2A2A32] bg-[#111114] p-3 space-y-2">
-            <div className="font-semibold text-[#F5F5F7]">Ambiguous Refunds &amp; Failed Webhooks</div>
-            <div className="text-[#C2C5CC]">
+          <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-secondary)] p-3 space-y-2">
+            <div className="font-semibold text-[var(--text-primary)]">Ambiguous Refunds &amp; Failed Webhooks</div>
+            <div className="text-[var(--text-secondary)]">
               Pending/Failed Refunds: <strong>{payHealth?.pendingOrFailedRefunds?.length || 0}</strong> • Failed Webhooks: <strong>{payHealth?.failedWebhooks?.length || 0}</strong>
             </div>
             {(payHealth?.pendingOrFailedRefunds || []).map((r) => (
-              <div key={r._id} className="flex items-center justify-between border-t border-[#2A2A32] pt-1.5">
+              <div key={r._id} className="flex items-center justify-between border-t border-[var(--border-primary)] pt-1.5">
                 <span>{r.tenantName} • ₹{r.amount} ({r.refundStatus})</span>
                 {r.refundStatus === 'REQUESTED' && (
                   <button
@@ -377,7 +377,7 @@ export default function PlatformOperationsPanel({ onNotify, mode = 'all' }) {
       {tab === 'history' && (
         <div className="space-y-3 text-xs">
           <div className="flex items-center justify-between">
-            <span className="text-[#9CA0A8]">Scope: {history.scope || 'INSTANCE_LOCAL'} ({history.instanceId || 'local'})</span>
+            <span className="text-[var(--text-muted)]">Scope: {history.scope || 'INSTANCE_LOCAL'} ({history.instanceId || 'local'})</span>
             <select value={range} onChange={(e) => setRange(e.target.value)} className="mm-select">
               <option value="1h">Last 1 Hour</option>
               <option value="24h">Last 24 Hours</option>
@@ -392,7 +392,7 @@ export default function PlatformOperationsPanel({ onNotify, mode = 'all' }) {
               </thead>
               <tbody>
                 {(history.buckets || []).length === 0 ? (
-                  <tr><td colSpan={6} className="text-center text-[#9CA0A8] py-6">No historical metric buckets recorded for this window yet.</td></tr>
+                  <tr><td colSpan={6} className="text-center text-[var(--text-muted)] py-6">No historical metric buckets recorded for this window yet.</td></tr>
                 ) : (
                   (history.buckets || []).slice(-20).reverse().map((b) => (
                     <tr key={b._id || b.bucketStart}>
