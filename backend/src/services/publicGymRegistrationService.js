@@ -610,18 +610,243 @@ async function finalizePendingRegistration({ pendingReg, paymentId, signature = 
         throw err;
       }
 
-      // Check whether a partial prior non-transactional attempt already created records (recovery safety)
+      // Idempotent reconciliation: check if a prior attempt or existing workspace already owns this gym/owner
+      const isSandbox = claimed.environment === 'SANDBOX' || claimed.payment?.provider === 'SANDBOX';
+      let existingTenant = claimed.activatedTenantId
+        ? await Tenant.findById(claimed.activatedTenantId).session(session || null)
+        : null;
       let existingUser = await User.findOne({ email: claimed.owner.email }).session(session || null);
-      if (existingUser) {
-        const err = new Error('An account with this email address already exists. Please sign in or use a different email address.');
+
+      if (!existingTenant && existingUser?.tenantId) {
+        const candidateTenant = await Tenant.findById(existingUser.tenantId).session(session || null);
+        if (candidateTenant) {
+          const sameName =
+            String(candidateTenant.name || '').trim().toLowerCase() ===
+            String(claimed.gym?.name || '').trim().toLowerCase();
+          const sameEmail =
+            String(candidateTenant.contactEmail || '').trim().toLowerCase() ===
+            String(claimed.gym?.email || '').trim().toLowerCase();
+          if (sameName || sameEmail || ['ADMIN', 'GYM_OWNER'].includes(existingUser.role)) {
+            existingTenant = candidateTenant;
+          }
+        }
+      }
+
+      if (existingUser && !existingTenant) {
+        const err = new Error('An account with this email address already exists on another workspace. Please sign in or use a different email address.');
         err.statusCode = 409;
         throw err;
+      }
+
+      if (existingTenant) {
+        let branch = await Branch.findOne({ tenantId: existingTenant._id }).sort({ createdAt: 1 }).session(session || null);
+        if (!branch) {
+          const branchCodeBase = (claimed.gym.city || 'MAIN').replace(/[^a-zA-Z0-9]/g, '').slice(0, 4).toUpperCase() || 'MAIN';
+          [branch] = await Branch.create(
+            [
+              {
+                tenantId: existingTenant._id,
+                name: claimed.branch.name || `${existingTenant.name} Main`,
+                city: claimed.gym.city || existingTenant.city,
+                code: `${branchCodeBase}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`,
+                address: claimed.branch.address || claimed.gym.address || existingTenant.address,
+                phone: claimed.branch.phone || claimed.gym.phone || existingTenant.contactPhone,
+                email: claimed.gym.email || existingTenant.contactEmail,
+                openingHours: claimed.branch.openingHours,
+                operatingSchedule: claimed.branch.operatingSchedule || null,
+                timezone: claimed.branch.timezone || 'Asia/Kolkata',
+                isActive: existingTenant.status === 'ACTIVE',
+              },
+            ],
+            opts
+          );
+        }
+
+        let ownerUser = existingUser;
+        if (!ownerUser) {
+          ownerUser = await User.findOne({ tenantId: existingTenant._id, role: { $in: ['ADMIN', 'GYM_OWNER'] } }).session(session || null);
+        }
+        if (!ownerUser) {
+          ownerUser = new User({
+            tenantId: existingTenant._id,
+            branchId: branch._id,
+            name: claimed.owner.name,
+            email: claimed.owner.email,
+            phone: claimed.owner.phone,
+            password: claimed.owner.passwordHash,
+            role: 'ADMIN',
+            status: 'ACTIVE',
+            activationUsedAt: new Date(),
+          });
+          ownerUser.$locals.skipPasswordHash = true;
+          await ownerUser.save(opts);
+        }
+
+        const now = new Date();
+        const months = INTERVAL_MONTHS[claimed.billingInterval] || 1;
+        const periodEnd = addMonths(now, months);
+
+        let subscription = await SaasSubscription.findOne({ tenantId: existingTenant._id })
+          .sort({ createdAt: -1 })
+          .session(session || null);
+        if (!subscription) {
+          const subscriptionNumber = `SUB-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}-${crypto
+            .randomBytes(3)
+            .toString('hex')
+            .toUpperCase()}`;
+          [subscription] = await SaasSubscription.create(
+            [
+              {
+                subscriptionNumber,
+                tenantId: existingTenant._id,
+                planId: plan._id,
+                billingInterval: claimed.billingInterval,
+                status: 'ACTIVE',
+                startDate: now,
+                currentPeriodStart: now,
+                currentPeriodEnd: periodEnd,
+                nextBillingDate: periodEnd,
+                autoRenew: true,
+                planHistory: [
+                  {
+                    fromPlanId: null,
+                    toPlanId: plan._id,
+                    action: 'INITIAL',
+                    reason: `Reconciled registration (${claimed.registrationRef})`,
+                    effectiveAt: now,
+                  },
+                ],
+              },
+            ],
+            opts
+          );
+        }
+
+        let existingPayment = await SaasPayment.findOne({
+          tenantId: existingTenant._id,
+          $or: [
+            ...(paymentId ? [{ providerPaymentId: paymentId }] : []),
+            ...(claimed.payment?.orderId ? [{ providerOrderId: claimed.payment.orderId }] : []),
+            { 'metadata.registrationRef': claimed.registrationRef },
+          ],
+        }).session(session || null);
+
+        let invoice = existingPayment?.invoiceId
+          ? await SaasInvoice.findById(existingPayment.invoiceId).session(session || null)
+          : await SaasInvoice.findById(claimed.activatedInvoiceId).session(session || null);
+
+        if (!invoice) {
+          const invoiceNumber = `SAAS-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}-${crypto
+            .randomBytes(3)
+            .toString('hex')
+            .toUpperCase()}`;
+          [invoice] = await SaasInvoice.create(
+            [
+              {
+                tenantId: existingTenant._id,
+                subscriptionId: subscription._id,
+                planId: plan._id,
+                invoiceNumber,
+                planName: plan.name,
+                environment: isSandbox ? 'SANDBOX' : 'LIVE',
+                isTestInvoice: isSandbox,
+                billingInterval: claimed.billingInterval,
+                customerInfo: {
+                  name: existingTenant.name,
+                  email: existingTenant.contactEmail,
+                  phone: existingTenant.contactPhone,
+                  address: existingTenant.address,
+                  city: existingTenant.city,
+                  state: existingTenant.state,
+                  country: existingTenant.country,
+                  gstin: existingTenant.gstin || '',
+                },
+                subtotal: claimed.pricing.baseAmount,
+                discountAmount: 0,
+                taxableAmount: claimed.pricing.baseAmount,
+                taxConfig: {
+                  gstEnabled: claimed.pricing.taxRate > 0,
+                  gstRatePercent: claimed.pricing.taxRate,
+                  igstAmount: claimed.pricing.taxAmount,
+                },
+                taxAmount: claimed.pricing.taxAmount,
+                totalAmount: claimed.pricing.totalAmount,
+                currency: claimed.pricing.currency,
+                status: 'PAID',
+                periodStart: now,
+                periodEnd,
+                paidAt: claimed.payment?.paidAt || now,
+                lineItems: [
+                  {
+                    description: `${plan.name} (${claimed.billingInterval}) — Reconciled Gym Subscription`,
+                    quantity: 1,
+                    unitPrice: claimed.pricing.baseAmount,
+                    amount: claimed.pricing.baseAmount,
+                  },
+                ],
+              },
+            ],
+            opts
+          );
+        }
+
+        if (!existingPayment) {
+          await SaasPayment.create(
+            [
+              {
+                tenantId: existingTenant._id,
+                subscriptionId: subscription._id,
+                invoiceId: invoice._id,
+                planId: plan._id,
+                billingInterval: claimed.billingInterval,
+                amount: claimed.pricing.totalAmount,
+                amountPaise: Math.round(claimed.pricing.totalAmount * 100),
+                currency: claimed.pricing.currency,
+                environment: isSandbox ? 'SANDBOX' : 'LIVE',
+                isTestTransaction: isSandbox,
+                provider: claimed.payment.provider,
+                providerOrderId: claimed.payment.orderId,
+                providerPaymentId: paymentId,
+                providerSignature: signature || '',
+                status: 'CAPTURED',
+                paidAt: claimed.payment?.paidAt || now,
+                metadata: { source: `${source}_RECONCILED`, registrationRef: claimed.registrationRef },
+              },
+            ],
+            opts
+          );
+        }
+
+        await PendingGymRegistration.updateOne(
+          { _id: claimed._id },
+          {
+            $set: {
+              status: 'COMPLETED',
+              activatedTenantId: existingTenant._id,
+              activatedOwnerUserId: ownerUser._id,
+              activatedBranchId: branch._id,
+              activatedSubscriptionId: subscription._id,
+              activatedInvoiceId: invoice._id,
+              'payment.failureReason': '',
+            },
+          },
+          opts
+        );
+
+        return {
+          tenant: existingTenant,
+          branch,
+          ownerUser,
+          subscription,
+          invoice,
+          plan,
+          reconciledExisting: true,
+        };
       }
 
       const finalSlug = await generateUniqueSlug(claimed.gym.name, claimed.gym.slug);
       const bridgeKey = crypto.randomBytes(24).toString('hex');
       const currencySymbol = claimed.branch.currency === 'USD' ? '$' : '₹';
-      const isSandbox = claimed.environment === 'SANDBOX' || claimed.payment?.provider === 'SANDBOX';
 
       const [tenant] = await Tenant.create(
         [
@@ -974,6 +1199,7 @@ async function finalizePendingRegistration({ pendingReg, paymentId, signature = 
 
   return {
     registrationRef: claimed.registrationRef,
+    reconciledExisting: Boolean(provisioned.reconciledExisting),
     token,
     user: {
       ...freshUser,

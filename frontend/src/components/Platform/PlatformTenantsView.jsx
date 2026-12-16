@@ -331,11 +331,22 @@ export default function PlatformTenantsView({
                         <td className="py-2.5 pr-3 font-mono">{reg.planId?.name || '—'} ({reg.environment})</td>
                         <td className="py-2.5 pr-3 font-mono text-amber-300">{reg.payment?.status || 'PENDING'}</td>
                         <td className="py-2.5 pr-3">
-                          <div className="font-mono text-white">{reg.provisioningStatus || 'PENDING'}</div>
-                          {reg.provisioningError && <div className="text-rose-400 text-[11px]">{reg.provisioningError}</div>}
+                          <div className="font-mono text-white">{reg.provisioningStatus || reg.status || 'PENDING'}</div>
+                          {(reg.failureReason || reg.payment?.failureReason || reg.provisioningError) && (
+                            <div className="text-rose-400 text-[11px] max-w-xs truncate" title={reg.failureReason || reg.payment?.failureReason || reg.provisioningError}>
+                              {reg.failureReason || reg.payment?.failureReason || reg.provisioningError}
+                            </div>
+                          )}
+                          {(reg.lastAttemptAt || reg.updatedAt) && (
+                            <div className="text-[10px] text-[#9CA0A8] font-mono">
+                              Updated: {formatDate(reg.lastAttemptAt || reg.updatedAt)}
+                            </div>
+                          )}
                         </td>
-                        <td className="py-2.5 text-right">
-                          {reg.payment?.status === 'CAPTURED' && reg.provisioningStatus !== 'PROVISIONED' && (
+                        <td className="py-2.5 text-right space-x-1.5">
+                          {reg.payment?.status === 'CAPTURED' &&
+                            (reg.provisioningStatus || reg.status) !== 'COMPLETED' &&
+                            (reg.provisioningStatus || reg.status) !== 'PROVISIONED' && (
                             <button
                               type="button"
                               onClick={async () => {
@@ -352,10 +363,10 @@ export default function PlatformTenantsView({
                               <RotateCcw className="h-3 w-3" /> Retry Provisioning
                             </button>
                           )}
-                          {reg.provisionedTenantId && (
+                          {(reg.activatedTenantId || reg.provisionedTenantId) && (
                             <button
                               type="button"
-                              onClick={() => onOpenDetail(reg.provisionedTenantId)}
+                              onClick={() => onOpenDetail(reg.activatedTenantId || reg.provisionedTenantId)}
                               className="rounded-lg border border-[#2A2A32] px-2.5 py-1 text-[11px] text-white hover:border-[#F24B3D] cursor-pointer"
                             >
                               Open Gym
@@ -504,12 +515,12 @@ export default function PlatformTenantsView({
         </div>
       )}
 
-      {/* Empty Search vs Genuinely Zero Tenants */}
+      {/* Empty Search vs Environment-Scoped vs Genuinely Zero Tenants */}
       {!loading && !error && items.length === 0 && (
         <div className="rounded-lg border border-[#2A2A32] bg-[#16161A] p-8 text-center space-y-3">
           {hasFilters ? (
             <>
-              <p className="text-sm font-bold text-white">No tenants found</p>
+              <p className="text-sm font-bold text-white">No gyms found</p>
               <p className="text-xs text-[#9CA0A8]">Try adjusting your search query or status filter.</p>
               <button
                 type="button"
@@ -518,6 +529,13 @@ export default function PlatformTenantsView({
               >
                 Clear search
               </button>
+            </>
+          ) : (tenantsData?.countsByEnvironment?.total || 0) > 0 ? (
+            <>
+              <p className="text-sm font-bold text-white">No gyms in this environment scope</p>
+              <p className="text-xs text-[#9CA0A8]">
+                {tenantsData.countsByEnvironment.live} Production gym(s) and {tenantsData.countsByEnvironment.sandbox} Sandbox gym(s) exist.
+              </p>
             </>
           ) : (
             <>
