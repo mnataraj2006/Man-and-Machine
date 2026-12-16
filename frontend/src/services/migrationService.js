@@ -256,6 +256,14 @@ export const migrationService = {
     return handleRes(res);
   },
 
+  deleteDraftSession: async (sessionId) => {
+    const res = await fetch(`${BASE_URL}/migration/sessions/${sessionId}`, {
+      method: 'DELETE',
+      headers: jsonHeaders(),
+    });
+    return handleRes(res);
+  },
+
   previewLegacyIdRecovery: async (branchId = '') => {
     const qs = branchId && branchId !== 'ALL' ? `?branchId=${encodeURIComponent(branchId)}` : '';
     const res = await fetch(`${BASE_URL}/migration/reconcile-legacy-ids/preview${qs}`, {

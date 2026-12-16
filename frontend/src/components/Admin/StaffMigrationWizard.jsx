@@ -118,6 +118,7 @@ function formatFileSize(bytes) {
 
 export default function StaffMigrationWizard({
   initialSessionId = null,
+  initialWizardOpen = false,
   branches = [],
   devices = [],
   sessions = [],
@@ -126,7 +127,7 @@ export default function StaffMigrationWizard({
   onBackToEntry,
   onDownloadTemplate,
 }) {
-  const [mode, setMode] = useState(initialSessionId ? 'wizard' : 'landing');
+  const [mode, setMode] = useState(initialSessionId || initialWizardOpen ? 'wizard' : 'landing');
   const [step, setStep] = useState(1);
   const [session, setSession] = useState(null);
   const [file, setFile] = useState(null);

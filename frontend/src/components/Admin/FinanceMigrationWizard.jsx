@@ -156,13 +156,14 @@ export default function FinanceMigrationWizard({
   branches = [],
   sessions = [],
   sessionId = null,
+  initialWizardOpen = false,
   onSessionChange,
   onOpenFinanceSession,
   onDownloadTemplate,
   onExitWizard,
 }) {
   const fileInputRef = useRef(null);
-  const [wizardActive, setWizardActive] = useState(Boolean(sessionId));
+  const [wizardActive, setWizardActive] = useState(Boolean(sessionId || initialWizardOpen));
   const [step, setStep] = useState(1);
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(false);

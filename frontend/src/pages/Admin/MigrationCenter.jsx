@@ -1,51 +1,82 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
   Building2,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Clock,
   Download,
   FileSpreadsheet,
   Fingerprint,
   History,
   Play,
+  Plus,
   Receipt,
   RefreshCw,
   RotateCcw,
   Search,
+  Trash2,
   Upload,
   Users,
   UserCheck,
+  X,
 } from 'lucide-react';
 import { migrationService } from '../../services/migrationService';
 import { useAdmin } from '../../components/Admin/AdminLayout';
 import StaffMigrationWizard from '../../components/Admin/StaffMigrationWizard.jsx';
 import FinanceMigrationWizard from '../../components/Admin/FinanceMigrationWizard.jsx';
 import MigrationResultsPanel from '../../components/Admin/MigrationResultsPanel.jsx';
-import MigrationHistoryTable from '../../components/Admin/MigrationHistoryTable.jsx';
+import MigrationStepper from '../../components/Admin/Migration/MigrationStepper.jsx';
+import MigrationFileDropzone from '../../components/Admin/Migration/MigrationFileDropzone.jsx';
+import UnifiedMigrationHistory, { getReconciledCounts } from '../../components/Admin/Migration/UnifiedMigrationHistory.jsx';
+import MigrationLandingView from '../../components/Admin/Migration/MigrationLandingView.jsx';
 import DeviceConnectivityBadge, { resolveDeviceConnectivity } from '../../components/Admin/DeviceConnectivityBadge.jsx';
 import { formatMigrationStatus, toneClasses } from '../../utils/migrationStatus.js';
 
 const STEPS = [
-  { id: 1, title: 'Upload file' },
-  { id: 2, title: 'Map and review records' },
-  { id: 3, title: 'Select branch and devices' },
-  { id: 4, title: 'Review and confirm' },
-  { id: 5, title: 'Migration results' },
+  { id: 1, label: 'Upload file', title: 'Upload file' },
+  { id: 2, label: 'Map & validate records', title: 'Map and review records' },
+  { id: 3, label: 'Configure branch & devices', title: 'Select branch and devices' },
+  { id: 4, label: 'Review & confirm', title: 'Review and confirm' },
+  { id: 5, label: 'Import & results', title: 'Migration results' },
 ];
 
 const CATEGORIES = ['MEMBERS', 'MEMBERSHIPS', 'PAYMENTS', 'ATTENDANCE', 'TRAINERS', 'EMPLOYEES'];
 const TOKEN_KEY = 'mm_auth_token';
+const VALID_TABS = new Set(['overview', 'members', 'employees', 'finance', 'history']);
+const DRAFT_STATUSES = new Set([
+  'DRAFT',
+  'UPLOADING',
+  'DISCOVERING',
+  'MAPPING',
+  'VALIDATING',
+  'REVIEW_REQUIRED',
+  'READY',
+  'APPROVED',
+  'PAUSED',
+]);
 
 export default function MigrationCenter() {
   const { branches: adminBranches, selectedBranch, user } = useAdmin();
   const [searchParams, setSearchParams] = useSearchParams();
   const [advancedMenuOpen, setAdvancedMenuOpen] = useState(false);
+  const [newMigrationMenuOpen, setNewMigrationMenuOpen] = useState(false);
+  const newMigMenuRef = useRef(null);
+  const advMenuRef = useRef(null);
 
-  const [view, setView] = useState(searchParams.get('sessionId') ? 'wizard' : 'entry'); // entry | wizard | staff_wizard | finance_wizard | history | templates
+  const initialTab = VALID_TABS.has(searchParams.get('tab'))
+    ? searchParams.get('tab')
+    : searchParams.get('sessionId')
+      ? 'members'
+      : 'overview';
+  const [activeTab, setActiveTab] = useState(initialTab);
+  const [memberWizardOpen, setMemberWizardOpen] = useState(Boolean(searchParams.get('sessionId')));
+  const [staffWizardOpen, setStaffWizardOpen] = useState(false);
+  const [financeWizardOpen, setFinanceWizardOpen] = useState(false);
   const [staffSessionId, setStaffSessionId] = useState(null);
   const [financeSessionId, setFinanceSessionId] = useState(null);
   const [step, setStep] = useState(1);
@@ -536,42 +567,349 @@ export default function MigrationCenter() {
 
   const canRepairIds = ['GYM_OWNER', 'GYM_ADMIN', 'ADMIN'].includes(user?.role || 'ADMIN');
 
+  // Keep tab synced with browser back/forward navigation
+  useEffect(() => {
+    const urlTab = searchParams.get('tab');
+    if (urlTab && VALID_TABS.has(urlTab) && urlTab !== activeTab) {
+      setActiveTab(urlTab);
+    }
+  }, [searchParams]);
+
+  // Close header menus on outside click / Escape
+  useEffect(() => {
+    const close = () => {
+      setAdvancedMenuOpen(false);
+      setNewMigrationMenuOpen(false);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') close();
+    };
+    document.addEventListener('click', close);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('click', close);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, []);
+
+  const hasUnsavedWizardProgress =
+    (memberWizardOpen && activeSession && DRAFT_STATUSES.has(activeSession.status)) ||
+    (staffWizardOpen && staffSessionId) ||
+    (financeWizardOpen && financeSessionId);
+
+  const navigateTab = (nextTab) => {
+    if (nextTab === activeTab) return;
+    if (hasUnsavedWizardProgress) {
+      const ok = window.confirm(
+        'You have an unfinished migration wizard open. Your draft progress is saved and can be resumed later. Leave this wizard?'
+      );
+      if (!ok) return;
+    }
+    setActiveTab(nextTab);
+    setMemberWizardOpen(false);
+    setStaffWizardOpen(false);
+    setFinanceWizardOpen(false);
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set('tab', nextTab);
+    nextParams.delete('sessionId');
+    setSearchParams(nextParams);
+  };
+
+  const startMigrationForType = (type) => {
+    setNewMigrationMenuOpen(false);
+    const nextParams = new URLSearchParams(searchParams);
+    if (type === 'MEMBERS') {
+      setActiveSession(null);
+      setUploadFile(null);
+      setStep(1);
+      setActiveTab('members');
+      setMemberWizardOpen(true);
+      nextParams.set('tab', 'members');
+    } else if (type === 'STAFF') {
+      setStaffSessionId(null);
+      setActiveTab('employees');
+      setStaffWizardOpen(true);
+      nextParams.set('tab', 'employees');
+    } else if (type === 'FINANCE') {
+      setFinanceSessionId(null);
+      setActiveTab('finance');
+      setFinanceWizardOpen(true);
+      nextParams.set('tab', 'finance');
+    }
+    nextParams.delete('sessionId');
+    setSearchParams(nextParams);
+  };
+
+  const handleOpenMigrationSession = (s) => {
+    const mType = String(s?.migrationType || 'MEMBERS').toUpperCase();
+    const isFinished = ['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'ROLLED_BACK'].includes(s.status);
+    if (mType === 'FINANCE') {
+      setFinanceSessionId(s._id);
+      setActiveTab('finance');
+      setFinanceWizardOpen(true);
+      setSearchParams({ tab: 'finance' });
+    } else if (mType === 'STAFF') {
+      setStaffSessionId(s._id);
+      setActiveTab('employees');
+      setStaffWizardOpen(true);
+      setSearchParams({ tab: 'employees' });
+    } else {
+      setActiveTab('members');
+      setMemberWizardOpen(true);
+      setSearchParams({ tab: 'members', sessionId: s._id });
+      refreshActiveSession(s._id).then(() => {
+        setStep(isFinished ? 5 : Math.min(4, Math.max(2, Number(s.currentStep || 2))));
+      });
+    }
+  };
+
+  const handleDownloadSessionErrors = async (s) => {
+    try {
+      const token = localStorage.getItem(TOKEN_KEY);
+      const res = await fetch(migrationService.downloadErrorReportUrl(s._id), {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error('Unable to download report.');
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `migration-report-${s._id}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err.message || 'Failed to download migration report.');
+    }
+  };
+
+  const handleRetrySessionFailed = async (s) => {
+    try {
+      const res = await migrationService.retryFailedImports(s._id, { retryAllEligible: true });
+      setNotice(res.message || 'Retried failed records.');
+      await loadInitialData();
+    } catch (err) {
+      setError(err.message || 'Failed to retry failed records.');
+    }
+  };
+
+  const handleCancelMigrationSession = async (s) => {
+    if (!window.confirm(`Cancel migration "${s.name}"? Uncommitted records will not be imported.`)) return;
+    try {
+      await migrationService.cancelSession(s._id);
+      setNotice(`Migration "${s.name}" cancelled.`);
+      await loadInitialData();
+    } catch (err) {
+      setError(err.message || 'Failed to cancel migration.');
+    }
+  };
+
+  const handleDeleteMigrationDraft = async (s) => {
+    if (!window.confirm(`Remove unfinished draft "${s.name}"? Completed migrations and business records are never affected.`)) {
+      return;
+    }
+    try {
+      await migrationService.deleteDraftSession(s._id);
+      setNotice(`Draft "${s.name}" removed.`);
+      if (activeSession?._id === s._id) {
+        setActiveSession(null);
+        setMemberWizardOpen(false);
+      }
+      await loadInitialData();
+    } catch (err) {
+      setError(err.message || 'Failed to remove draft.');
+    }
+  };
+
+  const overviewStats = useMemo(() => {
+    const totalMigrations = sessions.length;
+    const completed = sessions.filter((s) => s.status === 'COMPLETED').length;
+    const active = sessions.filter((s) => DRAFT_STATUSES.has(s.status) || s.status === 'RUNNING').length;
+    const totalImported = sessions
+      .filter((s) => s.status !== 'ROLLED_BACK')
+      .reduce((acc, s) => acc + getReconciledCounts(s).imported, 0);
+    const bioIssues = sessions.filter((s) => {
+      if (String(s.migrationType || '').toUpperCase() === 'FINANCE') return false;
+      const bs = s.biometricSyncSummary || {};
+      return Number(bs.failed || 0) > 0 || Number(bs.queued || 0) > 0 || Number(bs.processing || 0) > 0;
+    });
+    return { totalMigrations, completed, active, totalImported, bioIssues };
+  }, [sessions]);
+
+  const unfinishedSessions = useMemo(
+    () => sessions.filter((s) => DRAFT_STATUSES.has(s.status) || s.status === 'RUNNING'),
+    [sessions]
+  );
+
+  const memberStats = useMemo(() => {
+    const ms = sessions.filter((s) => String(s.migrationType || 'MEMBERS').toUpperCase() === 'MEMBERS');
+    return [
+      { label: 'Member Migrations', value: ms.length },
+      { label: 'Records Imported', value: ms.filter((s) => s.status !== 'ROLLED_BACK').reduce((a, s) => a + getReconciledCounts(s).imported, 0), accent: 'text-emerald-700', sub: 'Cumulative (excl. rolled back)' },
+      { label: 'Completed', value: ms.filter((s) => s.status === 'COMPLETED').length, accent: 'text-emerald-700' },
+      { label: 'Unfinished Drafts', value: ms.filter((s) => DRAFT_STATUSES.has(s.status)).length, accent: 'text-amber-700' },
+      { label: 'Failed Syncs', value: ms.filter((s) => Number(s.biometricSyncSummary?.failed || 0) > 0).length, accent: 'text-red-700' },
+    ];
+  }, [sessions]);
+
+  const employeeStats = useMemo(() => {
+    const ss = sessions.filter((s) => String(s.migrationType || '').toUpperCase() === 'STAFF');
+    return [
+      { label: 'Employee Migrations', value: ss.length },
+      { label: 'Employees Imported', value: ss.filter((s) => s.status !== 'ROLLED_BACK').reduce((a, s) => a + getReconciledCounts(s).imported, 0), accent: 'text-emerald-700', sub: 'Cumulative (excl. rolled back)' },
+      { label: 'Completed', value: ss.filter((s) => s.status === 'COMPLETED').length, accent: 'text-emerald-700' },
+      { label: 'Unfinished Drafts', value: ss.filter((s) => DRAFT_STATUSES.has(s.status)).length, accent: 'text-amber-700' },
+      { label: 'Failed Syncs', value: ss.filter((s) => Number(s.biometricSyncSummary?.failed || 0) > 0).length, accent: 'text-red-700' },
+    ];
+  }, [sessions]);
+
+  const financeStats = useMemo(() => {
+    const fs = sessions.filter((s) => String(s.migrationType || '').toUpperCase() === 'FINANCE');
+    return [
+      { label: 'Financial Migrations', value: fs.length },
+      { label: 'Records Imported', value: fs.filter((s) => s.status !== 'ROLLED_BACK').reduce((a, s) => a + getReconciledCounts(s).imported, 0), accent: 'text-emerald-700', sub: 'Historical only (no charges)' },
+      { label: 'Completed', value: fs.filter((s) => s.status === 'COMPLETED').length, accent: 'text-emerald-700' },
+      { label: 'Unfinished Drafts', value: fs.filter((s) => DRAFT_STATUSES.has(s.status)).length, accent: 'text-amber-700' },
+    ];
+  }, [sessions]);
+
   return (
-    <div className="bg-slate-50 text-slate-900 rounded-lg border border-slate-200 p-5 sm:p-6 space-y-5">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-          <h1 className="text-xl font-semibold text-slate-900 tracking-tight">
-            Migration Center
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Import member and staff records, reconcile biometric PINs, and manage device synchronization.
+    <div
+      className="bg-white text-slate-900 rounded-xl border border-slate-200 p-4 sm:p-6 space-y-5 min-w-0"
+      style={{ fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}
+    >
+      {/* Compact Page Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex items-baseline gap-2.5">
+            <h1 className="text-[26px] sm:text-[28px] font-bold text-slate-900 tracking-tight leading-tight">
+              Migration Center
+            </h1>
+            <span className="text-[13px] font-medium text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-md">
+              {sessions.length} session{sessions.length === 1 ? '' : 's'}
+            </span>
+          </div>
+          <p className="text-[13px] text-slate-600 mt-1">
+            Import members, employees, and historical financial records while preserving original IDs and biometric PINs.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setView('wizard');
-            }}
-            className="px-3.5 py-2 rounded-md bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-xs font-medium text-[var(--accent-foreground)] inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <Upload className="w-3.5 h-3.5" />
-            <span>Start Member Migration</span>
-          </button>
 
-          {canRepairIds && (
-            <div className="relative">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {/* Context-Aware Primary Action */}
+          {(activeTab === 'overview' || activeTab === 'history') && (
+            <div className="relative" ref={newMigMenuRef} onClick={(e) => e.stopPropagation()}>
               <button
                 type="button"
-                onClick={() => setAdvancedMenuOpen((o) => !o)}
-                className="px-3 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+                onClick={() => {
+                  setNewMigrationMenuOpen((o) => !o);
+                  setAdvancedMenuOpen(false);
+                }}
+                className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-[13px] font-semibold cursor-pointer transition-colors"
+              >
+                <Plus className="w-4 h-4" />
+                <span>New Migration</span>
+                <ChevronDown className="w-3.5 h-3.5" />
+              </button>
+              {newMigrationMenuOpen && (
+                <div className="absolute right-0 top-full mt-1.5 w-64 bg-white border border-slate-200 rounded-lg shadow-lg z-50 py-1">
+                  <button
+                    type="button"
+                    onClick={() => startMigrationForType('MEMBERS')}
+                    className="w-full px-3.5 py-2.5 text-left hover:bg-slate-50 flex items-center gap-2.5 text-[13px] text-slate-800 cursor-pointer"
+                  >
+                    <Users className="w-4 h-4 text-[#D62E1F]" />
+                    <div>
+                      <div className="font-semibold">Member Migration</div>
+                      <div className="text-[11px] text-slate-500">Profiles, plans &amp; biometric PINs</div>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => startMigrationForType('STAFF')}
+                    className="w-full px-3.5 py-2.5 text-left hover:bg-slate-50 flex items-center gap-2.5 text-[13px] text-slate-800 cursor-pointer border-t border-slate-100"
+                  >
+                    <UserCheck className="w-4 h-4 text-[#D62E1F]" />
+                    <div>
+                      <div className="font-semibold">Employee Migration</div>
+                      <div className="text-[11px] text-slate-500">Staff roster, roles &amp; device sync</div>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => startMigrationForType('FINANCE')}
+                    className="w-full px-3.5 py-2.5 text-left hover:bg-slate-50 flex items-center gap-2.5 text-[13px] text-slate-800 cursor-pointer border-t border-slate-100"
+                  >
+                    <Receipt className="w-4 h-4 text-[#D62E1F]" />
+                    <div>
+                      <div className="font-semibold">Payments &amp; Invoices</div>
+                      <div className="text-[11px] text-slate-500">Historical ledger &amp; balances</div>
+                    </div>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'members' && !memberWizardOpen && (
+            <button
+              type="button"
+              onClick={() => startMigrationForType('MEMBERS')}
+              className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-[13px] font-semibold cursor-pointer"
+            >
+              <Upload className="w-4 h-4" />
+              <span>Import Members</span>
+            </button>
+          )}
+
+          {activeTab === 'employees' && !staffWizardOpen && (
+            <button
+              type="button"
+              onClick={() => startMigrationForType('STAFF')}
+              className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-[13px] font-semibold cursor-pointer"
+            >
+              <Upload className="w-4 h-4" />
+              <span>Import Employees</span>
+            </button>
+          )}
+
+          {activeTab === 'finance' && !financeWizardOpen && (
+            <button
+              type="button"
+              onClick={() => startMigrationForType('FINANCE')}
+              className="min-h-[38px] inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-[13px] font-semibold cursor-pointer"
+            >
+              <Upload className="w-4 h-4" />
+              <span>Import Financial Records</span>
+            </button>
+          )}
+
+          {activeTab === 'history' && (
+            <button
+              type="button"
+              onClick={loadInitialData}
+              className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[13px] font-medium text-slate-700 cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Refresh</span>
+            </button>
+          )}
+
+          {canRepairIds && activeTab === 'overview' && (
+            <div className="relative" ref={advMenuRef} onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                onClick={() => {
+                  setAdvancedMenuOpen((o) => !o);
+                  setNewMigrationMenuOpen(false);
+                }}
+                className="min-h-[38px] px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[13px] font-medium text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <span>Advanced Actions</span>
                 <ChevronDown className="w-3.5 h-3.5" />
               </button>
               {advancedMenuOpen && (
-                <div className="absolute right-0 mt-1.5 w-56 bg-white border border-slate-200 rounded-md shadow-lg z-30 py-1">
+                <div className="absolute right-0 top-full mt-1.5 w-60 bg-white border border-slate-200 rounded-lg shadow-lg z-50 py-1">
                   <button
                     type="button"
                     onClick={async () => {
@@ -591,9 +929,9 @@ export default function MigrationCenter() {
                         setLegacyRecoveryLoading(false);
                       }
                     }}
-                    className="w-full text-left px-3 py-2 text-xs text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    className="w-full text-left px-3.5 py-2 text-[13px] text-slate-700 hover:bg-slate-50 cursor-pointer"
                   >
-                    Repair Migrated IDs
+                    Repair Migrated Member IDs
                   </button>
                   <button
                     type="button"
@@ -619,9 +957,9 @@ export default function MigrationCenter() {
                         setError(err.message || 'Failed to run employee PIN recovery.');
                       }
                     }}
-                    className="w-full text-left px-3 py-2 text-xs text-slate-700 hover:bg-slate-50 cursor-pointer border-t border-slate-100"
+                    className="w-full text-left px-3.5 py-2 text-[13px] text-slate-700 hover:bg-slate-50 cursor-pointer border-t border-slate-100"
                   >
-                    Repair Employee PINs
+                    Repair Employee Biometric PINs
                   </button>
                 </div>
               )}
@@ -630,28 +968,40 @@ export default function MigrationCenter() {
         </div>
       </div>
 
-      {/* Navigation */}
-      <div className="flex flex-wrap items-center gap-1 border-b border-slate-200">
+      {/* Standardized Navigation Tabs */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
         {[
-          { id: 'entry', label: 'Overview' },
-          { id: 'wizard', label: 'Migrate Members' },
-          { id: 'staff_wizard', label: 'Migrate Staff' },
-          { id: 'finance_wizard', label: 'Payments & Invoices' },
-          { id: 'history', label: 'Migration History' },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setView(tab.id)}
-            className={`px-3.5 py-2 text-xs font-medium border-b-2 transition-colors cursor-pointer ${
-              view === tab.id
-                ? 'border-[var(--accent-primary)] text-[var(--accent-primary)]'
-                : 'border-transparent text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+          { id: 'overview', label: 'Overview' },
+          { id: 'members', label: 'Members' },
+          { id: 'employees', label: 'Employees' },
+          { id: 'finance', label: 'Payments & Invoices' },
+          { id: 'history', label: 'History', count: sessions.length },
+        ].map((tab) => {
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => navigateTab(tab.id)}
+              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer ${
+                isActive
+                  ? 'bg-slate-900 text-white'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }`}
+            >
+              <span>{tab.label}</span>
+              {typeof tab.count === 'number' && (
+                <span
+                  className={`px-1.5 py-0.5 rounded text-[11px] font-mono ${
+                    isActive ? 'bg-white/15 text-white' : 'bg-slate-200 text-slate-700'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       {error && (
@@ -667,32 +1017,68 @@ export default function MigrationCenter() {
         </div>
       )}
 
-      {view === 'entry' && (
+      {activeTab === 'overview' && (
         <div className="space-y-5">
+          {/* Compact Horizontal Migration Statistics */}
+          <div className="grid grid-cols-2 sm:grid-cols-5 border border-slate-200 rounded-lg divide-y sm:divide-y-0 sm:divide-x divide-slate-200 bg-slate-50/60 overflow-hidden">
+            <div className="px-4 py-3 bg-white">
+              <div className="text-[12px] font-medium text-slate-500">Total Migrations</div>
+              <div className="text-[24px] font-semibold text-slate-900 leading-tight mt-0.5">
+                {overviewStats.totalMigrations}
+              </div>
+            </div>
+            <div className="px-4 py-3 bg-white">
+              <div className="text-[12px] font-medium text-slate-500">Records Imported</div>
+              <div className="text-[24px] font-semibold text-emerald-700 leading-tight mt-0.5">
+                {overviewStats.totalImported}
+              </div>
+              <div className="text-[11px] text-slate-500">Cumulative (excl. rolled back)</div>
+            </div>
+            <div className="px-4 py-3 bg-white">
+              <div className="text-[12px] font-medium text-slate-500">Active / Unfinished</div>
+              <div className="text-[24px] font-semibold text-amber-700 leading-tight mt-0.5">
+                {overviewStats.active}
+              </div>
+            </div>
+            <div className="px-4 py-3 bg-white">
+              <div className="text-[12px] font-medium text-slate-500">Completed</div>
+              <div className="text-[24px] font-semibold text-emerald-700 leading-tight mt-0.5">
+                {overviewStats.completed}
+              </div>
+            </div>
+            <div className="px-4 py-3 bg-white">
+              <div className="text-[12px] font-medium text-slate-500">Biometric Sync Attention</div>
+              <div className={`text-[24px] font-semibold leading-tight mt-0.5 ${overviewStats.bioIssues.length > 0 ? 'text-red-700' : 'text-slate-900'}`}>
+                {overviewStats.bioIssues.length}
+              </div>
+            </div>
+          </div>
+
+          {/* Three Migration Cards */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="bg-white border border-slate-200 rounded-lg p-5 flex flex-col justify-between gap-4">
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2">
-                  <Users className="w-4 h-4 text-[var(--accent-primary)]" />
-                  <h2 className="text-sm font-semibold text-slate-900">Member Migration</h2>
+                  <Users className="w-4 h-4 text-[#D62E1F]" />
+                  <h2 className="text-[15px] font-semibold text-slate-900">Member Migration</h2>
                 </div>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Import member profiles, membership details, payment records and existing biometric PIN mappings.
+                <p className="text-[13px] text-slate-600 leading-relaxed">
+                  Import member profiles, membership plans, attendance, and existing biometric PINs while preserving original IDs.
                 </p>
               </div>
               <div className="flex items-center justify-between pt-3 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => handleDownloadTemplate('MEMBERS', 'xlsx')}
-                  className="text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5 cursor-pointer"
+                  className="text-[13px] font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Download Template</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => setView('wizard')}
-                  className="px-3.5 py-1.5 rounded-md bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-xs font-medium text-[var(--accent-foreground)] inline-flex items-center gap-1.5 cursor-pointer"
+                  onClick={() => startMigrationForType('MEMBERS')}
+                  className="px-3.5 py-1.5 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-[13px] font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <span>Start Migration</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -703,29 +1089,26 @@ export default function MigrationCenter() {
             <div className="bg-white border border-slate-200 rounded-lg p-5 flex flex-col justify-between gap-4">
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2">
-                  <UserCheck className="w-4 h-4 text-[var(--accent-primary)]" />
-                  <h2 className="text-sm font-semibold text-slate-900">Staff Migration</h2>
+                  <UserCheck className="w-4 h-4 text-[#D62E1F]" />
+                  <h2 className="text-[15px] font-semibold text-slate-900">Employee Migration</h2>
                 </div>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Import employee and trainer information, department, designation, branch assignments and biometric PIN mappings.
+                <p className="text-[13px] text-slate-600 leading-relaxed">
+                  Import staff and trainer rosters, departments, designations, branch assignments, and biometric PIN mappings.
                 </p>
               </div>
               <div className="flex items-center justify-between pt-3 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => handleDownloadTemplate('EMPLOYEES', 'xlsx')}
-                  className="text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5 cursor-pointer"
+                  className="text-[13px] font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Download Template</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    setStaffSessionId(null);
-                    setView('staff_wizard');
-                  }}
-                  className="px-3.5 py-1.5 rounded-md bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-xs font-medium text-[var(--accent-foreground)] inline-flex items-center gap-1.5 cursor-pointer"
+                  onClick={() => startMigrationForType('STAFF')}
+                  className="px-3.5 py-1.5 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-[13px] font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <span>Start Migration</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -736,29 +1119,26 @@ export default function MigrationCenter() {
             <div className="bg-white border border-slate-200 rounded-lg p-5 flex flex-col justify-between gap-4">
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2">
-                  <Receipt className="w-4 h-4 text-[var(--accent-primary)]" />
-                  <h2 className="text-sm font-semibold text-slate-900">Payments &amp; Invoices</h2>
+                  <Receipt className="w-4 h-4 text-[#D62E1F]" />
+                  <h2 className="text-[15px] font-semibold text-slate-900">Payments &amp; Invoices</h2>
                 </div>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Import historical payments, invoices, discounts, outstanding balances, refunds, and transaction records from your previous gym management platform.
+                <p className="text-[13px] text-slate-600 leading-relaxed">
+                  Import historical payments, invoices, discounts, balances, and refunds without triggering live charges.
                 </p>
               </div>
               <div className="flex items-center justify-between pt-3 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => handleDownloadTemplate('FINANCIAL_COMBINED', 'xlsx')}
-                  className="text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5 cursor-pointer"
+                  className="text-[13px] font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Download Template</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    setFinanceSessionId(null);
-                    setView('finance_wizard');
-                  }}
-                  className="px-3.5 py-1.5 rounded-md bg-[var(--accent-solid)] hover:bg-[var(--accent-hover)] text-xs font-medium text-[var(--accent-foreground)] inline-flex items-center gap-1.5 cursor-pointer"
+                  onClick={() => startMigrationForType('FINANCE')}
+                  className="px-3.5 py-1.5 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-[13px] font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <span>Start Migration</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -767,44 +1147,150 @@ export default function MigrationCenter() {
             </div>
           </div>
 
-          <div className="space-y-2.5">
+          {/* Continue Unfinished Migrations */}
+          {unfinishedSessions.length > 0 && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50/40 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-amber-700" />
+                  <h3 className="text-[14px] font-semibold text-slate-900">
+                    Continue Unfinished Migrations ({unfinishedSessions.length})
+                  </h3>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                {unfinishedSessions.slice(0, 4).map((s) => {
+                  const st = formatMigrationStatus(s);
+                  return (
+                    <div key={s._id} className="rounded-lg border border-slate-200 bg-white p-3 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-[13px] font-semibold text-slate-900 truncate">{s.name}</div>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                          <span className={`px-2 py-0.5 rounded text-[11px] font-medium border ${toneClasses(st.tone)}`}>
+                            {st.label}
+                          </span>
+                          <span className="text-[11px] text-slate-500">
+                            {s.migrationType || 'MEMBERS'} · Step {s.currentStep || 1}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenMigrationSession(s)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[#D62E1F] hover:bg-[#B82518] text-white text-[12px] font-semibold cursor-pointer"
+                        >
+                          <Play className="w-3 h-3" />
+                          Resume
+                        </button>
+                        {getReconciledCounts(s).imported === 0 && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteMigrationDraft(s)}
+                            aria-label={`Remove draft ${s.name}`}
+                            className="p-1.5 rounded-md border border-slate-200 text-slate-500 hover:text-red-600 hover:border-red-200 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Biometric Synchronization Issues Requiring Attention */}
+          {overviewStats.bioIssues.length > 0 && (
+            <div className="rounded-lg border border-red-200 bg-red-50/40 p-4 space-y-2.5">
+              <div className="flex items-center gap-2">
+                <Fingerprint className="w-4 h-4 text-red-700" />
+                <h3 className="text-[14px] font-semibold text-slate-900">
+                  Biometric Synchronization Requiring Attention ({overviewStats.bioIssues.length})
+                </h3>
+              </div>
+              <div className="space-y-2">
+                {overviewStats.bioIssues.slice(0, 3).map((s) => {
+                  const bs = s.biometricSyncSummary || {};
+                  return (
+                    <div key={s._id} className="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[13px]">
+                      <div>
+                        <span className="font-semibold text-slate-900">{s.name}</span>
+                        <span className="ml-2 text-slate-600">
+                          {Number(bs.failed || 0)} failed · {Number(bs.queued || 0) + Number(bs.processing || 0)} pending
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenMigrationSession(s)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md border border-red-200 bg-red-50 text-red-700 text-[12px] font-semibold hover:bg-red-100 cursor-pointer self-start sm:self-auto"
+                      >
+                        Inspect Sync Details
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Recent Migrations */}
+          <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-900">Recent Migrations</h3>
+              <h3 className="text-[15px] font-semibold text-slate-900">Recent Migrations</h3>
               {sessions.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => setView('history')}
-                  className="text-xs font-medium text-[var(--accent-primary)] hover:underline cursor-pointer"
+                  onClick={() => navigateTab('history')}
+                  className="text-[13px] font-medium text-[#D62E1F] hover:underline cursor-pointer"
                 >
                   View all history
                 </button>
               )}
             </div>
-            <MigrationHistoryTable
-              sessions={sessions.slice(0, 5)}
+            <UnifiedMigrationHistory
+              sessions={sessions}
               branches={branches}
-              onOpenSession={(s, isStaff) => {
-                if (s.migrationType === 'FINANCE') {
-                  setFinanceSessionId(s._id);
-                  setView('finance_wizard');
-                } else if (isStaff) {
-                  setStaffSessionId(s._id);
-                  setView('staff_wizard');
-                } else {
-                  setView('wizard');
-                  refreshActiveSession(s._id).then(() => {
-                    setStep(['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'ROLLED_BACK'].includes(s.status) ? 5 : 2);
-                  });
-                }
-              }}
+              title=""
+              compact
+              maxRows={8}
+              onViewReport={handleOpenMigrationSession}
+              onResumeSession={handleOpenMigrationSession}
+              onDownloadErrors={handleDownloadSessionErrors}
+              onRetryFailed={handleRetrySessionFailed}
+              onCancelSession={handleCancelMigrationSession}
+              onDeleteDraft={handleDeleteMigrationDraft}
             />
           </div>
         </div>
       )}
 
-      {view === 'staff_wizard' && (
+      {activeTab === 'employees' && !staffWizardOpen && (
+        <MigrationLandingView
+          title="Employee Migration"
+          description="Import staff and trainer rosters from spreadsheets, preserve original biometric PINs, and synchronize access across selected devices."
+          migrationType="STAFF"
+          startLabel="Import Employees"
+          onDownloadTemplate={() => handleDownloadTemplate('EMPLOYEES', 'xlsx')}
+          onStartMigration={() => startMigrationForType('STAFF')}
+          stats={employeeStats}
+          sessions={sessions}
+          branches={branches}
+          onViewReport={handleOpenMigrationSession}
+          onResumeSession={handleOpenMigrationSession}
+          onDownloadErrors={handleDownloadSessionErrors}
+          onRetryFailed={handleRetrySessionFailed}
+          onCancelSession={handleCancelMigrationSession}
+          onDeleteDraft={handleDeleteMigrationDraft}
+        />
+      )}
+
+      {activeTab === 'employees' && staffWizardOpen && (
         <StaffMigrationWizard
           initialSessionId={staffSessionId}
+          initialWizardOpen={true}
           branches={branches}
           devices={devices}
           sessions={sessions}
@@ -812,15 +1298,36 @@ export default function MigrationCenter() {
           onOpenStaffSession={(sid) => setStaffSessionId(sid)}
           onBackToEntry={() => {
             loadInitialData();
-            setView('entry');
+            setStaffWizardOpen(false);
           }}
           onDownloadTemplate={handleDownloadTemplate}
         />
       )}
 
-      {view === 'finance_wizard' && (
+      {activeTab === 'finance' && !financeWizardOpen && (
+        <MigrationLandingView
+          title="Payments & Invoices Migration"
+          description="Import historical payments, invoices, discounts, outstanding balances, and refunds without initiating live charges."
+          migrationType="FINANCE"
+          startLabel="Import Financial Records"
+          onDownloadTemplate={() => handleDownloadTemplate('FINANCIAL_COMBINED', 'xlsx')}
+          onStartMigration={() => startMigrationForType('FINANCE')}
+          stats={financeStats}
+          sessions={sessions}
+          branches={branches}
+          onViewReport={handleOpenMigrationSession}
+          onResumeSession={handleOpenMigrationSession}
+          onDownloadErrors={handleDownloadSessionErrors}
+          onRetryFailed={handleRetrySessionFailed}
+          onCancelSession={handleCancelMigrationSession}
+          onDeleteDraft={handleDeleteMigrationDraft}
+        />
+      )}
+
+      {activeTab === 'finance' && financeWizardOpen && (
         <FinanceMigrationWizard
           sessionId={financeSessionId}
+          initialWizardOpen={true}
           branches={branches}
           sessions={sessions}
           onSessionChange={(sid) => setFinanceSessionId(sid)}
@@ -828,130 +1335,125 @@ export default function MigrationCenter() {
           onDownloadTemplate={handleDownloadTemplate}
           onExitWizard={() => {
             loadInitialData();
-            setView('entry');
+            setFinanceWizardOpen(false);
           }}
         />
       )}
 
-      {view === 'wizard' && (
+      {activeTab === 'members' && !memberWizardOpen && (
+        <MigrationLandingView
+          title="Member Migration"
+          description="Import member profiles, active plans, historical attendance, and biometric PIN mappings while preserving original member IDs."
+          migrationType="MEMBERS"
+          startLabel="Import Members"
+          onDownloadTemplate={() => handleDownloadTemplate('MEMBERS', 'xlsx')}
+          onStartMigration={() => startMigrationForType('MEMBERS')}
+          stats={memberStats}
+          sessions={sessions}
+          branches={branches}
+          onViewReport={handleOpenMigrationSession}
+          onResumeSession={handleOpenMigrationSession}
+          onDownloadErrors={handleDownloadSessionErrors}
+          onRetryFailed={handleRetrySessionFailed}
+          onCancelSession={handleCancelMigrationSession}
+          onDeleteDraft={handleDeleteMigrationDraft}
+        />
+      )}
+
+      {activeTab === 'members' && memberWizardOpen && (
         <div className="space-y-5">
-          {/* 5-Step Compact Progress Stepper */}
+          <div className="flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                loadInitialData();
+                setMemberWizardOpen(false);
+                setSearchParams({ tab: 'members' });
+              }}
+              className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              Back to Member Migration
+            </button>
+            {activeSession && (
+              <span className="text-[12px] font-mono text-slate-500">
+                Session: {activeSession.name}
+              </span>
+            )}
+          </div>
+
           <div className="bg-white border border-slate-200 rounded-lg p-3">
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-              {STEPS.map((st) => (
-                <button
-                  key={st.id}
-                  type="button"
-                  disabled={st.id > 1 && !activeSession}
-                  onClick={() => setStep(st.id)}
-                  className={`px-3 py-2 rounded-md text-xs font-medium text-left flex items-center gap-2 cursor-pointer border disabled:opacity-40 ${
-                    step === st.id
-                      ? 'bg-[var(--accent-soft)] border-[var(--accent-primary)] text-[var(--accent-primary)]'
-                      : st.id < step
-                        ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                        : 'bg-slate-50 border-slate-200 text-slate-500'
-                  }`}
-                >
-                  <span
-                    className={`w-5 h-5 rounded-full text-[11px] font-semibold inline-flex items-center justify-center shrink-0 ${
-                      step === st.id
-                        ? 'bg-[var(--accent-solid)] text-[var(--accent-foreground)]'
-                        : st.id < step
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-slate-200 text-slate-600'
-                    }`}
-                  >
-                    {st.id < step ? '✓' : st.id}
-                  </span>
-                  <span className="truncate">{st.title}</span>
-                </button>
-              ))}
-            </div>
+            <MigrationStepper
+              steps={STEPS}
+              currentStep={step}
+              maxCompletedStep={activeSession ? Math.max(step - 1, 1) : 0}
+              onStepSelect={(nextStep) => {
+                if (nextStep === 1 || activeSession) setStep(nextStep);
+              }}
+            />
           </div>
 
           {/* STEP 1: UPLOAD REPORT */}
           {step === 1 && (
-            <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-6 space-y-5">
-              <div>
-                <h2 className="font-display text-lg font-bold uppercase text-[#F5F5F7]">
-                  Upload Your Existing Member Report
-                </h2>
-                <p className="text-xs text-[#9CA0A8] mt-1">
-                  Export your members list from your previous gym software as an Excel (.xlsx) or CSV file and upload it below. GymOS automatically detects headers, member details, plans, and dates.
-                </p>
-              </div>
-
-              <div className="p-6 rounded-xl bg-[#111114] border border-dashed border-[#2A2A32] space-y-4">
-                <div className="flex items-center gap-3">
-                  <FileSpreadsheet className="w-8 h-8 text-[#F03B2E]" />
-                  <div>
-                    <div className="text-sm font-semibold text-[#F5F5F7]">Select Excel (.xlsx) or CSV file</div>
-                    <div className="text-xs text-[#9CA0A8]">Supports report titles, merged cells, multiple worksheets, and any date format.</div>
-                  </div>
-                </div>
-                <input
-                  type="file"
-                  accept=".csv,.xlsx,.xls"
-                  onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
-                  className="block w-full text-xs text-[#9CA0A8] file:mr-3 file:py-2.5 file:px-4 file:rounded-lg file:border-0 file:bg-[#1E1E24] file:text-[#F5F5F7] file:font-semibold cursor-pointer"
-                />
-              </div>
-
-              <div>
-                <button
-                  type="button"
-                  onClick={() => setShowAdvancedUpload((v) => !v)}
-                  className="text-xs text-[#9CA0A8] hover:text-[#F5F5F7] inline-flex items-center gap-1 cursor-pointer"
-                >
-                  {showAdvancedUpload ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                  <span>Advanced Options (Worksheet, Header Row, Category)</span>
-                </button>
-                {showAdvancedUpload && (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3 p-4 rounded-lg bg-[#111114] border border-[#2A2A32]">
+            <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-5">
+              <MigrationFileDropzone
+                file={uploadFile}
+                onFileSelect={(f) => setUploadFile(f)}
+                onRemoveFile={() => setUploadFile(null)}
+                onDownloadTemplate={() => handleDownloadTemplate('MEMBERS', 'xlsx')}
+                templateLabel="Download Member Template"
+                uploading={busy}
+                uploadProgress={busy ? 70 : 0}
+                title="Upload Member Spreadsheet"
+                description="Export your members list from your previous software as Excel (.xlsx, .xls) or CSV (.csv). GymOS automatically detects headers, plans, and dates."
+                advancedOptions={
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Report Type</label>
+                      <label className="block text-[12px] font-medium text-slate-600 mb-1">Report Type</label>
                       <select
                         value={uploadCategory}
                         onChange={(e) => setUploadCategory(e.target.value)}
-                        className="w-full min-h-[38px] px-3 rounded bg-[#16161A] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+                        className="w-full min-h-[36px] px-2.5 rounded-md bg-white border border-slate-300 text-[13px] text-slate-800"
                       >
                         {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Worksheet Name (Optional)</label>
+                      <label className="block text-[12px] font-medium text-slate-600 mb-1">Worksheet Name (Optional)</label>
                       <input
                         type="text"
                         placeholder="Auto-detect"
                         value={uploadSheetName}
                         onChange={(e) => setUploadSheetName(e.target.value)}
-                        className="w-full min-h-[38px] px-3 rounded bg-[#16161A] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+                        className="w-full min-h-[36px] px-2.5 rounded-md bg-white border border-slate-300 text-[13px] text-slate-800"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Header Row # (Optional)</label>
+                      <label className="block text-[12px] font-medium text-slate-600 mb-1">Header Row # (Optional)</label>
                       <input
                         type="number"
                         min="1"
                         placeholder="Auto-detect"
                         value={uploadHeaderRow}
                         onChange={(e) => setUploadHeaderRow(e.target.value)}
-                        className="w-full min-h-[38px] px-3 rounded bg-[#16161A] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+                        className="w-full min-h-[36px] px-2.5 rounded-md bg-white border border-slate-300 text-[13px] text-slate-800"
                       />
                     </div>
                   </div>
-                )}
-              </div>
+                }
+              />
 
-              <button
-                type="button"
-                disabled={busy || !uploadFile}
-                onClick={handleUploadAndAnalyze}
-                className="min-h-[44px] px-6 py-2.5 rounded-lg bg-[#F03B2E] hover:bg-[#FF493B] text-white text-xs font-bold uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
-              >
-                <Upload className="w-4 h-4" />
-                <span>{busy ? 'Analyzing Report...' : 'Upload & Analyze Report'}</span>
-              </button>
+              <div className="flex justify-end pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  disabled={busy || !uploadFile}
+                  onClick={handleUploadAndAnalyze}
+                  className="min-h-[40px] px-5 py-2 rounded-lg bg-[#D62E1F] hover:bg-[#B82518] text-white text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  <Upload className="w-4 h-4" />
+                  <span>{busy ? 'Analyzing Report...' : 'Upload & Analyze Report'}</span>
+                </button>
+              </div>
             </div>
           )}
 
@@ -1679,49 +2181,18 @@ export default function MigrationCenter() {
       )}
 
       {/* HISTORY */}
-      {view === 'history' && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-900">Migration History</h2>
-          </div>
-          <MigrationHistoryTable
-            sessions={sessions}
-            branches={branches}
-            onOpenSession={(s, isStaff) => {
-              if (isStaff) {
-                setStaffSessionId(s._id);
-                setView('staff_wizard');
-              } else {
-                setView('wizard');
-                refreshActiveSession(s._id).then(() => {
-                  setStep(['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'ROLLED_BACK'].includes(s.status) ? 5 : 2);
-                });
-              }
-            }}
-          />
-        </div>
-      )}
-
-      {/* SAMPLE TEMPLATES */}
-      {view === 'templates' && (
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-xl p-5 space-y-4">
-          <h2 className="font-display text-base font-bold uppercase text-[#F5F5F7]">Downloadable Import Templates</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {CATEGORIES.map((cat) => (
-              <div key={cat} className="p-4 rounded-xl bg-[#111114] border border-[#2A2A32] flex items-center justify-between gap-2">
-                <span className="font-mono text-xs font-bold text-[#F5F5F7]">{cat}</span>
-                <div className="flex gap-1.5">
-                  <button type="button" onClick={() => handleDownloadTemplate(cat, 'xlsx')} className="px-2.5 py-1.5 rounded bg-[#1E1E24] text-[11px] font-bold text-[#F5F5F7] inline-flex items-center gap-1 cursor-pointer">
-                    <Download className="w-3 h-3" /> XLSX
-                  </button>
-                  <button type="button" onClick={() => handleDownloadTemplate(cat, 'csv')} className="px-2.5 py-1.5 rounded bg-[#1E1E24] text-[11px] font-bold text-[#F5F5F7] inline-flex items-center gap-1 cursor-pointer">
-                    <Download className="w-3 h-3" /> CSV
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+      {activeTab === 'history' && (
+        <UnifiedMigrationHistory
+          sessions={sessions}
+          branches={branches}
+          title="Migration History"
+          onViewReport={handleOpenMigrationSession}
+          onResumeSession={handleOpenMigrationSession}
+          onDownloadErrors={handleDownloadSessionErrors}
+          onRetryFailed={handleRetrySessionFailed}
+          onCancelSession={handleCancelMigrationSession}
+          onDeleteDraft={handleDeleteMigrationDraft}
+        />
       )}
 
       {/* Repair Previously Migrated IDs Modal */}
