@@ -302,6 +302,11 @@ const employeeSchema = new mongoose.Schema(
 employeeSchema.index({ tenantId: 1, employeeId: 1 }, { unique: true });
 employeeSchema.index({ tenantId: 1, branchId: 1, employmentStatus: 1, department: 1 });
 employeeSchema.index({ branchId: 1, employmentStatus: 1, department: 1 });
+employeeSchema.index({ tenantId: 1, isDeleted: 1, createdAt: -1 });
+employeeSchema.index({ tenantId: 1, isDeleted: 1, deletedAt: -1 });
+employeeSchema.index({ tenantId: 1, isDeleted: 1, fullName: 1 });
+employeeSchema.index({ tenantId: 1, isDeleted: 1, joiningDate: -1 });
+employeeSchema.index({ tenantId: 1, isDeleted: 1, department: 1 });
 employeeSchema.index(
   { assignedDeviceId: 1, biometricUserId: 1 },
   {

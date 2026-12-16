@@ -844,16 +844,136 @@ const listEmployees = async (query = {}, adminUser = null) => {
   const limit = Math.min(100, Math.max(1, parseInt(query.limit, 10) || 15));
   const skip = (page - 1) * limit;
 
-  const [total, employees] = await Promise.all([
-    Employee.countDocuments(filter),
-    Employee.find(filter)
-      .populate('branchId', 'name city code')
-      .populate('assignedDeviceId', 'deviceName model serialNumber status isActive lastSeenAt lastDeviceHeartbeatAt heartbeatTimeoutSeconds')
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit)
-      .lean(),
-  ]);
+  const allowedSortFields = [
+    'createdAt',
+    'deletedAt',
+    'employeeId',
+    'fullName',
+    'joiningDate',
+    'department',
+    'designation',
+    'branch',
+    'employmentStatus',
+    'biometricUserId',
+    'biometricEnrollmentStatus',
+  ];
+  const defaultSortBy = deletedOnly ? 'deletedAt' : 'createdAt';
+  const sortBy = allowedSortFields.includes(String(query.sortBy))
+    ? String(query.sortBy)
+    : defaultSortBy;
+  const sortOrder = String(query.sortOrder).toLowerCase() === 'asc' ? 1 : -1;
+
+  let total = 0;
+  let employees = [];
+
+  if (sortBy === 'createdAt' || sortBy === 'deletedAt') {
+    [total, employees] = await Promise.all([
+      Employee.countDocuments(filter),
+      Employee.find(filter)
+        .populate('branchId', 'name city code')
+        .populate('assignedDeviceId', 'deviceName model serialNumber status isActive lastSeenAt lastDeviceHeartbeatAt heartbeatTimeoutSeconds')
+        .sort({ [sortBy]: sortOrder, _id: sortOrder })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+    ]);
+  } else if (sortBy === 'fullName') {
+    [total, employees] = await Promise.all([
+      Employee.countDocuments(filter),
+      Employee.find(filter)
+        .populate('branchId', 'name city code')
+        .populate('assignedDeviceId', 'deviceName model serialNumber status isActive lastSeenAt lastDeviceHeartbeatAt heartbeatTimeoutSeconds')
+        .sort({ fullName: sortOrder, _id: sortOrder })
+        .collation({ locale: 'en', strength: 2 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+    ]);
+  } else {
+    const {
+      compareMemberIds,
+      compareNullableDates,
+      compareStrings,
+      getEmployeeStatusRank,
+      getBiometricStatusRank,
+    } = require('../utils/memberSort');
+
+    const allMatched = await Employee.find(filter)
+      .select(
+        '_id employeeId fullName joiningDate department designation branchId employmentStatus previousEmploymentStatus biometricUserId biometricEnrollmentStatus createdAt deletedAt'
+      )
+      .lean();
+    total = allMatched.length;
+
+    if (total > 0) {
+      let branchLabelById = null;
+      if (sortBy === 'branch') {
+        const branchIds = [...new Set(allMatched.map((e) => e.branchId).filter(Boolean).map(String))];
+        const branchDocs =
+          branchIds.length > 0
+            ? await Branch.find({ _id: { $in: branchIds } }).select('name city').lean()
+            : [];
+        branchLabelById = new Map(
+          branchDocs.map((b) => [String(b._id), b.city || b.name || ''])
+        );
+      }
+
+      const tieBreak = (a, b) =>
+        compareStrings(a.fullName, b.fullName, 1) ||
+        compareMemberIds(a.employeeId, b.employeeId, 1) ||
+        String(a._id).localeCompare(String(b._id));
+
+      allMatched.sort((a, b) => {
+        if (sortBy === 'employeeId') {
+          return compareMemberIds(a.employeeId, b.employeeId, sortOrder) || tieBreak(a, b);
+        }
+        if (sortBy === 'biometricUserId') {
+          return compareMemberIds(a.biometricUserId, b.biometricUserId, sortOrder) || tieBreak(a, b);
+        }
+        if (sortBy === 'joiningDate') {
+          return compareNullableDates(a.joiningDate, b.joiningDate, sortOrder) || tieBreak(a, b);
+        }
+        if (sortBy === 'department') {
+          return compareStrings(a.department, b.department, sortOrder) || tieBreak(a, b);
+        }
+        if (sortBy === 'designation') {
+          return compareStrings(a.designation, b.designation, sortOrder) || tieBreak(a, b);
+        }
+        if (sortBy === 'branch') {
+          const aBranch = a.branchId ? branchLabelById.get(String(a.branchId)) || '' : '';
+          const bBranch = b.branchId ? branchLabelById.get(String(b.branchId)) || '' : '';
+          return compareStrings(aBranch, bBranch, sortOrder) || tieBreak(a, b);
+        }
+        if (sortBy === 'employmentStatus') {
+          const aStatus = deletedOnly ? a.previousEmploymentStatus || 'INACTIVE' : a.employmentStatus;
+          const bStatus = deletedOnly ? b.previousEmploymentStatus || 'INACTIVE' : b.employmentStatus;
+          return (
+            (getEmployeeStatusRank(aStatus) - getEmployeeStatusRank(bStatus)) * sortOrder ||
+            tieBreak(a, b)
+          );
+        }
+        if (sortBy === 'biometricEnrollmentStatus') {
+          return (
+            (getBiometricStatusRank(a.biometricEnrollmentStatus) -
+              getBiometricStatusRank(b.biometricEnrollmentStatus)) *
+              sortOrder || tieBreak(a, b)
+          );
+        }
+        return tieBreak(a, b);
+      });
+
+      const pageIds = allMatched.slice(skip, skip + limit).map((e) => e._id);
+      const pageDocs =
+        pageIds.length > 0
+          ? await Employee.find({ _id: { $in: pageIds } })
+              .populate('branchId', 'name city code')
+              .populate('assignedDeviceId', 'deviceName model serialNumber status isActive lastSeenAt lastDeviceHeartbeatAt heartbeatTimeoutSeconds')
+              .lean()
+          : [];
+      const docById = new Map(pageDocs.map((d) => [String(d._id), d]));
+      employees = pageIds.map((id) => docById.get(String(id))).filter(Boolean);
+    }
+  }
 
   const enrichedEmployees = employees.map((emp) => {
     if (!emp.assignedDeviceId) return emp;

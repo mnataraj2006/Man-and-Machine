@@ -499,6 +499,70 @@ async function run() {
     assert.strictEqual(dupCheckRes.status, 200);
     assert.strictEqual(dupCheckRes.data.hasDuplicate, true);
 
+    // 15. Employee & Deleted Employee Sorting Verification (natural alphanumeric IDs, missing values last, pagination)
+    const natSeed = [
+      { employeeId: 'S10', fullName: 'Zoe Ten', phone: '9111111110', department: 'Sales', designation: 'Executive', biometricUserId: '10', joiningDate: new Date('2026-02-01'), employmentStatus: 'ACTIVE', biometricEnrollmentStatus: 'VERIFIED' },
+      { employeeId: 'S2', fullName: 'Amy Two', phone: '9111111102', department: 'Coaching', designation: 'Trainer', biometricUserId: '2', joiningDate: new Date('2026-01-01'), employmentStatus: 'SUSPENDED', biometricEnrollmentStatus: 'PENDING_VERIFICATION' },
+      { employeeId: 'S1', fullName: 'Bob One', phone: '9111111101', department: 'Admin', designation: 'Coordinator', biometricUserId: '', joiningDate: new Date('2026-04-01'), employmentStatus: 'ACTIVE', biometricEnrollmentStatus: 'NOT_LINKED' },
+      { employeeId: 'S20', fullName: 'Carl Twenty', phone: '9111111120', department: 'Maintenance', designation: 'Technician', biometricUserId: '20', joiningDate: new Date('2026-03-01'), employmentStatus: 'INACTIVE', biometricEnrollmentStatus: 'ERROR' },
+    ];
+    const createdNat = await Employee.insertMany(
+      natSeed.map((s) => ({
+        tenantId: tenantA._id,
+        branchId: branchA1._id,
+        ...s,
+      }))
+    );
+
+    const empIdAsc = await api('/api/admin/employees?sortBy=employeeId&sortOrder=asc&search=S&limit=50', { token: tokenA });
+    const sIdsAsc = empIdAsc.data.employees.map((e) => e.employeeId).filter((id) => /^S\d+$/.test(id));
+    assert.deepStrictEqual(sIdsAsc, ['S1', 'S2', 'S10', 'S20'], 'Natural alphanumeric employeeId sort failed');
+
+    const empIdDesc = await api('/api/admin/employees?sortBy=employeeId&sortOrder=desc&search=S&limit=50', { token: tokenA });
+    const sIdsDesc = empIdDesc.data.employees.map((e) => e.employeeId).filter((id) => /^S\d+$/.test(id));
+    assert.deepStrictEqual(sIdsDesc, ['S20', 'S10', 'S2', 'S1']);
+
+    // Cross-page natural sort (department=Sales has EMP004 and S10)
+    const empIdPage1 = await api('/api/admin/employees?sortBy=employeeId&sortOrder=asc&department=Sales&page=1&limit=1', { token: tokenA });
+    const empIdPage2 = await api('/api/admin/employees?sortBy=employeeId&sortOrder=asc&department=Sales&page=2&limit=1', { token: tokenA });
+    assert.strictEqual(empIdPage1.data.employees[0].employeeId, 'EMP004');
+    assert.strictEqual(empIdPage2.data.employees[0].employeeId, 'S10');
+
+    // Biometric ID natural sort (missing biometricUserId must appear last)
+    const bioIdAsc = await api('/api/admin/employees?sortBy=biometricUserId&sortOrder=asc&limit=50', { token: tokenA });
+    const bioSample = bioIdAsc.data.employees
+      .filter((e) => /^S\d+$/.test(e.employeeId))
+      .map((e) => e.biometricUserId || '');
+    assert.deepStrictEqual(bioSample, ['2', '10', '20', '']);
+
+    // Joining date sort (missing joiningDate must appear last)
+    const joinAsc = await api('/api/admin/employees?sortBy=joiningDate&sortOrder=asc&limit=50', { token: tokenA });
+    const joinSampleAsc = joinAsc.data.employees
+      .filter((e) => /^S\d+$/.test(e.employeeId))
+      .map((e) => e.employeeId);
+    assert.deepStrictEqual(joinSampleAsc, ['S2', 'S10', 'S20', 'S1']);
+
+    // Department sort (alphabetical: Admin < Coaching < Maintenance < Sales)
+    const deptAsc = await api('/api/admin/employees?sortBy=department&sortOrder=asc&limit=50', { token: tokenA });
+    const deptSampleAsc = deptAsc.data.employees
+      .filter((e) => /^S\d+$/.test(e.employeeId))
+      .map((e) => e.employeeId);
+    assert.deepStrictEqual(deptSampleAsc, ['S1', 'S2', 'S20', 'S10']);
+
+    // Deleted employees sorting
+    await Employee.updateOne({ _id: createdNat[0]._id }, { $set: { isDeleted: true, deletedAt: new Date('2026-04-01') } });
+    await Employee.updateOne({ _id: createdNat[1]._id }, { $set: { isDeleted: true, deletedAt: new Date('2026-04-05') } });
+    const delIdAsc = await api('/api/admin/employees?deletedOnly=true&sortBy=employeeId&sortOrder=asc&limit=50', { token: tokenA });
+    assert.deepStrictEqual(
+      delIdAsc.data.employees.filter((e) => /^S\d+$/.test(e.employeeId)).map((e) => e.employeeId),
+      ['S2', 'S10']
+    );
+    const delDateDesc = await api('/api/admin/employees?deletedOnly=true&sortBy=deletedAt&sortOrder=desc&limit=50', { token: tokenA });
+    assert.deepStrictEqual(
+      delDateDesc.data.employees.filter((e) => /^S\d+$/.test(e.employeeId)).map((e) => e.employeeId),
+      ['S2', 'S10']
+    );
+
     console.log('ALL_EMPLOYEE_MANAGEMENT_TESTS_PASSED');
   } finally {
     await new Promise((resolve) => server.close(resolve));

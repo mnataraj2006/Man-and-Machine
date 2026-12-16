@@ -17,10 +17,24 @@ const MEMBERSHIP_STATUS_RANK = {
 
 const BIOMETRIC_STATUS_RANK = {
   ENROLLED: 1,
+  VERIFIED: 1,
   ENROLLMENT_REQUIRED: 2,
+  PENDING_VERIFICATION: 2,
+  LINKED: 3,
   SYNC_PENDING: 3,
   SYNC_FAILED: 4,
+  ERROR: 4,
   NOT_CONFIGURED: 5,
+  NOT_LINKED: 5,
+};
+
+const EMPLOYEE_STATUS_RANK = {
+  ACTIVE: 1,
+  ON_LEAVE: 2,
+  SUSPENDED: 3,
+  INACTIVE: 4,
+  RESIGNED: 5,
+  TERMINATED: 6,
 };
 
 const naturalCollator = new Intl.Collator('en', {
@@ -78,12 +92,19 @@ function getBiometricStatusRank(status) {
   return BIOMETRIC_STATUS_RANK[key] ?? 99;
 }
 
+function getEmployeeStatusRank(status) {
+  const key = String(status || 'INACTIVE').toUpperCase();
+  return EMPLOYEE_STATUS_RANK[key] ?? 99;
+}
+
 module.exports = {
   MEMBERSHIP_STATUS_RANK,
   BIOMETRIC_STATUS_RANK,
+  EMPLOYEE_STATUS_RANK,
   compareMemberIds,
   compareNullableDates,
   compareStrings,
   getMembershipStatusRank,
   getBiometricStatusRank,
+  getEmployeeStatusRank,
 };

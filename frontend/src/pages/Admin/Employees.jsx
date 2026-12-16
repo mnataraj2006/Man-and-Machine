@@ -29,6 +29,57 @@ import EmployeeStatusModal from '../../components/Admin/EmployeeStatusModal.jsx'
 import BulkEmployeeJobModal from '../../components/Admin/BulkEmployeeJobModal.jsx';
 import employeeService from '../../services/employeeService.js';
 import biometricService from '../../services/biometricService.js';
+import SortDropdown, { SortColumnHeader } from '../../components/Common/SortDropdown.jsx';
+
+const EMPLOYEE_SORT_STORAGE_KEY = 'mm_employees_sort_state';
+
+const ACTIVE_EMPLOYEE_SORT_OPTIONS = [
+  { id: 'createdAt_desc', label: 'Registration date (newest)', sortBy: 'createdAt', sortOrder: 'desc' },
+  { id: 'createdAt_asc', label: 'Registration date (oldest)', sortBy: 'createdAt', sortOrder: 'asc' },
+  { id: 'employeeId_asc', label: 'Employee ID (ascending)', sortBy: 'employeeId', sortOrder: 'asc' },
+  { id: 'employeeId_desc', label: 'Employee ID (descending)', sortBy: 'employeeId', sortOrder: 'desc' },
+  { id: 'fullName_asc', label: 'Employee name (A–Z)', sortBy: 'fullName', sortOrder: 'asc' },
+  { id: 'fullName_desc', label: 'Employee name (Z–A)', sortBy: 'fullName', sortOrder: 'desc' },
+  { id: 'joiningDate_desc', label: 'Joining date (newest)', sortBy: 'joiningDate', sortOrder: 'desc' },
+  { id: 'joiningDate_asc', label: 'Joining date (oldest)', sortBy: 'joiningDate', sortOrder: 'asc' },
+  { id: 'department_asc', label: 'Department (A–Z)', sortBy: 'department', sortOrder: 'asc' },
+  { id: 'department_desc', label: 'Department (Z–A)', sortBy: 'department', sortOrder: 'desc' },
+  { id: 'designation_asc', label: 'Designation', sortBy: 'designation', sortOrder: 'asc', singleDirection: true },
+  { id: 'branch_asc', label: 'Branch', sortBy: 'branch', sortOrder: 'asc', singleDirection: true },
+  { id: 'employmentStatus_asc', label: 'Employee status', sortBy: 'employmentStatus', sortOrder: 'asc', singleDirection: true },
+  { id: 'biometricUserId_asc', label: 'Biometric ID', sortBy: 'biometricUserId', sortOrder: 'asc', singleDirection: true },
+  { id: 'biometricEnrollmentStatus_asc', label: 'Biometric enrollment status', sortBy: 'biometricEnrollmentStatus', sortOrder: 'asc', singleDirection: true },
+];
+
+const DELETED_EMPLOYEE_SORT_OPTIONS = [
+  { id: 'deletedAt_desc', label: 'Deletion date (newest)', sortBy: 'deletedAt', sortOrder: 'desc' },
+  { id: 'deletedAt_asc', label: 'Deletion date (oldest)', sortBy: 'deletedAt', sortOrder: 'asc' },
+  { id: 'employeeId_asc', label: 'Employee ID (ascending)', sortBy: 'employeeId', sortOrder: 'asc' },
+  { id: 'employeeId_desc', label: 'Employee ID (descending)', sortBy: 'employeeId', sortOrder: 'desc' },
+  { id: 'fullName_asc', label: 'Employee name (A–Z)', sortBy: 'fullName', sortOrder: 'asc' },
+  { id: 'fullName_desc', label: 'Employee name (Z–A)', sortBy: 'fullName', sortOrder: 'desc' },
+  { id: 'createdAt_desc', label: 'Registration date (newest)', sortBy: 'createdAt', sortOrder: 'desc' },
+  { id: 'createdAt_asc', label: 'Registration date (oldest)', sortBy: 'createdAt', sortOrder: 'asc' },
+];
+
+function readSavedEmployeeSort() {
+  try {
+    const raw = sessionStorage.getItem(EMPLOYEE_SORT_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        active: parsed.active || { sortBy: 'createdAt', sortOrder: 'desc' },
+        deleted: parsed.deleted || { sortBy: 'deletedAt', sortOrder: 'desc' },
+      };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return {
+    active: { sortBy: 'createdAt', sortOrder: 'desc' },
+    deleted: { sortBy: 'deletedAt', sortOrder: 'desc' },
+  };
+}
 
 const BIOMETRIC_BADGE_MAP = {
   NOT_LINKED: { label: 'Not configured', cls: 'bg-[#1E1E24] text-[#9A9A9A] border-[#2A2A32]' },
@@ -86,6 +137,10 @@ export default function Employees({ onNavigate }) {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
+  const [sortPrefs, setSortPrefs] = useState(readSavedEmployeeSort);
+  const activeSort = viewMode === 'deleted' ? sortPrefs.deleted : sortPrefs.active;
+  const sortBy = activeSort.sortBy;
+  const sortOrder = activeSort.sortOrder;
 
   // Selection & Bulk actions
   const [selectedIds, setSelectedIds] = useState([]);
@@ -101,6 +156,52 @@ export default function Employees({ onNavigate }) {
     setBranchFilter(selectedBranch || 'ALL');
     setPage(1);
   }, [selectedBranch]);
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(EMPLOYEE_SORT_STORAGE_KEY, JSON.stringify(sortPrefs));
+    } catch {
+      // ignore storage errors
+    }
+  }, [sortPrefs]);
+
+  const handleSortChange = (field, explicitOrder = null) => {
+    const modeKey = viewMode === 'deleted' ? 'deleted' : 'active';
+    const current = sortPrefs[modeKey];
+    let nextOrder = explicitOrder;
+    if (nextOrder !== 'asc' && nextOrder !== 'desc') {
+      if (current.sortBy === field) {
+        nextOrder = current.sortOrder === 'asc' ? 'desc' : 'asc';
+      } else {
+        nextOrder =
+          field === 'createdAt' || field === 'deletedAt' || field === 'joiningDate'
+            ? 'desc'
+            : 'asc';
+      }
+    }
+    if (current.sortBy === field && current.sortOrder === nextOrder) return;
+    setSortPrefs((prev) => ({
+      ...prev,
+      [modeKey]: { sortBy: field, sortOrder: nextOrder },
+    }));
+    setPage(1);
+  };
+
+  const handleResetSort = () => {
+    const modeKey = viewMode === 'deleted' ? 'deleted' : 'active';
+    const defaultSort =
+      modeKey === 'deleted'
+        ? { sortBy: 'deletedAt', sortOrder: 'desc' }
+        : { sortBy: 'createdAt', sortOrder: 'desc' };
+    if (
+      sortPrefs[modeKey].sortBy === defaultSort.sortBy &&
+      sortPrefs[modeKey].sortOrder === defaultSort.sortOrder
+    ) {
+      return;
+    }
+    setSortPrefs((prev) => ({ ...prev, [modeKey]: defaultSort }));
+    setPage(1);
+  };
 
   useEffect(() => {
     const closeMenu = () => setOpenMenuId(null);
@@ -129,6 +230,8 @@ export default function Employees({ onNavigate }) {
           employmentStatus: statusFilter,
           deletedOnly: viewMode === 'deleted' ? 'true' : undefined,
           search: search.trim(),
+          sortBy,
+          sortOrder,
           page,
           limit: 12,
         }),
@@ -150,7 +253,7 @@ export default function Employees({ onNavigate }) {
     } finally {
       setLoading(false);
     }
-  }, [branchFilter, departmentFilter, statusFilter, viewMode, search, page]);
+  }, [branchFilter, departmentFilter, statusFilter, viewMode, search, sortBy, sortOrder, page]);
 
   useEffect(() => {
     loadDevices();
@@ -376,6 +479,18 @@ export default function Employees({ onNavigate }) {
           <option value="RESIGNED">Resigned</option>
           <option value="TERMINATED">Terminated</option>
         </select>
+
+        <SortDropdown
+          theme="dark"
+          title={viewMode === 'deleted' ? 'Sort Deleted Employees' : 'Sort Employees'}
+          options={viewMode === 'deleted' ? DELETED_EMPLOYEE_SORT_OPTIONS : ACTIVE_EMPLOYEE_SORT_OPTIONS}
+          sortBy={sortBy}
+          sortOrder={sortOrder}
+          defaultSortBy={viewMode === 'deleted' ? 'deletedAt' : 'createdAt'}
+          defaultSortOrder="desc"
+          onChange={handleSortChange}
+          onReset={handleResetSort}
+        />
       </div>
 
       {/* BULK ACTION TOOLBAR */}
@@ -484,13 +599,99 @@ export default function Employees({ onNavigate }) {
                       className="rounded border-[#2A2A32] cursor-pointer"
                     />
                   </th>
-                  <th className="py-3.5 px-3">Employee ID</th>
-                  <th className="py-3.5 px-3">Employee</th>
-                  <th className="py-3.5 px-3">Department</th>
-                  <th className="py-3.5 px-3">Designation</th>
-                  <th className="py-3.5 px-3">Branch</th>
-                  <th className="py-3.5 px-3">{viewMode === 'deleted' ? 'Deleted On' : 'Biometric'}</th>
-                  <th className="py-3.5 px-3">{viewMode === 'deleted' ? 'Previous Status' : 'Status'}</th>
+                  <th className="py-3.5 px-3">
+                    <SortColumnHeader
+                      label="Employee ID"
+                      field="employeeId"
+                      sortBy={sortBy}
+                      sortOrder={sortOrder}
+                      onSort={handleSortChange}
+                      theme="dark"
+                      className="uppercase tracking-wider"
+                    />
+                  </th>
+                  <th className="py-3.5 px-3">
+                    <SortColumnHeader
+                      label="Employee"
+                      field="fullName"
+                      sortBy={sortBy}
+                      sortOrder={sortOrder}
+                      onSort={handleSortChange}
+                      theme="dark"
+                      className="uppercase tracking-wider"
+                    />
+                  </th>
+                  <th className="py-3.5 px-3">
+                    {viewMode === 'deleted' ? (
+                      'Department'
+                    ) : (
+                      <SortColumnHeader
+                        label="Department"
+                        field="department"
+                        sortBy={sortBy}
+                        sortOrder={sortOrder}
+                        onSort={handleSortChange}
+                        theme="dark"
+                        className="uppercase tracking-wider"
+                      />
+                    )}
+                  </th>
+                  <th className="py-3.5 px-3">
+                    {viewMode === 'deleted' ? (
+                      'Designation'
+                    ) : (
+                      <SortColumnHeader
+                        label="Designation"
+                        field="designation"
+                        sortBy={sortBy}
+                        sortOrder={sortOrder}
+                        onSort={handleSortChange}
+                        theme="dark"
+                        className="uppercase tracking-wider"
+                      />
+                    )}
+                  </th>
+                  <th className="py-3.5 px-3">
+                    {viewMode === 'deleted' ? (
+                      'Branch'
+                    ) : (
+                      <SortColumnHeader
+                        label="Branch"
+                        field="branch"
+                        sortBy={sortBy}
+                        sortOrder={sortOrder}
+                        onSort={handleSortChange}
+                        theme="dark"
+                        className="uppercase tracking-wider"
+                      />
+                    )}
+                  </th>
+                  <th className="py-3.5 px-3">
+                    <SortColumnHeader
+                      label={viewMode === 'deleted' ? 'Deleted On' : 'Biometric'}
+                      field={viewMode === 'deleted' ? 'deletedAt' : 'biometricEnrollmentStatus'}
+                      sortBy={sortBy}
+                      sortOrder={sortOrder}
+                      onSort={handleSortChange}
+                      theme="dark"
+                      className="uppercase tracking-wider"
+                    />
+                  </th>
+                  <th className="py-3.5 px-3">
+                    {viewMode === 'deleted' ? (
+                      'Previous Status'
+                    ) : (
+                      <SortColumnHeader
+                        label="Status"
+                        field="employmentStatus"
+                        sortBy={sortBy}
+                        sortOrder={sortOrder}
+                        onSort={handleSortChange}
+                        theme="dark"
+                        className="uppercase tracking-wider"
+                      />
+                    )}
+                  </th>
                   <th className="py-3.5 px-4 text-right">Actions</th>
                 </tr>
               </thead>
