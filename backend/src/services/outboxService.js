@@ -156,6 +156,15 @@ async function processOutboxBatch({ limit = 10, handlerMap = {}, leaseMs = 60000
   return stats;
 }
 
+function getDefaultOutboxHandlers() {
+  return {
+    AUDIT_EVENT_RECORD: async (event) => {
+      const { persistAuditOutboxEvent } = require('./employeeAuditService');
+      await persistAuditOutboxEvent(event);
+    },
+  };
+}
+
 let outboxTimer = null;
 
 function startOutboxWorker(intervalMs = 30000) {
@@ -164,7 +173,9 @@ function startOutboxWorker(intervalMs = 30000) {
     const mongoose = require('mongoose');
     if (mongoose.connection.readyState !== 1) return;
     const { trackSchedulerRun } = require('./schedulerHeartbeatService');
-    trackSchedulerRun('outboxWorker', () => processOutboxBatch({ limit: 10 })).catch((err) => {
+    trackSchedulerRun('outboxWorker', () =>
+      processOutboxBatch({ limit: 10, handlerMap: getDefaultOutboxHandlers() })
+    ).catch((err) => {
       console.error('Outbox worker error:', err.message);
     });
   }, intervalMs);
@@ -181,6 +192,7 @@ function stopOutboxWorker() {
 module.exports = {
   enqueueOutboxEvent,
   processOutboxBatch,
+  getDefaultOutboxHandlers,
   startOutboxWorker,
   stopOutboxWorker,
 };

@@ -262,13 +262,17 @@ async function recordAuditEvent({
           .digest('hex')
           .slice(0, 32);
       if (doc.tenantId) {
+        const durablePayload = {
+          ...doc,
+          metadata: { ...(doc.metadata || {}), outboxIdempotencyKey: idempotencyKey },
+        };
         await enqueueOutboxEvent({
           tenantId: doc.tenantId,
           eventType: 'AUDIT_EVENT_RECORD',
           entityType: doc.targetEntity || 'System',
           entityId: doc.targetId && mongoose.Types.ObjectId.isValid(doc.targetId) ? doc.targetId : null,
           idempotencyKey,
-          payload: doc,
+          payload: durablePayload,
         });
         return { queued: true, idempotencyKey, fallbackReason: writeErr?.message || 'Direct audit write failed' };
       }
@@ -279,15 +283,30 @@ async function recordAuditEvent({
   }
 }
 
+async function persistAuditOutboxEvent(event) {
+  if (!event?.payload) return;
+  if (event.idempotencyKey) {
+    const exists = await PlatformAuditLog.exists({
+      tenantId: event.tenantId || event.payload.tenantId || null,
+      'metadata.outboxIdempotencyKey': event.idempotencyKey,
+    });
+    if (exists) return;
+  }
+  await PlatformAuditLog.create({
+    ...event.payload,
+    metadata: {
+      ...(event.payload.metadata || {}),
+      ...(event.idempotencyKey ? { outboxIdempotencyKey: event.idempotencyKey } : {}),
+    },
+  });
+}
+
 async function replayPendingAuditEvents({ limit = 25 } = {}) {
   const { processOutboxBatch } = require('./outboxService');
   return processOutboxBatch({
     limit,
     handlerMap: {
-      AUDIT_EVENT_RECORD: async (event) => {
-        if (!event?.payload) return;
-        await PlatformAuditLog.create(event.payload);
-      },
+      AUDIT_EVENT_RECORD: persistAuditOutboxEvent,
     },
   });
 }
@@ -657,6 +676,7 @@ module.exports = {
   computeStateDiff,
   assertReasonProvided,
   recordAuditEvent,
+  persistAuditOutboxEvent,
   replayPendingAuditEvents,
   getPendingAuditEventsCount,
   getAuditEvents,
