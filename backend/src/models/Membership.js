@@ -55,7 +55,7 @@ const membershipSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['ACTIVE', 'EXPIRED', 'PAUSED', 'FROZEN', 'CANCELLED', 'PENDING', 'PENDING_PAYMENT'],
+      enum: ['ACTIVE', 'EXPIRED', 'PAUSED', 'FROZEN', 'CANCELLED', 'PENDING', 'PENDING_PAYMENT', 'UPCOMING', 'UPGRADED'],
       default: 'ACTIVE',
       index: true,
     },
@@ -252,11 +252,26 @@ const membershipSchema = new mongoose.Schema(
       reversedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
       reason: { type: String, trim: true, default: '' },
     },
+    upgradeDetails: {
+      isUpgrade: { type: Boolean, default: false },
+      upgradeId: { type: mongoose.Schema.Types.ObjectId, ref: 'MembershipUpgrade', default: null },
+      upgradeType: { type: String, enum: ['SCHEDULED', 'IMMEDIATE', ''], default: '' },
+      previousPlanId: { type: mongoose.Schema.Types.ObjectId, ref: 'MembershipPlan', default: null },
+      previousPlanName: { type: String, trim: true, default: '' },
+      creditApplied: { type: Number, default: 0, min: 0 },
+      remainingDaysAtUpgrade: { type: Number, default: 0, min: 0 },
+      originalDurationDays: { type: Number, default: 0, min: 0 },
+      supersededByMembershipId: { type: mongoose.Schema.Types.ObjectId, ref: 'Membership', default: null },
+      upgradedAt: { type: Date, default: null },
+      upgradedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    },
   },
   {
     timestamps: true,
   }
 );
+
+membershipSchema.index({ tenantId: 1, status: 1, startDate: 1 });
 
 // Pre-save hook to ensure amount and finalAmount stay synchronized
 membershipSchema.pre('save', function () {

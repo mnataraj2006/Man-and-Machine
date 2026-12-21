@@ -35,5 +35,6 @@ router.get('/membership-modifications', authorize(...AUDIT_REPORT_ROLES), requir
 router.get('/membership-extensions', authorize(...AUDIT_REPORT_ROLES), requireTenantPermission('reports.view_audit'), reportController.getMembershipExtensions);
 router.get('/member-deletions', authorize(...AUDIT_REPORT_ROLES), requireTenantPermission('reports.view_audit'), reportController.getMemberDeletions);
 router.get('/plan-changes', authorize(...AUDIT_REPORT_ROLES), requireTenantPermission('reports.view_audit'), reportController.getMembershipPlanChanges);
+router.get('/upgrades', authorize(...OPERATIONAL_REPORT_ROLES), requireTenantPermission('memberships.read'), reportController.getMembershipUpgrades);
 
 module.exports = router;

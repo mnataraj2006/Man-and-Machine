@@ -30,6 +30,7 @@ import {
   Eye,
   User,
   RefreshCw,
+  ArrowUpCircle,
   Clock,
   ArrowRightLeft,
   Pause,
@@ -50,6 +51,7 @@ import { SkeletonTable } from '../../components/UI/LoadingSystem.jsx';
 import PortalActionMenu from '../../components/Common/PortalActionMenu.jsx';
 import useMediaQuery from '../../hooks/useMediaQuery.js';
 import MembershipRenewalModal from '../../components/Admin/MembershipRenewalModal.jsx';
+import UpgradeMembershipModal from '../../components/Admin/UpgradeMembershipModal.jsx';
 import MembershipDetailsDrawer, {
   extractMemberInfo,
   extractBranchName,
@@ -338,6 +340,7 @@ export default function Memberships({ onNavigate }) {
   // Modals & Drawers
   const [drawerState, setDrawerState] = useState({ open: false, membership: null, tab: 'overview' });
   const [renewalTarget, setRenewalTarget] = useState(null);
+  const [upgradeTarget, setUpgradeTarget] = useState(null);
 
   // Assign / Change Plan modal
   const [assignModal, setAssignModal] = useState({ open: false, mode: 'ASSIGN', membership: null });
@@ -1103,6 +1106,17 @@ export default function Memberships({ onNavigate }) {
                   >
                     <RefreshCw className="w-4 h-4 text-slate-400" />
                     Renew Membership
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenuId(null);
+                      setUpgradeTarget(m);
+                    }}
+                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-[13px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    <ArrowUpCircle className="w-4 h-4 text-slate-400" />
+                    Upgrade Membership
                   </button>
                   <button
                     type="button"
@@ -2455,6 +2469,17 @@ export default function Memberships({ onNavigate }) {
             </div>
           </form>
         </ModalShell>
+      )}
+
+      {upgradeTarget && (
+        <UpgradeMembershipModal
+          membership={upgradeTarget}
+          plans={plans}
+          onClose={() => setUpgradeTarget(null)}
+          onSuccess={() => {
+            if (typeof fetchMemberships === 'function') fetchMemberships();
+          }}
+        />
       )}
     </div>
   );

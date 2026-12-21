@@ -603,6 +603,28 @@ class AdminService {
     });
   }
 
+  async getUpgradeQuote(membershipId, payload) {
+    return this.request(`/memberships/${membershipId}/upgrade/quote`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async executeMembershipUpgrade(membershipId, payload, idempotencyKey) {
+    return this.request(`/memberships/${membershipId}/upgrade`, {
+      method: 'POST',
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
+      body: JSON.stringify(idempotencyKey ? { ...payload, idempotencyKey } : payload),
+    });
+  }
+
+  async cancelScheduledUpgrade(upgradeId, reason) {
+    return this.request(`/membership-upgrades/${upgradeId}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    });
+  }
+
   // 6. Attendance Management
   async getAttendance(params = {}, options = {}) {
     const query = buildQueryString(params);

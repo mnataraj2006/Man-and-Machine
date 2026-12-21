@@ -161,6 +161,11 @@ router.post(
   adminController.renewClientMembership
 );
 router.get('/memberships/:id', adminController.getClientMembershipById);
+const membershipUpgradeController = require('../controllers/membershipUpgradeController');
+router.post('/memberships/:id/upgrade/quote', requireTenantPermission('memberships.upgrade'), membershipUpgradeController.getUpgradeQuote);
+router.post('/memberships/:id/upgrade', requireTenantPermission('memberships.upgrade'), membershipUpgradeController.executeUpgrade);
+router.get('/membership-upgrades', requireTenantPermission('memberships.read'), membershipUpgradeController.listUpgrades);
+router.post('/membership-upgrades/:upgradeId/cancel', requireTenantPermission('memberships.upgrade_cancel'), membershipUpgradeController.cancelScheduledUpgrade);
 router.post('/memberships/:id/extend', adminController.extendClientMembership);
 router.post('/memberships/:id/freeze', adminController.freezeClientMembership);
 router.post('/memberships/:id/resume', adminController.resumeClientMembership);

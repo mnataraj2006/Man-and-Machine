@@ -94,6 +94,9 @@ class ReportService {
   getMembershipPlanChanges(params = {}) {
     return this.request('/plan-changes', params);
   }
+  getUpgradesReport(params = {}) {
+    return this.request('/upgrades', params);
+  }
   async logAuditExport(payload = {}) {
     try {
       await fetch(`${API_BASE_URL}/reports/audit/export-log`, {

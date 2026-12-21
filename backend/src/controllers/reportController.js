@@ -1,5 +1,6 @@
 const reportService = require('../services/reportService');
 const employeeAuditService = require('../services/employeeAuditService');
+const membershipUpgradeService = require('../services/membershipUpgradeService');
 
 const makeHandler = (serviceFn) => async (req, res, next) => {
   try {
@@ -62,5 +63,6 @@ module.exports = {
   getMembershipExtensions: makeHandler(employeeAuditService.getMembershipExtensionReport),
   getMemberDeletions: makeHandler(employeeAuditService.getMemberDeletionReport),
   getMembershipPlanChanges: makeHandler(employeeAuditService.getMembershipPlanChangeReport),
+  getMembershipUpgrades: makeHandler(membershipUpgradeService.getUpgradeReport),
   logAuditExport,
 };

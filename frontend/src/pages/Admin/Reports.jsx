@@ -15,6 +15,7 @@ import {
   CalendarPlus,
   Trash2,
   Layers,
+  ArrowUpCircle,
   ArrowLeft,
   Download,
   FileSpreadsheet,
@@ -45,6 +46,7 @@ const REPORT_GROUPS = [
     items: [
       { key: 'members', label: 'Member Reports', desc: 'Registrations, active/inactive, branch and trainer breakdown.', icon: Users },
       { key: 'memberships', label: 'Membership Reports', desc: 'Active, expiring soon, plan distribution and renewals.', icon: CreditCard },
+      { key: 'upgrades', label: 'Membership Upgrade Report', desc: 'Scheduled and immediate upgrades, credits applied and collections.', icon: ArrowUpCircle },
       { key: 'attendance', label: 'Attendance Reports', desc: 'Daily trends, check-ins, percentage and low attendance.', icon: CalendarCheck },
       { key: 'trainers', label: 'Trainer Reports', desc: 'Assigned clients, sessions completed and workload.', icon: Dumbbell },
       { key: 'leads', label: 'Lead Reports', desc: 'Enquiries, follow-ups, sources and conversion rate.', icon: UserPlus },
@@ -281,6 +283,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
         'membership-extensions': reportService.getMembershipExtensions,
         'member-deletions': reportService.getMemberDeletions,
         'plan-changes': reportService.getMembershipPlanChanges,
+        upgrades: reportService.getUpgradesReport,
       };
       const fn = loaders[activeCategory];
       if (fn) {
@@ -483,6 +486,38 @@ export default function Reports({ initialCategory = null, onNavigate }) {
             { key: 'paidAmount', label: 'Paid', accessor: (r) => fmtMoney(r.paidAmount) },
             { key: 'startDate', label: 'Start', accessor: (r) => fmtDate(r.startDate) },
             { key: 'expiryDate', label: 'Expiry', accessor: (r) => fmtDate(r.expiryDate) },
+          ],
+        };
+      case 'upgrades':
+        return {
+          kpis: [
+            { label: 'Total upgrades', value: k.totalUpgrades ?? 0 },
+            { label: 'Scheduled', value: k.scheduledUpgrades ?? 0 },
+            { label: 'Immediate', value: k.immediateUpgrades ?? 0 },
+            { label: 'Upcoming', value: k.upcomingCount ?? 0 },
+            { label: 'Completed', value: k.completedCount ?? 0 },
+            { label: 'Cancelled', value: k.cancelledCount ?? 0 },
+            { label: 'Transaction value', value: fmtMoney(k.totalTransactionValue) },
+            { label: 'Credit applied', value: fmtMoney(k.totalCreditApplied) },
+            { label: 'Collected', value: fmtMoney(k.totalAmountCollected) },
+          ],
+          charts: [],
+          columns: [
+            { key: 'memberDisplayId', label: 'Member ID' },
+            { key: 'memberName', label: 'Member' },
+            { key: 'previousPlanName', label: 'Previous plan' },
+            { key: 'newPlanName', label: 'Upgraded plan' },
+            { key: 'upgradeType', label: 'Type' },
+            { key: 'upgradeDate', label: 'Upgrade date', accessor: (r) => fmtDate(r.upgradeDate) },
+            { key: 'effectiveDate', label: 'Effective date', accessor: (r) => fmtDate(r.effectiveDate) },
+            { key: 'newExpiryDate', label: 'New expiry', accessor: (r) => fmtDate(r.newExpiryDate) },
+            { key: 'newPlanPrice', label: 'Plan price', accessor: (r) => fmtMoney(r.newPlanPrice) },
+            { key: 'creditApplied', label: 'Credit', accessor: (r) => fmtMoney(r.creditApplied) },
+            { key: 'amountCollected', label: 'Collected', accessor: (r) => fmtMoney(r.amountCollected) },
+            { key: 'outstandingAmount', label: 'Balance', accessor: (r) => fmtMoney(r.outstandingAmount) },
+            { key: 'status', label: 'Status' },
+            { key: 'performedByName', label: 'Performed by' },
+            { key: 'branch', label: 'Branch' },
           ],
         };
       case 'attendance':
