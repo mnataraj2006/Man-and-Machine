@@ -1312,20 +1312,26 @@ async function executeSafePermanentDeleteForProfile({ profile, tenantId, adminUs
     profile.userId ? Notification.deleteMany({ userId: profile.userId }) : Promise.resolve(),
   ]);
 
-  // 3. Delete identity reservations owned by this profile, then safely release or quarantine the numeric ID
+  // 3. Permanently retire identity reservations owned by this profile (never delete or reuse IDs)
   const IdentityReservation = require('../models/IdentityReservation');
   const {
     isValidNumericMemberId,
     releaseMemberIdForReuse,
     quarantineMemberId,
   } = require('./memberIdService');
-  await IdentityReservation.deleteMany({
-    ...tenantFilter,
-    $or: [
-      { targetId: profile._id },
-      ...(profile.clientId ? [{ numericId: profile.clientId, status: 'RELEASED' }] : []),
-    ],
-  });
+  await IdentityReservation.updateMany(
+    {
+      ...tenantFilter,
+      targetId: profile._id,
+    },
+    {
+      $set: {
+        status: 'RETIRED',
+        targetId: null,
+        sessionId: null,
+      },
+    }
+  );
 
   // 4. Delete member profile & client User account (Payment, Invoice, Attendance, PlatformAuditLog preserved)
   await ClientProfile.deleteOne({ _id: profile._id, ...tenantFilter });
@@ -1350,8 +1356,8 @@ async function executeSafePermanentDeleteForProfile({ profile, tenantId, adminUs
         tenantId: tenantId || profile.tenantId || null,
         numericId: profile.clientId,
         quarantineOnBlocked: true,
-      }).catch(() => ({ released: false, quarantined: false }));
-      idReuseStatus = rel.released ? 'RELEASED' : rel.quarantined ? 'QUARANTINED' : 'HELD';
+      }).catch(() => ({ retired: false, quarantined: false }));
+      idReuseStatus = rel.retired ? 'RETIRED' : rel.quarantined ? 'QUARANTINED' : 'HELD';
     }
   }
 

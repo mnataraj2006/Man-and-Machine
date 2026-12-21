@@ -170,7 +170,8 @@ clientProfileSchema.pre('save', async function () {
   }
 });
 
-// If saving a newly created ClientProfile fails after an ID was allocated, return it to the reusable pool
+// If saving a newly created ClientProfile fails after an ID was allocated, permanently retire
+// that reservation so failed registrations never cause previously allocated IDs to be reused.
 clientProfileSchema.post('save', async function (error, doc, next) {
   try {
     const allocatedId = this?.$locals?._allocatedClientId || doc?.$locals?._allocatedClientId;
@@ -181,7 +182,6 @@ clientProfileSchema.post('save', async function (error, doc, next) {
         tenantId: this?.tenantId || doc?.tenantId || null,
         numericId: allocatedId,
         targetId: this?._id || doc?._id || null,
-        markReusable: true,
         session,
       }).catch(() => {});
     }

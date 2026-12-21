@@ -31,7 +31,7 @@ const identityReservationSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['RESERVED', 'COMMITTED', 'RELEASED', 'QUARANTINED'],
+      enum: ['RESERVED', 'COMMITTED', 'RELEASED', 'QUARANTINED', 'RETIRED'],
       default: 'RESERVED',
     },
     quarantineReason: {

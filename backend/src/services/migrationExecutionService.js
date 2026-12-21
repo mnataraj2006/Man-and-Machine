@@ -1012,9 +1012,12 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
               });
               }
 
-              if (preservedClientId) {
+              const maxImportedNumeric = [preservedClientId, effectivePin]
+                .filter((v) => v && memberIdService.isValidNumericMemberId(v))
+                .map((v) => Number(v));
+              if (maxImportedNumeric.length > 0) {
                 await memberIdService
-                  .advanceMemberIdSequence({ tenantId, minSequence: Number(preservedClientId) })
+                  .advanceMemberIdSequence({ tenantId, minSequence: Math.max(...maxImportedNumeric) })
                   .catch(() => {});
               }
 
