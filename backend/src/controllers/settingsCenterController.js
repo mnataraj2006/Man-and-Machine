@@ -504,6 +504,10 @@ const updateStaffAccessStatus = async (req, res, next) => {
       target.tokenVersion = (target.tokenVersion || 0) + 1;
     }
     await target.save();
+    try {
+      const { invalidateAuthUserCache } = require('../middleware/authMiddleware');
+      if (typeof invalidateAuthUserCache === 'function') invalidateAuthUserCache(target._id);
+    } catch (_) {}
 
     try {
       const { recordAuditEvent } = require('../services/employeeAuditService');
@@ -602,6 +606,10 @@ const updateStaffAccessRole = async (req, res, next) => {
     // Immediately invalidate existing JWTs so role/branch/permission changes take effect right away
     target.tokenVersion = (target.tokenVersion || 0) + 1;
     await target.save();
+    try {
+      const { invalidateAuthUserCache } = require('../middleware/authMiddleware');
+      if (typeof invalidateAuthUserCache === 'function') invalidateAuthUserCache(target._id);
+    } catch (_) {}
 
     try {
       const { recordAuditEvent } = require('../services/employeeAuditService');

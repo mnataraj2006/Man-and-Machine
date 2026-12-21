@@ -50,6 +50,19 @@ async function run() {
   };
 
   try {
+    // Ensure all collection indexes are built before starting multi-document transactions
+    await Promise.all([
+      ClientProfile.init(),
+      Membership.init(),
+      Invoice.init(),
+      Payment.init(),
+      MembershipPlan.init(),
+      FinanceConfig.init(),
+      BiometricDevice.init(),
+      BiometricEnrollment.init(),
+      BiometricDeviceCommand.init(),
+    ]);
+
     // 1. Calendar / Month-End / Leap-Year Unit Assertions
     assert.strictEqual(
       calculateExpiryDateStr({ startDateStr: '2026-01-31', plan: { planType: 'MONTHLY', durationMonths: 1, durationDays: 30 } }),
