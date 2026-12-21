@@ -443,11 +443,11 @@ async function getAuditEvents(query = {}, user, forcedFilter = {}) {
           { $count: 'count' },
         ],
         memberMods: [
-          { $match: { action: { $in: ['MEMBER_UPDATED', 'MEMBER_CREATE', 'MEMBER_PROFILE_UPDATED', 'MEMBER_TRAINER_REASSIGNED', 'MEMBER_STATUS_CHANGED'] } } },
+          { $match: { action: { $in: ['MEMBER_UPDATED', 'MEMBER_CREATE', 'MEMBER_CREATED', 'MEMBER_PROFILE_UPDATED', 'MEMBER_TRAINER_REASSIGNED', 'MEMBER_STATUS_CHANGED', 'MEMBER_BRANCH_TRANSFERRED'] } } },
           { $count: 'count' },
         ],
         membershipMods: [
-          { $match: { action: { $in: ['MEMBERSHIP_UPDATED', 'MEMBERSHIP_PLAN_CHANGED', 'MEMBERSHIP_EXPIRY_CHANGED', 'MEMBERSHIP_CANCELLED', 'MEMBERSHIP_FROZEN', 'MEMBERSHIP_UNFROZEN', 'MEMBERSHIP_ACTIVATED'] } } },
+          { $match: { action: { $in: ['MEMBERSHIP_UPDATED', 'MEMBERSHIP_PLAN_CHANGED', 'MEMBERSHIP_START_CHANGED', 'MEMBERSHIP_EXPIRY_CHANGED', 'MEMBERSHIP_CANCELLED', 'MEMBERSHIP_FROZEN', 'MEMBERSHIP_UNFROZEN', 'MEMBERSHIP_ACTIVATED', 'MEMBERSHIP_STATUS_CHANGED'] } } },
           { $count: 'count' },
         ],
         extensions: [
