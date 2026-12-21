@@ -247,7 +247,58 @@ async function recordAuditEvent({
     const [created] = await PlatformAuditLog.create([doc], { session });
     return created;
   }
-  return PlatformAuditLog.create(doc);
+  try {
+    return await PlatformAuditLog.create(doc);
+  } catch (writeErr) {
+    // Durable MongoDB outbox fallback so audit events are never silently lost on transient failure
+    try {
+      const crypto = require('crypto');
+      const { enqueueOutboxEvent } = require('./outboxService');
+      const idempotencyKey =
+        doc.correlationId ||
+        crypto
+          .createHash('sha256')
+          .update(`${doc.tenantId || ''}:${doc.action}:${doc.targetEntity}:${doc.targetId}:${Date.now()}`)
+          .digest('hex')
+          .slice(0, 32);
+      if (doc.tenantId) {
+        await enqueueOutboxEvent({
+          tenantId: doc.tenantId,
+          eventType: 'AUDIT_EVENT_RECORD',
+          entityType: doc.targetEntity || 'System',
+          entityId: doc.targetId && mongoose.Types.ObjectId.isValid(doc.targetId) ? doc.targetId : null,
+          idempotencyKey,
+          payload: doc,
+        });
+        return { queued: true, idempotencyKey, fallbackReason: writeErr?.message || 'Direct audit write failed' };
+      }
+    } catch (_) {
+      // Fall through and rethrow the original error if even durable fallback fails
+    }
+    throw writeErr;
+  }
+}
+
+async function replayPendingAuditEvents({ limit = 25 } = {}) {
+  const { processOutboxBatch } = require('./outboxService');
+  return processOutboxBatch({
+    limit,
+    handlerMap: {
+      AUDIT_EVENT_RECORD: async (event) => {
+        if (!event?.payload) return;
+        await PlatformAuditLog.create(event.payload);
+      },
+    },
+  });
+}
+
+async function getPendingAuditEventsCount(tenantId = null) {
+  const OutboxEvent = require('../models/OutboxEvent');
+  const filter = { eventType: 'AUDIT_EVENT_RECORD', status: { $in: ['PENDING', 'PROCESSING', 'DEAD_LETTER'] } };
+  if (tenantId && mongoose.Types.ObjectId.isValid(String(tenantId))) {
+    filter.tenantId = new mongoose.Types.ObjectId(String(tenantId));
+  }
+  return OutboxEvent.countDocuments(filter);
 }
 
 function extractIdString(val) {
@@ -606,6 +657,8 @@ module.exports = {
   computeStateDiff,
   assertReasonProvided,
   recordAuditEvent,
+  replayPendingAuditEvents,
+  getPendingAuditEventsCount,
   getAuditEvents,
   getMemberModificationReport,
   getMembershipModificationReport,

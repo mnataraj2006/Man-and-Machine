@@ -507,6 +507,12 @@ const updateStaffAccessStatus = async (req, res, next) => {
     try {
       const { invalidateAuthUserCache } = require('../middleware/authMiddleware');
       if (typeof invalidateAuthUserCache === 'function') invalidateAuthUserCache(target._id);
+      const { publishInvalidation } = require('../services/platformConfigCache');
+      await publishInvalidation({
+        type: 'USER_AUTH',
+        userId: String(target._id),
+        minTokenVersion: Number(target.tokenVersion) || 0,
+      });
     } catch (_) {}
 
     try {
@@ -603,12 +609,18 @@ const updateStaffAccessRole = async (req, res, next) => {
       }
     }
 
-    // Immediately invalidate existing JWTs so role/branch/permission changes take effect right away
+    // Immediately invalidate existing JWTs across all instances (L1 + Redis minTokenVersion + Pub/Sub)
     target.tokenVersion = (target.tokenVersion || 0) + 1;
     await target.save();
     try {
       const { invalidateAuthUserCache } = require('../middleware/authMiddleware');
       if (typeof invalidateAuthUserCache === 'function') invalidateAuthUserCache(target._id);
+      const { publishInvalidation } = require('../services/platformConfigCache');
+      await publishInvalidation({
+        type: 'USER_AUTH',
+        userId: String(target._id),
+        minTokenVersion: Number(target.tokenVersion) || 0,
+      });
     } catch (_) {}
 
     try {
