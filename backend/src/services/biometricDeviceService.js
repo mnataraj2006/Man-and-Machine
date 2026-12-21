@@ -2859,7 +2859,7 @@ const handleAdmsAttLog = async (
   }
 
   if (processed > 0) {
-    dashboardCache.invalidateOnAttendance();
+    dashboardCache.invalidateOnAttendance(device.tenantId);
   }
 
   return { found: true, processed, duplicates, rejected };

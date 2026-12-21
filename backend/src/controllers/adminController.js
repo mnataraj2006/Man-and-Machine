@@ -6659,7 +6659,13 @@ const recordAttendance = async (req, res, next) => {
     }
 
     const eventTs = checkInTime ? new Date(checkInTime) : new Date();
+    if (Number.isNaN(eventTs.getTime())) {
+      return res.status(400).json({ success: false, message: 'Invalid checkInTime value.' });
+    }
     const attDate = date ? new Date(date) : eventTs;
+    if (Number.isNaN(attDate.getTime())) {
+      return res.status(400).json({ success: false, message: 'Invalid date value.' });
+    }
     const { dateStr } = getDatePartsInTz(attDate, tz);
     const startOfDay = startOfDayInTz(dateStr, tz);
 
@@ -6685,6 +6691,33 @@ const recordAttendance = async (req, res, next) => {
       recordedBy: req.user?._id || null,
       ...(clientRequestId ? { clientRequestId: String(clientRequestId).trim() } : {}),
     });
+
+    const dashboardCache = require('../utils/dashboardCache');
+    dashboardCache.invalidateOnAttendance(tenantId);
+
+    try {
+      const { recordAuditEvent } = require('../services/employeeAuditService');
+      await recordAuditEvent({
+        req,
+        action: 'ATTENDANCE_MANUAL_UPDATE',
+        module: 'BIOMETRIC_ATTENDANCE',
+        targetEntity: 'Attendance',
+        targetId: record._id,
+        branchId: record.branchId,
+        targetName: subjectName,
+        newValues: {
+          subjectType: record.subjectType,
+          eventType: record.eventType,
+          checkInTime: record.checkInTime,
+          method: record.method,
+          source: record.source,
+          notes: record.notes,
+        },
+        reason: record.notes || 'Manual attendance entry',
+      });
+    } catch (_) {
+      // non-blocking audit write
+    }
 
     if (profile) {
       setImmediate(() => {
@@ -6730,8 +6763,36 @@ const correctAttendanceRecord = async (req, res, next) => {
       await assertBranchBelongsToTenant(record.branchId, req);
     }
 
+    const dashboardCache = require('../utils/dashboardCache');
+
     if (action === 'DELETE') {
+      const deletedSnapshot = {
+        subjectType: record.subjectType,
+        eventType: record.eventType,
+        checkInTime: record.checkInTime,
+        checkOutTime: record.checkOutTime,
+        source: record.source,
+        biometricUserId: record.biometricUserId,
+      };
       await Attendance.deleteOne({ _id: id, ...tenantFilter });
+      dashboardCache.invalidateOnAttendance(record.tenantId || tenantFilter.tenantId);
+
+      try {
+        const { recordAuditEvent } = require('../services/employeeAuditService');
+        await recordAuditEvent({
+          req,
+          action: 'ATTENDANCE_DELETED',
+          module: 'BIOMETRIC_ATTENDANCE',
+          targetEntity: 'Attendance',
+          targetId: record._id,
+          branchId: record.branchId,
+          previousValues: deletedSnapshot,
+          reason: String(reason || '').trim() || 'Admin deleted attendance record',
+        });
+      } catch (_) {
+        // non-blocking audit write
+      }
+
       return res.status(200).json({ success: true, message: 'Attendance record deleted' });
     }
 
@@ -6759,16 +6820,52 @@ const correctAttendanceRecord = async (req, res, next) => {
 
     if (checkInTime) {
       const nextTs = new Date(checkInTime);
+      if (Number.isNaN(nextTs.getTime())) {
+        return res.status(400).json({ success: false, message: 'Invalid checkInTime value.' });
+      }
       record.checkInTime = nextTs;
       record.eventTime = nextTs;
     }
-    if (checkOutTime) record.checkOutTime = new Date(checkOutTime);
+    if (checkOutTime) {
+      const nextOutTs = new Date(checkOutTime);
+      if (Number.isNaN(nextOutTs.getTime())) {
+        return res.status(400).json({ success: false, message: 'Invalid checkOutTime value.' });
+      }
+      record.checkOutTime = nextOutTs;
+    }
     if (eventType && ['CHECK_IN', 'CHECK_OUT', 'UNKNOWN'].includes(eventType)) {
       record.eventType = eventType;
     }
     record.correctionHistory = record.correctionHistory || [];
     record.correctionHistory.push(auditEntry);
     await record.save();
+
+    dashboardCache.invalidateOnAttendance(record.tenantId || tenantFilter.tenantId);
+
+    try {
+      const { recordAuditEvent } = require('../services/employeeAuditService');
+      await recordAuditEvent({
+        req,
+        action: 'ATTENDANCE_MANUAL_UPDATE',
+        module: 'BIOMETRIC_ATTENDANCE',
+        targetEntity: 'Attendance',
+        targetId: record._id,
+        branchId: record.branchId,
+        previousValues: {
+          eventType: auditEntry.previousEventType,
+          checkInTime: auditEntry.previousCheckInTime,
+          checkOutTime: auditEntry.previousCheckOutTime,
+        },
+        newValues: {
+          eventType: record.eventType,
+          checkInTime: record.checkInTime,
+          checkOutTime: record.checkOutTime,
+        },
+        reason: auditEntry.reason,
+      });
+    } catch (_) {
+      // non-blocking audit write
+    }
 
     res.status(200).json({ success: true, message: 'Attendance record updated with audit trail', record });
   } catch (err) {

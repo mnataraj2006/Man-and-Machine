@@ -905,6 +905,31 @@ const reconcileUnmappedAttendance = async ({
     .populate('branchId', 'name city')
     .lean();
 
+  const dashboardCache = require('../utils/dashboardCache');
+  dashboardCache.invalidateOnAttendance(tenantId);
+
+  try {
+    const { recordAuditEvent } = require('./employeeAuditService');
+    await recordAuditEvent({
+      actor: adminUser,
+      tenantId,
+      branchId: attendance.branchId,
+      action: 'ATTENDANCE_UNMAPPED_RECONCILED',
+      module: 'BIOMETRIC_ATTENDANCE',
+      targetEntity: 'Attendance',
+      targetId: attendance._id,
+      newValues: {
+        biometricUserId: bioId,
+        subjectType: targetType,
+        targetId: clientProfile?._id || employee?._id || trainerProfile?._id,
+        updatedCount: updateRes.modifiedCount || 1,
+      },
+      reason: auditEntry.note,
+    });
+  } catch (_) {
+    // non-blocking audit write
+  }
+
   return {
     updatedCount: updateRes.modifiedCount || 1,
     record: normalizeAttendanceRecord(updated),

@@ -80,13 +80,23 @@ export default function Attendance() {
 
   const [searchParams] = useSearchParams();
   // Date & Range state
-  const [datePreset, setDatePreset] = useState(() => {
+  const initialDatePreset = useMemo(() => {
     const dp = String(searchParams.get('datePreset') || '').toUpperCase();
     return ['TODAY', 'YESTERDAY', 'LAST_7', 'THIS_MONTH'].includes(dp) ? dp : 'TODAY';
-  }); // TODAY | YESTERDAY | LAST_7 | THIS_MONTH | CUSTOM
-  const [date, setDate] = useState(() => getDateInputStrInTz(new Date(), 'Asia/Kolkata'));
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
+  }, [searchParams]);
+  const initialTodayStr = useMemo(() => getDateInputStrInTz(new Date(), 'Asia/Kolkata'), []);
+  const [datePreset, setDatePreset] = useState(initialDatePreset); // TODAY | YESTERDAY | LAST_7 | THIS_MONTH | CUSTOM
+  const [date, setDate] = useState(() =>
+    initialDatePreset === 'YESTERDAY' ? shiftDateStr(initialTodayStr, -1) : initialTodayStr
+  );
+  const [startDate, setStartDate] = useState(() => {
+    if (initialDatePreset === 'LAST_7') return shiftDateStr(initialTodayStr, -6);
+    if (initialDatePreset === 'THIS_MONTH') return `${initialTodayStr.slice(0, 7)}-01`;
+    return '';
+  });
+  const [endDate, setEndDate] = useState(() =>
+    initialDatePreset === 'LAST_7' || initialDatePreset === 'THIS_MONTH' ? initialTodayStr : ''
+  );
 
   // Tabs & Filters
   const [activeTab, setActiveTab] = useState('ALL'); // ALL | MEMBERS | STAFF | UNMAPPED
