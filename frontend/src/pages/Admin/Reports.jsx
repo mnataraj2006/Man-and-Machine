@@ -523,10 +523,12 @@ export default function Reports({ initialCategory = null, onNavigate }) {
       case 'attendance':
         return {
           kpis: [
-            { label: 'Total check-ins', value: k.totalCheckIns ?? 0 },
-            { label: 'Unique members', value: k.uniqueMembers ?? 0 },
-            { label: 'Daily average', value: k.dailyAverage ?? 0 },
-            { label: 'Attendance rate', value: `${k.attendanceRate ?? 0}%` },
+            { label: 'Total check-ins', value: k.totalAttendance ?? 0 },
+            { label: 'Today', value: k.todaysAttendance ?? 0 },
+            { label: 'This month', value: k.monthlyAttendance ?? 0 },
+            { label: 'Unique members', value: k.uniqueAttendees ?? 0 },
+            { label: 'Attendance rate', value: `${k.attendancePercentage ?? 0}%` },
+            { label: 'Low attendance', value: k.lowAttendanceCount ?? 0 },
           ],
           charts: [
             <TrendAreaChart key="a" title="Daily Check-ins" data={c.dailyTrend} />,
@@ -535,7 +537,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
           columns: [
             { key: 'date', label: 'Date', accessor: (r) => fmtDate(r.date || r.checkInTime) },
             { key: 'clientId', label: 'Member ID' },
-            { key: 'name', label: 'Member' },
+            { key: 'name', label: 'Member', accessor: (r) => r.name || r.clientName || '—' },
             { key: 'branch', label: 'Branch' },
             { key: 'method', label: 'Method' },
             { key: 'status', label: 'Status' },
@@ -548,12 +550,12 @@ export default function Reports({ initialCategory = null, onNavigate }) {
             { label: 'Collected', value: fmtMoney(k.collectedRevenue) },
             { label: 'Pending balance', value: fmtMoney(k.pendingBalance) },
             { label: 'Refunds', value: fmtMoney(k.refunds) },
-            { label: 'Expenses', value: fmtMoney(k.expenses) },
+            { label: 'Expenses', value: fmtMoney(k.totalExpenses) },
             { label: 'Net revenue', value: fmtMoney(k.netRevenue) },
           ],
           charts: [
-            <TrendAreaChart key="r" title="Revenue Trend" data={c.dailyTrend} />,
-            <DistributionDonutChart key="m" title="Payment Methods" data={c.paymentMethods} />,
+            <TrendAreaChart key="r" title="Revenue Trend" data={c.revenueTrend || c.dailyTrend} />,
+            <DistributionDonutChart key="m" title="Payment Methods" data={c.methodBreakdown || c.paymentMethods} />,
           ],
           columns: [
             { key: 'invoiceNumber', label: 'Invoice #' },
@@ -570,9 +572,11 @@ export default function Reports({ initialCategory = null, onNavigate }) {
         return {
           kpis: [
             { label: 'Total payments', value: k.totalPayments ?? 0 },
-            { label: 'Collected', value: fmtMoney(k.totalCollected) },
-            { label: 'Refunded', value: fmtMoney(k.totalRefunded) },
-            { label: 'Pending', value: fmtMoney(k.pendingAmount) },
+            { label: 'Paid count', value: k.paidCount ?? 0 },
+            { label: 'Collected', value: fmtMoney(k.paidAmount) },
+            { label: 'Refunded', value: fmtMoney(k.refundedAmount) },
+            { label: 'Pending count', value: k.pendingCount ?? 0 },
+            { label: 'Outstanding', value: fmtMoney(k.outstandingBalances) },
           ],
           charts: [
             <DistributionDonutChart key="pm" title="By Method" data={c.methodBreakdown} />,
@@ -593,10 +597,13 @@ export default function Reports({ initialCategory = null, onNavigate }) {
           kpis: [
             { label: 'Total expenses', value: fmtMoney(k.totalExpenses) },
             { label: 'Records', value: k.expenseCount ?? 0 },
+            { label: 'Today', value: fmtMoney(k.dailyExpenses) },
+            { label: 'This month', value: fmtMoney(k.monthlyExpenses) },
+            { label: 'Top category', value: k.topCategory || 'None' },
           ],
           charts: [
             <DistributionDonutChart key="ec" title="By Category" data={c.categoryBreakdown} />,
-            <TrendAreaChart key="et" title="Expense Trend" data={c.dailyTrend} />,
+            <TrendAreaChart key="et" title="Expense Trend" data={c.dailyTrend || c.expenseTrend} />,
           ],
           columns: [
             { key: 'title', label: 'Expense' },
@@ -605,22 +612,23 @@ export default function Reports({ initialCategory = null, onNavigate }) {
             { key: 'branch', label: 'Branch' },
             { key: 'paymentMethod', label: 'Method' },
             { key: 'amount', label: 'Amount', accessor: (r) => fmtMoney(r.amount) },
-            { key: 'date', label: 'Date', accessor: (r) => fmtDate(r.date) },
+            { key: 'expenseDate', label: 'Date', accessor: (r) => fmtDate(r.expenseDate || r.date) },
           ],
         };
       case 'trainers':
         return {
           kpis: [
             { label: 'Total trainers', value: k.totalTrainers ?? 0 },
+            { label: 'Active trainers', value: k.activeTrainers ?? 0 },
             { label: 'Assigned clients', value: k.totalAssignedClients ?? 0 },
-            { label: 'Completed sessions', value: k.completedSessions ?? 0 },
+            { label: 'Completed sessions', value: k.sessionsCompleted ?? 0 },
           ],
-          charts: [<ComparisonBarChart key="tb" title="Assigned Clients per Trainer" data={c.workloadBreakdown} />],
+          charts: [<ComparisonBarChart key="tb" title="Assigned Clients per Trainer" data={c.workloadComparison} />],
           columns: [
             { key: 'name', label: 'Trainer' },
             { key: 'branch', label: 'Branch' },
             { key: 'assignedClients', label: 'Assigned clients' },
-            { key: 'completedSessions', label: 'Completed sessions' },
+            { key: 'sessionsCompleted', label: 'Completed sessions' },
             { key: 'status', label: 'Status' },
           ],
         };
@@ -628,10 +636,11 @@ export default function Reports({ initialCategory = null, onNavigate }) {
         return {
           kpis: [
             { label: 'Total leads', value: k.totalLeads ?? 0 },
+            { label: 'Follow-ups', value: k.followUps ?? 0 },
             { label: 'Converted', value: k.convertedLeads ?? 0 },
             { label: 'Conversion rate', value: `${k.conversionRate ?? 0}%` },
           ],
-          charts: [<DistributionDonutChart key="ls" title="Lead Sources" data={c.sourceBreakdown} />],
+          charts: [<DistributionDonutChart key="ls" title="Lead Sources" data={c.sourceDistribution} />],
           columns: [
             { key: 'name', label: 'Name' },
             { key: 'phone', label: 'Phone' },
@@ -645,21 +654,24 @@ export default function Reports({ initialCategory = null, onNavigate }) {
         return {
           kpis: [
             { label: 'Branches', value: k.totalBranches ?? 0 },
+            { label: 'Total members', value: k.totalClients ?? 0 },
+            { label: 'Active memberships', value: k.totalActiveMemberships ?? 0 },
             { label: 'Total revenue', value: fmtMoney(k.totalRevenue) },
-            { label: 'Total members', value: k.totalMembers ?? 0 },
+            { label: 'Total expenses', value: fmtMoney(k.totalExpenses) },
+            { label: 'Net revenue', value: fmtMoney(k.totalNetRevenue) },
           ],
           charts: [
-            <ComparisonBarChart key="br" title="Branch Revenue" data={c.revenueByBranch} />,
-            <ComparisonBarChart key="bm" title="Branch Members" data={c.membersByBranch} />,
+            <ComparisonBarChart key="br" title="Branch Revenue" data={c.revenueComparison} />,
+            <ComparisonBarChart key="bm" title="Branch Active Memberships" data={c.membershipComparison} />,
           ],
           columns: [
-            { key: 'name', label: 'Branch' },
+            { key: 'branch', label: 'Branch' },
             { key: 'city', label: 'City' },
-            { key: 'members', label: 'Members' },
+            { key: 'totalClients', label: 'Members' },
             { key: 'activeMemberships', label: 'Active memberships' },
             { key: 'revenue', label: 'Revenue', accessor: (r) => fmtMoney(r.revenue) },
             { key: 'expenses', label: 'Expenses', accessor: (r) => fmtMoney(r.expenses) },
-            { key: 'net', label: 'Net', accessor: (r) => fmtMoney(r.net) },
+            { key: 'netRevenue', label: 'Net', accessor: (r) => fmtMoney(r.netRevenue) },
           ],
         };
       default:
@@ -670,8 +682,15 @@ export default function Reports({ initialCategory = null, onNavigate }) {
   const activeMeta = ALL_REPORTS.find((r) => r.key === activeCategory) || null;
   const { kpis, columns, charts } = getCategoryMeta();
   const exportColumns = columns.filter((c) => !c.exportIgnore);
-  const rows = reportData?.rows || [];
-  const pagination = reportData?.pagination || { page: 1, limit: 25, total: rows.length, totalPages: 1 };
+  const rows = reportData?.table?.rows || reportData?.rows || [];
+  const pagination = reportData?.table
+    ? {
+        page: reportData.table.page || 1,
+        limit: reportData.table.limit || 25,
+        total: reportData.table.total ?? rows.length,
+        totalPages: reportData.table.totalPages || 1,
+      }
+    : reportData?.pagination || { page: 1, limit: 25, total: rows.length, totalPages: 1 };
 
   const handleExport = (format) => {
     const title = activeMeta?.label || 'GymOS Report';

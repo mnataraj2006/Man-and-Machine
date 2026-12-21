@@ -267,13 +267,33 @@ function buildTenantScope(user) {
 }
 
 function buildBranchScopeForAudit(user, requestedBranchId) {
-  if (!requestedBranchId || requestedBranchId === 'ALL') {
-    const authFilter = resolveAuthorizedBranchFilter(user, null);
-    if (!authFilter.branchId) return {};
-    // Include tenant-level records without a branchId only for tenant-wide admins
-    return { branchId: authFilter.branchId };
+  const isSpecific = requestedBranchId && requestedBranchId !== 'ALL';
+  const authFilter = resolveAuthorizedBranchFilter(user, isSpecific ? requestedBranchId : null);
+  if (!authFilter.branchId) return {};
+
+  // Backward-compatible: include legacy audit records that stored branchId as a string inside previousState/newState
+  const bVal = authFilter.branchId;
+  if (bVal instanceof mongoose.Types.ObjectId) {
+    const bStr = String(bVal);
+    return {
+      $or: [
+        { branchId: bVal },
+        { branchId: null, 'newState.branchId': bStr },
+        { branchId: null, 'previousState.branchId': bStr },
+      ],
+    };
   }
-  return resolveAuthorizedBranchFilter(user, requestedBranchId);
+  if (bVal && Array.isArray(bVal.$in)) {
+    const bStrs = bVal.$in.map(String);
+    return {
+      $or: [
+        { branchId: bVal },
+        { branchId: null, 'newState.branchId': { $in: bStrs } },
+        { branchId: null, 'previousState.branchId': { $in: bStrs } },
+      ],
+    };
+  }
+  return { branchId: bVal };
 }
 
 function escapeRx(str) {
@@ -348,11 +368,13 @@ async function getAuditEvents(query = {}, user, forcedFilter = {}) {
   const branchScope = buildBranchScopeForAudit(user, query.branchId);
   const range = resolveDateRangeFilter(query);
 
+  const andClauses = [];
+  if (branchScope && Object.keys(branchScope).length > 0) andClauses.push(branchScope);
+  if (forcedFilter && Object.keys(forcedFilter).length > 0) andClauses.push(forcedFilter);
+
   const match = {
     ...tenantScope,
-    ...branchScope,
     createdAt: { $gte: range.start, $lte: range.end },
-    ...forcedFilter,
   };
 
   if (query.actorUserId && query.actorUserId !== 'ALL' && mongoose.Types.ObjectId.isValid(query.actorUserId)) {
@@ -380,19 +402,24 @@ async function getAuditEvents(query = {}, user, forcedFilter = {}) {
   }
   if (query.search && String(query.search).trim()) {
     const rx = new RegExp(escapeRx(String(query.search).trim()), 'i');
-    match.$or = [
-      { actorName: rx },
-      { actorRole: rx },
-      { action: rx },
-      { entityName: rx },
-      { entityDisplayId: rx },
-      { reason: rx },
-      { targetId: rx },
-      { 'newState.clientId': rx },
-      { 'previousState.clientId': rx },
-      { 'newState.name': rx },
-      { 'previousState.name': rx },
-    ];
+    andClauses.push({
+      $or: [
+        { actorName: rx },
+        { actorRole: rx },
+        { action: rx },
+        { entityName: rx },
+        { entityDisplayId: rx },
+        { reason: rx },
+        { targetId: rx },
+        { 'newState.clientId': rx },
+        { 'previousState.clientId': rx },
+        { 'newState.name': rx },
+        { 'previousState.name': rx },
+      ],
+    });
+  }
+  if (andClauses.length > 0) {
+    match.$and = andClauses;
   }
 
   const page = Math.max(1, Number(query.page) || 1);

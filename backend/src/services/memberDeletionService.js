@@ -539,21 +539,30 @@ async function softDeleteSingleProfile({
     }
   );
 
-  await PlatformAuditLog.create({
+  const { recordAuditEvent } = require('./employeeAuditService');
+  await recordAuditEvent({
+    actor: adminUser,
     actorUserId: adminUser?._id || null,
     actorRole: adminUser?.role || 'ADMIN',
     action: isBulk ? 'MEMBER_BULK_DELETE' : 'MEMBER_DELETE',
+    module: 'MEMBER_DELETION',
     targetEntity: 'ClientProfile',
     targetId: String(profile._id),
+    entityDisplayId: profile.clientId || '',
+    entityName: profile.name || '',
     tenantId: tenantId || profile.tenantId || null,
+    branchId: profile.branchId || null,
+    changedFields: ['isDeleted', 'status'],
     previousState: {
       clientId: profile.clientId,
+      name: profile.name || '',
       branchId: profile.branchId ? String(profile.branchId) : null,
       status: profile.status,
       isDeleted: false,
     },
     newState: {
       clientId: profile.clientId,
+      name: profile.name || '',
       branchId: profile.branchId ? String(profile.branchId) : null,
       isDeleted: true,
       biometricRemovalStatus: bioCleanup.biometricRemovalStatus,
@@ -562,6 +571,7 @@ async function softDeleteSingleProfile({
       result: 'SUCCESS',
     },
     reason: cleanReason,
+    severity: isBulk ? 'CRITICAL' : 'SENSITIVE',
   });
 
   return {
@@ -872,22 +882,32 @@ async function restoreMember({ tenantId, adminUser, memberId, reason = '' }) {
     );
   }
 
-  await PlatformAuditLog.create({
+  const { recordAuditEvent } = require('./employeeAuditService');
+  await recordAuditEvent({
+    actor: adminUser,
     actorUserId: adminUser?._id || null,
     actorRole: adminUser?.role || 'ADMIN',
     action: 'MEMBER_RESTORE',
+    module: 'MEMBER_DELETION',
     targetEntity: 'ClientProfile',
     targetId: String(profile._id),
+    entityDisplayId: profile.clientId || '',
+    entityName: profile.name || '',
     tenantId: tenantId || profile.tenantId || null,
-    previousState: { isDeleted: true, clientId: profile.clientId },
+    branchId: profile.branchId || null,
+    changedFields: ['isDeleted', 'status'],
+    previousState: { isDeleted: true, clientId: profile.clientId, name: profile.name || '', branchId: profile.branchId ? String(profile.branchId) : null },
     newState: {
       isDeleted: false,
       clientId: profile.clientId,
+      name: profile.name || '',
+      branchId: profile.branchId ? String(profile.branchId) : null,
       status: restoredStatus,
       biometricReenrollmentRequired,
       result: 'SUCCESS',
     },
     reason: String(reason || '').trim() || 'Restored by administrator',
+    severity: 'INFO',
   });
 
   return {
@@ -1104,23 +1124,33 @@ async function restoreSingleProfile({ profile, tenantId, adminUser, reason = '',
     );
   }
 
-  await PlatformAuditLog.create({
+  const { recordAuditEvent } = require('./employeeAuditService');
+  await recordAuditEvent({
+    actor: adminUser,
     actorUserId: adminUser?._id || null,
     actorRole: adminUser?.role || 'ADMIN',
     action: isBulk ? 'MEMBER_BULK_RESTORE' : 'MEMBER_RESTORE',
+    module: 'MEMBER_DELETION',
     targetEntity: 'ClientProfile',
     targetId: String(profile._id),
+    entityDisplayId: profile.clientId || '',
+    entityName: profile.name || '',
     tenantId: tenantId || profile.tenantId || null,
-    previousState: { isDeleted: true, clientId: profile.clientId },
+    branchId: profile.branchId || null,
+    changedFields: ['isDeleted', 'status'],
+    previousState: { isDeleted: true, clientId: profile.clientId, name: profile.name || '', branchId: profile.branchId ? String(profile.branchId) : null },
     newState: {
       isDeleted: false,
       clientId: profile.clientId,
+      name: profile.name || '',
+      branchId: profile.branchId ? String(profile.branchId) : null,
       status: restoredStatus,
       biometricReenrollmentRequired: biometricReenrollmentRequired || pinConflict,
       pinConflict,
       result: 'SUCCESS',
     },
     reason: String(reason || '').trim() || 'Restored by administrator',
+    severity: 'INFO',
   });
 
   return {
@@ -1315,13 +1345,20 @@ async function executeSafePermanentDeleteForProfile({ profile, tenantId, adminUs
     }
   }
 
-  await PlatformAuditLog.create({
+  const { recordAuditEvent } = require('./employeeAuditService');
+  await recordAuditEvent({
+    actor: adminUser,
     actorUserId: adminUser?._id || null,
     actorRole: adminUser?.role || 'ADMIN',
     action: isBulk ? 'MEMBER_BULK_PERMANENT_DELETE' : 'MEMBER_PERMANENT_DELETE',
+    module: 'MEMBER_DELETION',
     targetEntity: 'ClientProfile',
     targetId: String(profile._id),
+    entityDisplayId: profile.clientId || '',
+    entityName: profile.name || '',
     tenantId: tenantId || profile.tenantId || null,
+    branchId: profile.branchId || null,
+    changedFields: ['permanentlyDeleted'],
     previousState: {
       clientId: profile.clientId,
       branchId: profile.branchId ? String(profile.branchId) : null,
@@ -1330,10 +1367,13 @@ async function executeSafePermanentDeleteForProfile({ profile, tenantId, adminUs
     newState: {
       permanentlyDeleted: true,
       clientId: profile.clientId,
+      branchId: profile.branchId ? String(profile.branchId) : null,
+      name: profile.name,
       idReuseStatus,
       historicalRecordsPreserved: true,
     },
     reason: String(reason || '').trim() || 'Permanent deletion by authorized administrator',
+    severity: 'CRITICAL',
   });
 
   return {
