@@ -103,14 +103,17 @@ function registerAllProcessors() {
   registerProcessor(QUEUE_NAMES.OUTBOX_EVENTS, async (job) => {
     const { trackSchedulerRun } = require('../../services/schedulerHeartbeatService');
     const outboxService = require('../../services/outboxService');
+    const handlerMap = outboxService.getDefaultOutboxHandlers();
     const { eventId, tenantId } = job.data || {};
     if (eventId && tenantId) {
       return runWithSystemTenantContext(tenantId, 'bullmq-outbox-event', async () => {
-        return trackSchedulerRun('outboxWorker', () => outboxService.processOutboxBatch({ limit: 5 }));
+        return trackSchedulerRun('outboxWorker', () =>
+          outboxService.processOutboxBatch({ limit: 1, eventId, handlerMap })
+        );
       });
     }
     return trackSchedulerRun('outboxWorker', () =>
-      outboxService.processOutboxBatch({ limit: Number(job.data?.limit) || 20 })
+      outboxService.processOutboxBatch({ limit: Number(job.data?.limit) || 20, handlerMap })
     );
   });
 

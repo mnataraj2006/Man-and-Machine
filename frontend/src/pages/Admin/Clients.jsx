@@ -1392,24 +1392,58 @@ export default function Clients({ onNavigate = null }) {
         manualActivationUrl: res.manualActivationUrl || null,
       };
 
-      // Immediately update the members list from the confirmed API response (< 10ms)
-      // instead of blocking the confirmation state on a full table refetch.
-      setClients((prev) => {
-        if (!Array.isArray(prev)) return [confirmedClient];
-        const exists = prev.some((c) => String(c.id || c._id || c.profileId) === String(confirmedClient.id));
-        if (exists) return prev;
-        return [confirmedClient, ...prev];
-      });
-      setPage(1);
+      // Only optimistically prepend when the new member matches active branch, filters,
+      // default newest-first sorting, and pagination page 1.
+      const effectiveBranchFilter = branchFilter || selectedBranch || 'ALL';
+      const matchesBranch =
+        effectiveBranchFilter === 'ALL' ||
+        String(confirmedClient.branchId) === String(effectiveBranchFilter);
+      const hasSearch = Boolean(appliedSearch && appliedSearch.trim());
+      const matchesMembershipFilter =
+        !membershipStatus ||
+        membershipStatus === 'ALL' ||
+        String(confirmedClient.membershipStatus || 'NONE').toUpperCase() === String(membershipStatus).toUpperCase();
+      const matchesAccountFilter =
+        !accountStatus || accountStatus === 'ALL' || String(confirmedClient.accountAccessStatus || '').toUpperCase() === String(accountStatus).toUpperCase();
+      const matchesTrainerFilter = !trainerFilter || trainerFilter === 'ALL';
+      const matchesBioFilter = !biometricStatusFilter || biometricStatusFilter === 'ALL';
+      const matchesSourceFilter =
+        !registrationSourceFilter || registrationSourceFilter === 'ALL' || registrationSourceFilter === 'ADMIN_REGISTERED';
+      const matchesPlanFilter = !planFilter || planFilter === 'ALL';
+      const isDefaultNewestSort =
+        (!sortBy || sortBy === 'createdAt' || sortBy === 'joiningDate' || sortBy === 'newest') &&
+        (!sortOrder || sortOrder === 'desc');
+
+      if (
+        page === 1 &&
+        matchesBranch &&
+        !hasSearch &&
+        matchesMembershipFilter &&
+        matchesAccountFilter &&
+        matchesTrainerFilter &&
+        matchesBioFilter &&
+        matchesSourceFilter &&
+        matchesPlanFilter &&
+        isDefaultNewestSort
+      ) {
+        setClients((prev) => {
+          if (!Array.isArray(prev)) return [confirmedClient];
+          const exists = prev.some((c) => String(c.id || c._id || c.profileId) === String(confirmedClient.id));
+          if (exists) return prev;
+          return [confirmedClient, ...prev].slice(0, pageSize || 25);
+        });
+      }
       setNewlyCreatedClient(confirmedClient);
       showFeedback(
         'success',
         biometricSyncStatus === 'QUEUED'
-          ? 'Member registered successfully. Biometric sync is queued in the background.'
+          ? 'Member registered successfully. Biometric sync is queued durably in the background.'
+          : biometricSyncStatus === 'ENQUEUE_FAILED'
+          ? 'Member registered successfully, but biometric sync could not be queued. Please retry from Biometric Devices.'
           : 'Member registered successfully.'
       );
 
-      // Refresh directory silently in the background to reconcile server-computed stats & pagination
+      // Refresh directory silently in the background to reconcile server-computed stats, sorting & pagination
       Promise.resolve().then(() => {
         fetchClients();
       });

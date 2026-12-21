@@ -2567,58 +2567,60 @@ const createClient = async (req, res, next) => {
       throw createErr;
     }
 
-    // Defer non-critical biometric consent/enrollment provisioning off the synchronous HTTP request path
-    // so registration returns immediately after essential records and mandatory audit logs commit.
+    // Persist biometric consent synchronously (when enabled & agreed) before confirming registration success.
+    // Then durably record the enrollment intent in OutboxEvent (backed by BullMQ OUTBOX_EVENTS) so it
+    // survives restarts, crashes, deployments, and temporary Redis outages.
     const biometricSyncRequested = Boolean(req.body.biometricEnrollment?.enabled);
-    const biometricSyncStatus = biometricSyncRequested ? 'QUEUED' : 'NOT_REQUESTED';
+    let biometricSyncStatus = 'NOT_REQUESTED';
     if (biometricSyncRequested) {
       const bioConsentAgreed = Boolean(
         req.body.biometricEnrollment.consentAgreed ?? req.body.biometricConsentAgreed ?? true
       );
-      const bioDeviceId = req.body.biometricEnrollment.deviceId || null;
-      const bioUserId = req.body.biometricEnrollment.biometricUserId || '';
-      const bioIp = req.ip || '';
-      const bioProfileId = profile._id;
-      const bioOwnerUserId = user?._id || null;
-      const bioActorUser = req.user;
-      setImmediate(async () => {
-        try {
-          if (bioConsentAgreed) {
-            const BiometricConsent = require('../models/BiometricConsent');
-            const existingConsent = await BiometricConsent.findOne({
-              clientProfileId: bioProfileId,
+      if (bioConsentAgreed) {
+        const BiometricConsent = require('../models/BiometricConsent');
+        await BiometricConsent.findOneAndUpdate(
+          { clientProfileId: profile._id, branchId: targetBranchId },
+          {
+            $setOnInsert: {
+              clientProfileId: profile._id,
+              userId: user?._id || null,
               branchId: targetBranchId,
+              consentGiven: true,
+              consentVersion: 'v1.0',
+              ipAddress: req.ip || '',
               status: 'GRANTED',
-            }).lean();
-            if (!existingConsent) {
-              await BiometricConsent.create({
-                clientProfileId: bioProfileId,
-                userId: bioOwnerUserId,
-                branchId: targetBranchId,
-                consentGiven: true,
-                consentVersion: 'v1.0',
-                ipAddress: bioIp,
-                status: 'GRANTED',
-                consentedAt: new Date(),
-              });
-            }
-          }
-          const biometricEnrollmentService = require('../services/biometricEnrollmentService');
-          await biometricEnrollmentService.autoInitiateBiometricEnrollment({
-            clientProfileId: bioProfileId,
-            userId: bioOwnerUserId,
-            branchId: targetBranchId,
-            deviceId: bioDeviceId,
-            biometricUserId: bioUserId,
+              consentedAt: new Date(),
+            },
+          },
+          { upsert: true, returnDocument: 'after' }
+        );
+      }
+      try {
+        const { enqueueOutboxEvent } = require('../services/outboxService');
+        const outboxDoc = await enqueueOutboxEvent({
+          tenantId: clientTenantId,
+          eventType: 'MEMBER_BIOMETRIC_ENROLL',
+          entityType: 'ClientProfile',
+          entityId: profile._id,
+          idempotencyKey: `bio-enroll:${profile._id}:${targetBranchId}`,
+          payload: {
+            clientProfileId: String(profile._id),
+            userId: user?._id ? String(user._id) : null,
+            branchId: String(targetBranchId),
+            deviceId: req.body.biometricEnrollment.deviceId ? String(req.body.biometricEnrollment.deviceId) : null,
+            biometricUserId: req.body.biometricEnrollment.biometricUserId || '',
             consentAgreed: bioConsentAgreed,
-            ipAddress: bioIp,
+            ipAddress: req.ip || '',
             source: 'WALK_IN',
-            actorUser: bioActorUser,
-          });
-        } catch (bioErr) {
-          console.error('[MEMBER_REGISTER_BIO_BG] Biometric enrollment background provisioning failed:', bioErr?.message || bioErr);
-        }
-      });
+            actorUserId: req.user?._id ? String(req.user._id) : null,
+            actorRole: req.user?.role || 'ADMIN',
+          },
+        });
+        biometricSyncStatus = outboxDoc?._id ? 'QUEUED' : 'ENQUEUE_FAILED';
+      } catch (enqueueErr) {
+        console.error('[MEMBER_REGISTER_OUTBOX] Failed to durably enqueue biometric enrollment:', enqueueErr?.message || enqueueErr);
+        biometricSyncStatus = 'ENQUEUE_FAILED';
+      }
     }
 
     const emailConfigured = isEmailConfigured();
@@ -5915,46 +5917,62 @@ const createClientMembership = async (req, res, next) => {
     const syncedMembership = await syncClientProfileMembership({ userId: user?._id || null, clientProfileId: profile?._id || null });
     const bioTargetId = syncedMembership?.profile?._id || profile?._id || user?._id;
     const shouldQueueBio = Boolean(bioTargetId || (membership.status === 'ACTIVE' && profile?._id));
-    const bioDeviceId = req.body.biometricDeviceId || null;
-    const bioUserId = req.body.biometricUserId || '';
-    const bioConsentAgreed = Boolean(req.body.biometricConsentAgreed);
-    const bioIp = req.ip || '';
-    const bioActorUser = req.user;
+    let biometricSyncStatus = shouldQueueBio ? 'ENQUEUE_FAILED' : 'NOT_REQUESTED';
 
-    // Defer biometric access sync & device enrollment outside the synchronous HTTP request path
-    setImmediate(async () => {
+    // Durably record biometric access sync & enrollment intents in OutboxEvent (backed by BullMQ OUTBOX_EVENTS).
+    // Only report QUEUED after durable persistence succeeds. Workers always read the latest membership state.
+    if (shouldQueueBio) {
+      const { enqueueOutboxEvent } = require('../services/outboxService');
+      const outboxTasks = [];
       if (bioTargetId) {
-        try {
-          await syncMemberBiometricAccessOnMembershipChange({
+        outboxTasks.push(
+          enqueueOutboxEvent({
             tenantId,
-            clientId: bioTargetId,
-            branchId: targetBranchId,
-            reason: 'MEMBERSHIP_ASSIGNED',
-            triggeredBy: bioActorUser?._id || null,
-          });
-        } catch (syncErr) {
-          console.error('[MEMBERSHIP_BIO_SYNC_BG] Biometric access sync failed:', syncErr?.message || syncErr);
-        }
+            eventType: 'MEMBER_BIOMETRIC_ACCESS_SYNC',
+            entityType: 'ClientProfile',
+            entityId: bioTargetId,
+            idempotencyKey: `bio-access:${membership._id}:${bioTargetId}`,
+            payload: {
+              clientId: String(bioTargetId),
+              branchId: String(targetBranchId),
+              membershipId: String(membership._id),
+              reason: 'MEMBERSHIP_ASSIGNED',
+              triggeredBy: req.user?._id ? String(req.user._id) : null,
+            },
+          })
+        );
       }
       if (membership.status === 'ACTIVE' && profile?._id) {
-        try {
-          const biometricEnrollmentService = require('../services/biometricEnrollmentService');
-          await biometricEnrollmentService.autoInitiateBiometricEnrollment({
-            clientProfileId: profile._id,
-            userId: user?._id || null,
-            branchId: targetBranchId,
-            deviceId: bioDeviceId,
-            biometricUserId: bioUserId,
-            consentAgreed: bioConsentAgreed,
-            ipAddress: bioIp,
-            source: 'WALK_IN',
-            actorUser: bioActorUser,
-          });
-        } catch (bioErr) {
-          console.error('[MEMBERSHIP_BIO_ENROLL_BG] Biometric enrollment background provisioning failed:', bioErr?.message || bioErr);
-        }
+        outboxTasks.push(
+          enqueueOutboxEvent({
+            tenantId,
+            eventType: 'MEMBER_BIOMETRIC_ENROLL',
+            entityType: 'ClientProfile',
+            entityId: profile._id,
+            idempotencyKey: `bio-enroll-mem:${membership._id}:${profile._id}`,
+            payload: {
+              clientProfileId: String(profile._id),
+              userId: user?._id ? String(user._id) : null,
+              branchId: String(targetBranchId),
+              deviceId: req.body.biometricDeviceId ? String(req.body.biometricDeviceId) : null,
+              biometricUserId: req.body.biometricUserId || '',
+              consentAgreed: Boolean(req.body.biometricConsentAgreed),
+              ipAddress: req.ip || '',
+              source: 'WALK_IN',
+              actorUserId: req.user?._id ? String(req.user._id) : null,
+              actorRole: req.user?.role || 'ADMIN',
+            },
+          })
+        );
       }
-    });
+      try {
+        const results = await Promise.all(outboxTasks);
+        biometricSyncStatus = results.every((r) => Boolean(r?._id)) ? 'QUEUED' : 'ENQUEUE_FAILED';
+      } catch (enqueueErr) {
+        console.error('[MEMBERSHIP_BIO_OUTBOX] Failed to durably enqueue biometric sync:', enqueueErr?.message || enqueueErr);
+        biometricSyncStatus = 'ENQUEUE_FAILED';
+      }
+    }
 
     setImmediate(() => {
       const communicationService = require('../services/communicationService');
@@ -5987,7 +6005,7 @@ const createClientMembership = async (req, res, next) => {
       membership,
       invoice: generatedInvoice,
       payment: generatedPayment,
-      ...(shouldQueueBio ? { biometricSyncStatus: 'QUEUED' } : {}),
+      ...(shouldQueueBio ? { biometricSyncStatus } : {}),
     });
     } finally {
       releaseUserPurchaseLock(`admin-mem:${clientProfileId || userId}`);

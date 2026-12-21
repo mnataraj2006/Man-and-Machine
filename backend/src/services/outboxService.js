@@ -58,13 +58,15 @@ async function enqueueOutboxEvent({
   }
 }
 
-async function processOutboxBatch({ limit = 10, handlerMap = {}, leaseMs = 60000 } = {}) {
+async function processOutboxBatch({ limit = 10, handlerMap = null, leaseMs = 60000, eventId = null } = {}) {
+  const effectiveHandlers =
+    handlerMap && Object.keys(handlerMap).length > 0 ? handlerMap : getDefaultOutboxHandlers();
   if (!getActiveTenantContext()) {
     const tenants = await Tenant.find({ status: 'ACTIVE' }).select('_id').lean();
     const totals = { claimed: 0, completed: 0, retried: 0, deadLettered: 0 };
     for (const t of tenants) {
       const res = await runWithSystemTenantContext(t._id, 'outbox-worker', () =>
-        processOutboxBatch({ limit, handlerMap, leaseMs })
+        processOutboxBatch({ limit, handlerMap: effectiveHandlers, leaseMs, eventId })
       );
       totals.claimed += res.claimed;
       totals.completed += res.completed;
@@ -79,13 +81,17 @@ async function processOutboxBatch({ limit = 10, handlerMap = {}, leaseMs = 60000
   const stats = { claimed: 0, completed: 0, retried: 0, deadLettered: 0 };
 
   for (let i = 0; i < limit; i += 1) {
+    const claimFilter = {
+      $or: [
+        { status: 'PENDING', nextRetryAt: { $lte: now } },
+        { status: 'PROCESSING', leaseExpiresAt: { $lte: now } },
+      ],
+    };
+    if (eventId && i === 0) {
+      claimFilter._id = eventId;
+    }
     const event = await OutboxEvent.findOneAndUpdate(
-      {
-        $or: [
-          { status: 'PENDING', nextRetryAt: { $lte: now } },
-          { status: 'PROCESSING', leaseExpiresAt: { $lte: now } },
-        ],
-      },
+      claimFilter,
       {
         $set: {
           status: 'PROCESSING',
@@ -99,20 +105,20 @@ async function processOutboxBatch({ limit = 10, handlerMap = {}, leaseMs = 60000
     if (!event) break;
     stats.claimed += 1;
 
-    const handler = handlerMap[event.eventType];
+    const handler = effectiveHandlers[event.eventType];
     if (typeof handler !== 'function') {
       await OutboxEvent.updateOne(
         { _id: event._id },
         {
           $set: {
-            status: 'COMPLETED',
-            completedAt: new Date(),
+            status: 'DEAD_LETTER',
+            lastError: `No outbox handler registered for eventType "${event.eventType}".`,
             leaseExpiresAt: null,
             lockedBy: '',
           },
         }
       );
-      stats.completed += 1;
+      stats.deadLettered += 1;
       continue;
     }
 
@@ -161,6 +167,34 @@ function getDefaultOutboxHandlers() {
     AUDIT_EVENT_RECORD: async (event) => {
       const { persistAuditOutboxEvent } = require('./employeeAuditService');
       await persistAuditOutboxEvent(event);
+    },
+    MEMBER_BIOMETRIC_ENROLL: async (event) => {
+      const p = event.payload || {};
+      const biometricEnrollmentService = require('./biometricEnrollmentService');
+      // Always reads fresh ClientProfile & active Membership state at execution time
+      await biometricEnrollmentService.autoInitiateBiometricEnrollment({
+        clientProfileId: p.clientProfileId || event.entityId || null,
+        userId: p.userId || null,
+        branchId: p.branchId || null,
+        deviceId: p.deviceId || null,
+        biometricUserId: p.biometricUserId || '',
+        consentAgreed: Boolean(p.consentAgreed),
+        ipAddress: p.ipAddress || '',
+        source: p.source || 'WALK_IN',
+        actorUser: p.actorUserId ? { _id: p.actorUserId, role: p.actorRole || 'ADMIN' } : null,
+      });
+    },
+    MEMBER_BIOMETRIC_ACCESS_SYNC: async (event) => {
+      const p = event.payload || {};
+      const { syncMemberBiometricAccessOnMembershipChange } = require('./biometricAccessControlService');
+      // Always evaluates latest membership and access-control state
+      await syncMemberBiometricAccessOnMembershipChange({
+        tenantId: event.tenantId,
+        clientId: p.clientId || event.entityId || null,
+        branchId: p.branchId || null,
+        reason: p.reason || 'MEMBERSHIP_ASSIGNED',
+        triggeredBy: p.triggeredBy || null,
+      });
     },
   };
 }

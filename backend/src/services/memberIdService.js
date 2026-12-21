@@ -754,6 +754,9 @@ const allocateNextMemberId = async ({ tenantId = null, session = null } = {}) =>
         }
         throw err;
       }
+    } else {
+      // Only run stale PIN ownership cleanup on the rare collision path (zero fast-path overhead)
+      await reconcileStalePinOwnership({ tenantId: tenantObjId, candidateId: candidate, session }).catch(() => {});
     }
   }
 
