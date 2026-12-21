@@ -498,11 +498,35 @@ const updateStaffAccessStatus = async (req, res, next) => {
       return res.status(403).json({ success: false, message: 'Only the Gym Owner can modify the owner account.' });
     }
 
+    const prevStatus = target.status;
     target.status = status;
     if (status !== 'ACTIVE') {
       target.tokenVersion = (target.tokenVersion || 0) + 1;
     }
     await target.save();
+
+    try {
+      const { recordAuditEvent } = require('../services/employeeAuditService');
+      await recordAuditEvent({
+        tenantId,
+        actor: req.user,
+        branchId: target.branchId || null,
+        module: 'EMPLOYEES',
+        action: 'EMPLOYEE_STATUS_CHANGED',
+        targetEntity: 'User',
+        targetId: String(target._id),
+        entityName: target.name || target.email,
+        changedFields: ['status'],
+        previousState: { status: prevStatus },
+        newState: { status: target.status },
+        reason: `Staff access status changed to ${status}`,
+        severity: 'SENSITIVE',
+        ipAddress: req.ip || '',
+        userAgent: req.headers['user-agent'] || '',
+      });
+    } catch (_) {
+      // non-blocking audit write
+    }
 
     res.status(200).json({
       success: true,
@@ -538,6 +562,12 @@ const updateStaffAccessRole = async (req, res, next) => {
       return res.status(403).json({ success: false, message: 'Gym Owner role cannot be reassigned here.' });
     }
 
+    const prevRoleState = {
+      role: target.role,
+      branchId: target.branchId ? String(target.branchId) : null,
+      customRoleId: target.customRoleId ? String(target.customRoleId) : null,
+    };
+
     if (role !== undefined) {
       if (!ASSIGNABLE_ROLES.includes(role)) {
         return res.status(400).json({ success: false, message: 'Invalid or restricted staff role.' });
@@ -569,7 +599,36 @@ const updateStaffAccessRole = async (req, res, next) => {
       }
     }
 
+    // Immediately invalidate existing JWTs so role/branch/permission changes take effect right away
+    target.tokenVersion = (target.tokenVersion || 0) + 1;
     await target.save();
+
+    try {
+      const { recordAuditEvent } = require('../services/employeeAuditService');
+      await recordAuditEvent({
+        tenantId,
+        actor: req.user,
+        branchId: target.branchId || null,
+        module: 'EMPLOYEES',
+        action: 'EMPLOYEE_ROLE_CHANGED',
+        targetEntity: 'User',
+        targetId: String(target._id),
+        entityName: target.name || target.email,
+        changedFields: ['role', 'branchId', 'customRoleId'],
+        previousState: prevRoleState,
+        newState: {
+          role: target.role,
+          branchId: target.branchId ? String(target.branchId) : null,
+          customRoleId: target.customRoleId ? String(target.customRoleId) : null,
+        },
+        reason: 'Staff role or branch access updated',
+        severity: 'CRITICAL',
+        ipAddress: req.ip || '',
+        userAgent: req.headers['user-agent'] || '',
+      });
+    } catch (_) {
+      // non-blocking audit write
+    }
 
     res.status(200).json({
       success: true,

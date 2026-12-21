@@ -1185,6 +1185,25 @@ const createBranch = async (req, res, next) => {
       throw createErr;
     }
 
+    dashboardCache.invalidateAdminDashboards(branch.tenantId);
+
+    const { recordAuditEvent } = require('../services/employeeAuditService');
+    await recordAuditEvent({
+      tenantId: branch.tenantId,
+      actor: req.user,
+      branchId: branch._id,
+      module: 'OPERATIONS',
+      action: 'BRANCH_CREATED',
+      targetEntity: 'Branch',
+      targetId: String(branch._id),
+      entityDisplayId: branch.code || '',
+      entityName: branch.name || branch.city,
+      newState: { name: branch.name, city: branch.city, code: branch.code, isActive: true },
+      reason: 'Branch created',
+      ipAddress: req.ip || '',
+      userAgent: req.headers['user-agent'] || '',
+    }).catch(() => {});
+
     res.status(201).json({ success: true, message: 'Branch created successfully', branch });
   } catch (err) {
     next(err);
@@ -1213,6 +1232,25 @@ const updateBranch = async (req, res, next) => {
     if (isActive !== undefined) branch.isActive = Boolean(isActive);
 
     await branch.save();
+    dashboardCache.invalidateAdminDashboards(branch.tenantId);
+
+    const { recordAuditEvent } = require('../services/employeeAuditService');
+    await recordAuditEvent({
+      tenantId: branch.tenantId,
+      actor: req.user,
+      branchId: branch._id,
+      module: 'OPERATIONS',
+      action: 'BRANCH_UPDATED',
+      targetEntity: 'Branch',
+      targetId: String(branch._id),
+      entityDisplayId: branch.code || '',
+      entityName: branch.name || branch.city,
+      newState: { name: branch.name, city: branch.city, code: branch.code, isActive: branch.isActive },
+      reason: 'Branch updated',
+      ipAddress: req.ip || '',
+      userAgent: req.headers['user-agent'] || '',
+    }).catch(() => {});
+
     res.status(200).json({ success: true, message: 'Branch updated successfully', branch });
   } catch (err) {
     next(err);
@@ -1229,7 +1267,11 @@ const toggleBranchStatus = async (req, res, next) => {
     assertSameTenant(req, branch.tenantId, 'Branch');
 
     if (branch.isActive) {
-      const otherActiveCount = await Branch.countDocuments({ _id: { $ne: branch._id }, isActive: true });
+      const otherActiveCount = await Branch.countDocuments({
+        tenantId: branch.tenantId,
+        _id: { $ne: branch._id },
+        isActive: true,
+      });
       if (otherActiveCount === 0) {
         return res.status(400).json({
           success: false,
@@ -1240,7 +1282,26 @@ const toggleBranchStatus = async (req, res, next) => {
 
     branch.isActive = !branch.isActive;
     await branch.save();
-    dashboardCache.clearAllDashboardCache();
+    dashboardCache.invalidateAdminDashboards(branch.tenantId);
+
+    const { recordAuditEvent } = require('../services/employeeAuditService');
+    await recordAuditEvent({
+      tenantId: branch.tenantId,
+      actor: req.user,
+      branchId: branch._id,
+      module: 'OPERATIONS',
+      action: branch.isActive ? 'BRANCH_ACTIVATED' : 'BRANCH_DEACTIVATED',
+      targetEntity: 'Branch',
+      targetId: String(branch._id),
+      entityDisplayId: branch.code || '',
+      entityName: branch.name || branch.city,
+      changedFields: ['isActive'],
+      previousState: { isActive: !branch.isActive },
+      newState: { isActive: branch.isActive },
+      reason: `Branch ${branch.isActive ? 'activated' : 'deactivated'}`,
+      ipAddress: req.ip || '',
+      userAgent: req.headers['user-agent'] || '',
+    }).catch(() => {});
 
     res.status(200).json({
       success: true,
@@ -1265,7 +1326,7 @@ const deleteBranch = async (req, res, next) => {
     }
     assertSameTenant(req, branch.tenantId, 'Branch');
 
-    const totalBranches = await Branch.countDocuments();
+    const totalBranches = await Branch.countDocuments({ tenantId: branch.tenantId });
     if (totalBranches <= 1) {
       return res.status(400).json({
         success: false,
@@ -1320,9 +1381,30 @@ const deleteBranch = async (req, res, next) => {
       });
     }
 
-    await MembershipPlan.updateMany({}, { $pull: { branchPricing: { branchId: branch._id } } });
+    await MembershipPlan.updateMany(
+      { tenantId: branch.tenantId },
+      { $pull: { branchPricing: { branchId: branch._id } } }
+    );
     await Branch.findByIdAndDelete(id);
-    dashboardCache.clearAllDashboardCache();
+    dashboardCache.invalidateAdminDashboards(branch.tenantId);
+
+    const { recordAuditEvent } = require('../services/employeeAuditService');
+    await recordAuditEvent({
+      tenantId: branch.tenantId,
+      actor: req.user,
+      branchId: branch._id,
+      module: 'OPERATIONS',
+      action: 'BRANCH_DELETED',
+      targetEntity: 'Branch',
+      targetId: String(branch._id),
+      entityDisplayId: branch.code || '',
+      entityName: branch.name || branch.city,
+      previousState: { name: branch.name, city: branch.city, code: branch.code },
+      reason: 'Branch deleted permanently',
+      severity: 'SENSITIVE',
+      ipAddress: req.ip || '',
+      userAgent: req.headers['user-agent'] || '',
+    }).catch(() => {});
 
     return res.status(200).json({
       success: true,
