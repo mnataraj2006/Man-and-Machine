@@ -5939,6 +5939,8 @@ const renewClientMembership = async (req, res, next) => {
       idempotencyKey,
       payload: req.body,
     });
+    const dashboardCache = require('../utils/dashboardCache');
+    dashboardCache.invalidateAdminDashboards(tenantId);
     res.status(200).json(result);
   } catch (err) {
     next(err);
@@ -6056,13 +6058,31 @@ const extendClientMembership = async (req, res, next) => {
       }).catch(() => {});
     }
 
-    PlatformAuditLog.create({
+    const dashboardCache = require('../utils/dashboardCache');
+    dashboardCache.invalidateAdminDashboards(tenantId);
+
+    const { recordAuditEvent } = require('../services/employeeAuditService');
+    await recordAuditEvent({
       tenantId,
-      actorUserId: req.user?._id || null,
-      action: 'MEMBERSHIP_EXTENDED',
-      targetType: 'Membership',
-      targetId: membership._id,
-      metadata: { daysAdded: days, previousExpiryDate, newExpiryDate, isComplimentary, additionalCharge: charge, reason },
+      actor: req.user,
+      branchId: membership.branchId,
+      module: 'MEMBERSHIP_EXTENSIONS',
+      action: isComplimentary ? 'MEMBERSHIP_COMPLIMENTARY_EXTENSION' : 'MEMBERSHIP_EXTENDED',
+      targetEntity: 'Membership',
+      targetId: String(membership._id),
+      entityName: membership.planName || '',
+      changedFields: ['expiryDate', 'durationDays'],
+      previousState: { expiryDate: previousExpiryDate },
+      newState: {
+        expiryDate: newExpiryDate,
+        daysAdded: days,
+        isComplimentary,
+        additionalCharge: isComplimentary ? 0 : charge,
+      },
+      reason: reason || `Membership extended by ${days} day(s)`,
+      severity: 'SENSITIVE',
+      ipAddress: req.ip || '',
+      userAgent: req.headers['user-agent'] || '',
     }).catch(() => {});
 
     res.status(200).json({
@@ -6127,6 +6147,26 @@ const freezeClientMembership = async (req, res, next) => {
         triggeredBy: req.user?._id || null,
       }).catch(() => {});
     }
+
+    const dashboardCache = require('../utils/dashboardCache');
+    dashboardCache.invalidateAdminDashboards(tenantId);
+
+    const { recordAuditEvent } = require('../services/employeeAuditService');
+    await recordAuditEvent({
+      tenantId,
+      actor: req.user,
+      branchId: membership.branchId,
+      module: 'MEMBERSHIPS',
+      action: 'MEMBERSHIP_FROZEN',
+      targetEntity: 'Membership',
+      targetId: String(membership._id),
+      entityName: membership.planName || '',
+      changedFields: ['status'],
+      newState: { status: 'FROZEN', reason },
+      reason: reason || 'Membership frozen',
+      ipAddress: req.ip || '',
+      userAgent: req.headers['user-agent'] || '',
+    }).catch(() => {});
 
     res.status(200).json({
       success: true,
@@ -6209,6 +6249,26 @@ const resumeClientMembership = async (req, res, next) => {
         triggeredBy: req.user?._id || null,
       }).catch(() => {});
     }
+
+    const dashboardCache = require('../utils/dashboardCache');
+    dashboardCache.invalidateAdminDashboards(tenantId);
+
+    const { recordAuditEvent } = require('../services/employeeAuditService');
+    await recordAuditEvent({
+      tenantId,
+      actor: req.user,
+      branchId: membership.branchId,
+      module: 'MEMBERSHIPS',
+      action: 'MEMBERSHIP_UNFROZEN',
+      targetEntity: 'Membership',
+      targetId: String(membership._id),
+      entityName: membership.planName || '',
+      changedFields: ['status', 'expiryDate'],
+      newState: { status: 'ACTIVE', daysFrozen, expiryDate: membership.expiryDate },
+      reason: reason || 'Membership resumed',
+      ipAddress: req.ip || '',
+      userAgent: req.headers['user-agent'] || '',
+    }).catch(() => {});
 
     res.status(200).json({
       success: true,
@@ -6317,6 +6377,31 @@ const recordMembershipPayment = async (req, res, next) => {
       }).catch(() => {});
     }
 
+    const dashboardCache = require('../utils/dashboardCache');
+    dashboardCache.invalidateAdminDashboards(tenantId);
+
+    const { recordAuditEvent } = require('../services/employeeAuditService');
+    await recordAuditEvent({
+      tenantId,
+      actor: req.user,
+      branchId: membership.branchId,
+      module: 'FINANCE',
+      action: 'PAYMENT_COLLECTED',
+      targetEntity: 'Membership',
+      targetId: String(membership._id),
+      entityName: membership.planName || '',
+      newState: {
+        amount: payAmount,
+        paymentMethod,
+        referenceNumber,
+        paymentStatus: membership.paymentStatus,
+        outstandingAmount: membership.outstandingAmount,
+      },
+      reason: notes || 'Membership payment recorded',
+      ipAddress: req.ip || '',
+      userAgent: req.headers['user-agent'] || '',
+    }).catch(() => {});
+
     res.status(200).json({
       success: true,
       message: 'Membership payment recorded successfully.',
@@ -6346,8 +6431,8 @@ const sendMembershipReminder = async (req, res, next) => {
 
     const [client, branch] = await Promise.all([
       membership.clientProfileId
-        ? ClientProfile.findById(membership.clientProfileId).lean()
-        : ClientProfile.findOne({ userId: membership.userId }).lean(),
+        ? ClientProfile.findOne({ _id: membership.clientProfileId, tenantId }).lean()
+        : ClientProfile.findOne({ userId: membership.userId, tenantId }).lean(),
       Branch.findById(membership.branchId).lean(),
     ]);
 
