@@ -2072,6 +2072,29 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
 
   emitMigrationProgress(tenantId, session._id, finalized.progress);
   dashboardCache.invalidateAdminDashboards(tenantId);
+  try {
+    const { recordAuditEvent } = require('./employeeAuditService');
+    await recordAuditEvent({
+      tenantId,
+      actor: actorUserId ? { _id: actorUserId } : null,
+      branchId: session.branchId || null,
+      module: 'MEMBERS',
+      action: finalStatus === 'FAILED' ? 'MIGRATION_FAILED' : 'MIGRATION_COMPLETED',
+      targetEntity: 'MigrationSession',
+      targetId: String(session._id),
+      entityName: session.sourceFileName || session.migrationType || 'Migration',
+      newState: {
+        status: finalStatus,
+        processedCount,
+        failedCount,
+        skippedCount,
+        financialDiscrepancy,
+      },
+      reason: `Migration execution finished (${finalStatus})`,
+    });
+  } catch (_) {
+    // non-blocking audit write
+  }
   return finalized;
 };
 
@@ -2215,6 +2238,24 @@ const executeMigrationRollback = async ({ sessionId, tenantId, actorUserId }) =>
   });
   await session.save();
   dashboardCache.invalidateAdminDashboards(tenantId);
+  try {
+    const { recordAuditEvent } = require('./employeeAuditService');
+    await recordAuditEvent({
+      tenantId,
+      actor: actorUserId ? { _id: actorUserId } : null,
+      branchId: session.branchId || null,
+      module: 'MEMBERS',
+      action: 'MIGRATION_ROLLED_BACK',
+      targetEntity: 'MigrationSession',
+      targetId: String(session._id),
+      entityName: session.sourceFileName || session.migrationType || 'Migration',
+      newState: { rolledBackCount },
+      reason: `Migration rolled back (${rolledBackCount} records)`,
+      severity: 'SENSITIVE',
+    });
+  } catch (_) {
+    // non-blocking audit write
+  }
 
   return { rolledBack: true, rolledBackCount, session };
 };
