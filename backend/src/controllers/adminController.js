@@ -4483,6 +4483,12 @@ const createMembershipPlan = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'At least one branch must be enabled for this plan.' });
     }
 
+    for (const bp of branchPricing) {
+      if (bp?.branchId) {
+        await assertBranchBelongsToTenant(bp.branchId, req);
+      }
+    }
+
     const processedPricing = branchPricing.map((bp) => {
       if (isFree) {
         return {
@@ -4547,6 +4553,32 @@ const createMembershipPlan = async (req, res, next) => {
     });
 
     const populatedPlan = await MembershipPlan.findById(plan._id).populate('branchPricing.branchId', 'name city code');
+
+    const dashboardCache = require('../utils/dashboardCache');
+    dashboardCache.invalidateAdminDashboards(plan.tenantId);
+
+    const { recordAuditEvent } = require('../services/employeeAuditService');
+    await recordAuditEvent({
+      tenantId: getTenantId(req) || plan.tenantId || null,
+      actor: req.user,
+      module: 'PLANS',
+      action: 'PLAN_CREATED',
+      targetEntity: 'MembershipPlan',
+      targetId: String(plan._id),
+      entityDisplayId: plan.code || '',
+      entityName: plan.name || '',
+      newState: {
+        name: plan.name,
+        code: plan.code,
+        price: Number(plan.price) || 0,
+        durationDays: Number(plan.durationDays) || 0,
+        isFree: Boolean(plan.isFree),
+        isActive: Boolean(plan.isActive),
+      },
+      reason: 'Membership plan created',
+      ipAddress: req.ip || '',
+      userAgent: req.headers['user-agent'] || '',
+    }).catch(() => {});
 
     res.status(201).json({
       success: true,
@@ -4633,6 +4665,11 @@ const updateMembershipPlan = async (req, res, next) => {
       if (!hasAvailable) {
         return res.status(400).json({ success: false, message: 'At least one branch must remain available.' });
       }
+      for (const bp of branchPricing) {
+        if (bp?.branchId) {
+          await assertBranchBelongsToTenant(bp.branchId, req);
+        }
+      }
       plan.branchPricing = branchPricing.map((bp) => {
         if (plan.isFree) {
           return {
@@ -4704,6 +4741,9 @@ const updateMembershipPlan = async (req, res, next) => {
 
     const populatedPlan = await MembershipPlan.findById(plan._id).populate('branchPricing.branchId', 'name city code');
 
+    const dashboardCache = require('../utils/dashboardCache');
+    dashboardCache.invalidateAdminDashboards(plan.tenantId);
+
     res.status(200).json({
       success: true,
       message: 'Membership plan updated successfully. Existing active member agreements remain unchanged.',
@@ -4749,6 +4789,9 @@ const toggleMembershipPlanStatus = async (req, res, next) => {
         userAgent: req.headers['user-agent'] || '',
       }).catch(() => {});
     }
+
+    const dashboardCache = require('../utils/dashboardCache');
+    dashboardCache.invalidateAdminDashboards(plan.tenantId);
 
     res.status(200).json({
       success: true,
@@ -4806,6 +4849,31 @@ const duplicateMembershipPlan = async (req, res, next) => {
     });
 
     const populated = await MembershipPlan.findById(clonedPlan._id).populate('branchPricing.branchId', 'name city code');
+
+    const dashboardCache = require('../utils/dashboardCache');
+    dashboardCache.invalidateAdminDashboards(clonedPlan.tenantId);
+
+    const { recordAuditEvent } = require('../services/employeeAuditService');
+    await recordAuditEvent({
+      tenantId: getTenantId(req) || clonedPlan.tenantId || null,
+      actor: req.user,
+      module: 'PLANS',
+      action: 'PLAN_CREATED',
+      targetEntity: 'MembershipPlan',
+      targetId: String(clonedPlan._id),
+      entityDisplayId: clonedPlan.code || '',
+      entityName: clonedPlan.name || '',
+      newState: {
+        name: clonedPlan.name,
+        code: clonedPlan.code,
+        price: Number(clonedPlan.price) || 0,
+        durationDays: Number(clonedPlan.durationDays) || 0,
+        duplicatedFrom: String(original._id),
+      },
+      reason: `Duplicated from plan ${original.name}`,
+      ipAddress: req.ip || '',
+      userAgent: req.headers['user-agent'] || '',
+    }).catch(() => {});
 
     res.status(201).json({
       success: true,
@@ -4873,6 +4941,26 @@ const archiveMembershipPlan = async (req, res, next) => {
     plan.updatedBy = req.user ? req.user._id : null;
     await plan.save();
 
+    const dashboardCache = require('../utils/dashboardCache');
+    dashboardCache.invalidateAdminDashboards(plan.tenantId);
+
+    const { recordAuditEvent } = require('../services/employeeAuditService');
+    await recordAuditEvent({
+      tenantId: getTenantId(req) || plan.tenantId || null,
+      actor: req.user,
+      module: 'PLANS',
+      action: 'PLAN_DEACTIVATED',
+      targetEntity: 'MembershipPlan',
+      targetId: String(plan._id),
+      entityDisplayId: plan.code || '',
+      entityName: plan.name || '',
+      previousState: { isArchived: false },
+      newState: { isArchived: true, isActive: false },
+      reason: String(req.body?.reason || '').trim() || 'Membership plan archived',
+      ipAddress: req.ip || '',
+      userAgent: req.headers['user-agent'] || '',
+    }).catch(() => {});
+
     res.status(200).json({
       success: true,
       message: 'Membership plan archived. Existing memberships and historical records remain intact.',
@@ -4907,6 +4995,24 @@ const deleteMembershipPlan = async (req, res, next) => {
         plan.archivedAt = new Date();
         plan.archivedBy = req.user ? req.user._id : null;
         await plan.save();
+        const dashboardCache = require('../utils/dashboardCache');
+        dashboardCache.invalidateAdminDashboards(plan.tenantId);
+        const { recordAuditEvent } = require('../services/employeeAuditService');
+        await recordAuditEvent({
+          tenantId: getTenantId(req) || plan.tenantId || null,
+          actor: req.user,
+          module: 'PLANS',
+          action: 'PLAN_DEACTIVATED',
+          targetEntity: 'MembershipPlan',
+          targetId: String(plan._id),
+          entityDisplayId: plan.code || '',
+          entityName: plan.name || '',
+          previousState: { isArchived: false },
+          newState: { isArchived: true, isActive: false },
+          reason: `Archived instead of deleted (${totalMembershipsCount} memberships, ${paymentsCount} payments)`,
+          ipAddress: req.ip || '',
+          userAgent: req.headers['user-agent'] || '',
+        }).catch(() => {});
         return res.status(200).json({
           success: true,
           archived: true,
@@ -4921,7 +5027,34 @@ const deleteMembershipPlan = async (req, res, next) => {
       });
     }
 
+    const deletedSnapshot = {
+      name: plan.name,
+      code: plan.code,
+      price: Number(plan.price) || 0,
+      durationDays: Number(plan.durationDays) || 0,
+      isFree: Boolean(plan.isFree),
+    };
     await MembershipPlan.findByIdAndDelete(id);
+
+    const dashboardCache = require('../utils/dashboardCache');
+    dashboardCache.invalidateAdminDashboards(plan.tenantId);
+
+    const { recordAuditEvent } = require('../services/employeeAuditService');
+    await recordAuditEvent({
+      tenantId: getTenantId(req) || plan.tenantId || null,
+      actor: req.user,
+      module: 'PLANS',
+      action: 'PLAN_DELETED',
+      targetEntity: 'MembershipPlan',
+      targetId: String(plan._id),
+      entityDisplayId: plan.code || '',
+      entityName: plan.name || '',
+      previousState: deletedSnapshot,
+      reason: String(req.body?.reason || '').trim() || 'Membership plan deleted permanently',
+      severity: 'SENSITIVE',
+      ipAddress: req.ip || '',
+      userAgent: req.headers['user-agent'] || '',
+    }).catch(() => {});
 
     res.status(200).json({
       success: true,
