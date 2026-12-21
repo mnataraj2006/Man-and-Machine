@@ -3606,7 +3606,14 @@ export default function Clients({ onNavigate = null }) {
                     disabled={submittingAdd}
                     className="min-h-[44px] px-5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#F03B2E] hover:bg-[#FF493B] text-white cursor-pointer w-full sm:w-auto"
                   >
-                    {submittingAdd ? 'Registering...' : 'Register Client'}
+                    {submittingAdd
+                      ? 'Registering...'
+                      : addForm.assignMembershipNow &&
+                        addForm.planId &&
+                        addForm.paymentMethod === 'CASH' &&
+                        addForm.paymentStatus !== 'PENDING'
+                      ? 'Confirm Cash Received & Register'
+                      : 'Register Client'}
                   </button>
                 </div>
               </form>
@@ -3980,7 +3987,13 @@ export default function Clients({ onNavigate = null }) {
                     disabled={assignLoading}
                     className="min-h-[44px] px-5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#F03B2E] hover:bg-[#FF493B] text-white font-semibold transition-all cursor-pointer w-full sm:w-auto"
                   >
-                    {assignLoading ? 'Saving...' : assignForm.paymentStatus === 'PENDING' ? 'Create Pending Pass' : 'Record & Assign'}
+                    {assignLoading
+                      ? 'Saving...'
+                      : assignForm.paymentStatus === 'PENDING'
+                      ? 'Create Pending Pass'
+                      : assignForm.paymentMethod === 'CASH'
+                      ? 'Confirm Cash Received'
+                      : 'Record & Assign'}
                   </button>
                 </div>
               </form>
@@ -4113,7 +4126,11 @@ export default function Clients({ onNavigate = null }) {
                   disabled={recordPaymentLoading}
                   className="min-h-[44px] px-5 py-2 rounded-xl text-xs font-bold uppercase bg-[#F03B2E] hover:bg-[#FF493B] text-white cursor-pointer w-full sm:w-auto"
                 >
-                  {recordPaymentLoading ? 'Recording...' : 'Record Payment'}
+                  {recordPaymentLoading
+                    ? 'Recording...'
+                    : recordPaymentForm.paymentMethod === 'CASH'
+                    ? 'Confirm Cash Received'
+                    : 'Record Payment'}
                 </button>
               </div>
             </form>

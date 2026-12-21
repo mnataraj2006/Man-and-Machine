@@ -5384,36 +5384,18 @@ const createClientMembership = async (req, res, next) => {
     const expDate = endOfDayInTz(expiryDateStr, branchTz);
 
     const normalizedMethod = String(req.body.paymentMethod || 'CASH').toUpperCase().trim();
-    const isCashPayment = normalizedMethod === 'CASH' && snapshot.finalAmount > 0;
-
-    // Security: never allow frontend to directly force PAID/ACTIVE on a CASH desk purchase
-    if (
-      isCashPayment &&
-      (String(req.body.paymentStatus || '').toUpperCase() === 'PAID' ||
-        String(req.body.membershipStatus || '').toUpperCase() === 'ACTIVE' ||
-        String(req.body.status || '').toUpperCase() === 'ACTIVE')
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: 'Cash payments cannot be marked PAID or ACTIVE directly. Cash desk payments require Admin approval.',
-      });
-    }
-
     const isDeferredPayment = req.body.paymentStatus === 'PENDING' || req.body.paymentStatus === 'PENDING_PAYMENT';
-    const initialPaid = isCashPayment
-      ? 0
-      : req.body.paidAmount !== undefined
+    const initialPaid = req.body.paidAmount !== undefined
       ? Number(req.body.paidAmount)
       : isDeferredPayment
       ? 0
       : snapshot.finalAmount;
     const clampedInitialPaid = Math.min(snapshot.finalAmount, Math.max(0, Number(initialPaid) || 0));
-    const allowAccessWithBalance = !isCashPayment && req.body.allowAccessWithBalance === true;
-    const memStatus = isCashPayment
-      ? 'PENDING_PAYMENT'
-      : snapshot.finalAmount === 0 || clampedInitialPaid >= snapshot.finalAmount || allowAccessWithBalance
-      ? 'ACTIVE'
-      : 'PENDING_PAYMENT';
+    const allowAccessWithBalance = req.body.allowAccessWithBalance === true;
+    const memStatus =
+      snapshot.finalAmount === 0 || clampedInitialPaid >= snapshot.finalAmount || allowAccessWithBalance
+        ? 'ACTIVE'
+        : 'PENDING_PAYMENT';
 
     let discountAmt = 0;
     if (snapshot.discountType === 'FIXED') discountAmt = snapshot.discountValue || 0;
@@ -5429,8 +5411,6 @@ const createClientMembership = async (req, res, next) => {
     const computedOutstanding = Math.max(0, snapshot.finalAmount - clampedInitialPaid);
     const computedPaymentStatus = isFreePlan
       ? 'FREE'
-      : isCashPayment
-      ? 'PENDING_APPROVAL'
       : clampedInitialPaid >= snapshot.finalAmount
       ? 'PAID'
       : clampedInitialPaid > 0
@@ -5474,11 +5454,6 @@ const createClientMembership = async (req, res, next) => {
       else if (snapshot.discountType === 'PERCENTAGE') {
         discountAmt = ((snapshot.basePrice + snapshot.joiningFee) * (snapshot.discountValue || 0)) / 100;
       }
-      const requestedCashAmt =
-        req.body.paidAmount !== undefined && Number(req.body.paidAmount) > 0
-          ? Number(req.body.paidAmount)
-          : snapshot.finalAmount;
-
       // For walk-in clients without a User account, clientId will be null — Invoice.clientId is now optional
       const finRes = await financeService.createInvoiceAndOptionalPayment({
         clientId: user?._id || null,
@@ -5491,12 +5466,13 @@ const createClientMembership = async (req, res, next) => {
         joiningFee: snapshot.joiningFee || 0,
         discount: discountAmt,
         totalAmount: snapshot.finalAmount,
-        paidAmount: isCashPayment ? 0 : Math.min(snapshot.finalAmount, Math.max(0, initialPaid)),
+        paidAmount: clampedInitialPaid,
         paymentMethod: normalizedMethod,
+        referenceNumber: req.body.referenceNumber || '',
         invoiceDate: sDate,
         createdBy: req.user ? req.user._id : null,
-        pendingApproval: isCashPayment,
-        pendingAmount: isCashPayment ? requestedCashAmt : 0,
+        pendingApproval: false,
+        pendingAmount: 0,
       });
       generatedInvoice = finRes.invoice;
       generatedPayment = finRes.payment || null;
@@ -5545,27 +5521,6 @@ const createClientMembership = async (req, res, next) => {
       }
     }
 
-    if (isCashPayment && generatedPayment) {
-      setImmediate(async () => {
-        try {
-          const admins = await User.find({ role: 'ADMIN', status: 'ACTIVE' }).select('_id').lean();
-          if (admins.length > 0) {
-            const clientLabel = profile?.name || user?.name || 'Client';
-            await Notification.insertMany(
-              admins.map((a) => ({
-                userId: a._id,
-                title: 'Cash Payment Pending Approval',
-                message: `₹${generatedPayment.amount} cash payment for ${clientLabel} (${snapshot.planName}) is awaiting Admin approval.`,
-                type: 'PAYMENT',
-              }))
-            );
-          }
-        } catch (_e) {
-          // Non-blocking notification
-        }
-      });
-    }
-
     setImmediate(() => {
       const communicationService = require('../services/communicationService');
       const targetClient = profile || (user ? { _id: user._id, name: user.name, phone: user.phone, email: user.email, branchId: targetBranchId } : null);
@@ -5590,9 +5545,10 @@ const createClientMembership = async (req, res, next) => {
 
     res.status(201).json({
       success: true,
-      message: isCashPayment
-        ? 'Membership created in PENDING_PAYMENT state. Cash payment is awaiting Admin approval.'
-        : 'Membership assigned successfully',
+      message:
+        normalizedMethod === 'CASH' && generatedPayment?.status === 'PAID'
+          ? 'Cash payment confirmed and membership assigned successfully'
+          : 'Membership assigned successfully',
       membership,
       invoice: generatedInvoice,
       payment: generatedPayment,
@@ -7040,7 +6996,7 @@ const updatePaymentStatus = async (req, res, next) => {
     if (payment.status === 'PENDING_APPROVAL') {
       return res.status(400).json({
         success: false,
-        message: 'Pending cash payments must be approved or rejected via the Cash Approval workflow.',
+        message: 'Legacy pending cash payments must be reconciled via the Pending Cash Reconciliation page.',
       });
     }
 

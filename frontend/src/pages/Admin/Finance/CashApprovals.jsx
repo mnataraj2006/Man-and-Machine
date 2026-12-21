@@ -153,10 +153,10 @@ export default function CashApprovals() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-semibold text-white tracking-tight">
-            Cash Payment Approvals
+            Legacy Pending Cash
           </h1>
           <p className="text-xs sm:text-sm text-[#9CA0A8] mt-1">
-            Cash desk purchases remain pending until explicitly verified and approved by an authorized Admin.
+            New desk cash payments confirm immediately. Use this page only to reconcile legacy or member-submitted pending cash payments.
           </p>
         </div>
 

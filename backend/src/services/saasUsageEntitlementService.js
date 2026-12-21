@@ -94,7 +94,7 @@ const FEATURE_CATALOG = [
   {
     key: 'FINANCIAL_ANALYTICS',
     displayName: 'Finance, Invoices & Expenses',
-    description: 'Member GST invoicing, payments, cash approvals, and expense ledger.',
+    description: 'Member GST invoicing, payments, instant cash collection, and expense ledger.',
     category: 'Finance & Billing',
     configType: 'BOOLEAN',
     dependsOn: ['MEMBERSHIP_MANAGEMENT'],
