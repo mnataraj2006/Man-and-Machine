@@ -2445,14 +2445,20 @@ const permanentDeleteEmployee = async (id, adminUser = null) => {
     await deleteEmployeePhotoIfLocal(employee.profilePhoto);
   }
 
-  const PlatformAuditLog = require('../models/PlatformAuditLog');
-  await PlatformAuditLog.create({
+  const { recordAuditEvent } = require('./employeeAuditService');
+  await recordAuditEvent({
+    actor: adminUser,
     actorUserId: adminUser?._id || null,
     actorRole: adminUser?.role || 'ADMIN',
     action: 'EMPLOYEE_PERMANENTLY_DELETED',
+    module: 'EMPLOYEES',
     targetEntity: 'Employee',
     targetId: String(employee._id),
+    entityDisplayId: employee.employeeId || '',
+    entityName: employee.fullName || '',
     tenantId: employee.tenantId,
+    branchId: employee.branchId || null,
+    changedFields: ['permanentlyDeleted'],
     previousState: {
       employeeId: employee.employeeId,
       fullName: employee.fullName,
@@ -2461,12 +2467,13 @@ const permanentDeleteEmployee = async (id, adminUser = null) => {
       assignedDeviceIds: (employee.assignedDeviceIds || []).map((d) => String(d)),
     },
     reason: employee.deletionReason || 'Permanently deleted',
+    severity: 'CRITICAL',
   }).catch(() => {});
 
   await Employee.deleteOne({ _id: employee._id });
 
   const dashboardCache = require('../utils/dashboardCache');
-  dashboardCache.invalidateAdminDashboards();
+  dashboardCache.invalidateAdminDashboards(employee.tenantId || null);
 
   return { deleted: true, employeeId: employee.employeeId, fullName: employee.fullName };
 };
