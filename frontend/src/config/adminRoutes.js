@@ -21,7 +21,6 @@ export const ADMIN_ROUTES = {
   PAYMENTS: '/admin/payments',
   FINANCE: '/admin/finance',
   FINANCE_SUMMARY: '/admin/finance/summary',
-  FINANCE_CASH_APPROVALS: '/admin/finance/cash-approvals',
   FINANCE_INVOICES: '/admin/finance/invoices',
   FINANCE_INVOICES_TODAY: '/admin/finance/invoices/today',
   FINANCE_COLLECTIONS_DAILY: '/admin/finance/collections/daily',

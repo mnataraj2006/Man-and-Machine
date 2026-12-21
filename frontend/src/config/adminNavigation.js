@@ -24,7 +24,6 @@ import {
 } from 'lucide-react';
 
 export const FINANCE_SUB_ITEMS = [
-  { label: 'Cash Approvals', path: '/admin/finance/cash-approvals', icon: Wallet },
   { label: 'All Invoices', path: '/admin/finance/invoices', icon: FileText },
   { label: "Today's Invoices", path: '/admin/finance/invoices/today', icon: Calendar },
   { label: 'Day-wise Collections', path: '/admin/finance/collections/daily', icon: TrendingUp },

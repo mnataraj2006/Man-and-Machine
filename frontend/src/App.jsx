@@ -59,7 +59,6 @@ const AdminValueConfiguration = lazy(() => import('./pages/Admin/ValueConfigurat
 const WhatsAppSettings = lazy(() => import('./pages/Admin/WhatsApp.jsx'));
 const AdminSmsSettings = lazy(() => import('./pages/Admin/SmsSettings.jsx'));
 const AdminFinanceSummary = lazy(() => import('./pages/Admin/Finance/FinanceSummary.jsx'));
-const AdminCashApprovals = lazy(() => import('./pages/Admin/Finance/CashApprovals.jsx'));
 const AdminAllInvoices = lazy(() => import('./pages/Admin/Finance/AllInvoices.jsx'));
 const AdminTodayInvoices = lazy(() => import('./pages/Admin/Finance/TodayInvoices.jsx'));
 const AdminDailyCollections = lazy(() => import('./pages/Admin/Finance/DailyCollections.jsx'));
@@ -551,7 +550,7 @@ export default function App() {
         <Route path="payments" element={<AdminPayments onNavigate={navigate} />} />
         <Route path="finance" element={<FeatureGate featureCode="FINANCIAL_ANALYTICS" featureLabel="Finance & Invoices" onNavigate={navigate}><AdminFinanceSummary onNavigate={navigate} /></FeatureGate>} />
         <Route path="finance/summary" element={<FeatureGate featureCode="FINANCIAL_ANALYTICS" featureLabel="Finance & Invoices" onNavigate={navigate}><AdminFinanceSummary onNavigate={navigate} /></FeatureGate>} />
-        <Route path="finance/cash-approvals" element={<FeatureGate featureCode="FINANCIAL_ANALYTICS" featureLabel="Finance & Invoices" onNavigate={navigate}><AdminCashApprovals onNavigate={navigate} /></FeatureGate>} />
+        <Route path="finance/cash-approvals" element={<Navigate to="/admin/finance/summary" replace />} />
         <Route path="finance/invoices/today" element={<FeatureGate featureCode="FINANCIAL_ANALYTICS" featureLabel="Finance & Invoices" onNavigate={navigate}><AdminTodayInvoices onNavigate={navigate} /></FeatureGate>} />
         <Route path="finance/invoices" element={<FeatureGate featureCode="FINANCIAL_ANALYTICS" featureLabel="Finance & Invoices" onNavigate={navigate}><AdminAllInvoices onNavigate={navigate} /></FeatureGate>} />
         <Route path="finance/collections/daily" element={<FeatureGate featureCode="FINANCIAL_ANALYTICS" featureLabel="Finance & Invoices" onNavigate={navigate}><AdminDailyCollections onNavigate={navigate} /></FeatureGate>} />

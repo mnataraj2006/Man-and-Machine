@@ -218,30 +218,6 @@ class FinanceService {
     this.triggerDownload(blob, filename.endsWith('.xls') ? filename : `${filename}.xls`);
   }
 
-  // Cash Desk Approval Workflow
-  getCashApprovals(params = {}) {
-    const qs = this.buildQuery(params);
-    return this.request(`/cash-approvals${qs ? `?${qs}` : ''}`);
-  }
-
-  async approveCashPayment(paymentId, payload = {}) {
-    const res = await this.request(`/cash-approvals/${paymentId}/approve`, {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-    clearRequestCache();
-    return res;
-  }
-
-  async rejectCashPayment(paymentId, payload = {}) {
-    const res = await this.request(`/cash-approvals/${paymentId}/reject`, {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-    clearRequestCache();
-    return res;
-  }
-
   triggerDownload(blob, filename) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');

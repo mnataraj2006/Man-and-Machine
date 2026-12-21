@@ -1075,7 +1075,7 @@ const NOTIFICATION_ITEMS = [
   { key: 'memberCheckIn', label: 'Member check-in alerts', desc: 'Notify when members check in at reception or biometric terminals.' },
   { key: 'employeeCheckInOut', label: 'Employee check-in & check-out alerts', desc: 'Notify when staff members punch in or punch out.' },
   { key: 'membershipExpiry', label: 'Membership expiry reminders', desc: 'Alert staff about upcoming and recently expired memberships.' },
-  { key: 'paymentReminders', label: 'Payment reminders', desc: 'Alert on overdue balances, pending cash approvals, and installment dues.' },
+  { key: 'paymentReminders', label: 'Payment reminders', desc: 'Alert on overdue balances and installment dues.' },
   { key: 'biometricOffline', label: 'Biometric device disconnection alerts', desc: 'Warn when a connected biometric device goes offline beyond its heartbeat threshold.' },
   { key: 'syncFailure', label: 'Synchronization failure alerts', desc: 'Alert when biometric user or attendance synchronization jobs fail.' },
   { key: 'subscriptionRenewal', label: 'Subscription renewal reminders', desc: 'Notify owners and billing admins before the GymOS plan renewal date.' },
