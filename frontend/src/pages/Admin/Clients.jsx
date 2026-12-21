@@ -1323,6 +1323,7 @@ export default function Clients({ onNavigate = null }) {
 
   const handleCreateClientSubmit = async (e) => {
     e.preventDefault();
+    if (submittingAdd) return;
     setAddError(null);
     setAddDuplicateClient(null);
     try {
@@ -1337,6 +1338,7 @@ export default function Clients({ onNavigate = null }) {
       let generatedInvoice = null;
       let generatedPayment = null;
       let backendBioEnrollment = res.biometricEnrollment || null;
+      let biometricSyncStatus = res.biometricSyncStatus || 'NOT_REQUESTED';
 
       if (addForm.assignMembershipNow && addForm.planId && createdProfileId) {
         const totalFee = Number(addForm.amount || 0);
@@ -1366,26 +1368,50 @@ export default function Clients({ onNavigate = null }) {
         if (memRes.biometricEnrollment) {
           backendBioEnrollment = memRes.biometricEnrollment;
         }
+        if (memRes.biometricSyncStatus) {
+          biometricSyncStatus = memRes.biometricSyncStatus;
+        }
       }
 
-      setPage(1);
-      fetchClients();
-      showFeedback(
-        'success',
-        'Biometric setup will start automatically after consent. The client must complete face enrollment at the branch device.'
-      );
       const branchObj = branches.find((b) => b._id === addForm.branchId);
-      setNewlyCreatedClient({
+      const confirmedClient = {
         ...res.client,
         id: res.client?.id || res.client?.profileId,
+        profileId: createdProfileId,
         branch: branchObj || { _id: addForm.branchId },
+        branchId: res.client?.branchId || addForm.branchId,
         membership: assignedMembership,
+        activeMembership: assignedMembership,
+        membershipStatus: assignedMembership?.status || 'NONE',
         invoice: generatedInvoice,
         payment: generatedPayment,
         biometricEnrollment: backendBioEnrollment,
+        biometricSyncStatus,
         emailDelivered: res.emailDelivered ?? false,
         emailNotice: res.emailNotice || null,
         manualActivationUrl: res.manualActivationUrl || null,
+      };
+
+      // Immediately update the members list from the confirmed API response (< 10ms)
+      // instead of blocking the confirmation state on a full table refetch.
+      setClients((prev) => {
+        if (!Array.isArray(prev)) return [confirmedClient];
+        const exists = prev.some((c) => String(c.id || c._id || c.profileId) === String(confirmedClient.id));
+        if (exists) return prev;
+        return [confirmedClient, ...prev];
+      });
+      setPage(1);
+      setNewlyCreatedClient(confirmedClient);
+      showFeedback(
+        'success',
+        biometricSyncStatus === 'QUEUED'
+          ? 'Member registered successfully. Biometric sync is queued in the background.'
+          : 'Member registered successfully.'
+      );
+
+      // Refresh directory silently in the background to reconcile server-computed stats & pagination
+      Promise.resolve().then(() => {
+        fetchClients();
       });
     } catch (err) {
       if (err.status === 409 && err.data?.existingClient) {

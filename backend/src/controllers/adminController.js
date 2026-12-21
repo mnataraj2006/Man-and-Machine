@@ -2518,33 +2518,36 @@ const createClient = async (req, res, next) => {
 
     const clientTenantId = requireTenantId(req);
     const tenantFilter = { tenantId: clientTenantId };
-    await assertBranchBelongsToTenant(targetBranchId, req, { requireActive: true });
+    const { assertWithinPlanLimit, assertFeatureEntitled, releaseReservedSlot } = require('../services/saasUsageEntitlementService');
 
-    let validatedTrainerId = null;
-    if (trainerId && mongoose.Types.ObjectId.isValid(trainerId)) {
-      const tUser = await User.findOne({ _id: trainerId, ...tenantFilter, role: 'TRAINER', status: 'ACTIVE' }).select('_id').lean();
-      if (!tUser) return res.status(400).json({ success: false, message: 'Selected trainer does not belong to your organization or is inactive.' });
-      validatedTrainerId = tUser._id;
-    }
-
+    const hasValidTrainerId = Boolean(trainerId && mongoose.Types.ObjectId.isValid(trainerId));
     const orConditions = [
       ...(normalizedPhone ? [{ phone: normalizedPhone }] : []),
       ...(cleanEmail ? [{ email: cleanEmail }] : []),
     ];
-    const [duplicate, existingUser, branchDoc] = await Promise.all([
+
+    // Run independent branch, trainer, duplicate, user, and feature-entitlement checks in parallel
+    // and reuse branchDoc (eliminates duplicate Branch.findOne round trip).
+    const [branchDoc, tUser, duplicate, existingUser] = await Promise.all([
+      assertBranchBelongsToTenant(targetBranchId, req, { requireActive: true }),
+      hasValidTrainerId
+        ? User.findOne({ _id: trainerId, ...tenantFilter, role: 'TRAINER', status: 'ACTIVE' }).select('_id').lean()
+        : Promise.resolve(null),
       orConditions.length > 0
         ? ClientProfile.findOne({ ...tenantFilter, $or: orConditions }).populate('userId', 'name email phone')
         : Promise.resolve(null),
       createLoginAccess ? User.findOne({ email: cleanEmail }).select('_id').lean() : Promise.resolve(null),
-      createLoginAccess ? Branch.findOne({ _id: targetBranchId, ...tenantFilter }).select('city name').lean() : Promise.resolve(null),
+      createLoginAccess ? assertFeatureEntitled(clientTenantId, 'CLIENT_LOGIN') : Promise.resolve(null),
     ]);
+
+    let validatedTrainerId = null;
+    if (hasValidTrainerId) {
+      if (!tUser) return res.status(400).json({ success: false, message: 'Selected trainer does not belong to your organization or is inactive.' });
+      validatedTrainerId = tUser._id;
+    }
     if (duplicate) return res.status(409).json({ success: false, message: 'A matching client profile already exists. Verify the existing client before registering again.', existingClient: { id: duplicate._id, name: duplicate.name || duplicate.userId?.name, phone: duplicate.phone || duplicate.userId?.phone, email: duplicate.email || duplicate.userId?.email } });
     if (existingUser) return res.status(409).json({ success: false, message: 'This email is already linked to an account.' });
 
-    const { assertWithinPlanLimit, assertFeatureEntitled, releaseReservedSlot } = require('../services/saasUsageEntitlementService');
-    if (createLoginAccess) {
-      await assertFeatureEntitled(clientTenantId, 'CLIENT_LOGIN');
-    }
     let reservedMemberSlot = false;
     await assertWithinPlanLimit(clientTenantId, 'activeMembers', { increment: true });
     reservedMemberSlot = true;
@@ -2564,49 +2567,58 @@ const createClient = async (req, res, next) => {
       throw createErr;
     }
 
-    let biometricEnrollment = null;
-    let biometricEnrollmentError = null;
-    if (req.body.biometricEnrollment?.enabled) {
-      try {
-        const BiometricConsent = require('../models/BiometricConsent');
-        const consentAgreed = Boolean(
-          req.body.biometricEnrollment.consentAgreed ?? req.body.biometricConsentAgreed ?? true
-        );
-        if (consentAgreed) {
-          const existingConsent = await BiometricConsent.findOne({
-            clientProfileId: profile._id,
-            branchId: targetBranchId,
-            status: 'GRANTED',
-          }).lean();
-          if (!existingConsent) {
-            await BiometricConsent.create({
-              clientProfileId: profile._id,
-              userId: user?._id || null,
+    // Defer non-critical biometric consent/enrollment provisioning off the synchronous HTTP request path
+    // so registration returns immediately after essential records and mandatory audit logs commit.
+    const biometricSyncRequested = Boolean(req.body.biometricEnrollment?.enabled);
+    const biometricSyncStatus = biometricSyncRequested ? 'QUEUED' : 'NOT_REQUESTED';
+    if (biometricSyncRequested) {
+      const bioConsentAgreed = Boolean(
+        req.body.biometricEnrollment.consentAgreed ?? req.body.biometricConsentAgreed ?? true
+      );
+      const bioDeviceId = req.body.biometricEnrollment.deviceId || null;
+      const bioUserId = req.body.biometricEnrollment.biometricUserId || '';
+      const bioIp = req.ip || '';
+      const bioProfileId = profile._id;
+      const bioOwnerUserId = user?._id || null;
+      const bioActorUser = req.user;
+      setImmediate(async () => {
+        try {
+          if (bioConsentAgreed) {
+            const BiometricConsent = require('../models/BiometricConsent');
+            const existingConsent = await BiometricConsent.findOne({
+              clientProfileId: bioProfileId,
               branchId: targetBranchId,
-              consentGiven: true,
-              consentVersion: 'v1.0',
-              ipAddress: req.ip || '',
               status: 'GRANTED',
-              consentedAt: new Date(),
-            });
+            }).lean();
+            if (!existingConsent) {
+              await BiometricConsent.create({
+                clientProfileId: bioProfileId,
+                userId: bioOwnerUserId,
+                branchId: targetBranchId,
+                consentGiven: true,
+                consentVersion: 'v1.0',
+                ipAddress: bioIp,
+                status: 'GRANTED',
+                consentedAt: new Date(),
+              });
+            }
           }
+          const biometricEnrollmentService = require('../services/biometricEnrollmentService');
+          await biometricEnrollmentService.autoInitiateBiometricEnrollment({
+            clientProfileId: bioProfileId,
+            userId: bioOwnerUserId,
+            branchId: targetBranchId,
+            deviceId: bioDeviceId,
+            biometricUserId: bioUserId,
+            consentAgreed: bioConsentAgreed,
+            ipAddress: bioIp,
+            source: 'WALK_IN',
+            actorUser: bioActorUser,
+          });
+        } catch (bioErr) {
+          console.error('[MEMBER_REGISTER_BIO_BG] Biometric enrollment background provisioning failed:', bioErr?.message || bioErr);
         }
-        const biometricEnrollmentService = require('../services/biometricEnrollmentService');
-        const autoRes = await biometricEnrollmentService.autoInitiateBiometricEnrollment({
-          clientProfileId: profile._id,
-          userId: user?._id || null,
-          branchId: targetBranchId,
-          deviceId: req.body.biometricEnrollment.deviceId || null,
-          biometricUserId: req.body.biometricEnrollment.biometricUserId || '',
-          consentAgreed,
-          ipAddress: req.ip || '',
-          source: 'WALK_IN',
-          actorUser: req.user,
-        });
-        biometricEnrollment = autoRes?.enrollment || null;
-      } catch (bioErr) {
-        biometricEnrollmentError = bioErr.message || 'Biometric enrollment request could not be queued.';
-      }
+      });
     }
 
     const emailConfigured = isEmailConfigured();
@@ -2667,15 +2679,14 @@ const createClient = async (req, res, next) => {
         : emailConfigured
         ? 'Client profile created and activation invitation queued for email delivery.'
         : 'Client profile created (Pending Activation). Email delivery is not configured — share the manual activation link.',
-      client: { id: profile._id, profileId: profile._id, clientId: profile.clientId, userId: user?._id || null, name: profile.name, email: profile.email, phone: profile.phone, age: profile.age, gender: profile.gender, address: profile.address, accountAccessStatus: profile.accountAccessStatus },
+      client: { id: profile._id, profileId: profile._id, clientId: profile.clientId, userId: user?._id || null, name: profile.name, email: profile.email, phone: profile.phone, age: profile.age, gender: profile.gender, address: profile.address, accountAccessStatus: profile.accountAccessStatus, branchId: targetBranchId, createdAt: profile.createdAt },
+      biometricSyncStatus,
       ...(user ? {
         emailConfigured,
         emailDelivered: emailConfigured,
         emailNotice: emailConfigured ? null : 'Email delivery is not configured.',
         manualActivationUrl: emailConfigured ? undefined : activationUrl,
       } : {}),
-      ...(biometricEnrollment ? { biometricEnrollment } : {}),
-      ...(biometricEnrollmentError ? { biometricEnrollmentError } : {}),
     });
   } catch (err) {
     next(err);
@@ -5676,14 +5687,26 @@ const createClientMembership = async (req, res, next) => {
       }
 
       const tenantFilter = { tenantId };
-      const profile = clientProfileId
-        ? await ClientProfile.findOne({ _id: clientProfileId, ...tenantFilter })
-        : await ClientProfile.findOne({ userId, ...tenantFilter });
-      const user = userId
-        ? await User.findOne({ _id: userId, ...tenantFilter, role: 'CLIENT' })
-        : profile?.userId
+      // Fetch profile, user, and optional branch/plan in parallel to cut sequential round trips
+      const [profile, initialUser, prefetchedBranch, prefetchedPlan] = await Promise.all([
+        clientProfileId
+          ? ClientProfile.findOne({ _id: clientProfileId, ...tenantFilter })
+          : ClientProfile.findOne({ userId, ...tenantFilter }),
+        userId ? User.findOne({ _id: userId, ...tenantFilter, role: 'CLIENT' }) : Promise.resolve(null),
+        branchId && mongoose.Types.ObjectId.isValid(branchId)
+          ? assertBranchBelongsToTenant(branchId, req, { requireActive: true })
+          : Promise.resolve(null),
+        planId
+          ? MembershipPlan.findOne({ _id: planId, ...tenantFilter })
+          : planName
+            ? MembershipPlan.findOne({ name: planName, ...tenantFilter })
+            : Promise.resolve(null),
+      ]);
+      const user = initialUser || (
+        profile?.userId
           ? await User.findOne({ _id: profile.userId, ...tenantFilter, role: 'CLIENT' })
-          : null;
+          : null
+      );
       if (!profile && !user) return res.status(404).json({ success: false, message: 'Client not found.' });
       enforceAdminBranchAccess(req.user, profile?.branchId || user?.branchId);
 
@@ -5699,7 +5722,7 @@ const createClientMembership = async (req, res, next) => {
             planId,
             createdAt: { $gte: twoMinsAgo },
             status: { $in: ['ACTIVE', 'PENDING', 'PENDING_PAYMENT'] },
-          });
+          }).select('_id').lean();
           if (recentSame) {
             return res.status(409).json({
               success: false,
@@ -5714,16 +5737,11 @@ const createClientMembership = async (req, res, next) => {
     if (!targetBranchId) {
       return res.status(400).json({ success: false, message: 'Client must be associated with a valid gym branch.' });
     }
-    const branchDoc = await assertBranchBelongsToTenant(targetBranchId, req, { requireActive: true });
+    const branchDoc = prefetchedBranch || await assertBranchBelongsToTenant(targetBranchId, req, { requireActive: true });
     enforceAdminBranchAccess(req.user, targetBranchId);
     const branchTz = resolveTimezone(branchDoc);
 
-    let plan = null;
-    if (planId) {
-      plan = await MembershipPlan.findOne({ _id: planId, ...getTenantFilter(req) });
-    } else if (planName) {
-      plan = await MembershipPlan.findOne({ name: planName, ...getTenantFilter(req) });
-    }
+    const plan = prefetchedPlan;
 
     let snapshot = {
       planId: plan ? plan._id : null,
@@ -5896,36 +5914,47 @@ const createClientMembership = async (req, res, next) => {
 
     const syncedMembership = await syncClientProfileMembership({ userId: user?._id || null, clientProfileId: profile?._id || null });
     const bioTargetId = syncedMembership?.profile?._id || profile?._id || user?._id;
-    if (bioTargetId) {
-      await syncMemberBiometricAccessOnMembershipChange({
-        tenantId,
-        clientId: bioTargetId,
-        branchId: targetBranchId,
-        reason: 'MEMBERSHIP_ASSIGNED',
-        triggeredBy: req.user?._id || null,
-      }).catch(() => {});
-    }
+    const shouldQueueBio = Boolean(bioTargetId || (membership.status === 'ACTIVE' && profile?._id));
+    const bioDeviceId = req.body.biometricDeviceId || null;
+    const bioUserId = req.body.biometricUserId || '';
+    const bioConsentAgreed = Boolean(req.body.biometricConsentAgreed);
+    const bioIp = req.ip || '';
+    const bioActorUser = req.user;
 
-    let biometricEnrollment = null;
-    if (membership.status === 'ACTIVE' && profile?._id) {
-      try {
-        const biometricEnrollmentService = require('../services/biometricEnrollmentService');
-        const autoBio = await biometricEnrollmentService.autoInitiateBiometricEnrollment({
-          clientProfileId: profile._id,
-          userId: user?._id || null,
-          branchId: targetBranchId,
-          deviceId: req.body.biometricDeviceId || null,
-          biometricUserId: req.body.biometricUserId || '',
-          consentAgreed: Boolean(req.body.biometricConsentAgreed),
-          ipAddress: req.ip || '',
-          source: 'WALK_IN',
-          actorUser: req.user,
-        });
-        biometricEnrollment = autoBio?.enrollment || null;
-      } catch (_bioErr) {
-        // Non-blocking: membership assignment succeeds even if biometric device is unavailable
+    // Defer biometric access sync & device enrollment outside the synchronous HTTP request path
+    setImmediate(async () => {
+      if (bioTargetId) {
+        try {
+          await syncMemberBiometricAccessOnMembershipChange({
+            tenantId,
+            clientId: bioTargetId,
+            branchId: targetBranchId,
+            reason: 'MEMBERSHIP_ASSIGNED',
+            triggeredBy: bioActorUser?._id || null,
+          });
+        } catch (syncErr) {
+          console.error('[MEMBERSHIP_BIO_SYNC_BG] Biometric access sync failed:', syncErr?.message || syncErr);
+        }
       }
-    }
+      if (membership.status === 'ACTIVE' && profile?._id) {
+        try {
+          const biometricEnrollmentService = require('../services/biometricEnrollmentService');
+          await biometricEnrollmentService.autoInitiateBiometricEnrollment({
+            clientProfileId: profile._id,
+            userId: user?._id || null,
+            branchId: targetBranchId,
+            deviceId: bioDeviceId,
+            biometricUserId: bioUserId,
+            consentAgreed: bioConsentAgreed,
+            ipAddress: bioIp,
+            source: 'WALK_IN',
+            actorUser: bioActorUser,
+          });
+        } catch (bioErr) {
+          console.error('[MEMBERSHIP_BIO_ENROLL_BG] Biometric enrollment background provisioning failed:', bioErr?.message || bioErr);
+        }
+      }
+    });
 
     setImmediate(() => {
       const communicationService = require('../services/communicationService');
@@ -5958,7 +5987,7 @@ const createClientMembership = async (req, res, next) => {
       membership,
       invoice: generatedInvoice,
       payment: generatedPayment,
-      ...(biometricEnrollment ? { biometricEnrollment } : {}),
+      ...(shouldQueueBio ? { biometricSyncStatus: 'QUEUED' } : {}),
     });
     } finally {
       releaseUserPurchaseLock(`admin-mem:${clientProfileId || userId}`);

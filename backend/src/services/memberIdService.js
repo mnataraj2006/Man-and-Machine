@@ -676,14 +676,20 @@ const allocateNextMemberId = async ({ tenantId = null, session = null } = {}) =>
   const tenantObjId = normalizeTenantObjectId(tenantId);
   const tenantStr = tenantObjId ? String(tenantObjId) : null;
   const seqId = tenantStr ? `${tenantStr}:member_numeric` : 'member_numeric';
+  const incOpts = { returnDocument: 'after', ...(session ? { session } : {}) };
 
-  // Ensure the monotonic sequence exists and is at least the highest historically allocated ID.
-  // Never lowers an existing counter value.
-  const seqQuery = ClientSequence.findById(seqId).select('sequence');
-  if (session) seqQuery.session(session);
-  const existingSeq = await seqQuery.lean();
+  // Fast path: atomically increment existing counter in a single MongoDB round trip
+  let firstCandidate = null;
+  const fastDoc = await ClientSequence.findOneAndUpdate(
+    { _id: seqId },
+    { $inc: { sequence: 1 } },
+    incOpts
+  );
 
-  if (!existingSeq) {
+  if (fastDoc) {
+    firstCandidate = String(fastDoc.sequence);
+  } else {
+    // First-time tenant initialization: seed from highest historically allocated ID
     const seedMin = await getMaxExistingNumericIdInTenant(tenantObjId, session);
     await ClientSequence.ensureSequenceFloor({
       seqId,
@@ -695,37 +701,58 @@ const allocateNextMemberId = async ({ tenantId = null, session = null } = {}) =>
   }
 
   for (let attempt = 0; attempt < 100; attempt += 1) {
-    const candidate = await ClientSequence.getNextMemberNumericId({
-      session,
-      tenantId: tenantObjId,
-      seedMin: DEFAULT_MEMBER_ID_SEED,
-    });
+    const candidate =
+      attempt === 0 && firstCandidate !== null
+        ? firstCandidate
+        : String(
+            (
+              await ClientSequence.findOneAndUpdate(
+                { _id: seqId },
+                { $inc: { sequence: 1 } },
+                incOpts
+              )
+            ).sequence
+          );
 
     if (isReservedMemberId(candidate)) {
       continue;
     }
 
-    const bioCheck = await getBlockingBiometricDeleteCommands({ tenantId: tenantObjId, targetPin: candidate, session });
+    // Run biometric delete check and collision check in parallel (single wave)
+    const [bioCheck, conflicts] = await Promise.all([
+      getBlockingBiometricDeleteCommands({ tenantId: tenantObjId, targetPin: candidate, session }),
+      findTenantIdCollisions({ tenantId: tenantObjId, candidateId: candidate, session }),
+    ]);
+
     if (bioCheck.blocked) {
       await quarantineMemberId({ tenantId: tenantObjId, numericId: candidate, reason: bioCheck.reason, session });
       continue;
     }
 
-    const conflicts = await findTenantIdCollisions({
-      tenantId: tenantObjId,
-      candidateId: candidate,
-      session,
-    });
-
     if (conflicts.length === 0) {
-      const claim = await reserveSpecificMemberId({
-        tenantId: tenantObjId,
-        numericId: candidate,
-        subjectType: 'CLIENT',
-        session,
-      });
-      if (claim.reserved) {
+      // Directly claim via unique index { tenantId: 1, numericId: 1 } (avoids duplicate collision checks)
+      try {
+        const parsedNum = parseInt(candidate, 10);
+        const doc = {
+          tenantId: tenantObjId,
+          numericId: candidate,
+          numericValue: parsedNum,
+          subjectType: 'CLIENT',
+          status: 'RESERVED',
+          sessionId: null,
+          targetId: null,
+        };
+        if (session) {
+          await IdentityReservation.create([doc], { session });
+        } else {
+          await IdentityReservation.create(doc);
+        }
         return candidate;
+      } catch (err) {
+        if (err?.code === 11000) {
+          continue;
+        }
+        throw err;
       }
     }
   }
