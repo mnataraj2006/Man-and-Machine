@@ -2607,6 +2607,22 @@ const updateClient = async (req, res, next) => {
     if (user) await user.save();
 
     let profile = walkInProfile || await ClientProfile.findOne({ userId: id, ...tenantFilter });
+    const auditBeforeProfile = profile
+      ? {
+          name: profile.name || '',
+          phone: profile.phone || '',
+          email: profile.email || '',
+          branchId: profile.branchId ? String(profile.branchId) : '',
+          fitnessGoal: profile.fitnessGoal || '',
+          experienceLevel: profile.experienceLevel || '',
+          gender: profile.gender || '',
+          age: profile.age ?? null,
+          dateOfBirth: profile.dateOfBirth ? new Date(profile.dateOfBirth).toISOString().slice(0, 10) : '',
+          address: profile.address || '',
+          emergencyContact: profile.emergencyContact || '',
+          notes: profile.notes || '',
+        }
+      : null;
     if (profile) {
       if (name) profile.name = name.trim();
       if (phone !== undefined) profile.phone = phone ? String(phone).trim() : '';
@@ -2627,6 +2643,43 @@ const updateClient = async (req, res, next) => {
     }
 
     if (profile) {
+      if (auditBeforeProfile) {
+        const auditAfterProfile = {
+          name: profile.name || '',
+          phone: profile.phone || '',
+          email: profile.email || '',
+          branchId: profile.branchId ? String(profile.branchId) : '',
+          fitnessGoal: profile.fitnessGoal || '',
+          experienceLevel: profile.experienceLevel || '',
+          gender: profile.gender || '',
+          age: profile.age ?? null,
+          dateOfBirth: profile.dateOfBirth ? new Date(profile.dateOfBirth).toISOString().slice(0, 10) : '',
+          address: profile.address || '',
+          emergencyContact: profile.emergencyContact || '',
+          notes: profile.notes || '',
+        };
+        const { recordAuditEvent, computeStateDiff } = require('../services/employeeAuditService');
+        const diff = computeStateDiff(auditBeforeProfile, auditAfterProfile);
+        if (diff.changedFields.length > 0) {
+          await recordAuditEvent({
+            tenantId: getTenantId(req) || profile.tenantId || null,
+            branchId: profile.branchId || existingBranchId || null,
+            actor: req.user,
+            module: 'MEMBERS',
+            action: diff.changedFields.includes('branchId') ? 'MEMBER_BRANCH_TRANSFERRED' : 'MEMBER_PROFILE_UPDATED',
+            targetEntity: 'ClientProfile',
+            targetId: String(profile._id),
+            entityDisplayId: profile.clientId || '',
+            entityName: profile.name || user?.name || '',
+            changedFields: diff.changedFields,
+            previousState: diff.previousState,
+            newState: diff.newState,
+            reason: String(req.body.reason || '').trim() || 'Member profile updated',
+            ipAddress: req.ip || '',
+            userAgent: req.headers['user-agent'] || '',
+          }).catch(() => {});
+        }
+      }
       setImmediate(() => {
         const communicationService = require('../services/communicationService');
         communicationService.triggerClientUpdated({ client: profile, branch: { _id: profile.branchId } });
@@ -4463,6 +4516,18 @@ const updateMembershipPlan = async (req, res, next) => {
     if (!plan) return res.status(404).json({ success: false, message: 'Membership plan not found.' });
     assertSameTenant(req, plan.tenantId, 'Membership plan');
 
+    const auditBeforePlan = {
+      name: plan.name || '',
+      code: plan.code || '',
+      price: Number(plan.price) || 0,
+      durationDays: Number(plan.durationDays) || 0,
+      durationMonths: plan.durationMonths ?? null,
+      isActive: Boolean(plan.isActive),
+      isFree: Boolean(plan.isFree),
+      taxRatePercent: Number(plan.taxRatePercent) || 0,
+      accessType: plan.accessType || '',
+    };
+
     const { classifyPlanType, resolvePlanPricingState } = require('../utils/planClassification');
 
     if (name && name.trim()) plan.name = name.trim();
@@ -4532,6 +4597,40 @@ const updateMembershipPlan = async (req, res, next) => {
 
     await plan.save();
 
+    const auditAfterPlan = {
+      name: plan.name || '',
+      code: plan.code || '',
+      price: Number(plan.price) || 0,
+      durationDays: Number(plan.durationDays) || 0,
+      durationMonths: plan.durationMonths ?? null,
+      isActive: Boolean(plan.isActive),
+      isFree: Boolean(plan.isFree),
+      taxRatePercent: Number(plan.taxRatePercent) || 0,
+      accessType: plan.accessType || '',
+    };
+    const { recordAuditEvent, computeStateDiff } = require('../services/employeeAuditService');
+    const planDiff = computeStateDiff(auditBeforePlan, auditAfterPlan);
+    if (planDiff.changedFields.length > 0) {
+      const priceChanged = planDiff.changedFields.includes('price');
+      await recordAuditEvent({
+        tenantId: getTenantId(req) || plan.tenantId || null,
+        actor: req.user,
+        module: 'PLANS',
+        action: priceChanged ? 'PLAN_PRICE_CHANGED' : 'PLAN_UPDATED',
+        targetEntity: 'MembershipPlan',
+        targetId: String(plan._id),
+        entityDisplayId: plan.code || '',
+        entityName: plan.name || '',
+        changedFields: planDiff.changedFields,
+        previousState: planDiff.previousState,
+        newState: planDiff.newState,
+        reason: String(req.body.reason || '').trim() || 'Membership plan updated',
+        severity: priceChanged ? 'SENSITIVE' : 'INFO',
+        ipAddress: req.ip || '',
+        userAgent: req.headers['user-agent'] || '',
+      }).catch(() => {});
+    }
+
     const populatedPlan = await MembershipPlan.findById(plan._id).populate('branchPricing.branchId', 'name city code');
 
     res.status(200).json({
@@ -4551,6 +4650,7 @@ const toggleMembershipPlanStatus = async (req, res, next) => {
     if (!plan) return res.status(404).json({ success: false, message: 'Plan not found.' });
     assertSameTenant(req, plan.tenantId, 'Membership plan');
 
+    const prevActive = Boolean(plan.isActive);
     if (req.body.isActive !== undefined) {
       plan.isActive = Boolean(req.body.isActive);
     } else {
@@ -4558,6 +4658,26 @@ const toggleMembershipPlanStatus = async (req, res, next) => {
     }
     plan.updatedBy = req.user ? req.user._id : null;
     await plan.save();
+
+    if (prevActive !== Boolean(plan.isActive)) {
+      const { recordAuditEvent } = require('../services/employeeAuditService');
+      await recordAuditEvent({
+        tenantId: getTenantId(req) || plan.tenantId || null,
+        actor: req.user,
+        module: 'PLANS',
+        action: plan.isActive ? 'PLAN_ACTIVATED' : 'PLAN_DEACTIVATED',
+        targetEntity: 'MembershipPlan',
+        targetId: String(plan._id),
+        entityDisplayId: plan.code || '',
+        entityName: plan.name || '',
+        changedFields: ['isActive'],
+        previousState: { isActive: prevActive },
+        newState: { isActive: Boolean(plan.isActive) },
+        reason: String(req.body.reason || '').trim() || `Plan ${plan.isActive ? 'activated' : 'deactivated'}`,
+        ipAddress: req.ip || '',
+        userAgent: req.headers['user-agent'] || '',
+      }).catch(() => {});
+    }
 
     res.status(200).json({
       success: true,

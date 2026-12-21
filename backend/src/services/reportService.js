@@ -68,6 +68,41 @@ const resolveReportDateRange = ({ preset = 'this_month', from, to } = {}) => {
         end: new Date(`${todayStr}T23:59:59.999+05:30`),
       };
     }
+    case 'last_week': {
+      const d = new Date(`${todayStr}T12:00:00+05:30`);
+      const dayOfWeek = d.getUTCDay();
+      const diffToMon = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+      const thisMonStr = addKolkataDays(todayStr, diffToMon);
+      const startStr = addKolkataDays(thisMonStr, -7);
+      const endStr = addKolkataDays(thisMonStr, -1);
+      return {
+        preset,
+        startDateStr: startStr,
+        endDateStr: endStr,
+        start: new Date(`${startStr}T00:00:00+05:30`),
+        end: new Date(`${endStr}T23:59:59.999+05:30`),
+      };
+    }
+    case 'last_30_days': {
+      const startStr = addKolkataDays(todayStr, -29);
+      return {
+        preset,
+        startDateStr: startStr,
+        endDateStr: todayStr,
+        start: new Date(`${startStr}T00:00:00+05:30`),
+        end: new Date(`${todayStr}T23:59:59.999+05:30`),
+      };
+    }
+    case 'last_90_days': {
+      const startStr = addKolkataDays(todayStr, -89);
+      return {
+        preset,
+        startDateStr: startStr,
+        endDateStr: todayStr,
+        start: new Date(`${startStr}T00:00:00+05:30`),
+        end: new Date(`${todayStr}T23:59:59.999+05:30`),
+      };
+    }
     case 'last_month': {
       const prevMonth = nowParts.month === 1 ? 12 : nowParts.month - 1;
       const prevYear = nowParts.month === 1 ? nowParts.year - 1 : nowParts.year;
@@ -1324,6 +1359,7 @@ const getBranchReport = async (query, reqUser) => {
 };
 
 module.exports = {
+  resolveReportDateRange,
   getReportsSummary,
   getMemberReport,
   getMembershipReport,

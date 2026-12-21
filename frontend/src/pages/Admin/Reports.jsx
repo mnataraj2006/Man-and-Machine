@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Users,
   CreditCard,
@@ -9,56 +9,139 @@ import {
   Dumbbell,
   UserPlus,
   Building2,
+  ShieldCheck,
+  UserCog,
+  FileEdit,
+  CalendarPlus,
+  Trash2,
+  Layers,
   ArrowLeft,
   Download,
   FileSpreadsheet,
   Printer,
-  SlidersHorizontal,
-  X,
+  Search,
+  RotateCcw,
+  RefreshCw,
   ChevronLeft,
   ChevronRight,
   AlertTriangle,
-  BarChart3,
+  Eye,
+  Clock,
 } from 'lucide-react';
 import reportService from '../../services/reportService.js';
 import adminService from '../../services/adminService.js';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
+import AuditActivityDrawer from '../../components/Admin/AuditActivityDrawer.jsx';
 import {
   TrendAreaChart,
   ComparisonBarChart,
   DistributionDonutChart,
 } from '../../components/Admin/ReportCharts.jsx';
 
-const CATEGORIES = [
-  { key: 'members', label: 'Member Reports', desc: 'Registrations, active/inactive, branch & trainer breakdown', icon: Users },
-  { key: 'memberships', label: 'Membership Reports', desc: 'Active, expiring soon, plan distribution & renewals', icon: CreditCard },
-  { key: 'attendance', label: 'Attendance Reports', desc: 'Daily trends, check-ins, percentage & low attendance', icon: CalendarCheck },
-  { key: 'revenue', label: 'Revenue Reports', desc: 'Gross, collected, pending, refunds & net revenue', icon: TrendingUp },
-  { key: 'payments', label: 'Payment Reports', desc: 'Payment methods, paid/partial/pending & balances', icon: Receipt },
-  { key: 'expenses', label: 'Expense Reports', desc: 'Category breakdown, daily/monthly & vendor spend', icon: ArrowDownRight },
-  { key: 'trainers', label: 'Trainer Reports', desc: 'Assigned clients, sessions completed & workload', icon: Dumbbell },
-  { key: 'leads', label: 'Lead Reports', desc: 'Enquiries, follow-ups, sources & conversion rate', icon: UserPlus },
-  { key: 'branches', label: 'Branch Reports', desc: 'Multi-branch side-by-side revenue and attendance comparison', icon: Building2 },
+const REPORT_GROUPS = [
+  {
+    title: 'Members & Operations',
+    description: 'Registrations, active memberships, renewals, attendance and leads.',
+    items: [
+      { key: 'members', label: 'Member Reports', desc: 'Registrations, active/inactive, branch and trainer breakdown.', icon: Users },
+      { key: 'memberships', label: 'Membership Reports', desc: 'Active, expiring soon, plan distribution and renewals.', icon: CreditCard },
+      { key: 'attendance', label: 'Attendance Reports', desc: 'Daily trends, check-ins, percentage and low attendance.', icon: CalendarCheck },
+      { key: 'trainers', label: 'Trainer Reports', desc: 'Assigned clients, sessions completed and workload.', icon: Dumbbell },
+      { key: 'leads', label: 'Lead Reports', desc: 'Enquiries, follow-ups, sources and conversion rate.', icon: UserPlus },
+    ],
+  },
+  {
+    title: 'Finance',
+    description: 'Revenue, collections, expenses, balances and adjustments.',
+    items: [
+      { key: 'revenue', label: 'Revenue Reports', desc: 'Gross, collected, pending, refunds and net revenue.', icon: TrendingUp },
+      { key: 'payments', label: 'Payment Reports', desc: 'Payment methods, paid/partial/pending and balances.', icon: Receipt },
+      { key: 'expenses', label: 'Expense Reports', desc: 'Category breakdown, daily/monthly and vendor spend.', icon: ArrowDownRight },
+    ],
+  },
+  {
+    title: 'Management & Accountability',
+    description: 'Branch comparison and centralized employee activity audit trail.',
+    items: [
+      { key: 'branches', label: 'Branch Reports', desc: 'Multi-branch side-by-side revenue and attendance comparison.', icon: Building2 },
+      { key: 'audit', label: 'Employee Activity & Audit', desc: 'Centralized chronological trail of all staff actions.', icon: ShieldCheck, isAudit: true },
+      { key: 'member-modifications', label: 'Member Modifications', desc: 'Field-level changes to member profiles and transfers.', icon: UserCog, isAudit: true },
+      { key: 'membership-modifications', label: 'Membership Modifications', desc: 'Manual plan, start date, expiry, freeze and status changes.', icon: FileEdit, isAudit: true },
+      { key: 'membership-extensions', label: 'Membership Extensions', desc: 'Complimentary and paid extensions granted by staff.', icon: CalendarPlus, isAudit: true },
+      { key: 'member-deletions', label: 'Deletions & Restorations', desc: 'Soft deletes, permanent deletes, bulk deletes and restores.', icon: Trash2, isAudit: true },
+      { key: 'plan-changes', label: 'Plan Changes', desc: 'Price, duration, status and availability modifications.', icon: Layers, isAudit: true },
+    ],
+  },
 ];
+
+const ALL_REPORTS = REPORT_GROUPS.flatMap((g) => g.items);
 
 const DATE_PRESETS = [
   { key: 'today', label: 'Today' },
   { key: 'yesterday', label: 'Yesterday' },
-  { key: 'this_week', label: 'This Week' },
-  { key: 'this_month', label: 'This Month' },
-  { key: 'last_month', label: 'Last Month' },
-  { key: 'this_year', label: 'This Year' },
-  { key: 'custom', label: 'Custom Range' },
+  { key: 'this_week', label: 'This week' },
+  { key: 'last_week', label: 'Last week' },
+  { key: 'this_month', label: 'This month' },
+  { key: 'last_month', label: 'Last month' },
+  { key: 'last_30_days', label: 'Last 30 days' },
+  { key: 'last_90_days', label: 'Last 90 days' },
+  { key: 'this_year', label: 'This year' },
+  { key: 'custom', label: 'Custom range' },
 ];
+
+const RECENT_KEY = 'gymos_recent_reports';
 
 const fmtMoney = (n) => `₹${(Number(n) || 0).toLocaleString('en-IN')}`;
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—');
-const fmtTime = (d) => (d ? new Date(d).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }) : '—');
+const fmtDateTime = (d) =>
+  d
+    ? new Date(d).toLocaleString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+      })
+    : '—';
+
+const AUDIT_KEYS = new Set([
+  'audit',
+  'member-modifications',
+  'membership-modifications',
+  'membership-extensions',
+  'member-deletions',
+  'plan-changes',
+]);
+
+const severityClass = (s) =>
+  s === 'CRITICAL'
+    ? 'bg-red-500/15 text-red-400 border-red-500/30'
+    : s === 'SENSITIVE'
+    ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+    : 'bg-[#1E1E24] text-[#9CA0A8] border-[#2A2A32]';
+
+const humanAction = (action) =>
+  String(action || '')
+    .toLowerCase()
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
 
 export default function Reports({ initialCategory = null, onNavigate }) {
   const { branches, selectedBranch } = useAdmin();
 
   const [activeCategory, setActiveCategory] = useState(initialCategory);
+  const [reportSearch, setReportSearch] = useState('');
+  const [recentKeys, setRecentKeys] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+      return Array.isArray(saved) ? saved.slice(0, 4) : [];
+    } catch {
+      return [];
+    }
+  });
+
   const [summary, setSummary] = useState(null);
   const [summaryLoading, setSummaryLoading] = useState(true);
 
@@ -71,6 +154,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
   const [branchId, setBranchId] = useState(selectedBranch || 'ALL');
+  const [search, setSearch] = useState('');
   const [status, setStatus] = useState('ALL');
   const [membershipStatus, setMembershipStatus] = useState('ALL');
   const [trainerId, setTrainerId] = useState('ALL');
@@ -78,17 +162,26 @@ export default function Reports({ initialCategory = null, onNavigate }) {
   const [paymentMethod, setPaymentMethod] = useState('ALL');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [sourceFilter, setSourceFilter] = useState('ALL');
+  const [actorUserId, setActorUserId] = useState('ALL');
+  const [actorRole, setActorRole] = useState('ALL');
+  const [auditModule, setAuditModule] = useState('ALL');
+  const [auditAction, setAuditAction] = useState('ALL');
+  const [outcome, setOutcome] = useState('ALL');
+  const [sensitiveOnly, setSensitiveOnly] = useState(false);
+  const [sortOrder, setSortOrder] = useState('desc');
   const [page, setPage] = useState(1);
 
-  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
-
-  // Auxiliary dropdown lists
   const [trainers, setTrainers] = useState([]);
   const [plans, setPlans] = useState([]);
+  const [auditFacets, setAuditFacets] = useState({ employees: [], modules: [], actions: [] });
+  const [selectedActivity, setSelectedActivity] = useState(null);
+
+  const isAuditReport = AUDIT_KEYS.has(activeCategory);
 
   useEffect(() => {
     setActiveCategory(initialCategory);
     setPage(1);
+    setSearch('');
     setStatus('ALL');
     setMembershipStatus('ALL');
     setTrainerId('ALL');
@@ -96,6 +189,12 @@ export default function Reports({ initialCategory = null, onNavigate }) {
     setPaymentMethod('ALL');
     setCategoryFilter('ALL');
     setSourceFilter('ALL');
+    setActorUserId('ALL');
+    setActorRole('ALL');
+    setAuditModule('ALL');
+    setAuditAction('ALL');
+    setOutcome('ALL');
+    setSensitiveOnly(false);
   }, [initialCategory]);
 
   useEffect(() => {
@@ -112,6 +211,14 @@ export default function Reports({ initialCategory = null, onNavigate }) {
       setPlans(pRes.plans || []);
     });
   }, []);
+
+  useEffect(() => {
+    if (!isAuditReport) return;
+    reportService
+      .getAuditFacets()
+      .then((res) => setAuditFacets({ employees: res.employees || [], modules: res.modules || [], actions: res.actions || [] }))
+      .catch(() => {});
+  }, [isAuditReport]);
 
   const fetchSummary = useCallback(async () => {
     setSummaryLoading(true);
@@ -138,6 +245,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
       ...(preset === 'custom' && customFrom ? { from: customFrom } : {}),
       ...(preset === 'custom' && customTo ? { to: customTo } : {}),
       branchId,
+      search,
       status,
       membershipStatus,
       trainerId,
@@ -145,8 +253,15 @@ export default function Reports({ initialCategory = null, onNavigate }) {
       paymentMethod,
       category: categoryFilter,
       source: sourceFilter,
+      actorUserId,
+      actorRole,
+      module: auditModule,
+      action: auditAction,
+      outcome,
+      ...(sensitiveOnly ? { sensitiveOnly: 'true' } : {}),
+      sortOrder,
       page,
-      limit: 20,
+      limit: 25,
     };
 
     try {
@@ -160,6 +275,12 @@ export default function Reports({ initialCategory = null, onNavigate }) {
         trainers: reportService.getTrainersReport,
         leads: reportService.getLeadsReport,
         branches: reportService.getBranchesReport,
+        audit: reportService.getAuditEvents,
+        'member-modifications': reportService.getMemberModifications,
+        'membership-modifications': reportService.getMembershipModifications,
+        'membership-extensions': reportService.getMembershipExtensions,
+        'member-deletions': reportService.getMemberDeletions,
+        'plan-changes': reportService.getMembershipPlanChanges,
       };
       const fn = loaders[activeCategory];
       if (fn) {
@@ -168,6 +289,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
       }
     } catch (err) {
       setError(err.message || 'Failed to load report');
+      setReportData(null);
     } finally {
       setReportLoading(false);
     }
@@ -177,6 +299,7 @@ export default function Reports({ initialCategory = null, onNavigate }) {
     customFrom,
     customTo,
     branchId,
+    search,
     status,
     membershipStatus,
     trainerId,
@@ -184,6 +307,13 @@ export default function Reports({ initialCategory = null, onNavigate }) {
     paymentMethod,
     categoryFilter,
     sourceFilter,
+    actorUserId,
+    actorRole,
+    auditModule,
+    auditAction,
+    outcome,
+    sensitiveOnly,
+    sortOrder,
     page,
   ]);
 
@@ -192,6 +322,15 @@ export default function Reports({ initialCategory = null, onNavigate }) {
   }, [activeCategory, fetchCategoryReport]);
 
   const selectCategory = (catKey) => {
+    if (catKey) {
+      const updated = [catKey, ...recentKeys.filter((k) => k !== catKey)].slice(0, 4);
+      setRecentKeys(updated);
+      try {
+        localStorage.setItem(RECENT_KEY, JSON.stringify(updated));
+      } catch {
+        // ignore storage errors
+      }
+    }
     if (onNavigate) {
       onNavigate(catKey ? `/admin/reports/${catKey}` : '/admin/reports');
     } else {
@@ -199,30 +338,116 @@ export default function Reports({ initialCategory = null, onNavigate }) {
     }
   };
 
-  // Build KPIs, Charts, and Table Columns per category
+  const resetFilters = () => {
+    setPreset('this_month');
+    setCustomFrom('');
+    setCustomTo('');
+    setBranchId(selectedBranch || 'ALL');
+    setSearch('');
+    setStatus('ALL');
+    setMembershipStatus('ALL');
+    setTrainerId('ALL');
+    setPlanId('ALL');
+    setPaymentMethod('ALL');
+    setCategoryFilter('ALL');
+    setSourceFilter('ALL');
+    setActorUserId('ALL');
+    setActorRole('ALL');
+    setAuditModule('ALL');
+    setAuditAction('ALL');
+    setOutcome('ALL');
+    setSensitiveOnly(false);
+    setSortOrder('desc');
+    setPage(1);
+  };
+
+  const filteredGroups = useMemo(() => {
+    const q = reportSearch.trim().toLowerCase();
+    if (!q) return REPORT_GROUPS;
+    return REPORT_GROUPS.map((g) => ({
+      ...g,
+      items: g.items.filter(
+        (item) =>
+          item.label.toLowerCase().includes(q) ||
+          item.desc.toLowerCase().includes(q) ||
+          g.title.toLowerCase().includes(q)
+      ),
+    })).filter((g) => g.items.length > 0);
+  }, [reportSearch]);
+
   const getCategoryMeta = () => {
     if (!reportData || !activeCategory) return { kpis: [], columns: [], charts: [] };
     const k = reportData.kpis || {};
     const c = reportData.charts || {};
 
+    if (isAuditReport) {
+      return {
+        kpis: [
+          { label: 'Total activities', value: k.totalActivities ?? 0 },
+          { label: 'Unique employees', value: k.uniqueActors ?? 0 },
+          { label: 'Member modifications', value: k.memberModifications ?? 0 },
+          { label: 'Membership modifications', value: k.membershipModifications ?? 0 },
+          { label: 'Extensions', value: k.membershipExtensions ?? 0 },
+          { label: 'Deletions', value: k.deletions ?? 0 },
+          { label: 'Financial adjustments', value: k.financialAdjustments ?? 0 },
+          { label: 'Sensitive actions', value: k.sensitiveActions ?? 0 },
+        ],
+        charts: [],
+        columns: [
+          { key: 'timestamp', label: 'Date & time', accessor: (r) => fmtDateTime(r.timestamp) },
+          { key: 'actorName', label: 'Performed by' },
+          { key: 'actorRole', label: 'Role' },
+          { key: 'action', label: 'Action', accessor: (r) => humanAction(r.action) },
+          { key: 'affectedRecord', label: 'Affected record' },
+          { key: 'branch', label: 'Branch' },
+          { key: 'changeSummary', label: 'Change summary' },
+          { key: 'reason', label: 'Reason', accessor: (r) => r.reason || '—' },
+          {
+            key: 'severity',
+            label: 'Severity',
+            render: (r) => (
+              <span className={`inline-flex px-2 py-0.5 rounded text-[11px] font-medium border ${severityClass(r.severity)}`}>
+                {r.severity}
+              </span>
+            ),
+            accessor: (r) => r.severity,
+          },
+          {
+            key: 'actions',
+            label: '',
+            exportIgnore: true,
+            render: (r) => (
+              <button
+                type="button"
+                onClick={() => setSelectedActivity(r)}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium text-[#D1D5DB] hover:text-white bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] cursor-pointer"
+              >
+                <Eye className="w-3 h-3" /> Details
+              </button>
+            ),
+          },
+        ],
+      };
+    }
+
     switch (activeCategory) {
       case 'members':
         return {
           kpis: [
-            { label: 'Total Clients', value: k.totalClients ?? 0 },
-            { label: 'Active Accounts', value: k.activeClients ?? 0 },
-            { label: 'New Registrations', value: k.newRegistrations ?? 0 },
-            { label: 'Active Membership', value: k.withActiveMembership ?? 0 },
-            { label: 'Expired Membership', value: k.withExpiredMembership ?? 0 },
-            { label: 'Without Membership', value: k.withoutMembership ?? 0 },
+            { label: 'Total members', value: k.totalClients ?? 0 },
+            { label: 'Active accounts', value: k.activeClients ?? 0 },
+            { label: 'New registrations', value: k.newRegistrations ?? 0 },
+            { label: 'Active membership', value: k.withActiveMembership ?? 0 },
+            { label: 'Expired membership', value: k.withExpiredMembership ?? 0 },
+            { label: 'No membership', value: k.withoutMembership ?? 0 },
           ],
           charts: [
             <TrendAreaChart key="t" title="Registration Trend" data={c.registrationTrend} />,
-            <ComparisonBarChart key="b" title="Branch-wise Clients" data={c.branchBreakdown} />,
+            <ComparisonBarChart key="b" title="Branch-wise Members" data={c.branchBreakdown} />,
           ],
           columns: [
-            { key: 'clientId', label: 'Client ID' },
-            { key: 'name', label: 'Client' },
+            { key: 'clientId', label: 'Member ID' },
+            { key: 'name', label: 'Member' },
             { key: 'phone', label: 'Phone' },
             { key: 'branch', label: 'Branch' },
             { key: 'membershipStatus', label: 'Membership' },
@@ -235,11 +460,11 @@ export default function Reports({ initialCategory = null, onNavigate }) {
       case 'memberships':
         return {
           kpis: [
-            { label: 'Total Memberships', value: k.totalMemberships ?? 0 },
+            { label: 'Total memberships', value: k.totalMemberships ?? 0 },
             { label: 'Active', value: k.activeMemberships ?? 0 },
             { label: 'Expiring (7d)', value: k.expiringSoon ?? 0 },
             { label: 'Expired', value: k.expiredMemberships ?? 0 },
-            { label: 'Pending Payment', value: k.pendingMemberships ?? 0 },
+            { label: 'Pending payment', value: k.pendingMemberships ?? 0 },
             { label: 'New / Renewed', value: `${k.newInPeriod ?? 0} / ${k.renewedInPeriod ?? 0}` },
           ],
           charts: [
@@ -248,59 +473,57 @@ export default function Reports({ initialCategory = null, onNavigate }) {
             <TrendAreaChart key="e" title="Expiry Trend" data={c.expiryTrend} />,
           ],
           columns: [
-            { key: 'clientName', label: 'Client' },
-            { key: 'branch', label: 'Branch' },
+            { key: 'clientId', label: 'Member ID' },
+            { key: 'clientName', label: 'Member' },
             { key: 'planName', label: 'Plan' },
+            { key: 'branch', label: 'Branch' },
             { key: 'status', label: 'Status' },
+            { key: 'paymentStatus', label: 'Payment' },
+            { key: 'amount', label: 'Amount', accessor: (r) => fmtMoney(r.amount) },
+            { key: 'paidAmount', label: 'Paid', accessor: (r) => fmtMoney(r.paidAmount) },
             { key: 'startDate', label: 'Start', accessor: (r) => fmtDate(r.startDate) },
             { key: 'expiryDate', label: 'Expiry', accessor: (r) => fmtDate(r.expiryDate) },
-            { key: 'finalAmount', label: 'Amount', accessor: (r) => fmtMoney(r.finalAmount) },
           ],
         };
       case 'attendance':
         return {
           kpis: [
-            { label: 'Period Attendance', value: k.totalAttendance ?? 0 },
-            { label: "Today's Check-ins", value: k.todaysAttendance ?? 0 },
-            { label: 'Monthly Total', value: k.monthlyAttendance ?? 0 },
-            { label: 'Unique Attendees', value: k.uniqueAttendees ?? 0 },
-            { label: 'Attendance %', value: `${k.attendancePercentage ?? 0}%` },
-            { label: 'Low Attendance Members', value: k.lowAttendanceCount ?? 0 },
+            { label: 'Total check-ins', value: k.totalCheckIns ?? 0 },
+            { label: 'Unique members', value: k.uniqueMembers ?? 0 },
+            { label: 'Daily average', value: k.dailyAverage ?? 0 },
+            { label: 'Attendance rate', value: `${k.attendanceRate ?? 0}%` },
           ],
           charts: [
-            <TrendAreaChart key="d" title="Daily Attendance Trend" data={c.dailyTrend} />,
-            <ComparisonBarChart key="b" title="Branch-wise Attendance" data={c.branchBreakdown} />,
+            <TrendAreaChart key="a" title="Daily Check-ins" data={c.dailyTrend} />,
+            <ComparisonBarChart key="b" title="Branch Attendance" data={c.branchBreakdown} />,
           ],
           columns: [
-            { key: 'clientName', label: 'Member' },
-            { key: 'phone', label: 'Phone' },
+            { key: 'date', label: 'Date', accessor: (r) => fmtDate(r.date || r.checkInTime) },
+            { key: 'clientId', label: 'Member ID' },
+            { key: 'name', label: 'Member' },
             { key: 'branch', label: 'Branch' },
-            { key: 'date', label: 'Date', accessor: (r) => fmtDate(r.date) },
-            { key: 'checkInTime', label: 'Check-In', accessor: (r) => fmtTime(r.checkInTime) },
-            { key: 'checkOutTime', label: 'Check-Out', accessor: (r) => (r.checkOutTime ? fmtTime(r.checkOutTime) : '—') },
             { key: 'method', label: 'Method' },
+            { key: 'status', label: 'Status' },
           ],
         };
       case 'revenue':
         return {
           kpis: [
-            { label: 'Gross Revenue', value: fmtMoney(k.grossRevenue) },
-            { label: 'Collected Revenue', value: fmtMoney(k.collectedRevenue) },
-            { label: 'Pending Balance', value: fmtMoney(k.pendingBalance) },
+            { label: 'Gross billed', value: fmtMoney(k.grossRevenue) },
+            { label: 'Collected', value: fmtMoney(k.collectedRevenue) },
+            { label: 'Pending balance', value: fmtMoney(k.pendingBalance) },
             { label: 'Refunds', value: fmtMoney(k.refunds) },
-            { label: 'Expenses', value: fmtMoney(k.totalExpenses) },
-            { label: 'Net Revenue', value: fmtMoney(k.netRevenue) },
+            { label: 'Expenses', value: fmtMoney(k.expenses) },
+            { label: 'Net revenue', value: fmtMoney(k.netRevenue) },
           ],
           charts: [
-            <TrendAreaChart key="r" title="Daily Revenue Trend" data={c.revenueTrend} valuePrefix="₹" />,
-            <ComparisonBarChart key="b" title="Branch-wise Revenue" data={c.branchBreakdown} valuePrefix="₹" />,
-            <DistributionDonutChart key="p" title="Revenue by Plan" data={c.revenueByPlan} valuePrefix="₹" />,
+            <TrendAreaChart key="r" title="Revenue Trend" data={c.dailyTrend} />,
+            <DistributionDonutChart key="m" title="Payment Methods" data={c.paymentMethods} />,
           ],
           columns: [
             { key: 'invoiceNumber', label: 'Invoice #' },
-            { key: 'clientName', label: 'Client' },
+            { key: 'clientName', label: 'Member' },
             { key: 'branch', label: 'Branch' },
-            { key: 'category', label: 'Category' },
             { key: 'totalAmount', label: 'Total', accessor: (r) => fmtMoney(r.totalAmount) },
             { key: 'paidAmount', label: 'Paid', accessor: (r) => fmtMoney(r.paidAmount) },
             { key: 'balanceAmount', label: 'Balance', accessor: (r) => fmtMoney(r.balanceAmount) },
@@ -311,130 +534,97 @@ export default function Reports({ initialCategory = null, onNavigate }) {
       case 'payments':
         return {
           kpis: [
-            { label: 'Total Payments', value: k.totalPayments ?? 0 },
-            { label: 'Paid Amount', value: fmtMoney(k.paidAmount) },
-            { label: 'Partially Paid Inv', value: k.partiallyPaidInvoices ?? 0 },
-            { label: 'Pending Count', value: k.pendingCount ?? 0 },
-            { label: 'Refunded', value: fmtMoney(k.refundedAmount) },
-            { label: 'Outstanding Balance', value: fmtMoney(k.outstandingBalances) },
+            { label: 'Total payments', value: k.totalPayments ?? 0 },
+            { label: 'Collected', value: fmtMoney(k.totalCollected) },
+            { label: 'Refunded', value: fmtMoney(k.totalRefunded) },
+            { label: 'Pending', value: fmtMoney(k.pendingAmount) },
           ],
           charts: [
-            <DistributionDonutChart key="m" title="Payment Method Breakdown" data={c.paymentMethodBreakdown} valuePrefix="₹" />,
-            <TrendAreaChart key="t" title="Payment Collection Trend" data={c.paymentTrend} valuePrefix="₹" />,
+            <DistributionDonutChart key="pm" title="By Method" data={c.methodBreakdown} />,
+            <ComparisonBarChart key="pb" title="By Branch" data={c.branchBreakdown} />,
           ],
           columns: [
             { key: 'transactionId', label: 'Transaction ID' },
-            { key: 'invoiceNumber', label: 'Invoice #' },
-            { key: 'clientName', label: 'Client' },
+            { key: 'clientName', label: 'Member' },
             { key: 'branch', label: 'Branch' },
             { key: 'paymentMethod', label: 'Method' },
             { key: 'amount', label: 'Amount', accessor: (r) => fmtMoney(r.amount) },
             { key: 'status', label: 'Status' },
-            { key: 'date', label: 'Date', accessor: (r) => fmtDate(r.date) },
+            { key: 'date', label: 'Date', accessor: (r) => fmtDateTime(r.date) },
           ],
         };
       case 'expenses':
         return {
           kpis: [
-            { label: 'Period Expenses', value: fmtMoney(k.totalExpenses) },
-            { label: 'Daily Expenses', value: fmtMoney(k.dailyExpenses) },
-            { label: 'Monthly Expenses', value: fmtMoney(k.monthlyExpenses) },
-            { label: 'Entries', value: k.expenseCount ?? 0 },
-            { label: 'Top Category', value: k.topCategory || 'None' },
+            { label: 'Total expenses', value: fmtMoney(k.totalExpenses) },
+            { label: 'Records', value: k.expenseCount ?? 0 },
           ],
           charts: [
-            <DistributionDonutChart key="c" title="Expense Category Breakdown" data={c.categoryBreakdown} valuePrefix="₹" />,
-            <TrendAreaChart key="t" title="Expense Trend" data={c.expenseTrend} valuePrefix="₹" />,
-            <ComparisonBarChart key="b" title="Branch-wise Expenses" data={c.branchBreakdown} valuePrefix="₹" />,
-            <ComparisonBarChart key="v" title="Vendor-wise Expenses" data={c.vendorBreakdown} valuePrefix="₹" />,
+            <DistributionDonutChart key="ec" title="By Category" data={c.categoryBreakdown} />,
+            <TrendAreaChart key="et" title="Expense Trend" data={c.dailyTrend} />,
           ],
           columns: [
-            { key: 'expenseNumber', label: 'Expense #' },
+            { key: 'title', label: 'Expense' },
             { key: 'category', label: 'Category' },
-            { key: 'description', label: 'Description' },
             { key: 'vendor', label: 'Vendor' },
             { key: 'branch', label: 'Branch' },
             { key: 'paymentMethod', label: 'Method' },
             { key: 'amount', label: 'Amount', accessor: (r) => fmtMoney(r.amount) },
-            { key: 'expenseDate', label: 'Date', accessor: (r) => fmtDate(r.expenseDate) },
+            { key: 'date', label: 'Date', accessor: (r) => fmtDate(r.date) },
           ],
         };
       case 'trainers':
         return {
           kpis: [
-            { label: 'Total Trainers', value: k.totalTrainers ?? 0 },
-            { label: 'Active Trainers', value: k.activeTrainers ?? 0 },
-            { label: 'Assigned Clients', value: k.totalAssignedClients ?? 0 },
-            { label: 'Sessions Completed', value: k.sessionsCompleted ?? 0 },
-            { label: 'Sessions Scheduled', value: k.sessionsScheduled ?? 0 },
+            { label: 'Total trainers', value: k.totalTrainers ?? 0 },
+            { label: 'Assigned clients', value: k.totalAssignedClients ?? 0 },
+            { label: 'Completed sessions', value: k.completedSessions ?? 0 },
           ],
-          charts: [
-            <ComparisonBarChart key="w" title="Trainer Workload (Sessions)" data={c.workloadComparison} />,
-            <DistributionDonutChart key="b" title="Branch Distribution" data={c.branchDistribution} />,
-          ],
+          charts: [<ComparisonBarChart key="tb" title="Assigned Clients per Trainer" data={c.workloadBreakdown} />],
           columns: [
             { key: 'name', label: 'Trainer' },
             { key: 'branch', label: 'Branch' },
-            { key: 'specialization', label: 'Specialization' },
+            { key: 'assignedClients', label: 'Assigned clients' },
+            { key: 'completedSessions', label: 'Completed sessions' },
             { key: 'status', label: 'Status' },
-            { key: 'assignedClients', label: 'Clients' },
-            { key: 'sessionsCompleted', label: 'Completed' },
-            { key: 'sessionsScheduled', label: 'Scheduled' },
           ],
         };
       case 'leads':
         return {
           kpis: [
-            { label: 'Total Leads', value: k.totalLeads ?? 0 },
-            { label: 'New', value: k.newLeads ?? 0 },
-            { label: 'Contacted', value: k.contactedLeads ?? 0 },
-            { label: 'Follow-ups', value: k.followUps ?? 0 },
+            { label: 'Total leads', value: k.totalLeads ?? 0 },
             { label: 'Converted', value: k.convertedLeads ?? 0 },
-            { label: 'Conversion Rate', value: `${k.conversionRate ?? 0}%` },
+            { label: 'Conversion rate', value: `${k.conversionRate ?? 0}%` },
           ],
-          charts: [
-            <DistributionDonutChart key="s" title="Lead Source Distribution" data={c.sourceDistribution} />,
-            <ComparisonBarChart key="b" title="Branch-wise Leads" data={c.branchBreakdown} />,
-            <TrendAreaChart key="t" title="Lead Conversion Trend" data={c.conversionTrend} />,
-          ],
+          charts: [<DistributionDonutChart key="ls" title="Lead Sources" data={c.sourceBreakdown} />],
           columns: [
-            { key: 'name', label: 'Lead Name' },
+            { key: 'name', label: 'Name' },
             { key: 'phone', label: 'Phone' },
-            { key: 'branch', label: 'Branch' },
             { key: 'source', label: 'Source' },
+            { key: 'branch', label: 'Branch' },
             { key: 'status', label: 'Status' },
-            { key: 'followUpDate', label: 'Follow-Up', accessor: (r) => fmtDate(r.followUpDate) },
             { key: 'createdAt', label: 'Created', accessor: (r) => fmtDate(r.createdAt) },
           ],
         };
       case 'branches':
         return {
           kpis: [
-            { label: 'Active Branches', value: k.totalBranches ?? 0 },
-            { label: 'Total Clients', value: k.totalClients ?? 0 },
-            { label: 'Active Memberships', value: k.totalActiveMemberships ?? 0 },
-            { label: 'Total Revenue', value: fmtMoney(k.totalRevenue) },
-            { label: 'Total Expenses', value: fmtMoney(k.totalExpenses) },
-            { label: 'Net Revenue', value: fmtMoney(k.totalNetRevenue) },
+            { label: 'Branches', value: k.totalBranches ?? 0 },
+            { label: 'Total revenue', value: fmtMoney(k.totalRevenue) },
+            { label: 'Total members', value: k.totalMembers ?? 0 },
           ],
           charts: [
-            <ComparisonBarChart key="r" title="Branch Revenue Comparison" data={c.revenueComparison} valuePrefix="₹" />,
-            <ComparisonBarChart key="m" title="Active Memberships by Branch" data={c.membershipComparison} />,
-            <ComparisonBarChart key="a" title="Attendance by Branch" data={c.attendanceComparison} />,
+            <ComparisonBarChart key="br" title="Branch Revenue" data={c.revenueByBranch} />,
+            <ComparisonBarChart key="bm" title="Branch Members" data={c.membersByBranch} />,
           ],
           columns: [
-            { key: 'branch', label: 'Branch' },
-            { key: 'totalClients', label: 'Clients' },
-            { key: 'activeMemberships', label: 'Active Passes' },
-            { key: 'newRegistrations', label: 'New Reg' },
-            { key: 'attendance', label: 'Attendance' },
+            { key: 'name', label: 'Branch' },
+            { key: 'city', label: 'City' },
+            { key: 'members', label: 'Members' },
+            { key: 'activeMemberships', label: 'Active memberships' },
             { key: 'revenue', label: 'Revenue', accessor: (r) => fmtMoney(r.revenue) },
-            { key: 'pendingBalance', label: 'Pending', accessor: (r) => fmtMoney(r.pendingBalance) },
             { key: 'expenses', label: 'Expenses', accessor: (r) => fmtMoney(r.expenses) },
-            { key: 'netRevenue', label: 'Net Revenue', accessor: (r) => fmtMoney(r.netRevenue) },
-            { key: 'trainers', label: 'Trainers' },
-            { key: 'leads', label: 'Leads' },
-            { key: 'leadConversionRate', label: 'Lead Conv %', accessor: (r) => `${r.leadConversionRate}%` },
+            { key: 'net', label: 'Net', accessor: (r) => fmtMoney(r.net) },
           ],
         };
       default:
@@ -442,506 +632,508 @@ export default function Reports({ initialCategory = null, onNavigate }) {
     }
   };
 
-  const meta = getCategoryMeta();
-  const rows = reportData?.table?.rows || [];
-  const catInfo = CATEGORIES.find((c) => c.key === activeCategory);
+  const activeMeta = ALL_REPORTS.find((r) => r.key === activeCategory) || null;
+  const { kpis, columns, charts } = getCategoryMeta();
+  const exportColumns = columns.filter((c) => !c.exportIgnore);
+  const rows = reportData?.rows || [];
+  const pagination = reportData?.pagination || { page: 1, limit: 25, total: rows.length, totalPages: 1 };
 
-  const handleExport = (type) => {
-    const title = catInfo?.label || 'Report';
-    const rangeSub = reportData?.dateRange ? `${reportData.dateRange.from} to ${reportData.dateRange.to}` : '';
-    const fileBase = `mm_${activeCategory}_${Date.now()}`;
-    if (type === 'csv') reportService.exportCSV(rows, meta.columns, `${fileBase}.csv`);
-    if (type === 'excel') reportService.exportExcel(rows, meta.columns, title, `${fileBase}.xls`);
-    if (type === 'pdf') reportService.exportPDF(rows, meta.columns, title, rangeSub, meta.kpis);
+  const handleExport = (format) => {
+    const title = activeMeta?.label || 'GymOS Report';
+    const fileBase = `gymos-${activeCategory || 'report'}-${new Date().toISOString().slice(0, 10)}`;
+    if (isAuditReport) {
+      reportService.logAuditExport({
+        reportKey: activeCategory,
+        format,
+        rowCount: rows.length,
+        filters: { preset, branchId, actorUserId, actorRole, sensitiveOnly },
+      });
+    }
+    if (format === 'CSV') {
+      reportService.exportCSV(rows, exportColumns, `${fileBase}.csv`);
+    } else if (format === 'EXCEL') {
+      reportService.exportExcel(rows, exportColumns, title, `${fileBase}.xls`);
+    } else if (format === 'PDF') {
+      reportService.exportPDF(
+        rows,
+        exportColumns,
+        title,
+        `${DATE_PRESETS.find((p) => p.key === preset)?.label || preset} · ${branchId === 'ALL' ? 'All Branches' : branches.find((b) => b._id === branchId)?.name || 'Branch'}`,
+        kpis.slice(0, 4)
+      );
+    }
   };
 
-  const FilterControls = () => (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-      <select
-        aria-label="Date preset"
-        value={preset}
-        onChange={(e) => {
-          setPreset(e.target.value);
-          setPage(1);
-        }}
-        className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
-      >
-        {DATE_PRESETS.map((p) => (
-          <option key={p.key} value={p.key}>
-            {p.label}
-          </option>
-        ))}
-      </select>
-
-      {preset === 'custom' && (
-        <>
-          <input
-            type="date"
-            aria-label="From date"
-            value={customFrom}
-            onChange={(e) => {
-              setCustomFrom(e.target.value);
-              setPage(1);
-            }}
-            className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] font-mono"
-          />
-          <input
-            type="date"
-            aria-label="To date"
-            value={customTo}
-            onChange={(e) => {
-              setCustomTo(e.target.value);
-              setPage(1);
-            }}
-            className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] font-mono"
-          />
-        </>
-      )}
-
-      <select
-        aria-label="Branch filter"
-        value={branchId}
-        onChange={(e) => {
-          setBranchId(e.target.value);
-          setPage(1);
-        }}
-        className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
-      >
-        <option value="ALL">All Branches</option>
-        {branches.map((b) => (
-          <option key={b._id} value={b._id}>
-            {b.city} Branch
-          </option>
-        ))}
-      </select>
-
-      {['members', 'memberships', 'payments', 'trainers', 'leads'].includes(activeCategory) && (
-        <select
-          aria-label="Status filter"
-          value={status}
-          onChange={(e) => {
-            setStatus(e.target.value);
-            setPage(1);
-          }}
-          className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7] focus:border-[#F03B2E] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] focus:border-[#F24B3D]"
-        >
-          <option value="ALL">All Statuses</option>
-          {activeCategory === 'members' && (
-            <>
-              <option value="ACTIVE">Active</option>
-              <option value="SUSPENDED">Suspended</option>
-              <option value="NOT_CREATED">Walk-in (No Login)</option>
-            </>
-          )}
-          {activeCategory === 'memberships' && (
-            <>
-              <option value="ACTIVE">Active</option>
-              <option value="PENDING_PAYMENT">Pending Payment</option>
-              <option value="EXPIRED">Expired</option>
-              <option value="FROZEN">Frozen</option>
-              <option value="CANCELLED">Cancelled</option>
-            </>
-          )}
-          {activeCategory === 'payments' && (
-            <>
-              <option value="PAID">Paid</option>
-              <option value="PENDING">Pending</option>
-              <option value="REFUNDED">Refunded</option>
-              <option value="FAILED">Failed</option>
-            </>
-          )}
-          {activeCategory === 'trainers' && (
-            <>
-              <option value="ACTIVE">Active</option>
-              <option value="INACTIVE">Inactive</option>
-              <option value="SUSPENDED">Suspended</option>
-            </>
-          )}
-          {activeCategory === 'leads' && (
-            <>
-              <option value="NEW">New</option>
-              <option value="CONTACTED">Contacted</option>
-              <option value="VISIT_SCHEDULED">Visit Scheduled</option>
-              <option value="CONVERTED">Converted</option>
-              <option value="LOST">Lost</option>
-            </>
-          )}
-        </select>
-      )}
-
-      {activeCategory === 'members' && (
-        <select
-          aria-label="Membership status filter"
-          value={membershipStatus}
-          onChange={(e) => {
-            setMembershipStatus(e.target.value);
-            setPage(1);
-          }}
-          className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7]"
-        >
-          <option value="ALL">All Memberships</option>
-          <option value="ACTIVE">Active</option>
-          <option value="EXPIRED">Expired</option>
-          <option value="PENDING_PAYMENT">Pending Payment</option>
-          <option value="NO_MEMBERSHIP">No Membership</option>
-        </select>
-      )}
-
-      {['members', 'attendance', 'trainers'].includes(activeCategory) && (
-        <select
-          aria-label="Trainer filter"
-          value={trainerId}
-          onChange={(e) => {
-            setTrainerId(e.target.value);
-            setPage(1);
-          }}
-          className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7]"
-        >
-          <option value="ALL">All Trainers</option>
-          {trainers.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}
-            </option>
-          ))}
-        </select>
-      )}
-
-      {['memberships', 'revenue'].includes(activeCategory) && (
-        <select
-          aria-label="Plan filter"
-          value={planId}
-          onChange={(e) => {
-            setPlanId(e.target.value);
-            setPage(1);
-          }}
-          className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7]"
-        >
-          <option value="ALL">All Membership Plans</option>
-          {plans.map((p) => (
-            <option key={p._id} value={p._id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-      )}
-
-      {['payments', 'expenses'].includes(activeCategory) && (
-        <select
-          aria-label="Payment method filter"
-          value={paymentMethod}
-          onChange={(e) => {
-            setPaymentMethod(e.target.value);
-            setPage(1);
-          }}
-          className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7]"
-        >
-          <option value="ALL">All Payment Methods</option>
-          <option value="CASH">Cash</option>
-          <option value="UPI">UPI</option>
-          <option value="CARD">Card</option>
-          <option value="BANK_TRANSFER">Bank Transfer</option>
-          <option value="ONLINE">Online</option>
-          <option value="OTHER">Other</option>
-        </select>
-      )}
-
-      {activeCategory === 'leads' && (
-        <select
-          aria-label="Lead source filter"
-          value={sourceFilter}
-          onChange={(e) => {
-            setSourceFilter(e.target.value);
-            setPage(1);
-          }}
-          className="w-full min-h-[44px] px-3 py-2 bg-[#16161A] border border-[#2A2A32] rounded-xl text-xs text-[#F5F5F7]"
-        >
-          <option value="ALL">All Lead Sources</option>
-          <option value="WALK_IN">Walk-in</option>
-          <option value="WEBSITE">Website</option>
-          <option value="INSTAGRAM">Instagram</option>
-          <option value="GOOGLE">Google</option>
-          <option value="FRIEND_REFERRAL">Friend Referral</option>
-          <option value="OTHER">Other</option>
-        </select>
-      )}
-    </div>
-  );
-
-  // ── DASHBOARD VIEW (/admin/reports) ──
+  // ── OVERVIEW VIEW ──
   if (!activeCategory) {
-    const summaryCards = [
-      { label: 'Total Members', value: summary?.totalMembers ?? 0 },
-      { label: 'Active Memberships', value: summary?.activeMemberships ?? 0 },
-      { label: "Today's Attendance", value: summary?.todaysAttendance ?? 0 },
-      { label: 'Monthly Revenue', value: fmtMoney(summary?.monthlyRevenue) },
-      { label: 'Pending Balance', value: fmtMoney(summary?.pendingBalance) },
-      { label: 'Monthly Expenses', value: fmtMoney(summary?.monthlyExpenses) },
-      { label: 'Net Revenue', value: fmtMoney(summary?.netRevenue) },
-      { label: 'New Leads', value: summary?.newLeads ?? 0 },
+    const s = summary?.kpis || summary || {};
+    const snapshotMetrics = [
+      { label: 'Total members', value: s.totalMembers ?? s.totalClients ?? 0 },
+      { label: 'Active memberships', value: s.activeMemberships ?? 0 },
+      { label: "Today's attendance", value: s.todayAttendance ?? 0 },
+      { label: 'Pending balance', value: fmtMoney(s.pendingBalance ?? 0) },
     ];
+    const periodMetrics = [
+      { label: 'Monthly revenue', value: fmtMoney(s.monthlyRevenue ?? 0) },
+      { label: 'Monthly expenses', value: fmtMoney(s.monthlyExpenses ?? 0) },
+      { label: 'Net revenue', value: fmtMoney(s.netRevenue ?? (Number(s.monthlyRevenue || 0) - Number(s.monthlyExpenses || 0))) },
+      { label: 'New leads', value: s.newLeads ?? 0 },
+    ];
+    const recentItems = recentKeys.map((k) => ALL_REPORTS.find((r) => r.key === k)).filter(Boolean);
 
     return (
-      <div className="space-y-6 min-w-0">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="space-y-6 pb-8">
+        {/* Compact Header */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#1E1E24] pb-4">
           <div>
-            <h2 className="mm-page-title text-xl sm:text-2xl">Reports &amp; Analytics</h2>
-            <p className="text-xs sm:text-sm text-[#9CA0A8] mt-1">
-              Real-time operational, financial, and branch intelligence (Asia/Kolkata).
+            <h1 className="text-xl font-semibold text-[#F5F5F7] tracking-tight">Reports & Analytics</h1>
+            <p className="text-xs text-[#9CA0A8] mt-1">
+              Operational insights, financial performance, and centralized employee accountability audit trail.
             </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-[#8B8F98] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={reportSearch}
+                onChange={(e) => setReportSearch(e.target.value)}
+                placeholder="Search reports..."
+                className="pl-8 pr-3 py-1.5 w-48 sm:w-56 rounded-lg bg-[#16161A] border border-[#2A2A32] text-xs text-[#F5F5F7] placeholder:text-[#6B7280] focus:outline-none focus:border-[#F03B2E]"
+              />
+            </div>
+            <select
+              value={branchId}
+              onChange={(e) => setBranchId(e.target.value)}
+              className="px-3 py-1.5 rounded-lg bg-[#16161A] border border-[#2A2A32] text-xs text-[#F5F5F7] focus:outline-none focus:border-[#F03B2E]"
+            >
+              <option value="ALL">All branches</option>
+              {branches.map((b) => (
+                <option key={b._id} value={b._id}>{b.name || b.city}</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={fetchSummary}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#16161A] hover:bg-[#1E1E24] border border-[#2A2A32] text-xs text-[#D1D5DB] cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${summaryLoading ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
           </div>
         </div>
 
-        {/* 8 Summary KPIs */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {summaryCards.map((c, idx) => (
-            <div key={idx} className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-4">
-              <span className="text-[11px] font-mono uppercase tracking-wider text-[#9CA0A8] block">
-                {c.label}
-              </span>
-              <span className="text-xl sm:text-2xl font-bold font-mono text-[#F5F5F7] mt-1 block">
-                {summaryLoading ? '—' : c.value}
-              </span>
+        {/* Summary Metrics — Snapshot vs Period-dependent */}
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+          <div className="rounded-lg border border-[#1E1E24] bg-[#121215] p-4">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-medium text-[#9CA0A8]">Current snapshot</span>
+              <span className="text-[11px] text-[#6B7280]">Live state</span>
             </div>
-          ))}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {snapshotMetrics.map((m) => (
+                <div key={m.label} className="border-l border-[#222228] pl-3 first:border-l-0 first:pl-0">
+                  <div className="text-[11px] text-[#8B8F98]">{m.label}</div>
+                  <div className="text-base font-semibold text-[#F5F5F7] mt-0.5 tabular-nums">
+                    {summaryLoading ? '—' : m.value}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="rounded-lg border border-[#1E1E24] bg-[#121215] p-4">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-medium text-[#9CA0A8]">Current month performance</span>
+              <span className="text-[11px] text-[#6B7280]">Month to date</span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {periodMetrics.map((m) => (
+                <div key={m.label} className="border-l border-[#222228] pl-3 first:border-l-0 first:pl-0">
+                  <div className="text-[11px] text-[#8B8F98]">{m.label}</div>
+                  <div className="text-base font-semibold text-[#F5F5F7] mt-0.5 tabular-nums">
+                    {summaryLoading ? '—' : m.value}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
 
-        {/* 9 Report Category Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {CATEGORIES.map((cat) => {
-            const Icon = cat.icon;
-            return (
-              <button
-                key={cat.key}
-                type="button"
-                onClick={() => selectCategory(cat.key)}
-                className="text-left bg-[#16161A] hover:bg-[#1E1E24] border border-[#2A2A32] hover:border-[#F03B2E] rounded-lg p-5 transition-all cursor-pointer flex items-start gap-4 group"
-              >
-                <div className="w-11 h-11 rounded-xl bg-[#F03B2E]/10 border border-[#F03B2E]/30 flex items-center justify-center text-[#F03B2E] shrink-0 group-hover:bg-[#F03B2E] group-hover:text-white transition-colors">
-                  <Icon className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="font-display text-base font-bold uppercase text-[#F5F5F7]">
-                    {cat.label}
-                  </h3>
-                  <p className="text-xs text-[#9CA0A8] mt-1 leading-relaxed">{cat.desc}</p>
-                </div>
-              </button>
-            );
-          })}
+        {/* Recently Accessed */}
+        {recentItems.length > 0 && !reportSearch && (
+          <div>
+            <h2 className="text-xs font-medium text-[#9CA0A8] mb-2 flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5" /> Recently accessed
+            </h2>
+            <div className="flex flex-wrap gap-2">
+              {recentItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => selectCategory(item.key)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#16161A] hover:bg-[#1E1E24] border border-[#222228] hover:border-[#32323B] text-xs text-[#E5E7EB] cursor-pointer"
+                  >
+                    <Icon className="w-3.5 h-3.5 text-[#F03B2E]" />
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Categorized Report Directory */}
+        <div className="space-y-6">
+          {filteredGroups.map((group) => (
+            <section key={group.title} className="space-y-3">
+              <div>
+                <h2 className="text-sm font-semibold text-[#F5F5F7]">{group.title}</h2>
+                <p className="text-xs text-[#8B8F98]">{group.description}</p>
+              </div>
+              <div className="rounded-lg border border-[#1E1E24] bg-[#121215] divide-y divide-[#1E1E24]">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => selectCategory(item.key)}
+                      className="w-full px-4 py-3 flex items-center justify-between gap-4 hover:bg-[#16161A] transition-colors text-left cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-8 h-8 rounded-md bg-[#1A1A20] border border-[#26262E] flex items-center justify-center shrink-0">
+                          <Icon className="w-4 h-4 text-[#F03B2E]" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-sm font-medium text-[#F5F5F7] flex items-center gap-2">
+                            <span>{item.label}</span>
+                            {item.isAudit && (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-[#1E1E24] text-[#9CA0A8] border border-[#2A2A32]">
+                                Audit
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs text-[#8B8F98] truncate">{item.desc}</div>
+                        </div>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-[#6B7280] shrink-0" />
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
         </div>
       </div>
     );
   }
 
-  // ── CATEGORY REPORT VIEW (/admin/reports/:category) ──
+  // ── INDIVIDUAL REPORT VIEW ──
   return (
-    <div className="space-y-5 min-w-0">
-      {/* Header & Exports */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
+    <div className="space-y-5 pb-8">
+      {/* Header */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-[#1E1E24] pb-4">
+        <div className="flex items-start gap-3">
           <button
             type="button"
             onClick={() => selectCategory(null)}
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-[#F5F5F7] cursor-pointer shrink-0"
-            aria-label="Back to Reports"
+            className="mt-0.5 p-1.5 rounded-lg bg-[#16161A] hover:bg-[#1E1E24] border border-[#2A2A32] text-[#D1D5DB] cursor-pointer"
+            aria-label="Back to reports overview"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
-          <div className="min-w-0">
-            <h2 className="mm-page-title text-xl sm:text-2xl truncate">{catInfo?.label}</h2>
-            <p className="text-xs text-[#9CA0A8] font-mono">
-              {reportData?.dateRange ? `${reportData.dateRange.from} → ${reportData.dateRange.to} (IST)` : 'Loading period...'}
-            </p>
+          <div>
+            <h1 className="text-lg font-semibold text-[#F5F5F7] tracking-tight">
+              {activeMeta?.label || 'Report'}
+            </h1>
+            <p className="text-xs text-[#8B8F98] mt-0.5">{activeMeta?.desc}</p>
           </div>
         </div>
-
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setMobileFilterOpen(true)}
-            className="lg:hidden min-h-[44px] px-3.5 py-2 rounded-xl bg-[#1E1E24] border border-[#2A2A32] text-xs font-bold uppercase text-[#F5F5F7] inline-flex items-center gap-2 cursor-pointer"
+            onClick={resetFilters}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#16161A] hover:bg-[#1E1E24] border border-[#2A2A32] text-xs text-[#D1D5DB] cursor-pointer"
           >
-            <SlidersHorizontal className="w-4 h-4 text-[#F03B2E]" />
-            <span>Filters</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleExport('csv')}
-            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase text-[#F5F5F7] inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5 text-[#F03B2E]" />
-            <span>CSV</span>
+            <RotateCcw className="w-3.5 h-3.5" /> Reset
           </button>
           <button
             type="button"
-            onClick={() => handleExport('excel')}
-            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-bold uppercase text-[#F5F5F7] inline-flex items-center gap-1.5 cursor-pointer"
+            onClick={fetchCategoryReport}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#16161A] hover:bg-[#1E1E24] border border-[#2A2A32] text-xs text-[#D1D5DB] cursor-pointer"
           >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Excel</span>
+            <RefreshCw className={`w-3.5 h-3.5 ${reportLoading ? 'animate-spin' : ''}`} /> Refresh
           </button>
           <button
             type="button"
-            onClick={() => handleExport('pdf')}
-            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#F03B2E] hover:bg-[#FF493B] text-xs font-bold uppercase text-white inline-flex items-center gap-1.5 cursor-pointer"
+            onClick={() => handleExport('CSV')}
+            disabled={!rows.length}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#16161A] hover:bg-[#1E1E24] border border-[#2A2A32] text-xs text-[#D1D5DB] disabled:opacity-40 cursor-pointer"
           >
-            <Printer className="w-3.5 h-3.5" />
-            <span>PDF</span>
+            <Download className="w-3.5 h-3.5" /> CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => handleExport('EXCEL')}
+            disabled={!rows.length}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#16161A] hover:bg-[#1E1E24] border border-[#2A2A32] text-xs text-[#D1D5DB] disabled:opacity-40 cursor-pointer"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5" /> Excel
+          </button>
+          <button
+            type="button"
+            onClick={() => handleExport('PDF')}
+            disabled={!rows.length}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F03B2E] hover:bg-[#DC2626] text-xs font-medium text-white disabled:opacity-40 cursor-pointer"
+          >
+            <Printer className="w-3.5 h-3.5" /> PDF
           </button>
         </div>
       </div>
 
-      {/* Category Quick Switcher */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
-        {CATEGORIES.map((c) => (
-          <button
-            key={c.key}
-            type="button"
-            onClick={() => selectCategory(c.key)}
-            className={`px-3 py-1.5 rounded-lg text-[11px] font-mono font-bold uppercase whitespace-nowrap border cursor-pointer transition-colors ${
-              c.key === activeCategory
-                ? 'bg-[#F03B2E] text-white border-[#F03B2E]'
-                : 'bg-[#16161A] text-[#9CA0A8] border-[#2A2A32] hover:text-white'
-            }`}
-          >
-            {c.label.replace(' Reports', '')}
-          </button>
-        ))}
-      </div>
-
-      {/* Desktop Filter Bar */}
-      <div className="hidden lg:block bg-[#111114] border border-[#2A2A32] rounded-lg p-4">
-        <FilterControls />
-      </div>
-
-      {/* Mobile Filter Drawer */}
-      {mobileFilterOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/80 flex items-end lg:hidden"
-          onClick={() => setMobileFilterOpen(false)}
+      {/* Filters Bar */}
+      <div className="rounded-lg border border-[#1E1E24] bg-[#121215] p-3 flex flex-wrap items-center gap-2">
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 text-[#8B8F98] absolute left-2.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+            placeholder="Search..."
+            className="pl-8 pr-3 py-1.5 w-44 rounded-lg bg-[#16161A] border border-[#2A2A32] text-xs text-[#F5F5F7] placeholder:text-[#6B7280] focus:outline-none focus:border-[#F03B2E]"
+          />
+        </div>
+        <select
+          value={preset}
+          onChange={(e) => { setPreset(e.target.value); setPage(1); }}
+          className="px-2.5 py-1.5 rounded-lg bg-[#16161A] border border-[#2A2A32] text-xs text-[#F5F5F7]"
         >
-          <div
-            className="w-full bg-[#16161A] border-t border-[#2A2A32] rounded-t-2xl p-5 space-y-4 max-h-[85dvh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-xs font-bold uppercase text-[#F03B2E]">Report Filters</span>
-              <button
-                type="button"
-                onClick={() => setMobileFilterOpen(false)}
-                className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg bg-[#1E1E24] text-[#F5F5F7]"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <FilterControls />
-            <button
-              type="button"
-              onClick={() => setMobileFilterOpen(false)}
-              className="w-full min-h-[44px] rounded-xl bg-[#F03B2E] text-white text-xs font-bold uppercase"
-            >
-              Apply Filters
-            </button>
-          </div>
-        </div>
-      )}
+          {DATE_PRESETS.map((p) => (
+            <option key={p.key} value={p.key}>{p.label}</option>
+          ))}
+        </select>
+        {preset === 'custom' && (
+          <>
+            <input
+              type="date"
+              value={customFrom}
+              onChange={(e) => { setCustomFrom(e.target.value); setPage(1); }}
+              className="px-2.5 py-1.5 rounded-lg bg-[#16161A] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+            />
+            <input
+              type="date"
+              value={customTo}
+              onChange={(e) => { setCustomTo(e.target.value); setPage(1); }}
+              className="px-2.5 py-1.5 rounded-lg bg-[#16161A] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+            />
+          </>
+        )}
+        <select
+          value={branchId}
+          onChange={(e) => { setBranchId(e.target.value); setPage(1); }}
+          className="px-2.5 py-1.5 rounded-lg bg-[#16161A] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+        >
+          <option value="ALL">All branches</option>
+          {branches.map((b) => (
+            <option key={b._id} value={b._id}>{b.name || b.city}</option>
+          ))}
+        </select>
 
+        {isAuditReport && (
+          <>
+            <select
+              value={actorUserId}
+              onChange={(e) => { setActorUserId(e.target.value); setPage(1); }}
+              className="px-2.5 py-1.5 rounded-lg bg-[#16161A] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+            >
+              <option value="ALL">All employees</option>
+              {auditFacets.employees.map((emp) => (
+                <option key={emp.id} value={emp.id}>{emp.name} ({emp.role})</option>
+              ))}
+            </select>
+            <select
+              value={actorRole}
+              onChange={(e) => { setActorRole(e.target.value); setPage(1); }}
+              className="px-2.5 py-1.5 rounded-lg bg-[#16161A] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+            >
+              <option value="ALL">All roles</option>
+              <option value="GYM_OWNER">Owner</option>
+              <option value="ADMIN">Admin</option>
+              <option value="BRANCH_MANAGER">Branch Manager</option>
+              <option value="RECEPTIONIST">Receptionist</option>
+              <option value="ACCOUNTANT">Accountant</option>
+              <option value="TRAINER">Trainer</option>
+            </select>
+            <select
+              value={outcome}
+              onChange={(e) => { setOutcome(e.target.value); setPage(1); }}
+              className="px-2.5 py-1.5 rounded-lg bg-[#16161A] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+            >
+              <option value="ALL">All outcomes</option>
+              <option value="SUCCESS">Success</option>
+              <option value="FAILED">Failed</option>
+            </select>
+            <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#16161A] border border-[#2A2A32] text-xs text-[#D1D5DB] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={sensitiveOnly}
+                onChange={(e) => { setSensitiveOnly(e.target.checked); setPage(1); }}
+              />
+              Sensitive only
+            </label>
+          </>
+        )}
+
+        {activeCategory === 'memberships' && (
+          <select
+            value={planId}
+            onChange={(e) => { setPlanId(e.target.value); setPage(1); }}
+            className="px-2.5 py-1.5 rounded-lg bg-[#16161A] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+          >
+            <option value="ALL">All plans</option>
+            {plans.map((p) => (
+              <option key={p._id} value={p._id}>{p.name}</option>
+            ))}
+          </select>
+        )}
+
+        {activeCategory === 'payments' && (
+          <select
+            value={paymentMethod}
+            onChange={(e) => { setPaymentMethod(e.target.value); setPage(1); }}
+            className="px-2.5 py-1.5 rounded-lg bg-[#16161A] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+          >
+            <option value="ALL">All methods</option>
+            <option value="CASH">Cash</option>
+            <option value="UPI">UPI</option>
+            <option value="CARD">Card</option>
+            <option value="BANK_TRANSFER">Bank Transfer</option>
+          </select>
+        )}
+
+        {activeCategory === 'members' && (
+          <select
+            value={trainerId}
+            onChange={(e) => { setTrainerId(e.target.value); setPage(1); }}
+            className="px-2.5 py-1.5 rounded-lg bg-[#16161A] border border-[#2A2A32] text-xs text-[#F5F5F7]"
+          >
+            <option value="ALL">All trainers</option>
+            {trainers.map((t) => (
+              <option key={t._id} value={t.userId?._id || t._id}>{t.userId?.name || t.name}</option>
+            ))}
+          </select>
+        )}
+      </div>
+
+      {/* Error Banner */}
       {error && (
-        <div className="bg-[#F03B2E]/10 border border-[#F03B2E]/40 rounded-lg p-4 flex items-center gap-3 text-xs text-[#FF493B]">
-          <AlertTriangle className="w-5 h-5 shrink-0" />
+        <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-300 flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      {reportLoading ? (
-        <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg py-16 text-center text-xs text-[#9CA0A8]">
-          Generating report from MongoDB...
-        </div>
-      ) : (
-        <>
-          {/* KPI Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-            {meta.kpis.map((k, idx) => (
-              <div key={idx} className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-3.5">
-                <span className="text-[11px] font-mono uppercase text-[#9CA0A8] block truncate">{k.label}</span>
-                <span className="text-lg font-bold font-mono text-[#F5F5F7] mt-1 block">{k.value}</span>
-              </div>
-            ))}
-          </div>
-
-          {/* Charts */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">{meta.charts}</div>
-
-          {/* Detailed Table */}
-          <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#2A2A32] bg-[#111114] flex items-center justify-between">
-              <span className="text-xs font-mono uppercase font-bold text-[#9CA0A8] inline-flex items-center gap-2">
-                <BarChart3 className="w-4 h-4 text-[#F03B2E]" />
-                Detailed Records ({reportData?.table?.total ?? 0})
-              </span>
+      {/* KPI Strip */}
+      {kpis.length > 0 && (
+        <div className="rounded-lg border border-[#1E1E24] bg-[#121215] p-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8 gap-3">
+          {kpis.map((kpi) => (
+            <div key={kpi.label} className="border-l border-[#222228] pl-3 first:border-l-0 first:pl-0">
+              <div className="text-[11px] text-[#8B8F98] truncate">{kpi.label}</div>
+              <div className="text-sm font-semibold text-[#F5F5F7] mt-0.5 tabular-nums">{kpi.value}</div>
             </div>
-
-            {rows.length === 0 ? (
-              <div className="py-12 text-center text-xs text-[#9CA0A8] italic">
-                No data available for the selected period.
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-[#2A2A32] bg-[#111114] text-[11px] font-mono uppercase text-[#9CA0A8]">
-                      {meta.columns.map((col) => (
-                        <th key={col.key} className="py-3 px-3.5 font-semibold whitespace-nowrap">
-                          {col.label}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#1E1E24]">
-                    {rows.map((row, rIdx) => (
-                      <tr key={row.id || rIdx} className="hover:bg-[#1E1E24] transition-colors">
-                        {meta.columns.map((col) => (
-                          <td key={col.key} className="py-2.5 px-3.5 text-[#F5F5F7] whitespace-nowrap">
-                            {typeof col.accessor === 'function' ? col.accessor(row) : row[col.key] ?? '—'}
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            {/* Pagination */}
-            {(reportData?.table?.totalPages || 1) > 1 && (
-              <div className="px-4 py-3 border-t border-[#2A2A32] flex items-center justify-between text-xs text-[#9CA0A8]">
-                <span>
-                  Page {reportData.table.page} of {reportData.table.totalPages}
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={page <= 1}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg bg-[#1E1E24] border border-[#2A2A32] disabled:opacity-40 cursor-pointer"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={page >= reportData.table.totalPages}
-                    onClick={() => setPage((p) => p + 1)}
-                    className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg bg-[#1E1E24] border border-[#2A2A32] disabled:opacity-40 cursor-pointer"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </>
+          ))}
+        </div>
       )}
+
+      {/* Charts */}
+      {charts.length > 0 && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {charts}
+        </div>
+      )}
+
+      {/* Data Table */}
+      <div className="rounded-lg border border-[#1E1E24] bg-[#121215] overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs border-collapse">
+            <thead className="bg-[#16161A] border-b border-[#1E1E24]">
+              <tr>
+                {columns.map((col) => (
+                  <th key={col.key} className="px-3.5 py-2.5 font-medium text-[#9CA0A8] whitespace-nowrap">
+                    {col.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#1A1A20]">
+              {reportLoading ? (
+                <tr>
+                  <td colSpan={columns.length || 1} className="px-4 py-10 text-center text-[#8B8F98]">
+                    Loading report data...
+                  </td>
+                </tr>
+              ) : rows.length === 0 ? (
+                <tr>
+                  <td colSpan={columns.length || 1} className="px-4 py-10 text-center text-[#8B8F98]">
+                    No records found for the selected filters.
+                  </td>
+                </tr>
+              ) : (
+                rows.map((row, idx) => (
+                  <tr
+                    key={row.id || row._id || idx}
+                    onClick={isAuditReport ? () => setSelectedActivity(row) : undefined}
+                    className={`hover:bg-[#16161A] transition-colors ${isAuditReport ? 'cursor-pointer' : ''}`}
+                  >
+                    {columns.map((col) => (
+                      <td key={col.key} className="px-3.5 py-2.5 text-[#E5E7EB] whitespace-nowrap max-w-[260px] truncate">
+                        {col.render
+                          ? col.render(row)
+                          : typeof col.accessor === 'function'
+                          ? col.accessor(row)
+                          : row[col.key] ?? '—'}
+                      </td>
+                    ))}
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Pagination */}
+        <div className="px-4 py-2.5 border-t border-[#1E1E24] bg-[#16161A] flex items-center justify-between text-xs text-[#9CA0A8]">
+          <span>
+            Showing {rows.length} of {pagination.total ?? rows.length} records
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={pagination.page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="p-1.5 rounded border border-[#2A2A32] hover:bg-[#222228] disabled:opacity-40 cursor-pointer"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+            <span className="tabular-nums">
+              Page {pagination.page} of {pagination.totalPages || 1}
+            </span>
+            <button
+              type="button"
+              disabled={pagination.page >= (pagination.totalPages || 1)}
+              onClick={() => setPage((p) => p + 1)}
+              className="p-1.5 rounded border border-[#2A2A32] hover:bg-[#222228] disabled:opacity-40 cursor-pointer"
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Activity Details Drawer */}
+      <AuditActivityDrawer event={selectedActivity} onClose={() => setSelectedActivity(null)} />
     </div>
   );
 }

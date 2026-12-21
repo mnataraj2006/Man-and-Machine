@@ -72,11 +72,63 @@ class ReportService {
     return this.request('/branches', params);
   }
 
-  // ── EXPORTS (CSV, Excel, PDF) ──
+  // ── Centralized Employee Activity & Audit Reports ──
+  getAuditEvents(params = {}) {
+    return this.request('/audit', params);
+  }
+  getAuditFacets() {
+    return this.request('/audit/facets');
+  }
+  getMemberModifications(params = {}) {
+    return this.request('/member-modifications', params);
+  }
+  getMembershipModifications(params = {}) {
+    return this.request('/membership-modifications', params);
+  }
+  getMembershipExtensions(params = {}) {
+    return this.request('/membership-extensions', params);
+  }
+  getMemberDeletions(params = {}) {
+    return this.request('/member-deletions', params);
+  }
+  getMembershipPlanChanges(params = {}) {
+    return this.request('/plan-changes', params);
+  }
+  async logAuditExport(payload = {}) {
+    try {
+      await fetch(`${API_BASE_URL}/reports/audit/export-log`, {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify(payload),
+      });
+    } catch {
+      // Non-blocking audit export record
+    }
+  }
+
+  // ── EXPORTS (CSV, Excel, PDF) with formula-injection protection ──
 
   formatCell(val) {
     if (val === null || val === undefined) return '';
-    return String(val);
+    if (typeof val === 'object') {
+      try {
+        return JSON.stringify(val);
+      } catch {
+        return String(val);
+      }
+    }
+    const s = String(val);
+    // Neutralize CSV/Excel formula injection
+    if (/^[=+\-@\t\r]/.test(s)) return `'${s}`;
+    return s;
+  }
+
+  escapeHtml(val) {
+    return this.formatCell(val)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
   }
 
   exportCSV(rows, columns, filename = 'report.csv') {
@@ -100,14 +152,14 @@ class ReportService {
   }
 
   exportExcel(rows, columns, title = `${DEFAULT_SAAS_BRAND.appName} Report`, filename = 'report.xls') {
-    const ths = columns.map((c) => `<th style="background:#181818;color:#fff;padding:8px;border:1px solid #303030;">${c.label}</th>`).join('');
+    const ths = columns.map((c) => `<th style="background:#181818;color:#fff;padding:8px;border:1px solid #303030;">${this.escapeHtml(c.label)}</th>`).join('');
     const trs = rows
       .map(
         (row) =>
           `<tr>${columns
             .map((c) => {
               const raw = typeof c.accessor === 'function' ? c.accessor(row) : row[c.key];
-              return `<td style="padding:6px;border:1px solid #ccc;">${this.formatCell(raw)}</td>`;
+              return `<td style="padding:6px;border:1px solid #ccc;">${this.escapeHtml(raw)}</td>`;
             })
             .join('')}</tr>`
       )
