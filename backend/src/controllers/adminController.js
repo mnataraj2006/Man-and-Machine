@@ -2552,6 +2552,32 @@ const createClient = async (req, res, next) => {
       communicationService.triggerClientWelcome({ client: profile, branch: { _id: targetBranchId } });
     });
 
+    try {
+      const { recordAuditEvent } = require('../services/employeeAuditService');
+      await recordAuditEvent({
+        tenantId: clientTenantId,
+        branchId: targetBranchId,
+        actor: req.user,
+        module: 'MEMBERS',
+        action: 'MEMBER_CREATED',
+        targetEntity: 'ClientProfile',
+        targetId: String(profile._id),
+        entityDisplayId: profile.clientId || '',
+        entityName: profile.name || '',
+        newState: {
+          clientId: profile.clientId || '',
+          name: profile.name || '',
+          branchId: String(targetBranchId),
+          accountAccessStatus: profile.accountAccessStatus,
+        },
+        reason: 'Member registered',
+        ipAddress: req.ip || '',
+        userAgent: req.headers['user-agent'] || '',
+      }).catch(() => {});
+      const dashboardCache = require('../utils/dashboardCache');
+      dashboardCache.invalidateAdminDashboards(clientTenantId);
+    } catch {}
+
     res.status(201).json({
       success: true,
       message: !user
@@ -2872,6 +2898,7 @@ const updateClientStatus = async (req, res, next) => {
 
     enforceAdminBranchAccess(req.user, profile?.branchId || user?.branchId);
 
+    const prevStatus = profile?.status || user?.status || '';
     if (user) {
       user.status = status;
       if (status === 'SUSPENDED' || status === 'INACTIVE') {
@@ -2885,6 +2912,28 @@ const updateClientStatus = async (req, res, next) => {
       await profile.save();
       const { syncBiometricAccessForClient } = require('../services/membershipEligibilityService');
       await syncBiometricAccessForClient(profile, { actorUserId: req.user?._id || null });
+    }
+
+    if (prevStatus !== status) {
+      const { recordAuditEvent } = require('../services/employeeAuditService');
+      await recordAuditEvent({
+        tenantId: getTenantId(req),
+        branchId: profile?.branchId || user?.branchId || null,
+        actor: req.user,
+        module: 'MEMBERS',
+        action: 'MEMBER_STATUS_CHANGED',
+        targetEntity: 'ClientProfile',
+        targetId: String(profile?._id || user?._id),
+        entityDisplayId: profile?.clientId || '',
+        entityName: profile?.name || user?.name || '',
+        changedFields: ['status'],
+        previousState: { status: prevStatus },
+        newState: { status },
+        reason: String(req.body.reason || '').trim() || `Member status changed to ${status}`,
+        severity: status === 'ACTIVE' ? 'INFO' : 'SENSITIVE',
+        ipAddress: req.ip || '',
+        userAgent: req.headers['user-agent'] || '',
+      }).catch(() => {});
     }
 
     logSecurityEvent({
@@ -3018,6 +3067,7 @@ const changeClientBranch = async (req, res, next) => {
     }
     enforceAdminBranchAccess(req.user, profile?.branchId || user?.branchId);
 
+    const previousBranchId = profile?.branchId || user?.branchId || null;
     if (user) {
       user.branchId = branchId;
       await user.save();
@@ -3034,6 +3084,27 @@ const changeClientBranch = async (req, res, next) => {
         }
       }
       await profile.save();
+    }
+
+    if (String(previousBranchId || '') !== String(branchId)) {
+      const { recordAuditEvent } = require('../services/employeeAuditService');
+      await recordAuditEvent({
+        tenantId: getTenantId(req),
+        branchId,
+        actor: req.user,
+        module: 'MEMBERS',
+        action: 'MEMBER_BRANCH_TRANSFERRED',
+        targetEntity: 'ClientProfile',
+        targetId: String(profile?._id || user?._id),
+        entityDisplayId: profile?.clientId || '',
+        entityName: profile?.name || user?.name || '',
+        changedFields: ['branchId'],
+        previousState: { branchId: previousBranchId ? String(previousBranchId) : null },
+        newState: { branchId: String(branchId) },
+        reason: String(req.body.reason || '').trim() || 'Member transferred to another branch',
+        ipAddress: req.ip || '',
+        userAgent: req.headers['user-agent'] || '',
+      }).catch(() => {});
     }
 
     res.status(200).json({ success: true, message: 'Client branch changed successfully' });
