@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Activity,
@@ -16,6 +16,8 @@ import {
   LifeBuoy,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Settings,
   ShieldCheck,
   Users,
@@ -25,6 +27,7 @@ import authService from '../../services/auth';
 import { useTheme } from '../../context/ThemeContext';
 import DashboardMobileDrawer from '../UI/DashboardMobileDrawer.jsx';
 import BrandLogo from '../Brand/BrandLogo.jsx';
+import { SidebarTooltip, useActiveNavScroll } from '../UI/SidebarPrimitives.jsx';
 import { DEFAULT_SAAS_BRAND, applyTenantTheme } from '../../config/branding.js';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
@@ -87,6 +90,24 @@ export default function PlatformLayout({ activeSection, onSelectSection, onNavig
   const user = authService.getUser();
   useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const collapseStorageKey = user?._id ? `mm_platform_sidebar_collapsed_${user._id}` : 'mm_platform_sidebar_collapsed_anon';
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(collapseStorageKey) === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const navRef = useRef(null);
+  const toggleSidebarCollapsed = useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(collapseStorageKey, String(next));
+      } catch {}
+      return next;
+    });
+  }, [collapseStorageKey]);
   const [collapsedGroups, setCollapsedGroups] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('mm_platform_nav_collapsed') || '{}');
@@ -115,6 +136,7 @@ export default function PlatformLayout({ activeSection, onSelectSection, onNavig
 
   const closeDrawer = useCallback(() => setMobileMenuOpen(false), []);
   const activeItem = visibleFlatNav.find((i) => i.key === activeSection) || FLAT_NAV.find((i) => i.key === activeSection) || FLAT_NAV[0];
+  useActiveNavScroll(navRef, activeSection, sidebarCollapsed);
 
   useEffect(() => {
     let active = true;
@@ -151,66 +173,128 @@ export default function PlatformLayout({ activeSection, onSelectSection, onNavig
       className="mm-dashboard-theme min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)] flex flex-col lg:flex-row antialiased selection:bg-[#D62E1F] selection:text-white"
     >
       {/* Desktop Persistent Sidebar (>= 1024px) */}
-      <aside className="hidden lg:flex w-64 shrink-0 border-r border-[var(--border-primary)] bg-[var(--bg-secondary)] flex-col justify-between sticky top-0 h-screen z-30">
-        <div className="flex flex-col min-h-0 flex-1">
-          <div className="px-5 py-4 border-b border-[var(--border-secondary)] flex items-center shrink-0">
+      <aside
+        className={`hidden lg:flex ${
+          sidebarCollapsed ? 'w-[60px]' : 'w-64'
+        } transition-[width] duration-200 ease-out motion-reduce:transition-none shrink-0 border-r border-[var(--border-primary)] bg-[var(--bg-secondary)] flex-col sticky top-0 h-[100dvh] max-h-[100dvh] overflow-hidden z-30`}
+      >
+        {/* Fixed Sidebar Header */}
+        <div className={`${sidebarCollapsed ? 'px-2 justify-center' : 'px-4'} h-14 border-b border-[var(--border-secondary)] flex items-center shrink-0`}>
+          {sidebarCollapsed ? (
+            <SidebarTooltip label={DEFAULT_SAAS_BRAND.appName} enabled>
+              <button
+                type="button"
+                onClick={() => onSelectSection('dashboard')}
+                aria-label="Go to Platform Overview"
+                className="w-9 h-9 rounded-md bg-[#D62E1F] text-white font-bold text-sm flex items-center justify-center shrink-0 cursor-pointer"
+              >
+                {(DEFAULT_SAAS_BRAND.appName || 'G')[0].toUpperCase()}
+              </button>
+            </SidebarTooltip>
+          ) : (
             <BrandLogo variant="horizontal" theme="auto" size="md" subtitle={brandSubtitle} />
-          </div>
+          )}
+        </div>
 
-          <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5" aria-label="Platform control navigation">
-            {visibleGroups.map((group) => {
-              const isCollapsed = Boolean(collapsedGroups[group.group]);
-              return (
-                <div key={group.group} className="space-y-1">
+        {/* Independently Scrollable Navigation */}
+        <nav
+          ref={navRef}
+          className={`flex-1 min-h-0 mm-sidebar-scroll ${
+            sidebarCollapsed ? 'px-1.5 py-2 space-y-0.5' : 'px-2.5 py-2.5 space-y-3'
+          }`}
+          aria-label="Platform control navigation"
+        >
+          {visibleGroups.map((group, groupIdx) => {
+            const containsActive = group.items.some((i) => activeSection === i.key);
+            const isCollapsed = !sidebarCollapsed && Boolean(collapsedGroups[group.group]) && !containsActive;
+            return (
+              <div key={group.group} className="space-y-0.5">
+                {sidebarCollapsed ? (
+                  groupIdx > 0 && (
+                    <div className="h-px bg-[var(--border-secondary)] mx-2 my-1.5" aria-hidden="true" />
+                  )
+                ) : (
                   <button
                     type="button"
                     onClick={() => toggleGroup(group.group)}
                     aria-expanded={!isCollapsed}
-                    className="w-full px-3 py-1 flex items-center justify-between text-[11px] font-semibold tracking-wide text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                    className="w-full px-2.5 py-0.5 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer rounded"
                   >
                     <span>{group.group}</span>
                     {isCollapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
                   </button>
-                  {!isCollapsed &&
-                    group.items.map((item) => {
-                      const Icon = item.icon;
-                      const active = activeSection === item.key;
-                      return (
+                )}
+                {!isCollapsed &&
+                  group.items.map((item) => {
+                    const Icon = item.icon;
+                    const active = activeSection === item.key;
+                    return (
+                      <SidebarTooltip
+                        key={item.key}
+                        label={item.label}
+                        enabled={sidebarCollapsed}
+                        className={sidebarCollapsed ? 'flex justify-center' : ''}
+                      >
                         <button
-                          key={item.key}
                           type="button"
                           onClick={() => onSelectSection(item.key)}
+                          aria-label={item.label}
                           aria-current={active ? 'page' : undefined}
-                          className={`w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#D62E1F] ${
+                          className={`flex items-center ${
+                            sidebarCollapsed
+                              ? 'w-9 h-9 justify-center rounded-md'
+                              : 'w-full gap-2.5 rounded-md px-2.5 py-1.5'
+                          } text-[13px] font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#D62E1F] ${
                             active
                               ? 'bg-[#D62E1F] text-white font-semibold shadow-sm'
                               : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
                           }`}
                         >
-                          <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                          <span className="truncate">{item.label}</span>
+                          <Icon className="h-[17px] w-[17px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                          {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                         </button>
-                      );
-                    })}
-                </div>
-              );
-            })}
-          </nav>
-        </div>
+                      </SidebarTooltip>
+                    );
+                  })}
+              </div>
+            );
+          })}
+        </nav>
 
-        <div className="p-4 border-t border-[var(--border-secondary)] space-y-3 shrink-0 bg-[var(--bg-secondary)]">
-          <div className="px-1">
-            <div className="text-xs font-semibold text-[var(--text-primary)] truncate">{user?.name || 'Platform Admin'}</div>
-            <div className="text-[11px] font-medium text-[var(--text-muted)] truncate">{formatPlatformRoleLabel(user?.role)}</div>
-          </div>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="w-full min-h-[38px] flex items-center justify-center gap-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+        {/* Fixed Sidebar Footer */}
+        <div className={`${sidebarCollapsed ? 'px-1.5 py-2 items-center gap-1.5' : 'p-3 gap-2.5'} border-t border-[var(--border-secondary)] flex flex-col shrink-0 bg-[var(--bg-secondary)]`}>
+          <SidebarTooltip
+            label={`${user?.name || 'Platform Admin'} · ${formatPlatformRoleLabel(user?.role)}`}
+            enabled={sidebarCollapsed}
+            className={`flex items-center ${sidebarCollapsed ? 'justify-center' : 'gap-2.5 px-0.5'} w-full overflow-hidden`}
           >
-            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Sign Out</span>
-          </button>
+            <div className="w-8 h-8 rounded-md bg-[#D62E1F]/15 border border-[#F24B3D]/40 flex items-center justify-center text-[#F24B3D] font-bold text-xs shrink-0">
+              {user?.name ? user.name[0].toUpperCase() : 'P'}
+            </div>
+            {!sidebarCollapsed && (
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-[var(--text-primary)] truncate">{user?.name || 'Platform Admin'}</div>
+                <div className="text-[11px] font-medium text-[var(--text-muted)] truncate">{formatPlatformRoleLabel(user?.role)}</div>
+              </div>
+            )}
+          </SidebarTooltip>
+          <SidebarTooltip
+            label="Sign Out"
+            enabled={sidebarCollapsed}
+            className={sidebarCollapsed ? 'flex justify-center w-full' : 'w-full'}
+          >
+            <button
+              type="button"
+              onClick={handleLogout}
+              aria-label="Sign Out"
+              className={`flex items-center justify-center ${
+                sidebarCollapsed ? 'w-9 h-9 rounded-md' : 'w-full h-9 gap-2 rounded-md px-3'
+              } border border-[var(--border-primary)] bg-[var(--bg-card)] text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition-colors cursor-pointer`}
+            >
+              <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {!sidebarCollapsed && <span>Sign Out</span>}
+            </button>
+          </SidebarTooltip>
         </div>
       </aside>
 
@@ -218,7 +302,17 @@ export default function PlatformLayout({ activeSection, onSelectSection, onNavig
       <div className="flex-1 flex flex-col min-w-0 min-h-screen">
         {/* Top Bar (Responsive Header on Mobile/Tablet + Section Context on Desktop) */}
         <header className="h-14 px-3 sm:px-6 lg:px-8 bg-[var(--bg-primary)]/95 backdrop-blur-sm border-b border-[var(--border-primary)] flex items-center justify-between gap-3 sticky top-0 z-20">
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={toggleSidebarCollapsed}
+              className="hidden lg:flex w-9 h-9 items-center justify-center rounded-md bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-primary)] hover:border-[#F24B3D] cursor-pointer shrink-0 transition-colors"
+              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-expanded={!sidebarCollapsed}
+            >
+              {sidebarCollapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+            </button>
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}

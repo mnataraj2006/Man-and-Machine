@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import {
@@ -18,17 +18,38 @@ import {
   MapPin,
   ExternalLink,
   Fingerprint,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import authService from '../../services/auth.js';
 import { getTenantBrand, applyTenantTheme } from '../../config/branding.js';
 import clientService from '../../services/clientService.js';
 import DashboardMobileDrawer from '../UI/DashboardMobileDrawer.jsx';
 import BrandLogo from '../Brand/BrandLogo.jsx';
+import { SidebarTooltip, useActiveNavScroll } from '../UI/SidebarPrimitives.jsx';
 import { NavigationProgress } from '../UI/LoadingSystem.jsx';
 
 export default function ClientLayout({ children, currentPath, onNavigate, onLogout }) {
   const { resolvedTheme } = useTheme();
   const [user, setUser] = useState(authService.getUser());
+  const collapseStorageKey = user?._id ? `mm_client_sidebar_collapsed_${user._id}` : 'mm_client_sidebar_collapsed_anon';
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(collapseStorageKey) === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const navRef = useRef(null);
+  const toggleSidebarCollapsed = useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(collapseStorageKey, String(next));
+      } catch {}
+      return next;
+    });
+  }, [collapseStorageKey]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
 
@@ -124,6 +145,7 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
   const location = useLocation();
   const rrNavigate = useNavigate();
   const activePath = location?.pathname || currentPath || '/client/dashboard';
+  useActiveNavScroll(navRef, activePath, sidebarCollapsed);
 
   const handleNav = (path) => {
     setMobileMenuOpen(false);
@@ -163,9 +185,25 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
   return (
     <div className="mm-dashboard-theme min-h-screen bg-[#09090B] text-[#F5F5F7] flex selection:bg-[#D62E1F] selection:text-white antialiased">
       {/* Desktop Persistent Sidebar */}
-      <aside className="hidden lg:flex w-64 bg-[#111114] border-r border-[#2A2A32] flex-col justify-between shrink-0 sticky top-0 h-screen z-40 overflow-y-auto">
-        <div className="flex flex-col">
-          <div className="px-5 py-4 border-b border-[#202027] flex items-center justify-between">
+      <aside
+        className={`hidden lg:flex ${
+          sidebarCollapsed ? 'w-[60px]' : 'w-64'
+        } transition-[width] duration-200 ease-out motion-reduce:transition-none bg-[#111114] border-r border-[#2A2A32] flex-col shrink-0 sticky top-0 h-[100dvh] max-h-[100dvh] overflow-hidden z-40`}
+      >
+        {/* Fixed Sidebar Header */}
+        <div className={`${sidebarCollapsed ? 'px-2 justify-center' : 'px-4'} h-16 border-b border-[#202027] flex items-center shrink-0`}>
+          {sidebarCollapsed ? (
+            <SidebarTooltip label={tenantBrand?.appName || 'Member Portal'} enabled>
+              <button
+                type="button"
+                onClick={() => handleNav('/client/dashboard')}
+                aria-label="Go to dashboard"
+                className="w-9 h-9 rounded-md bg-[#D62E1F] text-white font-bold text-sm flex items-center justify-center shrink-0 cursor-pointer"
+              >
+                {(tenantBrand?.appName || 'M')[0].toUpperCase()}
+              </button>
+            </SidebarTooltip>
+          ) : (
             <a
               href="/client/dashboard"
               onClick={(e) => {
@@ -182,32 +220,53 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
                 subtitle={portalBadge}
               />
             </a>
-          </div>
+          )}
+        </div>
 
-          <div className="p-3.5 mx-3 my-3 rounded-xl bg-[#16161A] border border-[#2A2A32] flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-[#1E1E24] border border-[#2A2A32] flex items-center justify-center text-[#F24B3D] font-bold text-sm shrink-0">
+        {/* Fixed Member Summary (expanded only) */}
+        {!sidebarCollapsed && (
+          <div className="p-2.5 mx-2.5 mt-2.5 mb-1 rounded-lg bg-[#16161A] border border-[#2A2A32] flex items-center gap-2.5 shrink-0">
+            <div className="w-8 h-8 rounded-md bg-[#1E1E24] border border-[#2A2A32] flex items-center justify-center text-[#F24B3D] font-bold text-xs shrink-0">
               {user?.name ? user.name.charAt(0).toUpperCase() : 'M'}
             </div>
             <div className="flex flex-col min-w-0">
-              <span className="text-sm font-semibold text-[#F5F5F7] truncate leading-tight">
+              <span className="text-xs font-semibold text-[#F5F5F7] truncate leading-tight">
                 {user?.name || (isEmployee ? 'Staff Member' : 'Member')}
               </span>
               <span className="text-[11px] text-[#9CA0A8] truncate">{branchCity} Branch</span>
             </div>
           </div>
+        )}
 
-          <nav className="px-3 flex flex-col gap-1 pb-4" aria-label="Client navigation">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = isItemActive(item);
+        {/* Independently Scrollable Navigation */}
+        <nav
+          ref={navRef}
+          className={`flex-1 min-h-0 mm-sidebar-scroll ${
+            sidebarCollapsed ? 'px-1.5 py-2' : 'px-2.5 py-2'
+          } flex flex-col gap-0.5`}
+          aria-label="Client navigation"
+        >
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = isItemActive(item);
 
-              return (
+            return (
+              <SidebarTooltip
+                key={item.path}
+                label={item.badge ? `${item.label} (${item.badge})` : item.label}
+                enabled={sidebarCollapsed}
+                className={sidebarCollapsed ? 'flex justify-center' : ''}
+              >
                 <button
-                  key={item.path}
                   type="button"
                   onClick={() => handleNav(item.path)}
+                  aria-label={item.label}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-[13px] font-medium transition-colors cursor-pointer ${
+                  className={`relative flex items-center ${
+                    sidebarCollapsed
+                      ? 'w-9 h-9 justify-center rounded-md'
+                      : 'w-full justify-between px-2.5 py-1.5 rounded-md'
+                  } text-[13px] font-medium transition-colors cursor-pointer ${
                     isActive
                       ? 'bg-[#D62E1F] text-white font-semibold shadow-sm'
                       : item.highlight
@@ -215,31 +274,60 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
                       : 'text-[#C2C5CC] hover:text-[#F5F5F7] hover:bg-[#1E1E24]'
                   }`}
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-[#9CA0A8]'}`} strokeWidth={1.75} aria-hidden="true" />
-                    <span className="truncate">{item.label}</span>
+                  <div className={`flex items-center ${sidebarCollapsed ? 'justify-center' : 'gap-2.5 min-w-0'}`}>
+                    <Icon className={`w-[17px] h-[17px] shrink-0 ${isActive ? 'text-white' : 'text-[#9CA0A8]'}`} strokeWidth={1.75} aria-hidden="true" />
+                    {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                   </div>
 
-                  {item.badge && (
-                    <span className={`px-1.5 py-0.5 rounded-md text-[11px] font-semibold ${isActive ? 'bg-white text-[#D62E1F]' : 'bg-[#D62E1F] text-white'}`}>
+                  {item.badge && !sidebarCollapsed && (
+                    <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-semibold ${isActive ? 'bg-white text-[#D62E1F]' : 'bg-[#D62E1F] text-white'}`}>
                       {item.badge}
                     </span>
                   )}
+                  {item.badge && sidebarCollapsed && (
+                    <span
+                      aria-hidden="true"
+                      className={`absolute top-1.5 right-1.5 w-2 h-2 rounded-full ${
+                        isActive ? 'bg-white' : 'bg-[#F24B3D]'
+                      }`}
+                    />
+                  )}
                 </button>
-              );
-            })}
-          </nav>
-        </div>
+              </SidebarTooltip>
+            );
+          })}
+        </nav>
 
-        <div className="p-3 border-t border-[#202027] flex flex-col gap-1">
-          <button
-            type="button"
-            onClick={handleLogoutClick}
-            className="w-full min-h-[40px] flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-[#C2C5CC] hover:text-[#F5F5F7] hover:bg-[#D62E1F]/15 transition-colors cursor-pointer"
+        {/* Fixed Sidebar Footer */}
+        <div className={`${sidebarCollapsed ? 'px-1.5 py-2 items-center gap-1.5' : 'p-2.5 gap-2'} border-t border-[#202027] bg-[#111114] flex flex-col shrink-0`}>
+          {sidebarCollapsed && (
+            <SidebarTooltip
+              label={`${user?.name || (isEmployee ? 'Staff Member' : 'Member')} · ${branchCity}`}
+              enabled
+              className="flex justify-center"
+            >
+              <div className="w-8 h-8 rounded-md bg-[#1E1E24] border border-[#2A2A32] flex items-center justify-center text-[#F24B3D] font-bold text-xs shrink-0">
+                {user?.name ? user.name.charAt(0).toUpperCase() : 'M'}
+              </div>
+            </SidebarTooltip>
+          )}
+          <SidebarTooltip
+            label="Log Out"
+            enabled={sidebarCollapsed}
+            className={sidebarCollapsed ? 'flex justify-center w-full' : 'w-full'}
           >
-            <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Log Out</span>
-          </button>
+            <button
+              type="button"
+              onClick={handleLogoutClick}
+              aria-label="Log Out"
+              className={`flex items-center justify-center ${
+                sidebarCollapsed ? 'w-9 h-9 rounded-md' : 'w-full h-9 gap-2 px-3 rounded-md'
+              } bg-[#16161A] border border-[#2A2A32] hover:border-[#F24B3D]/45 text-xs font-semibold text-[#C2C5CC] hover:text-[#F5F5F7] hover:bg-[#D62E1F]/15 transition-colors cursor-pointer`}
+            >
+              <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              {!sidebarCollapsed && <span>Log Out</span>}
+            </button>
+          </SidebarTooltip>
         </div>
       </aside>
 
@@ -248,6 +336,16 @@ export default function ClientLayout({ children, currentPath, onNavigate, onLogo
         <header className="h-16 px-3 sm:px-6 lg:px-8 bg-[#09090B] border-b border-[#202027] flex items-center justify-between gap-2 sticky top-0 z-30">
           <NavigationProgress />
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={toggleSidebarCollapsed}
+              className="hidden lg:flex w-9 h-9 items-center justify-center rounded-md bg-[#16161A] text-[#C2C5CC] hover:text-[#F5F5F7] border border-[#2A2A32] hover:border-[#F24B3D] cursor-pointer shrink-0 transition-colors"
+              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-expanded={!sidebarCollapsed}
+            >
+              {sidebarCollapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+            </button>
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}

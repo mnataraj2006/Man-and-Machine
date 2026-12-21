@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import {
@@ -15,6 +15,8 @@ import {
   LogOut,
   Menu,
   X,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import authService from '../../services/auth.js';
 import { getTenantBrand, applyTenantTheme } from '../../config/branding.js';
@@ -22,6 +24,7 @@ import trainerService from '../../services/trainerService.js';
 import DashboardMobileDrawer from '../UI/DashboardMobileDrawer.jsx';
 import TrainerAvatar from '../UI/TrainerAvatar.jsx';
 import BrandLogo from '../Brand/BrandLogo.jsx';
+import { SidebarTooltip, useActiveNavScroll } from '../UI/SidebarPrimitives.jsx';
 import { NavigationProgress } from '../UI/LoadingSystem.jsx';
 
 export default function TrainerLayout({ children, currentPath: propCurrentPath, onNavigate, onLogout }) {
@@ -31,6 +34,24 @@ export default function TrainerLayout({ children, currentPath: propCurrentPath, 
   const { resolvedTheme } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [user, setUser] = useState(authService.getUser());
+  const collapseStorageKey = user?._id ? `mm_trainer_sidebar_collapsed_${user._id}` : 'mm_trainer_sidebar_collapsed_anon';
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(collapseStorageKey) === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const navRef = useRef(null);
+  const toggleSidebarCollapsed = useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(collapseStorageKey, String(next));
+      } catch {}
+      return next;
+    });
+  }, [collapseStorageKey]);
   const [trainerPhoto, setTrainerPhoto] = useState('');
   const [unreadNotifs, setUnreadNotifs] = useState(0);
 
@@ -106,6 +127,7 @@ export default function TrainerLayout({ children, currentPath: propCurrentPath, 
 
   const tenantBrand = getTenantBrand(user);
   const activeTrainerNav = navItems.find((n) => isActive(n.path));
+  useActiveNavScroll(navRef, currentPath, sidebarCollapsed);
 
   useEffect(() => {
     applyTenantTheme(tenantBrand);
@@ -117,72 +139,137 @@ export default function TrainerLayout({ children, currentPath: propCurrentPath, 
   return (
     <div className="mm-dashboard-theme min-h-screen bg-[#09090B] text-[#F5F5F7] flex flex-col lg:flex-row antialiased selection:bg-[#D62E1F] selection:text-white">
       {/* Desktop Persistent Sidebar */}
-      <aside className="hidden lg:flex flex-col w-64 bg-[#111114] border-r border-[#2A2A32] shrink-0 sticky top-0 h-screen z-30 select-none">
-        <div className="px-5 py-4 border-b border-[#202027] flex items-center">
-          <BrandLogo
-            variant="horizontal"
-            theme="auto"
-            size="md"
-            tenantBrand={tenantBrand}
-            subtitle="Trainer Portal"
-          />
+      <aside
+        className={`hidden lg:flex flex-col ${
+          sidebarCollapsed ? 'w-[60px]' : 'w-64'
+        } transition-[width] duration-200 ease-out motion-reduce:transition-none bg-[#111114] border-r border-[#2A2A32] shrink-0 sticky top-0 h-[100dvh] max-h-[100dvh] overflow-hidden z-30 select-none`}
+      >
+        {/* Fixed Sidebar Header */}
+        <div className={`${sidebarCollapsed ? 'px-2 justify-center' : 'px-4 justify-between'} h-16 border-b border-[#202027] flex items-center gap-2 shrink-0`}>
+          {!sidebarCollapsed && (
+            <BrandLogo
+              variant="horizontal"
+              theme="auto"
+              size="md"
+              tenantBrand={tenantBrand}
+              subtitle="Trainer Portal"
+            />
+          )}
+          <SidebarTooltip label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} enabled={sidebarCollapsed}>
+            <button
+              type="button"
+              onClick={toggleSidebarCollapsed}
+              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-expanded={!sidebarCollapsed}
+              className="w-8 h-8 flex items-center justify-center rounded-md bg-[#16161A] text-[#C2C5CC] hover:text-[#F5F5F7] border border-[#2A2A32] hover:border-[#F24B3D] cursor-pointer shrink-0 transition-colors"
+            >
+              {sidebarCollapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+            </button>
+          </SidebarTooltip>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-4 flex flex-col gap-1" aria-label="Trainer navigation">
+        {/* Independently Scrollable Navigation */}
+        <nav
+          ref={navRef}
+          className={`flex-1 min-h-0 mm-sidebar-scroll ${
+            sidebarCollapsed ? 'px-1.5 py-2' : 'px-2.5 py-2.5'
+          } flex flex-col gap-0.5`}
+          aria-label="Trainer navigation"
+        >
           {navItems.map((item) => {
             const active = isActive(item.path);
             const Icon = item.icon;
             return (
-              <button
+              <SidebarTooltip
                 key={item.path}
-                type="button"
-                onClick={() => handleNav(item.path)}
-                aria-current={active ? 'page' : undefined}
-                className={`flex items-center justify-between px-3 py-2 rounded-lg text-[13px] font-medium transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[#D62E1F] text-white font-semibold shadow-sm'
-                    : 'text-[#C2C5CC] hover:text-[#F5F5F7] hover:bg-[#1E1E24]'
-                }`}
+                label={item.badge > 0 ? `${item.label} (${item.badge})` : item.label}
+                enabled={sidebarCollapsed}
+                className={sidebarCollapsed ? 'flex justify-center' : ''}
               >
-                <div className="flex items-center gap-2.5">
-                  <Icon
-                    className={`w-4 h-4 ${active ? 'text-white' : 'text-[#9CA0A8]'}`}
-                    strokeWidth={1.75}
+                <button
+                  type="button"
+                  onClick={() => handleNav(item.path)}
+                  aria-label={item.label}
+                  aria-current={active ? 'page' : undefined}
+                  className={`relative flex items-center ${
+                    sidebarCollapsed
+                      ? 'w-9 h-9 justify-center rounded-md'
+                      : 'w-full justify-between px-2.5 py-1.5 rounded-md'
+                  } text-[13px] font-medium transition-colors cursor-pointer`}
+                >
+                  <span
+                    className={`absolute inset-0 rounded-md transition-colors ${
+                      active
+                        ? 'bg-[#D62E1F] shadow-sm'
+                        : 'hover:bg-[#1E1E24]'
+                    }`}
                     aria-hidden="true"
                   />
-                  <span>{item.label}</span>
-                </div>
-                {item.badge > 0 && (
-                  <span
-                    className={`px-1.5 py-0.5 rounded-md text-[11px] font-mono font-bold ${
-                      active ? 'bg-white text-[#D62E1F]' : 'bg-[#D62E1F] text-white'
-                    }`}
-                  >
-                    {item.badge}
-                  </span>
-                )}
-              </button>
+                  <div className={`relative z-10 flex items-center ${sidebarCollapsed ? 'justify-center' : 'gap-2.5 min-w-0'} ${active ? 'text-white font-semibold' : 'text-[#C2C5CC] hover:text-[#F5F5F7]'}`}>
+                    <Icon
+                      className={`w-[17px] h-[17px] shrink-0 ${active ? 'text-white' : 'text-[#9CA0A8]'}`}
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                    {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+                  </div>
+                  {item.badge > 0 && !sidebarCollapsed && (
+                    <span
+                      className={`relative z-10 px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold ${
+                        active ? 'bg-white text-[#D62E1F]' : 'bg-[#D62E1F] text-white'
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                  {item.badge > 0 && sidebarCollapsed && (
+                    <span
+                      aria-hidden="true"
+                      className={`absolute top-1.5 right-1.5 z-10 w-2 h-2 rounded-full ${
+                        active ? 'bg-white' : 'bg-[#F24B3D]'
+                      }`}
+                    />
+                  )}
+                </button>
+              </SidebarTooltip>
             );
           })}
         </nav>
 
-        <div className="p-4 border-t border-[#202027] bg-[#111114] flex flex-col gap-3">
-          <div className="flex items-center gap-3">
-            <TrainerAvatar src={trainerPhoto} name={user?.name || 'Coach'} size="sm" rounded="rounded-lg" />
-            <div className="flex flex-col min-w-0">
-              <span className="text-xs font-semibold text-[#F5F5F7] truncate">{user?.name || 'Coach'}</span>
-              <span className="text-[11px] text-[#9CA0A8] truncate">{user?.email}</span>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="flex items-center justify-center gap-2 w-full min-h-[38px] py-2 rounded-lg bg-[#16161A] hover:bg-[#D62E1F]/15 hover:text-[#F5F5F7] border border-[#2A2A32] text-xs font-semibold text-[#C2C5CC] transition-colors cursor-pointer"
+        {/* Fixed Sidebar Footer */}
+        <div className={`${sidebarCollapsed ? 'px-1.5 py-2 items-center gap-1.5' : 'p-3 gap-2.5'} border-t border-[#202027] bg-[#111114] flex flex-col shrink-0`}>
+          <SidebarTooltip
+            label={`${user?.name || 'Coach'}${user?.email ? ` (${user.email})` : ''}`}
+            enabled={sidebarCollapsed}
+            className={`flex items-center ${sidebarCollapsed ? 'justify-center' : 'gap-2.5'} w-full overflow-hidden`}
           >
-            <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Sign Out</span>
-          </button>
+            <TrainerAvatar src={trainerPhoto} name={user?.name || 'Coach'} size="sm" rounded="rounded-md" />
+            {!sidebarCollapsed && (
+              <div className="flex flex-col min-w-0">
+                <span className="text-xs font-semibold text-[#F5F5F7] truncate">{user?.name || 'Coach'}</span>
+                <span className="text-[11px] text-[#9CA0A8] truncate">{user?.email}</span>
+              </div>
+            )}
+          </SidebarTooltip>
+
+          <SidebarTooltip
+            label="Sign Out"
+            enabled={sidebarCollapsed}
+            className={sidebarCollapsed ? 'flex justify-center w-full' : 'w-full'}
+          >
+            <button
+              type="button"
+              onClick={handleLogout}
+              aria-label="Sign Out"
+              className={`flex items-center justify-center ${
+                sidebarCollapsed ? 'w-9 h-9 rounded-md' : 'w-full h-9 gap-2 px-3 rounded-md'
+              } bg-[#16161A] hover:bg-[#D62E1F]/15 hover:text-[#F5F5F7] border border-[#2A2A32] text-xs font-semibold text-[#C2C5CC] transition-colors cursor-pointer`}
+            >
+              <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              {!sidebarCollapsed && <span>Sign Out</span>}
+            </button>
+          </SidebarTooltip>
         </div>
       </aside>
 

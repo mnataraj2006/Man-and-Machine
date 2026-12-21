@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo, createContext, useContext } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef, createContext, useContext } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import {
@@ -31,6 +31,7 @@ import DashboardMobileDrawer from '../UI/DashboardMobileDrawer.jsx';
 import BrandLogo from '../Brand/BrandLogo.jsx';
 import { NavigationProgress } from '../UI/LoadingSystem.jsx';
 import { AttendanceNotificationProvider } from '../../context/AttendanceNotificationContext.jsx';
+import { SidebarTooltip, SidebarFlyout, useActiveNavScroll } from '../UI/SidebarPrimitives.jsx';
 import NotificationBell from './NotificationBell.jsx';
 
 export const AdminContext = createContext({
@@ -64,9 +65,12 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
     }
   });
   const [flyoutMenuId, setFlyoutMenuId] = useState(null);
+  const [flyoutAnchorEl, setFlyoutAnchorEl] = useState(null);
+  const navRef = useRef(null);
 
   const toggleSidebarCollapsed = useCallback(() => {
     setFlyoutMenuId(null);
+    setFlyoutAnchorEl(null);
     setSidebarCollapsed((prev) => {
       const next = !prev;
       try {
@@ -76,19 +80,12 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
     });
   }, [collapseStorageKey]);
 
-  useEffect(() => {
-    if (!flyoutMenuId) return;
-    const onKey = (e) => {
-      if (e.key === 'Escape') setFlyoutMenuId(null);
-    };
-    const onClickOutside = () => setFlyoutMenuId(null);
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('click', onClickOutside);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('click', onClickOutside);
-    };
-  }, [flyoutMenuId]);
+  const closeFlyout = useCallback(() => {
+    setFlyoutMenuId(null);
+    setFlyoutAnchorEl(null);
+  }, []);
+
+  useActiveNavScroll(navRef, currentPath, sidebarCollapsed);
 
   const cacheKey = user?._id ? `mm_sidebar_prefs_${user._id}` : null;
   const [sidebarPrefsState, setSidebarPrefsState] = useState(() => {
@@ -319,20 +316,22 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
           {/* Desktop Persistent Sidebar */}
           <aside
             className={`hidden lg:flex flex-col ${
-              sidebarCollapsed ? 'w-[68px]' : 'w-64'
-            } transition-[width] duration-200 ease-out motion-reduce:transition-none bg-[#111114] border-r border-[#2A2A32] shrink-0 sticky top-0 h-screen z-30`}
+              sidebarCollapsed ? 'w-[60px]' : 'w-64'
+            } transition-[width] duration-200 ease-out motion-reduce:transition-none bg-[#111114] border-r border-[#2A2A32] shrink-0 sticky top-0 h-[100dvh] max-h-[100dvh] overflow-hidden z-30`}
           >
-            <div className={`${sidebarCollapsed ? 'px-2 justify-center' : 'px-5'} py-4 border-b border-[#202027] flex items-center shrink-0 min-h-[64px]`}>
+            {/* Fixed Sidebar Header */}
+            <div className={`${sidebarCollapsed ? 'px-2 justify-center' : 'px-4'} h-16 border-b border-[#202027] flex items-center shrink-0`}>
               {sidebarCollapsed ? (
-                <button
-                  type="button"
-                  onClick={() => handleNav('/admin/dashboard')}
-                  title={tenantBrand?.appName || DEFAULT_SAAS_BRAND.appName}
-                  aria-label="Go to dashboard"
-                  className="w-9 h-9 rounded-lg bg-[#D62E1F] text-white font-bold text-sm flex items-center justify-center shrink-0 cursor-pointer"
-                >
-                  {(tenantBrand?.appName || DEFAULT_SAAS_BRAND.appName || 'G')[0].toUpperCase()}
-                </button>
+                <SidebarTooltip label={tenantBrand?.appName || DEFAULT_SAAS_BRAND.appName} enabled>
+                  <button
+                    type="button"
+                    onClick={() => handleNav('/admin/dashboard')}
+                    aria-label="Go to dashboard"
+                    className="w-9 h-9 rounded-md bg-[#D62E1F] text-white font-bold text-sm flex items-center justify-center shrink-0 cursor-pointer"
+                  >
+                    {(tenantBrand?.appName || DEFAULT_SAAS_BRAND.appName || 'G')[0].toUpperCase()}
+                  </button>
+                </SidebarTooltip>
               ) : (
                 <BrandLogo
                   variant="horizontal"
@@ -344,12 +343,19 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
               )}
             </div>
 
-            <nav className={`flex-1 ${sidebarCollapsed ? 'overflow-visible px-2' : 'overflow-y-auto px-3'} py-4 space-y-4`} aria-label="Admin navigation">
+            {/* Independently Scrollable Navigation */}
+            <nav
+              ref={navRef}
+              className={`flex-1 min-h-0 mm-sidebar-scroll ${
+                sidebarCollapsed ? 'px-1.5 py-2 space-y-0.5' : 'px-2.5 py-2.5 space-y-3'
+              }`}
+              aria-label="Admin navigation"
+            >
               {/* Pinned Favorites Section (only rendered when user has pinned items) */}
               {resolvedSidebar.pinnedItems.length > 0 && (
-                <div className="space-y-1 pb-2 border-b border-[#202027]">
+                <div className={`${sidebarCollapsed ? 'space-y-0.5 pb-1.5 mb-1' : 'space-y-0.5 pb-2'} border-b border-[#202027]`}>
                   {!sidebarCollapsed && (
-                    <div className="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#9CA0A8] flex items-center justify-between">
+                    <div className="px-2.5 pb-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#9CA0A8] flex items-center justify-between">
                       <span>Favorites</span>
                       <Pin className="w-3 h-3 text-[#F24B3D]" />
                     </div>
@@ -358,22 +364,28 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
                     const Icon = item.icon;
                     const isActive = isNavItemActive(item);
                     return (
-                      <div key={item.id} className="group relative flex items-center">
+                      <SidebarTooltip
+                        key={item.id}
+                        label={item.label}
+                        enabled={sidebarCollapsed}
+                        className="group relative flex items-center justify-center"
+                      >
                         <button
                           type="button"
                           onClick={() => handleNav(item.path)}
-                          title={sidebarCollapsed ? item.label : undefined}
                           aria-label={item.label}
                           aria-current={isActive ? 'page' : undefined}
-                          className={`w-full flex items-center ${
-                            sidebarCollapsed ? 'justify-center px-0 py-2.5' : 'gap-2.5 px-3 py-2 pr-8'
-                          } rounded-lg text-[13px] font-medium transition-colors cursor-pointer ${
+                          className={`flex items-center ${
+                            sidebarCollapsed
+                              ? 'w-9 h-9 justify-center rounded-md'
+                              : 'w-full gap-2.5 px-2.5 py-1.5 pr-8 rounded-md'
+                          } text-[13px] font-medium transition-colors cursor-pointer ${
                             isActive
                               ? 'bg-[#D62E1F] text-white font-semibold shadow-sm'
                               : 'text-[#C2C5CC] hover:text-[#F5F5F7] hover:bg-[#1E1E24]'
                           }`}
                         >
-                          <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-[#9CA0A8]'}`} strokeWidth={1.75} aria-hidden="true" />
+                          <Icon className={`w-[17px] h-[17px] shrink-0 ${isActive ? 'text-white' : 'text-[#9CA0A8]'}`} strokeWidth={1.75} aria-hidden="true" />
                           {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                         </button>
                         {!sidebarCollapsed && (
@@ -395,25 +407,27 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
                             <PinOff className="w-3 h-3" />
                           </button>
                         )}
-                      </div>
+                      </SidebarTooltip>
                     );
                   })}
                 </div>
               )}
 
-              {resolvedSidebar.visibleGroups.map((group) => {
+              {resolvedSidebar.visibleGroups.map((group, groupIdx) => {
                 const containsActiveRoute = group.items.some((item) => isNavItemActive(item));
                 const isGroupCollapsed = !sidebarCollapsed && group.collapsed && !containsActiveRoute;
                 return (
-                <div key={group.id} className="space-y-1">
+                <div key={group.id} className="space-y-0.5">
                   {sidebarCollapsed ? (
-                    <div className="h-px bg-[#202027] mx-2 my-2" aria-hidden="true" />
+                    groupIdx > 0 && (
+                      <div className="h-px bg-[#202027] mx-2 my-1.5" aria-hidden="true" />
+                    )
                   ) : (
                     <button
                       type="button"
                       onClick={() => toggleGroupCollapse(group.id)}
                       aria-expanded={!isGroupCollapsed}
-                      className="w-full px-3 py-0.5 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#9CA0A8] hover:text-[#F5F5F7] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] rounded"
+                      className="w-full px-2.5 py-0.5 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#9CA0A8] hover:text-[#F5F5F7] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] rounded"
                     >
                       <span>{group.group}</span>
                       {isGroupCollapsed ? (
@@ -432,83 +446,93 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
                       if (sidebarCollapsed) {
                         const isFlyoutOpen = flyoutMenuId === item.path;
                         return (
-                          <div key={item.path} className="relative" onClick={(e) => e.stopPropagation()}>
+                          <SidebarTooltip
+                            key={item.path}
+                            label={item.label}
+                            enabled={!isFlyoutOpen}
+                            className="flex justify-center"
+                          >
                             <button
                               type="button"
-                              onClick={() => setFlyoutMenuId((prev) => (prev === item.path ? null : item.path))}
-                              title={item.label}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (isFlyoutOpen) {
+                                  closeFlyout();
+                                } else {
+                                  setFlyoutAnchorEl(e.currentTarget);
+                                  setFlyoutMenuId(item.path);
+                                }
+                              }}
                               aria-label={item.label}
                               aria-expanded={isFlyoutOpen}
-                              className={`w-full flex items-center justify-center py-2.5 rounded-lg text-[13px] font-medium transition-colors cursor-pointer ${
+                              aria-current={isActive ? 'page' : undefined}
+                              className={`w-9 h-9 flex items-center justify-center rounded-md text-[13px] font-medium transition-colors cursor-pointer ${
                                 isActive
                                   ? 'bg-[#D62E1F]/15 text-[#F24B3D] border border-[#F24B3D]/35 font-semibold'
                                   : 'text-[#C2C5CC] hover:text-[#F5F5F7] hover:bg-[#1E1E24]'
                               }`}
                             >
-                              <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#F24B3D]' : 'text-[#9CA0A8]'}`} strokeWidth={1.75} aria-hidden="true" />
+                              <Icon className={`w-[17px] h-[17px] shrink-0 ${isActive ? 'text-[#F24B3D]' : 'text-[#9CA0A8]'}`} strokeWidth={1.75} aria-hidden="true" />
                             </button>
-                            {isFlyoutOpen && (
-                              <div
-                                role="menu"
-                                aria-label={`${item.label} submenu`}
-                                className="absolute left-full top-0 ml-2 w-52 rounded-lg bg-white border border-slate-200 shadow-xl py-1.5 z-50"
-                              >
-                                <div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-100 mb-1">
-                                  {item.label}
-                                </div>
-                                {item.children.map((sub) => {
-                                  const SubIcon = sub.icon;
-                                  const subActive =
-                                    currentPath === sub.path ||
-                                    (sub.path === '/admin/finance/summary' && currentPath === '/admin/finance');
-                                  return (
-                                    <button
-                                      key={sub.path}
-                                      type="button"
-                                      role="menuitem"
-                                      onClick={() => {
-                                        setFlyoutMenuId(null);
-                                        handleNav(sub.path);
-                                      }}
-                                      aria-current={subActive ? 'page' : undefined}
-                                      className={`w-full px-3 py-2 flex items-center gap-2.5 text-xs font-medium transition-colors cursor-pointer ${
-                                        subActive
-                                          ? 'bg-[#D62E1F] text-white font-semibold'
-                                          : 'text-slate-700 hover:bg-slate-100'
-                                      }`}
-                                    >
-                                      <SubIcon className={`w-3.5 h-3.5 shrink-0 ${subActive ? 'text-white' : 'text-slate-500'}`} strokeWidth={1.75} aria-hidden="true" />
-                                      <span className="truncate">{sub.label}</span>
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            )}
-                          </div>
+                            <SidebarFlyout
+                              anchorEl={flyoutAnchorEl}
+                              open={isFlyoutOpen}
+                              onClose={closeFlyout}
+                              title={item.label}
+                              ariaLabel={`${item.label} submenu`}
+                            >
+                              {item.children.map((sub) => {
+                                const SubIcon = sub.icon;
+                                const subActive =
+                                  currentPath === sub.path ||
+                                  (sub.path === '/admin/finance/summary' && currentPath === '/admin/finance');
+                                return (
+                                  <button
+                                    key={sub.path}
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      closeFlyout();
+                                      handleNav(sub.path);
+                                    }}
+                                    aria-current={subActive ? 'page' : undefined}
+                                    className={`w-full px-3 py-1.5 flex items-center gap-2.5 text-xs font-medium transition-colors cursor-pointer ${
+                                      subActive
+                                        ? 'bg-[#D62E1F] text-white font-semibold'
+                                        : 'text-[var(--text-secondary,#C2C5CC)] hover:bg-[var(--bg-hover,#1E1E24)] hover:text-[var(--text-primary,#F5F5F7)]'
+                                    }`}
+                                  >
+                                    <SubIcon className={`w-3.5 h-3.5 shrink-0 ${subActive ? 'text-white' : 'text-[var(--text-muted,#9CA0A8)]'}`} strokeWidth={1.75} aria-hidden="true" />
+                                    <span className="truncate">{sub.label}</span>
+                                  </button>
+                                );
+                              })}
+                            </SidebarFlyout>
+                          </SidebarTooltip>
                         );
                       }
 
                       return (
-                        <div key={item.path} className="space-y-1">
+                        <div key={item.path} className="space-y-0.5">
                           <button
                             type="button"
                             onClick={() => toggleMenuExpanded('finance')}
                             aria-expanded={financeOpen}
-                            className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors cursor-pointer ${
+                            className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-[13px] font-medium transition-colors cursor-pointer ${
                               isActive
                                 ? 'bg-[#D62E1F]/15 text-[#F24B3D] border border-[#F24B3D]/35 font-semibold'
                                 : 'text-[#C2C5CC] hover:text-[#F5F5F7] hover:bg-[#1E1E24]'
                             }`}
                           >
                             <span className="flex items-center gap-2.5 min-w-0">
-                              <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#F24B3D]' : 'text-[#9CA0A8]'}`} strokeWidth={1.75} aria-hidden="true" />
+                              <Icon className={`w-[17px] h-[17px] shrink-0 ${isActive ? 'text-[#F24B3D]' : 'text-[#9CA0A8]'}`} strokeWidth={1.75} aria-hidden="true" />
                               <span className="truncate">{item.label}</span>
                             </span>
                             <ChevronDown className={`w-3.5 h-3.5 transition-transform ${financeOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
                           </button>
 
                           {financeOpen && (
-                            <div className="pl-3 space-y-0.5 border-l border-[#2A2A32] ml-4">
+                            <div className="pl-2.5 space-y-0.5 border-l border-[#2A2A32] ml-4 mt-0.5">
                               {item.children.map((sub) => {
                                 const SubIcon = sub.icon;
                                 const subActive =
@@ -520,7 +544,7 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
                                     type="button"
                                     onClick={() => handleNav(sub.path)}
                                     aria-current={subActive ? 'page' : undefined}
-                                    className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                                    className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                                       subActive
                                         ? 'bg-[#D62E1F] text-white font-semibold shadow-sm'
                                         : 'text-[#C2C5CC] hover:text-[#F5F5F7] hover:bg-[#1E1E24]'
@@ -538,24 +562,31 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
                     }
 
                     return (
-                      <button
+                      <SidebarTooltip
                         key={item.path}
-                        type="button"
-                        onClick={() => handleNav(item.path)}
-                        title={sidebarCollapsed ? item.label : undefined}
-                        aria-label={item.label}
-                        aria-current={isActive ? 'page' : undefined}
-                        className={`w-full flex items-center ${
-                          sidebarCollapsed ? 'justify-center px-0 py-2.5' : 'gap-2.5 px-3 py-2'
-                        } rounded-lg text-[13px] font-medium transition-colors cursor-pointer ${
-                          isActive
-                            ? 'bg-[#D62E1F] text-white font-semibold shadow-sm'
-                            : 'text-[#C2C5CC] hover:text-[#F5F5F7] hover:bg-[#1E1E24]'
-                        }`}
+                        label={item.label}
+                        enabled={sidebarCollapsed}
+                        className={sidebarCollapsed ? 'flex justify-center' : ''}
                       >
-                        <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-[#9CA0A8]'}`} strokeWidth={1.75} aria-hidden="true" />
-                        {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => handleNav(item.path)}
+                          aria-label={item.label}
+                          aria-current={isActive ? 'page' : undefined}
+                          className={`flex items-center ${
+                            sidebarCollapsed
+                              ? 'w-9 h-9 justify-center rounded-md'
+                              : 'w-full gap-2.5 px-2.5 py-1.5 rounded-md'
+                          } text-[13px] font-medium transition-colors cursor-pointer ${
+                            isActive
+                              ? 'bg-[#D62E1F] text-white font-semibold shadow-sm'
+                              : 'text-[#C2C5CC] hover:text-[#F5F5F7] hover:bg-[#1E1E24]'
+                          }`}
+                        >
+                          <Icon className={`w-[17px] h-[17px] shrink-0 ${isActive ? 'text-white' : 'text-[#9CA0A8]'}`} strokeWidth={1.75} aria-hidden="true" />
+                          {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+                        </button>
+                      </SidebarTooltip>
                     );
                   })}
                 </div>
@@ -564,61 +595,70 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
 
               {/* Hidden Items ("More" section) */}
               {resolvedSidebar.hiddenItems.length > 0 && (
-                <div className="pt-2 border-t border-[#202027] space-y-1 relative" onClick={(e) => e.stopPropagation()}>
+                <div className={`${sidebarCollapsed ? 'pt-1.5 mt-1' : 'pt-2'} border-t border-[#202027] space-y-0.5`}>
                   {sidebarCollapsed ? (
-                    <>
+                    <SidebarTooltip
+                      label={`More (${resolvedSidebar.hiddenItems.length})`}
+                      enabled={flyoutMenuId !== 'more'}
+                      className="flex justify-center"
+                    >
                       <button
                         type="button"
-                        onClick={() => setFlyoutMenuId((prev) => (prev === 'more' ? null : 'more'))}
-                        title={`More (${resolvedSidebar.hiddenItems.length})`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (flyoutMenuId === 'more') {
+                            closeFlyout();
+                          } else {
+                            setFlyoutAnchorEl(e.currentTarget);
+                            setFlyoutMenuId('more');
+                          }
+                        }}
                         aria-label={`More (${resolvedSidebar.hiddenItems.length})`}
                         aria-expanded={flyoutMenuId === 'more'}
-                        className="w-full py-2 flex items-center justify-center text-[#9CA0A8] hover:text-[#F5F5F7] rounded-lg hover:bg-[#1E1E24] cursor-pointer"
+                        className="w-9 h-9 flex items-center justify-center text-[#9CA0A8] hover:text-[#F5F5F7] rounded-md hover:bg-[#1E1E24] cursor-pointer"
                       >
-                        <MoreHorizontal className="w-4 h-4" />
+                        <MoreHorizontal className="w-[17px] h-[17px]" />
                       </button>
-                      {flyoutMenuId === 'more' && (
-                        <div
-                          role="menu"
-                          aria-label="More navigation items"
-                          className="absolute left-full bottom-0 ml-2 w-52 rounded-lg bg-white border border-slate-200 shadow-xl py-1.5 z-50"
-                        >
-                          <div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-100 mb-1">
-                            More ({resolvedSidebar.hiddenItems.length})
-                          </div>
-                          {resolvedSidebar.hiddenItems.map((item) => {
-                            const Icon = item.icon;
-                            const isActive = isNavItemActive(item);
-                            return (
-                              <button
-                                key={item.id}
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setFlyoutMenuId(null);
-                                  handleNav(item.path);
-                                }}
-                                className={`w-full px-3 py-2 flex items-center gap-2.5 text-xs font-medium cursor-pointer ${
-                                  isActive
-                                    ? 'bg-[#D62E1F] text-white font-semibold'
-                                    : 'text-slate-700 hover:bg-slate-100'
-                                }`}
-                              >
-                                <Icon className="w-3.5 h-3.5 shrink-0" />
-                                <span className="truncate">{item.label}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </>
+                      <SidebarFlyout
+                        anchorEl={flyoutAnchorEl}
+                        open={flyoutMenuId === 'more'}
+                        onClose={closeFlyout}
+                        title={`More (${resolvedSidebar.hiddenItems.length})`}
+                        ariaLabel="More navigation items"
+                      >
+                        {resolvedSidebar.hiddenItems.map((item) => {
+                          const Icon = item.icon;
+                          const isActive = isNavItemActive(item);
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                closeFlyout();
+                                handleNav(item.path);
+                              }}
+                              aria-current={isActive ? 'page' : undefined}
+                              className={`w-full px-3 py-1.5 flex items-center gap-2.5 text-xs font-medium cursor-pointer ${
+                                isActive
+                                  ? 'bg-[#D62E1F] text-white font-semibold'
+                                  : 'text-[var(--text-secondary,#C2C5CC)] hover:bg-[var(--bg-hover,#1E1E24)] hover:text-[var(--text-primary,#F5F5F7)]'
+                              }`}
+                            >
+                              <Icon className="w-3.5 h-3.5 shrink-0" />
+                              <span className="truncate">{item.label}</span>
+                            </button>
+                          );
+                        })}
+                      </SidebarFlyout>
+                    </SidebarTooltip>
                   ) : (
                     <>
                       <button
                         type="button"
                         onClick={() => toggleMenuExpanded('more')}
                         aria-expanded={moreOpen}
-                        className="w-full px-3 py-1.5 flex items-center justify-between text-xs font-medium text-[#9CA0A8] hover:text-[#F5F5F7] rounded-lg hover:bg-[#1E1E24] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D]"
+                        className="w-full px-2.5 py-1.5 flex items-center justify-between text-xs font-medium text-[#9CA0A8] hover:text-[#F5F5F7] rounded-md hover:bg-[#1E1E24] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D]"
                       >
                         <span className="flex items-center gap-2">
                           <MoreHorizontal className="w-4 h-4" />
@@ -635,7 +675,8 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
                               key={item.id}
                               type="button"
                               onClick={() => handleNav(item.path)}
-                              className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                              aria-current={isActive ? 'page' : undefined}
+                              className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                                 isActive
                                   ? 'bg-[#D62E1F] text-white font-semibold'
                                   : 'text-[#9CA0A8] hover:text-[#F5F5F7] hover:bg-[#1E1E24]'
@@ -652,33 +693,42 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
               )}
             </nav>
 
-            {/* Permanent Customize Sidebar + User Profile & Logout */}
-            <div className={`${sidebarCollapsed ? 'p-2 items-center' : 'p-3'} border-t border-[#202027] bg-[#111114] flex flex-col gap-2.5 shrink-0`}>
-              <button
-                type="button"
-                onClick={() => setCustomizeOpen(true)}
-                title={sidebarCollapsed ? 'Customize Sidebar' : undefined}
-                aria-label="Customize Sidebar"
-                className={`w-full flex items-center ${
-                  sidebarCollapsed ? 'justify-center px-0 py-2.5' : 'gap-2.5 px-3 py-2'
-                } rounded-lg text-[13px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] ${
-                  customizeOpen
-                    ? 'bg-[#D62E1F] text-white font-semibold shadow-sm'
-                    : 'text-[#C2C5CC] hover:text-[#F5F5F7] hover:bg-[#1E1E24]'
-                }`}
+            {/* Fixed Sidebar Footer */}
+            <div className={`${sidebarCollapsed ? 'px-1.5 py-2 items-center gap-1.5' : 'p-2.5 gap-2'} border-t border-[#202027] bg-[#111114] flex flex-col shrink-0`}>
+              <SidebarTooltip
+                label="Customize Sidebar"
+                enabled={sidebarCollapsed}
+                className={sidebarCollapsed ? 'flex justify-center w-full' : 'w-full'}
               >
-                <SlidersHorizontal
-                  className={`w-4 h-4 shrink-0 ${customizeOpen ? 'text-white' : 'text-[#9CA0A8]'}`}
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-                {!sidebarCollapsed && <span className="truncate">Customize Sidebar</span>}
-              </button>
-              <div
-                className={`flex items-center ${sidebarCollapsed ? 'justify-center' : 'gap-2.5'} overflow-hidden w-full`}
-                title={sidebarCollapsed ? `${user?.name || 'Administrator'} (${user?.email || ''})` : undefined}
+                <button
+                  type="button"
+                  onClick={() => setCustomizeOpen(true)}
+                  aria-label="Customize Sidebar"
+                  className={`flex items-center ${
+                    sidebarCollapsed
+                      ? 'w-9 h-9 justify-center rounded-md'
+                      : 'w-full gap-2.5 px-2.5 py-1.5 rounded-md'
+                  } text-[13px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F24B3D] ${
+                    customizeOpen
+                      ? 'bg-[#D62E1F] text-white font-semibold shadow-sm'
+                      : 'text-[#C2C5CC] hover:text-[#F5F5F7] hover:bg-[#1E1E24]'
+                  }`}
+                >
+                  <SlidersHorizontal
+                    className={`w-[17px] h-[17px] shrink-0 ${customizeOpen ? 'text-white' : 'text-[#9CA0A8]'}`}
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  {!sidebarCollapsed && <span className="truncate">Customize Sidebar</span>}
+                </button>
+              </SidebarTooltip>
+
+              <SidebarTooltip
+                label={`${user?.name || 'Administrator'} (${user?.email || ''})`}
+                enabled={sidebarCollapsed}
+                className={`flex items-center ${sidebarCollapsed ? 'justify-center' : 'gap-2.5 px-1'} overflow-hidden w-full`}
               >
-                <div className="w-8 h-8 rounded-full bg-[#D62E1F]/15 border border-[#F24B3D]/40 flex items-center justify-center text-[#F24B3D] font-bold text-xs shrink-0">
+                <div className="w-8 h-8 rounded-md bg-[#D62E1F]/15 border border-[#F24B3D]/40 flex items-center justify-center text-[#F24B3D] font-bold text-xs shrink-0">
                   {user?.name ? user.name[0].toUpperCase() : 'A'}
                 </div>
                 {!sidebarCollapsed && (
@@ -687,20 +737,25 @@ export default function AdminLayout({ children, currentPath: propCurrentPath, on
                     <span className="text-[11px] text-[#9CA0A8] truncate">{user?.email || `admin@${DEFAULT_SAAS_BRAND.appName.toLowerCase()}.in`}</span>
                   </div>
                 )}
-              </div>
+              </SidebarTooltip>
 
-              <button
-                type="button"
-                onClick={handleLogout}
-                title={sidebarCollapsed ? 'Log Out' : undefined}
-                aria-label="Log Out"
-                className={`w-full min-h-[38px] flex items-center justify-center ${
-                  sidebarCollapsed ? 'px-0' : 'gap-2 px-3'
-                } py-2 rounded-lg text-xs font-semibold bg-[#16161A] hover:bg-[#D62E1F]/15 text-[#C2C5CC] hover:text-[#F5F5F7] border border-[#2A2A32] hover:border-[#F24B3D]/45 transition-colors cursor-pointer`}
+              <SidebarTooltip
+                label="Log Out"
+                enabled={sidebarCollapsed}
+                className={sidebarCollapsed ? 'flex justify-center w-full' : 'w-full'}
               >
-                <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-                {!sidebarCollapsed && <span>Log Out</span>}
-              </button>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  aria-label="Log Out"
+                  className={`flex items-center justify-center ${
+                    sidebarCollapsed ? 'w-9 h-9 rounded-md' : 'w-full h-9 gap-2 px-3 rounded-md'
+                  } text-xs font-semibold bg-[#16161A] hover:bg-[#D62E1F]/15 text-[#C2C5CC] hover:text-[#F5F5F7] border border-[#2A2A32] hover:border-[#F24B3D]/45 transition-colors cursor-pointer`}
+                >
+                  <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  {!sidebarCollapsed && <span>Log Out</span>}
+                </button>
+              </SidebarTooltip>
             </div>
           </aside>
 
