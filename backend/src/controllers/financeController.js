@@ -570,6 +570,27 @@ const cancelInvoice = async (req, res, next) => {
       }
     );
 
+    const dashboardCache = require('../utils/dashboardCache');
+    dashboardCache.invalidateAdminDashboards(invoice.tenantId || getTenantId(req));
+
+    const { recordAuditEvent } = require('../services/employeeAuditService');
+    await recordAuditEvent({
+      tenantId: invoice.tenantId || getTenantId(req),
+      actor: req.user,
+      branchId: invoice.branchId,
+      module: 'FINANCE',
+      action: 'INVOICE_CANCELLED',
+      targetEntity: 'Invoice',
+      targetId: String(invoice._id),
+      entityDisplayId: invoice.invoiceNumber || '',
+      previousState: { status: oldStatus, totalAmount: invoice.totalAmount },
+      newState: { status: 'CANCELLED', totalAmount: 0 },
+      reason: invoice.cancelReason,
+      severity: 'SENSITIVE',
+      ipAddress: req.ip || '',
+      userAgent: req.headers['user-agent'] || '',
+    }).catch(() => {});
+
     res.status(200).json({
       success: true,
       message: `Invoice ${invoice.invoiceNumber} cancelled with audit trail`,
@@ -623,6 +644,30 @@ const refundInvoice = async (req, res, next) => {
       req.user._id,
       `Refund issued: ${reason.trim()}`
     );
+
+    const dashboardCache = require('../utils/dashboardCache');
+    dashboardCache.invalidateAdminDashboards(invoice.tenantId || getTenantId(req));
+
+    const { recordAuditEvent } = require('../services/employeeAuditService');
+    await recordAuditEvent({
+      tenantId: invoice.tenantId || getTenantId(req),
+      actor: req.user,
+      branchId: invoice.branchId,
+      module: 'FINANCE',
+      action: 'PAYMENT_REFUNDED',
+      targetEntity: 'Invoice',
+      targetId: String(invoice._id),
+      entityDisplayId: updated.invoiceNumber || '',
+      newState: {
+        status: updated.status,
+        refundedPaymentsCount: paidPayments.length,
+        refundedTotal: paidPayments.reduce((s, p) => s + (Number(p.amount) || 0), 0),
+      },
+      reason: reason.trim(),
+      severity: 'SENSITIVE',
+      ipAddress: req.ip || '',
+      userAgent: req.headers['user-agent'] || '',
+    }).catch(() => {});
 
     res.status(200).json({
       success: true,
@@ -1201,6 +1246,31 @@ const createExpense = async (req, res, next) => {
       .populate('createdBy', 'name email role')
       .lean();
 
+    const dashboardCache = require('../utils/dashboardCache');
+    dashboardCache.invalidateAdminDashboards(expense.tenantId || getTenantId(req));
+
+    const { recordAuditEvent } = require('../services/employeeAuditService');
+    await recordAuditEvent({
+      tenantId: expense.tenantId || getTenantId(req),
+      actor: req.user,
+      branchId: expense.branchId,
+      module: 'FINANCE',
+      action: 'EXPENSE_CREATED',
+      targetEntity: 'Expense',
+      targetId: String(expense._id),
+      entityDisplayId: expenseNumber,
+      entityName: expense.description,
+      newState: {
+        category: expense.category,
+        amount: expense.amount,
+        paymentMethod: expense.paymentMethod,
+        vendor: expense.vendor,
+      },
+      reason: `Created ${expenseNumber}`,
+      ipAddress: req.ip || '',
+      userAgent: req.headers['user-agent'] || '',
+    }).catch(() => {});
+
     res.status(201).json({
       success: true,
       message: `Expense ${expenseNumber} recorded`,
@@ -1283,6 +1353,27 @@ const updateExpense = async (req, res, next) => {
       .populate('updatedBy', 'name email role')
       .lean();
 
+    const dashboardCache = require('../utils/dashboardCache');
+    dashboardCache.invalidateAdminDashboards(expense.tenantId || getTenantId(req));
+
+    const { recordAuditEvent } = require('../services/employeeAuditService');
+    await recordAuditEvent({
+      tenantId: expense.tenantId || getTenantId(req),
+      actor: req.user,
+      branchId: expense.branchId,
+      module: 'FINANCE',
+      action: 'EXPENSE_UPDATED',
+      targetEntity: 'Expense',
+      targetId: String(expense._id),
+      entityDisplayId: expense.expenseNumber || '',
+      entityName: expense.description,
+      previousState: { amount: oldAmount },
+      newState: { amount: expense.amount, category: expense.category, paymentMethod: expense.paymentMethod },
+      reason: String(editReason || 'Updated by administrator').trim(),
+      ipAddress: req.ip || '',
+      userAgent: req.headers['user-agent'] || '',
+    }).catch(() => {});
+
     res.status(200).json({
       success: true,
       message: 'Expense updated with audit entry',
@@ -1326,6 +1417,28 @@ const cancelExpense = async (req, res, next) => {
     });
 
     await expense.save();
+
+    const dashboardCache = require('../utils/dashboardCache');
+    dashboardCache.invalidateAdminDashboards(expense.tenantId || getTenantId(req));
+
+    const { recordAuditEvent } = require('../services/employeeAuditService');
+    await recordAuditEvent({
+      tenantId: expense.tenantId || getTenantId(req),
+      actor: req.user,
+      branchId: expense.branchId,
+      module: 'FINANCE',
+      action: 'EXPENSE_DELETED',
+      targetEntity: 'Expense',
+      targetId: String(expense._id),
+      entityDisplayId: expense.expenseNumber || '',
+      entityName: expense.description,
+      previousState: { status: 'ACTIVE', amount: expense.amount, category: expense.category },
+      newState: { status: 'CANCELLED', amount: 0 },
+      reason: expense.cancelReason,
+      severity: 'SENSITIVE',
+      ipAddress: req.ip || '',
+      userAgent: req.headers['user-agent'] || '',
+    }).catch(() => {});
 
     res.status(200).json({
       success: true,
