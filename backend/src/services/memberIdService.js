@@ -140,7 +140,7 @@ const getBlockingBiometricDeleteCommands = async ({ tenantId, targetPin, session
   if (!cleanId) return { blocked: false, reason: '', latestByDevice: [] };
   const tenantObjId = normalizeTenantObjectId(tenantId);
   const scopeFilter = tenantObjId ? { tenantId: tenantObjId } : { tenantId: null };
-  const BiometricDeviceCommand = mongoose.model('BiometricDeviceCommand');
+  const BiometricDeviceCommand = mongoose.models.BiometricDeviceCommand || require('../models/BiometricDeviceCommand');
   const q = BiometricDeviceCommand.find({
     ...scopeFilter,
     targetPin: cleanId,

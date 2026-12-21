@@ -7499,6 +7499,10 @@ const recordOfflinePayment = async (req, res, next) => {
     if (!userId || !amount || !description) {
       return res.status(400).json({ success: false, message: 'User ID, amount, and description are required' });
     }
+    const parsedAmount = Number(amount);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      return res.status(400).json({ success: false, message: 'Payment amount must be a positive number.' });
+    }
 
     const user = await User.findById(userId);
     if (!user) return res.status(404).json({ success: false, message: 'Client not found' });
@@ -7558,6 +7562,30 @@ const recordOfflinePayment = async (req, res, next) => {
       });
     });
 
+    dashboardCache.invalidateAdminDashboards(payment.tenantId);
+
+    const { recordAuditEvent } = require('../services/employeeAuditService');
+    await recordAuditEvent({
+      tenantId: payment.tenantId,
+      actor: req.user,
+      branchId: payment.branchId,
+      module: 'FINANCE',
+      action: 'PAYMENT_COLLECTED',
+      targetEntity: 'Payment',
+      targetId: String(payment._id),
+      entityDisplayId: payment.receiptNumber || payment.transactionId || '',
+      entityName: user.name || '',
+      newState: {
+        amount: payment.amount,
+        paymentMethod: payment.paymentMethod,
+        status: payment.status,
+        description: payment.description,
+      },
+      reason: payment.description || 'Offline payment recorded',
+      ipAddress: req.ip || '',
+      userAgent: req.headers['user-agent'] || '',
+    }).catch(() => {});
+
     res.status(201).json({
       success: true,
       message: 'Offline payment recorded successfully',
@@ -7580,6 +7608,7 @@ const updatePaymentStatus = async (req, res, next) => {
 
     const payment = await Payment.findById(id);
     if (!payment) return res.status(404).json({ success: false, message: 'Payment record not found' });
+    assertSameTenant(req, payment.tenantId, 'Payment');
 
     if (payment.status === 'PENDING_APPROVAL') {
       return res.status(400).json({
@@ -7621,6 +7650,27 @@ const updatePaymentStatus = async (req, res, next) => {
         `Payment ${payment.transactionId} status updated to ${status}`
       );
     }
+
+    dashboardCache.invalidateAdminDashboards(payment.tenantId);
+
+    const { recordAuditEvent } = require('../services/employeeAuditService');
+    await recordAuditEvent({
+      tenantId: payment.tenantId,
+      actor: req.user,
+      branchId: payment.branchId,
+      module: 'FINANCE',
+      action: status === 'REFUNDED' ? 'PAYMENT_REFUNDED' : 'PAYMENT_ADJUSTED',
+      targetEntity: 'Payment',
+      targetId: String(payment._id),
+      entityDisplayId: payment.receiptNumber || payment.transactionId || '',
+      changedFields: ['status'],
+      previousState: { status: oldStatus, amount: payment.amount },
+      newState: { status: payment.status, amount: payment.amount },
+      reason: req.body.reason || `Payment status updated to ${status}`,
+      severity: 'SENSITIVE',
+      ipAddress: req.ip || '',
+      userAgent: req.headers['user-agent'] || '',
+    }).catch(() => {});
 
     res.status(200).json({ success: true, message: `Payment status updated to ${status}`, payment });
   } catch (err) {
@@ -8171,7 +8221,7 @@ const recordInvoicePayment = async (req, res, next) => {
     const { id } = req.params;
     const { amount, paymentMethod = 'CASH', paymentDate, referenceNumber = '', notes = '' } = req.body;
 
-    if (!amount || Number(amount) <= 0) {
+    if (!amount || !Number.isFinite(Number(amount)) || Number(amount) <= 0) {
       return res.status(400).json({ success: false, message: 'Payment amount must be greater than zero.' });
     }
 
@@ -8261,6 +8311,29 @@ const recordInvoicePayment = async (req, res, next) => {
         });
       }
     });
+
+    dashboardCache.invalidateAdminDashboards(tenantId);
+
+    const { recordAuditEvent } = require('../services/employeeAuditService');
+    await recordAuditEvent({
+      tenantId,
+      actor: req.user,
+      branchId: updatedInvoice.branchId,
+      module: 'FINANCE',
+      action: 'PAYMENT_COLLECTED',
+      targetEntity: 'Payment',
+      targetId: String(payment?._id || updatedInvoice._id),
+      entityDisplayId: payment?.receiptNumber || updatedInvoice.invoiceNumber || '',
+      newState: {
+        amount: Number(amount),
+        paymentMethod,
+        invoiceNumber: updatedInvoice.invoiceNumber,
+        invoiceStatus: updatedInvoice.status,
+      },
+      reason: notes || `Payment recorded on invoice ${updatedInvoice.invoiceNumber}`,
+      ipAddress: req.ip || '',
+      userAgent: req.headers['user-agent'] || '',
+    }).catch(() => {});
 
     res.status(201).json({
       success: true,
