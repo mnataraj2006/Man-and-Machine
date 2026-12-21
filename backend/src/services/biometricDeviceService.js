@@ -1069,9 +1069,11 @@ const replaceDevice = async (id, data = {}, adminUser = null, req = null) => {
       actorUserId: adminUser?._id || null,
       actorRole: adminUser?.role || 'GYM_ADMIN',
       action: 'BIOMETRIC_DEVICE_REPLACED',
+      module: 'BIOMETRIC_ATTENDANCE',
       targetEntity: 'BiometricDevice',
       targetId: String(device._id),
       tenantId: device.tenantId || null,
+      branchId: device.branchId || null,
       previousState: {
         deviceId: String(device._id),
         serialNumber: device.serialNumber,
@@ -1316,9 +1318,11 @@ const deleteDevice = async (id, adminUser, { reason = '', req = null } = {}) => 
       actorUserId: adminUser?._id || null,
       actorRole: adminUser?.role || 'GYM_ADMIN',
       action: 'BIOMETRIC_DEVICE_DELETED',
+      module: 'BIOMETRIC_ATTENDANCE',
       targetEntity: 'BiometricDevice',
       targetId: String(device._id),
       tenantId: device.tenantId || null,
+      branchId: device.branchId || null,
       previousState,
       newState: {
         isDeleted: true,

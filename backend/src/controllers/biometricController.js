@@ -1,6 +1,8 @@
 const biometricDeviceService = require('../services/biometricDeviceService');
 const biometricEnrollmentService = require('../services/biometricEnrollmentService');
 const biometricSetupService = require('../services/biometricSetupService');
+const dashboardCache = require('../utils/dashboardCache');
+const { recordAuditEvent } = require('../services/employeeAuditService');
 
 const getScopedQuery = (req) => {
   const adminBranch = req.user?.branchId?._id || req.user?.branchId;
@@ -23,6 +25,29 @@ const registerDevice = async (req, res, next) => {
   try {
     biometricDeviceService.assertAdminBranchAccess(req.user, req.body?.branchId);
     const device = await biometricDeviceService.registerDevice(req.body, req.user);
+    dashboardCache.invalidateAdminDashboards(device?.tenantId || req.tenantId);
+    try {
+      await recordAuditEvent({
+        req,
+        action: 'BIOMETRIC_DEVICE_REGISTERED',
+        module: 'BIOMETRIC_ATTENDANCE',
+        targetEntity: 'BiometricDevice',
+        targetId: device._id,
+        branchId: device.branchId?._id || device.branchId,
+        targetName: device.deviceName,
+        newValues: {
+          deviceName: device.deviceName,
+          serialNumber: device.serialNumber,
+          manufacturer: device.manufacturer,
+          model: device.model,
+          connectionType: device.connectionType,
+          devicePurpose: device.devicePurpose,
+        },
+        reason: 'Biometric device registered',
+      });
+    } catch (_) {
+      // non-blocking audit write
+    }
     res.status(201).json({
       success: true,
       message: `${device.deviceName} registered successfully.`,
@@ -51,6 +76,31 @@ const updateDevice = async (req, res, next) => {
     const result = await biometricDeviceService.updateDevice(req.params.id, req.body, req.user);
     const isReplaced = Boolean(result?.replaced);
     const device = result?.device || result;
+    dashboardCache.invalidateAdminDashboards(device?.tenantId || req.tenantId);
+    if (!isReplaced) {
+      try {
+        await recordAuditEvent({
+          req,
+          action: 'BIOMETRIC_DEVICE_UPDATED',
+          module: 'BIOMETRIC_ATTENDANCE',
+          targetEntity: 'BiometricDevice',
+          targetId: device._id,
+          branchId: device.branchId?._id || device.branchId,
+          targetName: device.deviceName,
+          newValues: {
+            deviceName: device.deviceName,
+            localIp: device.localIp,
+            tcpPort: device.tcpPort,
+            connectionType: device.connectionType,
+            devicePurpose: device.devicePurpose,
+            accessControlSyncEnabled: device.accessControlSyncEnabled,
+          },
+          reason: 'Biometric device configuration updated',
+        });
+      } catch (_) {
+        // non-blocking audit write
+      }
+    }
     res.status(200).json({
       success: true,
       message: isReplaced
@@ -70,6 +120,22 @@ const toggleDevice = async (req, res, next) => {
   try {
     const { isActive } = req.body;
     const device = await biometricDeviceService.toggleDeviceStatus(req.params.id, isActive, req.user);
+    dashboardCache.invalidateAdminDashboards(device?.tenantId || req.tenantId);
+    try {
+      await recordAuditEvent({
+        req,
+        action: device.isActive ? 'BIOMETRIC_DEVICE_ACTIVATED' : 'BIOMETRIC_DEVICE_DEACTIVATED',
+        module: 'BIOMETRIC_ATTENDANCE',
+        targetEntity: 'BiometricDevice',
+        targetId: device._id,
+        branchId: device.branchId?._id || device.branchId,
+        targetName: device.deviceName,
+        newValues: { isActive: device.isActive, status: device.status },
+        reason: `Biometric device ${device.isActive ? 'enabled' : 'disabled'}`,
+      });
+    } catch (_) {
+      // non-blocking audit write
+    }
     res.status(200).json({
       success: true,
       message: `Device ${device.isActive ? 'enabled' : 'disabled'} successfully.`,
@@ -96,6 +162,7 @@ const deleteDevice = async (req, res, next) => {
       reason,
       req,
     });
+    dashboardCache.invalidateAdminDashboards(result?.device?.tenantId || req.tenantId);
     res.status(200).json({ success: true, ...result });
   } catch (err) {
     next(err);
@@ -114,6 +181,7 @@ const getDeviceReplacePreview = async (req, res, next) => {
 const replaceDevice = async (req, res, next) => {
   try {
     const result = await biometricDeviceService.replaceDevice(req.params.id, req.body || {}, req.user, req);
+    dashboardCache.invalidateAdminDashboards(result?.device?.tenantId || req.tenantId);
     res.status(200).json({
       success: true,
       message: `Device replaced with ${result.device.serialNumber} (${result.migrationSummary.migratedCount} mappings migrated).`,
@@ -228,6 +296,9 @@ const listEnrollments = async (req, res, next) => {
 const getEnrollmentDetails = async (req, res, next) => {
   try {
     const data = await biometricEnrollmentService.getEnrollmentDetails(req.params.id);
+    if (req.tenantId && String(data.enrollment?.tenantId || '') !== String(req.tenantId)) {
+      return res.status(403).json({ success: false, message: 'Forbidden: enrollment belongs to a different gym tenant.' });
+    }
     biometricDeviceService.assertAdminBranchAccess(req.user, data.enrollment?.branchId?._id || data.enrollment?.branchId);
     res.status(200).json({ success: true, ...data });
   } catch (err) {
