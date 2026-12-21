@@ -128,8 +128,20 @@ async function loadAndValidateUpgradeInputs({
   }
 
   if (['CANCELLED', 'UPGRADED'].includes(current.status)) {
-    const err = new Error(`Cannot upgrade a ${current.status.toLowerCase()} membership.`);
+    const err = new Error(`Cannot upgrade a ${current.status.toLowerCase()} membership. Use Create or Renew Membership instead.`);
     err.statusCode = 400;
+    err.code = 'MEMBERSHIP_INELIGIBLE';
+    throw err;
+  }
+
+  const todayStrCheck = getDatePartsIST(now);
+  const currentExpiryStrCheck = getDatePartsIST(current.expiryDate);
+  const isExpiredMembership = current.status === 'EXPIRED' || currentExpiryStrCheck < todayStrCheck;
+
+  if (isExpiredMembership && normalizedType === 'SCHEDULED') {
+    const err = new Error('Expired memberships cannot use Scheduled Upgrade. Select Immediate Plan Switch starting today.');
+    err.statusCode = 400;
+    err.code = 'EXPIRED_SCHEDULED_NOT_ALLOWED';
     throw err;
   }
 
@@ -168,18 +180,20 @@ async function loadAndValidateUpgradeInputs({
     throw err;
   }
 
-  // Detect any existing UPCOMING memberships for this member
-  const existingUpcoming = await Membership.find({
-    ...(tId ? { tenantId: tId } : {}),
-    _id: { $ne: current._id },
-    $or: [
-      { clientProfileId: profile._id },
-      ...(current.userId ? [{ userId: current.userId }] : []),
-    ],
-    status: 'UPCOMING',
-  })
-    .sort({ startDate: 1 })
-    .lean();
+  const [branchDoc, existingUpcoming] = await Promise.all([
+    current.branchId ? Branch.findById(current.branchId).select('name city').lean() : Promise.resolve(null),
+    Membership.find({
+      ...(tId ? { tenantId: tId } : {}),
+      _id: { $ne: current._id },
+      $or: [
+        { clientProfileId: profile._id },
+        ...(current.userId ? [{ userId: current.userId }] : []),
+      ],
+      status: 'UPCOMING',
+    })
+      .sort({ startDate: 1 })
+      .lean(),
+  ]);
 
   const todayStr = getDatePartsIST(now);
   const currentStartStr = getDatePartsIST(current.startDate);
@@ -255,8 +269,11 @@ async function loadAndValidateUpgradeInputs({
     tenantId: tId,
     current,
     profile,
+    branchName: branchDoc?.name || branchDoc?.city || '',
     targetPlan,
     upgradeType: normalizedType,
+    isExpiredMembership,
+    isFrozenMembership: isFrozen,
     existingUpcoming: existingUpcoming.map((u) => ({
       id: String(u._id),
       planName: u.planName,
@@ -306,6 +323,13 @@ async function getUpgradeQuote(params) {
       id: String(ctx.profile._id),
       clientId: ctx.profile.clientId || '',
       name: ctx.profile.name || '',
+      branchName: ctx.branchName || '',
+    },
+    eligibility: {
+      isExpired: ctx.isExpiredMembership,
+      isFrozen: ctx.isFrozenMembership,
+      allowScheduled: !ctx.isExpiredMembership,
+      allowImmediate: !ctx.isFrozenMembership,
     },
     targetPlan: {
       id: String(ctx.targetPlan._id),
@@ -373,9 +397,13 @@ async function executeUpgrade({
     throw err;
   }
 
-  const normalizedMethod = String(paymentMethod || 'CASH').toUpperCase().trim();
   const normalizedPayOption = String(paymentOption || 'FULL').toUpperCase().trim();
   const finalPayable = ctx.pricing.finalPayableAmount;
+  const normalizedMethod = finalPayable === 0
+    ? 'CREDIT_ADJUSTMENT'
+    : normalizedPayOption === 'PAY_LATER' || normalizedPayOption === 'PENDING'
+    ? 'NONE'
+    : String(paymentMethod || 'CASH').toUpperCase().trim();
 
   let paidNow = 0;
   if (finalPayable === 0 || normalizedPayOption === 'FULL') {
