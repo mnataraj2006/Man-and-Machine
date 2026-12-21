@@ -368,6 +368,11 @@ async function executeClaimedDeletionJob(job, ownerId) {
       { returnDocument: 'after' }
     ).lean();
 
+    if (job.operation === 'PERMANENT_DELETE' && succeeded > 0) {
+      const { reconcileTenantIdPool } = require('./memberIdService');
+      await reconcileTenantIdPool({ tenantId: job.tenantId }).catch(() => {});
+    }
+
     dashboardCache.invalidateAdminDashboards(job.tenantId);
 
     return { claimed: true, job: formatJobDto(finalized) };

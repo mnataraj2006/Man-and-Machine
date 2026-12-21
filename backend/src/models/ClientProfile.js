@@ -155,7 +155,10 @@ clientProfileSchema.pre('save', async function () {
   const session = typeof this.$session === 'function' ? this.$session() : null;
   const { allocateNextMemberId, commitIdentityReservation, isValidNumericMemberId } = require('../services/memberIdService');
   if (this.isNew && !this.clientId) {
-    this.clientId = await allocateNextMemberId({ session, tenantId: this.tenantId || null });
+    const allocated = await allocateNextMemberId({ session, tenantId: this.tenantId || null });
+    this.clientId = allocated;
+    this.$locals = this.$locals || {};
+    this.$locals._allocatedClientId = allocated;
   }
   if (this.isNew && this.clientId && isValidNumericMemberId(this.clientId)) {
     await commitIdentityReservation({
@@ -165,6 +168,27 @@ clientProfileSchema.pre('save', async function () {
       session,
     }).catch(() => {});
   }
+});
+
+// If saving a newly created ClientProfile fails after an ID was allocated, return it to the reusable pool
+clientProfileSchema.post('save', async function (error, doc, next) {
+  try {
+    const allocatedId = this?.$locals?._allocatedClientId || doc?.$locals?._allocatedClientId;
+    if (error && allocatedId) {
+      const { releaseIdentityReservation } = require('../services/memberIdService');
+      const session = typeof this?.$session === 'function' ? this.$session() : null;
+      await releaseIdentityReservation({
+        tenantId: this?.tenantId || doc?.tenantId || null,
+        numericId: allocatedId,
+        targetId: this?._id || doc?._id || null,
+        markReusable: true,
+        session,
+      }).catch(() => {});
+    }
+  } catch {
+    // Non-fatal: never mask the original save error
+  }
+  next(error);
 });
 
 // Prevent clientId modification via findOneAndUpdate / updateOne unless authorized reconciliation

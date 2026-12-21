@@ -13,6 +13,7 @@ const {
   isReservedMemberId,
   advanceMemberIdSequence,
   getMaxExistingNumericIdInTenant,
+  reconcileTenantIdPool,
 } = require('./memberIdService');
 
 /**
@@ -364,12 +365,15 @@ const reconcileTenantIds = async ({
     }
   }
 
-  // Advance tenant sequence past max existing numeric ID/PIN
+  // Reconcile tenant sequence ceiling, stale reservations, and reusable ID pool
   const affectedTenantIds = tenantId
     ? [String(tenantId)]
     : Array.from(new Set(clientBackup.map((c) => normalizeId(c.tenantId)).filter(Boolean)));
 
+  const poolReconciliations = [];
   for (const tId of affectedTenantIds) {
+    const poolResult = await reconcileTenantIdPool({ tenantId: tId, dryRun: false });
+    poolReconciliations.push(poolResult);
     const maxNum = await getMaxExistingNumericIdInTenant(tId);
     await advanceMemberIdSequence({ tenantId: tId, minSequence: maxNum });
   }
@@ -400,6 +404,7 @@ const reconcileTenantIds = async ({
       flaggedCount,
       retainedCount,
     },
+    poolReconciliations,
     ...analysis,
   };
 };

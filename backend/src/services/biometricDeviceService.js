@@ -4524,9 +4524,18 @@ const handleAdmsDeviceCmdResponse = async (sn, rawBody) => {
         .sort({ createdAt: -1 })
         .lean();
 
-      const hasFailed = allDeleteCmds.some((c) => c.status === 'FAILED');
-      const hasPending = allDeleteCmds.some((c) => c.status === 'PENDING' || c.status === 'SENT');
-      const hasAck = allDeleteCmds.some((c) => c.status === 'ACKNOWLEDGED' || c.status === 'COMPLETED');
+      const seenDevIds = new Set();
+      const latestDeleteCmds = [];
+      for (const c of allDeleteCmds) {
+        const dKey = c.deviceId ? String(c.deviceId) : String(c._id);
+        if (seenDevIds.has(dKey)) continue;
+        seenDevIds.add(dKey);
+        latestDeleteCmds.push(c);
+      }
+
+      const hasFailed = latestDeleteCmds.some((c) => c.status === 'FAILED');
+      const hasPending = latestDeleteCmds.some((c) => c.status === 'PENDING' || c.status === 'SENT');
+      const hasAck = latestDeleteCmds.some((c) => c.status === 'ACKNOWLEDGED' || c.status === 'COMPLETED');
       const nextRemovalStatus = hasFailed
         ? 'FAILED'
         : hasPending
@@ -4544,6 +4553,14 @@ const handleAdmsDeviceCmdResponse = async (sn, rawBody) => {
           },
         }
       ).catch(() => {});
+
+      if (isSuccess && !hasFailed && !hasPending) {
+        const { releaseQuarantinedIdIfClean } = require('./memberIdService');
+        await releaseQuarantinedIdIfClean({
+          tenantId: device.tenantId || null,
+          numericId: cmd.targetPin,
+        }).catch(() => {});
+      }
     }
 
     if (['REVOKE_ACCESS', 'RESTORE_ACCESS'].includes(cmd.accessControlAction)) {

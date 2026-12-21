@@ -339,6 +339,7 @@ async function queueBiometricCleanupForMember({ profile, tenantId, adminUser, no
     BiometricUserMapping.find({
       ...tenantFilter,
       $or: [
+        { clientProfileId: pId },
         { userId: pId },
         ...(uId ? [{ userId: uId }] : []),
         ...(pin ? [{ biometricUserId: pin }] : []),
@@ -818,6 +819,21 @@ async function restoreMember({ tenantId, adminUser, memberId, reason = '' }) {
     profile.biometricRemovalStatus
   );
 
+  // Prevent restoring into a duplicate active Member ID conflict
+  if (profile.clientId) {
+    const dupProfile = await ClientProfile.exists({
+      ...tenantFilter,
+      clientId: profile.clientId,
+      isDeleted: { $ne: true },
+      _id: { $ne: profile._id },
+    });
+    if (dupProfile) {
+      const err = new Error(`Cannot restore member: Member ID ${profile.clientId} is already assigned to another active member.`);
+      err.statusCode = 409;
+      throw err;
+    }
+  }
+
   profile.isDeleted = false;
   profile.deletedAt = null;
   profile.deletedBy = null;
@@ -825,6 +841,29 @@ async function restoreMember({ tenantId, adminUser, memberId, reason = '' }) {
   profile.status = restoredStatus;
   profile.preDeletionStatus = '';
   await profile.save();
+
+  if (profile.clientId) {
+    const { isValidNumericMemberId } = require('./memberIdService');
+    if (isValidNumericMemberId(profile.clientId)) {
+      const IdentityReservation = require('../models/IdentityReservation');
+      await IdentityReservation.findOneAndUpdate(
+        { ...tenantFilter, numericId: profile.clientId },
+        {
+          $set: {
+            tenantId: tenantId || profile.tenantId || null,
+            numericId: profile.clientId,
+            numericValue: parseInt(profile.clientId, 10),
+            subjectType: 'CLIENT',
+            status: 'COMMITTED',
+            targetId: profile._id,
+            quarantineReason: '',
+            quarantinedAt: null,
+          },
+        },
+        { upsert: true }
+      ).catch(() => {});
+    }
+  }
 
   if (profile.userId) {
     await User.updateOne(
@@ -1035,6 +1074,29 @@ async function restoreSingleProfile({ profile, tenantId, adminUser, reason = '',
     }
   );
 
+  if (profile.clientId && !pinConflict) {
+    const { isValidNumericMemberId } = require('./memberIdService');
+    if (isValidNumericMemberId(profile.clientId)) {
+      const IdentityReservation = require('../models/IdentityReservation');
+      await IdentityReservation.findOneAndUpdate(
+        { ...tenantFilter, numericId: profile.clientId },
+        {
+          $set: {
+            tenantId: tenantId || profile.tenantId || null,
+            numericId: profile.clientId,
+            numericValue: parseInt(profile.clientId, 10),
+            subjectType: 'CLIENT',
+            status: 'COMMITTED',
+            targetId: profile._id,
+            quarantineReason: '',
+            quarantinedAt: null,
+          },
+        },
+        { upsert: true }
+      ).catch(() => {});
+    }
+  }
+
   if (profile.userId) {
     await User.updateOne(
       { _id: profile.userId, role: 'CLIENT', ...tenantFilter },
@@ -1210,8 +1272,13 @@ async function executeSafePermanentDeleteForProfile({ profile, tenantId, adminUs
     profile.userId ? Notification.deleteMany({ userId: profile.userId }) : Promise.resolve(),
   ]);
 
-  // 3. Delete identity reservations owned by this profile so permanent deletion avoids false migration ID/PIN collisions
+  // 3. Delete identity reservations owned by this profile, then safely release or quarantine the numeric ID
   const IdentityReservation = require('../models/IdentityReservation');
+  const {
+    isValidNumericMemberId,
+    releaseMemberIdForReuse,
+    quarantineMemberId,
+  } = require('./memberIdService');
   await IdentityReservation.deleteMany({
     ...tenantFilter,
     $or: [
@@ -1226,6 +1293,28 @@ async function executeSafePermanentDeleteForProfile({ profile, tenantId, adminUs
     await User.deleteOne({ _id: profile.userId, role: 'CLIENT', ...tenantFilter });
   }
 
+  let idReuseStatus = 'NOT_APPLICABLE';
+  if (profile.clientId && isValidNumericMemberId(profile.clientId)) {
+    const bioIncomplete = ['UNSUPPORTED_HARDWARE', 'FAILED', 'PENDING', 'REMOVING', 'PARTIAL'].includes(
+      String(profile.biometricRemovalStatus || '').toUpperCase()
+    );
+    if (bioIncomplete) {
+      await quarantineMemberId({
+        tenantId: tenantId || profile.tenantId || null,
+        numericId: profile.clientId,
+        reason: `Biometric cleanup status was ${profile.biometricRemovalStatus} at permanent deletion.`,
+      }).catch(() => {});
+      idReuseStatus = 'QUARANTINED';
+    } else {
+      const rel = await releaseMemberIdForReuse({
+        tenantId: tenantId || profile.tenantId || null,
+        numericId: profile.clientId,
+        quarantineOnBlocked: true,
+      }).catch(() => ({ released: false, quarantined: false }));
+      idReuseStatus = rel.released ? 'RELEASED' : rel.quarantined ? 'QUARANTINED' : 'HELD';
+    }
+  }
+
   await PlatformAuditLog.create({
     actorUserId: adminUser?._id || null,
     actorRole: adminUser?.role || 'ADMIN',
@@ -1238,7 +1327,12 @@ async function executeSafePermanentDeleteForProfile({ profile, tenantId, adminUs
       branchId: profile.branchId ? String(profile.branchId) : null,
       name: profile.name,
     },
-    newState: { permanentlyDeleted: true, clientId: profile.clientId, historicalRecordsPreserved: true },
+    newState: {
+      permanentlyDeleted: true,
+      clientId: profile.clientId,
+      idReuseStatus,
+      historicalRecordsPreserved: true,
+    },
     reason: String(reason || '').trim() || 'Permanent deletion by authorized administrator',
   });
 
@@ -1246,6 +1340,7 @@ async function executeSafePermanentDeleteForProfile({ profile, tenantId, adminUs
     status: 'DELETED',
     id: String(profile._id),
     clientId: profile.clientId,
+    idReuseStatus,
     name: profile.name,
   };
 }
@@ -1389,6 +1484,11 @@ async function bulkPermanentDeleteMembers({
         });
       }
     }
+  }
+
+  if (deletedCount > 0) {
+    const { reconcileTenantIdPool } = require('./memberIdService');
+    await reconcileTenantIdPool({ tenantId }).catch(() => {});
   }
 
   return {

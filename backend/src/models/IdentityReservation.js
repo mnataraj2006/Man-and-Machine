@@ -19,6 +19,11 @@ const identityReservationSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    numericValue: {
+      type: Number,
+      default: null,
+      index: true,
+    },
     subjectType: {
       type: String,
       enum: ['CLIENT', 'TRAINER', 'EMPLOYEE', 'MIGRATION'],
@@ -26,8 +31,17 @@ const identityReservationSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['RESERVED', 'COMMITTED', 'RELEASED'],
+      enum: ['RESERVED', 'COMMITTED', 'RELEASED', 'QUARANTINED'],
       default: 'RESERVED',
+    },
+    quarantineReason: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    quarantinedAt: {
+      type: Date,
+      default: null,
     },
     sessionId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -42,7 +56,17 @@ const identityReservationSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+identityReservationSchema.pre('validate', function () {
+  if (this.numericId && /^[1-9]\d{0,8}$/.test(String(this.numericId).trim())) {
+    const parsed = parseInt(String(this.numericId).trim(), 10);
+    if (Number.isSafeInteger(parsed) && parsed >= 1) {
+      this.numericValue = parsed;
+    }
+  }
+});
+
 identityReservationSchema.index({ tenantId: 1, numericId: 1 }, { unique: true });
+identityReservationSchema.index({ tenantId: 1, status: 1, numericValue: 1 });
 
 identityReservationSchema.plugin(tenantPlugin);
 
