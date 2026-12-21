@@ -452,7 +452,7 @@ const getDashboardOverview = async (req, res, next) => {
             },
           },
         ]),
-        Employee.countDocuments({ ...branchFilter, employmentStatus: 'ACTIVE' }),
+        Employee.countDocuments({ ...branchFilter, employmentStatus: 'ACTIVE', isDeleted: { $ne: true } }),
         Membership.aggregate([
           { $match: { ...aggTenantFilter, ...validMemberOwnerMatch } },
           { $project: { clientProfileId: 1, userId: 1, branchId: 1, status: 1, startDate: 1, expiryDate: 1 } },

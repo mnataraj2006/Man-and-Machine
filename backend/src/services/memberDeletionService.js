@@ -574,6 +574,11 @@ async function softDeleteSingleProfile({
     severity: isBulk ? 'CRITICAL' : 'SENSITIVE',
   });
 
+  try {
+    const dashboardCache = require('../utils/dashboardCache');
+    dashboardCache.invalidateAdminDashboards(tenantId || profile.tenantId || null);
+  } catch {}
+
   return {
     id: String(profile._id),
     clientId: profile.clientId,
@@ -909,6 +914,11 @@ async function restoreMember({ tenantId, adminUser, memberId, reason = '' }) {
     reason: String(reason || '').trim() || 'Restored by administrator',
     severity: 'INFO',
   });
+
+  try {
+    const dashboardCache = require('../utils/dashboardCache');
+    dashboardCache.invalidateAdminDashboards(tenantId || profile.tenantId || null);
+  } catch {}
 
   return {
     id: String(profile._id),
@@ -1375,6 +1385,11 @@ async function executeSafePermanentDeleteForProfile({ profile, tenantId, adminUs
     reason: String(reason || '').trim() || 'Permanent deletion by authorized administrator',
     severity: 'CRITICAL',
   });
+
+  try {
+    const dashboardCache = require('../utils/dashboardCache');
+    dashboardCache.invalidateAdminDashboards(tenantId || profile.tenantId || null);
+  } catch {}
 
   return {
     status: 'DELETED',

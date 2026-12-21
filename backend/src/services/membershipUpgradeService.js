@@ -635,6 +635,11 @@ async function executeUpgrade({
     userAgent: reqMeta.userAgent || '',
   }).catch(() => {});
 
+  try {
+    const dashboardCache = require('../utils/dashboardCache');
+    dashboardCache.invalidateAdminDashboards(ctx.tenantId);
+  } catch {}
+
   return {
     replayed: false,
     upgrade: upgradeDoc,
@@ -716,6 +721,13 @@ async function activateDueScheduledUpgrades({ tenantId = null, now = new Date() 
     activatedCount += 1;
   }
 
+  if (activatedCount > 0) {
+    try {
+      const dashboardCache = require('../utils/dashboardCache');
+      dashboardCache.invalidateAdminDashboards(tenantId || null);
+    } catch {}
+  }
+
   return { activatedCount };
 }
 
@@ -767,6 +779,11 @@ async function cancelScheduledUpgrade({ tenantId, upgradeId, reason, user, reqMe
     ipAddress: reqMeta.ipAddress || '',
     userAgent: reqMeta.userAgent || '',
   }).catch(() => {});
+
+  try {
+    const dashboardCache = require('../utils/dashboardCache');
+    dashboardCache.invalidateAdminDashboards(upg.tenantId);
+  } catch {}
 
   return { upgrade: upg };
 }
