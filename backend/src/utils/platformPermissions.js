@@ -97,11 +97,12 @@ function requirePlatformPermission(permission) {
       });
     }
     try {
-      const { getCurrentSecurityPolicy } = require('./passwordPolicy');
-      const secPolicy = await getCurrentSecurityPolicy();
+      const { getCurrentSecurityPolicyStrict } = require('./passwordPolicy');
+      const secPolicy = await getCurrentSecurityPolicyStrict();
       const reqUrl = String(req.originalUrl || '');
       const isAllowedDuringMfaSetup =
         reqUrl.startsWith('/api/platform/auth/me') ||
+        reqUrl.startsWith('/api/platform/auth/step-up') ||
         (String(role).toUpperCase() === 'PLATFORM_OWNER' && reqUrl.startsWith('/api/platform/settings'));
       if (secPolicy.requirePlatformMfa && !req.user?.mfa?.enabled && !isAllowedDuringMfaSetup) {
         return res.status(403).json({
@@ -110,7 +111,28 @@ function requirePlatformPermission(permission) {
           message: 'Platform security policy requires MFA enrollment before accessing platform controls.',
         });
       }
-    } catch (_) {}
+    } catch (policyErr) {
+      // Fail closed (SEC-03): never silently bypass MFA enforcement when policy lookup fails.
+      try {
+        const incidentAlertService = require('../services/incidentAlertService');
+        incidentAlertService
+          .triggerDeduplicatedAlert({
+            code: 'MFA_POLICY_VERIFICATION_FAILED',
+            severity: 'CRITICAL',
+            service: 'platform-auth',
+            title: 'Platform MFA policy verification failed',
+            message: `Security policy could not be verified for ${String(req.originalUrl || 'platform route')}. Access was denied (fail-closed).`,
+          })
+          .catch(() => {});
+      } catch {
+        // Alert emission must never override the fail-closed 503 response.
+      }
+      return res.status(503).json({
+        success: false,
+        code: 'SECURITY_POLICY_UNAVAILABLE',
+        message: 'Security policy verification is temporarily unavailable. Access denied for safety.',
+      });
+    }
     const { runWithPlatformContext } = require('./tenantContext');
     return runWithPlatformContext(req.user, next);
   };

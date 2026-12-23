@@ -4,6 +4,7 @@ const platformController = require('../controllers/platformController');
 const { protect } = require('../middleware/authMiddleware');
 const { requirePlatformPermission } = require('../utils/platformPermissions');
 const { createRateLimiter } = require('../middleware/rateLimitMiddleware');
+const { ACTION_RISK_REGISTRY, issueStepUpToken, requireStepUp } = require('../services/stepUpAuthService');
 
 const platformLoginLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
@@ -28,6 +29,37 @@ router.use(
 );
 
 router.get('/auth/me', requirePlatformPermission(null), platformController.getMe);
+router.post(
+  '/auth/step-up',
+  requirePlatformPermission(null),
+  createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    max: process.env.NODE_ENV === 'test' ? 500 : 15,
+    keyPrefix: 'platform-step-up',
+    message: 'Too many step-up verification attempts. Please wait before retrying.',
+  }),
+  async (req, res, next) => {
+    try {
+      const { action, targetId = '', mfaCode = '', recoveryCode = '', password = '' } = req.body || {};
+      const result = await issueStepUpToken({
+        userId: req.user._id,
+        sessionId: req.user?.sessionId || req.headers['x-session-id'] || '',
+        action,
+        targetId,
+        mfaCode,
+        recoveryCode,
+        password,
+        req,
+      });
+      res.status(200).json({ success: true, ...result });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+router.get('/security/action-risk-registry', requirePlatformPermission('VIEW_DASHBOARD'), (req, res) => {
+  res.status(200).json({ success: true, actions: ACTION_RISK_REGISTRY });
+});
 router.get('/dashboard', requirePlatformPermission('VIEW_DASHBOARD'), platformController.getDashboard);
 router.get('/dashboard/export-csv', requirePlatformPermission('EXPORT_REVENUE'), platformController.exportDashboardCsv);
 router.get('/features', requirePlatformPermission('VIEW_DASHBOARD'), platformController.getFeatureCatalog);
@@ -64,7 +96,7 @@ router.post('/devices/:id/commands', requirePlatformPermission('MANAGE_DEVICE_FL
 router.post('/devices/:id/enable', requirePlatformPermission('MANAGE_DEVICE_FLEET'), platformController.enableDevice);
 router.post('/devices/:id/disable', requirePlatformPermission('MANAGE_DEVICE_FLEET'), platformController.disableDevice);
 router.post('/commands/:id/retry', requirePlatformPermission('MANAGE_DEVICE_FLEET'), platformController.retryDeviceCommand);
-router.post('/bridges/:id/revoke', requirePlatformPermission('MANAGE_DEVICE_FLEET'), platformController.revokeBridge);
+router.post('/bridges/:id/revoke', requirePlatformPermission('MANAGE_DEVICE_FLEET'), requireStepUp('BRIDGE_CREDENTIAL_REVOKE'), platformController.revokeBridge);
 
 // Support Tickets
 router.get('/support/tickets', requirePlatformPermission('MANAGE_SUPPORT'), platformController.listSupportTickets);
@@ -84,7 +116,7 @@ router.post('/users', requirePlatformPermission('MANAGE_PLATFORM_USERS'), platfo
 router.patch('/users/:id', requirePlatformPermission('MANAGE_PLATFORM_USERS'), platformController.updatePlatformUser);
 router.get('/users/:id/sessions', requirePlatformPermission('MANAGE_PLATFORM_USERS'), platformController.listUserSessions);
 router.post('/users/:id/revoke-sessions', requirePlatformPermission('MANAGE_PLATFORM_USERS'), platformController.revokeUserSessions);
-router.post('/users/:id/reset-mfa', requirePlatformPermission('MANAGE_PLATFORM_USERS'), platformController.resetUserMfa);
+router.post('/users/:id/reset-mfa', requirePlatformPermission('MANAGE_PLATFORM_USERS'), requireStepUp('PLATFORM_USER_MFA_RESET'), platformController.resetUserMfa);
 router.post('/tenants/:tenantId/users/:id/revoke-sessions', requirePlatformPermission('MANAGE_TENANTS'), platformController.revokeUserSessions);
 
 // Onboarding Overview
@@ -109,7 +141,7 @@ router.get('/security-activity', requirePlatformPermission('VIEW_AUDIT_LOGS'), p
 router.get('/security-activity/export-csv', requirePlatformPermission('VIEW_AUDIT_LOGS'), platformController.exportSecurityActivityCsv);
 router.get('/retention', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.getRetentionPlan);
 router.post('/retention/dry-run', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.runRetentionDryRun);
-router.post('/retention/run', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.executeRetentionCleanup);
+router.post('/retention/run', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), requireStepUp('RETENTION_EXECUTE'), platformController.executeRetentionCleanup);
 router.get('/health', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.getSystemHealth);
 router.get('/queues/health', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.getQueuesHealth);
 router.get('/queues/:queueName/failed', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.listQueueFailedJobs);
@@ -127,17 +159,17 @@ router.post('/migrations/:id/cancel', requirePlatformPermission('MANAGE_TENANTS'
 router.get('/devices/:id/diagnostics', requirePlatformPermission('VIEW_DEVICE_FLEET'), platformController.getDeviceDiagnostics);
 router.get('/communications/health', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.getCommunicationHealth);
 router.get('/billing/webhook-health', requirePlatformPermission('VIEW_BILLING'), platformController.getPaymentWebhookHealth);
-router.post('/billing/payments/:id/reconcile-refund', requirePlatformPermission('MANAGE_REFUNDS'), platformController.reconcilePendingRefund);
+router.post('/billing/payments/:id/reconcile-refund', requirePlatformPermission('MANAGE_REFUNDS'), requireStepUp('REFUND_RECONCILE'), platformController.reconcilePendingRefund);
 router.post('/billing/webhooks/:id/replay', requirePlatformPermission('MANAGE_REFUNDS'), platformController.replayFailedWebhook);
 router.get('/alerts', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.listOperationalAlerts);
 router.post('/alerts/:id/acknowledge', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.acknowledgeOperationalAlert);
 router.get('/incidents', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.listOperationalIncidents);
 router.post('/incidents', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.createOperationalIncident);
 router.patch('/incidents/:id', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.updateOperationalIncident);
-router.post('/maintenance/legacy-invoice-sync', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.runLegacyInvoiceMaintenance);
+router.post('/maintenance/legacy-invoice-sync', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), requireStepUp('LEGACY_INVOICE_MAINTENANCE'), platformController.runLegacyInvoiceMaintenance);
 router.get('/backups', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.getBackupStatus);
 router.post('/backups/run', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.runBackupNow);
-router.post('/backups/:backupId/verify-restore', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.verifyBackupRestore);
+router.post('/backups/:backupId/verify-restore', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), requireStepUp('BACKUP_RESTORE_VERIFY'), platformController.verifyBackupRestore);
 router.get('/settings', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.getPlatformSettings);
 router.put('/settings', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.updatePlatformSettings);
 router.post('/settings/test-integration', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.testPlatformIntegration);
