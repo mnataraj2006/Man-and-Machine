@@ -472,6 +472,14 @@ export default function MigrationResultsPanel({
                   {(syncSummary.queued || 0) + syncProcessingCount}
                 </div>
               </div>
+              {((syncSummary.outboxPending || 0) > 0 || (syncSummary.outboxProcessing || 0) > 0 || (syncSummary.outboxDeadLetter || 0) > 0) && (
+                <div className="p-2.5 rounded-md bg-amber-50 border border-amber-200 col-span-2">
+                  <div className="text-amber-800">Background Provisioning Outbox</div>
+                  <div className="text-xs font-medium text-amber-900 mt-0.5">
+                    Pending: {syncSummary.outboxPending || 0} · Processing: {syncSummary.outboxProcessing || 0} · Dead-letter: {syncSummary.outboxDeadLetter || 0}
+                  </div>
+                </div>
+              )}
               <div
                 className={`p-2.5 rounded-md border ${
                   (syncSummary.failed || 0) > 0
@@ -585,6 +593,11 @@ export default function MigrationResultsPanel({
               try {
                 const res = await migrationService.previewRollback(session._id);
                 setRollbackPreview(res.preview);
+              } catch (err) {
+                setSyncFeedback({
+                  tone: 'error',
+                  message: err?.response?.data?.message || err?.message || 'Failed to load rollback preview.',
+                });
               } finally {
                 setRollbackBusy(false);
               }
@@ -618,6 +631,11 @@ export default function MigrationResultsPanel({
                   setRollbackPreview(null);
                   if (onRefreshSession) await onRefreshSession(session._id);
                   await loadTabRecords();
+                } catch (err) {
+                  setSyncFeedback({
+                    tone: 'error',
+                    message: err?.response?.data?.message || err?.message || 'Rollback failed.',
+                  });
                 } finally {
                   setRollbackBusy(false);
                 }

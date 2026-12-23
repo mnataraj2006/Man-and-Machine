@@ -2832,7 +2832,7 @@ const computeSessionBiometricSyncSummary = async ({ sessionId, tenantId }) => {
     ...(employeeIds.length > 0 ? [{ employeeId: { $in: employeeIds } }] : []),
   ];
 
-  const [mappings, rawSyncJobs, enrollments] = await Promise.all([
+  const [mappings, rawSyncJobs, enrollments, outboxCounts] = await Promise.all([
     BiometricUserMapping.countDocuments({ tenantId, status: 'ACTIVE', $or: orTargetFilter }),
     BiometricDeviceSyncJob.find({ tenantId, $or: orTargetFilter })
       .select('deviceId biometricUserId status responseStatus createdAt updatedAt')
@@ -2841,7 +2841,26 @@ const computeSessionBiometricSyncSummary = async ({ sessionId, tenantId }) => {
     BiometricEnrollment.find({ tenantId, $or: orTargetFilter })
       .select('status enrollmentOrigin existingEnrollmentVerificationStatus faceEnrollmentStatus fingerprintEnrollmentStatus')
       .lean(),
+    OutboxEvent.aggregate([
+      {
+        $match: {
+          tenantId: new mongoose.Types.ObjectId(tenantId),
+          eventType: 'MIGRATION_BIOMETRIC_PROVISION',
+          'payload.sessionId': String(sessionId),
+        },
+      },
+      { $group: { _id: '$status', count: { $sum: 1 } } },
+    ]).catch(() => []),
   ]);
+
+  const outboxByStatus = {};
+  for (const row of outboxCounts || []) {
+    outboxByStatus[row._id] = row.count;
+  }
+  const outboxPending = outboxByStatus.PENDING || 0;
+  const outboxProcessing = outboxByStatus.PROCESSING || 0;
+  const outboxCompleted = outboxByStatus.COMPLETED || 0;
+  const outboxDeadLetter = outboxByStatus.DEAD_LETTER || 0;
 
   // Deduplicate jobs per (deviceId, biometricUserId) so retries/historical commands never inflate counts
   const syncJobsByAssoc = new Map();
@@ -2886,11 +2905,11 @@ const computeSessionBiometricSyncSummary = async ({ sessionId, tenantId }) => {
   ).length;
 
   let status = 'NOT_STARTED';
-  if (mappings === 0 && syncJobs.length === 0) {
+  if (mappings === 0 && syncJobs.length === 0 && outboxPending === 0 && outboxProcessing === 0) {
     status = 'NOT_STARTED';
-  } else if (failed > 0 && queued === 0 && processing === 0) {
+  } else if ((failed > 0 || outboxDeadLetter > 0) && queued === 0 && processing === 0 && outboxPending === 0 && outboxProcessing === 0) {
     status = acknowledged > 0 || existingRetained > 0 ? 'PARTIAL_FAILURE' : 'FAILED';
-  } else if (queued > 0 || processing > 0) {
+  } else if (queued > 0 || processing > 0 || outboxPending > 0 || outboxProcessing > 0) {
     status = 'PENDING_SYNC';
   } else if (unprocessed > 0 || (acknowledged === 0 && existingRetained === 0 && mappings > 0)) {
     status = 'SYNC_INCOMPLETE';
@@ -2906,6 +2925,10 @@ const computeSessionBiometricSyncSummary = async ({ sessionId, tenantId }) => {
     acknowledged,
     failed,
     unprocessed,
+    outboxPending,
+    outboxProcessing,
+    outboxCompleted,
+    outboxDeadLetter,
     existingRetained,
     physicalEnrollmentRequired,
     unknownEnrollmentStatus,

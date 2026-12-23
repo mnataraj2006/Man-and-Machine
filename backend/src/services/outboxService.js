@@ -92,6 +92,8 @@ async function processOutboxBatch({ limit = 10, handlerMap = null, leaseMs = 600
     }
     if (eventType) {
       claimFilter.eventType = eventType;
+    } else {
+      claimFilter.eventType = { $in: Object.keys(effectiveHandlers) };
     }
     const event = await OutboxEvent.findOneAndUpdate(
       claimFilter,
