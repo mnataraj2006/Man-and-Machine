@@ -836,9 +836,14 @@ async function createTenantExportJob({
     req,
   });
 
-  // When private S3-compatible object storage is configured, run the actual export pipeline
+  // When private S3-compatible object storage is configured, enqueue background export job
+  // instead of executing archive generation synchronously in the HTTP request
   if (s3Cfg.configured) {
-    job = await tenantExportPipeline.processTenantExportJob(exportId);
+    const { enqueueTenantExportBackground } = require('./platformPhase3OpsService');
+    const enq = await enqueueTenantExportBackground(exportId);
+    if (enq.queued) {
+      job = await TenantExportJob.findOne({ exportId });
+    }
   }
 
   return job;
@@ -856,7 +861,19 @@ async function retryTenantExportJob({ exportId, actorUser, req = null }) {
     err.statusCode = 409;
     throw err;
   }
-  const job = await tenantExportPipeline.processTenantExportJob(exportId);
+  const s3Cfg = s3BackupAdapter.getS3BackupConfig();
+  if (!s3Cfg.configured) {
+    existing.status = 'STORAGE_REQUIRED';
+    await existing.save();
+    return existing;
+  }
+  existing.status = 'PENDING';
+  existing.failureReason = '';
+  existing.progressPercent = 0;
+  await existing.save();
+  const { enqueueTenantExportBackground } = require('./platformPhase3OpsService');
+  const enq = await enqueueTenantExportBackground(exportId, { forceNewJobId: true });
+  const job = enq.queued ? await TenantExportJob.findOne({ exportId }) : existing;
   await recordDurablePlatformAudit({
     actorUserId: actorUser._id,
     actorName: actorUser.name,
@@ -866,7 +883,7 @@ async function retryTenantExportJob({ exportId, actorUser, req = null }) {
     targetEntity: 'TenantExportJob',
     targetId: job._id,
     tenantId: job.tenantId,
-    newState: { exportId, status: job.status },
+    newState: { exportId, status: job.status, queued: enq.queued },
     stepUpVerified: Boolean(req?.stepUpVerified),
     req,
   });

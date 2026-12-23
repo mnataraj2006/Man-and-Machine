@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, Bell, CheckCircle2, CreditCard, Database, GitMerge, RefreshCw, RotateCcw, ShieldAlert } from 'lucide-react';
 import platformService from '../../services/platformService';
+import { Phase3OperationsPanel } from './PlatformPhase3Panels.jsx';
 
 const OPS_TABS = [
   { id: 'incidents', label: 'Incidents & Alerts' },
@@ -408,6 +409,11 @@ export default function PlatformOperationsPanel({ onNotify, mode = 'all' }) {
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+      {mode !== 'incidents' && (
+        <div className="pt-4 border-t border-[var(--border-secondary)]">
+          <Phase3OperationsPanel />
         </div>
       )}
     </div>

@@ -13,6 +13,7 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react';
+import { FinancialReconciliationPanel } from './PlatformPhase3Panels.jsx';
 
 const formatCurrency = (val) => `₹${Number(val || 0).toLocaleString('en-IN')}`;
 const formatDate = (val) =>
@@ -805,6 +806,11 @@ export default function PlatformRevenueView({
       {/* Phase 2: Churn Analytics & Failed-Payment Follow-Up */}
       <div className="pt-4 border-t border-[var(--border-secondary)]">
         <ChurnAndDunningPanel />
+      </div>
+
+      {/* Phase 3: Read-Only Financial & Refund Reconciliation + Dry-Run Invoice Maintenance */}
+      <div className="pt-4 border-t border-[var(--border-secondary)]">
+        <FinancialReconciliationPanel />
       </div>
     </div>
   );

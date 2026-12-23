@@ -5,15 +5,9 @@
  * PO-24 (date-filtered churn, real sandbox exclusion, dunning run & dedupe),
  * and PO-30 (real feature mutation version recording, stale-version check & rollback).
  */
-process.env.NODE_ENV = 'test';
-process.env.MFA_ENCRYPTION_KEY = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
-process.env.JWT_SECRET = 'phase2_e2e_test_secret_minimum_32_chars_long';
-process.env.DISABLE_MONGO_TRANSACTIONS = '1';
-
 const assert = require('assert');
 const http = require('http');
-const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { createTestEnvironment } = require('./testEnvironment');
 
 const Tenant = require('../models/Tenant');
 const User = require('../models/User');
@@ -33,6 +27,8 @@ const platformService = require('../services/platformService');
 const publicReg = require('../services/publicGymRegistrationService');
 const entitlementService = require('../services/saasUsageEntitlementService');
 const emailProviderService = require('../services/emailProviderService');
+const tenantExportPipeline = require('../services/tenantExportPipeline');
+const { closeQueueConnections } = require('../jobs/queueRedis');
 
 function startMockS3Server() {
   const store = new Map();
@@ -86,7 +82,7 @@ function startMockS3Server() {
 }
 
 async function run() {
-  const mongod = await MongoMemoryServer.create();
+  const env = await createTestEnvironment({ name: 'platform_phase2_e2e' });
   const mockS3 = await startMockS3Server();
   process.env.S3_BACKUP_BUCKET = 'gymos-test-exports';
   process.env.S3_BACKUP_REGION = 'ap-south-1';
@@ -94,8 +90,6 @@ async function run() {
   process.env.S3_BACKUP_SECRET_ACCESS_KEY = 'test-secret-key';
   process.env.S3_BACKUP_ENDPOINT = mockS3.endpoint;
   process.env.S3_BACKUP_PREFIX = 'e2e/';
-
-  await mongoose.connect(mongod.getUri());
 
   try {
     const platformOwner = await User.create({
@@ -233,14 +227,17 @@ async function run() {
     // 3. PO-13: Real export pipeline, mock S3 upload, decrypt, content check
     // ------------------------------------------------------------------------
     console.log('3. E2E PO-13 actual data export pipeline...');
-    const jsonJob = await p2.createTenantExportJob({
+    const jsonJobReq = await p2.createTenantExportJob({
       tenantId: tenantA._id,
       datasets: ['tenant', 'branches', 'members'],
       format: 'JSON',
       purpose: 'Owner portability test',
       actorUser: platformOwner,
     });
-    assert.strictEqual(jsonJob.status, 'READY', 'Export must actually run and reach READY with mock S3');
+    assert.ok(['PENDING', 'QUEUED'].includes(jsonJobReq.status), 'HTTP create must enqueue or leave recoverable PENDING (not run sync)');
+    const jsonJob = await tenantExportPipeline.processTenantExportJob(jsonJobReq.exportId);
+    assert.strictEqual(jsonJob.status, 'READY', 'Worker must process export to READY');
+    assert.strictEqual(jsonJob.progressPercent, 100);
     assert.ok(jsonJob.remoteKey);
     assert.ok(jsonJob.manifest.sha256Checksum);
 
@@ -255,13 +252,14 @@ async function run() {
     assert.strictEqual(downloaded.job.downloadCount, 1);
     assert.ok(await PlatformAuditLog.exists({ action: 'TENANT_EXPORT_DOWNLOADED', tenantId: tenantA._id }));
 
-    const zipJob = await p2.createTenantExportJob({
+    const zipJobReq = await p2.createTenantExportJob({
       tenantId: tenantA._id,
       datasets: ['tenant', 'members'],
       format: 'ZIP',
       purpose: 'ZIP portability check',
       actorUser: platformOwner,
     });
+    const zipJob = await tenantExportPipeline.processTenantExportJob(zipJobReq.exportId);
     assert.strictEqual(zipJob.status, 'READY');
     const zipDl = await p2.downloadTenantExportArchive({ exportId: zipJob.exportId, actorUser: platformOwner });
     assert.strictEqual(zipDl.buffer.subarray(0, 2).toString('ascii'), 'PK', 'ZIP output must start with PK magic bytes');
@@ -463,21 +461,12 @@ async function run() {
     console.log('\nPASS: platformPhase2E2E.test.js');
   } finally {
     emailProviderService.resetEmailProviderAdapter();
-    try {
-      const { closeQueueRedis } = require('../jobs/queueRedis');
-      if (typeof closeQueueRedis === 'function') await closeQueueRedis();
-    } catch {}
-    try {
-      await mongoose.disconnect();
-    } catch {}
-    try {
-      await mongod.stop();
-    } catch {}
     if (typeof mockS3.server.closeAllConnections === 'function') {
       mockS3.server.closeAllConnections();
     }
     await new Promise((resolve) => mockS3.server.close(() => resolve()));
     http.globalAgent.destroy();
+    await env.cleanup();
   }
 }
 

@@ -374,24 +374,45 @@ async function generateTenantExportArchive({ tenantId, exportId, datasets, forma
 }
 
 async function processTenantExportJob(exportId) {
-  const job = await TenantExportJob.findOne({ exportId });
-  if (!job) {
+  const existing = await TenantExportJob.findOne({ exportId });
+  if (!existing) {
     const err = new Error(`Export job ${exportId} not found.`);
     err.statusCode = 404;
     throw err;
   }
   const s3Cfg = s3BackupAdapter.getS3BackupConfig();
   if (!s3Cfg.configured) {
-    job.status = 'STORAGE_REQUIRED';
-    job.storageTarget = 'NONE';
-    job.failureReason = `Durable private object storage is not configured (missing: ${s3Cfg.missingVars.join(', ')}).`;
-    await job.save();
-    return job;
+    existing.status = 'STORAGE_REQUIRED';
+    existing.storageTarget = 'NONE';
+    existing.failureReason = `Durable private object storage is not configured (missing: ${s3Cfg.missingVars.join(', ')}).`;
+    await existing.save();
+    return existing;
   }
 
-  job.status = 'PROCESSING';
-  job.failureReason = '';
-  await job.save();
+  // Atomic worker claim with lease so recovery cannot reclaim an actively processing job
+  const LEASE_DURATION_MS = 10 * 60 * 1000;
+  const now = new Date();
+  const job = await TenantExportJob.findOneAndUpdate(
+    {
+      exportId,
+      $or: [
+        { status: { $in: ['PENDING', 'QUEUED', 'FAILED'] } },
+        { status: { $in: ['PROCESSING', 'UPLOADING', 'VERIFYING'] }, leaseExpiresAt: { $lt: now } },
+      ],
+    },
+    {
+      $set: {
+        status: 'PROCESSING',
+        progressPercent: 10,
+        leaseExpiresAt: new Date(Date.now() + LEASE_DURATION_MS),
+        failureReason: '',
+      },
+    },
+    { returnDocument: 'after' }
+  );
+  if (!job) {
+    return existing;
+  }
 
   try {
     const archive = await generateTenantExportArchive({
@@ -401,6 +422,11 @@ async function processTenantExportJob(exportId) {
       format: job.format,
       dateRange: job.dateRange,
     });
+    job.progressPercent = 65;
+    job.status = 'UPLOADING';
+    job.leaseExpiresAt = new Date(Date.now() + LEASE_DURATION_MS);
+    await job.save();
+
     const remoteKey = `${s3Cfg.prefix}tenant-exports/${String(job.tenantId)}/${job.exportId}.${archive.fileExtension}.enc`;
     await s3BackupAdapter.uploadEncryptedArchive({
       key: remoteKey,
@@ -408,7 +434,14 @@ async function processTenantExportJob(exportId) {
       sha256Checksum: archive.encryptedSha256,
     });
 
+    job.status = 'VERIFYING';
+    job.progressPercent = 90;
+    job.leaseExpiresAt = new Date(Date.now() + LEASE_DURATION_MS);
+    await job.save();
+
     job.status = 'READY';
+    job.progressPercent = 100;
+    job.leaseExpiresAt = null;
     job.storageTarget = 'S3_OBJECT_STORAGE';
     job.remoteKey = remoteKey;
     job.manifest = archive.manifest;
@@ -418,6 +451,7 @@ async function processTenantExportJob(exportId) {
     return job;
   } catch (err) {
     job.status = 'FAILED';
+    job.leaseExpiresAt = null;
     job.failureReason = String(err.message || 'Export processing failed.').slice(0, 400);
     await job.save();
     throw err;
@@ -489,11 +523,86 @@ async function downloadTenantExportArchive({ exportId, actorUser, req = null }) 
 }
 
 async function expireOldTenantExports(now = new Date()) {
-  const result = await TenantExportJob.updateMany(
-    { status: { $in: ['READY', 'PENDING', 'STORAGE_REQUIRED'] }, expiresAt: { $lt: now } },
-    { $set: { status: 'EXPIRED' } }
+  const s3Cfg = s3BackupAdapter.getS3BackupConfig();
+  const expiredJobs = await TenantExportJob.find({
+    $or: [
+      { status: { $in: ['READY', 'PENDING', 'QUEUED', 'STORAGE_REQUIRED'] }, expiresAt: { $lt: now } },
+      { remoteCleanupPending: true, remoteKey: { $ne: '' } },
+    ],
+  })
+    .select('_id exportId remoteKey')
+    .lean();
+
+  let remoteDeletedCount = 0;
+  let cleanupPendingCount = 0;
+  let expiredCount = 0;
+
+  for (const j of expiredJobs) {
+    if (!j.remoteKey) {
+      await TenantExportJob.updateOne({ _id: j._id }, { $set: { status: 'EXPIRED', remoteCleanupPending: false } });
+      expiredCount += 1;
+      continue;
+    }
+    if (!s3Cfg.configured) {
+      // Retain remoteKey and mark cleanup pending until storage is available
+      await TenantExportJob.updateOne({ _id: j._id }, { $set: { status: 'EXPIRED', remoteCleanupPending: true } });
+      cleanupPendingCount += 1;
+      expiredCount += 1;
+      continue;
+    }
+    try {
+      const del = await s3BackupAdapter.deleteEncryptedArchive({ key: j.remoteKey });
+      if (del && del.deleted) {
+        await TenantExportJob.updateOne(
+          { _id: j._id },
+          { $set: { status: 'EXPIRED', remoteKey: '', remoteCleanupPending: false } }
+        );
+        remoteDeletedCount += 1;
+      } else {
+        await TenantExportJob.updateOne({ _id: j._id }, { $set: { status: 'EXPIRED', remoteCleanupPending: true } });
+        cleanupPendingCount += 1;
+      }
+      expiredCount += 1;
+    } catch (err) {
+      console.warn(`[PO-13] Failed to delete expired export object ${j.remoteKey}; retaining for retry:`, err.message);
+      await TenantExportJob.updateOne({ _id: j._id }, { $set: { status: 'EXPIRED', remoteCleanupPending: true } });
+      cleanupPendingCount += 1;
+      expiredCount += 1;
+    }
+  }
+
+  return { expiredCount, remoteDeletedCount, cleanupPendingCount };
+}
+
+async function recoverStaleAndPendingExports({ staleAfterMs = 15 * 60 * 1000 } = {}) {
+  const now = new Date();
+  const cutoff = new Date(Date.now() - staleAfterMs);
+  // Only reclaim jobs whose lease expired (or legacy jobs without a lease past staleAfterMs)
+  const recovered = await TenantExportJob.updateMany(
+    {
+      status: { $in: ['PROCESSING', 'UPLOADING', 'VERIFYING'] },
+      $or: [
+        { leaseExpiresAt: { $ne: null, $lt: now } },
+        { leaseExpiresAt: null, updatedAt: { $lt: cutoff } },
+      ],
+    },
+    { $set: { status: 'PENDING', progressPercent: 0, leaseExpiresAt: null, failureReason: 'Recovered expired worker lease.' } }
   );
-  return { expiredCount: result.modifiedCount || 0 };
+  const pendingJobs = await TenantExportJob.find({ status: 'PENDING' })
+    .select('exportId')
+    .limit(50)
+    .lean();
+  const { enqueueTenantExportBackground } = require('./platformPhase3OpsService');
+  let reEnqueuedCount = 0;
+  for (const pj of pendingJobs) {
+    const res = await enqueueTenantExportBackground(pj.exportId, { forceNewJobId: true });
+    if (res.queued) reEnqueuedCount += 1;
+  }
+  return {
+    recoveredStaleCount: recovered.modifiedCount || 0,
+    pendingFound: pendingJobs.length,
+    reEnqueuedCount,
+  };
 }
 
 module.exports = {
@@ -505,4 +614,5 @@ module.exports = {
   processTenantExportJob,
   downloadTenantExportArchive,
   expireOldTenantExports,
+  recoverStaleAndPendingExports,
 };
