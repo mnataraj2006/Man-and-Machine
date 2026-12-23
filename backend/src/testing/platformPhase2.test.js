@@ -69,6 +69,32 @@ async function run() {
       .catch((e) => e);
     assert.ok(dupErr instanceof Error, 'Concurrent ownership transfer must be prevented');
 
+    // Cross-tenant recipient & platform staff rejected
+    const staffErr = await p2
+      .initiateOwnershipTransfer({
+        tenantId: tenant._id,
+        recipientEmail: ownerUser.email,
+        reason: 'Invalid staff target',
+        actorUser: ownerUser,
+      })
+      .catch((e) => e);
+    assert.strictEqual(staffErr.statusCode, 400, 'Platform staff cannot become gym owner');
+
+    // Executing unaccepted non-recovery transfer rejected with 409
+    const unacceptedErr = await p2
+      .executeOwnershipTransfer({
+        transferId: transfer._id,
+        reason: 'Premature execute',
+        actorUser: ownerUser,
+      })
+      .catch((e) => e);
+    assert.strictEqual(unacceptedErr.statusCode, 409, 'Unaccepted transfer must not execute');
+
+    // Mark READY_FOR_TRANSFER after acceptance and execute
+    transfer.status = 'READY_FOR_TRANSFER';
+    transfer.recipientAcceptedAt = new Date();
+    await transfer.save();
+
     const executed = await p2.executeOwnershipTransfer({
       transferId: transfer._id,
       reason: 'Verified sale agreement',
@@ -92,12 +118,25 @@ async function run() {
     assert.strictEqual(offb.stage, 'INITIATED');
     assert.strictEqual(offb.snapshot.membersCount, 1);
     await p2.toggleRetentionHold({ offboardingId: offb._id, hold: true, reason: 'Tax audit', actorUser: ownerUser });
+    // Invalid direct jump INITIATED -> ARCHIVED blocked by state machine
+    const badJumpErr = await p2
+      .advanceOffboardingStage({ offboardingId: offb._id, nextStage: 'ARCHIVED', note: 'Bypass', actorUser: ownerUser })
+      .catch((e) => e);
+    assert.strictEqual(badJumpErr.statusCode, 400, 'State machine must block INITIATED -> ARCHIVED');
+
+    // Walk valid state transitions
+    await p2.advanceOffboardingStage({ offboardingId: offb._id, nextStage: 'REVIEWED', note: 'Reviewed', actorUser: ownerUser });
+    await p2.advanceOffboardingStage({ offboardingId: offb._id, nextStage: 'SCHEDULED', note: 'Scheduled', actorUser: ownerUser });
+    await p2.advanceOffboardingStage({ offboardingId: offb._id, nextStage: 'RESTRICTED', note: 'Restricted', actorUser: ownerUser });
+    await p2.advanceOffboardingStage({ offboardingId: offb._id, nextStage: 'ARCHIVED', note: 'Archived safely', actorUser: ownerUser });
+    assert.strictEqual((await Tenant.findById(tenant._id).lean()).status, 'ARCHIVED');
+
+    // Retention hold blocks ARCHIVED -> COMPLETED with 409
     const holdErr = await p2
       .advanceOffboardingStage({ offboardingId: offb._id, nextStage: 'COMPLETED', note: 'Attempt complete', actorUser: ownerUser })
       .catch((e) => e);
     assert.strictEqual(holdErr.statusCode, 409, 'Retention hold must block completion');
-    await p2.advanceOffboardingStage({ offboardingId: offb._id, nextStage: 'ARCHIVED', note: 'Archived safely', actorUser: ownerUser });
-    assert.strictEqual((await Tenant.findById(tenant._id).lean()).status, 'ARCHIVED');
+
     await p2.advanceOffboardingStage({ offboardingId: offb._id, nextStage: 'RESTORED', note: 'Customer returned', actorUser: ownerUser });
     assert.strictEqual((await Tenant.findById(tenant._id).lean()).status, 'ACTIVE');
     console.log('   ✓ PO-12 verified.');

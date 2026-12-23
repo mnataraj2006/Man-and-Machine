@@ -34,6 +34,7 @@ const customerOffboardingSchema = new mongoose.Schema(
       devicesCount: { type: Number, default: 0 },
       subscriptionStatus: { type: String, default: '' },
       outstandingBalance: { type: Number, default: 0 },
+      previousTenantStatus: { type: String, default: '' },
     },
     initiatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     completedAt: { type: Date, default: null },

@@ -19,7 +19,20 @@ const FeatureConfigVersion = require('../models/FeatureConfigVersion');
 const DunningPolicy = require('../models/DunningPolicy');
 const { invalidateAuthUserCache } = require('../middleware/authMiddleware');
 const { recordDurablePlatformAudit } = require('./durablePlatformAuditService');
+const { isPlatformRole } = require('../utils/platformPermissions');
 const s3BackupAdapter = require('./s3BackupAdapter');
+
+const ALLOWED_OFFBOARDING_TRANSITIONS = {
+  INITIATED: ['REVIEWED', 'CANCELLED', 'RESTORED'],
+  REVIEWED: ['SCHEDULED', 'EXPORTED', 'CANCELLED', 'RESTORED'],
+  SCHEDULED: ['EXPORTED', 'RESTRICTED', 'CANCELLED', 'RESTORED'],
+  EXPORTED: ['RESTRICTED', 'ARCHIVED', 'CANCELLED', 'RESTORED'],
+  RESTRICTED: ['ARCHIVED', 'RESTORED', 'CANCELLED'],
+  ARCHIVED: ['COMPLETED', 'RESTORED'],
+  COMPLETED: [],
+  CANCELLED: [],
+  RESTORED: [],
+};
 
 const EXPORTABLE_DATASETS = [
   'tenant',
@@ -105,6 +118,18 @@ async function initiateOwnershipTransfer({
   }
 
   const existingRecipient = await User.findOne({ email: cleanEmail }).lean();
+  if (existingRecipient) {
+    if (isPlatformRole(existingRecipient.role)) {
+      const err = new Error('Platform staff accounts cannot be assigned as gym owners.');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (existingRecipient.tenantId && String(existingRecipient.tenantId) !== String(tenant._id)) {
+      const err = new Error('Recipient belongs to another unrelated gym tenant.');
+      err.statusCode = 403;
+      throw err;
+    }
+  }
   const transfer = await OwnershipTransfer.create({
     tenantId: tenant._id,
     currentOwnerId: currentOwner._id,
@@ -188,9 +213,18 @@ async function executeOwnershipTransfer({ transferId, reason = '', actorUser, re
     err.statusCode = 409;
     throw err;
   }
-  if (!['READY_FOR_TRANSFER', 'AWAITING_RECIPIENT_ACCEPTANCE', 'AWAITING_CONFIRMATION'].includes(transfer.status)) {
-    const err = new Error(`Transfer in status ${transfer.status} cannot be executed.`);
-    err.statusCode = 400;
+  if (transfer.status !== 'READY_FOR_TRANSFER' && !transfer.isRecoveryTransfer) {
+    const err = new Error(
+      `Transfer must be accepted and confirmed (READY_FOR_TRANSFER) before execution. Current status: ${transfer.status}.`
+    );
+    err.statusCode = 409;
+    throw err;
+  }
+  if (transfer.expiresAt && new Date(transfer.expiresAt) < new Date()) {
+    transfer.status = 'EXPIRED';
+    await transfer.save();
+    const err = new Error('Ownership transfer request has expired.');
+    err.statusCode = 410;
     throw err;
   }
 
@@ -325,6 +359,7 @@ async function initiateOffboarding({
       devicesCount,
       subscriptionStatus: sub?.status || 'NONE',
       outstandingBalance,
+      previousTenantStatus: tenant.status || 'ACTIVE',
     },
     initiatedBy: actorUser._id,
     timeline: [{ stage: 'INITIATED', actorUserId: actorUser._id, note: String(reason).trim() }],
@@ -355,9 +390,9 @@ async function advanceOffboardingStage({ offboardingId, nextStage, note = '', ac
     err.statusCode = 404;
     throw err;
   }
-  const allowed = ['REVIEWED', 'SCHEDULED', 'EXPORTED', 'RESTRICTED', 'ARCHIVED', 'COMPLETED', 'CANCELLED', 'RESTORED'];
-  if (!allowed.includes(nextStage)) {
-    const err = new Error(`Invalid offboarding stage: ${nextStage}`);
+  const allowedNext = ALLOWED_OFFBOARDING_TRANSITIONS[rec.stage] || [];
+  if (!allowedNext.includes(nextStage)) {
+    const err = new Error(`Invalid offboarding transition: ${rec.stage} → ${nextStage}.`);
     err.statusCode = 400;
     throw err;
   }
@@ -368,6 +403,10 @@ async function advanceOffboardingStage({ offboardingId, nextStage, note = '', ac
   }
 
   const prevStage = rec.stage;
+  const tenantDoc = await Tenant.findById(rec.tenantId).select('status').lean();
+  if (!rec.snapshot.previousTenantStatus && tenantDoc?.status) {
+    rec.snapshot.previousTenantStatus = tenantDoc.status;
+  }
   rec.stage = nextStage;
   if (nextStage === 'COMPLETED') rec.completedAt = new Date();
   if (nextStage === 'CANCELLED') rec.cancelledAt = new Date();
@@ -381,7 +420,8 @@ async function advanceOffboardingStage({ offboardingId, nextStage, note = '', ac
   } else if (nextStage === 'ARCHIVED') {
     await Tenant.findByIdAndUpdate(rec.tenantId, { status: 'ARCHIVED' });
   } else if (nextStage === 'RESTORED' || nextStage === 'CANCELLED') {
-    await Tenant.findByIdAndUpdate(rec.tenantId, { status: 'ACTIVE' });
+    const restoreStatus = rec.snapshot.previousTenantStatus || 'ACTIVE';
+    await Tenant.findByIdAndUpdate(rec.tenantId, { status: restoreStatus });
   }
 
   await recordDurablePlatformAudit({
@@ -629,15 +669,15 @@ async function validateAndQuoteCoupon({
     err.statusCode = 400;
     throw err;
   }
-  if (coupon.eligiblePlanIds?.length > 0 && planId) {
-    if (!coupon.eligiblePlanIds.map(String).includes(String(planId))) {
+  if (coupon.eligiblePlanIds?.length > 0) {
+    if (!planId || !coupon.eligiblePlanIds.map(String).includes(String(planId))) {
       const err = new Error('This coupon is not eligible for the selected plan.');
       err.statusCode = 400;
       throw err;
     }
   }
-  if (coupon.eligibleBillingIntervals?.length > 0 && billingInterval) {
-    if (!coupon.eligibleBillingIntervals.includes(String(billingInterval).toUpperCase())) {
+  if (coupon.eligibleBillingIntervals?.length > 0) {
+    if (!billingInterval || !coupon.eligibleBillingIntervals.includes(String(billingInterval).toUpperCase())) {
       const err = new Error('This coupon is not eligible for the selected billing cycle.');
       err.statusCode = 400;
       throw err;
@@ -719,13 +759,14 @@ async function getChurnAnalytics({ months = 6 } = {}) {
     SaasPayment.find({ environment: 'LIVE', status: 'CAPTURED' }).select('amount createdAt').lean(),
   ]);
 
-  const totalSubscribed = subscriptions.length;
-  const activePaying = subscriptions.filter((s) => s.status === 'ACTIVE').length;
-  const trialing = subscriptions.filter((s) => s.status === 'TRIALING').length;
-  const cancelled = subscriptions.filter((s) => s.status === 'CANCELLED').length;
-  const expired = subscriptions.filter((s) => s.status === 'EXPIRED').length;
-  const suspended = subscriptions.filter((s) => s.status === 'SUSPENDED').length;
-  const pastDue = subscriptions.filter((s) => ['PAST_DUE', 'GRACE_PERIOD'].includes(s.status)).length;
+  const activeSubs = subscriptions.filter((s) => s.status === 'ACTIVE' && Number(s?.planSnapshot?.agreedPrice || 0) > 0);
+  const totalSubscribed = new Set(subscriptions.map((s) => String(s.tenantId))).size;
+  const activePaying = new Set(activeSubs.map((s) => String(s.tenantId))).size;
+  const trialing = new Set(subscriptions.filter((s) => s.status === 'TRIALING').map((s) => String(s.tenantId))).size;
+  const cancelled = new Set(subscriptions.filter((s) => s.status === 'CANCELLED').map((s) => String(s.tenantId))).size;
+  const expired = new Set(subscriptions.filter((s) => s.status === 'EXPIRED').map((s) => String(s.tenantId))).size;
+  const suspended = new Set(subscriptions.filter((s) => s.status === 'SUSPENDED').map((s) => String(s.tenantId))).size;
+  const pastDue = new Set(subscriptions.filter((s) => ['PAST_DUE', 'GRACE_PERIOD'].includes(s.status)).map((s) => String(s.tenantId))).size;
 
   const monthlyValue = (s) => {
     const price = Number(s?.planSnapshot?.agreedPrice || 0);
@@ -912,13 +953,22 @@ async function rollbackFeatureConfigVersion({ versionNumber, reason, actorUser, 
   let currentDoc = null;
   if (target.scope === 'GLOBAL_FEATURE' && target.featureKey) {
     currentDoc = await SaasFeature.findOne({ key: target.featureKey });
-    if (currentDoc && target.previousState && typeof target.previousState === 'object') {
+    if (!currentDoc) {
+      const err = new Error(`Target feature ${target.featureKey} no longer exists; rollback aborted.`);
+      err.statusCode = 404;
+      throw err;
+    }
+    if (target.previousState && typeof target.previousState === 'object') {
       if (target.previousState.isActive !== undefined) {
         currentDoc.isActive = Boolean(target.previousState.isActive);
       }
       currentDoc.updatedBy = actorUser._id;
       await currentDoc.save();
     }
+  } else {
+    const err = new Error(`Rollback for scope ${target.scope} requires manual target verification.`);
+    err.statusCode = 400;
+    throw err;
   }
 
   // Create a NEW version entry rather than erasing history
