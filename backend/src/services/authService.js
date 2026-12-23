@@ -200,9 +200,10 @@ const registerClient = async ({
     };
   }
 
+  const { getCurrentSecurityPolicy } = require('../utils/passwordPolicy');
+  const secPolicy = await getCurrentSecurityPolicy();
   const loginTenantId = user.tenantId?._id || user.tenantId || user.branchId?.tenantId || null;
   const token = generateToken(user._id, user.tokenVersion || 0, loginTenantId, `${secPolicy.sessionExpirationMinutes}m`);
-  const mfaSetupRequired = Boolean(isPlatform && secPolicy.requirePlatformMfa && !user.mfa?.enabled);
 
   return {
     pendingApproval: false,
