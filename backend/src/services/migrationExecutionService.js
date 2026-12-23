@@ -2518,11 +2518,17 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
   }
 
   // Post-execution database & financial reconciliation
-  const [totalStagingCount, processedCount, failedCount, skippedCount, createdPaymentRecs] = await Promise.all([
+  const [totalStagingCount, processedCount, failedCount, skippedCount, excludedCount, createdPaymentRecs] = await Promise.all([
     MigrationStagingRecord.countDocuments({ sessionId: session._id, tenantId }),
     MigrationStagingRecord.countDocuments({ sessionId: session._id, tenantId, executionStatus: 'PROCESSED' }),
     MigrationStagingRecord.countDocuments({ sessionId: session._id, tenantId, executionStatus: 'FAILED' }),
     MigrationStagingRecord.countDocuments({ sessionId: session._id, tenantId, executionStatus: 'SKIPPED' }),
+    MigrationStagingRecord.countDocuments({
+      sessionId: session._id,
+      tenantId,
+      executionStatus: 'PENDING',
+      validationStatus: { $in: ['DUPLICATE', 'INVALID', 'SKIPPED'] },
+    }),
     MigrationStagingRecord.find({
       sessionId: session._id,
       tenantId,
@@ -2573,6 +2579,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
         'progress.succeeded': processedCount,
         'progress.failed': failedCount,
         'progress.skipped': skippedCount,
+        'previewSummary.excludedCount': excludedCount,
         'progress.completedAt': new Date(),
         'executionLease.ownerId': null,
         'executionLease.expiresAt': null,

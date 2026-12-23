@@ -328,7 +328,8 @@ export default function UnifiedMigrationHistory({
           <button
             type="button"
             role="menuitem"
-            onClick={() => {
+            onClick={(e) => {
+              e.stopPropagation();
               setOpenMenuId(null);
               onViewReport(s);
             }}
@@ -342,7 +343,8 @@ export default function UnifiedMigrationHistory({
           <button
             type="button"
             role="menuitem"
-            onClick={() => {
+            onClick={(e) => {
+              e.stopPropagation();
               setOpenMenuId(null);
               onResumeSession(s);
             }}
@@ -356,14 +358,15 @@ export default function UnifiedMigrationHistory({
           <button
             type="button"
             role="menuitem"
-            onClick={() => {
+            onClick={(e) => {
+              e.stopPropagation();
               setOpenMenuId(null);
               onDownloadErrors(s);
             }}
             className="w-full px-3.5 py-2 flex items-center gap-2 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] cursor-pointer text-left"
           >
             <Download className="w-4 h-4 text-slate-400" />
-            Download Report
+            Download Error Report
           </button>
         )}
         {canRetryFailed && onRetryFailed && (

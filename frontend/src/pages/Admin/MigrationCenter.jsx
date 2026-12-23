@@ -196,13 +196,34 @@ export default function MigrationCenter() {
     return () => window.removeEventListener('mm:device-status-updated', onDeviceStatus);
   }, []);
 
+const resolveStepForSession = (sess, viewMode = 'auto') => {
+  if (!sess) return 1;
+  if (viewMode === 'report') return 5;
+  if (['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'ROLLED_BACK', 'RUNNING'].includes(sess.status)) return 5;
+  return Math.min(4, Math.max(2, Number(sess.currentStep || 2)));
+};
+
+const sessionReqSeqRef = useRef(0);
+
   const refreshActiveSession = useCallback(async (id, overrides = {}) => {
     const sid = id || activeSession?._id || searchParams.get('sessionId');
-    if (!sid) return;
-    const reqPage = overrides.page ?? stagingPage;
+    if (!sid) return null;
+    const isSwitchingSession = String(sid) !== String(activeSession?._id || '');
+    if (isSwitchingSession) {
+      setReconciliationSummary(null);
+      setBiometricSyncSummary(null);
+      setStagingRecords([]);
+      setStagingTotal(0);
+      setStagingTotalPages(1);
+      setSelectedStagingIds([]);
+      setExtractedPlans([]);
+      setPlanMappings({});
+    }
+    const reqSeq = ++sessionReqSeqRef.current;
+    const reqPage = overrides.page ?? (isSwitchingSession ? 1 : stagingPage);
     const reqPageSize = overrides.limit ?? stagingPageSize;
-    const reqClass = overrides.classification ?? classificationFilter;
-    const reqSearch = overrides.search ?? appliedSearch;
+    const reqClass = overrides.classification ?? (isSwitchingSession ? 'ALL' : classificationFilter);
+    const reqSearch = overrides.search ?? (isSwitchingSession ? '' : appliedSearch);
     const reqSortBy = overrides.sortBy ?? stagingSortBy;
     const reqSortOrder = overrides.sortOrder ?? stagingSortOrder;
     setStagingLoading(true);
@@ -220,16 +241,18 @@ export default function MigrationCenter() {
         migrationService.getSessionPlans(sid).catch(() => ({ extractedPlans: [], existingPlans: [], planMappings: {} })),
         migrationService.getBiometricSyncStatus(sid).catch(() => ({ biometricSyncSummary: null })),
       ]);
+      // Drop stale response if user switched to another session while this request was in flight
+      if (reqSeq !== sessionReqSeqRef.current) return null;
       const sess = sessRes.session;
       setActiveSession(sess);
       setStagingRecords(stgRes.records || []);
       setStagingTotal(stgRes.total ?? (stgRes.records || []).length);
       setStagingTotalPages(stgRes.totalPages || 1);
-      if (stgRes.reconciliationSummary) setReconciliationSummary(stgRes.reconciliationSummary);
+      setReconciliationSummary(stgRes.reconciliationSummary || null);
       setExtractedPlans(planRes.extractedPlans || []);
       setExistingPlans(planRes.existingPlans || []);
       setPlanMappings(planRes.planMappings || sess?.config?.planMappings || {});
-      if (syncRes.biometricSyncSummary) setBiometricSyncSummary(syncRes.biometricSyncSummary);
+      setBiometricSyncSummary(syncRes.biometricSyncSummary || null);
       if (sess?.config?.destinationBranchId) setSelectedBranchId(String(sess.config.destinationBranchId));
       if (Array.isArray(sess?.config?.selectedDeviceIds)) {
         setSelectedDeviceIds(sess.config.selectedDeviceIds.map((d) => String(d)));
@@ -238,10 +261,15 @@ export default function MigrationCenter() {
         setSyncBiometrics(sess.config.syncBiometricsAfterMigration);
       }
       if (searchParams.get('sessionId') !== String(sid)) {
-        setSearchParams({ sessionId: String(sid) }, { replace: true });
+        const nextParams = new URLSearchParams(searchParams);
+        nextParams.set('sessionId', String(sid));
+        setSearchParams(nextParams, { replace: true });
       }
+      return sess;
     } finally {
-      setStagingLoading(false);
+      if (reqSeq === sessionReqSeqRef.current) {
+        setStagingLoading(false);
+      }
     }
   }, [activeSession?._id, searchParams, setSearchParams, stagingPage, stagingPageSize, classificationFilter, appliedSearch, stagingSortBy, stagingSortOrder]);
 
@@ -301,10 +329,29 @@ export default function MigrationCenter() {
 
   useEffect(() => {
     const initialSid = searchParams.get('sessionId');
-    if (initialSid && !activeSession) {
-      refreshActiveSession(initialSid).then(() => setStep(2)).catch(() => {});
+    const viewMode = searchParams.get('view') || 'auto';
+    if (initialSid && String(activeSession?._id || '') !== String(initialSid)) {
+      refreshActiveSession(initialSid)
+        .then((sess) => {
+          if (!sess) return;
+          const mType = String(sess.migrationType || 'MEMBERS').toUpperCase();
+          if (mType === 'FINANCE') {
+            setFinanceSessionId(sess._id);
+            setActiveTab('finance');
+            setFinanceWizardOpen(true);
+          } else if (mType === 'STAFF') {
+            setStaffSessionId(sess._id);
+            setActiveTab('employees');
+            setStaffWizardOpen(true);
+          } else {
+            setActiveTab('members');
+            setMemberWizardOpen(true);
+            setStep(resolveStepForSession(sess, viewMode));
+          }
+        })
+        .catch(() => {});
     }
-  }, [searchParams, activeSession, refreshActiveSession]);
+  }, [searchParams, activeSession?._id, refreshActiveSession]);
 
   // Poll while RUNNING
   useEffect(() => {
@@ -694,28 +741,37 @@ export default function MigrationCenter() {
     setSearchParams(nextParams);
   };
 
-  const handleOpenMigrationSession = (s) => {
+  const handleOpenMigrationSession = (s, viewMode = 'auto') => {
     const mType = String(s?.migrationType || 'MEMBERS').toUpperCase();
-    const isFinished = ['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'ROLLED_BACK'].includes(s.status);
+    const isFinished = ['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'ROLLED_BACK', 'RUNNING'].includes(s.status);
+    const effectiveView = viewMode === 'auto' ? (isFinished ? 'report' : 'resume') : viewMode;
     if (mType === 'FINANCE') {
       setFinanceSessionId(s._id);
       setActiveTab('finance');
       setFinanceWizardOpen(true);
-      setSearchParams({ tab: 'finance' });
+      setSearchParams({ tab: 'finance', sessionId: String(s._id), view: effectiveView });
     } else if (mType === 'STAFF') {
       setStaffSessionId(s._id);
       setActiveTab('employees');
       setStaffWizardOpen(true);
-      setSearchParams({ tab: 'employees' });
+      setSearchParams({ tab: 'employees', sessionId: String(s._id), view: effectiveView });
     } else {
       setActiveTab('members');
       setMemberWizardOpen(true);
-      setSearchParams({ tab: 'members', sessionId: s._id });
-      refreshActiveSession(s._id).then(() => {
-        setStep(isFinished ? 5 : Math.min(4, Math.max(2, Number(s.currentStep || 2))));
+      setStagingPage(1);
+      setClassificationFilter('ALL');
+      setMemberSearch('');
+      setAppliedSearch('');
+      setSelectedStagingIds([]);
+      setSearchParams({ tab: 'members', sessionId: String(s._id), view: effectiveView });
+      refreshActiveSession(s._id, { page: 1, classification: 'ALL', search: '' }).then((sess) => {
+        if (sess) setStep(resolveStepForSession(sess, effectiveView));
       });
     }
   };
+
+  const handleViewReport = (s) => handleOpenMigrationSession(s, 'report');
+  const handleResumeSession = (s) => handleOpenMigrationSession(s, 'resume');
 
   const handleDownloadSessionErrors = async (s) => {
     try {
@@ -1310,8 +1366,8 @@ export default function MigrationCenter() {
               title=""
               compact
               maxRows={8}
-              onViewReport={handleOpenMigrationSession}
-              onResumeSession={handleOpenMigrationSession}
+              onViewReport={handleViewReport}
+              onResumeSession={handleResumeSession}
               onDownloadErrors={handleDownloadSessionErrors}
               onRetryFailed={handleRetrySessionFailed}
               onCancelSession={handleCancelMigrationSession}
@@ -1332,8 +1388,8 @@ export default function MigrationCenter() {
           stats={employeeStats}
           sessions={sessions}
           branches={branches}
-          onViewReport={handleOpenMigrationSession}
-          onResumeSession={handleOpenMigrationSession}
+          onViewReport={handleViewReport}
+          onResumeSession={handleResumeSession}
           onDownloadErrors={handleDownloadSessionErrors}
           onRetryFailed={handleRetrySessionFailed}
           onCancelSession={handleCancelMigrationSession}
@@ -1369,8 +1425,8 @@ export default function MigrationCenter() {
           stats={financeStats}
           sessions={sessions}
           branches={branches}
-          onViewReport={handleOpenMigrationSession}
-          onResumeSession={handleOpenMigrationSession}
+          onViewReport={handleViewReport}
+          onResumeSession={handleResumeSession}
           onDownloadErrors={handleDownloadSessionErrors}
           onRetryFailed={handleRetrySessionFailed}
           onCancelSession={handleCancelMigrationSession}
@@ -1405,8 +1461,8 @@ export default function MigrationCenter() {
           stats={memberStats}
           sessions={sessions}
           branches={branches}
-          onViewReport={handleOpenMigrationSession}
-          onResumeSession={handleOpenMigrationSession}
+          onViewReport={handleViewReport}
+          onResumeSession={handleResumeSession}
           onDownloadErrors={handleDownloadSessionErrors}
           onRetryFailed={handleRetrySessionFailed}
           onCancelSession={handleCancelMigrationSession}
@@ -2325,8 +2381,8 @@ export default function MigrationCenter() {
           sessions={sessions}
           branches={branches}
           title="Migration History"
-          onViewReport={handleOpenMigrationSession}
-          onResumeSession={handleOpenMigrationSession}
+          onViewReport={handleViewReport}
+          onResumeSession={handleResumeSession}
           onDownloadErrors={handleDownloadSessionErrors}
           onRetryFailed={handleRetrySessionFailed}
           onCancelSession={handleCancelMigrationSession}
