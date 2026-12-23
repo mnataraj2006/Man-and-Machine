@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Download, AlertTriangle } from 'lucide-react';
 
 /**
@@ -17,6 +17,7 @@ export default function MigrationSummaryStrip({
   onBulkSkipSelected,
   onExportIssuesCsv,
 }) {
+  const tabRefs = useRef([]);
   const segments = [
     { label: 'Total Records', value: counts.total ?? 0, key: 'ALL', tone: 'text-[var(--text-primary)]' },
     { label: 'Ready to Import', value: counts.readyToImport ?? counts.newMems ?? 0, key: 'READY_TO_IMPORT', tone: 'text-[var(--success)]' },
@@ -30,6 +31,19 @@ export default function MigrationSummaryStrip({
     { label: 'Skipped', value: counts.skipped ?? 0, key: 'SKIPPED', tone: 'text-[var(--text-muted)]' },
   ];
 
+  const handleTabKeyDown = (e, idx) => {
+    let nextIdx = null;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % segments.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + segments.length) % segments.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = segments.length - 1;
+    if (nextIdx !== null) {
+      e.preventDefault();
+      tabRefs.current[nextIdx]?.focus();
+      onFilterChange?.(segments[nextIdx].key);
+    }
+  };
+
   return (
     <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] overflow-hidden">
       {/* Primary clickable KPI segments */}
@@ -38,14 +52,17 @@ export default function MigrationSummaryStrip({
         role="tablist"
         aria-label="Filter preview records by status"
       >
-        {segments.map((stat) => {
+        {segments.map((stat, idx) => {
           const active = classificationFilter === stat.key;
           return (
             <button
               key={stat.key}
+              ref={(el) => { tabRefs.current[idx] = el; }}
               type="button"
               role="tab"
               aria-selected={active}
+              tabIndex={active ? 0 : -1}
+              onKeyDown={(e) => handleTabKeyDown(e, idx)}
               onClick={() => onFilterChange?.(stat.key)}
               className={`relative text-left px-4 py-3 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent-primary)] ${
                 active ? 'bg-[var(--bg-elevated)]' : 'hover:bg-[var(--bg-hover)]'

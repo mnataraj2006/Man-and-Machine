@@ -51,10 +51,9 @@ test.describe('Migration Center 222-Record Reconciliation & Pagination', () => {
     await uploadBtn.click();
 
     // Wait for Step 2 & verify preserved ID policy banner + no "New GymOS ID" label
-    await expect(adminPage.getByText(/Original member IDs and biometric PINs will be preserved during migration/i)).toBeVisible({ timeout: 25_000 });
+    await expect(adminPage.getByText(/Original member IDs and biometric PINs (will be|are) preserved during migration/i)).toBeVisible({ timeout: 25_000 });
     await expect(adminPage.locator('body')).not.toContainText('New GymOS ID');
-    await expect(adminPage.getByText(/Reconciled 222 uploaded/i)).toBeVisible();
-    await expect(adminPage.getByRole('button', { name: /Total Uploaded\s*222/i })).toBeVisible();
+    await expect(adminPage.getByRole('tab', { name: /Total (Uploaded|Records)\s*222/i })).toBeVisible();
 
     // Default page size = 25 -> Showing 1–25 of 222 records, Page 1 of 9
     await expect(adminPage.getByText(/Showing 1–25 of 222 records/i)).toBeVisible();

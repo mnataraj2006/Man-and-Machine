@@ -25,10 +25,10 @@ export default function MigrationStepper({
                 onClick={() => canNavigate && onStepSelect(stepNum)}
                 className={`inline-flex items-center gap-2 px-3 py-2 rounded-lg border text-[13px] transition-colors ${
                   isCurrent
-                    ? 'bg-red-50/70 border-[#D62E1F] text-slate-900 font-semibold'
+                    ? 'bg-[var(--accent-soft)] border-[var(--accent-solid)] text-[var(--text-primary)] font-semibold'
                     : isCompleted
-                      ? 'bg-emerald-50/60 border-emerald-200 text-slate-800 font-medium hover:bg-emerald-50 cursor-pointer'
-                      : 'bg-slate-50 border-slate-200 text-slate-700 font-medium cursor-default'
+                      ? 'bg-[var(--bg-card)] border-emerald-500/40 text-[var(--text-primary)] font-medium hover:bg-[var(--bg-hover)] cursor-pointer'
+                      : 'bg-[var(--bg-elevated)] border-[var(--border-primary)] text-[var(--text-muted)] font-medium cursor-default'
                 }`}
               >
                 <span
@@ -37,7 +37,7 @@ export default function MigrationStepper({
                       ? 'bg-[var(--accent-solid)] text-white'
                       : isCompleted
                         ? 'bg-emerald-600 text-white'
-                        : 'bg-slate-200 text-slate-700'
+                        : 'bg-[var(--bg-muted)] text-[var(--text-secondary)]'
                   }`}
                 >
                   {isCompleted && !isCurrent ? <Check className="w-3 h-3" /> : stepNum}
@@ -45,7 +45,7 @@ export default function MigrationStepper({
                 <span className="whitespace-nowrap">{step.label}</span>
               </button>
               {idx < steps.length - 1 && (
-                <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />
+                <ChevronRight className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
               )}
             </li>
           );
@@ -66,14 +66,14 @@ export function MigrationWizardFooter({
   busy = false,
 }) {
   return (
-    <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-slate-200">
+    <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-[var(--border-primary)]">
       <div className="flex flex-wrap items-center gap-2">
         {onCancel && (
           <button
             type="button"
             disabled={busy}
             onClick={onCancel}
-            className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+            className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-elevated)] text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50 cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
             Cancel Migration
@@ -84,7 +84,7 @@ export function MigrationWizardFooter({
             type="button"
             disabled={busy}
             onClick={onSaveDraft}
-            className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+            className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-elevated)] text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50 cursor-pointer"
           >
             <Save className="w-3.5 h-3.5" />
             Save Draft
@@ -98,7 +98,7 @@ export function MigrationWizardFooter({
             type="button"
             disabled={busy}
             onClick={onBack}
-            className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+            className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-elevated)] text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50 cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" />
             {backLabel}

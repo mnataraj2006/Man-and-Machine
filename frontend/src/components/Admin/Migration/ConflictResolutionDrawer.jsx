@@ -269,14 +269,30 @@ export default function ConflictResolutionDrawer({
     }
   };
 
+  const hasUnsavedChanges = Boolean(
+    resolutionNote.trim() ||
+    customId.trim() ||
+    customPin.trim() ||
+    Object.keys(mergeChoices || {}).length > 0 ||
+    Object.keys(editFields || {}).length > 0
+  );
+
+  const handleSafeClose = useCallback(() => {
+    if (hasUnsavedChanges && !saving) {
+      const ok = window.confirm('Discard unsaved conflict resolution changes?');
+      if (!ok) return;
+    }
+    onClose?.();
+  }, [hasUnsavedChanges, saving, onClose]);
+
   useEffect(() => {
     if (!open) return undefined;
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose?.();
+      if (e.key === 'Escape') handleSafeClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [open, handleSafeClose]);
 
   if (!open) return null;
 
@@ -338,7 +354,7 @@ export default function ConflictResolutionDrawer({
             </button>
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleSafeClose}
               aria-label="Close drawer"
               className="p-1.5 rounded border border-[var(--border-primary)] bg-[var(--bg-secondary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
             >
