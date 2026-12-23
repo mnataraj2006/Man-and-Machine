@@ -425,11 +425,28 @@ export default function MigrationResultsPanel({
                   <span>Retry Failed Imports</span>
                 </button>
               </>
-            ) : (
-              <span className="text-xs text-[var(--text-muted)]">
-                All eligible import records processed cleanly.
-              </span>
-            )}
+            ) : (() => {
+              const pendingOrUnprocessed = Math.max(
+                0,
+                (totalCount || processedCount) -
+                  succeededCount -
+                  skippedCount -
+                  failedCount -
+                  Number(session?.previewSummary?.excludedCount || 0)
+              );
+              if (pendingOrUnprocessed > 0) {
+                return (
+                  <span className="text-xs text-[var(--warning)] font-medium">
+                    {pendingOrUnprocessed} source record{pendingOrUnprocessed === 1 ? '' : 's'} remain unprocessed or excluded (e.g. in-file duplicates). Review before re-running.
+                  </span>
+                );
+              }
+              return (
+                <span className="text-xs text-[var(--text-muted)]">
+                  All eligible import records processed cleanly.
+                </span>
+              );
+            })()}
           </div>
         </div>
 

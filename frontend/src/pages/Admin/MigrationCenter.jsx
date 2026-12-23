@@ -1492,16 +1492,18 @@ const sessionReqSeqRef = useRef(0);
             )}
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-lg p-3">
-            <MigrationStepper
-              steps={STEPS}
-              currentStep={step}
-              maxCompletedStep={activeSession ? Math.max(step - 1, 1) : 0}
-              onStepSelect={(nextStep) => {
-                if (nextStep === 1 || activeSession) setStep(nextStep);
-              }}
-            />
-          </div>
+          {!(step === 5 && ['COMPLETED', 'PARTIALLY_COMPLETED', 'FAILED', 'ROLLED_BACK'].includes(activeSession?.status)) && (
+            <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3">
+              <MigrationStepper
+                steps={STEPS}
+                currentStep={step}
+                maxCompletedStep={activeSession ? Math.max(step - 1, 1) : 0}
+                onStepSelect={(nextStep) => {
+                  if (nextStep === 1 || activeSession) setStep(nextStep);
+                }}
+              />
+            </div>
+          )}
 
           {/* STEP 1: UPLOAD REPORT */}
           {step === 1 && (
