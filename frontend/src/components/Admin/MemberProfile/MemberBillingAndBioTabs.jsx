@@ -265,8 +265,6 @@ export function MemberMembershipsTab({
           </div>
         )}
       </section>
-
-      <ReceiptModal receipt={activeReceipt} onClose={() => setActiveReceipt(null)} />
     </div>
   );
 }
@@ -1029,8 +1027,6 @@ export function MemberBiometricsTab({ memberId, onNavigate, onRefreshProfile }) 
           </div>
         )}
       </section>
-
-      <ReceiptModal receipt={activeReceipt} onClose={() => setActiveReceipt(null)} />
     </div>
   );
 }
