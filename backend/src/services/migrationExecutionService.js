@@ -2037,19 +2037,340 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
         }
       };
 
-      // Execute batch with controlled bounded concurrency (protects connection pool)
+      // Phase 2 Hybrid Execution Strategy:
+      // - Fast path: bulk insertMany / bulkWrite for clean new members with pre-validated unique numeric IDs
+      // - Safe path: bounded worker pool for existing matches, conflicts, skips, updates, and concurrent 11000 fallbacks
       if (category === 'MEMBERS' && batch.length > 1) {
-        let nextIdx = 0;
-        const workerCount = Math.min(BATCH_CONCURRENCY, batch.length);
-        await Promise.all(
-          Array.from({ length: workerCount }, async () => {
-            while (nextIdx < batch.length) {
-              const curIdx = nextIdx;
-              nextIdx += 1;
-              await runBatchWorker(batch[curIdx]);
+        const fastPathEntries = [];
+        const safePathRecs = [];
+        const batchClaimedIds = new Set();
+        const nowTs = new Date();
+
+        for (const rec of batch) {
+          const d = rec.normalizedData || {};
+          const rawId = String(
+            rec.resolvedIdentifiers?.gymosMemberId || d.proposedGymosId || d.legacyMemberId || d.biometricPin || ''
+          ).trim();
+          const isNumericValid =
+            memberIdService.isValidNumericMemberId(rawId) && !memberIdService.isReservedMemberId(rawId);
+          const canFastPath =
+            rec.resolutionAction === 'CREATE_NEW' &&
+            !rec.matchedClientProfileId &&
+            isNumericValid &&
+            (!knownOccupiedIds || !knownOccupiedIds.has(rawId)) &&
+            !batchClaimedIds.has(rawId);
+
+          if (!canFastPath) {
+            safePathRecs.push(rec);
+            continue;
+          }
+
+          // Check plan availability in memory (only fast-path if plan already exists or no membership payload)
+          const rawStartDate = d.startDate || d.joiningDate || null;
+          const rawExpiryDate = d.expiryDate || null;
+          const hasMembershipPayload = Boolean(
+            d.planName || (rawStartDate && rawExpiryDate) || (rawExpiryDate && d.membershipDuration)
+          );
+          let resolvedPlan = null;
+          let skipPlan = false;
+          if (hasMembershipPayload) {
+            const effectivePlanInput = String(d.planName || 'Imported Membership').trim().replace(/\s+/g, ' ');
+            const normPlanKey = effectivePlanInput.toUpperCase();
+            const planCfg =
+              session.config?.planMappings?.[normPlanKey] ||
+              (d.planName ? session.config?.planMappings?.[d.planName] : null);
+            skipPlan = Boolean(planCfg && typeof planCfg === 'object' && planCfg.action === 'SKIP');
+            if (!skipPlan) {
+              if (typeof planCfg === 'string') {
+                resolvedPlan = plans.find((p) => String(p._id) === planCfg) || null;
+              } else if (planCfg && typeof planCfg === 'object' && planCfg.targetPlanId) {
+                resolvedPlan = plans.find((p) => String(p._id) === String(planCfg.targetPlanId)) || null;
+              }
+              if (!resolvedPlan) {
+                const targetName =
+                  (planCfg && typeof planCfg === 'object' && planCfg.targetPlanName) || effectivePlanInput;
+                resolvedPlan = planByName.get(targetName.toLowerCase()) || null;
+              }
+              // Unknown plan -> safe path creates plan safely once and caches it
+              if (!resolvedPlan) {
+                safePathRecs.push(rec);
+                continue;
+              }
             }
-          })
-        );
+          }
+
+          batchClaimedIds.add(rawId);
+          const profileId = new mongoose.Types.ObjectId();
+          const recordBranchId = resolveTargetBranchId(d);
+          const recordTrainerUserId = resolveTargetTrainerUserId(d);
+          const resolvedFullName = d.fullName || [d.firstName, d.lastName].filter(Boolean).join(' ').trim();
+          const biometricMode = session.config?.biometricMode || 'MEMBER_ONLY';
+          const rawPin = String(rec.resolvedIdentifiers?.biometricPin || d.biometricPin || d.proposedBiometricPin || '').trim();
+          const effectivePin =
+            rawPin ||
+            (biometricMode === 'SAME_AS_MEMBER_ID' && memberIdService.isValidNumericMemberId(rawId) ? rawId : '');
+          const extraMeta = {
+            ...(d.stagedMetadata || {}),
+            ...(d.externalBranchRef ? { externalBranchRef: d.externalBranchRef } : {}),
+            ...(d.trainerName && !recordTrainerUserId ? { unresolvedTrainerName: d.trainerName } : {}),
+          };
+
+          const clientDoc = {
+            _id: profileId,
+            tenantId,
+            branchId: recordBranchId,
+            clientId: rawId,
+            legacyMemberId: d.legacyMemberId || rawId,
+            memberIdSource: 'LEGACY_RETAINED',
+            idReconciliationStatus: !effectivePin || effectivePin === rawId ? 'UNIFIED' : 'LEGACY_MISMATCH',
+            name: resolvedFullName,
+            phone: d.phone || '',
+            alternatePhone: d.alternatePhone || '',
+            email: d.email || '',
+            gender: d.gender || '',
+            dateOfBirth: d.dateOfBirth || null,
+            joiningDate: d.joiningDate || d.startDate || nowTs,
+            address: d.address || '',
+            emergencyContactName: d.emergencyContactName || '',
+            emergencyContact: d.emergencyContact || '',
+            memberGroup: d.group || '',
+            trainerId: recordTrainerUserId || null,
+            trainingPreference: recordTrainerUserId ? 'PERSONAL_TRAINER' : 'SELF_TRAINED',
+            notes: [d.remark || '', d.trainerName && !recordTrainerUserId ? `Trainer: ${d.trainerName}` : ''].filter(Boolean).join(' | '),
+            biometricMappingStatus: effectivePin || rawId ? 'MAPPED' : 'PENDING_BIOMETRIC_MAPPING',
+            migrationMetadata: Object.keys(extraMeta).length > 0 ? extraMeta : null,
+            status: d.status || 'ACTIVE',
+            registrationSource: 'ADMIN_REGISTERED',
+            accountAccessStatus: 'NOT_CREATED',
+            isDeleted: false,
+            createdAt: nowTs,
+            updatedAt: nowTs,
+          };
+
+          let membershipDoc = null;
+          if (hasMembershipPayload && !skipPlan && resolvedPlan) {
+            const fallbackDays = Number(d.membershipDuration || resolvedPlan.durationDays || 30);
+            const resolvedStartDate = rawStartDate
+              ? new Date(rawStartDate)
+              : rawExpiryDate
+                ? new Date(new Date(rawExpiryDate).getTime() - fallbackDays * 86400000)
+                : null;
+            const resolvedExpiryDate = rawExpiryDate
+              ? new Date(rawExpiryDate)
+              : resolvedStartDate
+                ? new Date(resolvedStartDate.getTime() + fallbackDays * 86400000)
+                : null;
+            if (
+              resolvedStartDate &&
+              resolvedExpiryDate &&
+              !Number.isNaN(resolvedStartDate.getTime()) &&
+              !Number.isNaN(resolvedExpiryDate.getTime())
+            ) {
+              const isExpiredByDate = resolvedExpiryDate < nowTs;
+              let memStatus = d.membershipStatus || (isExpiredByDate ? 'EXPIRED' : 'ACTIVE');
+              if (isExpiredByDate && memStatus === 'ACTIVE') memStatus = 'EXPIRED';
+              const memDuration =
+                d.membershipDuration ||
+                Math.max(1, Math.round((resolvedExpiryDate.getTime() - resolvedStartDate.getTime()) / 86400000) || resolvedPlan.durationDays || 30);
+              const fin = buildMigratedMembershipFinancials(d, resolvedPlan, { defaultPaidToAmount: false });
+              const memCanonicalKey = rec.sourceIdentityKey || rec.fingerprint;
+              const memIdempotencyKey = memCanonicalKey ? `mig-mem:${profileId}:${memCanonicalKey}` : undefined;
+              membershipDoc = {
+                _id: new mongoose.Types.ObjectId(),
+                tenantId,
+                branchId: recordBranchId,
+                clientProfileId: profileId,
+                userId: null,
+                planId: resolvedPlan._id,
+                planName: resolvedPlan.name,
+                startDate: resolvedStartDate,
+                expiryDate: resolvedExpiryDate,
+                durationDays: memDuration,
+                status: memStatus,
+                trainerId: recordTrainerUserId || null,
+                trainingPreference: recordTrainerUserId ? 'PERSONAL_TRAINER' : 'SELF_TRAINED',
+                paymentMethod: d.paymentMethod || 'CASH',
+                ...(memIdempotencyKey ? { idempotencyKey: memIdempotencyKey } : {}),
+                ...fin,
+                createdAt: nowTs,
+                updatedAt: nowTs,
+              };
+            }
+          }
+
+          fastPathEntries.push({
+            rec,
+            rawId,
+            effectivePin,
+            clientDoc,
+            membershipDoc,
+            recordBranchId,
+          });
+        }
+
+        // Execute bulk fast-path writes in minimal MongoDB round-trips
+        if (fastPathEntries.length > 0) {
+          const failedClientIdx = new Set();
+          try {
+            await ClientProfile.collection.insertMany(
+              fastPathEntries.map((e) => e.clientDoc),
+              { ordered: false }
+            );
+          } catch (bulkErr) {
+            const writeErrors = bulkErr?.writeErrors || bulkErr?.result?.result?.writeErrors || [];
+            if (writeErrors.length > 0) {
+              for (const we of writeErrors) {
+                if (typeof we.index === 'number') failedClientIdx.add(we.index);
+              }
+            } else {
+              // Unexpected batch error -> fall back all fast-path entries to safe path
+              for (let i = 0; i < fastPathEntries.length; i += 1) failedClientIdx.add(i);
+            }
+          }
+
+          const succeededEntries = [];
+          for (let i = 0; i < fastPathEntries.length; i += 1) {
+            if (failedClientIdx.has(i)) {
+              safePathRecs.push(fastPathEntries[i].rec);
+            } else {
+              succeededEntries.push(fastPathEntries[i]);
+            }
+          }
+
+          if (succeededEntries.length > 0) {
+            const reservationOps = [];
+            const membershipDocs = [];
+            const mappingOps = [];
+            const enrollmentOps = [];
+
+            for (const entry of succeededEntries) {
+              const numVal = Number(entry.rawId);
+              if (numVal > batchMaxNumeric) batchMaxNumeric = numVal;
+              if (knownOccupiedIds) knownOccupiedIds.add(entry.rawId);
+
+              reservationOps.push({
+                updateOne: {
+                  filter: { tenantId, numericId: entry.rawId },
+                  update: {
+                    $set: {
+                      tenantId,
+                      numericId: entry.rawId,
+                      numericValue: numVal,
+                      subjectType: 'CLIENT',
+                      status: 'COMMITTED',
+                      targetId: entry.clientDoc._id,
+                      quarantineReason: '',
+                      quarantinedAt: null,
+                      updatedAt: nowTs,
+                    },
+                    $setOnInsert: { createdAt: nowTs },
+                  },
+                  upsert: true,
+                },
+              });
+
+              if (entry.membershipDoc) membershipDocs.push(entry.membershipDoc);
+
+              // Async biometric mapping/enrollment staging (no synchronous hardware calls)
+              if (session.config?.syncBiometricsAfterMigration !== false && selectedIdSet.size > 0) {
+                const pinToMap = entry.effectivePin || entry.rawId;
+                const branchIdStr = String(entry.recordBranchId);
+                for (const targetDevice of devices) {
+                  if (!selectedIdSet.has(String(targetDevice._id))) continue;
+                  if (String(targetDevice.branchId) !== branchIdStr || targetDevice.isActive === false) continue;
+                  mappingOps.push({
+                    updateOne: {
+                      filter: { deviceId: targetDevice._id, biometricUserId: pinToMap },
+                      update: {
+                        $setOnInsert: {
+                          tenantId,
+                          biometricUserId: pinToMap,
+                          subjectType: 'CLIENT',
+                          clientProfileId: entry.clientDoc._id,
+                          deviceId: targetDevice._id,
+                          branchId: targetDevice.branchId || destBranchId,
+                          status: 'ACTIVE',
+                          mappingType: pinToMap === entry.rawId ? 'UNIFIED' : 'LEGACY_MISMATCH',
+                          createdAt: nowTs,
+                          updatedAt: nowTs,
+                        },
+                      },
+                      upsert: true,
+                    },
+                  });
+                  enrollmentOps.push({
+                    updateOne: {
+                      filter: { clientProfileId: entry.clientDoc._id, branchId: targetDevice.branchId || destBranchId },
+                      update: {
+                        $setOnInsert: {
+                          tenantId,
+                          subjectType: 'CLIENT',
+                          clientProfileId: entry.clientDoc._id,
+                          branchId: targetDevice.branchId || destBranchId,
+                          assignedDeviceId: targetDevice._id,
+                          biometricUserId: pinToMap,
+                          enrollmentOrigin: entry.effectivePin ? 'MIGRATED_EXISTING' : 'MIGRATED_NEW',
+                          existingEnrollmentVerificationStatus: 'UNKNOWN',
+                          status: entry.effectivePin ? 'EXISTING_ENROLLMENT_AWAITING_VERIFICATION' : 'AWAITING_PHYSICAL_ENROLLMENT',
+                          deviceEnrollmentStatus: 'AWAITING_PHYSICAL',
+                          faceEnrollmentStatus: 'NOT_ENROLLED',
+                          fingerprintEnrollmentStatus: 'NOT_ENROLLED',
+                          consentStatus: 'PENDING',
+                          accessState: 'PENDING',
+                          mappingType: pinToMap === entry.rawId ? 'UNIFIED' : 'LEGACY_MISMATCH',
+                          createdAt: nowTs,
+                          updatedAt: nowTs,
+                        },
+                      },
+                      upsert: true,
+                    },
+                  });
+                }
+              }
+
+              queueStagingUpdate(entry.rec._id, {
+                executionStatus: 'PROCESSED',
+                createdTargetModel: 'ClientProfile',
+                createdTargetId: entry.clientDoc._id,
+                ...(entry.membershipDoc
+                  ? { previousSnapshot: { ...(entry.rec.previousSnapshot || {}), createdMembershipId: entry.membershipDoc._id } }
+                  : {}),
+              });
+              batchSucceeded += 1;
+            }
+
+            // Fire independent bulk writes in parallel (3–4 total round-trips for the whole batch!)
+            await Promise.all([
+              reservationOps.length > 0
+                ? IdentityReservation.collection.bulkWrite(reservationOps, { ordered: false }).catch(() => {})
+                : Promise.resolve(),
+              membershipDocs.length > 0
+                ? Membership.collection.insertMany(membershipDocs, { ordered: false }).catch(() => {})
+                : Promise.resolve(),
+              mappingOps.length > 0
+                ? BiometricUserMapping.collection.bulkWrite(mappingOps, { ordered: false }).catch(() => {})
+                : Promise.resolve(),
+              enrollmentOps.length > 0
+                ? BiometricEnrollment.collection.bulkWrite(enrollmentOps, { ordered: false }).catch(() => {})
+                : Promise.resolve(),
+            ]);
+          }
+        }
+
+        // Process remaining complex/conflicting/fallback rows through the safe bounded worker pool
+        if (safePathRecs.length > 0) {
+          let nextIdx = 0;
+          const workerCount = Math.min(BATCH_CONCURRENCY, safePathRecs.length);
+          await Promise.all(
+            Array.from({ length: workerCount }, async () => {
+              while (nextIdx < safePathRecs.length) {
+                const curIdx = nextIdx;
+                nextIdx += 1;
+                await runBatchWorker(safePathRecs[curIdx]);
+              }
+            })
+          );
+        }
       } else {
         for (const rec of batch) {
           await runBatchWorker(rec);
