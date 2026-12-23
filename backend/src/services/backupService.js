@@ -7,6 +7,7 @@ const mongoose = require('mongoose');
 const BackupRecord = require('../models/BackupRecord');
 const SchedulerLock = require('../models/SchedulerLock');
 const s3BackupAdapter = require('./s3BackupAdapter');
+const incidentAlertService = require('./incidentAlertService');
 
 const BACKUP_LOCK_KEY = 'platform:backup:create';
 
@@ -46,6 +47,15 @@ async function createEncryptedBackup({
       : 'LOCAL_ENCRYPTED_ARCHIVE');
 
   if (desiredTarget === 'S3_OBJECT_STORAGE' && !s3Cfg.configured) {
+    incidentAlertService
+      .triggerDeduplicatedAlert({
+        code: 'BACKUP_STORAGE_UNCONFIGURED',
+        severity: 'CRITICAL',
+        service: 'backups',
+        title: 'Durable S3 backup storage not configured',
+        message: `Backup aborted because durable S3 storage is missing: ${s3Cfg.missingVars.join(', ')}.`,
+      })
+      .catch(() => {});
     const err = new Error(
       `Durable S3 backup storage is required but not configured (missing: ${s3Cfg.missingVars.join(', ')}).`
     );
@@ -54,9 +64,24 @@ async function createEncryptedBackup({
     throw err;
   }
 
-  if (desiredTarget === 'LOCAL_ENCRYPTED_ARCHIVE' && process.env.BACKUP_REQUIRE_DURABLE === 'true') {
+  const isProduction =
+    String(process.env.NODE_ENV || '').toLowerCase() === 'production' ||
+    String(process.env.APP_ENV || '').toLowerCase() === 'production';
+  // Production MUST ALWAYS require durable off-host storage; cannot be bypassed via BACKUP_REQUIRE_DURABLE=false.
+  const requireDurable = isProduction || process.env.BACKUP_REQUIRE_DURABLE === 'true';
+
+  if (desiredTarget === 'LOCAL_ENCRYPTED_ARCHIVE' && requireDurable) {
+    incidentAlertService
+      .triggerDeduplicatedAlert({
+        code: 'BACKUP_STORAGE_UNCONFIGURED',
+        severity: 'CRITICAL',
+        service: 'backups',
+        title: 'Production backup requires durable off-host storage',
+        message: `Local backup refused (durable storage required). Missing: ${s3Cfg.missingVars.join(', ')}.`,
+      })
+      .catch(() => {});
     const err = new Error(
-      `Durable off-host backup storage is required (BACKUP_REQUIRE_DURABLE=true). Missing: ${s3Cfg.missingVars.join(', ')}.`
+      `Durable off-host backup storage is required in production. Missing: ${s3Cfg.missingVars.join(', ')}.`
     );
     err.statusCode = 503;
     err.code = 'BACKUP_STORAGE_UNCONFIGURED';
@@ -132,6 +157,15 @@ async function createEncryptedBackup({
         record.uploadStatus = 'UPLOADED';
       } catch (uploadErr) {
         record.uploadStatus = 'FAILED';
+        incidentAlertService
+          .triggerDeduplicatedAlert({
+            code: 'BACKUP_UPLOAD_FAILED',
+            severity: 'CRITICAL',
+            service: 'backups',
+            title: 'Encrypted backup upload to S3 failed',
+            message: `Backup ${backupId} failed S3 upload: ${String(uploadErr?.message || 'upload error').slice(0, 200)}`,
+          })
+          .catch(() => {});
         throw uploadErr;
       } finally {
         try {

@@ -12,10 +12,10 @@ Total operational capabilities audited across all 15 Platform Owner sections: **
 
 | Status | Count | Share |
 |---|---:|---:|
-| **FULLY FUNCTIONAL** | 27 | 42.2% |
-| **PARTIALLY IMPLEMENTED** | 17 | 26.6% |
-| **DISPLAY ONLY** | 4 | 6.3% |
-| **BACKEND ONLY** | 3 | 4.7% |
+| **FULLY FUNCTIONAL** | 37 | 57.8% |
+| **PARTIALLY IMPLEMENTED** | 10 | 15.6% |
+| **DISPLAY ONLY** | 2 | 3.1% |
+| **BACKEND ONLY** | 2 | 3.1% |
 | **FRONTEND ONLY** | 0 | 0.0% |
 | **BROKEN** | 0 | 0.0% |
 | **MOCK / PLACEHOLDER** | 0 | 0.0% |
@@ -23,6 +23,8 @@ Total operational capabilities audited across all 15 Platform Owner sections: **
 | **EXTERNAL DEPENDENCY** | 4 | 6.3% |
 | **UNVERIFIED** | 2 | 3.1% |
 | **Total** | **64** | **100.0%** |
+
+> **Phase 1.5 Correction Note:** Counts were recalculated from the 64 capability matrix entries (reclassifying items with verified full-stack implementation vs. partial/display/backend-only status) to total **64 (100.0%)**. Note that route/UI presence alone does not substitute for live production/hardware acceptance (`PO-22`, `PO-49`, `PO-62`).
 
 > **Scoring Methodology:** Each row in `GYMOS_PLATFORM_OWNER_CAPABILITY_MATRIX.md` represents one distinct operational capability verified against actual frontend components, backend routes, RBAC permissions, and service implementations. Capabilities are marked `FULLY FUNCTIONAL` only when both backend enforcement and frontend controls exist in source code with zero known blockers.
 

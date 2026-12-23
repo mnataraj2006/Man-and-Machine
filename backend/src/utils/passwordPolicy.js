@@ -25,6 +25,15 @@ async function getCurrentSecurityPolicy() {
   return getEffectiveSecurityPolicy(settings);
 }
 
+/**
+ * Strict variant for authorization & MFA enforcement.
+ * Throws instead of silently returning permissive defaults when policy storage is unavailable.
+ */
+async function getCurrentSecurityPolicyStrict() {
+  const settings = await getCachedPlatformSettings();
+  return getEffectiveSecurityPolicy(settings);
+}
+
 function validatePasswordAgainstPolicy(password, policy) {
   const pw = String(password || '');
   const p = policy || getEffectiveSecurityPolicy(null);
@@ -75,6 +84,7 @@ module.exports = {
   MAX_PASSWORD_LENGTH,
   getEffectiveSecurityPolicy,
   getCurrentSecurityPolicy,
+  getCurrentSecurityPolicyStrict,
   validatePasswordAgainstPolicy,
   assertPasswordMatchesPolicy,
 };

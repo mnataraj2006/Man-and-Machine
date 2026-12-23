@@ -97,10 +97,11 @@ async function platformLogin({ email, password, mfaCode = '', recoveryCode = '',
   }
 
   if (user.mfa && user.mfa.enabled) {
-    const { verifyTotpCode, hashRecoveryCode } = require('../utils/totpMfa');
+    const { verifyTotpCode, hashRecoveryCode, decryptMfaSecret } = require('../utils/totpMfa');
     let mfaOk = false;
     if (mfaCode && user.mfa.secretEncrypted) {
-      mfaOk = verifyTotpCode(user.mfa.secretEncrypted, mfaCode);
+      const activeSecret = decryptMfaSecret(user.mfa.secretEncrypted);
+      mfaOk = verifyTotpCode(activeSecret, mfaCode);
     } else if (recoveryCode && Array.isArray(user.mfa.recoveryCodeHashes)) {
       const rHash = hashRecoveryCode(recoveryCode);
       const idx = user.mfa.recoveryCodeHashes.indexOf(rHash);
