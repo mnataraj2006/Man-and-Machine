@@ -685,6 +685,40 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
         }
       }
 
+      // Batch-preload candidate IDs/PINs for MEMBERS to eliminate 9 N+1 queries per row
+      let knownOccupiedIds = null;
+      let batchMaxNumeric = 0;
+      const selectedIdSet = new Set((session.config?.selectedDeviceIds || []).map((id) => String(id)));
+      const IdentityReservation = require('../models/IdentityReservation');
+      if (category === 'MEMBERS' && batch.length > 0) {
+        const candidateSet = new Set();
+        for (const r of batch) {
+          const nd = r.normalizedData || {};
+          const rawId = String(r.resolvedIdentifiers?.gymosMemberId || nd.proposedGymosId || nd.legacyMemberId || nd.biometricPin || '').trim();
+          const rawPin = String(r.resolvedIdentifiers?.biometricPin || nd.biometricPin || nd.proposedBiometricPin || '').trim();
+          if (rawId) candidateSet.add(rawId);
+          if (rawPin) candidateSet.add(rawPin);
+        }
+        const candList = Array.from(candidateSet);
+        knownOccupiedIds = new Set();
+        if (candList.length > 0) {
+          const [cHits, mHits, eHits, tHits, empHits, resHits] = await Promise.all([
+            ClientProfile.find({ tenantId, clientId: { $in: candList } }).select('clientId').lean(),
+            BiometricUserMapping.find({ tenantId, biometricUserId: { $in: candList }, status: 'ACTIVE' }).select('biometricUserId').lean(),
+            BiometricEnrollment.find({ tenantId, biometricUserId: { $in: candList }, status: { $nin: ['REJECTED', 'REVOKED', 'FAILED'] } }).select('biometricUserId').lean(),
+            TrainerProfile.find({ tenantId, biometricUserId: { $in: candList } }).select('biometricUserId').lean(),
+            Employee.find({ tenantId, biometricUserId: { $in: candList }, status: { $ne: 'DELETED' } }).select('biometricUserId').lean(),
+            IdentityReservation.find({ tenantId, numericId: { $in: candList }, status: { $in: ['RESERVED', 'COMMITTED', 'QUARANTINED'] } }).select('numericId').lean(),
+          ]);
+          for (const h of cHits) if (h.clientId) knownOccupiedIds.add(String(h.clientId).trim());
+          for (const h of mHits) if (h.biometricUserId) knownOccupiedIds.add(String(h.biometricUserId).trim());
+          for (const h of eHits) if (h.biometricUserId) knownOccupiedIds.add(String(h.biometricUserId).trim());
+          for (const h of tHits) if (h.biometricUserId) knownOccupiedIds.add(String(h.biometricUserId).trim());
+          for (const h of empHits) if (h.biometricUserId) knownOccupiedIds.add(String(h.biometricUserId).trim());
+          for (const h of resHits) if (h.numericId) knownOccupiedIds.add(String(h.numericId).trim());
+        }
+      }
+
       let batchSucceeded = 0;
       let batchFailed = 0;
       let batchSkipped = 0;
@@ -714,7 +748,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
           if (rec.resolutionAction === 'SKIP' || rec.resolutionAction === 'DEFER') {
             queueStagingUpdate(rec._id, { executionStatus: 'SKIPPED' });
             batchSkipped += 1;
-            continue;
+            return;
           }
           const d = rec.normalizedData || {};
           const profile = rec.matchedClientProfileId
@@ -788,7 +822,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
           if (rec.resolutionAction === 'SKIP' || rec.resolutionAction === 'DEFER') {
             queueStagingUpdate(rec._id, { executionStatus: 'SKIPPED' });
             batchSkipped += 1;
-            continue;
+            return;
           }
           const d = rec.normalizedData || {};
           const profile = rec.matchedClientProfileId
@@ -851,18 +885,20 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
           }
         }
       } else {
-      for (const rec of batch) {
+      const BATCH_CONCURRENCY = Math.max(1, Math.min(20, Number(process.env.MIGRATION_BATCH_CONCURRENCY) || 12));
+      const runBatchWorker = async (rec) => {
         try {
           if (rec.resolutionAction === 'SKIP' || rec.resolutionAction === 'DEFER') {
             queueStagingUpdate(rec._id, { executionStatus: 'SKIPPED' });
             batchSkipped += 1;
-            continue;
+            return;
           }
 
           const d = rec.normalizedData || {};
 
           if (category === 'MEMBERS') {
             let targetProfile = null;
+            let createdNewProfile = false;
             const biometricMode = session.config?.biometricMode || 'MEMBER_ONLY';
             const rawPin = String(
               rec.resolvedIdentifiers?.biometricPin || d.biometricPin || d.proposedBiometricPin || ''
@@ -942,14 +978,18 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
               let preservedClientId = null;
 
               if (isImportedNumeric) {
-                await memberIdService.reconcileStalePinOwnership({
-                  tenantId,
-                  candidateId: rawImportedId,
-                });
-                const collisions = await memberIdService.findTenantIdCollisions({
-                  tenantId,
-                  candidateId: rawImportedId,
-                });
+                const mayCollide = !knownOccupiedIds || knownOccupiedIds.has(rawImportedId);
+                let collisions = [];
+                if (mayCollide) {
+                  await memberIdService.reconcileStalePinOwnership({
+                    tenantId,
+                    candidateId: rawImportedId,
+                  });
+                  collisions = await memberIdService.findTenantIdCollisions({
+                    tenantId,
+                    candidateId: rawImportedId,
+                  });
+                }
                 if (collisions.length > 0) {
                   const clientHit = collisions.find((c) => c.type === 'CLIENT');
                   let reconciledExisting = null;
@@ -996,20 +1036,26 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                 memberIdService.isValidNumericMemberId(effectivePin) &&
                 !memberIdService.isReservedMemberId(effectivePin)
               ) {
-                await memberIdService.reconcileStalePinOwnership({
-                  tenantId,
-                  candidateId: effectivePin,
-                });
-                const pinCollisions = await memberIdService.findTenantIdCollisions({
-                  tenantId,
-                  candidateId: effectivePin,
-                });
-                if (pinCollisions.length === 0) {
+                const mayPinCollide = !knownOccupiedIds || knownOccupiedIds.has(effectivePin);
+                if (!mayPinCollide) {
                   preservedClientId = effectivePin;
+                } else {
+                  await memberIdService.reconcileStalePinOwnership({
+                    tenantId,
+                    candidateId: effectivePin,
+                  });
+                  const pinCollisions = await memberIdService.findTenantIdCollisions({
+                    tenantId,
+                    candidateId: effectivePin,
+                  });
+                  if (pinCollisions.length === 0) {
+                    preservedClientId = effectivePin;
+                  }
                 }
               }
 
               if (!targetProfile) {
+                createdNewProfile = true;
                 targetProfile = await ClientProfile.create({
                 tenantId,
                 branchId: recordBranchId,
@@ -1051,10 +1097,10 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                 .filter((v) => v && memberIdService.isValidNumericMemberId(v))
                 .map((v) => Number(v));
               if (maxImportedNumeric.length > 0) {
-                await memberIdService
-                  .advanceMemberIdSequence({ tenantId, minSequence: Math.max(...maxImportedNumeric) })
-                  .catch(() => {});
+                const mVal = Math.max(...maxImportedNumeric);
+                if (mVal > batchMaxNumeric) batchMaxNumeric = mVal;
               }
+              if (preservedClientId && knownOccupiedIds) knownOccupiedIds.add(preservedClientId);
 
               rec.createdTargetModel = 'ClientProfile';
               rec.createdTargetId = targetProfile._id;
@@ -1141,19 +1187,21 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                   const resolvedPlanName = resolvedPlan.name;
                   const memCanonicalKey = rec.sourceIdentityKey || rec.fingerprint;
                   const memIdempotencyKey = memCanonicalKey ? `mig-mem:${targetProfile._id}:${memCanonicalKey}` : undefined;
-                  const existingMem = await Membership.findOne({
-                    tenantId,
-                    clientProfileId: targetProfile._id,
-                    status: { $ne: 'CANCELLED' },
-                    $or: [
-                      ...(memIdempotencyKey ? [{ idempotencyKey: memIdempotencyKey }] : []),
-                      {
-                        planName: resolvedPlanName,
-                        startDate: resolvedStartDate,
-                        expiryDate: resolvedExpiryDate,
-                      },
-                    ],
-                  }).lean();
+                  const existingMem = createdNewProfile
+                    ? null
+                    : await Membership.findOne({
+                        tenantId,
+                        clientProfileId: targetProfile._id,
+                        status: { $ne: 'CANCELLED' },
+                        $or: [
+                          ...(memIdempotencyKey ? [{ idempotencyKey: memIdempotencyKey }] : []),
+                          {
+                            planName: resolvedPlanName,
+                            startDate: resolvedStartDate,
+                            expiryDate: resolvedExpiryDate,
+                          },
+                        ],
+                      }).lean();
 
                   if (!existingMem) {
                     const isExpiredByDate = resolvedExpiryDate < new Date();
@@ -1193,7 +1241,6 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
             }
 
             // Biometric identity preservation & automatic multi-device synchronization
-            const selectedIdSet = new Set((session.config?.selectedDeviceIds || []).map((id) => String(id)));
             const memberBranchId = String(targetProfile.branchId || destBranchId);
             const targetDevices =
               session.config?.syncBiometricsAfterMigration === false
@@ -1360,7 +1407,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
             if (existingMembership) {
               queueStagingUpdate(rec._id, { executionStatus: 'SKIPPED' });
               batchSkipped += 1;
-              continue;
+              return;
             }
             const fin = buildMigratedMembershipFinancials(d, plan, { defaultPaidToAmount: true });
             const m = await Membership.create({
@@ -1382,7 +1429,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
             if (session.config?.importHistoricalFinancials === false) {
               queueStagingUpdate(rec._id, { executionStatus: 'SKIPPED' });
               batchSkipped += 1;
-              continue;
+              return;
             }
             const profile = rec.matchedClientProfileId
               ? await ClientProfile.findOne({ _id: rec.matchedClientProfileId, tenantId }).lean()
@@ -1402,7 +1449,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
             if (existingPay) {
               queueStagingUpdate(rec._id, { executionStatus: 'SKIPPED' });
               batchSkipped += 1;
-              continue;
+              return;
             }
 
             const p = await Payment.create({
@@ -1426,7 +1473,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
             if (session.config?.importHistoricalAttendance === false) {
               queueStagingUpdate(rec._id, { executionStatus: 'SKIPPED' });
               batchSkipped += 1;
-              continue;
+              return;
             }
             const profile = rec.matchedClientProfileId
               ? await ClientProfile.findOne({ _id: rec.matchedClientProfileId, tenantId }).lean()
@@ -1442,7 +1489,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
             if (existingAtt) {
               queueStagingUpdate(rec._id, { executionStatus: 'SKIPPED' });
               batchSkipped += 1;
-              continue;
+              return;
             }
             const att = await Attendance.create({
               tenantId,
@@ -1988,7 +2035,30 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
           batchFailed += 1;
           if (batchErrors.length < 10) batchErrors.push(`Row ${rec.rowIndex + 1} (${category}): ${rowErr.message}`);
         }
+      };
+
+      // Execute batch with controlled bounded concurrency (protects connection pool)
+      if (category === 'MEMBERS' && batch.length > 1) {
+        let nextIdx = 0;
+        const workerCount = Math.min(BATCH_CONCURRENCY, batch.length);
+        await Promise.all(
+          Array.from({ length: workerCount }, async () => {
+            while (nextIdx < batch.length) {
+              const curIdx = nextIdx;
+              nextIdx += 1;
+              await runBatchWorker(batch[curIdx]);
+            }
+          })
+        );
+      } else {
+        for (const rec of batch) {
+          await runBatchWorker(rec);
+        }
       }
+      }
+
+      if (batchMaxNumeric > 0) {
+        await memberIdService.advanceMemberIdSequence({ tenantId, minSequence: batchMaxNumeric }).catch(() => {});
       }
 
       if (stagingUpdates.length > 0) {
