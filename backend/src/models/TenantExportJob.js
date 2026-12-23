@@ -23,6 +23,9 @@ const tenantExportJobSchema = new mongoose.Schema(
       recordCounts: { type: mongoose.Schema.Types.Mixed, default: {} },
       totalRecords: { type: Number, default: 0 },
       sha256Checksum: { type: String, default: '' },
+      encryptedSha256: { type: String, default: '' },
+      fileChecksums: { type: mongoose.Schema.Types.Mixed, default: {} },
+      sizeBytes: { type: Number, default: 0 },
       excludedCategories: {
         type: [String],
         default: [

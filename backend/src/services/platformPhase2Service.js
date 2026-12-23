@@ -17,10 +17,14 @@ const TenantExportJob = require('../models/TenantExportJob');
 const { SaasCoupon, SaasCouponRedemption } = require('../models/SaasCoupon');
 const FeatureConfigVersion = require('../models/FeatureConfigVersion');
 const DunningPolicy = require('../models/DunningPolicy');
+const DunningNotification = require('../models/DunningNotification');
 const { invalidateAuthUserCache } = require('../middleware/authMiddleware');
 const { recordDurablePlatformAudit } = require('./durablePlatformAuditService');
 const { isPlatformRole } = require('../utils/platformPermissions');
+const { runWithOptionalTransaction } = require('../utils/membershipSync');
+const { invalidateEntitlementCache } = require('./saasUsageEntitlementService');
 const s3BackupAdapter = require('./s3BackupAdapter');
+const tenantExportPipeline = require('./tenantExportPipeline');
 
 const ALLOWED_OFFBOARDING_TRANSITIONS = {
   INITIATED: ['REVIEWED', 'CANCELLED', 'RESTORED'],
@@ -82,6 +86,53 @@ async function initiateOwnershipTransfer({
   recipientName = '',
   previousOwnerNextRole = 'GYM_ADMIN',
   reason,
+  actorUser,
+  req = null,
+}) {
+  return _createOwnershipTransfer({
+    tenantId,
+    recipientEmail,
+    recipientName,
+    previousOwnerNextRole,
+    reason,
+    isRecoveryTransfer: false,
+    actorUser,
+    req,
+  });
+}
+
+async function initiateRecoveryOwnershipTransfer({
+  tenantId,
+  recipientEmail,
+  recipientName = '',
+  previousOwnerNextRole = 'INACTIVE',
+  reason,
+  actorUser,
+  req = null,
+}) {
+  if (!String(reason || '').trim() || String(reason).trim().length < 10) {
+    const err = new Error('Recovery ownership transfer requires a detailed reason (at least 10 characters).');
+    err.statusCode = 400;
+    throw err;
+  }
+  return _createOwnershipTransfer({
+    tenantId,
+    recipientEmail,
+    recipientName,
+    previousOwnerNextRole,
+    reason,
+    isRecoveryTransfer: true,
+    actorUser,
+    req,
+  });
+}
+
+async function _createOwnershipTransfer({
+  tenantId,
+  recipientEmail,
+  recipientName = '',
+  previousOwnerNextRole = 'GYM_ADMIN',
+  reason,
   isRecoveryTransfer = false,
   actorUser,
   req = null,
@@ -104,6 +155,13 @@ async function initiateOwnershipTransfer({
     throw err;
   }
 
+  const allowedNextRoles = ['GYM_ADMIN', 'ADMIN', 'MANAGER', 'INACTIVE'];
+  if (!allowedNextRoles.includes(previousOwnerNextRole)) {
+    const err = new Error('Invalid previousOwnerNextRole.');
+    err.statusCode = 400;
+    throw err;
+  }
+
   const currentOwner = await User.findOne({
     tenantId: tenant._id,
     role: { $in: ['GYM_OWNER', 'ADMIN'] },
@@ -113,6 +171,11 @@ async function initiateOwnershipTransfer({
     .lean();
   if (!currentOwner) {
     const err = new Error('No active registered owner found for this gym.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (String(currentOwner.email || '').toLowerCase() === cleanEmail) {
+    const err = new Error('Recipient cannot be the current registered owner.');
     err.statusCode = 400;
     throw err;
   }
@@ -155,16 +218,167 @@ async function initiateOwnershipTransfer({
     actorName: actorUser.name,
     actorRole: actorUser.role,
     module: 'OWNERSHIP_TRANSFER',
-    action: 'OWNERSHIP_TRANSFER_INITIATED',
+    action: isRecoveryTransfer ? 'OWNERSHIP_TRANSFER_RECOVERY_INITIATED' : 'OWNERSHIP_TRANSFER_INITIATED',
     targetEntity: 'OwnershipTransfer',
     targetId: transfer._id,
     tenantId: tenant._id,
     newState: { recipientEmail: cleanEmail, previousOwnerNextRole, status: transfer.status, isRecoveryTransfer },
     reason,
+    severity: isRecoveryTransfer ? 'CRITICAL' : 'SENSITIVE',
     stepUpVerified: Boolean(req?.stepUpVerified),
     req,
   });
 
+  return transfer;
+}
+
+async function acceptOwnershipTransfer({ transferId, actorUser, req = null }) {
+  const transfer = await OwnershipTransfer.findById(transferId);
+  if (!transfer) {
+    const err = new Error('Ownership transfer not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (!['AWAITING_RECIPIENT_ACCEPTANCE', 'AWAITING_CONFIRMATION'].includes(transfer.status)) {
+    const err = new Error(`Transfer cannot be accepted in status ${transfer.status}.`);
+    err.statusCode = 409;
+    throw err;
+  }
+  if (transfer.expiresAt && new Date(transfer.expiresAt) < new Date()) {
+    transfer.status = 'EXPIRED';
+    await transfer.save();
+    const err = new Error('Ownership transfer request has expired.');
+    err.statusCode = 410;
+    throw err;
+  }
+  if (isPlatformRole(actorUser.role)) {
+    const err = new Error('Platform staff accounts cannot accept gym ownership.');
+    err.statusCode = 403;
+    throw err;
+  }
+  if (String(actorUser.email || '').trim().toLowerCase() !== String(transfer.recipientEmail).toLowerCase()) {
+    const err = new Error('Only the designated recipient can accept this ownership transfer.');
+    err.statusCode = 403;
+    throw err;
+  }
+  if (actorUser.tenantId && String(actorUser.tenantId) !== String(transfer.tenantId)) {
+    const err = new Error('Recipient belongs to another unrelated gym tenant.');
+    err.statusCode = 403;
+    throw err;
+  }
+
+  transfer.newOwnerId = actorUser._id;
+  transfer.recipientAcceptedAt = new Date();
+  transfer.status = transfer.currentOwnerConfirmedAt ? 'READY_FOR_TRANSFER' : 'AWAITING_CONFIRMATION';
+  transfer.timeline.push({
+    action: 'RECIPIENT_ACCEPTED',
+    actorUserId: actorUser._id,
+    note: `Accepted by ${actorUser.email}`,
+  });
+  await transfer.save();
+
+  await recordDurablePlatformAudit({
+    actorUserId: actorUser._id,
+    actorName: actorUser.name,
+    actorRole: actorUser.role,
+    module: 'OWNERSHIP_TRANSFER',
+    action: 'OWNERSHIP_TRANSFER_RECIPIENT_ACCEPTED',
+    targetEntity: 'OwnershipTransfer',
+    targetId: transfer._id,
+    tenantId: transfer.tenantId,
+    newState: { status: transfer.status, recipientAcceptedAt: transfer.recipientAcceptedAt },
+    req,
+  });
+  return transfer;
+}
+
+async function confirmOwnershipTransfer({ transferId, actorUser, req = null }) {
+  const transfer = await OwnershipTransfer.findById(transferId);
+  if (!transfer) {
+    const err = new Error('Ownership transfer not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (!['AWAITING_RECIPIENT_ACCEPTANCE', 'AWAITING_CONFIRMATION'].includes(transfer.status)) {
+    const err = new Error(`Transfer cannot be confirmed in status ${transfer.status}.`);
+    err.statusCode = 409;
+    throw err;
+  }
+  if (transfer.expiresAt && new Date(transfer.expiresAt) < new Date()) {
+    transfer.status = 'EXPIRED';
+    await transfer.save();
+    const err = new Error('Ownership transfer request has expired.');
+    err.statusCode = 410;
+    throw err;
+  }
+  if (String(actorUser._id) !== String(transfer.currentOwnerId)) {
+    const err = new Error('Only the current registered gym owner can confirm this transfer.');
+    err.statusCode = 403;
+    throw err;
+  }
+
+  transfer.currentOwnerConfirmedAt = new Date();
+  transfer.status = transfer.recipientAcceptedAt ? 'READY_FOR_TRANSFER' : 'AWAITING_RECIPIENT_ACCEPTANCE';
+  transfer.timeline.push({
+    action: 'CURRENT_OWNER_CONFIRMED',
+    actorUserId: actorUser._id,
+    note: `Confirmed by ${actorUser.email}`,
+  });
+  await transfer.save();
+
+  await recordDurablePlatformAudit({
+    actorUserId: actorUser._id,
+    actorName: actorUser.name,
+    actorRole: actorUser.role,
+    module: 'OWNERSHIP_TRANSFER',
+    action: 'OWNERSHIP_TRANSFER_OWNER_CONFIRMED',
+    targetEntity: 'OwnershipTransfer',
+    targetId: transfer._id,
+    tenantId: transfer.tenantId,
+    newState: { status: transfer.status, currentOwnerConfirmedAt: transfer.currentOwnerConfirmedAt },
+    req,
+  });
+  return transfer;
+}
+
+async function rejectOwnershipTransfer({ transferId, reason = 'Rejected', actorUser, req = null }) {
+  const transfer = await OwnershipTransfer.findById(transferId);
+  if (!transfer) {
+    const err = new Error('Ownership transfer not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (['COMPLETED', 'CANCELLED', 'REJECTED', 'EXPIRED'].includes(transfer.status)) {
+    const err = new Error(`Cannot reject transfer in status ${transfer.status}.`);
+    err.statusCode = 409;
+    throw err;
+  }
+  const isOwner = String(actorUser._id) === String(transfer.currentOwnerId);
+  const isRecipient =
+    String(actorUser.email || '').trim().toLowerCase() === String(transfer.recipientEmail).toLowerCase();
+  if (!isOwner && !isRecipient && !isPlatformRole(actorUser.role)) {
+    const err = new Error('Not authorized to reject this ownership transfer.');
+    err.statusCode = 403;
+    throw err;
+  }
+  transfer.status = 'REJECTED';
+  transfer.failureReason = String(reason || 'Rejected').slice(0, 400);
+  transfer.timeline.push({ action: 'REJECTED', actorUserId: actorUser._id, note: transfer.failureReason });
+  await transfer.save();
+
+  await recordDurablePlatformAudit({
+    actorUserId: actorUser._id,
+    actorName: actorUser.name,
+    actorRole: actorUser.role,
+    module: 'OWNERSHIP_TRANSFER',
+    action: 'OWNERSHIP_TRANSFER_REJECTED',
+    targetEntity: 'OwnershipTransfer',
+    targetId: transfer._id,
+    tenantId: transfer.tenantId,
+    newState: { status: 'REJECTED' },
+    reason: transfer.failureReason,
+    req,
+  });
   return transfer;
 }
 
@@ -202,97 +416,121 @@ async function cancelOwnershipTransfer({ transferId, reason = 'Cancelled by oper
 }
 
 async function executeOwnershipTransfer({ transferId, reason = '', actorUser, req = null }) {
-  const transfer = await OwnershipTransfer.findById(transferId);
-  if (!transfer) {
-    const err = new Error('Ownership transfer not found.');
-    err.statusCode = 404;
-    throw err;
-  }
-  if (transfer.status === 'COMPLETED') {
-    const err = new Error('Ownership transfer has already been completed.');
-    err.statusCode = 409;
-    throw err;
-  }
-  if (transfer.status !== 'READY_FOR_TRANSFER' && !transfer.isRecoveryTransfer) {
-    const err = new Error(
-      `Transfer must be accepted and confirmed (READY_FOR_TRANSFER) before execution. Current status: ${transfer.status}.`
+  const result = await runWithOptionalTransaction(async (session) => {
+    const queryOpts = session ? { session } : {};
+    const transfer = await OwnershipTransfer.findById(transferId, null, queryOpts);
+    if (!transfer) {
+      const err = new Error('Ownership transfer not found.');
+      err.statusCode = 404;
+      throw err;
+    }
+    if (transfer.status === 'COMPLETED') {
+      const err = new Error('Ownership transfer has already been completed.');
+      err.statusCode = 409;
+      throw err;
+    }
+    if (transfer.expiresAt && new Date(transfer.expiresAt) < new Date()) {
+      transfer.status = 'EXPIRED';
+      await transfer.save(queryOpts);
+      const err = new Error('Ownership transfer request has expired.');
+      err.statusCode = 410;
+      throw err;
+    }
+    if (!transfer.isRecoveryTransfer && (transfer.status !== 'READY_FOR_TRANSFER' || !transfer.recipientAcceptedAt || !transfer.currentOwnerConfirmedAt)) {
+      const err = new Error(
+        `Transfer must be accepted by recipient and confirmed by current owner (READY_FOR_TRANSFER) before execution. Current status: ${transfer.status}.`
+      );
+      err.statusCode = 409;
+      throw err;
+    }
+
+    // Atomic status transition guard to prevent concurrent double-execution
+    const locked = await OwnershipTransfer.findOneAndUpdate(
+      { _id: transfer._id, status: transfer.isRecoveryTransfer ? { $in: ['READY_FOR_TRANSFER'] } : 'READY_FOR_TRANSFER' },
+      { $set: { status: 'COMPLETED', executedBy: actorUser._id, completedAt: new Date() } },
+      { returnDocument: 'after', ...queryOpts }
     );
-    err.statusCode = 409;
-    throw err;
-  }
-  if (transfer.expiresAt && new Date(transfer.expiresAt) < new Date()) {
-    transfer.status = 'EXPIRED';
-    await transfer.save();
-    const err = new Error('Ownership transfer request has expired.');
-    err.statusCode = 410;
-    throw err;
-  }
+    if (!locked) {
+      const err = new Error('Ownership transfer is already being executed or is no longer ready.');
+      err.statusCode = 409;
+      throw err;
+    }
 
-  const recipient = transfer.newOwnerId
-    ? await User.findById(transfer.newOwnerId)
-    : await User.findOne({ email: transfer.recipientEmail });
-  if (!recipient) {
-    const err = new Error('Recipient user account must exist before executing ownership transfer.');
-    err.statusCode = 400;
-    throw err;
-  }
+    // Revalidate recipient eligibility and current ownership at execution time
+    const recipient = locked.newOwnerId
+      ? await User.findById(locked.newOwnerId, null, queryOpts)
+      : await User.findOne({ email: locked.recipientEmail }, null, queryOpts);
+    if (!recipient) {
+      const err = new Error('Recipient user account must exist before executing ownership transfer.');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (isPlatformRole(recipient.role)) {
+      const err = new Error('Platform staff accounts cannot be assigned as gym owners.');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (recipient.tenantId && String(recipient.tenantId) !== String(locked.tenantId)) {
+      const err = new Error('Recipient belongs to another unrelated gym tenant.');
+      err.statusCode = 403;
+      throw err;
+    }
 
-  const prevOwner = await User.findById(transfer.currentOwnerId);
-  if (!prevOwner) {
-    const err = new Error('Current owner record not found.');
-    err.statusCode = 404;
-    throw err;
-  }
+    const prevOwner = await User.findById(locked.currentOwnerId, null, queryOpts);
+    if (!prevOwner) {
+      const err = new Error('Current owner record not found.');
+      err.statusCode = 404;
+      throw err;
+    }
 
-  // Execute ownership role swap preserving Tenant ID, branches, members, billing, and audit history
-  const prevRole = prevOwner.role;
-  const recipientPrevRole = recipient.role;
+    const prevRole = prevOwner.role;
+    const recipientPrevRole = recipient.role;
 
-  prevOwner.role = transfer.previousOwnerNextRole === 'INACTIVE' ? 'GYM_ADMIN' : transfer.previousOwnerNextRole;
-  if (transfer.previousOwnerNextRole === 'INACTIVE') {
-    prevOwner.status = 'INACTIVE';
-  }
-  prevOwner.tokenVersion = Number(prevOwner.tokenVersion || 0) + 1;
-  await prevOwner.save();
+    prevOwner.role = locked.previousOwnerNextRole === 'INACTIVE' ? 'GYM_ADMIN' : locked.previousOwnerNextRole;
+    if (locked.previousOwnerNextRole === 'INACTIVE') {
+      prevOwner.status = 'INACTIVE';
+    }
+    prevOwner.tokenVersion = Number(prevOwner.tokenVersion || 0) + 1;
+    await prevOwner.save(queryOpts);
 
-  recipient.tenantId = transfer.tenantId;
-  recipient.role = 'GYM_OWNER';
-  recipient.status = 'ACTIVE';
-  recipient.tokenVersion = Number(recipient.tokenVersion || 0) + 1;
-  await recipient.save();
+    recipient.tenantId = locked.tenantId;
+    recipient.role = 'GYM_OWNER';
+    recipient.status = 'ACTIVE';
+    recipient.tokenVersion = Number(recipient.tokenVersion || 0) + 1;
+    await recipient.save(queryOpts);
 
-  invalidateAuthUserCache(prevOwner._id);
-  invalidateAuthUserCache(recipient._id);
+    locked.newOwnerId = recipient._id;
+    locked.timeline.push({
+      action: 'COMPLETED',
+      actorUserId: actorUser._id,
+      note: reason || `Transferred ownership to ${recipient.email}`,
+    });
+    await locked.save(queryOpts);
 
-  transfer.newOwnerId = recipient._id;
-  transfer.status = 'COMPLETED';
-  transfer.executedBy = actorUser._id;
-  transfer.completedAt = new Date();
-  transfer.timeline.push({
-    action: 'COMPLETED',
-    actorUserId: actorUser._id,
-    note: reason || `Transferred ownership to ${recipient.email}`,
+    await recordDurablePlatformAudit({
+      actorUserId: actorUser._id,
+      actorName: actorUser.name,
+      actorRole: actorUser.role,
+      module: 'OWNERSHIP_TRANSFER',
+      action: 'OWNERSHIP_TRANSFER_COMPLETED',
+      targetEntity: 'Tenant',
+      targetId: locked.tenantId,
+      tenantId: locked.tenantId,
+      previousState: { ownerId: String(prevOwner._id), ownerRole: prevRole, recipientRole: recipientPrevRole },
+      newState: { ownerId: String(recipient._id), ownerRole: 'GYM_OWNER', previousOwnerNextRole: locked.previousOwnerNextRole },
+      reason: reason || locked.reason,
+      severity: 'CRITICAL',
+      stepUpVerified: Boolean(req?.stepUpVerified),
+      req,
+      session,
+    });
+
+    return { transfer: locked, prevOwnerId: prevOwner._id, recipientId: recipient._id };
   });
-  await transfer.save();
 
-  await recordDurablePlatformAudit({
-    actorUserId: actorUser._id,
-    actorName: actorUser.name,
-    actorRole: actorUser.role,
-    module: 'OWNERSHIP_TRANSFER',
-    action: 'OWNERSHIP_TRANSFER_COMPLETED',
-    targetEntity: 'Tenant',
-    targetId: transfer.tenantId,
-    tenantId: transfer.tenantId,
-    previousState: { ownerId: String(prevOwner._id), ownerRole: prevRole, recipientRole: recipientPrevRole },
-    newState: { ownerId: String(recipient._id), ownerRole: 'GYM_OWNER', previousOwnerNextRole: transfer.previousOwnerNextRole },
-    reason: reason || transfer.reason,
-    severity: 'CRITICAL',
-    stepUpVerified: Boolean(req?.stepUpVerified),
-    req,
-  });
-
-  return transfer;
+  invalidateAuthUserCache(result.prevOwnerId);
+  invalidateAuthUserCache(result.recipientId);
+  return result.transfer;
 }
 
 // ============================================================================
@@ -384,64 +622,69 @@ async function initiateOffboarding({
 }
 
 async function advanceOffboardingStage({ offboardingId, nextStage, note = '', actorUser, req = null }) {
-  const rec = await CustomerOffboarding.findById(offboardingId);
-  if (!rec) {
-    const err = new Error('Offboarding record not found.');
-    err.statusCode = 404;
-    throw err;
-  }
-  const allowedNext = ALLOWED_OFFBOARDING_TRANSITIONS[rec.stage] || [];
-  if (!allowedNext.includes(nextStage)) {
-    const err = new Error(`Invalid offboarding transition: ${rec.stage} → ${nextStage}.`);
-    err.statusCode = 400;
-    throw err;
-  }
-  if (rec.retentionHold && nextStage === 'COMPLETED') {
-    const err = new Error('Cannot complete offboarding while a legal/retention hold is active.');
-    err.statusCode = 409;
-    throw err;
-  }
+  return runWithOptionalTransaction(async (session) => {
+    const queryOpts = session ? { session } : {};
+    const rec = await CustomerOffboarding.findById(offboardingId, null, queryOpts);
+    if (!rec) {
+      const err = new Error('Offboarding record not found.');
+      err.statusCode = 404;
+      throw err;
+    }
+    const allowedNext = ALLOWED_OFFBOARDING_TRANSITIONS[rec.stage] || [];
+    if (!allowedNext.includes(nextStage)) {
+      const err = new Error(`Invalid offboarding transition: ${rec.stage} → ${nextStage}.`);
+      err.statusCode = 400;
+      throw err;
+    }
+    if (rec.retentionHold && nextStage === 'COMPLETED') {
+      const err = new Error('Cannot complete offboarding while a legal/retention hold is active.');
+      err.statusCode = 409;
+      throw err;
+    }
 
-  const prevStage = rec.stage;
-  const tenantDoc = await Tenant.findById(rec.tenantId).select('status').lean();
-  if (!rec.snapshot.previousTenantStatus && tenantDoc?.status) {
-    rec.snapshot.previousTenantStatus = tenantDoc.status;
-  }
-  rec.stage = nextStage;
-  if (nextStage === 'COMPLETED') rec.completedAt = new Date();
-  if (nextStage === 'CANCELLED') rec.cancelledAt = new Date();
-  if (nextStage === 'RESTORED') rec.restoredAt = new Date();
-  rec.timeline.push({ stage: nextStage, actorUserId: actorUser._id, note });
-  await rec.save();
+    const prevStage = rec.stage;
+    const tenantDoc = await Tenant.findById(rec.tenantId, null, queryOpts).select('status').lean();
+    if (!rec.snapshot.previousTenantStatus && tenantDoc?.status) {
+      rec.snapshot.previousTenantStatus = tenantDoc.status;
+    }
+    rec.stage = nextStage;
+    if (nextStage === 'COMPLETED') rec.completedAt = new Date();
+    if (nextStage === 'CANCELLED') rec.cancelledAt = new Date();
+    if (nextStage === 'RESTORED') rec.restoredAt = new Date();
+    if (nextStage === 'SCHEDULED' && !rec.ownerNotifiedAt) rec.ownerNotifiedAt = new Date();
+    rec.timeline.push({ stage: nextStage, actorUserId: actorUser._id, note });
+    await rec.save(queryOpts);
 
-  // Safely update Tenant status without deleting financial/attendance records
-  if (nextStage === 'RESTRICTED') {
-    await Tenant.findByIdAndUpdate(rec.tenantId, { status: 'SUSPENDED' });
-  } else if (nextStage === 'ARCHIVED') {
-    await Tenant.findByIdAndUpdate(rec.tenantId, { status: 'ARCHIVED' });
-  } else if (nextStage === 'RESTORED' || nextStage === 'CANCELLED') {
-    const restoreStatus = rec.snapshot.previousTenantStatus || 'ACTIVE';
-    await Tenant.findByIdAndUpdate(rec.tenantId, { status: restoreStatus });
-  }
+    // Safely update Tenant status without deleting financial/attendance records
+    if (nextStage === 'RESTRICTED') {
+      await Tenant.findByIdAndUpdate(rec.tenantId, { status: 'SUSPENDED' }, queryOpts);
+    } else if (nextStage === 'ARCHIVED') {
+      await Tenant.findByIdAndUpdate(rec.tenantId, { status: 'ARCHIVED' }, queryOpts);
+    } else if (nextStage === 'RESTORED' || nextStage === 'CANCELLED') {
+      const restoreStatus = rec.snapshot.previousTenantStatus || 'ACTIVE';
+      await Tenant.findByIdAndUpdate(rec.tenantId, { status: restoreStatus }, queryOpts);
+    }
 
-  await recordDurablePlatformAudit({
-    actorUserId: actorUser._id,
-    actorName: actorUser.name,
-    actorRole: actorUser.role,
-    module: 'OFFBOARDING',
-    action: `OFFBOARDING_${nextStage}`,
-    targetEntity: 'CustomerOffboarding',
-    targetId: rec._id,
-    tenantId: rec.tenantId,
-    previousState: { stage: prevStage },
-    newState: { stage: nextStage },
-    reason: note,
-    severity: nextStage === 'ARCHIVED' || nextStage === 'COMPLETED' ? 'CRITICAL' : 'SENSITIVE',
-    stepUpVerified: Boolean(req?.stepUpVerified),
-    req,
+    await recordDurablePlatformAudit({
+      actorUserId: actorUser._id,
+      actorName: actorUser.name,
+      actorRole: actorUser.role,
+      module: 'OFFBOARDING',
+      action: `OFFBOARDING_${nextStage}`,
+      targetEntity: 'CustomerOffboarding',
+      targetId: rec._id,
+      tenantId: rec.tenantId,
+      previousState: { stage: prevStage },
+      newState: { stage: nextStage, previousTenantStatus: rec.snapshot.previousTenantStatus },
+      reason: note,
+      severity: nextStage === 'ARCHIVED' || nextStage === 'COMPLETED' ? 'CRITICAL' : 'SENSITIVE',
+      stepUpVerified: Boolean(req?.stepUpVerified),
+      req,
+      session,
+    });
+
+    return rec;
   });
-
-  return rec;
 }
 
 async function toggleRetentionHold({ offboardingId, hold, reason = '', actorUser, req = null }) {
@@ -451,12 +694,18 @@ async function toggleRetentionHold({ offboardingId, hold, reason = '', actorUser
     err.statusCode = 404;
     throw err;
   }
+  const cleanReason = String(reason || '').trim();
+  if (!hold && cleanReason.length < 5) {
+    const err = new Error('Removing a legal/retention hold requires a clear justification (at least 5 characters).');
+    err.statusCode = 400;
+    throw err;
+  }
   rec.retentionHold = Boolean(hold);
-  rec.retentionHoldReason = hold ? String(reason).trim() : '';
+  rec.retentionHoldReason = hold ? cleanReason : '';
   rec.timeline.push({
     stage: rec.stage,
     actorUserId: actorUser._id,
-    note: hold ? `Retention hold enabled: ${reason}` : `Retention hold removed: ${reason}`,
+    note: hold ? `Retention hold enabled: ${cleanReason}` : `Retention hold removed: ${cleanReason}`,
   });
   await rec.save();
 
@@ -470,7 +719,9 @@ async function toggleRetentionHold({ offboardingId, hold, reason = '', actorUser
     targetId: rec._id,
     tenantId: rec.tenantId,
     newState: { retentionHold: rec.retentionHold, retentionHoldReason: rec.retentionHoldReason },
-    reason,
+    reason: cleanReason,
+    severity: hold ? 'SENSITIVE' : 'CRITICAL',
+    stepUpVerified: Boolean(req?.stepUpVerified),
     req,
   });
 
@@ -528,7 +779,7 @@ async function createTenantExportJob({
     .digest('hex');
 
   const s3Cfg = s3BackupAdapter.getS3BackupConfig();
-  const job = await TenantExportJob.create({
+  let job = await TenantExportJob.create({
     exportId,
     tenantId,
     status: s3Cfg.configured ? 'PENDING' : 'STORAGE_REQUIRED',
@@ -565,6 +816,40 @@ async function createTenantExportJob({
     req,
   });
 
+  // When private S3-compatible object storage is configured, run the actual export pipeline
+  if (s3Cfg.configured) {
+    job = await tenantExportPipeline.processTenantExportJob(exportId);
+  }
+
+  return job;
+}
+
+async function retryTenantExportJob({ exportId, actorUser, req = null }) {
+  const existing = await TenantExportJob.findOne({ exportId });
+  if (!existing) {
+    const err = new Error('Export job not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (!['FAILED', 'STORAGE_REQUIRED', 'PENDING'].includes(existing.status)) {
+    const err = new Error(`Export job cannot be retried in status ${existing.status}.`);
+    err.statusCode = 409;
+    throw err;
+  }
+  const job = await tenantExportPipeline.processTenantExportJob(exportId);
+  await recordDurablePlatformAudit({
+    actorUserId: actorUser._id,
+    actorName: actorUser.name,
+    actorRole: actorUser.role,
+    module: 'DATA_EXPORT',
+    action: 'TENANT_EXPORT_RETRIED',
+    targetEntity: 'TenantExportJob',
+    targetId: job._id,
+    tenantId: job.tenantId,
+    newState: { exportId, status: job.status },
+    stepUpVerified: Boolean(req?.stepUpVerified),
+    req,
+  });
   return job;
 }
 
@@ -749,24 +1034,235 @@ async function listCouponRedemptions(couponId = null) {
     .lean();
 }
 
+async function updateCoupon({ couponId, payload = {}, actorUser, req = null }) {
+  const coupon = await SaasCoupon.findById(couponId);
+  if (!coupon) {
+    const err = new Error('Coupon not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  const prev = {
+    name: coupon.name,
+    description: coupon.description,
+    maxTotalRedemptions: coupon.maxTotalRedemptions,
+    maxRedemptionsPerGym: coupon.maxRedemptionsPerGym,
+    expiresAt: coupon.expiresAt,
+    status: coupon.status,
+  };
+  if (payload.name !== undefined) coupon.name = String(payload.name).trim();
+  if (payload.description !== undefined) coupon.description = String(payload.description).trim();
+  if (payload.maxTotalRedemptions !== undefined) {
+    coupon.maxTotalRedemptions = payload.maxTotalRedemptions ? Number(payload.maxTotalRedemptions) : null;
+  }
+  if (payload.maxRedemptionsPerGym !== undefined) {
+    coupon.maxRedemptionsPerGym = Math.max(1, Number(payload.maxRedemptionsPerGym));
+  }
+  if (payload.startsAt !== undefined) coupon.startsAt = payload.startsAt ? new Date(payload.startsAt) : null;
+  if (payload.expiresAt !== undefined) coupon.expiresAt = payload.expiresAt ? new Date(payload.expiresAt) : null;
+  if (payload.allowRenewals !== undefined) coupon.allowRenewals = Boolean(payload.allowRenewals);
+  coupon.updatedBy = actorUser._id;
+  await coupon.save();
+
+  await recordDurablePlatformAudit({
+    actorUserId: actorUser._id,
+    actorName: actorUser.name,
+    actorRole: actorUser.role,
+    module: 'SAAS_COUPONS',
+    action: 'COUPON_UPDATED',
+    targetEntity: 'SaasCoupon',
+    targetId: coupon._id,
+    previousState: prev,
+    newState: { name: coupon.name, maxTotalRedemptions: coupon.maxTotalRedemptions, expiresAt: coupon.expiresAt, status: coupon.status },
+    stepUpVerified: Boolean(req?.stepUpVerified),
+    req,
+  });
+  return coupon;
+}
+
+async function updateCouponStatus({ couponId, status, actorUser, req = null }) {
+  if (!['ACTIVE', 'INACTIVE', 'ARCHIVED'].includes(status)) {
+    const err = new Error('Status must be ACTIVE, INACTIVE, or ARCHIVED.');
+    err.statusCode = 400;
+    throw err;
+  }
+  const coupon = await SaasCoupon.findById(couponId);
+  if (!coupon) {
+    const err = new Error('Coupon not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  const prevStatus = coupon.status;
+  coupon.status = status;
+  coupon.updatedBy = actorUser._id;
+  await coupon.save();
+
+  await recordDurablePlatformAudit({
+    actorUserId: actorUser._id,
+    actorName: actorUser.name,
+    actorRole: actorUser.role,
+    module: 'SAAS_COUPONS',
+    action: `COUPON_STATUS_${status}`,
+    targetEntity: 'SaasCoupon',
+    targetId: coupon._id,
+    previousState: { status: prevStatus },
+    newState: { status },
+    stepUpVerified: Boolean(req?.stepUpVerified),
+    req,
+  });
+  return coupon;
+}
+
+async function reserveCouponForCheckout({
+  code,
+  amount,
+  planId = null,
+  billingInterval = null,
+  tenantId = null,
+  isRenewal = false,
+  idempotencyKey = '',
+}) {
+  if (idempotencyKey) {
+    const existing = await SaasCouponRedemption.findOne({ idempotencyKey, status: { $in: ['RESERVED', 'REDEEMED'] } }).lean();
+    if (existing) return existing;
+  }
+  const quote = await validateAndQuoteCoupon({ code, amount, planId, billingInterval, tenantId, isRenewal });
+
+  // Clean up expired reservations before checking remaining quota
+  await SaasCouponRedemption.updateMany(
+    { couponId: quote.couponId, status: 'RESERVED', reservedUntil: { $lt: new Date() } },
+    { $set: { status: 'EXPIRED' } }
+  );
+
+  const coupon = await SaasCoupon.findById(quote.couponId).lean();
+  if (coupon.maxTotalRedemptions) {
+    const activeReservations = await SaasCouponRedemption.countDocuments({
+      couponId: coupon._id,
+      status: 'RESERVED',
+      reservedUntil: { $gte: new Date() },
+    });
+    if ((coupon.redemptionCount || 0) + activeReservations >= coupon.maxTotalRedemptions) {
+      const err = new Error('This coupon has reached its maximum redemption limit.');
+      err.statusCode = 409;
+      throw err;
+    }
+  }
+
+  return SaasCouponRedemption.create({
+    couponId: quote.couponId,
+    couponCode: quote.code,
+    tenantId: tenantId || null,
+    planId: planId || null,
+    idempotencyKey: idempotencyKey || '',
+    originalAmount: quote.originalAmount,
+    discountAmount: quote.discountAmount,
+    finalAmount: quote.finalAmount,
+    status: 'RESERVED',
+    reservedUntil: new Date(Date.now() + 30 * 60 * 1000),
+  });
+}
+
+async function redeemReservedCoupon({ redemptionId = null, idempotencyKey = '', tenantId = null, invoiceId = null, paymentId = null }) {
+  const filter = redemptionId
+    ? { _id: redemptionId }
+    : { idempotencyKey };
+  const updated = await SaasCouponRedemption.findOneAndUpdate(
+    { ...filter, status: 'RESERVED' },
+    {
+      $set: {
+        status: 'REDEEMED',
+        redeemedAt: new Date(),
+        ...(tenantId ? { tenantId } : {}),
+        ...(invoiceId ? { invoiceId } : {}),
+        ...(paymentId ? { paymentId } : {}),
+      },
+    },
+    { returnDocument: 'after' }
+  );
+  if (!updated) {
+    const existing = await SaasCouponRedemption.findOne(filter).lean();
+    return existing || null;
+  }
+  await SaasCoupon.findByIdAndUpdate(updated.couponId, {
+    $inc: { redemptionCount: 1, totalDiscountGranted: updated.discountAmount },
+  });
+  return updated;
+}
+
+async function releaseCouponReservation({ redemptionId = null, idempotencyKey = '' }) {
+  const filter = redemptionId ? { _id: redemptionId } : { idempotencyKey };
+  return SaasCouponRedemption.findOneAndUpdate(
+    { ...filter, status: 'RESERVED' },
+    { $set: { status: 'RELEASED' } },
+    { returnDocument: 'after' }
+  );
+}
+
 // ============================================================================
 // PO-24 — CHURN ANALYTICS & FAILED-PAYMENT FOLLOW-UP (DUNNING)
 // ============================================================================
 
 async function getChurnAnalytics({ months = 6 } = {}) {
-  const [subscriptions, livePayments] = await Promise.all([
-    SaasSubscription.find({}).select('tenantId status billingInterval planSnapshot createdAt cancelledAt updatedAt').lean(),
-    SaasPayment.find({ environment: 'LIVE', status: 'CAPTURED' }).select('amount createdAt').lean(),
+  const safeMonths = Math.max(1, Math.min(36, Number(months) || 6));
+  const periodStart = new Date();
+  periodStart.setMonth(periodStart.getMonth() - safeMonths);
+
+  const [subscriptions, livePayments, sandboxPaymentSubIds] = await Promise.all([
+    SaasSubscription.find({})
+      .select('tenantId status billingInterval planSnapshot createdAt cancelledAt updatedAt')
+      .lean(),
+    SaasPayment.find({ environment: 'LIVE', status: 'CAPTURED', createdAt: { $gte: periodStart } })
+      .select('tenantId subscriptionId amount createdAt')
+      .lean(),
+    SaasPayment.distinct('subscriptionId', { environment: 'SANDBOX', subscriptionId: { $ne: null } }),
   ]);
 
-  const activeSubs = subscriptions.filter((s) => s.status === 'ACTIVE' && Number(s?.planSnapshot?.agreedPrice || 0) > 0);
-  const totalSubscribed = new Set(subscriptions.map((s) => String(s.tenantId))).size;
-  const activePaying = new Set(activeSubs.map((s) => String(s.tenantId))).size;
-  const trialing = new Set(subscriptions.filter((s) => s.status === 'TRIALING').map((s) => String(s.tenantId))).size;
-  const cancelled = new Set(subscriptions.filter((s) => s.status === 'CANCELLED').map((s) => String(s.tenantId))).size;
-  const expired = new Set(subscriptions.filter((s) => s.status === 'EXPIRED').map((s) => String(s.tenantId))).size;
-  const suspended = new Set(subscriptions.filter((s) => s.status === 'SUSPENDED').map((s) => String(s.tenantId))).size;
-  const pastDue = new Set(subscriptions.filter((s) => ['PAST_DUE', 'GRACE_PERIOD'].includes(s.status)).map((s) => String(s.tenantId))).size;
+  const sandboxSubIdSet = new Set(sandboxPaymentSubIds.map(String));
+  const excludedSandboxSubs = subscriptions.filter((s) => sandboxSubIdSet.has(String(s._id)));
+  const liveSubscriptions = subscriptions.filter((s) => !sandboxSubIdSet.has(String(s._id)));
+
+  // Deduplicate active paid subscriptions per tenant (keep latest) to prevent inflated MRR
+  const activePaidByTenant = new Map();
+  for (const s of liveSubscriptions) {
+    if (s.status !== 'ACTIVE') continue;
+    const price = Number(s?.planSnapshot?.agreedPrice || 0);
+    if (price <= 0) continue; // exclude complimentary subscriptions from paying MRR
+    const tid = String(s.tenantId);
+    const prev = activePaidByTenant.get(tid);
+    if (!prev || new Date(s.updatedAt || s.createdAt) > new Date(prev.updatedAt || prev.createdAt)) {
+      activePaidByTenant.set(tid, s);
+    }
+  }
+  const activePaidSubs = Array.from(activePaidByTenant.values());
+
+  const periodChurnedTenants = new Set(
+    liveSubscriptions
+      .filter((s) => {
+        if (!['CANCELLED', 'EXPIRED'].includes(s.status)) return false;
+        const churnDate = new Date(s.cancelledAt || s.updatedAt || s.createdAt);
+        return churnDate >= periodStart;
+      })
+      .map((s) => String(s.tenantId))
+  );
+  const newInPeriodTenants = new Set(
+    liveSubscriptions
+      .filter((s) => new Date(s.createdAt) >= periodStart && Number(s?.planSnapshot?.agreedPrice || 0) > 0)
+      .map((s) => String(s.tenantId))
+  );
+
+  const totalSubscribed = new Set(liveSubscriptions.map((s) => String(s.tenantId))).size;
+  const activePaying = activePaidByTenant.size;
+  const complimentary = new Set(
+    liveSubscriptions
+      .filter((s) => s.status === 'ACTIVE' && Number(s?.planSnapshot?.agreedPrice || 0) <= 0)
+      .map((s) => String(s.tenantId))
+  ).size;
+  const trialing = new Set(liveSubscriptions.filter((s) => s.status === 'TRIALING').map((s) => String(s.tenantId))).size;
+  const cancelled = new Set(liveSubscriptions.filter((s) => s.status === 'CANCELLED').map((s) => String(s.tenantId))).size;
+  const expired = new Set(liveSubscriptions.filter((s) => s.status === 'EXPIRED').map((s) => String(s.tenantId))).size;
+  const suspended = new Set(liveSubscriptions.filter((s) => s.status === 'SUSPENDED').map((s) => String(s.tenantId))).size;
+  const pastDue = new Set(
+    liveSubscriptions.filter((s) => ['PAST_DUE', 'GRACE_PERIOD'].includes(s.status)).map((s) => String(s.tenantId))
+  ).size;
 
   const monthlyValue = (s) => {
     const price = Number(s?.planSnapshot?.agreedPrice || 0);
@@ -776,30 +1272,33 @@ async function getChurnAnalytics({ months = 6 } = {}) {
     return price;
   };
 
-  const mrr = Math.round(
-    subscriptions.filter((s) => s.status === 'ACTIVE').reduce((sum, s) => sum + monthlyValue(s), 0) * 100
-  ) / 100;
+  const mrr = Math.round(activePaidSubs.reduce((sum, s) => sum + monthlyValue(s), 0) * 100) / 100;
   const arr = Math.round(mrr * 12 * 100) / 100;
   const lostMrr = Math.round(
-    subscriptions
-      .filter((s) => ['CANCELLED', 'EXPIRED'].includes(s.status))
+    liveSubscriptions
+      .filter((s) => ['CANCELLED', 'EXPIRED'].includes(s.status) && new Date(s.cancelledAt || s.updatedAt || s.createdAt) >= periodStart)
       .reduce((sum, s) => sum + monthlyValue(s), 0) * 100
   ) / 100;
 
-  const churnBase = activePaying + cancelled + expired;
+  const churnBase = activePaying + periodChurnedTenants.size;
   const hasSufficientData = churnBase > 0;
   const customerChurnRate = hasSufficientData
-    ? Math.round(((cancelled + expired) / churnBase) * 10000) / 100
+    ? Math.round((periodChurnedTenants.size / churnBase) * 10000) / 100
     : null;
   const retentionRate = customerChurnRate !== null ? Math.round((100 - customerChurnRate) * 100) / 100 : null;
 
   return {
-    periodMonths: months,
+    periodMonths: safeMonths,
+    periodStart: periodStart.toISOString(),
     hasSufficientData,
     sandboxExcluded: true,
+    sandboxSubscriptionsExcludedCount: excludedSandboxSubs.length,
     totals: {
       totalSubscribed,
       activePaying,
+      complimentary,
+      newPayingInPeriod: newInPeriodTenants.size,
+      churnedInPeriod: periodChurnedTenants.size,
       trialing,
       cancelled,
       expired,
@@ -817,6 +1316,103 @@ async function getChurnAnalytics({ months = 6 } = {}) {
       customerChurnRate,
       retentionRate,
     },
+  };
+}
+
+async function listDunningNotifications({ subscriptionId = null, limit = 100 } = {}) {
+  const filter = subscriptionId ? { subscriptionId } : {};
+  return DunningNotification.find(filter)
+    .populate('tenantId', 'name slug contactEmail')
+    .sort({ createdAt: -1 })
+    .limit(limit)
+    .lean();
+}
+
+async function cancelDunningForPaidTenant(tenantId) {
+  const result = await DunningNotification.updateMany(
+    { tenantId, status: 'QUEUED' },
+    { $set: { status: 'CANCELLED_PAID', cancelledAt: new Date() } }
+  );
+  return { cancelledCount: result.modifiedCount || 0 };
+}
+
+async function executeDunningRun({ dryRun = false, actorUser = null, req = null } = {}) {
+  const policy = await getDunningPolicy();
+  const atRiskSubs = await SaasSubscription.find({
+    status: { $in: ['PAST_DUE', 'GRACE_PERIOD'] },
+  })
+    .populate('tenantId', 'name slug contactEmail contactPhone')
+    .lean();
+
+  const today = new Date().toISOString().slice(0, 10);
+  const results = [];
+  let sentCount = 0;
+  let skippedCount = 0;
+
+  for (const sub of atRiskSubs) {
+    const priorAttempts = await DunningNotification.countDocuments({
+      subscriptionId: sub._id,
+      status: { $in: ['QUEUED', 'SENT'] },
+    });
+    if (priorAttempts >= policy.maxFollowUpAttempts) {
+      skippedCount += 1;
+      continue;
+    }
+
+    const channel = policy.channels?.[0] || 'EMAIL';
+    const dedupeKey = `dunning:${sub._id}:${channel}:${today}`;
+    const alreadyExists = await DunningNotification.exists({ dedupeKey });
+    if (alreadyExists) {
+      skippedCount += 1;
+      continue;
+    }
+
+    const attemptNumber = priorAttempts + 1;
+    const summary = `Payment follow-up reminder #${attemptNumber} for ${sub.tenantId?.name || 'Gym'} (${sub.status}).`;
+
+    if (dryRun) {
+      results.push({ subscriptionId: sub._id, tenantId: sub.tenantId?._id, channel, attemptNumber, status: 'DRY_RUN', messageSummary: summary });
+      continue;
+    }
+
+    const rec = await DunningNotification.create({
+      tenantId: sub.tenantId?._id || sub.tenantId,
+      subscriptionId: sub._id,
+      channel,
+      attemptNumber,
+      stage: sub.status,
+      dedupeKey,
+      status: 'SENT',
+      recipientEmail: sub.tenantId?.contactEmail || '',
+      recipientPhone: sub.tenantId?.contactPhone || '',
+      messageSummary: summary,
+      sentAt: new Date(),
+      triggeredBy: actorUser?._id || null,
+    });
+    sentCount += 1;
+    results.push(rec);
+  }
+
+  if (!dryRun && actorUser) {
+    await recordDurablePlatformAudit({
+      actorUserId: actorUser._id,
+      actorName: actorUser.name,
+      actorRole: actorUser.role,
+      module: 'DUNNING',
+      action: 'DUNNING_RUN_EXECUTED',
+      targetEntity: 'DunningPolicy',
+      newState: { evaluatedCount: atRiskSubs.length, sentCount, skippedCount },
+      stepUpVerified: Boolean(req?.stepUpVerified),
+      req,
+    });
+  }
+
+  return {
+    dryRun: Boolean(dryRun),
+    evaluatedCount: atRiskSubs.length,
+    sentCount,
+    skippedCount,
+    results,
   };
 }
 
@@ -937,7 +1533,30 @@ async function listFeatureConfigVersions({ featureKey = null, tenantId = null } 
     .lean();
 }
 
-async function rollbackFeatureConfigVersion({ versionNumber, reason, actorUser, req = null }) {
+async function previewFeatureRollback(versionNumber) {
+  const target = await FeatureConfigVersion.findOne({ versionNumber: Number(versionNumber) }).lean();
+  if (!target) {
+    const err = new Error(`Feature configuration version ${versionNumber} not found.`);
+    err.statusCode = 404;
+    throw err;
+  }
+  const latest = await FeatureConfigVersion.findOne({}).sort({ versionNumber: -1 }).select('versionNumber').lean();
+  const canRollback = ['GLOBAL_FEATURE', 'PLAN_MATRIX', 'TENANT_OVERRIDE'].includes(target.scope);
+  return {
+    versionNumber: target.versionNumber,
+    latestVersionNumber: latest?.versionNumber || target.versionNumber,
+    scope: target.scope,
+    featureKey: target.featureKey,
+    tenantId: target.tenantId,
+    canRollback,
+    willRestoreState: target.previousState,
+    willReplaceState: target.newState,
+    affectedPlanIds: target.affectedPlanIds || [],
+    affectedGymsCount: target.affectedGymsCount || 0,
+  };
+}
+
+async function rollbackFeatureConfigVersion({ versionNumber, reason, expectedLatestVersion = null, actorUser, req = null }) {
   const target = await FeatureConfigVersion.findOne({ versionNumber: Number(versionNumber) }).lean();
   if (!target) {
     const err = new Error(`Feature configuration version ${versionNumber} not found.`);
@@ -950,55 +1569,110 @@ async function rollbackFeatureConfigVersion({ versionNumber, reason, actorUser, 
     throw err;
   }
 
-  let currentDoc = null;
-  if (target.scope === 'GLOBAL_FEATURE' && target.featureKey) {
-    currentDoc = await SaasFeature.findOne({ key: target.featureKey });
-    if (!currentDoc) {
-      const err = new Error(`Target feature ${target.featureKey} no longer exists; rollback aborted.`);
-      err.statusCode = 404;
-      throw err;
-    }
-    if (target.previousState && typeof target.previousState === 'object') {
-      if (target.previousState.isActive !== undefined) {
-        currentDoc.isActive = Boolean(target.previousState.isActive);
-      }
-      currentDoc.updatedBy = actorUser._id;
-      await currentDoc.save();
-    }
-  } else {
-    const err = new Error(`Rollback for scope ${target.scope} requires manual target verification.`);
-    err.statusCode = 400;
+  const latest = await FeatureConfigVersion.findOne({}).sort({ versionNumber: -1 }).select('versionNumber').lean();
+  if (expectedLatestVersion !== null && expectedLatestVersion !== undefined && Number(expectedLatestVersion) !== Number(latest?.versionNumber || 0)) {
+    const err = new Error(
+      `Stale configuration version: expected latest v${expectedLatestVersion}, found v${latest?.versionNumber || 0}. Refresh and retry.`
+    );
+    err.statusCode = 409;
     throw err;
   }
 
-  // Create a NEW version entry rather than erasing history
-  const rollbackVersion = await recordFeatureConfigVersion({
-    scope: 'ROLLBACK',
-    featureKey: target.featureKey,
-    tenantId: target.tenantId,
-    previousState: target.newState,
-    newState: target.previousState,
-    reason: `Rollback to v${target.versionNumber}: ${reason}`,
-    rolledBackFromVersion: target.versionNumber,
-    actorUser,
+  const rollbackVersion = await runWithOptionalTransaction(async (session) => {
+    const queryOpts = session ? { session } : {};
+
+    if (target.scope === 'GLOBAL_FEATURE' && target.featureKey) {
+      const currentDoc = await SaasFeature.findOne({ key: target.featureKey }, null, queryOpts);
+      if (!currentDoc) {
+        const err = new Error(`Target feature ${target.featureKey} no longer exists; rollback aborted.`);
+        err.statusCode = 404;
+        throw err;
+      }
+      if (target.previousState && typeof target.previousState === 'object') {
+        if (target.previousState.isActive !== undefined) {
+          currentDoc.isActive = Boolean(target.previousState.isActive);
+        }
+        if (target.previousState.defaultEnabled !== undefined) {
+          currentDoc.defaultEnabled = Boolean(target.previousState.defaultEnabled);
+        }
+        if (Array.isArray(target.previousState.dependencies)) {
+          currentDoc.dependencies = target.previousState.dependencies;
+        }
+        currentDoc.updatedBy = actorUser._id;
+        await currentDoc.save(queryOpts);
+      }
+    } else if (target.scope === 'PLAN_MATRIX' && target.previousState?.planFeatures) {
+      const planFeatures = target.previousState.planFeatures;
+      const entries = Array.isArray(planFeatures) ? planFeatures : [planFeatures];
+      for (const entry of entries) {
+        if (!entry.planId) continue;
+        await SaasPlan.findByIdAndUpdate(
+          entry.planId,
+          { $set: { enabledFeatures: Array.isArray(entry.enabledFeatures) ? entry.enabledFeatures : [] } },
+          queryOpts
+        );
+      }
+    } else if (target.scope === 'TENANT_OVERRIDE' && target.tenantId) {
+      const sub = await SaasSubscription.findOne({ tenantId: target.tenantId }, null, queryOpts).sort({ createdAt: -1 });
+      if (!sub) {
+        const err = new Error('Target tenant subscription no longer exists; rollback aborted.');
+        err.statusCode = 404;
+        throw err;
+      }
+      if (target.previousState && typeof target.previousState === 'object') {
+        sub.tenantOverrides = target.previousState.tenantOverrides || target.previousState;
+        await sub.save(queryOpts);
+      }
+    } else {
+      const err = new Error(`Rollback for scope ${target.scope} is not supported or lacks restorable state.`);
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const nextVersion = (latest?.versionNumber || 0) + 1;
+    const [created] = await FeatureConfigVersion.create(
+      [
+        {
+          versionNumber: nextVersion,
+          scope: 'ROLLBACK',
+          featureKey: target.featureKey,
+          tenantId: target.tenantId,
+          affectedPlanIds: target.affectedPlanIds || [],
+          previousState: target.newState,
+          newState: target.previousState,
+          reason: `Rollback to v${target.versionNumber}: ${reason}`,
+          rolledBackFromVersion: target.versionNumber,
+          changedBy: actorUser?._id || null,
+          changedByName: actorUser?.name || '',
+          status: 'APPLIED',
+        },
+      ],
+      queryOpts
+    );
+
+    await recordDurablePlatformAudit({
+      actorUserId: actorUser._id,
+      actorName: actorUser.name,
+      actorRole: actorUser.role,
+      module: 'FEATURE_GOVERNANCE',
+      action: 'FEATURE_CONFIG_ROLLED_BACK',
+      targetEntity: 'FeatureConfigVersion',
+      targetId: created._id,
+      tenantId: target.tenantId,
+      previousState: target.newState,
+      newState: target.previousState,
+      reason,
+      severity: 'CRITICAL',
+      stepUpVerified: Boolean(req?.stepUpVerified),
+      req,
+      session,
+    });
+
+    return created;
   });
 
-  await recordDurablePlatformAudit({
-    actorUserId: actorUser._id,
-    actorName: actorUser.name,
-    actorRole: actorUser.role,
-    module: 'FEATURE_GOVERNANCE',
-    action: 'FEATURE_CONFIG_ROLLED_BACK',
-    targetEntity: 'FeatureConfigVersion',
-    targetId: rollbackVersion._id,
-    tenantId: target.tenantId,
-    previousState: target.newState,
-    newState: target.previousState,
-    reason,
-    severity: 'CRITICAL',
-    stepUpVerified: Boolean(req?.stepUpVerified),
-    req,
-  });
+  // Invalidate entitlement cache so backend enforcement reflects rollback immediately
+  invalidateEntitlementCache(target.tenantId || null);
 
   return rollbackVersion;
 }
@@ -1007,9 +1681,14 @@ module.exports = {
   // PO-11
   listOwnershipTransfers,
   initiateOwnershipTransfer,
+  initiateRecoveryOwnershipTransfer,
+  acceptOwnershipTransfer,
+  confirmOwnershipTransfer,
+  rejectOwnershipTransfer,
   cancelOwnershipTransfer,
   executeOwnershipTransfer,
   // PO-12
+  ALLOWED_OFFBOARDING_TRANSITIONS,
   listOffboardings,
   initiateOffboarding,
   advanceOffboardingStage,
@@ -1019,18 +1698,30 @@ module.exports = {
   EXCLUDED_EXPORT_FIELDS,
   listTenantExportJobs,
   createTenantExportJob,
+  retryTenantExportJob,
+  downloadTenantExportArchive: tenantExportPipeline.downloadTenantExportArchive,
+  expireOldTenantExports: tenantExportPipeline.expireOldTenantExports,
   // PO-23
   listCoupons,
   createCoupon,
+  updateCoupon,
+  updateCouponStatus,
   validateAndQuoteCoupon,
+  reserveCouponForCheckout,
+  redeemReservedCoupon,
+  releaseCouponReservation,
   listCouponRedemptions,
   // PO-24
   getChurnAnalytics,
   listFailedPaymentFollowUps,
   getDunningPolicy,
   updateDunningPolicy,
+  listDunningNotifications,
+  cancelDunningForPaidTenant,
+  executeDunningRun,
   // PO-30
   recordFeatureConfigVersion,
   listFeatureConfigVersions,
+  previewFeatureRollback,
   rollbackFeatureConfigVersion,
 };

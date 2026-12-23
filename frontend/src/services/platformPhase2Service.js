@@ -35,6 +35,9 @@ class PlatformPhase2Service {
   initiateOwnershipTransfer(tenantId, payload) {
     return this.request(`/tenants/${tenantId}/ownership-transfers`, { method: 'POST', body: JSON.stringify(payload) });
   }
+  initiateRecoveryOwnershipTransfer(tenantId, payload) {
+    return this.request(`/tenants/${tenantId}/ownership-transfers/recovery`, { method: 'POST', body: JSON.stringify(payload) });
+  }
   executeOwnershipTransfer(transferId, reason = '') {
     return this.request(`/ownership-transfers/${transferId}/execute`, { method: 'POST', body: JSON.stringify({ reason }) });
   }
@@ -64,6 +67,31 @@ class PlatformPhase2Service {
   createTenantExportJob(tenantId, payload) {
     return this.request(`/tenants/${tenantId}/exports`, { method: 'POST', body: JSON.stringify(payload) });
   }
+  retryTenantExportJob(exportId) {
+    return this.request(`/exports/${encodeURIComponent(exportId)}/retry`, { method: 'POST' });
+  }
+  async downloadTenantExport(exportId) {
+    const response = await fetch(`${API_BASE_URL}/platform/phase2/exports/${encodeURIComponent(exportId)}/download`, {
+      method: 'GET',
+      headers: { Authorization: this.getAuthHeaders().Authorization },
+    });
+    if (!response.ok) {
+      const errData = await response.json().catch(() => ({}));
+      throw new Error(errData.message || `Download failed (${response.status})`);
+    }
+    const blob = await response.blob();
+    const disp = response.headers.get('content-disposition') || '';
+    const match = disp.match(/filename="([^"]+)"/);
+    const filename = match ? match[1] : `${exportId}.bin`;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
 
   // PO-23 Coupons
   listCoupons(status = '') {
@@ -71,6 +99,12 @@ class PlatformPhase2Service {
   }
   createCoupon(payload) {
     return this.request('/coupons', { method: 'POST', body: JSON.stringify(payload) });
+  }
+  updateCoupon(couponId, payload) {
+    return this.request(`/coupons/${couponId}`, { method: 'PATCH', body: JSON.stringify(payload) });
+  }
+  updateCouponStatus(couponId, status) {
+    return this.request(`/coupons/${couponId}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
   }
   quoteCoupon(payload) {
     return this.request('/coupons/quote', { method: 'POST', body: JSON.stringify(payload) });
@@ -92,14 +126,26 @@ class PlatformPhase2Service {
   updateDunningPolicy(payload) {
     return this.request('/dunning/policy', { method: 'PUT', body: JSON.stringify(payload) });
   }
+  listDunningNotifications(subscriptionId = '') {
+    return this.request(`/dunning/notifications${subscriptionId ? `?subscriptionId=${encodeURIComponent(subscriptionId)}` : ''}`);
+  }
+  runDunning(dryRun = false) {
+    return this.request('/dunning/run', { method: 'POST', body: JSON.stringify({ dryRun }) });
+  }
 
   // PO-30 Feature Config History & Rollback
   listFeatureConfigVersions(params = {}) {
     const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => Boolean(v))).toString();
     return this.request(`/features/history${qs ? `?${qs}` : ''}`);
   }
-  rollbackFeatureConfigVersion(versionNumber, reason) {
-    return this.request(`/features/history/${versionNumber}/rollback`, { method: 'POST', body: JSON.stringify({ reason }) });
+  previewFeatureRollback(versionNumber) {
+    return this.request(`/features/history/${versionNumber}/preview`);
+  }
+  rollbackFeatureConfigVersion(versionNumber, reason, expectedLatestVersion = null) {
+    return this.request(`/features/history/${versionNumber}/rollback`, {
+      method: 'POST',
+      body: JSON.stringify({ reason, expectedLatestVersion }),
+    });
   }
 }
 

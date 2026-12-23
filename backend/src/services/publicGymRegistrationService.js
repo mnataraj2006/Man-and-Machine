@@ -90,7 +90,7 @@ async function getOrCreateBillingConfig() {
   return cfg;
 }
 
-async function calculateRegistrationQuote({ planId, planCode, billingInterval = 'MONTHLY' }) {
+async function calculateRegistrationQuote({ planId, planCode, billingInterval = 'MONTHLY', couponCode = '' }) {
   await saasSubscriptionService.ensureDefaultPlans();
   const interval = String(billingInterval || 'MONTHLY').toUpperCase();
   if (!INTERVAL_MONTHS[interval]) {
@@ -124,7 +124,21 @@ async function calculateRegistrationQuote({ planId, planCode, billingInterval = 
   const setupFee = Math.max(0, Number(plan.pricing?.setupFee ?? 0));
   const discountPct = Math.min(100, Math.max(0, Number(plan.pricing?.discounts?.[priceField] ?? 0)));
   const discountAmount = Math.round((intervalPrice * discountPct) / 100);
-  const baseAmount = Math.max(0, intervalPrice - discountAmount + setupFee);
+  const baseAmountBeforeCoupon = Math.max(0, intervalPrice - discountAmount + setupFee);
+  let couponQuote = null;
+  let couponDiscountAmount = 0;
+  const cleanCouponCode = String(couponCode || '').trim().toUpperCase();
+  if (cleanCouponCode) {
+    const { validateAndQuoteCoupon } = require('./platformPhase2Service');
+    couponQuote = await validateAndQuoteCoupon({
+      code: cleanCouponCode,
+      amount: baseAmountBeforeCoupon,
+      planId: plan._id,
+      billingInterval: interval,
+    });
+    couponDiscountAmount = Number(couponQuote.discountAmount || 0);
+  }
+  const baseAmount = Math.max(0, baseAmountBeforeCoupon - couponDiscountAmount);
 
   const cfg = await getOrCreateBillingConfig();
   const taxCfg = plan.pricing?.taxSettings || { taxMode: 'PLATFORM_DEFAULT', customTaxRatePercent: 0, taxInclusive: false };
@@ -150,11 +164,23 @@ async function calculateRegistrationQuote({ planId, planCode, billingInterval = 
       enabledFeatures: plan.enabledFeatures,
     },
     billingInterval: interval,
+    coupon: couponQuote
+      ? {
+          code: couponQuote.code,
+          couponId: couponQuote.couponId,
+          discountType: couponQuote.discountType,
+          discountValue: couponQuote.discountValue,
+          discountAmount: couponDiscountAmount,
+        }
+      : null,
     pricing: {
       intervalPrice,
       setupFee,
       discountPercent: discountPct,
       discountAmount,
+      couponCode: couponQuote?.code || '',
+      couponDiscountAmount,
+      baseAmountBeforeCoupon,
       baseAmount,
       taxRate,
       taxInclusive: Boolean(taxCfg.taxInclusive),
@@ -306,7 +332,24 @@ async function initiatePublicRegistration(payload = {}) {
     throw err;
   }
 
-  const quote = await calculateRegistrationQuote({ planId, planCode, billingInterval });
+  const quote = await calculateRegistrationQuote({
+    planId,
+    planCode,
+    billingInterval,
+    couponCode: payload.couponCode || '',
+  });
+  let couponRedemption = null;
+  if (quote.coupon?.code) {
+    const { reserveCouponForCheckout } = require('./platformPhase2Service');
+    couponRedemption = await reserveCouponForCheckout({
+      code: quote.coupon.code,
+      amount: quote.pricing.baseAmountBeforeCoupon,
+      planId: quote.plan._id,
+      billingInterval: quote.billingInterval,
+      idempotencyKey: `reg:${idempotencyKey}`,
+    });
+    quote.pricing.couponRedemptionId = couponRedemption?._id || null;
+  }
   const registrationRef = `REG-${crypto.randomBytes(5).toString('hex').toUpperCase()}`;
   const passwordHash = await passwordService.hashPassword(String(owner.password), 10);
 
@@ -761,8 +804,8 @@ async function finalizePendingRegistration({ pendingReg, paymentId, signature = 
                   country: existingTenant.country,
                   gstin: existingTenant.gstin || '',
                 },
-                subtotal: claimed.pricing.baseAmount,
-                discountAmount: 0,
+                subtotal: Number(claimed.pricing.baseAmount || 0) + Number(claimed.pricing.couponDiscountAmount || 0),
+                discountAmount: Number(claimed.pricing.couponDiscountAmount || 0),
                 taxableAmount: claimed.pricing.baseAmount,
                 taxConfig: {
                   gstEnabled: claimed.pricing.taxRate > 0,
@@ -1025,8 +1068,8 @@ async function finalizePendingRegistration({ pendingReg, paymentId, signature = 
               country: tenant.country,
               gstin: tenant.gstin || '',
             },
-            subtotal: claimed.pricing.baseAmount,
-            discountAmount: 0,
+            subtotal: Number(claimed.pricing.baseAmount || 0) + Number(claimed.pricing.couponDiscountAmount || 0),
+            discountAmount: Number(claimed.pricing.couponDiscountAmount || 0),
             taxableAmount: claimed.pricing.baseAmount,
             taxConfig: {
               gstEnabled: claimed.pricing.taxRate > 0,
@@ -1339,13 +1382,27 @@ async function completeSandboxRegistration({ orderId, sandboxAccessKey = '', act
 
   const paymentId = `pay_sbx_${crypto.randomBytes(8).toString('hex')}`;
   const signature = paymentGateway.computeOrderPaymentSignature(orderId, paymentId);
-  return verifyAndCompleteRegistration({ orderId, paymentId, signature });
+  const result = await verifyAndCompleteRegistration({ orderId, paymentId, signature });
+  if (result?.tenantId && pendingReg?.pricing?.couponRedemptionId) {
+    try {
+      const { redeemReservedCoupon } = require('./platformPhase2Service');
+      await redeemReservedCoupon({
+        redemptionId: pendingReg.pricing.couponRedemptionId,
+        tenantId: result.tenantId,
+        invoiceId: result.invoiceId || null,
+        paymentId: result.paymentId || null,
+      });
+    } catch (cpnErr) {
+      console.warn('[PO-23] Failed to finalize coupon redemption after registration:', cpnErr.message);
+    }
+  }
+  return result;
 }
 
 async function markRegistrationPaymentStatus({ orderId, status = 'CANCELLED', reason = '' }) {
   if (!orderId) return null;
   const targetStatus = status === 'FAILED' ? 'FAILED' : 'CANCELLED';
-  return PendingGymRegistration.findOneAndUpdate(
+  const updated = await PendingGymRegistration.findOneAndUpdate(
     { 'payment.orderId': orderId, status: 'PENDING_PAYMENT' },
     {
       $set: {
@@ -1356,6 +1413,15 @@ async function markRegistrationPaymentStatus({ orderId, status = 'CANCELLED', re
     },
     { returnDocument: 'after' }
   ).lean();
+  if (updated?.pricing?.couponRedemptionId) {
+    try {
+      const { releaseCouponReservation } = require('./platformPhase2Service');
+      await releaseCouponReservation({ redemptionId: updated.pricing.couponRedemptionId });
+    } catch (cpnErr) {
+      console.warn('[PO-23] Failed to release coupon reservation:', cpnErr.message);
+    }
+  }
+  return updated;
 }
 
 module.exports = {

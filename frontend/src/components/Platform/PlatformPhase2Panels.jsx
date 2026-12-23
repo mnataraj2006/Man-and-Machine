@@ -1,10 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  AlertTriangle,
   Archive,
-  CheckCircle2,
   Download,
   History,
+  Play,
   RefreshCw,
   RotateCcw,
   Tag,
@@ -17,6 +16,18 @@ const fmtDate = (d) =>
   d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
 
 const fmtINR = (n) => `₹${Number(n ?? 0).toLocaleString('en-IN')}`;
+
+const OFFBOARDING_TRANSITIONS = {
+  INITIATED: ['REVIEWED', 'CANCELLED', 'RESTORED'],
+  REVIEWED: ['SCHEDULED', 'EXPORTED', 'CANCELLED', 'RESTORED'],
+  SCHEDULED: ['EXPORTED', 'RESTRICTED', 'CANCELLED', 'RESTORED'],
+  EXPORTED: ['RESTRICTED', 'ARCHIVED', 'CANCELLED', 'RESTORED'],
+  RESTRICTED: ['ARCHIVED', 'RESTORED', 'CANCELLED'],
+  ARCHIVED: ['COMPLETED', 'RESTORED'],
+  COMPLETED: [],
+  CANCELLED: [],
+  RESTORED: [],
+};
 
 /* -------------------------------------------------------------------------- */
 /* PO-11: OWNERSHIP TRANSFER PANEL                                            */
@@ -53,7 +64,7 @@ export function OwnershipTransferPanel({ tenantId }) {
     setMsg('');
     try {
       await p2.initiateOwnershipTransfer(tenantId, form);
-      setMsg('Ownership transfer initiated.');
+      setMsg('Ownership transfer initiated. Awaiting recipient acceptance and current-owner confirmation.');
       setForm({ recipientEmail: '', recipientName: '', previousOwnerNextRole: 'GYM_ADMIN', reason: '' });
       load();
     } catch (err) {
@@ -96,20 +107,31 @@ export function OwnershipTransferPanel({ tenantId }) {
           <div className="p-4 text-[var(--text-muted)]">No ownership transfers recorded for this gym.</div>
         ) : (
           <div className="divide-y divide-[var(--border-secondary)]">
-            {transfers.map((t) => (
-              <div key={t._id} className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div className="font-medium text-[var(--text-primary)]">{t.recipientEmail} · <span className="text-[11px] font-mono">{t.status}</span></div>
-                  <div className="text-[11px] text-[var(--text-muted)]">{t.reason} · {fmtDate(t.createdAt)}</div>
-                </div>
-                {['AWAITING_RECIPIENT_ACCEPTANCE', 'READY_FOR_TRANSFER'].includes(t.status) && (
-                  <div className="flex gap-2">
-                    <button type="button" onClick={async () => { try { await p2.executeOwnershipTransfer(t._id, 'Approved by Platform Owner'); load(); } catch (err) { setError(err.message); } }} className="px-2.5 py-1 rounded bg-emerald-600 text-white font-medium cursor-pointer">Execute</button>
-                    <button type="button" onClick={async () => { try { await p2.cancelOwnershipTransfer(t._id, 'Cancelled'); load(); } catch (err) { setError(err.message); } }} className="px-2.5 py-1 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--text-primary)] cursor-pointer">Cancel</button>
+            {transfers.map((t) => {
+              const canExecute = t.status === 'READY_FOR_TRANSFER' && (t.isRecoveryTransfer || (t.recipientAcceptedAt && t.currentOwnerConfirmedAt));
+              const isOpen = ['AWAITING_RECIPIENT_ACCEPTANCE', 'AWAITING_CONFIRMATION', 'READY_FOR_TRANSFER'].includes(t.status);
+              return (
+                <div key={t._id} className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="font-medium text-[var(--text-primary)]">
+                      {t.recipientEmail} · <span className="text-[11px] font-mono">{t.status}</span>
+                      {t.isRecoveryTransfer && <span className="ml-2 px-1.5 py-0.5 rounded bg-amber-500/15 text-[var(--warning)] text-[10px] font-semibold">RECOVERY</span>}
+                    </div>
+                    <div className="text-[11px] text-[var(--text-muted)]">
+                      {t.reason} · {fmtDate(t.createdAt)} · Accepted: {t.recipientAcceptedAt ? fmtDate(t.recipientAcceptedAt) : 'Pending'} · Owner Confirmed: {t.currentOwnerConfirmedAt ? fmtDate(t.currentOwnerConfirmedAt) : 'Pending'}
+                    </div>
                   </div>
-                )}
-              </div>
-            ))}
+                  {isOpen && (
+                    <div className="flex gap-2">
+                      {canExecute && (
+                        <button type="button" onClick={async () => { try { await p2.executeOwnershipTransfer(t._id, 'Approved by Platform Owner'); setMsg('Ownership transfer executed.'); load(); } catch (err) { setError(err.message); } }} className="px-2.5 py-1 rounded bg-emerald-600 text-white font-medium cursor-pointer">Execute</button>
+                      )}
+                      <button type="button" onClick={async () => { try { await p2.cancelOwnershipTransfer(t._id, 'Cancelled by operator'); load(); } catch (err) { setError(err.message); } }} className="px-2.5 py-1 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--text-primary)] cursor-pointer">Cancel</button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
@@ -122,7 +144,9 @@ export function OwnershipTransferPanel({ tenantId }) {
 /* -------------------------------------------------------------------------- */
 export function CustomerOffboardingPanel({ tenantId }) {
   const [records, setRecords] = useState([]);
+  const [allowedTransitions, setAllowedTransitions] = useState(OFFBOARDING_TRANSITIONS);
   const [reason, setReason] = useState('');
+  const [holdNote, setHoldNote] = useState('');
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
 
@@ -130,6 +154,7 @@ export function CustomerOffboardingPanel({ tenantId }) {
     try {
       const res = await p2.listOffboardings({ tenantId });
       setRecords(res.offboardings || []);
+      if (res.allowedTransitions) setAllowedTransitions(res.allowedTransitions);
     } catch (err) {
       setError(err.message);
     }
@@ -159,28 +184,73 @@ export function CustomerOffboardingPanel({ tenantId }) {
         {records.length === 0 ? (
           <div className="p-4 text-[var(--text-muted)]">No offboarding cases for this gym.</div>
         ) : (
-          records.map((r) => (
-            <div key={r._id} className="p-3.5 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <span className="font-semibold text-[var(--text-primary)]">{r.stage}</span>
-                  {r.retentionHold && <span className="ml-2 px-1.5 py-0.5 rounded bg-amber-500/15 text-[var(--warning)] text-[10px] font-semibold">RETENTION HOLD</span>}
-                  <div className="text-[11px] text-[var(--text-muted)]">{r.reason} · Retention until {fmtDate(r.retentionExpiresAt)}</div>
+          records.map((r) => {
+            const nextStages = allowedTransitions[r.stage] || [];
+            return (
+              <div key={r._id} className="p-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="font-semibold text-[var(--text-primary)]">{r.stage}</span>
+                    {r.retentionHold && <span className="ml-2 px-1.5 py-0.5 rounded bg-amber-500/15 text-[var(--warning)] text-[10px] font-semibold">RETENTION HOLD</span>}
+                    <div className="text-[11px] text-[var(--text-muted)]">
+                      {r.reason} · Retention until {fmtDate(r.retentionExpiresAt)} · Previous Status: {r.snapshot?.previousTenantStatus || 'ACTIVE'}
+                    </div>
+                  </div>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
-                  <button type="button" onClick={async () => { try { await p2.toggleRetentionHold(r._id, !r.retentionHold, 'Operator toggle'); load(); } catch (err) { setError(err.message); } }} className="px-2 py-1 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] cursor-pointer">
-                    {r.retentionHold ? 'Remove Hold' : 'Add Hold'}
-                  </button>
-                  {r.stage !== 'ARCHIVED' && r.stage !== 'CANCELLED' && r.stage !== 'COMPLETED' && (
-                    <button type="button" onClick={async () => { try { await p2.advanceOffboardingStage(r._id, 'ARCHIVED', 'Archived via lifecycle panel'); load(); } catch (err) { setError(err.message); } }} className="px-2 py-1 rounded bg-red-600 text-white cursor-pointer">Archive</button>
-                  )}
-                  {['INITIATED', 'SCHEDULED', 'RESTRICTED', 'ARCHIVED'].includes(r.stage) && (
-                    <button type="button" onClick={async () => { try { await p2.advanceOffboardingStage(r._id, 'RESTORED', 'Restored by operator'); load(); } catch (err) { setError(err.message); } }} className="px-2 py-1 rounded bg-emerald-600 text-white cursor-pointer">Restore</button>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {nextStages.map((stage) => (
+                    <button
+                      key={stage}
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await p2.advanceOffboardingStage(r._id, stage, `Transitioned to ${stage}`);
+                          setMsg(`Offboarding moved to ${stage}.`);
+                          load();
+                        } catch (err) {
+                          setError(err.message);
+                        }
+                      }}
+                      className={`px-2 py-1 rounded text-[11px] font-medium cursor-pointer ${
+                        stage === 'ARCHIVED' || stage === 'COMPLETED'
+                          ? 'bg-red-600 text-white'
+                          : stage === 'RESTORED'
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--text-primary)]'
+                      }`}
+                    >
+                      → {stage}
+                    </button>
+                  ))}
+                  {nextStages.length > 0 && (
+                    <div className="flex items-center gap-1.5 ml-auto">
+                      <input
+                        placeholder="Hold justification"
+                        value={holdNote}
+                        onChange={(e) => setHoldNote(e.target.value)}
+                        className="px-2 py-1 rounded bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-[var(--text-primary)] w-36"
+                      />
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await p2.toggleRetentionHold(r._id, !r.retentionHold, holdNote || 'Operator legal review');
+                            setHoldNote('');
+                            load();
+                          } catch (err) {
+                            setError(err.message);
+                          }
+                        }}
+                        className="px-2 py-1 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] cursor-pointer"
+                      >
+                        {r.retentionHold ? 'Remove Hold' : 'Add Hold'}
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>
-            </div>
-          ))
+            );
+          })
         )}
       </div>
     </div>
@@ -193,8 +263,9 @@ export function CustomerOffboardingPanel({ tenantId }) {
 export function TenantDataExportPanel({ tenantId }) {
   const [jobs, setJobs] = useState([]);
   const [purpose, setPurpose] = useState('');
-  const [format, setFormat] = useState('JSON');
+  const [format, setFormat] = useState('ZIP');
   const [error, setError] = useState('');
+  const [msg, setMsg] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -212,6 +283,7 @@ export function TenantDataExportPanel({ tenantId }) {
   return (
     <div className="space-y-4 text-xs">
       {error && <div className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-[var(--danger)]">{error}</div>}
+      {msg && <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-[var(--success)]">{msg}</div>}
       <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4 space-y-3">
         <div className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
           <Download className="w-4 h-4 text-[var(--accent-primary)]" />
@@ -220,15 +292,15 @@ export function TenantDataExportPanel({ tenantId }) {
         <div className="flex flex-wrap gap-2">
           <input placeholder="Export purpose *" value={purpose} onChange={(e) => setPurpose(e.target.value)} className="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-[var(--text-primary)]" />
           <select value={format} onChange={(e) => setFormat(e.target.value)} className="px-3 py-1.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-[var(--text-primary)]">
+            <option value="ZIP">ZIP (CSV bundle)</option>
             <option value="JSON">JSON</option>
             <option value="CSV">CSV</option>
-            <option value="ZIP">ZIP</option>
           </select>
-          <button type="button" onClick={async () => { if (!purpose.trim()) return; try { await p2.createTenantExportJob(tenantId, { purpose, format }); setPurpose(''); load(); } catch (err) { setError(err.message); } }} className="px-3.5 py-1.5 rounded-lg font-semibold text-white cursor-pointer" style={{ backgroundColor: 'var(--accent-solid)' }}>
+          <button type="button" onClick={async () => { if (!purpose.trim()) return; try { await p2.createTenantExportJob(tenantId, { purpose, format }); setPurpose(''); setMsg('Export job created.'); load(); } catch (err) { setError(err.message); } }} className="px-3.5 py-1.5 rounded-lg font-semibold text-white cursor-pointer" style={{ backgroundColor: 'var(--accent-solid)' }}>
             Request Export
           </button>
         </div>
-        <p className="text-[11px] text-[var(--text-muted)]">Excludes passwords, MFA secrets, recovery codes, API/bridge credentials, and raw biometric templates.</p>
+        <p className="text-[11px] text-[var(--text-muted)]">Allowlisted extraction only — excludes passwords, MFA secrets, recovery codes, API/bridge credentials, and raw biometric templates. Archives are AES-256-GCM encrypted in private object storage.</p>
       </div>
       <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg divide-y divide-[var(--border-secondary)]">
         {jobs.length === 0 ? (
@@ -238,9 +310,21 @@ export function TenantDataExportPanel({ tenantId }) {
             <div key={j._id} className="p-3.5 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div className="font-mono font-semibold text-[var(--text-primary)]">{j.exportId} · {j.status}</div>
-                <div className="text-[11px] text-[var(--text-muted)]">{j.format} · {j.manifest?.totalRecords ?? 0} records · {j.purpose}</div>
+                <div className="text-[11px] text-[var(--text-muted)]">{j.format} · {j.manifest?.totalRecords ?? 0} records · {j.purpose} · {fmtDate(j.createdAt)}</div>
+                {j.failureReason && <div className="text-[11px] text-[var(--warning)] mt-0.5">{j.failureReason}</div>}
               </div>
-              <span className="text-[11px] text-[var(--text-muted)]">{fmtDate(j.createdAt)}</span>
+              <div className="flex gap-2">
+                {j.status === 'READY' && (
+                  <button type="button" onClick={async () => { try { await p2.downloadTenantExport(j.exportId); load(); } catch (err) { setError(err.message); } }} className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-600 text-white font-medium cursor-pointer">
+                    <Download className="w-3 h-3" />Download
+                  </button>
+                )}
+                {['FAILED', 'STORAGE_REQUIRED'].includes(j.status) && (
+                  <button type="button" onClick={async () => { try { await p2.retryTenantExportJob(j.exportId); load(); } catch (err) { setError(err.message); } }} className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--text-primary)] cursor-pointer">
+                    <RefreshCw className="w-3 h-3" />Retry
+                  </button>
+                )}
+              </div>
             </div>
           ))
         )}
@@ -256,6 +340,7 @@ export function CouponsManagerPanel() {
   const [coupons, setCoupons] = useState([]);
   const [form, setForm] = useState({ code: '', name: '', discountType: 'PERCENTAGE', discountValue: '10' });
   const [error, setError] = useState('');
+  const [redemptions, setRedemptions] = useState({ couponCode: '', items: null });
 
   const load = useCallback(async () => {
     try {
@@ -305,14 +390,44 @@ export function CouponsManagerPanel() {
               <div>
                 <span className="font-mono font-bold text-[var(--text-primary)]">{c.code}</span>
                 <span className="ml-2 text-[var(--text-secondary)]">{c.name}</span>
+                <div className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                  {c.discountType === 'PERCENTAGE' ? `${c.discountValue}%` : fmtINR(c.discountValue)} · Used {c.redemptionCount || 0} · {c.status}
+                </div>
               </div>
-              <div className="text-[var(--text-muted)] tabular-nums">
-                {c.discountType === 'PERCENTAGE' ? `${c.discountValue}%` : fmtINR(c.discountValue)} · Used {c.redemptionCount || 0} · {c.status}
+              <div className="flex flex-wrap gap-1.5">
+                {c.status !== 'ACTIVE' && c.status !== 'ARCHIVED' && (
+                  <button type="button" onClick={async () => { try { await p2.updateCouponStatus(c._id, 'ACTIVE'); load(); } catch (err) { setError(err.message); } }} className="px-2 py-1 rounded bg-emerald-600 text-white cursor-pointer">Activate</button>
+                )}
+                {c.status === 'ACTIVE' && (
+                  <button type="button" onClick={async () => { try { await p2.updateCouponStatus(c._id, 'INACTIVE'); load(); } catch (err) { setError(err.message); } }} className="px-2 py-1 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] cursor-pointer">Deactivate</button>
+                )}
+                {c.status !== 'ARCHIVED' && (
+                  <button type="button" onClick={async () => { try { await p2.updateCouponStatus(c._id, 'ARCHIVED'); load(); } catch (err) { setError(err.message); } }} className="px-2 py-1 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--danger)] cursor-pointer">Archive</button>
+                )}
+                <button type="button" onClick={async () => { try { const r = await p2.listCouponRedemptions(c._id); setRedemptions({ couponCode: c.code, items: r.redemptions || [] }); } catch (err) { setError(err.message); } }} className="px-2 py-1 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] cursor-pointer">History</button>
               </div>
             </div>
           ))
         )}
       </div>
+      {redemptions.items && (
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3.5 space-y-2">
+          <div className="flex justify-between items-center font-semibold text-[var(--text-primary)]">
+            <span>Redemptions for {redemptions.couponCode} ({redemptions.items.length})</span>
+            <button type="button" onClick={() => setRedemptions({ couponCode: '', items: null })} className="text-[11px] text-[var(--text-muted)] cursor-pointer">Close</button>
+          </div>
+          {redemptions.items.length === 0 ? (
+            <div className="text-[var(--text-muted)]">No redemptions recorded yet.</div>
+          ) : (
+            redemptions.items.map((r) => (
+              <div key={r._id} className="text-[11px] text-[var(--text-secondary)] flex justify-between">
+                <span>{r.tenantId?.name || 'Pending Registration'} · {r.status}</span>
+                <span className="tabular-nums">-{fmtINR(r.discountAmount)}</span>
+              </div>
+            ))
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -321,22 +436,49 @@ export function CouponsManagerPanel() {
 /* PO-24: CHURN & DUNNING PANEL                                               */
 /* -------------------------------------------------------------------------- */
 export function ChurnAndDunningPanel() {
+  const [months, setMonths] = useState(6);
   const [analytics, setAnalytics] = useState(null);
   const [followUps, setFollowUps] = useState({ subscriptionsAtRisk: [], failedPayments: [] });
   const [error, setError] = useState('');
+  const [msg, setMsg] = useState('');
+
+  const load = useCallback(async (period) => {
+    try {
+      const [a, f] = await Promise.all([p2.getChurnAnalytics(period), p2.listFailedPaymentFollowUps()]);
+      setAnalytics(a.analytics);
+      setFollowUps(f);
+    } catch (err) {
+      setError(err.message);
+    }
+  }, []);
 
   useEffect(() => {
-    Promise.all([p2.getChurnAnalytics(6), p2.listFailedPaymentFollowUps()])
-      .then(([a, f]) => {
-        setAnalytics(a.analytics);
-        setFollowUps(f);
-      })
-      .catch((err) => setError(err.message));
-  }, []);
+    load(months);
+  }, [months, load]);
 
   return (
     <div className="space-y-4 text-xs">
       {error && <div className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-[var(--danger)]">{error}</div>}
+      {msg && <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-[var(--success)]">{msg}</div>}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <select value={months} onChange={(e) => setMonths(Number(e.target.value))} className="px-2.5 py-1 rounded bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-[var(--text-primary)]">
+            <option value={1}>Last 1 month</option>
+            <option value={3}>Last 3 months</option>
+            <option value={6}>Last 6 months</option>
+            <option value={12}>Last 12 months</option>
+          </select>
+          {analytics?.sandboxExcluded && (
+            <span className="text-[11px] text-[var(--text-muted)]">Sandbox excluded ({analytics.sandboxSubscriptionsExcludedCount || 0} filtered)</span>
+          )}
+        </div>
+        <div className="flex gap-2">
+          <button type="button" onClick={async () => { try { const r = await p2.runDunning(true); setMsg(`Dry run: evaluated ${r.evaluatedCount} at-risk subscriptions, ${r.results.length} reminders eligible.`); } catch (err) { setError(err.message); } }} className="px-2.5 py-1 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] cursor-pointer">Preview Dunning</button>
+          <button type="button" onClick={async () => { try { const r = await p2.runDunning(false); setMsg(`Dunning executed: ${r.sentCount} reminders logged, ${r.skippedCount} skipped.`); } catch (err) { setError(err.message); } }} className="inline-flex items-center gap-1 px-2.5 py-1 rounded font-semibold text-white cursor-pointer" style={{ backgroundColor: 'var(--accent-solid)' }}>
+            <Play className="w-3 h-3" />Run Dunning
+          </button>
+        </div>
+      </div>
       {analytics && (
         <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg grid grid-cols-2 sm:grid-cols-4 divide-x divide-[var(--border-secondary)] overflow-hidden">
           <div className="p-3.5"><div className="text-[11px] text-[var(--text-muted)] uppercase">MRR (Live)</div><div className="text-base font-semibold tabular-nums text-[var(--text-primary)]">{fmtINR(analytics.revenue?.mrr)}</div></div>
@@ -388,6 +530,8 @@ export function FeatureHistoryRollbackPanel() {
     load();
   }, [load]);
 
+  const latestVersion = versions[0]?.versionNumber ?? null;
+
   return (
     <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden text-xs">
       <div className="px-4 py-2.5 border-b border-[var(--border-secondary)] flex items-center justify-between gap-2">
@@ -403,35 +547,38 @@ export function FeatureHistoryRollbackPanel() {
         <div className="p-4 text-[var(--text-muted)]">No configuration versions recorded yet.</div>
       ) : (
         <div className="divide-y divide-[var(--border-secondary)]">
-          {versions.map((v) => (
-            <div key={v._id} className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div className="font-medium text-[var(--text-primary)]">
-                  <span className="font-mono font-bold mr-2">v{v.versionNumber}</span>
-                  {v.scope} {v.featureKey ? `· ${v.featureKey}` : ''}
+          {versions.map((v) => {
+            const rollbackSupported = ['GLOBAL_FEATURE', 'PLAN_MATRIX', 'TENANT_OVERRIDE'].includes(v.scope);
+            return (
+              <div key={v._id} className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="font-medium text-[var(--text-primary)]">
+                    <span className="font-mono font-bold mr-2">v{v.versionNumber}</span>
+                    {v.scope} {v.featureKey ? `· ${v.featureKey}` : ''}
+                  </div>
+                  <div className="text-[11px] text-[var(--text-muted)]">{v.reason || 'No reason provided'} · {v.changedByName || 'System'} · {fmtDate(v.createdAt)}</div>
                 </div>
-                <div className="text-[11px] text-[var(--text-muted)]">{v.reason || 'No reason provided'} · {v.changedByName || 'System'} · {fmtDate(v.createdAt)}</div>
+                {rollbackSupported && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await p2.rollbackFeatureConfigVersion(v.versionNumber, 'Operator rollback', latestVersion);
+                        setMsg(`Rolled back v${v.versionNumber} as a new version.`);
+                        load();
+                      } catch (err) {
+                        setError(err.message);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--text-primary)] cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>Rollback</span>
+                  </button>
+                )}
               </div>
-              {v.scope === 'GLOBAL_FEATURE' && (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    try {
-                      await p2.rollbackFeatureConfigVersion(v.versionNumber, 'Operator rollback');
-                      setMsg(`Rolled back v${v.versionNumber} as a new version.`);
-                      load();
-                    } catch (err) {
-                      setError(err.message);
-                    }
-                  }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--text-primary)] cursor-pointer"
-                >
-                  <RotateCcw className="w-3 h-3" />
-                  <span>Rollback</span>
-                </button>
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

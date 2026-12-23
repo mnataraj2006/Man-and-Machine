@@ -5824,6 +5824,20 @@ async function updatePlatformFeature(featureKey, payload = {}, actor, req = null
 
   entitlementService.invalidateEntitlementCache();
 
+  try {
+    const { recordFeatureConfigVersion } = require('./platformPhase2Service');
+    await recordFeatureConfigVersion({
+      scope: 'GLOBAL_FEATURE',
+      featureKey: key,
+      previousState: { isActive: prevActive },
+      newState: { isActive: Boolean(isActive) },
+      reason: String(reason || `Feature ${Boolean(isActive) ? 'activated' : 'deactivated'} globally`).trim(),
+      actorUser: actor,
+    });
+  } catch (verErr) {
+    console.warn('[PO-30] Unable to record global feature config version:', verErr.message);
+  }
+
   await recordAuditLog({
     actorUserId: actor?._id,
     actorRole: actor?.role,
@@ -5887,6 +5901,20 @@ async function updatePlatformFeatureStatus(featureKey, { isActive, reason = '' }
   await settings.save();
 
   entitlementService.invalidateEntitlementCache();
+
+  try {
+    const { recordFeatureConfigVersion } = require('./platformPhase2Service');
+    await recordFeatureConfigVersion({
+      scope: 'GLOBAL_FEATURE',
+      featureKey: key,
+      previousState: { isActive: prevActive },
+      newState: { isActive: Boolean(isActive) },
+      reason: String(reason || `Feature ${Boolean(isActive) ? 'activated' : 'deactivated'} globally`).trim(),
+      actorUser: actor,
+    });
+  } catch (verErr) {
+    console.warn('[PO-30] Unable to record global feature config version:', verErr.message);
+  }
 
   await recordAuditLog({
     actorUserId: actor?._id,
@@ -5965,6 +5993,31 @@ async function bulkUpdatePlanFeatureMatrix({ updates = [], changeSummary = '' } 
   }
 
   entitlementService.invalidateEntitlementCache();
+
+  try {
+    const { recordFeatureConfigVersion } = require('./platformPhase2Service');
+    await recordFeatureConfigVersion({
+      scope: 'PLAN_MATRIX',
+      affectedPlanIds: updatedPlans.map((p) => p._id),
+      previousState: {
+        planFeatures: existingPlans.map((p) => ({
+          planId: String(p._id),
+          enabledFeatures: Array.isArray(p.enabledFeatures) ? p.enabledFeatures : [],
+        })),
+      },
+      newState: {
+        planFeatures: updatedPlans.map((p) => ({
+          planId: String(p._id),
+          enabledFeatures: Array.isArray(p.enabledFeatures) ? p.enabledFeatures : [],
+        })),
+      },
+      reason: String(changeSummary || 'Bulk plan feature matrix update').trim(),
+      actorUser: actor,
+    });
+  } catch (verErr) {
+    console.warn('[PO-30] Unable to record plan matrix config version:', verErr.message);
+  }
+
   await recordAuditLog({
     actorUserId: actor?._id,
     actorRole: actor?.role,
@@ -6346,6 +6399,10 @@ async function updateTenantFeatureOverride(
     }
   }
 
+  const prevTenantOverridesSnapshot = JSON.parse(
+    JSON.stringify(sub.tenantOverrides || { customLimits: null, enabledFeatures: [], disabledFeatures: [], featureOverrides: [] })
+  );
+
   sub.tenantOverrides = {
     ...(sub.tenantOverrides || {}),
     customLimits: sub.tenantOverrides?.customLimits || null,
@@ -6384,6 +6441,22 @@ async function updateTenantFeatureOverride(
   await sub.save();
 
   entitlementService.invalidateEntitlementCache(tenantId);
+
+  try {
+    const { recordFeatureConfigVersion } = require('./platformPhase2Service');
+    await recordFeatureConfigVersion({
+      scope: 'TENANT_OVERRIDE',
+      featureKey: key,
+      tenantId,
+      previousState: { tenantOverrides: prevTenantOverridesSnapshot },
+      newState: { tenantOverrides: JSON.parse(JSON.stringify(sub.tenantOverrides)) },
+      affectedGymsCount: 1,
+      reason: trimmedReason || 'Restored to subscription plan default',
+      actorUser: actor,
+    });
+  } catch (verErr) {
+    console.warn('[PO-30] Unable to record tenant override config version:', verErr.message);
+  }
 
   await recordAuditLog({
     actorUserId: actor?._id,
