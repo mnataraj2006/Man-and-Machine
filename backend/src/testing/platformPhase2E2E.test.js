@@ -33,6 +33,8 @@ const platformService = require('../services/platformService');
 const publicReg = require('../services/publicGymRegistrationService');
 const entitlementService = require('../services/saasUsageEntitlementService');
 const emailProviderService = require('../services/emailProviderService');
+const tenantExportPipeline = require('../services/tenantExportPipeline');
+const { closeQueueConnections } = require('../jobs/queueRedis');
 
 function startMockS3Server() {
   const store = new Map();
@@ -233,14 +235,17 @@ async function run() {
     // 3. PO-13: Real export pipeline, mock S3 upload, decrypt, content check
     // ------------------------------------------------------------------------
     console.log('3. E2E PO-13 actual data export pipeline...');
-    const jsonJob = await p2.createTenantExportJob({
+    const jsonJobReq = await p2.createTenantExportJob({
       tenantId: tenantA._id,
       datasets: ['tenant', 'branches', 'members'],
       format: 'JSON',
       purpose: 'Owner portability test',
       actorUser: platformOwner,
     });
-    assert.strictEqual(jsonJob.status, 'READY', 'Export must actually run and reach READY with mock S3');
+    assert.ok(['PENDING', 'QUEUED'].includes(jsonJobReq.status), 'HTTP create must enqueue or leave recoverable PENDING (not run sync)');
+    const jsonJob = await tenantExportPipeline.processTenantExportJob(jsonJobReq.exportId);
+    assert.strictEqual(jsonJob.status, 'READY', 'Worker must process export to READY');
+    assert.strictEqual(jsonJob.progressPercent, 100);
     assert.ok(jsonJob.remoteKey);
     assert.ok(jsonJob.manifest.sha256Checksum);
 
@@ -255,13 +260,14 @@ async function run() {
     assert.strictEqual(downloaded.job.downloadCount, 1);
     assert.ok(await PlatformAuditLog.exists({ action: 'TENANT_EXPORT_DOWNLOADED', tenantId: tenantA._id }));
 
-    const zipJob = await p2.createTenantExportJob({
+    const zipJobReq = await p2.createTenantExportJob({
       tenantId: tenantA._id,
       datasets: ['tenant', 'members'],
       format: 'ZIP',
       purpose: 'ZIP portability check',
       actorUser: platformOwner,
     });
+    const zipJob = await tenantExportPipeline.processTenantExportJob(zipJobReq.exportId);
     assert.strictEqual(zipJob.status, 'READY');
     const zipDl = await p2.downloadTenantExportArchive({ exportId: zipJob.exportId, actorUser: platformOwner });
     assert.strictEqual(zipDl.buffer.subarray(0, 2).toString('ascii'), 'PK', 'ZIP output must start with PK magic bytes');
@@ -463,16 +469,9 @@ async function run() {
     console.log('\nPASS: platformPhase2E2E.test.js');
   } finally {
     emailProviderService.resetEmailProviderAdapter();
-    try {
-      const { closeQueueRedis } = require('../jobs/queueRedis');
-      if (typeof closeQueueRedis === 'function') await closeQueueRedis();
-    } catch {}
-    try {
-      await mongoose.disconnect();
-    } catch {}
-    try {
-      await mongod.stop();
-    } catch {}
+    await closeQueueConnections();
+    await mongoose.disconnect();
+    await mongod.stop();
     if (typeof mockS3.server.closeAllConnections === 'function') {
       mockS3.server.closeAllConnections();
     }

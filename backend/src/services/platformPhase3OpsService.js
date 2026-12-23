@@ -75,6 +75,19 @@ async function pauseQueue({ queueName, reason = '', actorUser, req = null }) {
     err.statusCode = 503;
     throw err;
   }
+  await recordDurablePlatformAudit({
+    actorUserId: actorUser._id,
+    actorName: actorUser.name,
+    actorRole: actorUser.role,
+    module: 'QUEUE_OPS',
+    action: 'QUEUE_PAUSE_INTENT',
+    targetEntity: 'BullMQQueue',
+    targetId: queueName,
+    newState: { intendedAction: 'PAUSE' },
+    reason,
+    stepUpVerified: Boolean(req?.stepUpVerified),
+    req,
+  });
   await q.pause();
   await recordDurablePlatformAudit({
     actorUserId: actorUser._id,
@@ -104,6 +117,19 @@ async function resumeQueue({ queueName, reason = '', actorUser, req = null }) {
     err.statusCode = 503;
     throw err;
   }
+  await recordDurablePlatformAudit({
+    actorUserId: actorUser._id,
+    actorName: actorUser.name,
+    actorRole: actorUser.role,
+    module: 'QUEUE_OPS',
+    action: 'QUEUE_RESUME_INTENT',
+    targetEntity: 'BullMQQueue',
+    targetId: queueName,
+    newState: { intendedAction: 'RESUME' },
+    reason,
+    stepUpVerified: Boolean(req?.stepUpVerified),
+    req,
+  });
   await q.resume();
   await recordDurablePlatformAudit({
     actorUserId: actorUser._id,
@@ -541,11 +567,12 @@ async function executeInvoiceMaintenance({ previewId, previewHash, reason = '', 
     err.statusCode = 400;
     throw err;
   }
-  // Atomically consume durable preview to prevent replay/concurrent execution
+  // Atomically consume durable preview — operator-bound to prevent cross-operator replay
   const consumed = await InvoiceMaintenancePreview.findOneAndUpdate(
     {
       previewId,
       previewHash,
+      createdBy: actorUser._id,
       consumedAt: null,
       expiresAt: { $gt: new Date() },
     },
@@ -553,7 +580,33 @@ async function executeInvoiceMaintenance({ previewId, previewHash, reason = '', 
     { returnDocument: 'after' }
   );
   if (!consumed) {
-    const err = new Error('Invoice maintenance preview is missing, expired, already used, or stale. Generate a fresh dry-run preview.');
+    const err = new Error('Invoice maintenance preview is missing, expired, already used, not owned by this operator, or stale. Generate a fresh dry-run preview.');
+    err.statusCode = 409;
+    throw err;
+  }
+
+  // Revalidate live invoice data against the preview hash before acknowledging
+  const liveFilter = consumed.environment === 'ALL' ? {} : { environment: consumed.environment };
+  const liveInvoices = await SaasInvoice.find(liveFilter)
+    .select('invoiceNumber environment subtotal discountAmount taxAmount totalAmount status')
+    .lean();
+  const liveCandidates = [];
+  for (const inv of liveInvoices) {
+    const expected = Math.max(0, Number(inv.subtotal || 0) - Number(inv.discountAmount || 0) + Number(inv.taxAmount || 0));
+    if (Math.abs(expected - Number(inv.totalAmount || 0)) > 1) {
+      liveCandidates.push({
+        invoiceId: String(inv._id),
+        invoiceNumber: inv.invoiceNumber,
+        environment: inv.environment || 'UNKNOWN',
+        currentTotal: Number(inv.totalAmount || 0),
+        expectedTotal: expected,
+        action: 'MANUAL_FINANCE_REVIEW_REQUIRED',
+      });
+    }
+  }
+  const liveHash = crypto.createHash('sha256').update(JSON.stringify(liveCandidates)).digest('hex');
+  if (liveHash !== consumed.previewHash) {
+    const err = new Error('Underlying invoice data changed since preview generation. Generate a fresh dry-run preview.');
     err.statusCode = 409;
     throw err;
   }

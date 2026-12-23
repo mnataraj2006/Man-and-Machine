@@ -17,6 +17,7 @@ const OutboxEvent = require('../models/OutboxEvent');
 const PlatformAuditLog = require('../models/PlatformAuditLog');
 const providers = require('../services/infrastructureProvidersService');
 const ops = require('../services/platformPhase3OpsService');
+const { closeQueueConnections } = require('../jobs/queueRedis');
 
 async function run() {
   const mongod = await MongoMemoryServer.create();
@@ -181,6 +182,7 @@ async function run() {
     console.log('\nPASS: platformPhase3.test.js');
   } finally {
     providers.resetProviderAdaptersForTests();
+    await closeQueueConnections();
     await mongoose.disconnect();
     await mongod.stop();
   }

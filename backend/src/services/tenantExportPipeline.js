@@ -374,24 +374,30 @@ async function generateTenantExportArchive({ tenantId, exportId, datasets, forma
 }
 
 async function processTenantExportJob(exportId) {
-  const job = await TenantExportJob.findOne({ exportId });
-  if (!job) {
+  const existing = await TenantExportJob.findOne({ exportId });
+  if (!existing) {
     const err = new Error(`Export job ${exportId} not found.`);
     err.statusCode = 404;
     throw err;
   }
   const s3Cfg = s3BackupAdapter.getS3BackupConfig();
   if (!s3Cfg.configured) {
-    job.status = 'STORAGE_REQUIRED';
-    job.storageTarget = 'NONE';
-    job.failureReason = `Durable private object storage is not configured (missing: ${s3Cfg.missingVars.join(', ')}).`;
-    await job.save();
-    return job;
+    existing.status = 'STORAGE_REQUIRED';
+    existing.storageTarget = 'NONE';
+    existing.failureReason = `Durable private object storage is not configured (missing: ${s3Cfg.missingVars.join(', ')}).`;
+    await existing.save();
+    return existing;
   }
 
-  job.status = 'PROCESSING';
-  job.failureReason = '';
-  await job.save();
+  // Atomic worker claim to prevent duplicate concurrent execution
+  const job = await TenantExportJob.findOneAndUpdate(
+    { exportId, status: { $in: ['PENDING', 'QUEUED', 'FAILED'] } },
+    { $set: { status: 'PROCESSING', progressPercent: 10, failureReason: '' } },
+    { returnDocument: 'after' }
+  );
+  if (!job) {
+    return existing;
+  }
 
   try {
     const archive = await generateTenantExportArchive({
@@ -401,6 +407,10 @@ async function processTenantExportJob(exportId) {
       format: job.format,
       dateRange: job.dateRange,
     });
+    job.progressPercent = 65;
+    job.status = 'UPLOADING';
+    await job.save();
+
     const remoteKey = `${s3Cfg.prefix}tenant-exports/${String(job.tenantId)}/${job.exportId}.${archive.fileExtension}.enc`;
     await s3BackupAdapter.uploadEncryptedArchive({
       key: remoteKey,
@@ -408,7 +418,12 @@ async function processTenantExportJob(exportId) {
       sha256Checksum: archive.encryptedSha256,
     });
 
+    job.status = 'VERIFYING';
+    job.progressPercent = 90;
+    await job.save();
+
     job.status = 'READY';
+    job.progressPercent = 100;
     job.storageTarget = 'S3_OBJECT_STORAGE';
     job.remoteKey = remoteKey;
     job.manifest = archive.manifest;
