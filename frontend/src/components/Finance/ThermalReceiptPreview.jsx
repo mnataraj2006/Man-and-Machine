@@ -24,7 +24,9 @@ export default function ThermalReceiptPreview({
 }) {
   const defaultSize = useMemo(() => {
     if (settingsOverride?.defaultPaperWidth) {
-      return String(settingsOverride.defaultPaperWidth).includes('58') ? 'THERMAL_58' : 'THERMAL_80';
+      const w = String(settingsOverride.defaultPaperWidth).toUpperCase();
+      if (w === 'A4') return 'A4';
+      return w.includes('58') ? 'THERMAL_58' : 'THERMAL_80';
     }
     const branchId = docData?.branch?._id || docData?.branchId?._id || null;
     return resolveDefaultThermalPaperSize(branchId);
@@ -44,7 +46,8 @@ export default function ThermalReceiptPreview({
   if (!docData) return null;
 
   const is58 = paperSize === 'THERMAL_58';
-  const previewWidthPx = is58 ? 236 : 316;
+  const isA4 = paperSize === 'A4';
+  const previewWidthPx = isA4 ? 460 : is58 ? 228 : 318;
   const heading =
     title ||
     (kind === 'INVOICE'
@@ -72,7 +75,7 @@ export default function ThermalReceiptPreview({
           <div className="min-w-0">
             <h3 className="text-sm font-bold text-[#F5F5F7] truncate">{heading}</h3>
             <p className="text-[11px] text-[#9CA0A8] font-mono">
-              {is58 ? '58mm' : '80mm'} Thermal Receipt Preview
+              {isA4 ? 'A4 Invoice Preview' : `${is58 ? '58mm' : '80mm'} Thermal Receipt Preview`}
             </p>
           </div>
           {onClose && (
@@ -117,7 +120,7 @@ export default function ThermalReceiptPreview({
                   : 'text-[#9CA0A8] hover:text-white'
               }`}
             >
-              {p.id === 'THERMAL_58' ? '58mm' : '80mm'}
+              {p.id === 'A4' ? 'A4' : p.id === 'THERMAL_58' ? '58mm' : '80mm'}
             </button>
           ))}
         </div>

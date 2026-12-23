@@ -433,6 +433,7 @@ export default function FinanceConfigPage() {
                     >
                       <option value="80mm">80mm Thermal (Default)</option>
                       <option value="58mm">58mm Thermal (Compact)</option>
+                      <option value="A4">A4 Full Invoice</option>
                     </select>
                   </div>
                   <div>
@@ -482,6 +483,13 @@ export default function FinanceConfigPage() {
                     placeholder="e.g., Fees once paid are non-refundable and non-transferable."
                     className="w-full bg-[#111114] border border-[#2A2A32] rounded-lg px-3 py-2 text-[#F5F5F7]"
                   />
+                </div>
+
+                <div className="p-3 rounded-lg bg-[#111114] border border-[#2A2A32] text-[11px] text-[#9CA0A8] space-y-1">
+                  <div className="font-semibold text-[#F5F5F7]">Printer Setup Tips (For Sharp, Full-Width Output)</div>
+                  <div>• Browser Print Dialog: set <strong>Margins → None</strong>, <strong>Scale → 100% (Default)</strong>, and disable <strong>Headers &amp; footers</strong>.</div>
+                  <div>• Select matching paper roll (<strong>80mm</strong> or <strong>58mm</strong>) in your OS printer driver.</div>
+                  <div>• If physical print still looks faint, increase <strong>Print Density / Darkness</strong> (and reduce print speed) in the thermal printer driver preferences.</div>
                 </div>
               </div>
 

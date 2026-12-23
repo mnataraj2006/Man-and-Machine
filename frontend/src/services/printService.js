@@ -6,38 +6,38 @@ export const PAPER_SIZES = {
     id: 'THERMAL_80',
     label: '80mm Thermal',
     pageRule: '80mm auto',
-    margin: '3mm',
-    width: '74mm',
-    maxWidth: '74mm',
+    margin: '0mm',
+    width: '72mm',
+    maxWidth: '72mm',
     pdfWidthPt: 226.77, // 80mm in points
-    pdfCharsPerLine: 42,
+    pdfCharsPerLine: 34,
     isThermal: true,
   },
   THERMAL_58: {
     id: 'THERMAL_58',
     label: '58mm Thermal',
     pageRule: '58mm auto',
-    margin: '2mm',
-    width: '50mm',
-    maxWidth: '50mm',
+    margin: '0mm',
+    width: '48mm',
+    maxWidth: '48mm',
     pdfWidthPt: 164.41, // 58mm in points
-    pdfCharsPerLine: 30,
+    pdfCharsPerLine: 24,
     isThermal: true,
   },
   A4: {
     id: 'A4',
-    label: 'A4 Portrait',
+    label: 'A4 Invoice',
     pageRule: 'A4 portrait',
-    margin: '14mm',
+    margin: '12mm',
     width: '100%',
     maxWidth: '720px',
     pdfWidthPt: 595.28,
-    pdfCharsPerLine: 90,
+    pdfCharsPerLine: 88,
     isThermal: false,
   },
 };
 
-export const THERMAL_PAPER_SIZES = [PAPER_SIZES.THERMAL_80, PAPER_SIZES.THERMAL_58];
+export const THERMAL_PAPER_SIZES = [PAPER_SIZES.THERMAL_80, PAPER_SIZES.THERMAL_58, PAPER_SIZES.A4];
 
 export const DEFAULT_PRINTER_SETTINGS = {
   defaultPaperWidth: '80mm',
@@ -86,8 +86,12 @@ export const saveCachedPrinterSettings = (settings = {}) => {
   }
 };
 
-export const paperSizeIdFromWidth = (width = '80mm') =>
-  String(width).toLowerCase().includes('58') ? 'THERMAL_58' : 'THERMAL_80';
+export const paperSizeIdFromWidth = (width = '80mm') => {
+  const s = String(width).toUpperCase();
+  if (s === 'A4') return 'A4';
+  if (s.includes('58')) return 'THERMAL_58';
+  return 'THERMAL_80';
+};
 
 export const resolveDefaultThermalPaperSize = (branchId = null) => {
   const s = getCachedPrinterSettings(branchId);
@@ -147,8 +151,15 @@ const resolvePaper = (paperSize = null, branchId = null) => {
 
 const buildThermalStyles = (paper) => {
   const is58 = paper.id === 'THERMAL_58';
-  const baseFont = is58 ? '9.5px' : '10.5px';
-  const headFont = is58 ? '12px' : '14px';
+  const isA4 = paper.id === 'A4';
+  const gymNameSize = isA4 ? '18pt' : is58 ? '13pt' : '14.5pt';
+  const headingSize = isA4 ? '13pt' : is58 ? '11.5pt' : '12.5pt';
+  const bodySize = isA4 ? '10.5pt' : is58 ? '9.5pt' : '10.2pt';
+  const subSize = isA4 ? '9.5pt' : is58 ? '8.5pt' : '9.2pt';
+  const totalSize = isA4 ? '15pt' : is58 ? '13.5pt' : '15pt';
+  const pageW = isA4 ? '210mm' : is58 ? '58mm' : '80mm';
+  const contentW = isA4 ? '100%' : is58 ? '48mm' : '72mm';
+  const innerPad = isA4 ? '10mm 12mm' : is58 ? '1.5mm 1.5mm' : '2mm 2mm';
   return `
     @page {
       size: ${paper.pageRule};
@@ -158,122 +169,138 @@ const buildThermalStyles = (paper) => {
     html, body {
       margin: 0;
       padding: 0;
+      width: ${isA4 ? '100%' : pageW};
       background: #ffffff !important;
       color: #000000 !important;
-      font-family: 'Courier New', Courier, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: ${baseFont};
-      line-height: 1.35;
+      font-family: Arial, Helvetica, 'Liberation Sans', sans-serif;
+      font-size: ${bodySize};
+      font-weight: 600;
+      line-height: 1.32;
+      -webkit-font-smoothing: none;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
     .receipt {
-      width: ${paper.width};
-      max-width: ${paper.maxWidth};
+      width: ${contentW};
+      max-width: ${isA4 ? '720px' : contentW};
       margin: 0 auto;
-      padding: 2mm 1mm;
+      padding: ${innerPad};
       background: #ffffff;
       color: #000000;
     }
     .center { text-align: center; }
     .right { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .left { text-align: left; }
-    .bold { font-weight: 700; }
+    .bold { font-weight: 800; }
     .logo {
       display: block;
       margin: 0 auto 4px;
-      max-height: ${is58 ? '26px' : '34px'};
-      max-width: ${is58 ? '36mm' : '48mm'};
+      max-height: ${isA4 ? '44px' : is58 ? '32px' : '40px'};
+      max-width: ${isA4 ? '160px' : is58 ? '38mm' : '52mm'};
       object-fit: contain;
-      filter: grayscale(100%) contrast(160%);
+      filter: grayscale(100%) contrast(220%) brightness(85%);
     }
     .gym-name {
-      font-size: ${headFont};
-      font-weight: 700;
+      font-size: ${gymNameSize};
+      font-weight: 800;
       text-transform: uppercase;
-      letter-spacing: 0.02em;
-      line-height: 1.2;
+      letter-spacing: 0.01em;
+      line-height: 1.18;
+      color: #000000;
       word-break: break-word;
     }
     .sub-line {
-      font-size: ${is58 ? '8.5px' : '9.5px'};
-      line-height: 1.25;
+      font-size: ${subSize};
+      font-weight: 600;
+      line-height: 1.28;
       margin-top: 1px;
+      color: #000000;
       word-break: break-word;
     }
     .sep {
       border: 0;
-      border-top: 1px dashed #000000;
-      margin: 5px 0;
+      border-top: 1.5px dashed #000000;
+      margin: 6px 0;
     }
     .sep-solid {
       border: 0;
-      border-top: 1px solid #000000;
-      margin: 5px 0;
+      border-top: 1.5px solid #000000;
+      margin: 6px 0;
     }
     .doc-title {
-      font-size: ${is58 ? '10px' : '11px'};
-      font-weight: 700;
+      font-size: ${headingSize};
+      font-weight: 800;
       text-transform: uppercase;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.04em;
       text-align: center;
+      color: #000000;
       margin: 3px 0 1px;
     }
     .status-line {
       text-align: center;
-      font-size: ${is58 ? '9px' : '9.5px'};
-      font-weight: 700;
+      font-size: ${subSize};
+      font-weight: 800;
       text-transform: uppercase;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.06em;
+      color: #000000;
       margin: 2px 0;
     }
     .cancelled-banner {
       text-align: center;
-      font-weight: 700;
-      font-size: ${is58 ? '10.5px' : '12px'};
-      border: 1px dashed #000000;
-      padding: 2px 4px;
+      font-weight: 800;
+      font-size: ${headingSize};
+      border: 2px solid #000000;
+      padding: 3px 4px;
       margin: 4px 0;
-      letter-spacing: 0.1em;
+      letter-spacing: 0.08em;
+      color: #000000;
     }
     table.kv {
       width: 100%;
       border-collapse: collapse;
     }
     table.kv td {
-      padding: 1.5px 0;
+      padding: 2px 0;
       vertical-align: top;
-      font-size: ${baseFont};
+      font-size: ${bodySize};
+      font-weight: 600;
+      color: #000000;
     }
     table.kv td.k {
-      width: ${is58 ? '40%' : '38%'};
+      width: ${is58 ? '42%' : '38%'};
       padding-right: 4px;
       white-space: nowrap;
+      font-weight: 700;
     }
     table.kv td.v {
-      width: ${is58 ? '60%' : '62%'};
+      width: ${is58 ? '58%' : '62%'};
       text-align: right;
       word-break: break-word;
+      font-weight: 700;
     }
     table.items {
       width: 100%;
       border-collapse: collapse;
     }
     table.items th {
-      font-size: ${is58 ? '8.5px' : '9.5px'};
-      font-weight: 700;
+      font-size: ${subSize};
+      font-weight: 800;
       text-transform: uppercase;
-      border-bottom: 1px dashed #000000;
-      padding: 2px 0 3px;
+      border-bottom: 1.5px solid #000000;
+      padding: 3px 0;
       text-align: left;
+      color: #000000;
     }
     table.items th.right, table.items td.right {
       text-align: right;
       white-space: nowrap;
     }
     table.items td {
-      padding: 2.5px 0;
+      padding: 3px 0;
       vertical-align: top;
-      font-size: ${baseFont};
+      font-size: ${bodySize};
+      font-weight: 700;
+      color: #000000;
       word-break: break-word;
     }
     table.items td.desc {
@@ -284,44 +311,59 @@ const buildThermalStyles = (paper) => {
       border-collapse: collapse;
     }
     table.totals td {
-      padding: 1.5px 0;
-      font-size: ${baseFont};
+      padding: 2px 0;
+      font-size: ${bodySize};
+      font-weight: 700;
+      color: #000000;
       vertical-align: top;
     }
     table.totals td.amt {
       text-align: right;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
+      font-weight: 700;
     }
     table.totals tr.grand td {
-      font-size: ${is58 ? '11px' : '12.5px'};
-      font-weight: 700;
-      padding: 3px 0;
-      border-top: 1px dashed #000000;
-      border-bottom: 1px dashed #000000;
+      font-size: ${totalSize};
+      font-weight: 800;
+      padding: 5px 0;
+      border-top: 2px solid #000000;
+      border-bottom: 2px solid #000000;
+      color: #000000;
     }
     .footer {
-      margin-top: 6px;
+      margin-top: 7px;
       text-align: center;
-      font-size: ${is58 ? '8.5px' : '9.5px'};
-      line-height: 1.3;
+      font-size: ${subSize};
+      font-weight: 600;
+      line-height: 1.32;
+      color: #000000;
       page-break-inside: avoid;
     }
     .powered {
       margin-top: 4px;
-      font-size: ${is58 ? '8px' : '8.5px'};
-      letter-spacing: 0.04em;
+      font-size: ${is58 ? '8pt' : '8.5pt'};
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: #000000;
     }
     @media print {
+      @page {
+        size: ${paper.pageRule};
+        margin: ${paper.margin};
+      }
       html, body {
-        width: ${paper.id === 'THERMAL_58' ? '58mm' : '80mm'} !important;
+        width: ${isA4 ? '100%' : contentW} !important;
+        margin: 0 !important;
+        padding: 0 !important;
         background: #ffffff !important;
         color: #000000 !important;
       }
       .receipt {
         width: 100% !important;
         max-width: none !important;
-        padding: 0 !important;
+        margin: 0 !important;
+        padding: ${isA4 ? '0' : '0.5mm 1mm'} !important;
       }
       tr, .header, .footer {
         page-break-inside: avoid;
@@ -615,9 +657,15 @@ export const buildThermalPdfBlob = (input = {}, kind = 'RECEIPT', options = {}) 
   const paper = resolvePaper(options.paperSize, input.branch?._id || input.branchId?._id);
   const model = normalizeThermalDocument(input, kind, options);
   const widthPt = paper.pdfWidthPt;
+  const is58 = paper.id === 'THERMAL_58';
   const chars = paper.pdfCharsPerLine;
-  const marginX = 10;
-  const lineH = 11.5;
+  const marginX = is58 ? 5 : 7;
+  const lineH = is58 ? 12.2 : 13.8;
+  const bodySize = is58 ? 8.8 : 9.8;
+  const subSize = is58 ? 8.0 : 8.8;
+  const gymSize = is58 ? 11.5 : 13.5;
+  const headSize = is58 ? 10.2 : 11.5;
+  const totalSize = is58 ? 11.2 : 13.0;
 
   const sanitizePdfText = (s) =>
     String(s ?? '')
@@ -669,57 +717,57 @@ export const buildThermalPdfBlob = (input = {}, kind = 'RECEIPT', options = {}) 
     for (const l of wrapLine(t)) rows.push({ text: l, bold, size });
   };
 
-  rows.push({ text: centerText(model.gymName.toUpperCase()), bold: true, size: 10 });
-  if (model.branchName) rows.push({ text: centerText(model.branchName), bold: true, size: 8.2 });
-  if (model.branchAddress) push(model.branchAddress, false, 7.6);
-  if (model.branchContact) push(model.branchContact, false, 7.6);
-  if (model.gstin) rows.push({ text: centerText(`GSTIN: ${model.gstin}`), bold: false, size: 7.6 });
+  rows.push({ text: centerText(model.gymName.toUpperCase()), bold: true, size: gymSize });
+  if (model.branchName) rows.push({ text: centerText(model.branchName), bold: true, size: bodySize });
+  if (model.branchAddress) push(model.branchAddress, true, subSize);
+  if (model.branchContact) push(model.branchContact, true, subSize);
+  if (model.gstin) rows.push({ text: centerText(`GSTIN: ${model.gstin}`), bold: true, size: subSize });
 
-  rows.push({ text: dash, bold: false, size: 8 });
-  rows.push({ text: centerText(model.title), bold: true, size: 9 });
-  rows.push({ text: centerText(model.isCancelled ? '*** CANCELLED ***' : `[ ${model.statusLabel} ]`), bold: true, size: 8 });
-  rows.push({ text: dash, bold: false, size: 8 });
+  rows.push({ text: dash, bold: true, size: subSize });
+  rows.push({ text: centerText(model.title), bold: true, size: headSize });
+  rows.push({ text: centerText(model.isCancelled ? '*** CANCELLED ***' : `[ ${model.statusLabel} ]`), bold: true, size: subSize });
+  rows.push({ text: dash, bold: true, size: subSize });
 
-  rows.push({ text: kvLine(model.kind === 'INVOICE' ? 'Invoice No:' : 'Receipt No:', model.docNumber), bold: false, size: 8 });
-  if (model.invoiceRef) rows.push({ text: kvLine('Invoice Ref:', model.invoiceRef), bold: false, size: 8 });
-  rows.push({ text: kvLine('Date:', model.dateLabel), bold: false, size: 8 });
-  if (model.memberName) push(kvLine('Member:', model.memberId ? `${model.memberName} (${model.memberId})` : model.memberName), false, 8);
-  if (model.memberPhone) rows.push({ text: kvLine('Phone:', model.memberPhone), bold: false, size: 8 });
-  if (model.membershipPeriod) push(kvLine('Validity:', model.membershipPeriod), false, 8);
-  if (model.paymentMethod) rows.push({ text: kvLine('Method:', model.paymentMethod), bold: false, size: 8 });
-  if (model.referenceNumber) rows.push({ text: kvLine('Ref No:', model.referenceNumber), bold: false, size: 8 });
-  if (model.receivedBy) rows.push({ text: kvLine('Received By:', model.receivedBy), bold: false, size: 8 });
+  rows.push({ text: kvLine(model.kind === 'INVOICE' ? 'Invoice No:' : 'Receipt No:', model.docNumber), bold: true, size: bodySize });
+  if (model.invoiceRef) rows.push({ text: kvLine('Invoice Ref:', model.invoiceRef), bold: true, size: bodySize });
+  rows.push({ text: kvLine('Date:', model.dateLabel), bold: true, size: bodySize });
+  if (model.memberName) push(kvLine('Member:', model.memberId ? `${model.memberName} (${model.memberId})` : model.memberName), true, bodySize);
+  if (model.memberPhone) rows.push({ text: kvLine('Phone:', model.memberPhone), bold: true, size: bodySize });
+  if (model.membershipPeriod) push(kvLine('Validity:', model.membershipPeriod), true, subSize);
+  if (model.paymentMethod) rows.push({ text: kvLine('Method:', model.paymentMethod), bold: true, size: bodySize });
+  if (model.referenceNumber) rows.push({ text: kvLine('Ref No:', model.referenceNumber), bold: true, size: subSize });
+  if (model.receivedBy) rows.push({ text: kvLine('Received By:', model.receivedBy), bold: true, size: subSize });
 
   if (model.items.length > 0) {
-    rows.push({ text: dash, bold: false, size: 8 });
-    rows.push({ text: kvLine('ITEM (QTY)', 'AMOUNT'), bold: true, size: 7.8 });
+    rows.push({ text: dash, bold: true, size: subSize });
+    rows.push({ text: kvLine('ITEM (QTY)', 'AMOUNT'), bold: true, size: subSize });
     for (const it of model.items) {
-      push(kvLine(`${it.desc} x${it.qty}`, formatAsciiINR(it.amount)), false, 8);
+      push(kvLine(`${it.desc} x${it.qty}`, formatAsciiINR(it.amount)), true, bodySize);
     }
   }
 
-  rows.push({ text: dash, bold: false, size: 8 });
-  if (model.subtotal !== null) rows.push({ text: kvLine('Subtotal', formatAsciiINR(model.subtotal)), bold: false, size: 8 });
-  if (model.joiningFee > 0) rows.push({ text: kvLine('Joining Fee', formatAsciiINR(model.joiningFee)), bold: false, size: 8 });
-  if (model.additionalCharges > 0) rows.push({ text: kvLine('Other Charges', formatAsciiINR(model.additionalCharges)), bold: false, size: 8 });
-  if (model.discount > 0) rows.push({ text: kvLine('Discount', `-${formatAsciiINR(model.discount)}`), bold: false, size: 8 });
+  rows.push({ text: dash, bold: true, size: subSize });
+  if (model.subtotal !== null) rows.push({ text: kvLine('Subtotal', formatAsciiINR(model.subtotal)), bold: true, size: bodySize });
+  if (model.joiningFee > 0) rows.push({ text: kvLine('Joining Fee', formatAsciiINR(model.joiningFee)), bold: true, size: bodySize });
+  if (model.additionalCharges > 0) rows.push({ text: kvLine('Other Charges', formatAsciiINR(model.additionalCharges)), bold: true, size: bodySize });
+  if (model.discount > 0) rows.push({ text: kvLine('Discount', `-${formatAsciiINR(model.discount)}`), bold: true, size: bodySize });
   if (model.showTaxBreakdown && model.taxAmount > 0) {
-    rows.push({ text: kvLine(`GST/Tax${model.taxRate ? ` (${model.taxRate}%)` : ''}`, formatAsciiINR(model.taxAmount)), bold: false, size: 8 });
+    rows.push({ text: kvLine(`GST/Tax${model.taxRate ? ` (${model.taxRate}%)` : ''}`, formatAsciiINR(model.taxAmount)), bold: true, size: bodySize });
   }
-  rows.push({ text: kvLine('TOTAL', formatAsciiINR(model.grandTotal)), bold: true, size: 9 });
-  rows.push({ text: kvLine(model.paidLabel, formatAsciiINR(model.paidNow)), bold: false, size: 8.2 });
-  if (model.refundedAmount > 0) rows.push({ text: kvLine('Refunded', `-${formatAsciiINR(model.refundedAmount)}`), bold: false, size: 8 });
-  if (model.showBalance) rows.push({ text: kvLine('Balance Due', formatAsciiINR(model.balance)), bold: true, size: 8.2 });
-  rows.push({ text: dash, bold: false, size: 8 });
+  rows.push({ text: kvLine('TOTAL', formatAsciiINR(model.grandTotal)), bold: true, size: totalSize });
+  rows.push({ text: kvLine(model.paidLabel, formatAsciiINR(model.paidNow)), bold: true, size: bodySize });
+  if (model.refundedAmount > 0) rows.push({ text: kvLine('Refunded', `-${formatAsciiINR(model.refundedAmount)}`), bold: true, size: bodySize });
+  if (model.showBalance) rows.push({ text: kvLine('Balance Due', formatAsciiINR(model.balance)), bold: true, size: bodySize });
+  rows.push({ text: dash, bold: true, size: subSize });
 
   if (model.footer) {
-    for (const l of wrapLine(model.footer)) rows.push({ text: centerText(l), bold: false, size: 7.5 });
+    for (const l of wrapLine(model.footer)) rows.push({ text: centerText(l), bold: false, size: subSize });
   }
   if (model.terms) {
-    for (const l of wrapLine(model.terms)) rows.push({ text: centerText(l), bold: false, size: 7.2 });
+    for (const l of wrapLine(model.terms)) rows.push({ text: centerText(l), bold: false, size: subSize });
   }
-  rows.push({ text: centerText(`Printed: ${model.printedAt} IST`), bold: false, size: 7.2 });
-  if (model.showPoweredBy) rows.push({ text: centerText('Powered by GymOS'), bold: false, size: 7.2 });
+  rows.push({ text: centerText(`Printed: ${model.printedAt} IST`), bold: false, size: subSize });
+  if (model.showPoweredBy) rows.push({ text: centerText('Powered by GymOS'), bold: true, size: subSize });
 
   const heightPt = Math.max(180, rows.length * lineH + 28);
   let stream = '';
@@ -734,8 +782,8 @@ export const buildThermalPdfBlob = (input = {}, kind = 'RECEIPT', options = {}) 
     '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
     '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj',
     `3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 ${widthPt.toFixed(2)} ${heightPt.toFixed(2)}] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >> endobj`,
-    '4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Courier >> endobj',
-    '5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold >> endobj',
+    '4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj',
+    '5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >> endobj',
     `6 0 obj << /Length ${stream.length} >> stream\n${stream}endstream endobj`,
   ];
 

@@ -77,7 +77,7 @@ const financeConfigSchema = new mongoose.Schema(
       },
       showBranchAddress: { type: Boolean, default: true },
       printerSettings: {
-        defaultPaperWidth: { type: String, enum: ['80mm', '58mm'], default: '80mm' },
+        defaultPaperWidth: { type: String, enum: ['80mm', '58mm', 'A4'], default: '80mm' },
         showLogo: { type: Boolean, default: true },
         showAddress: { type: Boolean, default: true },
         showContact: { type: Boolean, default: true },

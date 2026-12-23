@@ -1541,7 +1541,7 @@ const updateConfig = async (req, res, next) => {
             ? invoiceSettings.printerSettings
             : null;
           if (!nextP) return curP;
-          const paperWidth = ['80mm', '58mm'].includes(nextP.defaultPaperWidth)
+          const paperWidth = ['80mm', '58mm', 'A4'].includes(nextP.defaultPaperWidth)
             ? nextP.defaultPaperWidth
             : (curP.defaultPaperWidth || '80mm');
           return {
