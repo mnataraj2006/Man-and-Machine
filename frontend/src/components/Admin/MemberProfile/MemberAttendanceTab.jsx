@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Calendar, ChevronLeft, ChevronRight, Download } from 'lucide-react';
+import { AlertTriangle, Calendar, ChevronLeft, ChevronRight, Download, RefreshCw } from 'lucide-react';
 import authService from '../../../services/auth.js';
+import { fmtDate, fmtTime, humanizeEnum, sanitizeApiError, statusBadgeClass } from './memberProfileUtils.js';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -8,33 +9,6 @@ const authHeaders = () => ({
   'Content-Type': 'application/json',
   Authorization: `Bearer ${authService.getToken() || localStorage.getItem('mm_auth_token') || ''}`,
 });
-
-const formatTime = (val, tz) => {
-  if (!val) return '—';
-  try {
-    return new Date(val).toLocaleTimeString('en-IN', {
-      timeZone: tz || 'Asia/Kolkata',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  } catch {
-    return '—';
-  }
-};
-
-const formatDate = (val, tz) => {
-  if (!val) return '—';
-  try {
-    return new Date(val).toLocaleDateString('en-IN', {
-      timeZone: tz || 'Asia/Kolkata',
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
-  } catch {
-    return '—';
-  }
-};
 
 const formatDuration = (inTime, outTime) => {
   if (!inTime || !outTime) return '—';
@@ -61,35 +35,45 @@ export default function MemberAttendanceTab({ memberId, branches = [] }) {
     `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
   );
 
-  const loadAttendance = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const qs = new URLSearchParams({
-        range,
-        page: String(page),
-        limit: '15',
-        calendarMonth,
-        ...(branchId !== 'ALL' ? { branchId } : {}),
-        ...(source !== 'ALL' ? { source } : {}),
-        ...(range === 'custom' && startDate ? { startDate } : {}),
-        ...(range === 'custom' && endDate ? { endDate } : {}),
-      }).toString();
-      const res = await fetch(`${API_BASE_URL}/admin/clients/${memberId}/attendance-360?${qs}`, {
-        headers: authHeaders(),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.message || 'Unable to load attendance.');
-      setData(json);
-    } catch (err) {
-      setError(err.message || 'Failed to load attendance.');
-    } finally {
-      setLoading(false);
-    }
-  }, [memberId, range, startDate, endDate, branchId, source, page, calendarMonth]);
+  const loadAttendance = useCallback(
+    async (signal) => {
+      if (!memberId) return;
+      setLoading(true);
+      setError('');
+      try {
+        const qs = new URLSearchParams({
+          range,
+          page: String(page),
+          limit: '15',
+          calendarMonth,
+          ...(branchId !== 'ALL' ? { branchId } : {}),
+          ...(source !== 'ALL' ? { source } : {}),
+          ...(range === 'custom' && startDate ? { startDate } : {}),
+          ...(range === 'custom' && endDate ? { endDate } : {}),
+        }).toString();
+        const res = await fetch(`${API_BASE_URL}/admin/clients/${memberId}/attendance-360?${qs}`, {
+          headers: authHeaders(),
+          signal,
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(sanitizeApiError(json.message, 'Unable to load attendance records.'));
+        }
+        if (!signal?.aborted) setData(json);
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+        setError(sanitizeApiError(err?.message, 'Unable to load attendance records.'));
+      } finally {
+        if (!signal?.aborted) setLoading(false);
+      }
+    },
+    [memberId, range, startDate, endDate, branchId, source, page, calendarMonth]
+  );
 
   useEffect(() => {
-    loadAttendance();
+    const controller = new AbortController();
+    loadAttendance(controller.signal);
+    return () => controller.abort();
   }, [loadAttendance]);
 
   const shiftMonth = (delta) => {
@@ -109,7 +93,8 @@ export default function MemberAttendanceTab({ memberId, branches = [] }) {
       const key = `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
       const info = data?.calendarDays?.[key] || null;
       const isFuture = key > todayKey;
-      cells.push({ day, key, info, isFuture });
+      const isToday = key === todayKey;
+      cells.push({ day, key, info, isFuture, isToday });
     }
     return cells;
   }, [calendarMonth, data?.calendarDays]);
@@ -121,9 +106,9 @@ export default function MemberAttendanceTab({ memberId, branches = [] }) {
       ['Date', 'Check-in', 'Check-out', 'Duration', 'Branch', 'Source', 'Status'].join(','),
       ...rows.map((r) =>
         [
-          formatDate(r.checkInTime || r.date, data?.timezone),
-          formatTime(r.checkInTime || r.date, data?.timezone),
-          formatTime(r.checkOutTime, data?.timezone),
+          fmtDate(r.checkInTime || r.date, data?.timezone),
+          fmtTime(r.checkInTime || r.date, data?.timezone),
+          fmtTime(r.checkOutTime, data?.timezone),
           formatDuration(r.checkInTime, r.checkOutTime),
           r.branchId?.name || '—',
           r.deviceId?.deviceName || r.source || '—',
@@ -144,47 +129,73 @@ export default function MemberAttendanceTab({ memberId, branches = [] }) {
     URL.revokeObjectURL(url);
   };
 
-  const sum = data?.summary || {};
+  const sum = data?.summary || null;
   const tz = data?.timezone || 'Asia/Kolkata';
+  const hasSummary = Boolean(!error && sum);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 min-w-0">
       {error && (
-        <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-[var(--danger)]">{error}</div>
+        <div
+          role="alert"
+          className="px-4 py-3 rounded-lg bg-red-500/10 border border-red-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[var(--danger)]"
+        >
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => loadAttendance()}
+            disabled={loading}
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] text-[var(--text-primary)] font-medium cursor-pointer shrink-0 disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span>Retry</span>
+          </button>
+        </div>
       )}
 
-      {/* Attendance Summary Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3.5">
-          <div className="text-xs text-[var(--text-muted)]">Visits this month</div>
-          <div className="text-lg font-semibold text-[var(--text-primary)] mt-0.5">{sum.visitsThisMonth ?? 0}</div>
-        </div>
-        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3.5">
-          <div className="text-xs text-[var(--text-muted)]">Visits last month</div>
-          <div className="text-lg font-semibold text-[var(--text-primary)] mt-0.5">{sum.visitsLastMonth ?? 0}</div>
-        </div>
-        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3.5">
-          <div className="text-xs text-[var(--text-muted)]">Last 30 days</div>
-          <div className="text-lg font-semibold text-[var(--text-primary)] mt-0.5">{sum.visitsLast30Days ?? 0}</div>
-        </div>
-        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3.5">
-          <div className="text-xs text-[var(--text-muted)]">Total recorded visits</div>
-          <div className="text-lg font-semibold text-[var(--text-primary)] mt-0.5">{sum.totalVisits ?? 0}</div>
-        </div>
-        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3.5">
-          <div className="text-xs text-[var(--text-muted)]">Avg visits / week</div>
-          <div className="text-lg font-semibold text-[var(--text-primary)] mt-0.5">
-            {sum.avgVisitsPerWeek !== null && sum.avgVisitsPerWeek !== undefined ? sum.avgVisitsPerWeek : 'Not enough data'}
+      {/* Compact Hairline-Divided Attendance Summary Strip */}
+      <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 divide-y sm:divide-y-0 divide-[var(--border-secondary)] overflow-hidden">
+        {[
+          { label: 'This month', value: hasSummary ? sum.visitsThisMonth ?? 0 : '—' },
+          { label: 'Last month', value: hasSummary ? sum.visitsLastMonth ?? 0 : '—' },
+          { label: 'Last 30 days', value: hasSummary ? sum.visitsLast30Days ?? 0 : '—' },
+          { label: 'Total visits', value: hasSummary ? sum.totalVisits ?? 0 : '—' },
+          {
+            label: 'Avg / week',
+            value: hasSummary
+              ? sum.avgVisitsPerWeek !== null && sum.avgVisitsPerWeek !== undefined
+                ? sum.avgVisitsPerWeek
+                : '—'
+              : '—',
+          },
+        ].map((item, idx) => (
+          <div
+            key={item.label}
+            className={`px-4 py-3 min-w-0 ${idx > 0 ? 'sm:border-l sm:border-[var(--border-secondary)]' : ''}`}
+          >
+            <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
+              {item.label}
+            </div>
+            <div className="text-base font-semibold text-[var(--text-primary)] tabular-nums mt-0.5">
+              {loading && !data ? (
+                <span className="inline-block h-5 w-10 rounded bg-[var(--bg-elevated)] animate-pulse" />
+              ) : (
+                item.value
+              )}
+            </div>
           </div>
-        </div>
+        ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Monthly Calendar */}
-        <div className="lg:col-span-5 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-              <Calendar className="w-4 h-4 text-[var(--accent-primary)]" />
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {/* Compact Monthly Attendance Calendar */}
+        <section className="lg:col-span-4 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
+          <div className="px-4 py-2.5 border-b border-[var(--border-secondary)] flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
+              <Calendar className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
               <span>
                 {new Date(`${calendarMonth}-01T00:00:00`).toLocaleDateString('en-US', {
                   month: 'long',
@@ -197,7 +208,7 @@ export default function MemberAttendanceTab({ memberId, branches = [] }) {
                 type="button"
                 aria-label="Previous month"
                 onClick={() => shiftMonth(-1)}
-                className="p-1.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--text-primary)] cursor-pointer"
+                className="p-1 rounded bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-primary)] cursor-pointer"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
               </button>
@@ -205,92 +216,98 @@ export default function MemberAttendanceTab({ memberId, branches = [] }) {
                 type="button"
                 aria-label="Next month"
                 onClick={() => shiftMonth(1)}
-                className="p-1.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--text-primary)] cursor-pointer"
+                className="p-1 rounded bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-primary)] cursor-pointer"
               >
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-[var(--text-muted)]">
-            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
-              <div key={d} className="py-1">{d}</div>
-            ))}
-          </div>
-          <div className="grid grid-cols-7 gap-1 text-xs">
-            {calendarGrid.map((cell, idx) => {
-              if (!cell) return <div key={`empty-${idx}`} className="h-8" />;
-              const attended = Boolean(cell.info && cell.info.count > 0);
-              const incomplete = Boolean(cell.info?.incomplete);
-              return (
-                <div
-                  key={cell.key}
-                  title={
-                    cell.isFuture
-                      ? 'Future date'
-                      : attended
-                      ? `${cell.info.count} visit(s)${incomplete ? ' (no checkout recorded)' : ''}`
-                      : 'No attendance recorded'
-                  }
-                  className={`h-8 rounded flex items-center justify-center border text-xs ${
-                    cell.isFuture
-                      ? 'border-transparent text-[var(--text-muted)] opacity-45'
-                      : attended && incomplete
-                      ? 'bg-amber-500/15 border-amber-500/35 text-[var(--warning)] font-semibold'
-                      : attended
-                      ? 'bg-emerald-500/15 border-emerald-500/35 text-[var(--success)] font-semibold'
-                      : 'bg-[var(--bg-elevated)] border-[var(--border-secondary)] text-[var(--text-muted)]'
-                  }`}
-                >
-                  {cell.day}
-                </div>
-              );
-            })}
-          </div>
+          <div className="p-3.5 space-y-2.5">
+            <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+              {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((d) => (
+                <div key={d} className="py-0.5">{d}</div>
+              ))}
+            </div>
+            <div className="grid grid-cols-7 gap-1 text-[11px] tabular-nums">
+              {calendarGrid.map((cell, idx) => {
+                if (!cell) return <div key={`empty-${idx}`} className="h-7" />;
+                const attended = Boolean(cell.info && cell.info.count > 0);
+                const incomplete = Boolean(cell.info?.incomplete);
+                return (
+                  <div
+                    key={cell.key}
+                    title={
+                      cell.isFuture
+                        ? 'Future date'
+                        : attended
+                        ? `${cell.info.count} visit(s)${incomplete ? ' (no checkout recorded)' : ''}`
+                        : 'No attendance recorded'
+                    }
+                    className={`h-7 rounded flex items-center justify-center border transition-colors ${
+                      cell.isToday ? 'ring-1 ring-[var(--accent-primary)] ' : ''
+                    }${
+                      cell.isFuture
+                        ? 'border-transparent text-[var(--text-muted)] opacity-40'
+                        : attended && incomplete
+                        ? 'bg-amber-500/15 border-amber-500/35 text-[var(--warning)] font-semibold'
+                        : attended
+                        ? 'bg-emerald-500/15 border-emerald-500/35 text-[var(--success)] font-semibold'
+                        : 'bg-[var(--bg-elevated)]/60 border-[var(--border-secondary)] text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {cell.day}
+                  </div>
+                );
+              })}
+            </div>
 
-          <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-[var(--text-muted)]">
-            <span className="inline-flex items-center gap-1">
-              <span className="w-2.5 h-2.5 rounded bg-emerald-500/30 border border-emerald-500/50" /> Attended
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="w-2.5 h-2.5 rounded bg-amber-500/30 border border-amber-500/50" /> Incomplete checkout
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="w-2.5 h-2.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)]" /> No visit recorded
-            </span>
-          </div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[10px] text-[var(--text-muted)]">
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2 h-2 rounded-sm bg-emerald-500/40" /> Attended
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2 h-2 rounded-sm bg-amber-500/40" /> No checkout
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2 h-2 rounded-sm bg-[var(--bg-elevated)] border border-[var(--border-primary)]" /> Absent
+              </span>
+            </div>
 
-          <div className="pt-2 border-t border-[var(--border-secondary)] grid grid-cols-2 gap-2 text-xs">
-            <div>
-              <span className="text-[var(--text-muted)] block">Last check-in</span>
-              <span className="font-medium text-[var(--text-primary)]">
-                {sum.lastCheckIn ? `${formatDate(sum.lastCheckIn, tz)} · ${formatTime(sum.lastCheckIn, tz)}` : 'No visits yet'}
-              </span>
-            </div>
-            <div>
-              <span className="text-[var(--text-muted)] block">Days since last visit</span>
-              <span className="font-medium text-[var(--text-primary)]">
-                {sum.daysSinceLastVisit !== null && sum.daysSinceLastVisit !== undefined ? `${sum.daysSinceLastVisit} day(s)` : '—'}
-              </span>
-            </div>
-            <div>
-              <span className="text-[var(--text-muted)] block">Last check-out</span>
-              <span className="font-medium text-[var(--text-primary)]">
-                {sum.lastCheckOut ? `${formatDate(sum.lastCheckOut, tz)} · ${formatTime(sum.lastCheckOut, tz)}` : 'Not recorded'}
-              </span>
-            </div>
-            <div>
-              <span className="text-[var(--text-muted)] block">Avg visit duration</span>
-              <span className="font-medium text-[var(--text-primary)]">
-                {sum.avgDurationMinutes ? `${sum.avgDurationMinutes} min` : 'Insufficient data'}
-              </span>
-            </div>
+            <dl className="pt-2.5 border-t border-[var(--border-secondary)] grid grid-cols-2 gap-x-3 gap-y-2 text-[11px]">
+              <div>
+                <dt className="text-[var(--text-muted)]">Last check-in</dt>
+                <dd className="font-medium text-[var(--text-primary)] tabular-nums">
+                  {sum?.lastCheckIn ? `${fmtDate(sum.lastCheckIn, tz)}, ${fmtTime(sum.lastCheckIn, tz)}` : '—'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[var(--text-muted)]">Days since visit</dt>
+                <dd className="font-medium text-[var(--text-primary)] tabular-nums">
+                  {sum?.daysSinceLastVisit !== null && sum?.daysSinceLastVisit !== undefined
+                    ? `${sum.daysSinceLastVisit} day(s)`
+                    : '—'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[var(--text-muted)]">Last check-out</dt>
+                <dd className="font-medium text-[var(--text-primary)] tabular-nums">
+                  {sum?.lastCheckOut ? `${fmtDate(sum.lastCheckOut, tz)}, ${fmtTime(sum.lastCheckOut, tz)}` : 'Not recorded'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[var(--text-muted)]">Avg duration</dt>
+                <dd className="font-medium text-[var(--text-primary)] tabular-nums">
+                  {sum?.avgDurationMinutes ? `${sum.avgDurationMinutes} min` : '—'}
+                </dd>
+              </div>
+            </dl>
           </div>
-        </div>
+        </section>
 
         {/* Attendance History Table */}
-        <div className="lg:col-span-7 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
-          <div className="p-4 border-b border-[var(--border-secondary)] flex flex-wrap items-center justify-between gap-2">
+        <section className="lg:col-span-8 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
+          <div className="px-4 py-2.5 border-b border-[var(--border-secondary)] flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <select
                 value={range}
@@ -298,7 +315,8 @@ export default function MemberAttendanceTab({ memberId, branches = [] }) {
                   setRange(e.target.value);
                   setPage(1);
                 }}
-                className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-2.5 py-1.5 text-xs text-[var(--text-primary)]"
+                aria-label="Date range"
+                className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
               >
                 <option value="this_month">This month</option>
                 <option value="last_month">Last month</option>
@@ -312,13 +330,21 @@ export default function MemberAttendanceTab({ memberId, branches = [] }) {
                   <input
                     type="date"
                     value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
+                    onChange={(e) => {
+                      setStartDate(e.target.value);
+                      setPage(1);
+                    }}
+                    aria-label="Start date"
                     className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-2 py-1.5 text-xs text-[var(--text-primary)]"
                   />
                   <input
                     type="date"
                     value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
+                    onChange={(e) => {
+                      setEndDate(e.target.value);
+                      setPage(1);
+                    }}
+                    aria-label="End date"
                     className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-2 py-1.5 text-xs text-[var(--text-primary)]"
                   />
                 </>
@@ -330,7 +356,8 @@ export default function MemberAttendanceTab({ memberId, branches = [] }) {
                   setBranchId(e.target.value);
                   setPage(1);
                 }}
-                className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-2.5 py-1.5 text-xs text-[var(--text-primary)]"
+                aria-label="Filter by branch"
+                className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
               >
                 <option value="ALL">All branches</option>
                 {branches.map((b) => (
@@ -344,11 +371,12 @@ export default function MemberAttendanceTab({ memberId, branches = [] }) {
                   setSource(e.target.value);
                   setPage(1);
                 }}
-                className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-2.5 py-1.5 text-xs text-[var(--text-primary)]"
+                aria-label="Filter by source"
+                className="bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
               >
                 <option value="ALL">All sources</option>
                 <option value="BIOMETRIC">Biometric</option>
-                <option value="MANUAL">Manual</option>
+                <option value="ADMIN_MANUAL">Manual</option>
                 <option value="MIGRATION">Migrated</option>
               </select>
             </div>
@@ -356,8 +384,8 @@ export default function MemberAttendanceTab({ memberId, branches = [] }) {
             <button
               type="button"
               onClick={handleExportCsv}
-              disabled={!(data?.records?.length)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] cursor-pointer disabled:opacity-40"
+              disabled={!(data?.records?.length) || loading}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] cursor-pointer disabled:opacity-40"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Export</span>
@@ -366,46 +394,56 @@ export default function MemberAttendanceTab({ memberId, branches = [] }) {
 
           {loading ? (
             <div className="p-8 text-center text-xs text-[var(--text-muted)]">Loading attendance history...</div>
+          ) : error && !(data?.records?.length) ? (
+            <div className="p-8 text-center text-xs text-[var(--text-muted)]">
+              Unable to load attendance history. Use Retry above to try again.
+            </div>
           ) : !(data?.records?.length) ? (
             <div className="p-8 text-center text-xs text-[var(--text-muted)]">
               No attendance records match the selected filters.
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-left text-xs min-w-[600px]">
                 <thead>
-                  <tr className="border-b border-[var(--border-primary)] text-[var(--text-muted)] bg-[var(--bg-elevated)]">
-                    <th className="py-2.5 px-3 font-medium">Date</th>
-                    <th className="py-2.5 px-3 font-medium">Check-in</th>
-                    <th className="py-2.5 px-3 font-medium">Check-out</th>
-                    <th className="py-2.5 px-3 font-medium">Duration</th>
-                    <th className="py-2.5 px-3 font-medium">Branch</th>
-                    <th className="py-2.5 px-3 font-medium">Source / Device</th>
-                    <th className="py-2.5 px-3 font-medium">Status</th>
+                  <tr className="border-b border-[var(--border-primary)] bg-[var(--bg-elevated)] text-[11px] uppercase tracking-wide text-[var(--text-muted)]">
+                    <th className="py-2 px-3 font-medium">Date</th>
+                    <th className="py-2 px-3 font-medium">Check-in</th>
+                    <th className="py-2 px-3 font-medium">Check-out</th>
+                    <th className="py-2 px-3 font-medium">Duration</th>
+                    <th className="py-2 px-3 font-medium">Branch</th>
+                    <th className="py-2 px-3 font-medium">Source / Device</th>
+                    <th className="py-2 px-3 font-medium">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-secondary)]">
                   {data.records.map((r) => (
-                    <tr key={r._id}>
-                      <td className="py-2.5 px-3 text-[var(--text-primary)] font-medium">
-                        {formatDate(r.checkInTime || r.date, tz)}
+                    <tr key={r._id} className="hover:bg-[var(--bg-elevated)]/40 transition-colors">
+                      <td className="py-2 px-3 font-medium text-[var(--text-primary)] tabular-nums whitespace-nowrap">
+                        {fmtDate(r.checkInTime || r.date, tz)}
                       </td>
-                      <td className="py-2.5 px-3 text-[var(--text-secondary)]">
-                        {formatTime(r.checkInTime || r.date, tz)}
+                      <td className="py-2 px-3 text-[var(--text-secondary)] tabular-nums whitespace-nowrap">
+                        {fmtTime(r.checkInTime || r.date, tz)}
                       </td>
-                      <td className="py-2.5 px-3 text-[var(--text-secondary)]">
-                        {formatTime(r.checkOutTime, tz)}
+                      <td className="py-2 px-3 text-[var(--text-secondary)] tabular-nums whitespace-nowrap">
+                        {fmtTime(r.checkOutTime, tz)}
                       </td>
-                      <td className="py-2.5 px-3 text-[var(--text-secondary)]">
+                      <td className="py-2 px-3 text-[var(--text-secondary)] tabular-nums whitespace-nowrap">
                         {formatDuration(r.checkInTime, r.checkOutTime)}
                       </td>
-                      <td className="py-2.5 px-3 text-[var(--text-secondary)]">{r.branchId?.name || '—'}</td>
-                      <td className="py-2.5 px-3 text-[var(--text-secondary)]">
-                        {r.deviceId?.deviceName || r.source || '—'}
+                      <td className="py-2 px-3 text-[var(--text-secondary)]">
+                        {r.branchId?.name || '—'}
                       </td>
-                      <td className="py-2.5 px-3">
-                        <span className="px-2 py-0.5 rounded-full text-[11px] bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--text-secondary)]">
-                          {r.attendanceStatus || 'RECORDED'}
+                      <td className="py-2 px-3 text-[var(--text-secondary)]">
+                        {r.deviceId?.deviceName || humanizeEnum(r.source, '—')}
+                      </td>
+                      <td className="py-2 px-3">
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${statusBadgeClass(
+                            r.attendanceStatus || 'COMPLETED'
+                          )}`}
+                        >
+                          {humanizeEnum(r.attendanceStatus || 'Recorded')}
                         </span>
                       </td>
                     </tr>
@@ -416,29 +454,33 @@ export default function MemberAttendanceTab({ memberId, branches = [] }) {
           )}
 
           {data && data.totalPages > 1 && (
-            <div className="px-4 py-2.5 border-t border-[var(--border-secondary)] flex items-center justify-between text-xs text-[var(--text-muted)]">
-              <span>Page {data.page} of {data.totalPages} ({data.total} total)</span>
-              <div className="flex items-center gap-1.5">
+            <div className="px-4 py-2 border-t border-[var(--border-secondary)] flex items-center justify-between text-xs text-[var(--text-muted)]">
+              <span className="tabular-nums">
+                Page {data.page} of {data.totalPages} · {data.total} total
+              </span>
+              <div className="flex items-center gap-1">
                 <button
                   type="button"
+                  aria-label="Previous page"
                   disabled={page <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="p-1.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] disabled:opacity-40 cursor-pointer"
+                  className="p-1.5 rounded bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] disabled:opacity-40 cursor-pointer"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
+                  aria-label="Next page"
                   disabled={page >= data.totalPages}
                   onClick={() => setPage((p) => Math.min(data.totalPages, p + 1))}
-                  className="p-1.5 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] disabled:opacity-40 cursor-pointer"
+                  className="p-1.5 rounded bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] disabled:opacity-40 cursor-pointer"
                 >
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
           )}
-        </div>
+        </section>
       </div>
     </div>
   );

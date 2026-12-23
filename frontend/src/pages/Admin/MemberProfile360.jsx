@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import {
   Activity,
@@ -13,8 +13,12 @@ import {
   Phone,
   Receipt,
   RefreshCw,
+  ShieldAlert,
   Trash2,
+  TrendingDown,
+  TrendingUp,
   UserPlus,
+  X,
 } from 'lucide-react';
 import authService from '../../services/auth.js';
 import { useAdmin } from '../../components/Admin/AdminLayout.jsx';
@@ -27,6 +31,18 @@ import {
   MemberMembershipsTab,
   MemberPaymentsTab,
 } from '../../components/Admin/MemberProfile/MemberBillingAndBioTabs.jsx';
+import {
+  computeValidityProgress,
+  fmtDate,
+  fmtDateTime,
+  fmtDays,
+  fmtMoney,
+  humanizeEnum,
+  humanizeEventTitle,
+  sanitizeApiError,
+  statusBadgeClass,
+  valOrDash,
+} from '../../components/Admin/MemberProfile/memberProfileUtils.js';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -44,74 +60,79 @@ const TABS = [
   { id: 'activity', label: 'Activity History', icon: Activity },
 ];
 
-const ENUM_LABELS = {
-  NOT_CREATED: 'Account not created',
-  NOT_CONFIGURED: 'Not configured',
-  PENDING_SYNC: 'Pending synchronization',
-  DEVICE_USER_MAPPED: 'Device user mapped',
-  PENDING_VERIFICATION: 'Awaiting enrollment',
-  LINKED: 'Device user registered',
-  VERIFIED: 'Enrolled',
-  ERROR: 'Sync failed',
-  ADMIN_REGISTERED: 'Admin registered',
-  WALK_IN: 'Walk-in',
-  PORTAL: 'Portal registration',
-  MIGRATION: 'Migrated',
-  IMPORTED: 'Imported',
-  ACTIVE: 'Active',
-  INACTIVE: 'Inactive',
-  SUSPENDED: 'Suspended',
-  EXPIRED: 'Expired',
-  FROZEN: 'Frozen',
-  CANCELLED: 'Cancelled',
-  NO_MEMBERSHIP: 'No membership',
-  PENDING_ACTIVATION: 'Pending activation',
-};
-
-const humanizeEnum = (val, fallback = 'Not Provided') => {
-  if (!val) return fallback;
-  const key = String(val).trim().toUpperCase();
-  if (ENUM_LABELS[key]) return ENUM_LABELS[key];
-  return String(val)
-    .toLowerCase()
-    .replace(/_/g, ' ')
-    .replace(/\b\w/g, (c) => c.toUpperCase());
-};
-
-const fmtDate = (d) =>
-  d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Not Provided';
-
-const fmtDateTime = (d) =>
-  d
-    ? new Date(d).toLocaleString('en-IN', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      })
-    : 'Not recorded';
-
-const fmtDays = (n) => {
-  const count = Number(n || 0);
-  return `${count} ${count === 1 ? 'day' : 'days'}`;
-};
-
-const valOrMissing = (v) => (v !== null && v !== undefined && String(v).trim() !== '' ? String(v) : 'Not Provided');
-
 function getActivityIcon(type) {
-  switch (type) {
-    case 'ATTENDANCE':
-      return CalendarCheck;
-    case 'PAYMENT':
-      return Receipt;
-    case 'MEMBERSHIP':
-      return CreditCard;
-    case 'BIOMETRIC':
-      return Fingerprint;
-    default:
-      return UserPlus;
-  }
+  const key = String(type || '').toUpperCase();
+  if (key.includes('ATTENDANCE') || key.includes('CHECK_IN')) return CalendarCheck;
+  if (key.includes('PAYMENT') || key.includes('REFUND')) return Receipt;
+  if (key.includes('MEMBERSHIP')) return CreditCard;
+  if (key.includes('BIOMETRIC') || key.includes('DEVICE')) return Fingerprint;
+  return UserPlus;
+}
+
+function StatusPill({ status, label, className = '' }) {
+  return (
+    <span
+      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border whitespace-nowrap ${statusBadgeClass(
+        status
+      )} ${className}`}
+    >
+      {label || humanizeEnum(status, 'Unknown')}
+    </span>
+  );
+}
+
+function DetailRow({ label, value, mono = false, full = false }) {
+  return (
+    <div className={full ? 'col-span-2' : 'min-w-0'}>
+      <dt className="text-[11px] font-medium text-[var(--text-muted)]">{label}</dt>
+      <dd
+        className={`mt-0.5 text-xs font-medium text-[var(--text-primary)] break-words ${
+          mono ? 'font-mono' : ''
+        }`}
+      >
+        {value}
+      </dd>
+    </div>
+  );
+}
+
+function ProfileSkeleton() {
+  return (
+    <div className="space-y-4" aria-busy="true" aria-label="Loading member profile">
+      <div className="h-4 w-28 rounded bg-[var(--bg-card)] animate-pulse" />
+      <div className="rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] overflow-hidden">
+        <div className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="w-12 h-12 rounded-lg bg-[var(--bg-elevated)] animate-pulse shrink-0" />
+            <div className="space-y-2">
+              <div className="h-5 w-44 rounded bg-[var(--bg-elevated)] animate-pulse" />
+              <div className="h-3.5 w-64 max-w-full rounded bg-[var(--bg-elevated)] animate-pulse" />
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="h-8 w-36 rounded-lg bg-[var(--bg-elevated)] animate-pulse" />
+            <div className="h-8 w-24 rounded-lg bg-[var(--bg-elevated)] animate-pulse" />
+            <div className="h-8 w-20 rounded-lg bg-[var(--bg-elevated)] animate-pulse" />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-secondary)] border-t border-[var(--border-secondary)]">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="p-3.5 space-y-2">
+              <div className="h-3 w-24 rounded bg-[var(--bg-elevated)] animate-pulse" />
+              <div className="h-4 w-32 rounded bg-[var(--bg-elevated)] animate-pulse" />
+              <div className="h-3 w-40 rounded bg-[var(--bg-elevated)] animate-pulse" />
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="h-10 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] animate-pulse" />
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="lg:col-span-4 h-64 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] animate-pulse" />
+        <div className="lg:col-span-4 h-64 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] animate-pulse" />
+        <div className="lg:col-span-4 h-64 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] animate-pulse" />
+      </div>
+    </div>
+  );
 }
 
 export default function MemberProfile360({ onNavigate }) {
@@ -129,37 +150,54 @@ export default function MemberProfile360({ onNavigate }) {
   const [editOpen, setEditOpen] = useState(false);
   const [editForm, setEditForm] = useState(null);
   const [savingEdit, setSavingEdit] = useState(false);
+  const [editError, setEditError] = useState('');
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [renewalOpen, setRenewalOpen] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [billingRefreshKey, setBillingRefreshKey] = useState(0);
+  const [togglingAccess, setTogglingAccess] = useState(false);
 
-  const loadProfile = useCallback(async () => {
-    if (!memberId) return;
-    setLoading(true);
-    setError('');
-    try {
-      const res = await fetch(`${API_BASE_URL}/admin/clients/${memberId}/profile-360`, {
-        headers: authHeaders(),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.message || 'Unable to load member profile.');
-      setData(json);
-      if (setMemberBreadcrumbName) {
-        setMemberBreadcrumbName(json.member?.name || 'Member Profile');
+  const tabRefs = useRef([]);
+
+  const loadProfile = useCallback(
+    async (signal) => {
+      if (!memberId) return;
+      setLoading((prev) => (data ? prev : true));
+      setError('');
+      try {
+        const res = await fetch(`${API_BASE_URL}/admin/clients/${memberId}/profile-360`, {
+          headers: authHeaders(),
+          signal,
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(sanitizeApiError(json.message, 'Unable to load member profile. Please try again.'));
+        }
+        if (!signal?.aborted) {
+          setData(json);
+          if (setMemberBreadcrumbName) {
+            setMemberBreadcrumbName(json.member?.name || 'Member Profile');
+          }
+        }
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+        setError(sanitizeApiError(err?.message, 'Unable to load member profile. Please try again.'));
+      } finally {
+        if (!signal?.aborted) setLoading(false);
       }
-    } catch (err) {
-      setError(err.message || 'Failed to load member profile.');
-    } finally {
-      setLoading(false);
-    }
-  }, [memberId, setMemberBreadcrumbName]);
+    },
+    [memberId, setMemberBreadcrumbName]
+  );
 
   useEffect(() => {
-    loadProfile();
+    const controller = new AbortController();
+    loadProfile(controller.signal);
     return () => {
+      controller.abort();
       if (setMemberBreadcrumbName) setMemberBreadcrumbName('');
     };
-  }, [loadProfile, setMemberBreadcrumbName]);
+  }, [memberId, setMemberBreadcrumbName]);
 
   useEffect(() => {
     const close = () => setMoreOpen(false);
@@ -167,8 +205,33 @@ export default function MemberProfile360({ onNavigate }) {
     return () => window.removeEventListener('click', close);
   }, []);
 
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        if (moreOpen) setMoreOpen(false);
+        if (editOpen && !savingEdit) setEditOpen(false);
+        if (deleteOpen && !deleting) setDeleteOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [moreOpen, editOpen, savingEdit, deleteOpen, deleting]);
+
   const selectTab = (tabId) => {
     setSearchParams({ tab: tabId }, { replace: false });
+  };
+
+  const handleTabKeyDown = (e, idx) => {
+    let nextIdx = null;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % TABS.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + TABS.length) % TABS.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = TABS.length - 1;
+    if (nextIdx !== null) {
+      e.preventDefault();
+      selectTab(TABS[nextIdx].id);
+      tabRefs.current[nextIdx]?.focus();
+    }
   };
 
   const handleBack = () => {
@@ -178,6 +241,7 @@ export default function MemberProfile360({ onNavigate }) {
   const openEditModal = () => {
     if (!data?.member) return;
     const m = data.member;
+    setEditError('');
     setEditForm({
       name: m.name || '',
       email: m.email || '',
@@ -195,8 +259,14 @@ export default function MemberProfile360({ onNavigate }) {
 
   const handleSaveEdit = async (e) => {
     e.preventDefault();
+    if (savingEdit || !data?.member) return;
+    if (!String(editForm.name || '').trim()) {
+      setEditError('Full name is required.');
+      return;
+    }
     setSavingEdit(true);
-    setError('');
+    setEditError('');
+    setFeedback('');
     try {
       const res = await fetch(`${API_BASE_URL}/admin/clients/${data.member.id}`, {
         method: 'PUT',
@@ -204,20 +274,23 @@ export default function MemberProfile360({ onNavigate }) {
         body: JSON.stringify(editForm),
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.message || 'Failed to update member.');
+      if (!res.ok) {
+        throw new Error(sanitizeApiError(json.message, 'Failed to update member profile.'));
+      }
       setEditOpen(false);
-      setFeedback('Member profile updated.');
+      setFeedback('Member profile updated successfully.');
       loadProfile();
     } catch (err) {
-      setError(err.message || 'Failed to update member.');
+      setEditError(sanitizeApiError(err?.message, 'Failed to update member profile.'));
     } finally {
       setSavingEdit(false);
     }
   };
 
-  const handleDeleteMember = async () => {
-    if (!data?.member) return;
-    if (!window.confirm(`Move ${data.member.name} to Deleted Members? Historical records will be preserved.`)) return;
+  const handleConfirmDelete = async () => {
+    if (!data?.member || deleting) return;
+    setDeleting(true);
+    setError('');
     try {
       const res = await fetch(`${API_BASE_URL}/admin/clients/${data.member.id}`, {
         method: 'DELETE',
@@ -225,16 +298,25 @@ export default function MemberProfile360({ onNavigate }) {
         body: JSON.stringify({ reason: 'Deleted from member profile' }),
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.message || 'Unable to delete member.');
+      if (!res.ok) {
+        throw new Error(sanitizeApiError(json.message, 'Unable to delete member.'));
+      }
+      setDeleteOpen(false);
       handleBack();
     } catch (err) {
-      setError(err.message || 'Failed to delete member.');
+      setDeleteOpen(false);
+      setError(sanitizeApiError(err?.message, 'Failed to delete member.'));
+    } finally {
+      setDeleting(false);
     }
   };
 
   const handleToggleAccountAccess = async () => {
-    if (!data?.member) return;
+    if (!data?.member || togglingAccess) return;
     const nextStatus = data.member.accountAccessStatus === 'SUSPENDED' ? 'ACTIVE' : 'SUSPENDED';
+    setTogglingAccess(true);
+    setError('');
+    setFeedback('');
     try {
       const res = await fetch(`${API_BASE_URL}/admin/clients/${data.member.id}/status`, {
         method: 'PUT',
@@ -242,21 +324,20 @@ export default function MemberProfile360({ onNavigate }) {
         body: JSON.stringify({ status: nextStatus }),
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.message || 'Failed to update member access status.');
-      setFeedback(`Member access status updated to ${humanizeEnum(nextStatus)}.`);
+      if (!res.ok) {
+        throw new Error(sanitizeApiError(json.message, 'Failed to update member access status.'));
+      }
+      setFeedback(`Biometric/account access updated to ${humanizeEnum(nextStatus)}.`);
       loadProfile();
     } catch (err) {
-      setError(err.message || 'Failed to update member status.');
+      setError(sanitizeApiError(err?.message, 'Failed to update member access status.'));
+    } finally {
+      setTogglingAccess(false);
     }
   };
 
-  if (loading) {
-    return (
-      <div className="space-y-4">
-        <div className="h-36 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] animate-pulse" />
-        <div className="h-64 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] animate-pulse" />
-      </div>
-    );
+  if (loading && !data) {
+    return <ProfileSkeleton />;
   }
 
   if (error && !data) {
@@ -265,16 +346,19 @@ export default function MemberProfile360({ onNavigate }) {
         <button
           type="button"
           onClick={handleBack}
-          className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] rounded"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back to Members</span>
         </button>
-        <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div
+          role="alert"
+          className="p-4 rounded-lg bg-red-500/10 border border-red-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
           <div className="text-sm text-[var(--danger)]">{error}</div>
           <button
             type="button"
-            onClick={loadProfile}
+            onClick={() => loadProfile()}
             className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer shrink-0"
           >
             <RefreshCw className="w-3.5 h-3.5" />
@@ -291,20 +375,21 @@ export default function MemberProfile360({ onNavigate }) {
   const cleanPhone = String(m.phone || '').replace(/[^\d+]/g, '');
   const waDigits = String(m.phone || '').replace(/\D/g, '');
 
-  const msStatusBadge = {
-    ACTIVE: 'bg-emerald-500/10 text-[var(--success)] border-emerald-500/30',
-    FROZEN: 'bg-sky-500/10 text-[var(--info)] border-sky-500/30',
-    EXPIRED: 'bg-amber-500/10 text-[var(--warning)] border-amber-500/30',
-    CANCELLED: 'bg-red-500/10 text-[var(--danger)] border-red-500/30',
-    NO_MEMBERSHIP: 'bg-[var(--bg-elevated)] text-[var(--text-muted)] border-[var(--border-primary)]',
-  }[s.membershipStatus] || 'bg-[var(--bg-elevated)] text-[var(--text-muted)] border-[var(--border-primary)]';
+  const isExpiringSoon = s.membershipStatus === 'ACTIVE' && Number(s.remainingDays ?? 99) <= 7;
+  const membershipDisplayStatus = isExpiringSoon ? 'EXPIRING_SOON' : s.membershipStatus;
+  const validityProgress = computeValidityProgress(s.startDate, s.expiryDate, s.membershipStatus);
 
-  const paymentSummaryDisplay = () => {
+  const monthDiff =
+    typeof s.visitsThisMonth === 'number' && typeof s.visitsLastMonth === 'number'
+      ? s.visitsThisMonth - s.visitsLastMonth
+      : null;
+
+  const paymentSummaryLabel = () => {
     if (s.paymentHistoryState === 'VERIFIED_PAYMENTS') {
-      return `${sym}${Number(s.totalVerifiedPayments).toLocaleString('en-IN')}`;
+      return fmtMoney(s.totalVerifiedPayments, sym);
     }
     if (s.paymentHistoryState === 'IMPORTED_ONLY') {
-      return `${sym}${Number(s.importedPaymentsTotal).toLocaleString('en-IN')} (Imported)`;
+      return `${fmtMoney(s.importedPaymentsTotal, sym)} (Imported)`;
     }
     if (s.paymentHistoryState === 'UNAVAILABLE') {
       return 'Not recorded';
@@ -313,151 +398,243 @@ export default function MemberProfile360({ onNavigate }) {
   };
 
   return (
-    <div className="space-y-5 min-w-0">
-      {/* Top Breadcrumb */}
-      <div className="flex items-center justify-between gap-3">
+    <div className="space-y-4 min-w-0">
+      {/* Compact Breadcrumb */}
+      <div className="flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={handleBack}
-          className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] rounded"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back to Members</span>
         </button>
       </div>
 
+      {/* Inline Feedback Banners */}
       {error && (
-        <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-[var(--danger)]">{error}</div>
+        <div
+          role="alert"
+          className="px-3.5 py-2.5 rounded-lg bg-red-500/10 border border-red-500/30 flex items-center justify-between gap-3 text-xs text-[var(--danger)]"
+        >
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => setError('')}
+            aria-label="Dismiss error"
+            className="text-[var(--danger)] hover:opacity-80 cursor-pointer shrink-0"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
       )}
       {feedback && (
-        <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-[var(--success)]">{feedback}</div>
+        <div
+          role="status"
+          className="px-3.5 py-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between gap-3 text-xs text-[var(--success)]"
+        >
+          <span>{feedback}</span>
+          <button
+            type="button"
+            onClick={() => setFeedback('')}
+            aria-label="Dismiss message"
+            className="text-[var(--success)] hover:opacity-80 cursor-pointer shrink-0"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
       )}
 
-      {/* Profile Header */}
-      <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 space-y-5">
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-          <div className="flex items-start sm:items-center gap-4">
+      {/* Compact CRM Identity Header + Integrated 4-Column Summary Strip */}
+      <section className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
+        <div className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+          {/* Identity Block */}
+          <div className="flex items-start sm:items-center gap-3.5 min-w-0">
             <TrainerAvatar
               src={resolveMediaUrl(m.profilePhoto)}
               name={m.name}
-              size="xl"
+              size="lg"
               rounded="rounded-lg"
             />
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight">
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <h1 className="text-lg sm:text-xl font-bold text-[var(--text-primary)] tracking-tight leading-tight truncate">
                   {m.name}
                 </h1>
-                <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium border ${msStatusBadge}`}>
-                  {humanizeEnum(s.membershipStatus, 'No membership')}
-                </span>
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--text-secondary)]">
-                  Access: {humanizeEnum(m.accountAccessStatus, 'Active')}
+                <StatusPill
+                  status={membershipDisplayStatus}
+                  label={
+                    isExpiringSoon
+                      ? `Expiring (${fmtDays(s.remainingDays)})`
+                      : humanizeEnum(s.membershipStatus, 'No membership')
+                  }
+                />
+                <StatusPill
+                  status={m.accountAccessStatus === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVE'}
+                  label={`Access: ${humanizeEnum(m.accountAccessStatus, 'Active')}`}
+                />
+                <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border bg-[var(--bg-elevated)] border-[var(--border-primary)] text-[var(--text-secondary)] whitespace-nowrap">
+                  Portal: {humanizeEnum(m.portalStatus, 'Not created')}
                 </span>
               </div>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-muted)]">
-                <span>Member ID: <strong className="text-[var(--text-primary)]">{m.clientId || 'Not Provided'}</strong></span>
-                <span>Biometric PIN: <strong className="text-[var(--text-primary)]">{m.biometricUserId || 'Not assigned'}</strong></span>
-                <span>Branch: <strong className="text-[var(--text-primary)]">{m.branch?.name || m.branch?.city || 'Not Provided'}</strong></span>
-                <span>Joined: <strong className="text-[var(--text-primary)]">{fmtDate(m.joiningDate)}</strong></span>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] sm:text-xs text-[var(--text-muted)]">
+                <span>
+                  ID{' '}
+                  <strong className="font-mono font-semibold text-[var(--text-primary)]">
+                    {m.clientId || '—'}
+                  </strong>
+                </span>
+                <span className="text-[var(--border-primary)]" aria-hidden="true">·</span>
+                <span>
+                  PIN{' '}
+                  <strong className="font-mono font-semibold text-[var(--text-primary)]">
+                    {m.biometricUserId || 'Unassigned'}
+                  </strong>
+                </span>
+                <span className="text-[var(--border-primary)]" aria-hidden="true">·</span>
+                <span>
+                  Branch{' '}
+                  <strong className="font-medium text-[var(--text-primary)]">
+                    {m.branch?.name || m.branch?.city || '—'}
+                  </strong>
+                </span>
+                <span className="text-[var(--border-primary)]" aria-hidden="true">·</span>
+                <span>
+                  Joined{' '}
+                  <strong className="font-medium text-[var(--text-primary)] tabular-nums">
+                    {fmtDate(m.joiningDate)}
+                  </strong>
+                </span>
               </div>
             </div>
           </div>
 
-          {/* Primary Actions + More Actions */}
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={openEditModal}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] cursor-pointer"
-            >
-              <Edit3 className="w-3.5 h-3.5" />
-              <span>Edit Profile</span>
-            </button>
-
+          {/* Non-wrapping Single-Line Action Toolbar */}
+          <div className="flex items-center gap-2 shrink-0 flex-nowrap">
             <button
               type="button"
               onClick={() => setRenewalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium cursor-pointer transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg-card)]"
               style={{
                 backgroundColor: 'var(--accent-solid)',
                 color: 'var(--accent-foreground, #FFFFFF)',
               }}
             >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>Renew Membership</span>
+              <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden xs:inline">Renew Membership</span>
+              <span className="xs:hidden">Renew</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={openEditModal}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] whitespace-nowrap cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+            >
+              <Edit3 className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">Edit Profile</span>
+              <span className="sm:hidden">Edit</span>
             </button>
 
             <button
               type="button"
               onClick={() => selectTab('payments')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] cursor-pointer"
+              className="hidden sm:inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] whitespace-nowrap cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
             >
-              <Receipt className="w-3.5 h-3.5" />
+              <Receipt className="w-3.5 h-3.5 shrink-0" />
               <span>Billing</span>
             </button>
-
-            {waDigits && (
-              <a
-                href={`https://wa.me/${waDigits}`}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-medium text-white"
-              >
-                <MessageCircle className="w-3.5 h-3.5" />
-                <span>WhatsApp</span>
-              </a>
-            )}
-
-            {cleanPhone && (
-              <a
-                href={`tel:${cleanPhone}`}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)]"
-              >
-                <Phone className="w-3.5 h-3.5" />
-                <span>Call</span>
-              </a>
-            )}
 
             <div className="relative" onClick={(e) => e.stopPropagation()}>
               <button
                 type="button"
                 aria-label="More actions"
+                aria-haspopup="menu"
+                aria-expanded={moreOpen}
                 onClick={() => setMoreOpen((o) => !o)}
-                className="p-2 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-primary)] cursor-pointer"
+                className="inline-flex items-center justify-center p-1.5 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-primary)] cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
               >
                 <MoreVertical className="w-4 h-4" />
               </button>
               {moreOpen && (
-                <div className="absolute right-0 top-10 z-30 w-52 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] shadow-lg py-1 text-xs">
+                <div
+                  role="menu"
+                  className="absolute right-0 top-9 z-40 w-52 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] shadow-lg py-1 text-xs"
+                >
                   <button
                     type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMoreOpen(false);
+                      selectTab('payments');
+                    }}
+                    className="sm:hidden w-full px-3 py-2 text-left text-[var(--text-primary)] hover:bg-[var(--bg-hover)] flex items-center gap-2 cursor-pointer"
+                  >
+                    <Receipt className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                    <span>Payments &amp; Billing</span>
+                  </button>
+                  {waDigits && (
+                    <a
+                      role="menuitem"
+                      href={`https://wa.me/${waDigits}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={() => setMoreOpen(false)}
+                      className="w-full px-3 py-2 text-left text-[var(--text-primary)] hover:bg-[var(--bg-hover)] flex items-center gap-2"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5 text-[var(--success)]" />
+                      <span>Message on WhatsApp</span>
+                    </a>
+                  )}
+                  {cleanPhone && (
+                    <a
+                      role="menuitem"
+                      href={`tel:${cleanPhone}`}
+                      onClick={() => setMoreOpen(false)}
+                      className="w-full px-3 py-2 text-left text-[var(--text-primary)] hover:bg-[var(--bg-hover)] flex items-center gap-2"
+                    >
+                      <Phone className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                      <span>Call {m.phone}</span>
+                    </a>
+                  )}
+                  {(waDigits || cleanPhone) && (
+                    <div className="my-1 border-t border-[var(--border-secondary)]" />
+                  )}
+                  <button
+                    type="button"
+                    role="menuitem"
                     onClick={() => {
                       setMoreOpen(false);
                       selectTab('biometrics');
                     }}
-                    className="w-full px-3 py-2 text-left text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                    className="w-full px-3 py-2 text-left text-[var(--text-primary)] hover:bg-[var(--bg-hover)] flex items-center gap-2 cursor-pointer"
                   >
-                    Manage Biometric Access
+                    <Fingerprint className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                    <span>Manage Biometric Access</span>
                   </button>
                   <button
                     type="button"
+                    role="menuitem"
+                    disabled={togglingAccess}
                     onClick={() => {
                       setMoreOpen(false);
                       handleToggleAccountAccess();
                     }}
-                    className="w-full px-3 py-2 text-left text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                    className="w-full px-3 py-2 text-left text-[var(--text-primary)] hover:bg-[var(--bg-hover)] flex items-center gap-2 cursor-pointer disabled:opacity-50"
                   >
-                    {m.accountAccessStatus === 'SUSPENDED' ? 'Reactivate Access' : 'Suspend Access'}
+                    <ShieldAlert className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                    <span>
+                      {m.accountAccessStatus === 'SUSPENDED' ? 'Reactivate Access' : 'Suspend Access'}
+                    </span>
                   </button>
                   <div className="my-1 border-t border-[var(--border-secondary)]" />
                   <button
                     type="button"
+                    role="menuitem"
                     onClick={() => {
                       setMoreOpen(false);
-                      handleDeleteMember();
+                      setDeleteOpen(true);
                     }}
-                    className="w-full px-3 py-2 text-left text-[var(--danger)] hover:bg-[var(--bg-hover)] flex items-center gap-2 cursor-pointer"
+                    className="w-full px-3 py-2 text-left text-[var(--danger)] hover:bg-red-500/10 flex items-center gap-2 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Delete Member</span>
@@ -468,80 +645,167 @@ export default function MemberProfile360({ onNavigate }) {
           </div>
         </div>
 
-        {/* Readable Multi-Row Summary Metrics */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t border-[var(--border-secondary)] text-xs">
-          <div className="p-3 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-secondary)] space-y-1">
-            <span className="text-[var(--text-muted)] block">Current Membership</span>
-            <div className="text-sm font-semibold text-[var(--text-primary)]">{s.planName || 'No membership'}</div>
-            <div className="text-[var(--text-secondary)]">
-              {s.startDate ? `${fmtDate(s.startDate)} – ${fmtDate(s.expiryDate)}` : 'No validity dates'}
-              {s.membershipStatus === 'ACTIVE' ? ` · ${fmtDays(s.remainingDays)} remaining` : ''}
+        {/* Hairline-Divided 4-Column Summary Strip */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 lg:divide-x divide-[var(--border-secondary)] border-t border-[var(--border-secondary)] bg-[var(--bg-elevated)]/40">
+          {/* Current Membership */}
+          <div className="px-4 py-3 min-w-0 space-y-1.5 sm:border-r lg:border-r-0 border-[var(--border-secondary)] sm:border-b lg:border-b-0">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
+                Membership
+              </span>
+              {s.membershipStatus === 'ACTIVE' && (
+                <span
+                  className={`text-[11px] font-medium tabular-nums ${
+                    isExpiringSoon ? 'text-[var(--warning)]' : 'text-[var(--success)]'
+                  }`}
+                >
+                  {fmtDays(s.remainingDays)} left
+                </span>
+              )}
             </div>
+            <div className="text-sm font-semibold text-[var(--text-primary)] truncate">
+              {s.planName || 'No membership'}
+            </div>
+            <div className="text-[11px] text-[var(--text-secondary)] tabular-nums truncate">
+              {s.startDate ? `${fmtDate(s.startDate)} – ${fmtDate(s.expiryDate)}` : 'No validity period'}
+            </div>
+            {s.startDate && s.expiryDate && (
+              <div
+                className="h-1 w-full rounded-full bg-[var(--border-primary)] overflow-hidden"
+                role="progressbar"
+                aria-valuenow={validityProgress}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="Membership period elapsed"
+              >
+                <div
+                  className={`h-full rounded-full transition-all ${
+                    s.membershipStatus === 'EXPIRED' || s.membershipStatus === 'CANCELLED'
+                      ? 'bg-[var(--danger)]'
+                      : isExpiringSoon
+                      ? 'bg-[var(--warning)]'
+                      : s.membershipStatus === 'FROZEN'
+                      ? 'bg-[var(--info)]'
+                      : 'bg-[var(--success)]'
+                  }`}
+                  style={{ width: `${validityProgress}%` }}
+                />
+              </div>
+            )}
           </div>
 
-          <div className="p-3 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-secondary)] space-y-1">
-            <span className="text-[var(--text-muted)] block">Attendance Activity</span>
-            <div className="text-sm font-semibold text-[var(--text-primary)]">
-              {s.visitsThisMonth ?? 0} this month · {s.visitsLastMonth ?? 0} last month
+          {/* Attendance */}
+          <div className="px-4 py-3 min-w-0 space-y-1 sm:border-b lg:border-b-0 border-[var(--border-secondary)]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
+                Attendance
+              </span>
+              {monthDiff !== null && (s.visitsThisMonth > 0 || s.visitsLastMonth > 0) && (
+                <span
+                  className={`inline-flex items-center gap-0.5 text-[11px] font-medium tabular-nums ${
+                    monthDiff >= 0 ? 'text-[var(--success)]' : 'text-[var(--warning)]'
+                  }`}
+                >
+                  {monthDiff >= 0 ? (
+                    <TrendingUp className="w-3 h-3" />
+                  ) : (
+                    <TrendingDown className="w-3 h-3" />
+                  )}
+                  {monthDiff >= 0 ? `+${monthDiff}` : monthDiff}
+                </span>
+              )}
             </div>
-            <div className="text-[var(--text-secondary)]">
+            <div className="text-sm font-semibold text-[var(--text-primary)] tabular-nums">
+              {s.visitsThisMonth ?? 0} visits this month
+            </div>
+            <div className="text-[11px] text-[var(--text-secondary)] tabular-nums truncate">
+              Last month: {s.visitsLastMonth ?? 0} ·{' '}
               {s.lastCheckIn
-                ? `Last visit: ${fmtDateTime(s.lastCheckIn)}${s.daysSinceLastVisit !== null ? ` (${fmtDays(s.daysSinceLastVisit)} ago)` : ''}`
-                : 'No visits recorded yet'}
+                ? `Last: ${fmtDate(s.lastCheckIn)}`
+                : 'No visits yet'}
             </div>
           </div>
 
-          <div className="p-3 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-secondary)] space-y-1 min-w-0">
-            <span className="text-[var(--text-muted)] block">Payments &amp; Dues</span>
-            <div className="text-sm font-semibold text-[var(--text-primary)] break-words">
-              {paymentSummaryDisplay()}
-              {Number(s.outstandingDues || 0) > 0
-                ? ` · Due: ${sym}${Number(s.outstandingDues).toLocaleString('en-IN')}`
-                : Number(s.advanceCredit || 0) > 0
-                ? ` · Advance: ${sym}${Number(s.advanceCredit).toLocaleString('en-IN')}`
-                : ''}
+          {/* Payments & Dues */}
+          <div className="px-4 py-3 min-w-0 space-y-1 sm:border-r lg:border-r-0 border-[var(--border-secondary)]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
+                Payments &amp; Dues
+              </span>
+              {Number(s.outstandingDues || 0) > 0 ? (
+                <span className="text-[11px] font-semibold text-[var(--danger)] tabular-nums">
+                  Due {fmtMoney(s.outstandingDues, sym)}
+                </span>
+              ) : Number(s.advanceCredit || 0) > 0 ? (
+                <span className="text-[11px] font-semibold text-[var(--success)] tabular-nums">
+                  Credit {fmtMoney(s.advanceCredit, sym)}
+                </span>
+              ) : (
+                <span className="text-[11px] font-medium text-[var(--text-muted)] tabular-nums">
+                  Due {fmtMoney(0, sym)}
+                </span>
+              )}
             </div>
-            <div className="text-[var(--text-secondary)] break-words">
+            <div className="text-sm font-semibold text-[var(--text-primary)] tabular-nums truncate">
+              Paid: {paymentSummaryLabel()}
+            </div>
+            <div className="text-[11px] text-[var(--text-secondary)] tabular-nums truncate">
               {s.lastPaymentDate
-                ? `Last payment: ${sym}${Number(s.lastPaymentAmount || 0).toLocaleString('en-IN')} on ${fmtDate(s.lastPaymentDate)}`
+                ? `Last: ${fmtMoney(s.lastPaymentAmount, sym)} on ${fmtDate(s.lastPaymentDate)}`
                 : s.paymentHistoryState === 'IMPORTED_ONLY'
-                ? 'Imported historical payment on membership'
+                ? 'Imported payment on membership'
                 : Number(s.pendingPaymentsTotal || 0) > 0
-                ? `${sym}${Number(s.pendingPaymentsTotal).toLocaleString('en-IN')} pending verification`
-                : 'No verified payment transactions'}
+                ? `${fmtMoney(s.pendingPaymentsTotal, sym)} pending verification`
+                : 'No verified payments'}
             </div>
           </div>
 
-          <div className="p-3 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-secondary)] space-y-1">
-            <span className="text-[var(--text-muted)] block">Biometric Synchronization</span>
-            <div className="text-sm font-semibold text-[var(--text-primary)]">
+          {/* Biometric Status */}
+          <div className="px-4 py-3 min-w-0 space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
+                Biometrics
+              </span>
+              <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                PIN {m.biometricUserId || '—'}
+              </span>
+            </div>
+            <div className="text-sm font-semibold text-[var(--text-primary)] truncate">
               {humanizeEnum(s.biometricSyncStatus, 'Not configured')}
             </div>
-            <div className="text-[var(--text-secondary)]">
-              PIN: {m.biometricUserId || 'Not assigned'}
+            <div className="text-[11px] text-[var(--text-secondary)] truncate">
+              Access: {humanizeEnum(m.accountAccessStatus, 'Active')} · Portal:{' '}
+              {humanizeEnum(m.portalStatus, 'Not created')}
             </div>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Tabs Navigation */}
-      <nav
+      {/* Accessible Tab Bar */}
+      <div
+        role="tablist"
         aria-label="Member profile sections"
-        className="flex flex-wrap sm:flex-nowrap md:flex-wrap items-center gap-1 border-b border-[var(--border-primary)] overflow-x-auto pb-px"
+        className="flex items-center gap-0.5 border-b border-[var(--border-primary)] overflow-x-auto"
       >
-        {TABS.map((t) => {
+        {TABS.map((t, idx) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
           return (
             <button
               key={t.id}
+              ref={(el) => {
+                tabRefs.current[idx] = el;
+              }}
               type="button"
+              role="tab"
+              aria-selected={active}
+              tabIndex={active ? 0 : -1}
               onClick={() => selectTab(t.id)}
-              aria-current={active ? 'page' : undefined}
-              className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 text-xs font-medium border-b-2 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              onKeyDown={(e) => handleTabKeyDown(e, idx)}
+              className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2.5 text-xs border-b-2 whitespace-nowrap shrink-0 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent-primary)] ${
                 active
                   ? 'border-[var(--accent-primary)] text-[var(--accent-primary)] font-semibold'
-                  : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  : 'border-transparent text-[var(--text-muted)] font-medium hover:text-[var(--text-primary)]'
               }`}
             >
               <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -549,104 +813,148 @@ export default function MemberProfile360({ onNavigate }) {
             </button>
           );
         })}
-      </nav>
+      </div>
 
       {/* Tab Panels */}
-      {activeTab === 'overview' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <div className="lg:col-span-4 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 space-y-3 text-sm">
-            <h2 className="text-sm font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-secondary)]">
-              Personal Information
-            </h2>
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div><span className="text-[var(--text-muted)] block">Full name</span><span className="font-medium text-[var(--text-primary)]">{valOrMissing(m.name)}</span></div>
-              <div><span className="text-[var(--text-muted)] block">Phone</span><span className="font-medium text-[var(--text-primary)]">{valOrMissing(m.phone)}</span></div>
-              <div className="col-span-2"><span className="text-[var(--text-muted)] block">Email</span><span className="font-medium text-[var(--text-primary)]">{valOrMissing(m.email)}</span></div>
-              <div><span className="text-[var(--text-muted)] block">Gender</span><span className="font-medium text-[var(--text-primary)]">{humanizeEnum(m.gender)}</span></div>
-              <div><span className="text-[var(--text-muted)] block">Date of birth / Age</span><span className="font-medium text-[var(--text-primary)]">{m.dateOfBirth ? fmtDate(m.dateOfBirth) : m.age ? `${m.age} years` : 'Not Provided'}</span></div>
-              <div className="col-span-2"><span className="text-[var(--text-muted)] block">Address</span><span className="font-medium text-[var(--text-primary)]">{valOrMissing(m.address)}</span></div>
-              <div className="col-span-2"><span className="text-[var(--text-muted)] block">Emergency contact</span><span className="font-medium text-[var(--text-primary)]">{valOrMissing(m.emergencyContact)}</span></div>
-              <div><span className="text-[var(--text-muted)] block">Fitness goal</span><span className="font-medium text-[var(--text-primary)]">{valOrMissing(m.fitnessGoal)}</span></div>
-              <div><span className="text-[var(--text-muted)] block">Fitness level</span><span className="font-medium text-[var(--text-primary)]">{humanizeEnum(m.experienceLevel)}</span></div>
-            </div>
-          </div>
-
-          <div className="lg:col-span-4 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 space-y-3 text-sm">
-            <h2 className="text-sm font-semibold text-[var(--text-primary)] pb-2 border-b border-[var(--border-secondary)]">
-              Gym Information
-            </h2>
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div><span className="text-[var(--text-muted)] block">Member ID</span><span className="font-medium text-[var(--text-primary)]">{valOrMissing(m.clientId)}</span></div>
-              <div><span className="text-[var(--text-muted)] block">Imported ID</span><span className="font-medium text-[var(--text-primary)]">{valOrMissing(m.legacyMemberId)}</span></div>
-              <div><span className="text-[var(--text-muted)] block">Joining date</span><span className="font-medium text-[var(--text-primary)]">{fmtDate(m.joiningDate)}</span></div>
-              <div><span className="text-[var(--text-muted)] block">Registration source</span><span className="font-medium text-[var(--text-primary)]">{humanizeEnum(m.registrationSource)}</span></div>
-              <div><span className="text-[var(--text-muted)] block">Home branch</span><span className="font-medium text-[var(--text-primary)]">{valOrMissing(m.branch?.name || m.branch?.city)}</span></div>
-              <div><span className="text-[var(--text-muted)] block">Assigned trainer</span><span className="font-medium text-[var(--text-primary)]">{valOrMissing(m.trainer?.name)}</span></div>
-              <div><span className="text-[var(--text-muted)] block">Membership</span><span className="font-medium text-[var(--text-primary)]">{s.planName || 'No membership'}</span></div>
-              <div><span className="text-[var(--text-muted)] block">Portal account</span><span className="font-medium text-[var(--text-primary)]">{humanizeEnum(m.portalStatus)}</span></div>
-            </div>
-          </div>
-
-          <div className="lg:col-span-4 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-5 space-y-3 text-sm">
-            <div className="flex items-center justify-between pb-2 border-b border-[var(--border-secondary)]">
-              <h2 className="text-sm font-semibold text-[var(--text-primary)]">Recent Activity</h2>
-              <button type="button" onClick={() => selectTab('activity')} className="text-xs text-[var(--accent-primary)] hover:underline cursor-pointer">
-                View All Activity
-              </button>
-            </div>
-            {!(data.recentActivity?.length) ? (
-              <p className="text-xs text-[var(--text-muted)]">No recent events recorded.</p>
-            ) : (
-              <div className="divide-y divide-[var(--border-secondary)] text-xs">
-                {data.recentActivity.map((ev, i) => {
-                  const EvIcon = getActivityIcon(ev.type);
-                  return (
-                    <div key={i} className="py-2.5 flex items-start gap-2.5 first:pt-0 last:pb-0">
-                      <div className="w-7 h-7 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-secondary)] flex items-center justify-center text-[var(--accent-primary)] shrink-0 mt-0.5">
-                        <EvIcon className="w-3.5 h-3.5" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="font-medium text-[var(--text-primary)]">{ev.title}</div>
-                        <div className="text-[11px] text-[var(--text-muted)]">
-                          {ev.timestamp ? fmtDateTime(ev.timestamp) : '—'}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
+      <div role="tabpanel" aria-label={TABS.find((t) => t.id === activeTab)?.label}>
+        {activeTab === 'overview' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            {/* Personal Information */}
+            <section className="lg:col-span-4 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
+              <div className="px-4 py-2.5 border-b border-[var(--border-secondary)] flex items-center justify-between">
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                  Personal Information
+                </h2>
+                <button
+                  type="button"
+                  onClick={openEditModal}
+                  className="text-[11px] font-medium text-[var(--accent-primary)] hover:underline cursor-pointer"
+                >
+                  Edit
+                </button>
               </div>
-            )}
+              <dl className="p-4 grid grid-cols-2 gap-x-4 gap-y-3">
+                <DetailRow label="Full name" value={valOrDash(m.name)} />
+                <DetailRow label="Phone" value={valOrDash(m.phone)} mono />
+                <DetailRow label="Email" value={valOrDash(m.email)} full />
+                <DetailRow label="Gender" value={humanizeEnum(m.gender, '—')} />
+                <DetailRow
+                  label="Date of birth / Age"
+                  value={m.dateOfBirth ? fmtDate(m.dateOfBirth) : m.age ? `${m.age} yrs` : '—'}
+                />
+                <DetailRow label="Address" value={valOrDash(m.address)} full />
+                <DetailRow label="Emergency contact" value={valOrDash(m.emergencyContact)} full />
+                <DetailRow label="Fitness goal" value={valOrDash(m.fitnessGoal)} />
+                <DetailRow label="Experience level" value={humanizeEnum(m.experienceLevel, '—')} />
+                {m.notes && <DetailRow label="Notes" value={m.notes} full />}
+              </dl>
+            </section>
+
+            {/* Gym Information */}
+            <section className="lg:col-span-4 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
+              <div className="px-4 py-2.5 border-b border-[var(--border-secondary)]">
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                  Gym Information
+                </h2>
+              </div>
+              <dl className="p-4 grid grid-cols-2 gap-x-4 gap-y-3">
+                <DetailRow label="Member ID" value={valOrDash(m.clientId)} mono />
+                <DetailRow label="Imported ID" value={valOrDash(m.legacyMemberId)} mono />
+                <DetailRow label="Biometric PIN" value={valOrDash(m.biometricUserId)} mono />
+                <DetailRow label="Assigned branch" value={valOrDash(m.branch?.name || m.branch?.city)} />
+                <DetailRow label="Joining date" value={fmtDate(m.joiningDate)} />
+                <DetailRow label="Registration source" value={humanizeEnum(m.registrationSource, '—')} />
+                <DetailRow label="Assigned trainer" value={valOrDash(m.trainer?.name)} />
+                <DetailRow label="Portal account" value={humanizeEnum(m.portalStatus, 'Not created')} />
+                <DetailRow
+                  label="Membership status"
+                  value={<StatusPill status={membershipDisplayStatus} label={humanizeEnum(s.membershipStatus, 'No membership')} />}
+                />
+                <DetailRow
+                  label="Access status"
+                  value={<StatusPill status={m.accountAccessStatus === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVE'} label={humanizeEnum(m.accountAccessStatus, 'Active')} />}
+                />
+              </dl>
+            </section>
+
+            {/* Recent Activity Timeline */}
+            <section className="lg:col-span-4 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
+              <div className="px-4 py-2.5 border-b border-[var(--border-secondary)] flex items-center justify-between gap-2">
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                  Recent Activity
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => selectTab('activity')}
+                  className="text-[11px] font-medium text-[var(--accent-primary)] hover:underline cursor-pointer whitespace-nowrap"
+                >
+                  View all activity
+                </button>
+              </div>
+              {!(data.recentActivity?.length) ? (
+                <div className="p-6 text-center text-xs text-[var(--text-muted)]">
+                  No recent activity recorded for this member.
+                </div>
+              ) : (
+                <ol className="divide-y divide-[var(--border-secondary)]">
+                  {data.recentActivity.map((ev, i) => {
+                    const EvIcon = getActivityIcon(ev.type);
+                    return (
+                      <li key={i} className="px-4 py-2.5 flex items-start gap-2.5 text-xs">
+                        <div className="w-6 h-6 rounded bg-[var(--bg-elevated)] border border-[var(--border-secondary)] flex items-center justify-center text-[var(--text-muted)] shrink-0 mt-0.5">
+                          <EvIcon className="w-3.5 h-3.5" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="font-medium text-[var(--text-primary)] leading-snug">
+                            {humanizeEventTitle(ev.title, ev.type)}
+                          </div>
+                          <div className="text-[11px] text-[var(--text-muted)] tabular-nums mt-0.5">
+                            {ev.timestamp ? fmtDateTime(ev.timestamp, data.timezone) : '—'}
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+            </section>
           </div>
-        </div>
-      )}
+        )}
 
-      {activeTab === 'attendance' && <MemberAttendanceTab memberId={m.id} branches={branches} />}
+        {activeTab === 'attendance' && (
+          <MemberAttendanceTab memberId={m.id} branches={branches} />
+        )}
 
-      {activeTab === 'memberships' && (
-        <MemberMembershipsTab
-          currentMembership={data.currentMembership}
-          memberships={data.memberships}
-          derivedStatus={s.membershipStatus}
-          remainingDays={s.remainingDays}
-          currencySymbol={sym}
-          onRenew={() => setRenewalOpen(true)}
-          onNavigate={onNavigate}
-        />
-      )}
+        {activeTab === 'memberships' && (
+          <MemberMembershipsTab
+            currentMembership={data.currentMembership}
+            memberships={data.memberships}
+            derivedStatus={s.membershipStatus}
+            remainingDays={s.remainingDays}
+            currencySymbol={sym}
+            onRenew={() => setRenewalOpen(true)}
+            onNavigate={onNavigate}
+          />
+        )}
 
-      {activeTab === 'payments' && (
-        <MemberPaymentsTab
-          memberId={m.id}
-          onNavigate={onNavigate}
-          refreshKey={billingRefreshKey}
-        />
-      )}
+        {activeTab === 'payments' && (
+          <MemberPaymentsTab
+            memberId={m.id}
+            onNavigate={onNavigate}
+            refreshKey={billingRefreshKey}
+          />
+        )}
 
-      {activeTab === 'biometrics' && (
-        <MemberBiometricsTab memberId={m.id} onNavigate={onNavigate} onRefreshProfile={loadProfile} />
-      )}
+        {activeTab === 'biometrics' && (
+          <MemberBiometricsTab
+            memberId={m.id}
+            onNavigate={onNavigate}
+            onRefreshProfile={() => loadProfile()}
+          />
+        )}
 
-      {activeTab === 'activity' && <MemberActivityTab memberId={m.id} />}
+        {activeTab === 'activity' && <MemberActivityTab memberId={m.id} />}
+      </div>
 
       {/* Membership Renewal Modal */}
       <MembershipRenewalModal
@@ -665,31 +973,83 @@ export default function MemberProfile360({ onNavigate }) {
 
       {/* Edit Profile Modal */}
       {editOpen && editForm && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg overflow-hidden">
-            <div className="px-5 py-4 bg-[var(--bg-elevated)] border-b border-[var(--border-primary)] flex items-center justify-between">
-              <h3 className="text-base font-semibold text-[var(--text-primary)]">Edit Member Profile</h3>
-              <button type="button" onClick={() => setEditOpen(false)} className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer">
-                ✕
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-member-title"
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-[1px] flex items-center justify-center p-4"
+          onClick={() => !savingEdit && setEditOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg shadow-xl overflow-hidden max-h-[90vh] flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 bg-[var(--bg-elevated)] border-b border-[var(--border-primary)] flex items-center justify-between shrink-0">
+              <h3 id="edit-member-title" className="text-sm font-semibold text-[var(--text-primary)]">
+                Edit Member Profile
+              </h3>
+              <button
+                type="button"
+                aria-label="Close dialog"
+                disabled={savingEdit}
+                onClick={() => setEditOpen(false)}
+                className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer disabled:opacity-50"
+              >
+                <X className="w-4 h-4" />
               </button>
             </div>
-            <form onSubmit={handleSaveEdit} className="p-5 space-y-3 text-xs">
+            <form onSubmit={handleSaveEdit} className="p-4 space-y-3 text-xs overflow-y-auto">
+              {editError && (
+                <div role="alert" className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-[var(--danger)]">
+                  {editError}
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[var(--text-secondary)] mb-1">Full name *</label>
-                  <input required value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 py-2 text-[var(--text-primary)]" />
+                  <label htmlFor="edit-name" className="block font-medium text-[var(--text-secondary)] mb-1">
+                    Full name *
+                  </label>
+                  <input
+                    id="edit-name"
+                    required
+                    value={editForm.name}
+                    onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                    className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 py-2 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
+                  />
                 </div>
                 <div>
-                  <label className="block text-[var(--text-secondary)] mb-1">Phone</label>
-                  <input value={editForm.phone} onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 py-2 text-[var(--text-primary)]" />
+                  <label htmlFor="edit-phone" className="block font-medium text-[var(--text-secondary)] mb-1">
+                    Phone
+                  </label>
+                  <input
+                    id="edit-phone"
+                    value={editForm.phone}
+                    onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
+                    className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 py-2 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
+                  />
                 </div>
                 <div>
-                  <label className="block text-[var(--text-secondary)] mb-1">Email</label>
-                  <input type="email" value={editForm.email} onChange={(e) => setEditForm({ ...editForm, email: e.target.value })} className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 py-2 text-[var(--text-primary)]" />
+                  <label htmlFor="edit-email" className="block font-medium text-[var(--text-secondary)] mb-1">
+                    Email
+                  </label>
+                  <input
+                    id="edit-email"
+                    type="email"
+                    value={editForm.email}
+                    onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+                    className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 py-2 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
+                  />
                 </div>
                 <div>
-                  <label className="block text-[var(--text-secondary)] mb-1">Gender</label>
-                  <select value={editForm.gender} onChange={(e) => setEditForm({ ...editForm, gender: e.target.value })} className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 py-2 text-[var(--text-primary)]">
+                  <label htmlFor="edit-gender" className="block font-medium text-[var(--text-secondary)] mb-1">
+                    Gender
+                  </label>
+                  <select
+                    id="edit-gender"
+                    value={editForm.gender}
+                    onChange={(e) => setEditForm({ ...editForm, gender: e.target.value })}
+                    className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 py-2 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
+                  >
                     <option value="">Not specified</option>
                     <option value="MALE">Male</option>
                     <option value="FEMALE">Female</option>
@@ -697,20 +1057,58 @@ export default function MemberProfile360({ onNavigate }) {
                   </select>
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block text-[var(--text-secondary)] mb-1">Address</label>
-                  <input value={editForm.address} onChange={(e) => setEditForm({ ...editForm, address: e.target.value })} className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 py-2 text-[var(--text-primary)]" />
+                  <label htmlFor="edit-address" className="block font-medium text-[var(--text-secondary)] mb-1">
+                    Address
+                  </label>
+                  <input
+                    id="edit-address"
+                    value={editForm.address}
+                    onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
+                    className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 py-2 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
+                  />
                 </div>
                 <div>
-                  <label className="block text-[var(--text-secondary)] mb-1">Emergency contact</label>
-                  <input value={editForm.emergencyContact} onChange={(e) => setEditForm({ ...editForm, emergencyContact: e.target.value })} className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 py-2 text-[var(--text-primary)]" />
+                  <label htmlFor="edit-emergency" className="block font-medium text-[var(--text-secondary)] mb-1">
+                    Emergency contact
+                  </label>
+                  <input
+                    id="edit-emergency"
+                    value={editForm.emergencyContact}
+                    onChange={(e) => setEditForm({ ...editForm, emergencyContact: e.target.value })}
+                    className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 py-2 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
+                  />
                 </div>
                 <div>
-                  <label className="block text-[var(--text-secondary)] mb-1">Fitness goal</label>
-                  <input value={editForm.fitnessGoal} onChange={(e) => setEditForm({ ...editForm, fitnessGoal: e.target.value })} className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 py-2 text-[var(--text-primary)]" />
+                  <label htmlFor="edit-goal" className="block font-medium text-[var(--text-secondary)] mb-1">
+                    Fitness goal
+                  </label>
+                  <input
+                    id="edit-goal"
+                    value={editForm.fitnessGoal}
+                    onChange={(e) => setEditForm({ ...editForm, fitnessGoal: e.target.value })}
+                    className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 py-2 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label htmlFor="edit-notes" className="block font-medium text-[var(--text-secondary)] mb-1">
+                    Admin notes
+                  </label>
+                  <textarea
+                    id="edit-notes"
+                    rows={2}
+                    value={editForm.notes}
+                    onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
+                    className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] rounded-lg px-3 py-2 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
+                  />
                 </div>
               </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setEditOpen(false)} className="px-3.5 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--text-primary)] cursor-pointer">
+              <div className="flex justify-end gap-2 pt-3 border-t border-[var(--border-secondary)]">
+                <button
+                  type="button"
+                  disabled={savingEdit}
+                  onClick={() => setEditOpen(false)}
+                  className="px-3.5 py-2 rounded-lg bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-primary)] font-medium cursor-pointer disabled:opacity-50"
+                >
                   Cancel
                 </button>
                 <button
@@ -726,6 +1124,56 @@ export default function MemberProfile360({ onNavigate }) {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Member Confirmation Dialog */}
+      {deleteOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-member-title"
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-[1px] flex items-center justify-center p-4"
+          onClick={() => !deleting && setDeleteOpen(false)}
+        >
+          <div
+            className="w-full max-w-md bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg shadow-xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 border-b border-[var(--border-secondary)] flex items-center gap-2">
+              <Trash2 className="w-4 h-4 text-[var(--danger)]" />
+              <h3 id="delete-member-title" className="text-sm font-semibold text-[var(--text-primary)]">
+                Move Member to Deleted Members?
+              </h3>
+            </div>
+            <div className="p-4 text-xs text-[var(--text-secondary)] space-y-2">
+              <p>
+                <strong className="text-[var(--text-primary)]">{m.name}</strong> will be moved to
+                Deleted Members and lose active access.
+              </p>
+              <p className="text-[var(--text-muted)]">
+                All historical payments, invoices, memberships, and attendance records will be preserved.
+              </p>
+            </div>
+            <div className="px-4 py-3 bg-[var(--bg-elevated)] border-t border-[var(--border-secondary)] flex justify-end gap-2 text-xs">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setDeleteOpen(false)}
+                className="px-3.5 py-1.5 rounded-lg bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-primary)] text-[var(--text-primary)] font-medium cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={handleConfirmDelete}
+                className="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold cursor-pointer disabled:opacity-50"
+              >
+                {deleting ? 'Deleting...' : 'Delete Member'}
+              </button>
+            </div>
           </div>
         </div>
       )}
