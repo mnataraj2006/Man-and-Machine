@@ -29,11 +29,14 @@ class PlatformPhase4Service {
   getFleetOverview() {
     return this.request('/fleet/overview');
   }
-  getConnectOverview() {
-    return this.request('/connect/overview');
+  getConnectOverview(params = {}) {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => Boolean(v))).toString();
+    return this.request(`/connect/overview${qs ? `?${qs}` : ''}`);
   }
-  getEnrollmentReconciliation(tenantId = '') {
-    return this.request(`/enrollments/reconciliation${tenantId ? `?tenantId=${encodeURIComponent(tenantId)}` : ''}`);
+  getEnrollmentReconciliation(params = {}) {
+    const normalized = typeof params === 'string' ? { tenantId: params } : params;
+    const qs = new URLSearchParams(Object.entries(normalized || {}).filter(([, v]) => Boolean(v))).toString();
+    return this.request(`/enrollments/reconciliation${qs ? `?${qs}` : ''}`);
   }
   listMigrations(params = {}) {
     const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => Boolean(v))).toString();

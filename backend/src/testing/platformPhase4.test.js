@@ -213,6 +213,20 @@ async function run() {
     assert.ok(await PlatformAuditLog.exists({ action: 'DEVICE_INCIDENT_ACKNOWLEDGED' }));
     console.log('   ✓ 4E incidents & audit verified.');
 
+    const BiometricDeviceCommand = require('../models/BiometricDeviceCommand');
+    const platformService = require('../services/platformService');
+    const unsafeCmd = await BiometricDeviceCommand.create({
+      tenantId: tenantA._id,
+      branchId: branchA._id,
+      deviceId: onlineDev._id,
+      commandId: 'CMD-UNSAFE-001',
+      commandType: 'DATA_UPDATE_USERINFO',
+      commandPayload: 'DATA UPDATE USERINFO PIN=1',
+      status: 'FAILED',
+    });
+    const unsafeRetryErr = await platformService.retryFleetCommand(unsafeCmd._id, owner).catch((e) => e);
+    assert.strictEqual(unsafeRetryErr.statusCode, 403, 'DATA_UPDATE_USERINFO must be rejected by strict allowlist');
+
     console.log('\nPASS: platformPhase4.test.js');
   } finally {
     await env.cleanup();

@@ -239,29 +239,16 @@ export function BiometricFleetGovernancePanel() {
 
       {(incidents?.incidents?.length || 0) > 0 && (
         <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg divide-y divide-[var(--border-secondary)]">
+          <div className="px-4 py-2 font-semibold uppercase text-[11px] text-[var(--text-muted)]">
+            Active Fleet Incident Signals (Read-Only)
+          </div>
           {incidents.incidents.map((inc) => (
-            <div key={inc.id} className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-start gap-2">
-                <AlertTriangle className="w-3.5 h-3.5 text-[var(--warning)] shrink-0 mt-0.5" />
-                <div>
-                  <div className="font-medium text-[var(--text-primary)]">{inc.title}</div>
-                  <div className="text-[11px] text-[var(--text-muted)]">{inc.recommendedAction}</div>
-                </div>
+            <div key={inc.id} className="px-4 py-2.5 flex items-start gap-2">
+              <AlertTriangle className="w-3.5 h-3.5 text-[var(--warning)] shrink-0 mt-0.5" />
+              <div>
+                <div className="font-medium text-[var(--text-primary)]">{inc.title}</div>
+                <div className="text-[11px] text-[var(--text-muted)]">{inc.recommendedAction}</div>
               </div>
-              <button
-                type="button"
-                onClick={async () => {
-                  try {
-                    await p4.acknowledgeIncident(inc.id, 'Acknowledged in Fleet Governance');
-                    load();
-                  } catch (err) {
-                    setError(err.message);
-                  }
-                }}
-                className="px-2 py-1 rounded bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--text-primary)] cursor-pointer"
-              >
-                Acknowledge
-              </button>
             </div>
           ))}
         </div>
@@ -317,6 +304,12 @@ export function TenantStorageLifecyclePanel({ tenantId }) {
         )}
         {data.retention?.offboardingStage && (
           <span>Offboarding: {data.retention.offboardingStage}</span>
+        )}
+        {data.retention?.retentionExpiresAt && (
+          <span>Retention until: {fmtDate(data.retention.retentionExpiresAt)}</span>
+        )}
+        {Array.isArray(data.retention?.protectedCategories) && (
+          <span>Protected: {data.retention.protectedCategories.join(', ')}</span>
         )}
       </div>
     </div>

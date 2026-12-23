@@ -3350,7 +3350,13 @@ async function queueFleetDeviceCommand(deviceId, { commandType = 'INFO' } = {}, 
   return cmd;
 }
 
-const UNSAFE_COMMAND_RETRY_PATTERNS = /DELETE|CLEAR|WIPE|RESET|REBOOT|DISABLE|UNLOCK/i;
+const SAFE_DIAGNOSTIC_COMMAND_ALLOWLIST = new Set([
+  'INFO',
+  'CHECK',
+  'GET_DEVICE_INFO',
+  'QUERY_INFO',
+  'LOG',
+]);
 
 async function retryFleetCommand(commandId, actor, req = null) {
   if (!mongoose.Types.ObjectId.isValid(commandId)) {
@@ -3369,17 +3375,57 @@ async function retryFleetCommand(commandId, actor, req = null) {
     err.statusCode = 409;
     throw err;
   }
-  const opType = String(existing.commandType || existing.command || '');
-  if (UNSAFE_COMMAND_RETRY_PATTERNS.test(opType)) {
-    const err = new Error(`Command type "${opType}" cannot be blindly retried.`);
+  const opType = String(existing.commandType || existing.command || '').toUpperCase().trim();
+  if (!SAFE_DIAGNOSTIC_COMMAND_ALLOWLIST.has(opType)) {
+    const err = new Error(
+      `Command "${opType || 'UNKNOWN'}" is not allowlisted for blind manual retry. Use the authoritative membership/enrollment workflow to issue a fresh command.`
+    );
     err.statusCode = 403;
     throw err;
   }
+  if (existing.supersededByCommandId) {
+    const err = new Error('Command has been superseded by a newer command and cannot be retried.');
+    err.statusCode = 409;
+    throw err;
+  }
+  if (existing.expiresAt && new Date(existing.expiresAt) < new Date()) {
+    const err = new Error('Command has expired and cannot be retried.');
+    err.statusCode = 409;
+    throw err;
+  }
+  const maxRetries = Number(existing.maxRetries || 5);
+  if (Number(existing.retryCount || 0) >= maxRetries) {
+    const err = new Error(`Command has reached maximum retry limit (${maxRetries}).`);
+    err.statusCode = 409;
+    throw err;
+  }
+  const device = await BiometricDevice.findById(existing.deviceId).select('status isActive isDeleted').lean();
+  if (!device || device.isDeleted || device.status === 'DISABLED' || device.isActive === false) {
+    const err = new Error('Target device is missing or disabled.');
+    err.statusCode = 409;
+    throw err;
+  }
+
+  // Record durable intent audit BEFORE mutating command state
+  const { recordDurablePlatformAudit } = require('./durablePlatformAuditService');
+  await recordDurablePlatformAudit({
+    actorUserId: actor._id,
+    actorName: actor.name,
+    actorRole: actor.role,
+    module: 'DEVICE_FLEET',
+    action: 'PLATFORM_DEVICE_COMMAND_RETRY_INTENT',
+    targetEntity: 'BiometricDeviceCommand',
+    targetId: existing._id,
+    tenantId: existing.tenantId || null,
+    newState: { commandId: existing.commandId, commandType: opType },
+    stepUpVerified: Boolean(req?.stepUpVerified),
+    req,
+  });
 
   // Atomic retry claim to prevent duplicate concurrent retries
   const cmd = await BiometricDeviceCommand.findOneAndUpdate(
     { _id: commandId, status: 'FAILED' },
-    { $set: { status: 'PENDING', errorMessage: '' }, $inc: { retryCount: 1 } },
+    { $set: { status: 'PENDING', errorMessage: '', lastError: '' }, $inc: { retryCount: 1 } },
     { returnDocument: 'after' }
   );
   if (!cmd) {
@@ -3398,7 +3444,13 @@ async function retryFleetCommand(commandId, actor, req = null) {
     req,
   });
 
-  return cmd;
+  return {
+    _id: cmd._id,
+    commandId: cmd.commandId,
+    commandType: opType,
+    status: cmd.status,
+    retryCount: cmd.retryCount,
+  };
 }
 
 async function enableFleetDevice(deviceId, reason, actor, req = null) {

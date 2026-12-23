@@ -28,7 +28,10 @@ router.get('/fleet/overview', requirePlatformPermission('VIEW_DEVICES'), async (
 // 4B — GymOS Connect Fleet & Association Governance (PO-50)
 router.get('/connect/overview', requirePlatformPermission('VIEW_DEVICES'), async (req, res, next) => {
   try {
-    const data = await p4.getConnectFleetOverview();
+    const data = await p4.getConnectFleetOverview({
+      page: Number(req.query.page) || 1,
+      limit: Number(req.query.limit) || 50,
+    });
     res.status(200).json({ success: true, ...data });
   } catch (err) {
     next(err);
@@ -38,7 +41,11 @@ router.get('/connect/overview', requirePlatformPermission('VIEW_DEVICES'), async
 // 4C — Enrollment Reconciliation (privacy-preserving)
 router.get('/enrollments/reconciliation', requirePlatformPermission('VIEW_DEVICES'), async (req, res, next) => {
   try {
-    const data = await p4.getEnrollmentReconciliation({ tenantId: req.query.tenantId || null });
+    const data = await p4.getEnrollmentReconciliation({
+      tenantId: req.query.tenantId || null,
+      page: Number(req.query.page) || 1,
+      limit: Number(req.query.limit) || 50,
+    });
     res.status(200).json({ success: true, ...data });
   } catch (err) {
     next(err);

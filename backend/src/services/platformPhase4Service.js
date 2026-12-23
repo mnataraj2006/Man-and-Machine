@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const BiometricDevice = require('../models/BiometricDevice');
 const BiometricDeviceCommand = require('../models/BiometricDeviceCommand');
 const BiometricEnrollment = require('../models/BiometricEnrollment');
@@ -292,7 +293,15 @@ async function getConnectFleetOverview({ page = 1, limit = 50 } = {}) {
 // 4C — ENROLLMENT RECONCILIATION (AGGREGATED, DEVICE-ASSIGNED, NO TEMPLATES)
 // ============================================================================
 async function getEnrollmentReconciliation({ tenantId = null, page = 1, limit = 50 } = {}) {
-  const match = tenantId ? { tenantId } : {};
+  const match = {};
+  if (tenantId) {
+    if (!mongoose.Types.ObjectId.isValid(tenantId)) {
+      const err = new Error('Invalid tenantId filter.');
+      err.statusCode = 400;
+      throw err;
+    }
+    match.tenantId = new mongoose.Types.ObjectId(String(tenantId));
+  }
   const safeLimit = Math.min(100, Math.max(1, Number(limit) || 50));
   const safePage = Math.max(1, Number(page) || 1);
 
