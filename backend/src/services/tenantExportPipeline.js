@@ -15,6 +15,7 @@ const { recordDurablePlatformAudit } = require('./durablePlatformAuditService');
 
 const BATCH_SIZE = 500;
 const MAX_RECORDS_PER_DATASET = 50000;
+const MAX_TOTAL_EXPORT_RECORDS = 150000;
 const MAX_ARCHIVE_SIZE_BYTES = Number(process.env.TENANT_EXPORT_MAX_BYTES || 50 * 1024 * 1024); // 50 MB cap
 
 /**
@@ -278,10 +279,19 @@ async function generateTenantExportArchive({ tenantId, exportId, datasets, forma
   const extracted = {};
   const recordCounts = {};
   const fileChecksums = {};
+  let runningTotal = 0;
 
   for (const ds of datasets) {
     if (!DATASET_ALLOWLISTS[ds]) continue;
     const rows = await extractDatasetBounded(ds, tenantId, dateRange);
+    runningTotal += rows.length;
+    if (runningTotal > MAX_TOTAL_EXPORT_RECORDS) {
+      const err = new Error(
+        `Export exceeds maximum total record limit (${MAX_TOTAL_EXPORT_RECORDS}). Narrow the date range or datasets.`
+      );
+      err.statusCode = 413;
+      throw err;
+    }
     extracted[ds] = rows;
     recordCounts[ds] = rows.length;
   }

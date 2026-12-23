@@ -636,3 +636,30 @@ export function PendingOwnershipTransferActionPanel({ transfer, currentUser, onU
     </div>
   );
 }
+
+
+export function MyPendingOwnershipTransfersWidget({ currentUser }) {
+  const [transfers, setTransfers] = useState([]);
+
+  const load = useCallback(async () => {
+    try {
+      const res = await p2.getMyPendingOwnershipTransfers();
+      setTransfers(res.transfers || []);
+    } catch {
+      setTransfers([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (currentUser) load();
+  }, [currentUser, load]);
+
+  if (!transfers.length) return null;
+  return (
+    <div className="space-y-3 mb-4">
+      {transfers.map((t) => (
+        <PendingOwnershipTransferActionPanel key={t._id} transfer={t} currentUser={currentUser} onUpdated={load} />
+      ))}
+    </div>
+  );
+}

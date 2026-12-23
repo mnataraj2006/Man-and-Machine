@@ -658,6 +658,16 @@ async function advanceOffboardingStage({ offboardingId, nextStage, note = '', ac
       err.statusCode = 409;
       throw err;
     }
+    if (['RESTRICTED', 'ARCHIVED'].includes(nextStage) && rec.exportJobId) {
+      const linkedExport = await TenantExportJob.findById(rec.exportJobId, null, queryOpts).select('status').lean();
+      if (!linkedExport || linkedExport.status !== 'READY') {
+        const err = new Error(
+          `Required customer data export is not READY (current status: ${linkedExport?.status || 'MISSING'}). Complete the export before ${nextStage}.`
+        );
+        err.statusCode = 409;
+        throw err;
+      }
+    }
     rec.stage = nextStage;
     if (nextStage === 'COMPLETED') rec.completedAt = new Date();
     if (nextStage === 'CANCELLED') rec.cancelledAt = new Date();
@@ -1346,14 +1356,18 @@ async function cancelDunningForPaidTenant(tenantId) {
   return { cancelledCount: result.modifiedCount || 0 };
 }
 
-async function executeDunningRun({ dryRun = false, actorUser = null, req = null } = {}) {
+async function executeDunningRun({ dryRun = false, includeSandbox = false, actorUser = null, req = null } = {}) {
   const emailProviderService = require('./emailProviderService');
   const policy = await getDunningPolicy();
-  const atRiskSubs = await SaasSubscription.find({
-    status: { $in: ['PAST_DUE', 'GRACE_PERIOD'] },
-  })
-    .populate('tenantId', 'name slug contactEmail contactPhone')
-    .lean();
+  const [atRiskSubs, sandboxSubIds] = await Promise.all([
+    SaasSubscription.find({ status: { $in: ['PAST_DUE', 'GRACE_PERIOD'] } })
+      .populate('tenantId', 'name slug contactEmail contactPhone')
+      .lean(),
+    includeSandbox
+      ? Promise.resolve([])
+      : SaasPayment.distinct('subscriptionId', { environment: 'SANDBOX', subscriptionId: { $ne: null } }),
+  ]);
+  const sandboxSet = new Set(sandboxSubIds.map(String));
 
   const today = new Date().toISOString().slice(0, 10);
   const results = [];
@@ -1363,6 +1377,23 @@ async function executeDunningRun({ dryRun = false, actorUser = null, req = null 
   let skippedCount = 0;
 
   for (const sub of atRiskSubs) {
+    // Prevent production reminders for sandbox subscriptions
+    if (!includeSandbox && sandboxSet.has(String(sub._id))) {
+      skippedCount += 1;
+      continue;
+    }
+    // Verify payment status before dispatch — cancel pending reminders if already paid
+    const paidRecent = await SaasPayment.exists({
+      tenantId: sub.tenantId?._id || sub.tenantId,
+      environment: 'LIVE',
+      status: 'CAPTURED',
+      createdAt: { $gte: sub.currentPeriodStart || sub.updatedAt || sub.createdAt },
+    });
+    if (paidRecent) {
+      await cancelDunningForPaidTenant(sub.tenantId?._id || sub.tenantId);
+      skippedCount += 1;
+      continue;
+    }
     // Only count actually sent/delivered attempts toward maxFollowUpAttempts
     const successfulAttempts = await DunningNotification.countDocuments({
       subscriptionId: sub._id,

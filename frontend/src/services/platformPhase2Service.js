@@ -32,6 +32,9 @@ class PlatformPhase2Service {
     const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => Boolean(v))).toString();
     return this.request(`/ownership-transfers${qs ? `?${qs}` : ''}`);
   }
+  getMyPendingOwnershipTransfers() {
+    return this.request('/ownership-transfers/my-pending');
+  }
   initiateOwnershipTransfer(tenantId, payload) {
     return this.request(`/tenants/${tenantId}/ownership-transfers`, { method: 'POST', body: JSON.stringify(payload) });
   }

@@ -84,6 +84,26 @@ router.post(
   }
 );
 
+// Secure discovery of pending transfers for authorized participants (current owner or recipient)
+router.get('/ownership-transfers/my-pending', async (req, res, next) => {
+  try {
+    const OwnershipTransfer = require('../models/OwnershipTransfer');
+    const email = String(req.user.email || '').trim().toLowerCase();
+    const transfers = await OwnershipTransfer.find({
+      status: { $in: ['AWAITING_RECIPIENT_ACCEPTANCE', 'AWAITING_CONFIRMATION', 'READY_FOR_TRANSFER'] },
+      $or: [{ currentOwnerId: req.user._id }, ...(email ? [{ recipientEmail: email }] : [])],
+    })
+      .populate('tenantId', 'name slug status')
+      .populate('currentOwnerId', 'name email')
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .lean();
+    res.status(200).json({ success: true, transfers });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Recipient acceptance, current-owner confirmation, and rejection (authenticated; verified by service)
 router.post('/ownership-transfers/:id/accept', async (req, res, next) => {
   try {
