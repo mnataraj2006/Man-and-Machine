@@ -3416,6 +3416,15 @@ async function retryFleetCommand(commandId, actor, req = null) {
     err.statusCode = 403;
     throw err;
   }
+  if (device.bridgeId) {
+    const BridgeRegistration = require('../models/BridgeRegistration');
+    const bridge = await BridgeRegistration.findById(device.bridgeId).select('status tenantId').lean();
+    if (!bridge || bridge.status === 'REVOKED' || String(bridge.tenantId) !== String(device.tenantId)) {
+      const err = new Error('Target device bridge association is invalid or revoked.');
+      err.statusCode = 409;
+      throw err;
+    }
+  }
 
   // Record durable intent audit BEFORE mutating command state
   const { recordDurablePlatformAudit } = require('./durablePlatformAuditService');

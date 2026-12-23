@@ -30,9 +30,17 @@
 
 ---
 
-## Verification
+## Final Merge Verification Evidence
 
-- `node backend/src/testing/platformPhase4.test.js`: **Exit code `0`** naturally (`PASS: platformPhase4.test.js`).
-- `npm run build` in `frontend/`: verified cleanly.
-- Physical eSSL X2008 hardware acceptance (PO-49): **`PHYSICAL_ACCEPTANCE_REQUIRED`**.
-- Not merged into `main`; Phase 5 has not been started.
+1. **Step-Up & Bridge Validation on `POST /api/platform/commands/:id/retry`:**
+   - Added `requireStepUp('FAILED_JOB_RETRY')` on `backend/src/routes/platformRoutes.js:98` (requires RBAC `MANAGE_DEVICE_FLEET`, step-up verification, operator reason, and durable intent audit).
+   - Added `BridgeRegistration` status & tenant ownership validation inside `retryFleetCommand()` before retrying.
+2. **Backend Suite:**
+   - `node backend/src/testing/platformPhase4.test.js`: **Exit code `0`** naturally (`PASS: platformPhase4.test.js`).
+3. **Frontend Production Build:**
+   - `npm run build` in `frontend/`: **Exit code `0`**.
+4. **Deferred / Out-of-Scope Items:**
+   - **PIN conflict UI pagination controls** (backend API supports `page`/`limit`; UI table shows first page): **DEFERRED**.
+   - **Persistent `PlatformIncident` acknowledgment** (`POST /api/platform/phase4/incidents/:incidentId/acknowledge` safely returns `501` and UI is read-only): **DEFERRED**.
+   - **Physical eSSL X2008 hardware acceptance (PO-49):** **`PHYSICAL_ACCEPTANCE_REQUIRED`**.
+   - **Not merged into `main`; Phase 5 has not been started.**
