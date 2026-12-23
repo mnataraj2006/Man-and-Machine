@@ -389,10 +389,25 @@ async function processTenantExportJob(exportId) {
     return existing;
   }
 
-  // Atomic worker claim to prevent duplicate concurrent execution
+  // Atomic worker claim with lease so recovery cannot reclaim an actively processing job
+  const LEASE_DURATION_MS = 10 * 60 * 1000;
+  const now = new Date();
   const job = await TenantExportJob.findOneAndUpdate(
-    { exportId, status: { $in: ['PENDING', 'QUEUED', 'FAILED'] } },
-    { $set: { status: 'PROCESSING', progressPercent: 10, failureReason: '' } },
+    {
+      exportId,
+      $or: [
+        { status: { $in: ['PENDING', 'QUEUED', 'FAILED'] } },
+        { status: { $in: ['PROCESSING', 'UPLOADING', 'VERIFYING'] }, leaseExpiresAt: { $lt: now } },
+      ],
+    },
+    {
+      $set: {
+        status: 'PROCESSING',
+        progressPercent: 10,
+        leaseExpiresAt: new Date(Date.now() + LEASE_DURATION_MS),
+        failureReason: '',
+      },
+    },
     { returnDocument: 'after' }
   );
   if (!job) {
@@ -409,6 +424,7 @@ async function processTenantExportJob(exportId) {
     });
     job.progressPercent = 65;
     job.status = 'UPLOADING';
+    job.leaseExpiresAt = new Date(Date.now() + LEASE_DURATION_MS);
     await job.save();
 
     const remoteKey = `${s3Cfg.prefix}tenant-exports/${String(job.tenantId)}/${job.exportId}.${archive.fileExtension}.enc`;
@@ -420,10 +436,12 @@ async function processTenantExportJob(exportId) {
 
     job.status = 'VERIFYING';
     job.progressPercent = 90;
+    job.leaseExpiresAt = new Date(Date.now() + LEASE_DURATION_MS);
     await job.save();
 
     job.status = 'READY';
     job.progressPercent = 100;
+    job.leaseExpiresAt = null;
     job.storageTarget = 'S3_OBJECT_STORAGE';
     job.remoteKey = remoteKey;
     job.manifest = archive.manifest;
@@ -433,6 +451,7 @@ async function processTenantExportJob(exportId) {
     return job;
   } catch (err) {
     job.status = 'FAILED';
+    job.leaseExpiresAt = null;
     job.failureReason = String(err.message || 'Export processing failed.').slice(0, 400);
     await job.save();
     throw err;
@@ -506,36 +525,68 @@ async function downloadTenantExportArchive({ exportId, actorUser, req = null }) 
 async function expireOldTenantExports(now = new Date()) {
   const s3Cfg = s3BackupAdapter.getS3BackupConfig();
   const expiredJobs = await TenantExportJob.find({
-    status: { $in: ['READY', 'PENDING', 'QUEUED', 'STORAGE_REQUIRED'] },
-    expiresAt: { $lt: now },
-  }).select('_id exportId remoteKey').lean();
+    $or: [
+      { status: { $in: ['READY', 'PENDING', 'QUEUED', 'STORAGE_REQUIRED'] }, expiresAt: { $lt: now } },
+      { remoteCleanupPending: true, remoteKey: { $ne: '' } },
+    ],
+  })
+    .select('_id exportId remoteKey')
+    .lean();
 
   let remoteDeletedCount = 0;
-  if (s3Cfg.configured) {
-    for (const j of expiredJobs) {
-      if (j.remoteKey) {
-        try {
-          await s3BackupAdapter.deleteEncryptedArchive({ key: j.remoteKey });
-          remoteDeletedCount += 1;
-        } catch (err) {
-          console.warn(`[PO-13] Failed to delete expired export object ${j.remoteKey}:`, err.message);
-        }
+  let cleanupPendingCount = 0;
+  let expiredCount = 0;
+
+  for (const j of expiredJobs) {
+    if (!j.remoteKey) {
+      await TenantExportJob.updateOne({ _id: j._id }, { $set: { status: 'EXPIRED', remoteCleanupPending: false } });
+      expiredCount += 1;
+      continue;
+    }
+    if (!s3Cfg.configured) {
+      // Retain remoteKey and mark cleanup pending until storage is available
+      await TenantExportJob.updateOne({ _id: j._id }, { $set: { status: 'EXPIRED', remoteCleanupPending: true } });
+      cleanupPendingCount += 1;
+      expiredCount += 1;
+      continue;
+    }
+    try {
+      const del = await s3BackupAdapter.deleteEncryptedArchive({ key: j.remoteKey });
+      if (del && del.deleted) {
+        await TenantExportJob.updateOne(
+          { _id: j._id },
+          { $set: { status: 'EXPIRED', remoteKey: '', remoteCleanupPending: false } }
+        );
+        remoteDeletedCount += 1;
+      } else {
+        await TenantExportJob.updateOne({ _id: j._id }, { $set: { status: 'EXPIRED', remoteCleanupPending: true } });
+        cleanupPendingCount += 1;
       }
+      expiredCount += 1;
+    } catch (err) {
+      console.warn(`[PO-13] Failed to delete expired export object ${j.remoteKey}; retaining for retry:`, err.message);
+      await TenantExportJob.updateOne({ _id: j._id }, { $set: { status: 'EXPIRED', remoteCleanupPending: true } });
+      cleanupPendingCount += 1;
+      expiredCount += 1;
     }
   }
 
-  const result = await TenantExportJob.updateMany(
-    { _id: { $in: expiredJobs.map((j) => j._id) } },
-    { $set: { status: 'EXPIRED', remoteKey: '' } }
-  );
-  return { expiredCount: result.modifiedCount || 0, remoteDeletedCount };
+  return { expiredCount, remoteDeletedCount, cleanupPendingCount };
 }
 
 async function recoverStaleAndPendingExports({ staleAfterMs = 15 * 60 * 1000 } = {}) {
+  const now = new Date();
   const cutoff = new Date(Date.now() - staleAfterMs);
+  // Only reclaim jobs whose lease expired (or legacy jobs without a lease past staleAfterMs)
   const recovered = await TenantExportJob.updateMany(
-    { status: { $in: ['PROCESSING', 'UPLOADING', 'VERIFYING'] }, updatedAt: { $lt: cutoff } },
-    { $set: { status: 'PENDING', progressPercent: 0, failureReason: 'Recovered abandoned worker job.' } }
+    {
+      status: { $in: ['PROCESSING', 'UPLOADING', 'VERIFYING'] },
+      $or: [
+        { leaseExpiresAt: { $ne: null, $lt: now } },
+        { leaseExpiresAt: null, updatedAt: { $lt: cutoff } },
+      ],
+    },
+    { $set: { status: 'PENDING', progressPercent: 0, leaseExpiresAt: null, failureReason: 'Recovered expired worker lease.' } }
   );
   const pendingJobs = await TenantExportJob.find({ status: 'PENDING' })
     .select('exportId')

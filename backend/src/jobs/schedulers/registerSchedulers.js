@@ -45,6 +45,13 @@ const RECURRING_SCHEDULES = [
     data: { schemaVersion: 1, operation: 'TENANT_EXPORT_EXPIRY' },
   },
   {
+    schedulerId: 'sched-tenant-export-recovery',
+    queueName: QUEUE_NAMES.MAINTENANCE,
+    jobName: 'run-tenant-export-recovery',
+    everyMs: 10 * 60 * 1000,
+    data: { schemaVersion: 1, operation: 'TENANT_EXPORT_RECOVERY' },
+  },
+  {
     schedulerId: 'sched-dunning-follow-up',
     queueName: QUEUE_NAMES.MAINTENANCE,
     jobName: 'run-dunning-follow-up',

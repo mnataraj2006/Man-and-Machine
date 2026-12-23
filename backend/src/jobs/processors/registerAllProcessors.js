@@ -138,6 +138,10 @@ function registerAllProcessors() {
       const { expireOldTenantExports } = require('../../services/tenantExportPipeline');
       return expireOldTenantExports();
     }
+    if (rawOp === 'TENANT_EXPORT_RECOVERY') {
+      const { recoverStaleAndPendingExports } = require('../../services/tenantExportPipeline');
+      return recoverStaleAndPendingExports();
+    }
     if (rawOp === 'DUNNING_FOLLOW_UP') {
       const { executeDunningRun } = require('../../services/platformPhase2Service');
       return executeDunningRun({ dryRun: Boolean(dryRun) });

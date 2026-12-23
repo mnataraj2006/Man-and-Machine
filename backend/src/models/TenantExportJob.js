@@ -57,6 +57,8 @@ const tenantExportJobSchema = new mongoose.Schema(
     },
     storageTarget: { type: String, default: 'NONE' },
     remoteKey: { type: String, default: '' },
+    remoteCleanupPending: { type: Boolean, default: false, index: true },
+    leaseExpiresAt: { type: Date, default: null, index: true },
     expiresAt: { type: Date, default: () => new Date(Date.now() + 24 * 60 * 60 * 1000) },
     downloadCount: { type: Number, default: 0 },
     lastDownloadedAt: { type: Date, default: null },
