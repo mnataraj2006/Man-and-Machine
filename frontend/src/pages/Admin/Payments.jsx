@@ -21,6 +21,7 @@ import authService from '../../services/auth.js';
 import { getTenantBrand } from '../../config/branding.js';
 import BrandLogo from '../../components/Brand/BrandLogo.jsx';
 import { buildPaymentReceiptHtml, printDocumentHtml } from '../../services/printService.js';
+import ThermalReceiptPreview from '../../components/Finance/ThermalReceiptPreview.jsx';
 
 export default function Payments() {
   const { branches, selectedBranch } = useAdmin();
@@ -474,89 +475,34 @@ export default function Payments() {
         </div>
       )}
 
-      {/* ── RECEIPT PREVIEW MODAL ── */}
+      {/* ── UNIVERSAL THERMAL RECEIPT PREVIEW MODAL ── */}
       {receiptModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 ">
-          <div className="bg-[#111114] border border-[#2A2A32] rounded-lg w-full max-w-md p-6 relative space-y-4">
-            <div className="border-b border-[#2A2A32] pb-3 text-center flex flex-col items-center">
-              <BrandLogo variant="compact" theme="dark" size="sm" tenantBrand={getTenantBrand(authService.getUser())} />
-              <h3 className="text-sm font-bold uppercase text-[#F5F5F7] mt-2">OFFICIAL FEE RECEIPT</h3>
-              <p className="text-[11px] text-[#9CA0A8] font-mono">Tx ID: {receiptModal.transactionId}</p>
-            </div>
-
-            <div className="space-y-2 text-xs bg-[#16161A] p-4 rounded-xl border border-[#1E1E24]">
-              <div className="flex justify-between">
-                <span className="text-[#9CA0A8]">Athlete Name:</span>
-                <span className="font-bold text-[#F5F5F7]">{receiptModal.userId?.name}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#9CA0A8]">Contact:</span>
-                <span className="font-mono text-[#F5F5F7]">{receiptModal.userId?.phone}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#9CA0A8]">Hub Location:</span>
-                <span className="text-[#F24B3D] font-semibold">{receiptModal.branchId?.city} Branch</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#9CA0A8]">Purpose:</span>
-                <span className="text-[#F5F5F7]">{receiptModal.description}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#9CA0A8]">Payment Mode:</span>
-                <span className="font-mono text-[#F5F5F7]">{receiptModal.paymentMethod}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#9CA0A8]">Date of Settlement:</span>
-                <span className="font-mono text-[#F5F5F7]">{new Date(receiptModal.date).toLocaleDateString()}</span>
-              </div>
-              <div className="flex justify-between pt-2 border-t border-[#2A2A32] text-base">
-                <span className="font-bold text-[#F5F5F7]">Total Paid:</span>
-                <span className="font-bold text-[#F24B3D]">₹{receiptModal.amount.toLocaleString()}</span>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between pt-2">
-              <button
-                type="button"
-                onClick={() => setReceiptModal(null)}
-                className="px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#1E1E24] text-[#9CA0A8]"
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const html = buildPaymentReceiptHtml({
-                    receiptNumber: receiptModal.receiptNumber || receiptModal.transactionId,
-                    transactionId: receiptModal.transactionId,
-                    invoiceNumber: receiptModal.invoiceId?.invoiceNumber || 'N/A',
-                    date: receiptModal.date,
-                    branch: receiptModal.branchId,
-                    showBranchAddress: true,
-                    member: {
-                      name: receiptModal.userId?.name || 'Member',
-                      phone: receiptModal.userId?.phone || '',
-                    },
-                    service: receiptModal.description,
-                    invoiceTotal: receiptModal.amount,
-                    amountPaidNow: receiptModal.amount,
-                    totalPaidToDate: receiptModal.amount,
-                    balanceRemaining: 0,
-                    paymentMethod: receiptModal.paymentMethod,
-                    referenceNumber: receiptModal.referenceNumber || '',
-                    status: receiptModal.status || 'PAID',
-                    receivedBy: receiptModal.createdBy?.name || 'Admin Desk',
-                  });
-                  printDocumentHtml(html);
-                }}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#D62E1F] text-white cursor-pointer"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>Print Receipt</span>
-              </button>
-            </div>
-          </div>
-        </div>
+        <ThermalReceiptPreview
+          kind="RECEIPT"
+          title={`Payment Receipt • ${receiptModal.receiptNumber || receiptModal.transactionId || ''}`}
+          document={{
+            receiptNumber: receiptModal.receiptNumber || receiptModal.transactionId,
+            transactionId: receiptModal.transactionId,
+            invoiceNumber: receiptModal.invoiceId?.invoiceNumber || 'N/A',
+            date: receiptModal.date,
+            branch: receiptModal.branchId,
+            showBranchAddress: true,
+            member: {
+              name: receiptModal.userId?.name || 'Member',
+              phone: receiptModal.userId?.phone || '',
+            },
+            service: receiptModal.description,
+            invoiceTotal: receiptModal.amount,
+            amountPaidNow: receiptModal.amount,
+            totalPaidToDate: receiptModal.amount,
+            balanceRemaining: 0,
+            paymentMethod: receiptModal.paymentMethod,
+            referenceNumber: receiptModal.referenceNumber || '',
+            status: receiptModal.status || 'PAID',
+            receivedBy: receiptModal.createdBy?.name || 'Admin Desk',
+          }}
+          onClose={() => setReceiptModal(null)}
+        />
       )}
     </div>
   );

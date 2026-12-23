@@ -29,6 +29,7 @@ import {
   printDocumentHtml,
   downloadDocumentHtml,
 } from '../../../components/Finance/FinanceShared.jsx';
+import { downloadThermalPdf } from '../../../services/printService.js';
 
 export default function AllInvoices() {
   const { branches, selectedBranch } = useAdmin();
@@ -295,7 +296,7 @@ export default function AllInvoices() {
                           <button type="button" onClick={() => printDocumentHtml(getInvoicePrintHtml(inv))} title="Print" className="p-1.5 rounded-lg bg-[#1E1E24] text-[#9CA0A8] border border-[#2A2A32] cursor-pointer">
                             <Printer className="w-3.5 h-3.5" />
                           </button>
-                          <button type="button" onClick={() => downloadDocumentHtml(getInvoicePrintHtml(inv), `${inv.invoiceNumber}.html`)} title="Download" className="p-1.5 rounded-lg bg-[#1E1E24] text-[#9CA0A8] border border-[#2A2A32] cursor-pointer">
+                          <button type="button" onClick={() => downloadThermalPdf(inv, 'INVOICE')} title="Download Thermal PDF" className="p-1.5 rounded-lg bg-[#1E1E24] text-[#9CA0A8] border border-[#2A2A32] cursor-pointer">
                             <Download className="w-3.5 h-3.5" />
                           </button>
                           {inv.balanceAmount > 0 && !['CANCELLED', 'REFUNDED', 'PAID'].includes(inv.status) && (
@@ -361,7 +362,7 @@ export default function AllInvoices() {
                         <button type="button" onClick={() => { setOpenMenuId(null); printDocumentHtml(getInvoicePrintHtml(inv)); }} className="w-full text-left px-3 py-2 hover:bg-[#1E1E24] text-[#F5F5F7] cursor-pointer">
                           Print
                         </button>
-                        <button type="button" onClick={() => { setOpenMenuId(null); downloadDocumentHtml(getInvoicePrintHtml(inv), `${inv.invoiceNumber}.html`); }} className="w-full text-left px-3 py-2 hover:bg-[#1E1E24] text-[#F5F5F7] cursor-pointer">
+                        <button type="button" onClick={() => { setOpenMenuId(null); downloadThermalPdf(inv, 'INVOICE'); }} className="w-full text-left px-3 py-2 hover:bg-[#1E1E24] text-[#F5F5F7] cursor-pointer">
                           Download
                         </button>
                         {inv.paidAmount === 0 && inv.status !== 'CANCELLED' && (

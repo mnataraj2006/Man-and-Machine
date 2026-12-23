@@ -21,9 +21,11 @@ import {
   PAPER_SIZES,
   buildInvoiceHtml,
   buildPaymentReceiptHtml,
+  downloadThermalPdf,
   downloadDocumentHtml as downloadDocHtml,
   printDocumentHtml as printDocHtml,
 } from '../../services/printService.js';
+import ThermalReceiptPreview from './ThermalReceiptPreview.jsx';
 import BrandLogo from '../Brand/BrandLogo.jsx';
 
 export const formatINR = (amount) => {
@@ -200,129 +202,17 @@ export const getInvoicePrintHtml = (invoice, options = {}) => buildInvoiceHtml(i
 export const getReceiptPrintHtml = (receipt, options = {}) => buildPaymentReceiptHtml(receipt, options);
 
 // ==========================================
-// RECEIPT MODAL
+// RECEIPT MODAL (UNIVERSAL THERMAL PREVIEW)
 // ==========================================
 export function ReceiptModal({ receipt, onClose }) {
-  const [paperSize, setPaperSize] = useState('A4');
   if (!receipt) return null;
-  const html = getReceiptPrintHtml(receipt, { paperSize });
-  const activeBrand = getTenantBrand(authService.getUser());
-
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="w-full max-w-lg bg-[#16161A] border border-[#2A2A32] rounded-lg overflow-hidden shadow-lg my-auto">
-        <div className="p-5 bg-[#111114] border-b border-[#2A2A32] flex items-center justify-between">
-          <div className="space-y-1">
-            <BrandLogo variant="compact" theme="dark" size="sm" tenantBrand={activeBrand} />
-            <h3 className="text-lg font-bold uppercase text-[#F5F5F7]" style={{ fontFamily: "'Barlow', sans-serif" }}>
-              Payment Receipt • {receipt.receiptNumber}
-            </h3>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close receipt"
-            className="p-2 rounded-lg bg-[#1E1E24] text-[#9CA0A8] hover:text-[#F5F5F7] cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="p-6 space-y-4 text-xs">
-          {receipt.branch && (
-            <div className="p-3 rounded-xl bg-[#111114] border border-[#2A2A32] space-y-0.5">
-              <p className="font-bold text-[#F5F5F7]">
-                {receipt.branch.city} Branch — {receipt.branch.name}
-              </p>
-              {receipt.showBranchAddress && receipt.branch.address && (
-                <p className="text-[#9CA0A8]">{receipt.branch.address}</p>
-              )}
-              {receipt.branch.phone && <p className="text-[#9CA0A8] font-mono">Ph: {receipt.branch.phone}</p>}
-            </div>
-          )}
-
-          <div className="grid grid-cols-2 gap-3 bg-[#1E1E24] border border-[#2A2A32] rounded-xl p-3.5">
-            <div>
-              <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">Invoice No</span>
-              <p className="font-bold text-[#F5F5F7]">{receipt.invoiceNumber}</p>
-            </div>
-            <div>
-              <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">Date (IST)</span>
-              <p className="font-bold text-[#F5F5F7]">{formatISTDateTime(receipt.date)}</p>
-            </div>
-            <div>
-              <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">Member</span>
-              <p className="font-bold text-[#F5F5F7]">{receipt.member?.name || 'Member'}</p>
-            </div>
-            <div>
-              <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">Method</span>
-              <p className="font-bold text-[#F24B3D]">{receipt.paymentMethod}</p>
-            </div>
-            <div className="col-span-2">
-              <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">Membership / Service</span>
-              <p className="font-semibold text-[#F5F5F7]">{receipt.service}</p>
-            </div>
-            {receipt.referenceNumber && (
-              <div className="col-span-2">
-                <span className="text-[11px] font-mono uppercase text-[#9CA0A8]">Reference No</span>
-                <p className="font-mono text-[#F5F5F7]">{receipt.referenceNumber}</p>
-              </div>
-            )}
-          </div>
-
-          <div className="p-4 rounded-xl bg-[#111114] border border-[#2A2A32] space-y-2">
-            <div className="flex justify-between text-[#9CA0A8]">
-              <span>Invoice Total</span>
-              <span className="font-mono tabular-nums">{formatINR(receipt.invoiceTotal)}</span>
-            </div>
-            <div className="flex justify-between text-emerald-400 font-bold text-sm">
-              <span>Amount Paid</span>
-              <span className="font-mono tabular-nums">{formatINR(receipt.amountPaidNow)}</span>
-            </div>
-            <div className="flex justify-between text-[#9CA0A8]">
-              <span>Cumulative Paid</span>
-              <span className="font-mono tabular-nums">{formatINR(receipt.totalPaidToDate)}</span>
-            </div>
-            <div className="flex justify-between pt-2 border-t border-[#2A2A32] font-bold text-[#F5F5F7]">
-              <span>Remaining Balance</span>
-              <span className="font-mono tabular-nums">{formatINR(receipt.balanceRemaining)}</span>
-            </div>
-            <div className="text-[11px] text-[#9CA0A8] pt-1">Received By: {receipt.receivedBy || 'Admin Desk'}</div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-            <select
-              value={paperSize}
-              onChange={(e) => setPaperSize(e.target.value)}
-              aria-label="Paper size"
-              className="bg-[#1E1E24] border border-[#2A2A32] rounded-xl px-2.5 py-2 text-xs text-[#F5F5F7]"
-            >
-              {Object.values(PAPER_SIZES).map((p) => (
-                <option key={p.id} value={p.id}>{p.label}</option>
-              ))}
-            </select>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => printDocumentHtml(html)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1E1E24] hover:bg-[#2A2A32] text-xs font-bold uppercase text-[#F5F5F7] border border-[#2A2A32] cursor-pointer"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>Print Receipt</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => downloadDocumentHtml(html, `${receipt.receiptNumber || 'receipt'}.html`)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#D62E1F] hover:bg-[#FF493B] text-xs font-bold uppercase text-white cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Download</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+    <ThermalReceiptPreview
+      document={receipt}
+      kind="RECEIPT"
+      title={`Payment Receipt • ${receipt.receiptNumber || receipt.transactionId || ''}`}
+      onClose={onClose}
+    />
   );
 }
 
@@ -740,11 +630,11 @@ export function InvoiceDetailModal({ invoiceId, onClose, onRecordPayment, onView
                   </button>
                   <button
                     type="button"
-                    onClick={() => downloadDocumentHtml(getInvoicePrintHtml(inv), `${inv.invoiceNumber}.html`)}
+                    onClick={() => downloadThermalPdf(inv, 'INVOICE')}
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#1E1E24] text-xs font-bold uppercase text-[#F5F5F7] border border-[#2A2A32] cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    <span>Download</span>
+                    <span>PDF</span>
                   </button>
                 </div>
 

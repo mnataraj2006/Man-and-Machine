@@ -1535,6 +1535,31 @@ const updateConfig = async (req, res, next) => {
           invoiceSettings.showBranchAddress !== undefined
             ? Boolean(invoiceSettings.showBranchAddress)
             : cur.showBranchAddress,
+        printerSettings: (() => {
+          const curP = cur.printerSettings || {};
+          const nextP = invoiceSettings.printerSettings && typeof invoiceSettings.printerSettings === 'object'
+            ? invoiceSettings.printerSettings
+            : null;
+          if (!nextP) return curP;
+          const paperWidth = ['80mm', '58mm'].includes(nextP.defaultPaperWidth)
+            ? nextP.defaultPaperWidth
+            : (curP.defaultPaperWidth || '80mm');
+          return {
+            defaultPaperWidth: paperWidth,
+            showLogo: nextP.showLogo !== undefined ? Boolean(nextP.showLogo) : (curP.showLogo !== false),
+            showAddress: nextP.showAddress !== undefined ? Boolean(nextP.showAddress) : (curP.showAddress !== false),
+            showContact: nextP.showContact !== undefined ? Boolean(nextP.showContact) : (curP.showContact !== false),
+            showMemberPhone: nextP.showMemberPhone !== undefined ? Boolean(nextP.showMemberPhone) : (curP.showMemberPhone !== false),
+            showMembershipValidity: nextP.showMembershipValidity !== undefined ? Boolean(nextP.showMembershipValidity) : (curP.showMembershipValidity !== false),
+            showTaxBreakdown: nextP.showTaxBreakdown !== undefined ? Boolean(nextP.showTaxBreakdown) : (curP.showTaxBreakdown !== false),
+            showPaymentMethod: nextP.showPaymentMethod !== undefined ? Boolean(nextP.showPaymentMethod) : (curP.showPaymentMethod !== false),
+            showOutstandingBalance: nextP.showOutstandingBalance !== undefined ? Boolean(nextP.showOutstandingBalance) : (curP.showOutstandingBalance !== false),
+            showPoweredBy: nextP.showPoweredBy !== undefined ? Boolean(nextP.showPoweredBy) : (curP.showPoweredBy !== false),
+            termsAndConditions: nextP.termsAndConditions !== undefined ? String(nextP.termsAndConditions).trim().slice(0, 500) : (curP.termsAndConditions || ''),
+            copies: nextP.copies !== undefined ? Math.min(5, Math.max(1, parseInt(nextP.copies, 10) || 1)) : (curP.copies || 1),
+            branchOverrides: nextP.branchOverrides && typeof nextP.branchOverrides === 'object' ? nextP.branchOverrides : (curP.branchOverrides || {}),
+          };
+        })(),
       };
     }
 

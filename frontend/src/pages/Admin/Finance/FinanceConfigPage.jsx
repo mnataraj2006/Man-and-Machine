@@ -1,6 +1,36 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Save, Check, CreditCard, Tags, FileText, Globe } from 'lucide-react';
+import { Plus, Save, Check, CreditCard, Tags, FileText, Globe, Printer, RotateCcw } from 'lucide-react';
 import financeService from '../../../services/financeService.js';
+import ThermalReceiptPreview from '../../../components/Finance/ThermalReceiptPreview.jsx';
+import {
+  DEFAULT_PRINTER_SETTINGS,
+  buildPaymentReceiptHtml,
+  paperSizeIdFromWidth,
+  printDocumentHtml,
+  saveCachedPrinterSettings,
+} from '../../../services/printService.js';
+
+const SAMPLE_TEST_RECEIPT = {
+  receiptNumber: 'RCP-TEST-001',
+  invoiceNumber: 'INV-TEST-001',
+  date: new Date().toISOString(),
+  branch: { name: 'Main Branch', city: 'Chennai', address: '123 Fitness Avenue', phone: '9876543210' },
+  member: { name: 'Arun Kumar', clientId: '1001', phone: '9876500001' },
+  service: 'Strength & Cardio — 3 Months',
+  membershipPeriod: '01 Jan 2027 – 31 Mar 2027',
+  paymentMethod: 'UPI',
+  referenceNumber: 'UPI123456789',
+  receivedBy: 'Front Desk',
+  originalAmount: 3000,
+  discountAmount: 300,
+  taxRate: 18,
+  taxAmount: 486,
+  invoiceTotal: 3186,
+  amountPaidNow: 2000,
+  totalPaidToDate: 2000,
+  balanceRemaining: 1186,
+  status: 'PAID',
+};
 
 export default function FinanceConfigPage() {
   const [loading, setLoading] = useState(true);
@@ -14,7 +44,15 @@ export default function FinanceConfigPage() {
   useEffect(() => {
     financeService
       .getConfig()
-      .then((res) => setConfig(res.config))
+      .then((res) => {
+        setConfig(res.config);
+        const p = res.config?.invoiceSettings?.printerSettings || {};
+        saveCachedPrinterSettings({
+          ...DEFAULT_PRINTER_SETTINGS,
+          ...p,
+          receiptFooter: res.config?.invoiceSettings?.receiptFooter || DEFAULT_PRINTER_SETTINGS.receiptFooter,
+        });
+      })
       .catch((err) => console.error(err))
       .finally(() => setLoading(false));
   }, []);
@@ -29,7 +67,13 @@ export default function FinanceConfigPage() {
         invoiceSettings: updatedConfig.invoiceSettings,
       });
       setConfig(res.config);
-      setNotice('Finance configuration saved successfully.');
+      const p = res.config?.invoiceSettings?.printerSettings || {};
+      saveCachedPrinterSettings({
+        ...DEFAULT_PRINTER_SETTINGS,
+        ...p,
+        receiptFooter: res.config?.invoiceSettings?.receiptFooter || DEFAULT_PRINTER_SETTINGS.receiptFooter,
+      });
+      setNotice('Finance & printer settings saved successfully.');
       setTimeout(() => setNotice(''), 3500);
     } catch (err) {
       alert(err.message || 'Failed to save configuration');
@@ -328,13 +372,132 @@ export default function FinanceConfigPage() {
             </div>
             <div className="p-3 rounded-xl bg-[#111114] border border-[#2A2A32]">
               <span className="text-[11px] font-mono text-[#9CA0A8] block">INVOICE NUMBER FORMAT</span>
-              <span className="font-mono font-bold text-[#F24B3D]">
-                {inv.prefix || 'MM'}-KVP-2026-000001
-              </span>
+              <span className="font-mono font-bold text-[#F5F5F7]">{inv.prefix || 'MM'}-YYYY-0001</span>
             </div>
           </div>
         </div>
       </div>
+
+      {/* Thermal Invoice & Printer Settings */}
+      {(() => {
+        const ps = { ...DEFAULT_PRINTER_SETTINGS, ...(inv.printerSettings || {}) };
+        const updatePs = (patch) => {
+          const nextPs = { ...ps, ...patch };
+          setConfig({ ...config, invoiceSettings: { ...inv, printerSettings: nextPs } });
+          saveCachedPrinterSettings({ ...nextPs, receiptFooter: inv.receiptFooter || DEFAULT_PRINTER_SETTINGS.receiptFooter });
+        };
+        const previewSettings = { ...ps, receiptFooter: inv.receiptFooter || DEFAULT_PRINTER_SETTINGS.receiptFooter };
+        return (
+          <div className="bg-[#16161A] border border-[#2A2A32] rounded-lg p-5 space-y-5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2A2A32] pb-3">
+              <div className="flex items-center gap-2.5">
+                <Printer className="w-4 h-4 text-[#F24B3D]" />
+                <div>
+                  <h3 className="text-sm font-bold uppercase text-[#F5F5F7]">Invoice &amp; Thermal Printer Settings</h3>
+                  <p className="text-[11px] text-[#9CA0A8]">Applies across all GymOS invoices, payment receipts, and renewals.</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const html = buildPaymentReceiptHtml(SAMPLE_TEST_RECEIPT, {
+                      paperSize: paperSizeIdFromWidth(ps.defaultPaperWidth),
+                      settings: previewSettings,
+                    });
+                    printDocumentHtml(html);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1E1E24] hover:bg-[#2A2A32] border border-[#2A2A32] text-xs font-medium text-[#F5F5F7] cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5" /> Test Print
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updatePs({ ...DEFAULT_PRINTER_SETTINGS })}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#2A2A32] text-xs text-[#9CA0A8] hover:text-white cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" /> Restore Defaults
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <div className="lg:col-span-7 space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Default Paper Width</label>
+                    <select
+                      value={ps.defaultPaperWidth || '80mm'}
+                      onChange={(e) => updatePs({ defaultPaperWidth: e.target.value })}
+                      className="w-full bg-[#111114] border border-[#2A2A32] rounded-lg px-3 py-2 text-[#F5F5F7]"
+                    >
+                      <option value="80mm">80mm Thermal (Default)</option>
+                      <option value="58mm">58mm Thermal (Compact)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Copies</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={5}
+                      value={ps.copies || 1}
+                      onChange={(e) => updatePs({ copies: Math.min(5, Math.max(1, Number(e.target.value) || 1)) })}
+                      className="w-full bg-[#111114] border border-[#2A2A32] rounded-lg px-3 py-2 text-[#F5F5F7]"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {[
+                    { key: 'showLogo', label: 'Show Gym Logo (Monochrome)' },
+                    { key: 'showAddress', label: 'Show Gym / Branch Address' },
+                    { key: 'showContact', label: 'Show Gym Contact Info' },
+                    { key: 'showMemberPhone', label: 'Show Member Phone' },
+                    { key: 'showMembershipValidity', label: 'Show Membership Validity' },
+                    { key: 'showTaxBreakdown', label: 'Show Tax / GST Breakdown' },
+                    { key: 'showPaymentMethod', label: 'Show Payment Method' },
+                    { key: 'showOutstandingBalance', label: 'Show Outstanding Balance' },
+                    { key: 'showPoweredBy', label: 'Show "Powered by GymOS"' },
+                  ].map((opt) => (
+                    <label key={opt.key} className="flex items-center gap-2 p-2 rounded-lg bg-[#111114] border border-[#2A2A32] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={ps[opt.key] !== false}
+                        onChange={(e) => updatePs({ [opt.key]: e.target.checked })}
+                        className="accent-[#F24B3D]"
+                      />
+                      <span className="text-[#D1D5DB]">{opt.label}</span>
+                    </label>
+                  ))}
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-mono uppercase text-[#9CA0A8] mb-1">Terms &amp; Conditions (Optional)</label>
+                  <textarea
+                    rows={2}
+                    maxLength={500}
+                    value={ps.termsAndConditions || ''}
+                    onChange={(e) => updatePs({ termsAndConditions: e.target.value })}
+                    placeholder="e.g., Fees once paid are non-refundable and non-transferable."
+                    className="w-full bg-[#111114] border border-[#2A2A32] rounded-lg px-3 py-2 text-[#F5F5F7]"
+                  />
+                </div>
+              </div>
+
+              <div className="lg:col-span-5">
+                <div className="text-[11px] font-mono uppercase text-[#9CA0A8] mb-2">Live Receipt Preview</div>
+                <ThermalReceiptPreview
+                  inline
+                  kind="RECEIPT"
+                  document={SAMPLE_TEST_RECEIPT}
+                  settingsOverride={previewSettings}
+                />
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

@@ -2,9 +2,96 @@ import authService from './auth.js';
 import { DEFAULT_SAAS_BRAND, getTenantBrand } from '../config/branding.js';
 
 export const PAPER_SIZES = {
-  A4: { id: 'A4', label: 'A4 Portrait', pageRule: 'A4 portrait', margin: '14mm', width: '100%', maxWidth: '720px' },
-  A5: { id: 'A5', label: 'A5 Receipt', pageRule: 'A5 portrait', margin: '10mm', width: '100%', maxWidth: '520px' },
-  THERMAL_80: { id: 'THERMAL_80', label: '80mm Thermal', pageRule: '80mm auto', margin: '4mm', width: '72mm', maxWidth: '72mm' },
+  THERMAL_80: {
+    id: 'THERMAL_80',
+    label: '80mm Thermal',
+    pageRule: '80mm auto',
+    margin: '3mm',
+    width: '74mm',
+    maxWidth: '74mm',
+    pdfWidthPt: 226.77, // 80mm in points
+    pdfCharsPerLine: 42,
+    isThermal: true,
+  },
+  THERMAL_58: {
+    id: 'THERMAL_58',
+    label: '58mm Thermal',
+    pageRule: '58mm auto',
+    margin: '2mm',
+    width: '50mm',
+    maxWidth: '50mm',
+    pdfWidthPt: 164.41, // 58mm in points
+    pdfCharsPerLine: 30,
+    isThermal: true,
+  },
+  A4: {
+    id: 'A4',
+    label: 'A4 Portrait',
+    pageRule: 'A4 portrait',
+    margin: '14mm',
+    width: '100%',
+    maxWidth: '720px',
+    pdfWidthPt: 595.28,
+    pdfCharsPerLine: 90,
+    isThermal: false,
+  },
+};
+
+export const THERMAL_PAPER_SIZES = [PAPER_SIZES.THERMAL_80, PAPER_SIZES.THERMAL_58];
+
+export const DEFAULT_PRINTER_SETTINGS = {
+  defaultPaperWidth: '80mm',
+  showLogo: true,
+  showAddress: true,
+  showContact: true,
+  showMemberPhone: true,
+  showMembershipValidity: true,
+  showTaxBreakdown: true,
+  showPaymentMethod: true,
+  showOutstandingBalance: true,
+  showPoweredBy: true,
+  receiptFooter: 'Thank you for training with us!',
+  termsAndConditions: '',
+  copies: 1,
+  branchOverrides: {},
+};
+
+const PRINTER_SETTINGS_KEY = 'gymos_thermal_printer_settings';
+
+export const getCachedPrinterSettings = (branchId = null) => {
+  try {
+    const user = authService.getUser();
+    const tenantKey = user?.tenantId?._id || user?.tenantId || 'default';
+    const raw = localStorage.getItem(`${PRINTER_SETTINGS_KEY}:${tenantKey}`);
+    const parsed = raw ? JSON.parse(raw) : {};
+    const merged = { ...DEFAULT_PRINTER_SETTINGS, ...parsed };
+    if (branchId && merged.branchOverrides && merged.branchOverrides[branchId]) {
+      return { ...merged, ...merged.branchOverrides[branchId] };
+    }
+    return merged;
+  } catch {
+    return { ...DEFAULT_PRINTER_SETTINGS };
+  }
+};
+
+export const saveCachedPrinterSettings = (settings = {}) => {
+  try {
+    const user = authService.getUser();
+    const tenantKey = user?.tenantId?._id || user?.tenantId || 'default';
+    const merged = { ...DEFAULT_PRINTER_SETTINGS, ...settings };
+    localStorage.setItem(`${PRINTER_SETTINGS_KEY}:${tenantKey}`, JSON.stringify(merged));
+    return merged;
+  } catch {
+    return { ...DEFAULT_PRINTER_SETTINGS, ...settings };
+  }
+};
+
+export const paperSizeIdFromWidth = (width = '80mm') =>
+  String(width).toLowerCase().includes('58') ? 'THERMAL_58' : 'THERMAL_80';
+
+export const resolveDefaultThermalPaperSize = (branchId = null) => {
+  const s = getCachedPrinterSettings(branchId);
+  return paperSizeIdFromWidth(s.defaultPaperWidth);
 };
 
 const esc = (val) =>
@@ -18,6 +105,12 @@ const formatINR = (amount, sym = '₹') => {
   const num = Number(amount ?? 0);
   if (!Number.isFinite(num)) return `${sym}0.00`;
   return `${sym}${num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+};
+
+const formatAsciiINR = (amount) => {
+  const num = Number(amount ?? 0);
+  if (!Number.isFinite(num)) return 'Rs.0.00';
+  return `Rs.${num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 };
 
 const formatDate = (val) => {
@@ -46,197 +139,225 @@ const formatDateTime = (val) => {
   });
 };
 
-const resolvePaper = (paperSize = 'A4') => PAPER_SIZES[paperSize] || PAPER_SIZES.A4;
+const resolvePaper = (paperSize = null, branchId = null) => {
+  if (paperSize && PAPER_SIZES[paperSize]) return PAPER_SIZES[paperSize];
+  const fallbackId = resolveDefaultThermalPaperSize(branchId);
+  return PAPER_SIZES[fallbackId] || PAPER_SIZES.THERMAL_80;
+};
 
-const buildBaseStyles = (paperSize = 'A4') => {
-  const paper = resolvePaper(paperSize);
-  const isThermal = paper.id === 'THERMAL_80';
+const buildThermalStyles = (paper) => {
+  const is58 = paper.id === 'THERMAL_58';
+  const baseFont = is58 ? '9.5px' : '10.5px';
+  const headFont = is58 ? '12px' : '14px';
   return `
-    @page { size: ${paper.pageRule}; margin: ${paper.margin}; }
+    @page {
+      size: ${paper.pageRule};
+      margin: ${paper.margin};
+    }
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
       padding: 0;
-      background: #ffffff;
-      color: #111827;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-      font-size: ${isThermal ? '11px' : '12.5px'};
-      line-height: 1.45;
+      background: #ffffff !important;
+      color: #000000 !important;
+      font-family: 'Courier New', Courier, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: ${baseFont};
+      line-height: 1.35;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
-    .doc {
+    .receipt {
       width: ${paper.width};
       max-width: ${paper.maxWidth};
       margin: 0 auto;
-      padding: ${isThermal ? '4px' : '20px 24px'};
+      padding: 2mm 1mm;
+      background: #ffffff;
+      color: #000000;
     }
-    .header {
-      display: flex;
-      flex-direction: ${isThermal ? 'column' : 'row'};
-      justify-content: space-between;
-      align-items: ${isThermal ? 'center' : 'flex-start'};
-      text-align: ${isThermal ? 'center' : 'left'};
-      gap: ${isThermal ? '6px' : '16px'};
-      border-bottom: ${isThermal ? '1px dashed #111827' : '2px solid #111827'};
-      padding-bottom: ${isThermal ? '8px' : '12px'};
-      margin-bottom: ${isThermal ? '10px' : '16px'};
-    }
-    .brand {
-      font-size: ${isThermal ? '15px' : '20px'};
-      font-weight: 800;
-      letter-spacing: -0.02em;
-      line-height: 1.15;
-    }
-    .brand-logo {
-      max-height: ${isThermal ? '28px' : '38px'};
-      max-width: 140px;
-      object-fit: contain;
+    .center { text-align: center; }
+    .right { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .left { text-align: left; }
+    .bold { font-weight: 700; }
+    .logo {
       display: block;
-      margin-bottom: 4px;
+      margin: 0 auto 4px;
+      max-height: ${is58 ? '26px' : '34px'};
+      max-width: ${is58 ? '36mm' : '48mm'};
+      object-fit: contain;
+      filter: grayscale(100%) contrast(160%);
     }
-    .branch-info {
-      font-size: ${isThermal ? '10px' : '11px'};
-      color: #374151;
-      margin-top: 3px;
+    .gym-name {
+      font-size: ${headFont};
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      line-height: 1.2;
+      word-break: break-word;
     }
-    .doc-kind {
-      font-size: ${isThermal ? '10px' : '11px'};
+    .sub-line {
+      font-size: ${is58 ? '8.5px' : '9.5px'};
+      line-height: 1.25;
+      margin-top: 1px;
+      word-break: break-word;
+    }
+    .sep {
+      border: 0;
+      border-top: 1px dashed #000000;
+      margin: 5px 0;
+    }
+    .sep-solid {
+      border: 0;
+      border-top: 1px solid #000000;
+      margin: 5px 0;
+    }
+    .doc-title {
+      font-size: ${is58 ? '10px' : '11px'};
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      text-align: center;
+      margin: 3px 0 1px;
+    }
+    .status-line {
+      text-align: center;
+      font-size: ${is58 ? '9px' : '9.5px'};
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.08em;
-      color: #111827;
+      margin: 2px 0;
     }
-    .doc-ref {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: ${isThermal ? '11px' : '12px'};
+    .cancelled-banner {
+      text-align: center;
       font-weight: 700;
-      margin-top: 2px;
-      word-break: break-word;
+      font-size: ${is58 ? '10.5px' : '12px'};
+      border: 1px dashed #000000;
+      padding: 2px 4px;
+      margin: 4px 0;
+      letter-spacing: 0.1em;
     }
-    .status-badge {
-      display: inline-block;
-      margin-top: 5px;
-      padding: 2px 8px;
-      font-size: 10px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      border: 1px solid #111827;
-      border-radius: 999px;
-      color: #111827;
-    }
-    .meta-table {
+    table.kv {
       width: 100%;
       border-collapse: collapse;
-      margin-bottom: ${isThermal ? '8px' : '14px'};
     }
-    .meta-table td {
-      padding: ${isThermal ? '2px 0' : '3px 8px 3px 0'};
+    table.kv td {
+      padding: 1.5px 0;
       vertical-align: top;
-      font-size: ${isThermal ? '10.5px' : '12px'};
+      font-size: ${baseFont};
     }
-    .meta-table td.label {
-      color: #4b5563;
-      width: ${isThermal ? '42%' : '34%'};
+    table.kv td.k {
+      width: ${is58 ? '40%' : '38%'};
+      padding-right: 4px;
       white-space: nowrap;
     }
-    .meta-table td.val {
-      color: #111827;
-      font-weight: 600;
+    table.kv td.v {
+      width: ${is58 ? '60%' : '62%'};
+      text-align: right;
       word-break: break-word;
-      text-align: ${isThermal ? 'right' : 'left'};
     }
-    .grid {
+    table.items {
       width: 100%;
       border-collapse: collapse;
-      margin: ${isThermal ? '8px 0' : '12px 0'};
     }
-    .grid th, .grid td {
-      border-top: 1px solid #d1d5db;
-      border-bottom: 1px solid #d1d5db;
-      padding: ${isThermal ? '4px 2px' : '7px 8px'};
-      font-size: ${isThermal ? '10.5px' : '12px'};
-      text-align: left;
-      vertical-align: top;
-    }
-    .grid th {
-      font-size: ${isThermal ? '9.5px' : '10.5px'};
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: #374151;
-      border-bottom: 1.5px solid #111827;
-      background: #f9fafb;
-    }
-    .grid .right { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .totals {
-      width: 100%;
-      border-collapse: collapse;
-      margin-top: ${isThermal ? '6px' : '12px'};
-    }
-    .totals td {
-      padding: ${isThermal ? '3px 0' : '5px 8px'};
-      font-size: ${isThermal ? '11px' : '12.5px'};
-      border-bottom: 1px solid #e5e7eb;
-    }
-    .totals td.right { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .totals tr.grand td {
-      font-weight: 800;
-      font-size: ${isThermal ? '12.5px' : '13.5px'};
-      border-top: 1.5px solid #111827;
-      border-bottom: 1.5px solid #111827;
-      background: #f9fafb;
-    }
-    .section-title {
-      font-size: 10.5px;
+    table.items th {
+      font-size: ${is58 ? '8.5px' : '9.5px'};
       font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: #374151;
-      margin: 12px 0 4px;
+      border-bottom: 1px dashed #000000;
+      padding: 2px 0 3px;
+      text-align: left;
+    }
+    table.items th.right, table.items td.right {
+      text-align: right;
+      white-space: nowrap;
+    }
+    table.items td {
+      padding: 2.5px 0;
+      vertical-align: top;
+      font-size: ${baseFont};
+      word-break: break-word;
+    }
+    table.items td.desc {
+      padding-right: 4px;
+    }
+    table.totals {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    table.totals td {
+      padding: 1.5px 0;
+      font-size: ${baseFont};
+      vertical-align: top;
+    }
+    table.totals td.amt {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    table.totals tr.grand td {
+      font-size: ${is58 ? '11px' : '12.5px'};
+      font-weight: 700;
+      padding: 3px 0;
+      border-top: 1px dashed #000000;
+      border-bottom: 1px dashed #000000;
     }
     .footer {
-      margin-top: ${isThermal ? '12px' : '24px'};
-      padding-top: 10px;
-      border-top: 1px dashed #6b7280;
-      font-size: ${isThermal ? '9.5px' : '11px'};
-      color: #4b5563;
+      margin-top: 6px;
       text-align: center;
+      font-size: ${is58 ? '8.5px' : '9.5px'};
+      line-height: 1.3;
       page-break-inside: avoid;
     }
+    .powered {
+      margin-top: 4px;
+      font-size: ${is58 ? '8px' : '8.5px'};
+      letter-spacing: 0.04em;
+    }
     @media print {
-      body { background: #ffffff !important; }
-      .doc { padding: 0 !important; max-width: none !important; width: 100% !important; }
-      tr { page-break-inside: avoid; }
+      html, body {
+        width: ${paper.id === 'THERMAL_58' ? '58mm' : '80mm'} !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+      }
+      .receipt {
+        width: 100% !important;
+        max-width: none !important;
+        padding: 0 !important;
+      }
+      tr, .header, .footer {
+        page-break-inside: avoid;
+      }
     }
   `;
 };
 
-const getBrandHeaderHtml = (activeBrand) => {
-  if (activeBrand?.logoUrl) {
-    return `<img class="brand-logo" src="${esc(activeBrand.logoUrl)}" alt="${esc(activeBrand.appName)}" /><div class="brand">${esc(activeBrand.appName)}</div>`;
+const buildReportStyles = (paper) => `
+  @page { size: ${paper.pageRule}; margin: ${paper.margin}; }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; background: #ffffff; color: #111827;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+    font-size: 12px; line-height: 1.45;
   }
-  if (activeBrand?.isCustomTenant) {
-    return `<div class="brand">${esc(activeBrand.appName)}</div>`;
-  }
-  return `<div class="brand"><span>${esc(DEFAULT_SAAS_BRAND.wordmarkLead)}</span><span style="border-bottom:2px solid #111827;padding-bottom:1px">${esc(DEFAULT_SAAS_BRAND.wordmarkAccent)}</span></div>`;
-};
-
-const buildBranchLine = (branch, showAddress = true) => {
-  if (!branch) return '';
-  const parts = [];
-  if (branch.name) parts.push(branch.name);
-  if (branch.city && !String(branch.name || '').toLowerCase().includes(String(branch.city).toLowerCase())) {
-    parts.push(branch.city);
-  }
-  if (showAddress && branch.address) parts.push(branch.address);
-  if (branch.phone) parts.push(`Ph: ${branch.phone}`);
-  if (branch.email) parts.push(branch.email);
-  return parts.join(' · ');
-};
+  .doc { width: 100%; max-width: 720px; margin: 0 auto; padding: 20px 24px; }
+  .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #111827; padding-bottom: 10px; margin-bottom: 14px; }
+  .brand { font-size: 18px; font-weight: 800; }
+  .branch-info { font-size: 11px; color: #374151; margin-top: 2px; }
+  .doc-kind { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+  table.meta-table, table.totals, table.grid { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+  table.meta-table td { padding: 3px 8px 3px 0; font-size: 12px; }
+  table.meta-table td.label { color: #4b5563; width: 34%; }
+  table.grid th, table.grid td { border-top: 1px solid #d1d5db; border-bottom: 1px solid #d1d5db; padding: 6px 8px; font-size: 11.5px; text-align: left; }
+  table.grid th { background: #f9fafb; border-bottom: 1.5px solid #111827; text-transform: uppercase; font-size: 10px; }
+  table.grid .right, table.totals .right { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  table.totals td { padding: 4px 8px; border-bottom: 1px solid #e5e7eb; }
+  table.totals tr.grand td { font-weight: 800; border-top: 1.5px solid #111827; border-bottom: 1.5px solid #111827; }
+  .footer { margin-top: 18px; padding-top: 8px; border-top: 1px dashed #6b7280; font-size: 10.5px; color: #4b5563; text-align: center; }
+  @media print { .doc { padding: 0 !important; } tr { page-break-inside: avoid; } }
+`;
 
 export const deriveReceiptStatusLabel = (status, balanceRemaining) => {
   const s = String(status || '').toUpperCase();
+  if (s === 'CANCELLED' || s === 'VOID') return 'CANCELLED';
   if (s === 'REFUNDED') return 'REFUNDED';
   if (s === 'FAILED') return 'FAILED';
   if (s === 'REJECTED') return 'REJECTED';
@@ -246,172 +367,191 @@ export const deriveReceiptStatusLabel = (status, balanceRemaining) => {
 };
 
 /**
- * Reusable Payment Receipt HTML template (A4 / A5 / 80mm Thermal).
- * Uses ONLY persisted transaction values; never fabricates missing fields or biometric PINs.
+ * Normalizes either a Payment Receipt or Invoice object into a single canonical
+ * thermal receipt view model so HTML printing and PDF generation share one source of truth.
  */
-export const buildPaymentReceiptHtml = (receipt = {}, { paperSize = 'A4' } = {}) => {
+export const normalizeThermalDocument = (input = {}, kind = 'RECEIPT', options = {}) => {
   const activeBrand = getTenantBrand(authService.getUser());
-  const sym = receipt.currencySymbol || '₹';
-  const branchLine = buildBranchLine(receipt.branch, receipt.showBranchAddress !== false);
-  const statusLabel = deriveReceiptStatusLabel(receipt.status, receipt.balanceRemaining);
-  const titleRef = receipt.receiptNumber || receipt.transactionId || 'Receipt';
+  const branchId = input.branch?._id || input.branchId?._id || (typeof input.branchId === 'string' ? input.branchId : null);
+  const prefs = { ...getCachedPrinterSettings(branchId), ...(options.settings || {}) };
+  const sym = input.currencySymbol || '₹';
+  const branch = input.branch || (input.branchId && typeof input.branchId === 'object' ? input.branchId : null) || null;
+  const gstin = input.gstNumber || input.gstin || branch?.gstin || '';
 
-  const metaRows = [
-    ['Receipt No.', receipt.receiptNumber || '—'],
-    ...(receipt.invoiceNumber && receipt.invoiceNumber !== 'N/A' ? [['Invoice Ref.', receipt.invoiceNumber]] : []),
-    ...(receipt.transactionId && receipt.transactionId !== receipt.receiptNumber ? [['Transaction ID', receipt.transactionId]] : []),
-    ['Date & Time (IST)', formatDateTime(receipt.date)],
-    ['Member', [receipt.member?.name || 'Member', receipt.member?.clientId ? `(${receipt.member.clientId})` : ''].filter(Boolean).join(' ')],
-    ...(receipt.member?.phone ? [['Phone', receipt.member.phone]] : []),
-    ...(receipt.service ? [['Plan / Service', receipt.service]] : []),
-    ...(receipt.membershipPeriod ? [['Validity', receipt.membershipPeriod]] : []),
-    ['Payment Method', receipt.paymentMethod || '—'],
-    ...(receipt.referenceNumber ? [['Payment Ref.', receipt.referenceNumber]] : []),
-    ['Received By', receipt.receivedBy || 'System'],
-  ];
+  const isInvoice = kind === 'INVOICE';
+  const rawStatus = input.status || (isInvoice ? 'PENDING' : 'PAID');
+  const balance = isInvoice ? Number(input.balanceAmount ?? 0) : Number(input.balanceRemaining ?? 0);
+  const statusLabel = deriveReceiptStatusLabel(rawStatus, balance);
 
-  const hasSubtotal = receipt.originalAmount !== undefined && receipt.originalAmount !== null;
-  const discountAmt = Number(receipt.discountAmount || 0);
-  const taxAmt = Number(receipt.taxAmount || 0);
-  const refundedAmt = Number(receipt.refundedAmount || 0);
+  const memberName =
+    input.member?.name ||
+    input.clientId?.name ||
+    input.clientProfileId?.name ||
+    input.userId?.name ||
+    '';
+  const memberId =
+    input.member?.clientId ||
+    input.clientProfileId?.clientId ||
+    input.clientId?.clientId ||
+    '';
+  const memberPhone =
+    input.member?.phone ||
+    input.clientId?.phone ||
+    input.clientProfileId?.phone ||
+    input.userId?.phone ||
+    '';
 
-  const totalRows = [
-    ...(hasSubtotal ? [['Original Amount', formatINR(receipt.originalAmount, sym), false]] : []),
-    ...(discountAmt > 0 ? [['Discount', `-${formatINR(discountAmt, sym)}`, false]] : []),
-    ...(taxAmt > 0 ? [[`Tax / GST${receipt.taxRate ? ` (${receipt.taxRate}%)` : ''}`, formatINR(taxAmt, sym), false]] : []),
-    ['Invoice / Plan Total', formatINR(receipt.invoiceTotal ?? receipt.amountPaidNow ?? 0, sym), false],
-    ['Amount Paid (This Receipt)', formatINR(receipt.amountPaidNow ?? 0, sym), true],
-    ...(receipt.totalPaidToDate !== undefined && receipt.totalPaidToDate !== null
-      ? [['Total Paid to Date', formatINR(receipt.totalPaidToDate, sym), false]]
-      : []),
-    ...(refundedAmt > 0 ? [['Refunded Amount', `-${formatINR(refundedAmt, sym)}`, false]] : []),
-    ['Outstanding Balance', formatINR(Math.max(0, Number(receipt.balanceRemaining ?? 0)), sym), true],
-  ];
+  const items = isInvoice
+    ? (Array.isArray(input.items) ? input.items : []).map((it) => ({
+        desc: it.title || it.description || 'Service',
+        qty: Number(it.quantity || 1),
+        amount: Number(it.amount || 0),
+      }))
+    : input.service
+      ? [{ desc: input.service, qty: 1, amount: Number(input.originalAmount ?? input.invoiceTotal ?? input.amountPaidNow ?? 0) }]
+      : [];
 
-  const footerText =
-    receipt.footer || `Thank you for training with ${activeBrand.appName}. Computer-generated receipt.`;
+  const subtotal = isInvoice
+    ? Number(input.subtotal ?? 0)
+    : input.originalAmount !== undefined && input.originalAmount !== null
+      ? Number(input.originalAmount)
+      : null;
+  const joiningFee = Number(input.joiningFee || 0);
+  const additionalCharges = Number(input.additionalCharges || 0);
+  const discount = Number(isInvoice ? (input.discount || 0) : (input.discountAmount || 0));
+  const taxRate = Number(input.taxRate || 0);
+  const taxAmount = Number(input.taxAmount || 0);
+  const grandTotal = Number(isInvoice ? (input.totalAmount ?? 0) : (input.invoiceTotal ?? input.amountPaidNow ?? 0));
+  const paidNow = Number(isInvoice ? (input.paidAmount ?? 0) : (input.amountPaidNow ?? 0));
+  const refundedAmount = Number(input.refundedAmount || 0);
 
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Payment Receipt - ${esc(titleRef)}</title>
-<style>${buildBaseStyles(paperSize)}</style>
-</head>
-<body>
-  <main class="doc">
-    <header class="header">
-      <div>
-        ${getBrandHeaderHtml(activeBrand)}
-        ${branchLine ? `<div class="branch-info">${esc(branchLine)}</div>` : ''}
-      </div>
-      <div>
-        <div class="doc-kind">Payment Receipt</div>
-        <div class="doc-ref">${esc(titleRef)}</div>
-        <div class="status-badge">${esc(statusLabel)}</div>
-      </div>
-    </header>
+  const docNumber = isInvoice
+    ? (input.invoiceNumber || '—')
+    : (input.receiptNumber || input.transactionId || '—');
 
-    <table class="meta-table">
-      <tbody>
-        ${metaRows
-          .map(([label, val]) => `<tr><td class="label">${esc(label)}</td><td class="val">${esc(val)}</td></tr>`)
-          .join('')}
-      </tbody>
-    </table>
-
-    <table class="totals">
-      <tbody>
-        ${totalRows
-          .map(
-            ([label, val, isGrand]) =>
-              `<tr class="${isGrand ? 'grand' : ''}"><td>${esc(label)}</td><td class="right">${esc(val)}</td></tr>`
-          )
-          .join('')}
-      </tbody>
-    </table>
-
-    <footer class="footer">
-      <div>${esc(footerText)}</div>
-      <div style="margin-top:4px;font-size:10px;color:#6b7280;">Printed on ${esc(formatDateTime(new Date()))} IST</div>
-    </footer>
-  </main>
-</body>
-</html>`;
+  return {
+    kind,
+    title:
+      statusLabel === 'REFUNDED'
+        ? 'REFUND RECEIPT'
+        : isInvoice
+          ? (taxAmount > 0 ? 'TAX INVOICE' : 'INVOICE / BILL')
+          : 'PAYMENT RECEIPT',
+    statusLabel,
+    isCancelled: statusLabel === 'CANCELLED',
+    sym,
+    gymName: activeBrand?.appName || DEFAULT_SAAS_BRAND.appName,
+    logoUrl: prefs.showLogo && activeBrand?.logoUrl ? activeBrand.logoUrl : '',
+    branchName: branch?.name || '',
+    branchAddress: prefs.showAddress ? [branch?.address, branch?.city].filter(Boolean).join(', ') : '',
+    branchContact: prefs.showContact ? [branch?.phone ? `Ph: ${branch.phone}` : '', branch?.email || ''].filter(Boolean).join(' | ') : '',
+    gstin,
+    docNumber,
+    invoiceRef: !isInvoice && input.invoiceNumber && input.invoiceNumber !== 'N/A' ? input.invoiceNumber : '',
+    transactionId: !isInvoice && input.transactionId && input.transactionId !== input.receiptNumber ? input.transactionId : '',
+    dateLabel: formatDateTime(isInvoice ? input.invoiceDate : input.date),
+    dueDateLabel: isInvoice && input.dueDate ? formatDate(input.dueDate) : '',
+    memberName,
+    memberId,
+    memberPhone: prefs.showMemberPhone ? memberPhone : '',
+    membershipPeriod: prefs.showMembershipValidity ? (input.membershipPeriod || '') : '',
+    paymentMethod: prefs.showPaymentMethod ? (input.paymentMethod || '') : '',
+    referenceNumber: input.referenceNumber || '',
+    receivedBy: input.receivedBy || input.createdBy?.name || '',
+    items,
+    subtotal,
+    joiningFee,
+    additionalCharges,
+    discount,
+    taxRate,
+    taxAmount,
+    showTaxBreakdown: prefs.showTaxBreakdown || taxAmount > 0, // preserve legally required tax info
+    grandTotal,
+    paidLabel: isInvoice ? 'Amount Paid' : 'Paid (This Receipt)',
+    paidNow,
+    totalPaidToDate: !isInvoice && input.totalPaidToDate !== undefined && input.totalPaidToDate !== null
+      ? Number(input.totalPaidToDate)
+      : null,
+    refundedAmount,
+    balance: Math.max(0, balance),
+    showBalance: prefs.showOutstandingBalance || balance > 0,
+    footer: input.footer || prefs.receiptFooter || `Thank you for training with ${activeBrand?.appName || 'us'}!`,
+    terms: prefs.termsAndConditions || '',
+    showPoweredBy: prefs.showPoweredBy !== false,
+    copies: Math.min(5, Math.max(1, Number(prefs.copies) || 1)),
+    printedAt: formatDateTime(new Date()),
+  };
 };
 
-/**
- * Reusable Tax / Service Invoice HTML template (A4 / A5).
- */
-export const buildInvoiceHtml = (invoice = {}, { paperSize = 'A4' } = {}) => {
-  const activeBrand = getTenantBrand(authService.getUser());
-  const sym = invoice.currencySymbol || '₹';
-  const branchLine = buildBranchLine(invoice.branchId, true);
-  const memberName = invoice.clientId?.name || invoice.clientProfileId?.name || 'Member';
-  const memberContact = invoice.clientId?.phone || invoice.clientProfileId?.phone || invoice.clientId?.email || '';
-
+const renderThermalHtml = (model, paper) => {
   const metaRows = [
-    ['Invoice Number', invoice.invoiceNumber || '—'],
-    ['Invoice Date (IST)', formatDateTime(invoice.invoiceDate)],
-    ...(invoice.dueDate ? [['Due Date', formatDate(invoice.dueDate)]] : []),
-    ['Bill To', [memberName, memberContact ? `(${memberContact})` : ''].filter(Boolean).join(' ')],
-    ...(invoice.paymentMethod ? [['Payment Method', invoice.paymentMethod]] : []),
+    [model.kind === 'INVOICE' ? 'Invoice No' : 'Receipt No', model.docNumber],
+    ...(model.invoiceRef ? [['Invoice Ref', model.invoiceRef]] : []),
+    ...(model.transactionId ? [['Txn ID', model.transactionId]] : []),
+    ['Date', model.dateLabel],
+    ...(model.dueDateLabel ? [['Due Date', model.dueDateLabel]] : []),
+    ...(model.memberName ? [['Member', model.memberId ? `${model.memberName} (${model.memberId})` : model.memberName]] : []),
+    ...(model.memberPhone ? [['Phone', model.memberPhone]] : []),
+    ...(model.membershipPeriod ? [['Validity', model.membershipPeriod]] : []),
+    ...(model.paymentMethod ? [['Method', model.paymentMethod]] : []),
+    ...(model.referenceNumber ? [['Ref No', model.referenceNumber]] : []),
+    ...(model.receivedBy ? [['Received By', model.receivedBy]] : []),
   ];
 
-  const items = Array.isArray(invoice.items) ? invoice.items : [];
   const totalRows = [
-    ['Subtotal', formatINR(invoice.subtotal, sym), false],
-    ...(Number(invoice.joiningFee || 0) > 0 ? [['Joining Fee', formatINR(invoice.joiningFee, sym), false]] : []),
-    ...(Number(invoice.additionalCharges || 0) > 0 ? [['Additional Charges', formatINR(invoice.additionalCharges, sym), false]] : []),
-    ...(Number(invoice.discount || 0) > 0 ? [['Discount', `-${formatINR(invoice.discount, sym)}`, false]] : []),
-    ...(Number(invoice.taxAmount || 0) > 0
-      ? [[`Tax / GST (${invoice.taxRate || 0}%)`, formatINR(invoice.taxAmount, sym), false]]
+    ...(model.subtotal !== null ? [['Subtotal', formatINR(model.subtotal, model.sym), false]] : []),
+    ...(model.joiningFee > 0 ? [['Joining Fee', formatINR(model.joiningFee, model.sym), false]] : []),
+    ...(model.additionalCharges > 0 ? [['Other Charges', formatINR(model.additionalCharges, model.sym), false]] : []),
+    ...(model.discount > 0 ? [['Discount', `-${formatINR(model.discount, model.sym)}`, false]] : []),
+    ...(model.showTaxBreakdown && model.taxAmount > 0
+      ? [[`GST / Tax${model.taxRate ? ` (${model.taxRate}%)` : ''}`, formatINR(model.taxAmount, model.sym), false]]
       : []),
-    ['Invoice Total', formatINR(invoice.totalAmount, sym), true],
-    ['Paid Amount', formatINR(invoice.paidAmount, sym), false],
-    ['Balance Due', formatINR(invoice.balanceAmount, sym), true],
+    ['TOTAL', formatINR(model.grandTotal, model.sym), true],
+    [model.paidLabel, formatINR(model.paidNow, model.sym), false],
+    ...(model.totalPaidToDate !== null && model.totalPaidToDate !== model.paidNow
+      ? [['Total Paid', formatINR(model.totalPaidToDate, model.sym), false]]
+      : []),
+    ...(model.refundedAmount > 0 ? [['Refunded', `-${formatINR(model.refundedAmount, model.sym)}`, false]] : []),
+    ...(model.showBalance ? [['Balance Due', formatINR(model.balance, model.sym), false]] : []),
   ];
 
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Invoice - ${esc(invoice.invoiceNumber || 'Document')}</title>
-<style>${buildBaseStyles(paperSize)}</style>
-</head>
-<body>
-  <main class="doc">
-    <header class="header">
-      <div>
-        ${getBrandHeaderHtml(activeBrand)}
-        ${branchLine ? `<div class="branch-info">${esc(branchLine)}</div>` : ''}
-      </div>
-      <div>
-        <div class="doc-kind">Tax / Service Invoice</div>
-        <div class="doc-ref">${esc(invoice.invoiceNumber || '—')}</div>
-        <div class="status-badge">${esc(invoice.status || 'PENDING')}</div>
-      </div>
-    </header>
+  const renderSingle = () => `
+  <main class="receipt">
+    <div class="center header">
+      ${model.logoUrl ? `<img class="logo" src="${esc(model.logoUrl)}" alt="${esc(model.gymName)}" />` : ''}
+      <div class="gym-name">${esc(model.gymName)}</div>
+      ${model.branchName ? `<div class="sub-line bold">${esc(model.branchName)}</div>` : ''}
+      ${model.branchAddress ? `<div class="sub-line">${esc(model.branchAddress)}</div>` : ''}
+      ${model.branchContact ? `<div class="sub-line">${esc(model.branchContact)}</div>` : ''}
+      ${model.gstin ? `<div class="sub-line">GSTIN: ${esc(model.gstin)}</div>` : ''}
+    </div>
+    <hr class="sep" />
+    <div class="doc-title">${esc(model.title)}</div>
+    ${model.isCancelled ? `<div class="cancelled-banner">*** CANCELLED ***</div>` : `<div class="status-line">[ ${esc(model.statusLabel)} ]</div>`}
+    <hr class="sep" />
 
-    <table class="meta-table">
+    <table class="kv">
       <tbody>
-        ${metaRows.map(([k, v]) => `<tr><td class="label">${esc(k)}</td><td class="val">${esc(v)}</td></tr>`).join('')}
+        ${metaRows.map(([k, v]) => `<tr><td class="k">${esc(k)}:</td><td class="v">${esc(v)}</td></tr>`).join('')}
       </tbody>
     </table>
 
     ${
-      items.length > 0
-        ? `<table class="grid">
-      <thead><tr><th>Item / Description</th><th class="right">Qty</th><th class="right">Amount</th></tr></thead>
+      model.items.length > 0
+        ? `<hr class="sep" />
+    <table class="items">
+      <thead>
+        <tr>
+          <th class="left">Item</th>
+          <th class="right">Qty</th>
+          <th class="right">Amt</th>
+        </tr>
+      </thead>
       <tbody>
-        ${items
+        ${model.items
           .map(
-            (item) =>
-              `<tr><td>${esc(item.title || item.description || 'Item')}</td><td class="right">${esc(
-                item.quantity || 1
-              )}</td><td class="right">${esc(formatINR(item.amount, sym))}</td></tr>`
+            (it) =>
+              `<tr><td class="desc">${esc(it.desc)}</td><td class="right">${esc(it.qty)}</td><td class="right">${esc(formatINR(it.amount, model.sym))}</td></tr>`
           )
           .join('')}
       </tbody>
@@ -419,25 +559,220 @@ export const buildInvoiceHtml = (invoice = {}, { paperSize = 'A4' } = {}) => {
         : ''
     }
 
+    <hr class="sep" />
     <table class="totals">
       <tbody>
         ${totalRows
-          .map(([k, v, bold]) => `<tr class="${bold ? 'grand' : ''}"><td>${esc(k)}</td><td class="right">${esc(v)}</td></tr>`)
+          .map(([k, v, bold]) => `<tr class="${bold ? 'grand' : ''}"><td>${esc(k)}</td><td class="amt">${esc(v)}</td></tr>`)
           .join('')}
       </tbody>
     </table>
+    <hr class="sep" />
 
-    <footer class="footer">
-      <div>${esc(`${activeBrand.appName} — Official System Generated Invoice`)}</div>
-      <div style="margin-top:4px;font-size:10px;color:#6b7280;">Printed on ${esc(formatDateTime(new Date()))} IST</div>
-    </footer>
-  </main>
-</body>
+    <div class="footer">
+      ${model.footer ? `<div>${esc(model.footer)}</div>` : ''}
+      ${model.terms ? `<div style="margin-top:2px;">${esc(model.terms)}</div>` : ''}
+      <div style="margin-top:2px;">Printed: ${esc(model.printedAt)} IST</div>
+      ${model.showPoweredBy ? `<div class="powered">Powered by GymOS</div>` : ''}
+    </div>
+  </main>`;
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>${esc(model.title)} - ${esc(model.docNumber)}</title>
+<style>${buildThermalStyles(paper)}</style>
+</head>
+<body>${renderSingle()}</body>
 </html>`;
 };
 
 /**
- * Reusable Report HTML template (A4 portrait / landscape-safe tables).
+ * Universal Payment Receipt HTML generator (defaults to 80mm thermal).
+ */
+export const buildPaymentReceiptHtml = (receipt = {}, options = {}) => {
+  const paper = resolvePaper(options.paperSize, receipt.branch?._id);
+  const model = normalizeThermalDocument(receipt, 'RECEIPT', options);
+  return renderThermalHtml(model, paper);
+};
+
+/**
+ * Universal Tax / Service Invoice HTML generator (defaults to 80mm thermal).
+ */
+export const buildInvoiceHtml = (invoice = {}, options = {}) => {
+  const paper = resolvePaper(options.paperSize, invoice.branchId?._id || invoice.branchId);
+  const model = normalizeThermalDocument(invoice, 'INVOICE', options);
+  return renderThermalHtml(model, paper);
+};
+
+/**
+ * Generates a real, standards-compliant PDF 1.4 Blob using exact thermal dimensions
+ * (80mm = 226.77pt or 58mm = 164.41pt) with automatic dynamic height and zero external dependencies.
+ */
+export const buildThermalPdfBlob = (input = {}, kind = 'RECEIPT', options = {}) => {
+  const paper = resolvePaper(options.paperSize, input.branch?._id || input.branchId?._id);
+  const model = normalizeThermalDocument(input, kind, options);
+  const widthPt = paper.pdfWidthPt;
+  const chars = paper.pdfCharsPerLine;
+  const marginX = 10;
+  const lineH = 11.5;
+
+  const sanitizePdfText = (s) =>
+    String(s ?? '')
+      .replace(/₹/g, 'Rs.')
+      .replace(/[^\x20-\x7E]/g, ' ')
+      .replace(/\\/g, '\\\\')
+      .replace(/\(/g, '\\(')
+      .replace(/\)/g, '\\)');
+
+  const wrapLine = (text, maxLen = chars) => {
+    const clean = String(text ?? '').replace(/₹/g, 'Rs.').trim();
+    if (!clean) return [''];
+    if (clean.length <= maxLen) return [clean];
+    const words = clean.split(/\s+/);
+    const lines = [];
+    let cur = '';
+    for (const w of words) {
+      if (!cur) cur = w;
+      else if (`${cur} ${w}`.length <= maxLen) cur = `${cur} ${w}`;
+      else {
+        lines.push(cur);
+        cur = w;
+      }
+    }
+    if (cur) lines.push(cur);
+    return lines;
+  };
+
+  const centerText = (t) => {
+    const s = String(t ?? '').replace(/₹/g, 'Rs.').trim();
+    if (s.length >= chars) return s.slice(0, chars);
+    const pad = Math.floor((chars - s.length) / 2);
+    return ' '.repeat(pad) + s;
+  };
+
+  const kvLine = (k, v) => {
+    const left = String(k);
+    const right = String(v ?? '').replace(/₹/g, 'Rs.');
+    const avail = chars - left.length - 1;
+    if (avail >= right.length) {
+      return `${left}${' '.repeat(chars - left.length - right.length)}${right}`;
+    }
+    return `${left}: ${right}`.slice(0, chars);
+  };
+
+  const dash = '-'.repeat(chars);
+  const rows = []; // { text, bold, size }
+  const push = (t, bold = false, size = 8.2) => {
+    for (const l of wrapLine(t)) rows.push({ text: l, bold, size });
+  };
+
+  rows.push({ text: centerText(model.gymName.toUpperCase()), bold: true, size: 10 });
+  if (model.branchName) rows.push({ text: centerText(model.branchName), bold: true, size: 8.2 });
+  if (model.branchAddress) push(model.branchAddress, false, 7.6);
+  if (model.branchContact) push(model.branchContact, false, 7.6);
+  if (model.gstin) rows.push({ text: centerText(`GSTIN: ${model.gstin}`), bold: false, size: 7.6 });
+
+  rows.push({ text: dash, bold: false, size: 8 });
+  rows.push({ text: centerText(model.title), bold: true, size: 9 });
+  rows.push({ text: centerText(model.isCancelled ? '*** CANCELLED ***' : `[ ${model.statusLabel} ]`), bold: true, size: 8 });
+  rows.push({ text: dash, bold: false, size: 8 });
+
+  rows.push({ text: kvLine(model.kind === 'INVOICE' ? 'Invoice No:' : 'Receipt No:', model.docNumber), bold: false, size: 8 });
+  if (model.invoiceRef) rows.push({ text: kvLine('Invoice Ref:', model.invoiceRef), bold: false, size: 8 });
+  rows.push({ text: kvLine('Date:', model.dateLabel), bold: false, size: 8 });
+  if (model.memberName) push(kvLine('Member:', model.memberId ? `${model.memberName} (${model.memberId})` : model.memberName), false, 8);
+  if (model.memberPhone) rows.push({ text: kvLine('Phone:', model.memberPhone), bold: false, size: 8 });
+  if (model.membershipPeriod) push(kvLine('Validity:', model.membershipPeriod), false, 8);
+  if (model.paymentMethod) rows.push({ text: kvLine('Method:', model.paymentMethod), bold: false, size: 8 });
+  if (model.referenceNumber) rows.push({ text: kvLine('Ref No:', model.referenceNumber), bold: false, size: 8 });
+  if (model.receivedBy) rows.push({ text: kvLine('Received By:', model.receivedBy), bold: false, size: 8 });
+
+  if (model.items.length > 0) {
+    rows.push({ text: dash, bold: false, size: 8 });
+    rows.push({ text: kvLine('ITEM (QTY)', 'AMOUNT'), bold: true, size: 7.8 });
+    for (const it of model.items) {
+      push(kvLine(`${it.desc} x${it.qty}`, formatAsciiINR(it.amount)), false, 8);
+    }
+  }
+
+  rows.push({ text: dash, bold: false, size: 8 });
+  if (model.subtotal !== null) rows.push({ text: kvLine('Subtotal', formatAsciiINR(model.subtotal)), bold: false, size: 8 });
+  if (model.joiningFee > 0) rows.push({ text: kvLine('Joining Fee', formatAsciiINR(model.joiningFee)), bold: false, size: 8 });
+  if (model.additionalCharges > 0) rows.push({ text: kvLine('Other Charges', formatAsciiINR(model.additionalCharges)), bold: false, size: 8 });
+  if (model.discount > 0) rows.push({ text: kvLine('Discount', `-${formatAsciiINR(model.discount)}`), bold: false, size: 8 });
+  if (model.showTaxBreakdown && model.taxAmount > 0) {
+    rows.push({ text: kvLine(`GST/Tax${model.taxRate ? ` (${model.taxRate}%)` : ''}`, formatAsciiINR(model.taxAmount)), bold: false, size: 8 });
+  }
+  rows.push({ text: kvLine('TOTAL', formatAsciiINR(model.grandTotal)), bold: true, size: 9 });
+  rows.push({ text: kvLine(model.paidLabel, formatAsciiINR(model.paidNow)), bold: false, size: 8.2 });
+  if (model.refundedAmount > 0) rows.push({ text: kvLine('Refunded', `-${formatAsciiINR(model.refundedAmount)}`), bold: false, size: 8 });
+  if (model.showBalance) rows.push({ text: kvLine('Balance Due', formatAsciiINR(model.balance)), bold: true, size: 8.2 });
+  rows.push({ text: dash, bold: false, size: 8 });
+
+  if (model.footer) {
+    for (const l of wrapLine(model.footer)) rows.push({ text: centerText(l), bold: false, size: 7.5 });
+  }
+  if (model.terms) {
+    for (const l of wrapLine(model.terms)) rows.push({ text: centerText(l), bold: false, size: 7.2 });
+  }
+  rows.push({ text: centerText(`Printed: ${model.printedAt} IST`), bold: false, size: 7.2 });
+  if (model.showPoweredBy) rows.push({ text: centerText('Powered by GymOS'), bold: false, size: 7.2 });
+
+  const heightPt = Math.max(180, rows.length * lineH + 28);
+  let stream = '';
+  let y = heightPt - 18;
+  for (const r of rows) {
+    const fontKey = r.bold ? '/F2' : '/F1';
+    stream += `BT ${fontKey} ${r.size} Tf 1 0 0 1 ${marginX} ${y.toFixed(2)} Tm (${sanitizePdfText(r.text)}) Tj ET\n`;
+    y -= lineH;
+  }
+
+  const objects = [
+    '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
+    '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj',
+    `3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 ${widthPt.toFixed(2)} ${heightPt.toFixed(2)}] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >> endobj`,
+    '4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Courier >> endobj',
+    '5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold >> endobj',
+    `6 0 obj << /Length ${stream.length} >> stream\n${stream}endstream endobj`,
+  ];
+
+  let pdf = '%PDF-1.4\n';
+  const offsets = [0];
+  for (const obj of objects) {
+    offsets.push(pdf.length);
+    pdf += `${obj}\n`;
+  }
+  const xrefPos = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (let i = 1; i <= objects.length; i += 1) {
+    pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+  }
+  pdf += `trailer << /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`;
+
+  return new Blob([pdf], { type: 'application/pdf' });
+};
+
+export const downloadThermalPdf = (input = {}, kind = 'RECEIPT', options = {}) => {
+  const blob = buildThermalPdfBlob(input, kind, options);
+  const paper = resolvePaper(options.paperSize, input.branch?._id || input.branchId?._id);
+  const baseName = String(input.invoiceNumber || input.receiptNumber || input.transactionId || kind.toLowerCase()).replace(/[^A-Za-z0-9_-]/g, '_');
+  const filename = options.filename || `${baseName}-${paper.id === 'THERMAL_58' ? '58mm' : '80mm'}.pdf`;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  return { filename, widthPt: paper.pdfWidthPt };
+};
+
+/**
+ * Reusable Report HTML template (A4 portrait for full-size accounting/statutory reports).
  */
 export const buildReportHtml = ({
   title = 'Report',
@@ -450,19 +785,20 @@ export const buildReportHtml = ({
   paperSize = 'A4',
 } = {}) => {
   const activeBrand = getTenantBrand(authService.getUser());
+  const paper = PAPER_SIZES[paperSize] || PAPER_SIZES.A4;
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>${esc(title)}</title>
-<style>${buildBaseStyles(paperSize)}</style>
+<style>${buildReportStyles(paper)}</style>
 </head>
 <body>
   <main class="doc">
     <header class="header">
       <div>
-        ${getBrandHeaderHtml(activeBrand)}
+        <div class="brand">${esc(activeBrand?.appName || DEFAULT_SAAS_BRAND.appName)}</div>
         ${subtitle ? `<div class="branch-info">${esc(subtitle)}</div>` : ''}
       </div>
       <div>
@@ -470,44 +806,16 @@ export const buildReportHtml = ({
         <div class="branch-info">${esc(formatDateTime(new Date()))} IST</div>
       </div>
     </header>
-
-    ${
-      metaRows.length > 0
-        ? `<table class="meta-table"><tbody>${metaRows
-            .map(([k, v]) => `<tr><td class="label">${esc(k)}</td><td class="val">${esc(v)}</td></tr>`)
-            .join('')}</tbody></table>`
-        : ''
-    }
-
-    ${
-      summaryRows.length > 0
-        ? `<table class="totals"><tbody>${summaryRows
-            .map(([k, v, bold]) => `<tr class="${bold ? 'grand' : ''}"><td>${esc(k)}</td><td class="right">${esc(v)}</td></tr>`)
-            .join('')}</tbody></table>`
-        : ''
-    }
-
+    ${metaRows.length > 0 ? `<table class="meta-table"><tbody>${metaRows.map(([k, v]) => `<tr><td class="label">${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</tbody></table>` : ''}
+    ${summaryRows.length > 0 ? `<table class="totals"><tbody>${summaryRows.map(([k, v, bold]) => `<tr class="${bold ? 'grand' : ''}"><td>${esc(k)}</td><td class="right">${esc(v)}</td></tr>`).join('')}</tbody></table>` : ''}
     ${
       columns.length > 0 && rows.length > 0
-        ? `<table class="grid">
-      <thead><tr>${columns.map((c) => `<th class="${c.align === 'right' ? 'right' : ''}">${esc(c.label)}</th>`).join('')}</tr></thead>
-      <tbody>
-        ${rows
-          .map(
-            (r) =>
-              `<tr>${columns
-                .map((c) => `<td class="${c.align === 'right' ? 'right' : ''}">${esc(r[c.key] ?? '—')}</td>`)
-                .join('')}</tr>`
-          )
-          .join('')}
-      </tbody>
-    </table>`
+        ? `<table class="grid"><thead><tr>${columns.map((c) => `<th class="${c.align === 'right' ? 'right' : ''}">${esc(c.label)}</th>`).join('')}</tr></thead><tbody>${rows
+            .map((r) => `<tr>${columns.map((c) => `<td class="${c.align === 'right' ? 'right' : ''}">${esc(r[c.key] ?? '—')}</td>`).join('')}</tr>`)
+            .join('')}</tbody></table>`
         : '<p style="font-size:12px;color:#6b7280;margin:16px 0;">No records available for this report.</p>'
     }
-
-    <footer class="footer">
-      <div>${esc(footer || `${activeBrand.appName} — Official System Generated Report`)}</div>
-    </footer>
+    <footer class="footer">${esc(footer || `${activeBrand?.appName || 'GymOS'} — Official System Generated Report`)}</footer>
   </main>
 </body>
 </html>`;
@@ -518,7 +826,7 @@ let isPrinting = false;
 
 /**
  * Print an isolated HTML document using a hidden iframe.
- * Never prints the surrounding GymOS application shell and never relies on popups.
+ * Waits for logos/images before opening the print dialog.
  */
 export const printDocumentHtml = (html) => {
   if (!html || typeof document === 'undefined') return false;
@@ -540,27 +848,53 @@ export const printDocumentHtml = (html) => {
       try {
         if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
       } catch {
-        // Ignore teardown race
+        // ignore teardown race
       }
       isPrinting = false;
     }, 300);
   };
 
   iframe.onload = () => {
-    try {
-      const win = iframe.contentWindow;
-      if (!win) {
-        cleanup();
-        return;
-      }
-      win.onafterprint = cleanup;
-      win.focus();
-      win.print();
-      // Fallback cleanup in case onafterprint doesn't fire (some browsers / cancelled dialogs)
-      setTimeout(cleanup, 1500);
-    } catch {
+    const win = iframe.contentWindow;
+    const doc = iframe.contentDocument || win?.document;
+    if (!win || !doc) {
       cleanup();
+      return;
     }
+    const triggerPrint = () => {
+      try {
+        win.onafterprint = cleanup;
+        win.focus();
+        win.print();
+        setTimeout(cleanup, 1500);
+      } catch {
+        cleanup();
+      }
+    };
+    const imgs = Array.from(doc.images || []);
+    if (imgs.length === 0) {
+      triggerPrint();
+      return;
+    }
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      triggerPrint();
+    };
+    let pending = imgs.length;
+    const onLoadOrErr = () => {
+      pending -= 1;
+      if (pending <= 0) done();
+    };
+    imgs.forEach((img) => {
+      if (img.complete) onLoadOrErr();
+      else {
+        img.addEventListener('load', onLoadOrErr, { once: true });
+        img.addEventListener('error', onLoadOrErr, { once: true });
+      }
+    });
+    setTimeout(done, 1200);
   };
 
   document.body.appendChild(iframe);
@@ -575,9 +909,6 @@ export const printDocumentHtml = (html) => {
   return true;
 };
 
-/**
- * Download printable HTML document directly.
- */
 export const downloadDocumentHtml = (html, filename = 'document.html') => {
   const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
