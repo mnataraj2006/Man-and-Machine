@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import platformService from '../../services/platformService';
+import { BiometricFleetGovernancePanel } from './PlatformPhase4Panels.jsx';
 import {
   Activity,
   AlertTriangle,
@@ -864,6 +865,9 @@ export default function PlatformDevicesView({
           </form>
         </div>
       )}
+      <div className="pt-4 border-t border-[var(--border-secondary)]">
+        <BiometricFleetGovernancePanel />
+      </div>
     </div>
   );
 }

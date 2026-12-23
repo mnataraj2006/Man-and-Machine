@@ -95,7 +95,7 @@ router.get('/devices/:id', requirePlatformPermission('VIEW_DEVICE_FLEET'), platf
 router.post('/devices/:id/commands', requirePlatformPermission('MANAGE_DEVICE_FLEET'), platformController.queueDeviceCommand);
 router.post('/devices/:id/enable', requirePlatformPermission('MANAGE_DEVICE_FLEET'), platformController.enableDevice);
 router.post('/devices/:id/disable', requirePlatformPermission('MANAGE_DEVICE_FLEET'), requireStepUp('DEVICE_DISABLE'), platformController.disableDevice);
-router.post('/commands/:id/retry', requirePlatformPermission('MANAGE_DEVICE_FLEET'), platformController.retryDeviceCommand);
+router.post('/commands/:id/retry', requirePlatformPermission('MANAGE_DEVICE_FLEET'), requireStepUp('FAILED_JOB_RETRY'), platformController.retryDeviceCommand);
 router.post('/bridges/:id/revoke', requirePlatformPermission('MANAGE_DEVICE_FLEET'), requireStepUp('BRIDGE_CREDENTIAL_REVOKE'), platformController.revokeBridge);
 
 // Support Tickets

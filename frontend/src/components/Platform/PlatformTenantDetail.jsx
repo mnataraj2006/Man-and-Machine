@@ -21,6 +21,7 @@ import {
   CustomerOffboardingPanel,
   TenantDataExportPanel,
 } from './PlatformPhase2Panels.jsx';
+import { TenantStorageLifecyclePanel } from './PlatformPhase4Panels.jsx';
 
 const formatCurrency = (val) => `₹${Number(val || 0).toLocaleString('en-IN')}`;
 const formatDate = (val) =>
@@ -565,6 +566,9 @@ export default function PlatformTenantDetail({
               ))}
             </div>
           )}
+          <div className="pt-4 border-t border-[var(--border-secondary)]">
+            <TenantStorageLifecyclePanel tenantId={tenantId} />
+          </div>
         </div>
       )}
 
