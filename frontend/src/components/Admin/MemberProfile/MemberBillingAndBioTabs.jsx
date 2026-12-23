@@ -22,6 +22,15 @@ const authHeaders = () => ({
 const fmtDate = (d) =>
   d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
 
+const sanitizeBillingError = (rawMessage, fallback = 'Unable to load billing information. Please try again.') => {
+  const msg = String(rawMessage || '').trim();
+  if (!msg) return fallback;
+  if (/strictpopulate|cannot populate path|mongoose|mongodb|mongoserver|cast to objectid|e11000|stack trace/i.test(msg)) {
+    return fallback;
+  }
+  return msg;
+};
+
 /* -------------------------------------------------------------------------- */
 /* MEMBERSHIPS TAB                                                            */
 /* -------------------------------------------------------------------------- */
@@ -103,7 +112,9 @@ export function MemberMembershipsTab({
             <div>
               <span className="text-[var(--text-muted)] block">Plan amount</span>
               <span className="font-medium text-[var(--text-primary)]">
-                {currencySymbol}{Number(currentMembership.totalAmount ?? currentMembership.amount ?? 0).toLocaleString('en-IN')}
+                {currentMembership.feeStatus === 'NOT_RECORDED'
+                  ? 'Not recorded'
+                  : `${currencySymbol}${Number(currentMembership.finalAmount ?? currentMembership.totalAmount ?? currentMembership.amount ?? 0).toLocaleString('en-IN')}`}
               </span>
             </div>
             <div>
@@ -111,7 +122,7 @@ export function MemberMembershipsTab({
               <span className="font-medium text-[var(--text-primary)]">
                 {currentMembership.feeStatus === 'NOT_RECORDED'
                   ? 'Not recorded'
-                  : `${currencySymbol}${Number(currentMembership.amountPaid ?? 0).toLocaleString('en-IN')}`}
+                  : `${currencySymbol}${Number(currentMembership.paidAmount ?? currentMembership.amountPaid ?? 0).toLocaleString('en-IN')}`}
               </span>
             </div>
             <div>
@@ -161,7 +172,9 @@ export function MemberMembershipsTab({
                     <td className="py-2.5 px-3 text-[var(--text-secondary)]">{fmtDate(m.startDate)}</td>
                     <td className="py-2.5 px-3 text-[var(--text-secondary)]">{fmtDate(m.expiryDate)}</td>
                     <td className="py-2.5 px-3 text-[var(--text-secondary)]">
-                      {currencySymbol}{Number(m.totalAmount ?? m.amount ?? 0).toLocaleString('en-IN')}
+                      {m.feeStatus === 'NOT_RECORDED'
+                        ? 'Not recorded'
+                        : `${currencySymbol}${Number(m.finalAmount ?? m.totalAmount ?? m.amount ?? 0).toLocaleString('en-IN')}`}
                     </td>
                     <td className="py-2.5 px-3 text-[var(--text-secondary)]">{m.branchId?.name || '—'}</td>
                     <td className="py-2.5 px-3">
@@ -183,14 +196,15 @@ export function MemberMembershipsTab({
 /* -------------------------------------------------------------------------- */
 /* PAYMENTS & BILLING TAB                                                     */
 /* -------------------------------------------------------------------------- */
-export function MemberPaymentsTab({ memberId, onNavigate }) {
+export function MemberPaymentsTab({ memberId, onNavigate, refreshKey = 0 }) {
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('ALL');
   const [page, setPage] = useState(1);
 
-  const loadPayments = useCallback(async () => {
+  const loadPayments = useCallback(async (signal) => {
+    if (!memberId) return;
     setLoading(true);
     setError('');
     try {
@@ -201,29 +215,37 @@ export function MemberPaymentsTab({ memberId, onNavigate }) {
       }).toString();
       const res = await fetch(`${API_BASE_URL}/admin/clients/${memberId}/payments-360?${qs}`, {
         headers: authHeaders(),
+        signal,
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.message || 'Unable to load payments.');
-      setData(json);
+      if (!res.ok) {
+        throw new Error(sanitizeBillingError(json.message, 'Unable to load payment and billing records. Please try again.'));
+      }
+      if (!signal?.aborted) setData(json);
     } catch (err) {
-      setError(err.message || 'Failed to load payment history.');
+      if (err?.name === 'AbortError') return;
+      setData(null);
+      setError(sanitizeBillingError(err?.message, 'Unable to load payment and billing records. Please try again.'));
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
-  }, [memberId, status, page]);
+  }, [memberId, status, page, refreshKey]);
 
   useEffect(() => {
-    loadPayments();
+    const controller = new AbortController();
+    loadPayments(controller.signal);
+    return () => controller.abort();
   }, [loadPayments]);
 
   const sym = data?.currencySymbol || '₹';
-  const sum = data?.summary || {};
+  const sum = data?.summary || null;
+  const hasSummary = Boolean(!loading && !error && sum);
 
   const exportCsv = () => {
     const rows = data?.payments || [];
     if (!rows.length) return;
     const csv = [
-      ['Date', 'Amount', 'Method', 'Plan', 'Invoice', 'Receipt', 'Status', 'Branch'].join(','),
+      ['Date', 'Amount', 'Method', 'Plan', 'Invoice', 'Receipt', 'Recorded By', 'Status', 'Branch'].join(','),
       ...rows.map((p) =>
         [
           fmtDate(p.date || p.createdAt),
@@ -232,6 +254,7 @@ export function MemberPaymentsTab({ memberId, onNavigate }) {
           p.membershipId?.planName || '',
           p.invoiceId?.invoiceNumber || '',
           p.receiptNumber || '',
+          p.recordedByName || p.createdBy?.name || p.approvedBy?.name || 'System',
           p.status || '',
           p.branchId?.name || '',
         ]
@@ -251,36 +274,87 @@ export function MemberPaymentsTab({ memberId, onNavigate }) {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 min-w-0">
       {error && (
-        <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-[var(--danger)]">{error}</div>
+        <div
+          role="alert"
+          className="p-4 rounded-lg bg-red-500/10 border border-red-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="flex items-start gap-2.5 text-xs text-[var(--danger)]">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{error}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => loadPayments()}
+            disabled={loading}
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer disabled:opacity-50 shrink-0"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span>Retry</span>
+          </button>
+        </div>
       )}
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3.5">
+      <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3.5 min-w-0">
           <div className="text-xs text-[var(--text-muted)]">Total verified payments</div>
-          <div className="text-lg font-semibold text-[var(--text-primary)] mt-0.5">
-            {sym}{Number(sum.totalVerifiedPayments ?? 0).toLocaleString('en-IN')}
+          <div className="text-lg font-semibold text-[var(--text-primary)] mt-0.5 break-words">
+            {loading ? (
+              <span className="inline-block h-6 w-20 rounded bg-[var(--bg-elevated)] animate-pulse" />
+            ) : hasSummary ? (
+              `${sym}${Number(sum.totalVerifiedPayments ?? 0).toLocaleString('en-IN')}`
+            ) : (
+              'Unavailable'
+            )}
           </div>
+          {hasSummary && Number(sum.pendingPaymentsTotal || 0) > 0 && (
+            <div className="text-[11px] text-[var(--warning)] mt-0.5">
+              {sym}{Number(sum.pendingPaymentsTotal).toLocaleString('en-IN')} pending verification
+            </div>
+          )}
         </div>
-        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3.5">
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3.5 min-w-0">
           <div className="text-xs text-[var(--text-muted)]">Outstanding dues</div>
-          <div className="text-lg font-semibold text-[var(--text-primary)] mt-0.5">
-            {sym}{Number(sum.outstandingDues ?? 0).toLocaleString('en-IN')}
+          <div className="text-lg font-semibold text-[var(--text-primary)] mt-0.5 break-words">
+            {loading ? (
+              <span className="inline-block h-6 w-20 rounded bg-[var(--bg-elevated)] animate-pulse" />
+            ) : hasSummary ? (
+              `${sym}${Number(sum.outstandingDues ?? 0).toLocaleString('en-IN')}`
+            ) : (
+              'Unavailable'
+            )}
           </div>
+          {hasSummary && Number(sum.advanceCredit || 0) > 0 && (
+            <div className="text-[11px] text-[var(--success)] mt-0.5">
+              Advance credit: {sym}{Number(sum.advanceCredit).toLocaleString('en-IN')}
+            </div>
+          )}
         </div>
-        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3.5">
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3.5 min-w-0">
           <div className="text-xs text-[var(--text-muted)]">Last payment</div>
-          <div className="text-sm font-semibold text-[var(--text-primary)] mt-0.5">
-            {sum.lastPaymentAmount !== null && sum.lastPaymentAmount !== undefined
-              ? `${sym}${Number(sum.lastPaymentAmount).toLocaleString('en-IN')} · ${fmtDate(sum.lastPaymentDate)}`
-              : 'No verified payments'}
+          <div className="text-sm font-semibold text-[var(--text-primary)] mt-0.5 break-words">
+            {loading ? (
+              <span className="inline-block h-5 w-28 rounded bg-[var(--bg-elevated)] animate-pulse" />
+            ) : !hasSummary ? (
+              'Unavailable'
+            ) : sum.lastPaymentAmount !== null && sum.lastPaymentAmount !== undefined ? (
+              `${sym}${Number(sum.lastPaymentAmount).toLocaleString('en-IN')} · ${fmtDate(sum.lastPaymentDate)}`
+            ) : (
+              'No verified payments'
+            )}
           </div>
         </div>
-        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3.5">
+        <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-lg p-3.5 min-w-0">
           <div className="text-xs text-[var(--text-muted)]">Refunds / Adjustments</div>
-          <div className="text-lg font-semibold text-[var(--text-primary)] mt-0.5">
-            {sym}{Number(sum.refundsTotal ?? 0).toLocaleString('en-IN')}
+          <div className="text-lg font-semibold text-[var(--text-primary)] mt-0.5 break-words">
+            {loading ? (
+              <span className="inline-block h-6 w-16 rounded bg-[var(--bg-elevated)] animate-pulse" />
+            ) : hasSummary ? (
+              `${sym}${Number(sum.refundsTotal ?? 0).toLocaleString('en-IN')}`
+            ) : (
+              'Unavailable'
+            )}
           </div>
         </div>
       </div>
@@ -299,10 +373,12 @@ export function MemberPaymentsTab({ memberId, onNavigate }) {
               <option value="ALL">All statuses</option>
               <option value="PAID">Paid</option>
               <option value="PENDING">Pending</option>
+              <option value="PENDING_APPROVAL">Pending Approval</option>
+              <option value="REFUNDED">Refunded</option>
               <option value="FAILED">Failed</option>
             </select>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {onNavigate && (
               <button
                 type="button"
@@ -315,7 +391,7 @@ export function MemberPaymentsTab({ memberId, onNavigate }) {
             <button
               type="button"
               onClick={exportCsv}
-              disabled={!(data?.payments?.length)}
+              disabled={!(data?.payments?.length) || loading || Boolean(error)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] cursor-pointer disabled:opacity-40"
             >
               <Download className="w-3.5 h-3.5" />
@@ -326,11 +402,15 @@ export function MemberPaymentsTab({ memberId, onNavigate }) {
 
         {loading ? (
           <div className="p-8 text-center text-xs text-[var(--text-muted)]">Loading payment history...</div>
+        ) : error ? (
+          <div className="p-8 text-center text-xs text-[var(--text-muted)]">
+            Payment history could not be loaded. Use the retry button above to try again.
+          </div>
         ) : !(data?.payments?.length) ? (
           <div className="p-8 text-center text-xs text-[var(--text-muted)]">No recorded payment transactions found.</div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-left text-xs min-w-[680px]">
               <thead>
                 <tr className="border-b border-[var(--border-primary)] bg-[var(--bg-elevated)] text-[var(--text-muted)]">
                   <th className="py-2.5 px-3 font-medium">Date</th>
@@ -349,13 +429,20 @@ export function MemberPaymentsTab({ memberId, onNavigate }) {
                     <td className="py-2.5 px-3 text-[var(--text-primary)]">{fmtDate(p.date || p.createdAt)}</td>
                     <td className="py-2.5 px-3 font-semibold text-[var(--text-primary)]">
                       {sym}{Number(p.amount ?? 0).toLocaleString('en-IN')}
+                      {Number(p.refundedAmount || 0) > 0 && (
+                        <div className="text-[11px] font-normal text-[var(--danger)]">
+                          Refunded: {sym}{Number(p.refundedAmount).toLocaleString('en-IN')}
+                        </div>
+                      )}
                     </td>
                     <td className="py-2.5 px-3 text-[var(--text-secondary)]">{p.paymentMethod || '—'}</td>
                     <td className="py-2.5 px-3 text-[var(--text-secondary)]">{p.membershipId?.planName || '—'}</td>
                     <td className="py-2.5 px-3 text-[var(--text-secondary)]">
                       {p.invoiceId?.invoiceNumber || p.receiptNumber || '—'}
                     </td>
-                    <td className="py-2.5 px-3 text-[var(--text-secondary)]">{p.recordedBy?.name || 'System'}</td>
+                    <td className="py-2.5 px-3 text-[var(--text-secondary)]">
+                      {p.recordedByName || p.createdBy?.name || p.approvedBy?.name || p.recordedBy?.name || 'System'}
+                    </td>
                     <td className="py-2.5 px-3">
                       <span className="px-2 py-0.5 rounded-full text-[11px] bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--text-secondary)]">
                         {p.status}
@@ -765,12 +852,14 @@ export function MemberBiometricsTab({ memberId, onNavigate, onRefreshProfile }) 
 export function MemberActivityTab({ memberId }) {
   const [loading, setLoading] = useState(true);
   const [events, setEvents] = useState([]);
+  const [error, setError] = useState('');
   const [category, setCategory] = useState('ALL');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
-  const loadActivity = useCallback(async () => {
+  const loadActivity = useCallback(async (signal) => {
     setLoading(true);
+    setError('');
     try {
       const qs = new URLSearchParams({
         category,
@@ -779,16 +868,26 @@ export function MemberActivityTab({ memberId }) {
       }).toString();
       const res = await fetch(`${API_BASE_URL}/admin/clients/${memberId}/activity-360?${qs}`, {
         headers: authHeaders(),
+        signal,
       });
       const json = await res.json().catch(() => ({}));
-      if (res.ok) setEvents(json.events || []);
+      if (!res.ok) {
+        throw new Error(sanitizeBillingError(json.message, 'Unable to load activity history. Please try again.'));
+      }
+      if (!signal?.aborted) setEvents(json.events || []);
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+      setEvents([]);
+      setError(sanitizeBillingError(err?.message, 'Unable to load activity history. Please try again.'));
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [memberId, category, startDate, endDate]);
 
   useEffect(() => {
-    loadActivity();
+    const controller = new AbortController();
+    loadActivity(controller.signal);
+    return () => controller.abort();
   }, [loadActivity]);
 
   return (
@@ -823,6 +922,18 @@ export function MemberActivityTab({ memberId }) {
 
       {loading ? (
         <div className="p-8 text-center text-xs text-[var(--text-muted)]">Loading activity timeline...</div>
+      ) : error ? (
+        <div className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[var(--danger)]">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => loadActivity()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-primary)] text-[var(--text-primary)] cursor-pointer shrink-0"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Retry</span>
+          </button>
+        </div>
       ) : events.length === 0 ? (
         <div className="p-8 text-center text-xs text-[var(--text-muted)]">No recorded events match the selected filters.</div>
       ) : (

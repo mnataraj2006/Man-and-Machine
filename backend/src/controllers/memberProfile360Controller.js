@@ -21,6 +21,7 @@ const biometricEnrollmentService = require('../services/biometricEnrollmentServi
 const biometricDeviceSyncService = require('../services/biometricDeviceSyncService');
 const biometricAccessControlService = require('../services/biometricAccessControlService');
 const { evaluateClientMembershipEligibility } = require('../services/membershipEligibilityService');
+const { computeMemberBillingSummary, VERIFIED_PAYMENT_STATUSES } = require('../services/membershipFinancialService');
 
 async function resolveMemberIdentity(req, id) {
   if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -71,10 +72,15 @@ async function resolveMemberIdentity(req, id) {
   if (profile?._id) orClauses.push({ clientProfileId: profile._id });
   const identityQuery = orClauses.length === 1 ? orClauses[0] : { $or: orClauses };
 
+  const invoiceOrClauses = [];
+  if (user?._id) invoiceOrClauses.push({ clientId: user._id });
+  if (profile?._id) invoiceOrClauses.push({ clientProfileId: profile._id });
+  const invoiceIdentityQuery = invoiceOrClauses.length === 1 ? invoiceOrClauses[0] : { $or: invoiceOrClauses };
+
   const tenant = tenantId ? await Tenant.findById(tenantId).select('name config.timezone config.currencySymbol').lean() : null;
   const timezone = tenant?.config?.timezone || 'Asia/Kolkata';
 
-  return { user, profile, tenantId, branchId, identityQuery, timezone, tenant };
+  return { user, profile, tenantId, branchId, identityQuery, invoiceIdentityQuery, timezone, tenant };
 }
 
 function getDateKeyInTz(dateInput, tz = 'Asia/Kolkata') {
@@ -118,7 +124,7 @@ function computeMembershipStatusSummary(memberships = []) {
  */
 const getMemberProfile360 = async (req, res, next) => {
   try {
-    const { user, profile, tenantId, branchId, identityQuery, timezone, tenant } = await resolveMemberIdentity(
+    const { user, profile, tenantId, branchId, identityQuery, invoiceIdentityQuery, timezone, tenant } = await resolveMemberIdentity(
       req,
       req.params.id
     );
@@ -134,7 +140,7 @@ const getMemberProfile360 = async (req, res, next) => {
 
     const [
       memberships,
-      verifiedPayments,
+      allPayments,
       invoices,
       attendancesRecent,
       monthVisits,
@@ -149,15 +155,15 @@ const getMemberProfile360 = async (req, res, next) => {
       Membership.find({ ...identityQuery, tenantId })
         .sort({ expiryDate: -1, createdAt: -1 })
         .populate('branchId', 'name city code')
-        .populate('planId', 'name durationDays price')
+        .populate('planId', 'name durationDays price isFree')
         .populate('renewedBy', 'name role')
         .lean(),
-      Payment.find({ ...identityQuery, tenantId, status: { $in: ['PAID', 'COMPLETED', 'SUCCESS'] } })
+      Payment.find({ ...identityQuery, tenantId })
         .sort({ date: -1, createdAt: -1 })
-        .select('amount date paymentMethod receiptNumber membershipId isImported')
+        .select('amount refundedAmount status date createdAt paymentMethod receiptNumber membershipId invoiceId sourceOrigin')
         .lean(),
-      Invoice.find({ ...identityQuery, tenantId, status: { $in: ['UNPAID', 'PARTIAL', 'PARTIALLY_PAID', 'PENDING'] } })
-        .select('totalAmount amountPaid balanceDue status membershipId')
+      Invoice.find({ ...invoiceIdentityQuery, tenantId })
+        .select('totalAmount discount paidAmount refundedAmount balanceAmount status membershipId invoiceDate dueDate')
         .lean(),
       Attendance.find({ ...identityQuery, tenantId })
         .sort({ checkInTime: -1, date: -1 })
@@ -204,48 +210,39 @@ const getMemberProfile360 = async (req, res, next) => {
     const { activeMembership, currentMembership, derivedStatus, remainingDays } =
       computeMembershipStatusSummary(memberships);
 
-    const lastPayment = verifiedPayments[0] || null;
-    const totalVerifiedPayments = verifiedPayments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
-    const verifiedPaymentsCount = verifiedPayments.length;
-    const paidMembershipIds = new Set(verifiedPayments.map((p) => String(p.membershipId || '')).filter(Boolean));
+    const refundOr = [];
+    const paymentIds = allPayments.map((p) => p._id).filter(Boolean);
+    const invoiceIds = invoices.map((i) => i._id).filter(Boolean);
+    const membershipIds = memberships.map((m) => m._id).filter(Boolean);
+    if (paymentIds.length > 0) refundOr.push({ paymentId: { $in: paymentIds } });
+    if (invoiceIds.length > 0) refundOr.push({ invoiceId: { $in: invoiceIds } });
+    if (membershipIds.length > 0) refundOr.push({ membershipId: { $in: membershipIds } });
+    const refunds =
+      refundOr.length > 0
+        ? await RefundRecord.find({ tenantId, $or: refundOr })
+            .select('paymentId invoiceId membershipId requestedAmount settledAmount status reason createdAt')
+            .lean()
+        : [];
 
-    const importedPaymentsTotal = memberships.reduce((sum, ms) => {
-      if (paidMembershipIds.has(String(ms._id))) return sum;
-      if (ms.feeStatus === 'NOT_RECORDED' || ms.feeNotRecorded) return sum;
-      if (Number(ms.amountPaid || 0) > 0 && (ms.isImported || ms.feeStatus === 'RECORDED')) {
-        return sum + Number(ms.amountPaid || 0);
-      }
-      return sum;
-    }, 0);
+    const billing = computeMemberBillingSummary({
+      memberships,
+      invoices,
+      payments: allPayments,
+      refunds,
+    });
 
-    const invoiceMembershipIds = new Set(invoices.map((i) => String(i.membershipId || '')).filter(Boolean));
-    let outstandingDues = invoices.reduce((acc, inv) => {
-      const due =
-        inv.balanceDue !== undefined && inv.balanceDue !== null
-          ? Number(inv.balanceDue)
-          : Math.max(0, Number(inv.totalAmount || 0) - Number(inv.amountPaid || 0));
-      return acc + due;
-    }, 0);
-
-    for (const ms of memberships) {
-      if (invoiceMembershipIds.has(String(ms._id)) || ms.status === 'CANCELLED') continue;
-      if (['NOT_RECORDED', 'FREE', 'DISCOUNTED_ZERO'].includes(ms.feeStatus) || ms.feeNotRecorded) continue;
-      const totalAmt = Number(ms.totalAmount ?? ms.amount ?? 0);
-      const paidAmt = Number(ms.amountPaid ?? 0);
-      if (totalAmt > paidAmt) {
-        outstandingDues += totalAmt - paidAmt;
-      }
-    }
-
-    const hasNotRecordedFees = memberships.some((ms) => ms.feeStatus === 'NOT_RECORDED' || ms.feeNotRecorded);
-    const paymentHistoryState =
-      verifiedPaymentsCount > 0
-        ? 'VERIFIED_PAYMENTS'
-        : importedPaymentsTotal > 0
-        ? 'IMPORTED_ONLY'
-        : hasNotRecordedFees
-        ? 'UNAVAILABLE'
-        : 'NO_PAYMENTS';
+    const lastPayment = allPayments.find((p) => VERIFIED_PAYMENT_STATUSES.includes(String(p.status || '').toUpperCase())) || null;
+    const {
+      totalVerifiedPayments,
+      verifiedPaymentsCount,
+      importedPaymentsTotal,
+      outstandingDues,
+      advanceCredit,
+      refundsTotal,
+      pendingPaymentsTotal,
+      pendingPaymentsCount,
+      paymentHistoryState,
+    } = billing;
 
     const resolvedBiometricPin =
       String(
@@ -362,13 +359,18 @@ const getMemberProfile360 = async (req, res, next) => {
         visitsThisMonth: monthVisits,
         visitsLastMonth: lastMonthVisits,
         totalVisits,
-        lastPaymentDate: lastPayment?.date || null,
-        lastPaymentAmount: lastPayment?.amount ?? null,
+        lastPaymentDate: billing.lastPaymentDate,
+        lastPaymentAmount: billing.lastPaymentAmount,
+        lastPaymentGrossAmount: billing.lastPaymentGrossAmount,
         totalVerifiedPayments,
         verifiedPaymentsCount,
+        pendingPaymentsTotal,
+        pendingPaymentsCount,
         importedPaymentsTotal,
         paymentHistoryState,
         outstandingDues,
+        advanceCredit,
+        refundsTotal,
         biometricSyncStatus,
       },
       activeMembership,
@@ -545,7 +547,7 @@ const getMemberAttendance360 = async (req, res, next) => {
  */
 const getMemberPayments360 = async (req, res, next) => {
   try {
-    const { tenantId, identityQuery, tenant } = await resolveMemberIdentity(req, req.params.id);
+    const { tenantId, identityQuery, invoiceIdentityQuery, tenant } = await resolveMemberIdentity(req, req.params.id);
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 15));
     const skip = (page - 1) * limit;
@@ -554,7 +556,7 @@ const getMemberPayments360 = async (req, res, next) => {
     if (req.query.status && req.query.status !== 'ALL') filter.status = req.query.status;
     if (req.query.method && req.query.method !== 'ALL') filter.paymentMethod = req.query.method;
 
-    const [total, payments, invoices, refunds, verifiedAgg, lastPaid] = await Promise.all([
+    const [total, paymentsRaw, allPaymentsForSummary, memberships, invoices] = await Promise.all([
       Payment.countDocuments(filter),
       Payment.find(filter)
         .sort({ date: -1, createdAt: -1 })
@@ -562,49 +564,62 @@ const getMemberPayments360 = async (req, res, next) => {
         .limit(limit)
         .populate('branchId', 'name city')
         .populate('membershipId', 'planName')
-        .populate('invoiceId', 'invoiceNumber totalAmount amountPaid balanceDue status')
-        .populate('recordedBy', 'name')
+        .populate('invoiceId', 'invoiceNumber totalAmount paidAmount refundedAmount balanceAmount status')
+        .populate('createdBy', 'name')
+        .populate('approvedBy', 'name')
         .lean(),
-      Invoice.find({ ...identityQuery, tenantId })
-        .sort({ createdAt: -1 })
-        .limit(20)
-        .select('invoiceNumber totalAmount amountPaid balanceDue status issuedAt dueDate')
-        .lean(),
-      RefundRecord.find({ ...identityQuery, tenantId })
-        .sort({ createdAt: -1 })
-        .limit(20)
-        .lean(),
-      Payment.aggregate([
-        { $match: { ...identityQuery, tenantId, status: { $in: ['PAID', 'COMPLETED', 'SUCCESS'] } } },
-        { $group: { _id: null, total: { $sum: '$amount' }, count: { $sum: 1 } } },
-      ]),
-      Payment.findOne({ ...identityQuery, tenantId, status: { $in: ['PAID', 'COMPLETED', 'SUCCESS'] } })
+      Payment.find({ ...identityQuery, tenantId })
         .sort({ date: -1, createdAt: -1 })
-        .select('amount date paymentMethod')
+        .select('amount refundedAmount status date createdAt paymentMethod receiptNumber membershipId invoiceId sourceOrigin')
+        .lean(),
+      Membership.find({ ...identityQuery, tenantId })
+        .select('planName status basePrice joiningFee discountAmount finalAmount amount paidAmount outstandingAmount feeStatus isFree feeNotRecorded pricingSnapshot sourceOrigin')
+        .lean(),
+      Invoice.find({ ...invoiceIdentityQuery, tenantId })
+        .sort({ invoiceDate: -1, createdAt: -1 })
+        .limit(50)
+        .select('invoiceNumber membershipId totalAmount discount paidAmount refundedAmount balanceAmount status invoiceDate dueDate')
         .lean(),
     ]);
 
-    const outstandingDues = invoices
-      .filter((i) => ['UNPAID', 'PARTIAL', 'PARTIALLY_PAID', 'PENDING'].includes(i.status))
-      .reduce((sum, i) => {
-        const due =
-          i.balanceDue !== undefined && i.balanceDue !== null
-            ? Number(i.balanceDue)
-            : Math.max(0, Number(i.totalAmount || 0) - Number(i.amountPaid || 0));
-        return sum + due;
-      }, 0);
+    const refundOr = [];
+    const paymentIds = allPaymentsForSummary.map((p) => p._id).filter(Boolean);
+    const invoiceIds = invoices.map((i) => i._id).filter(Boolean);
+    const membershipIds = memberships.map((m) => m._id).filter(Boolean);
+    if (paymentIds.length > 0) refundOr.push({ paymentId: { $in: paymentIds } });
+    if (invoiceIds.length > 0) refundOr.push({ invoiceId: { $in: invoiceIds } });
+    if (membershipIds.length > 0) refundOr.push({ membershipId: { $in: membershipIds } });
+
+    const refunds =
+      refundOr.length > 0
+        ? await RefundRecord.find({ tenantId, $or: refundOr })
+            .sort({ createdAt: -1 })
+            .limit(50)
+            .populate('requestedBy', 'name')
+            .populate('approvedBy', 'name')
+            .lean()
+        : [];
+
+    const summary = computeMemberBillingSummary({
+      memberships,
+      invoices,
+      payments: allPaymentsForSummary,
+      refunds,
+    });
+
+    // Attach normalized recordedByName from createdBy/approvedBy without mutating schema or breaking historical docs
+    const payments = paymentsRaw.map((p) => {
+      const actor = p.createdBy || p.approvedBy || null;
+      return {
+        ...p,
+        recordedByName: actor?.name || (p.sourceOrigin === 'MIGRATED' ? 'Migration' : 'System'),
+      };
+    });
 
     res.status(200).json({
       success: true,
       currencySymbol: tenant?.config?.currencySymbol || '₹',
-      summary: {
-        lastPaymentDate: lastPaid?.date || null,
-        lastPaymentAmount: lastPaid?.amount ?? null,
-        totalVerifiedPayments: verifiedAgg?.[0]?.total ?? 0,
-        verifiedPaymentsCount: verifiedAgg?.[0]?.count ?? 0,
-        outstandingDues,
-        refundsTotal: refunds.reduce((s, r) => s + Number(r.amount || 0), 0),
-      },
+      summary,
       payments,
       invoices,
       refunds,
@@ -1043,18 +1058,18 @@ const getMemberActivity360 = async (req, res, next) => {
     if (profile?._id) orIds.push({ clientProfileId: profile._id });
     if (user?._id) orIds.push({ userId: user._id });
 
-    const [memberships, payments, refunds, attendances, enrollments, migrationRefs] = await Promise.all([
+    const [memberships, payments, attendances, enrollments, migrationRefs] = await Promise.all([
       Membership.find({ ...identityQuery, tenantId })
         .populate('renewedBy', 'name')
         .sort({ createdAt: -1 })
         .limit(50)
         .lean(),
       Payment.find({ ...identityQuery, tenantId })
-        .populate('recordedBy', 'name')
+        .populate('createdBy', 'name')
+        .populate('approvedBy', 'name')
         .sort({ date: -1 })
         .limit(50)
         .lean(),
-      RefundRecord.find({ ...identityQuery, tenantId }).sort({ createdAt: -1 }).limit(20).lean(),
       Attendance.find({ ...identityQuery, tenantId })
         .populate('branchId', 'name')
         .sort({ checkInTime: -1, date: -1 })
@@ -1067,6 +1082,20 @@ const getMemberActivity360 = async (req, res, next) => {
         ? MigrationRecord.find({ tenantId, createdEntityId: profile._id }).sort({ createdAt: -1 }).limit(10).lean()
         : [],
     ]);
+
+    const refundOr = [];
+    const paymentIds = payments.map((p) => p._id).filter(Boolean);
+    const membershipIds = memberships.map((m) => m._id).filter(Boolean);
+    if (paymentIds.length > 0) refundOr.push({ paymentId: { $in: paymentIds } });
+    if (membershipIds.length > 0) refundOr.push({ membershipId: { $in: membershipIds } });
+    const refunds =
+      refundOr.length > 0
+        ? await RefundRecord.find({ tenantId, $or: refundOr })
+            .populate('requestedBy', 'name')
+            .sort({ createdAt: -1 })
+            .limit(20)
+            .lean()
+        : [];
 
     const events = [];
 
@@ -1124,19 +1153,20 @@ const getMemberActivity360 = async (req, res, next) => {
         type: `PAYMENT_${p.status}`,
         title: `Payment ₹${Number(p.amount || 0).toLocaleString('en-IN')} (${p.paymentMethod || 'Payment'})`,
         detail: p.receiptNumber ? `Receipt ${p.receiptNumber}` : p.status,
-        actor: p.recordedBy?.name || null,
+        actor: p.createdBy?.name || p.approvedBy?.name || null,
         timestamp: p.date || p.createdAt,
       });
     }
 
     for (const r of refunds) {
+      const refAmt = Number(r.settledAmount || r.requestedAmount || 0);
       events.push({
         id: `ref-${r._id}`,
         category: 'PAYMENT',
         type: 'REFUND',
-        title: `Refund ₹${Number(r.amount || 0).toLocaleString('en-IN')}`,
-        detail: r.reason || '',
-        actor: null,
+        title: `Refund ₹${refAmt.toLocaleString('en-IN')}`,
+        detail: r.reason || r.status || '',
+        actor: r.requestedBy?.name || null,
         timestamp: r.createdAt,
       });
     }

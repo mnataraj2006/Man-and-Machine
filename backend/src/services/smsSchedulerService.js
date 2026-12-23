@@ -237,8 +237,8 @@ const runTenantSmsPass = async ({ tenant = null, now, assertLockStillHeld, summa
       const preEnd = new Date(todayStart.getTime() + (settings.balancePreNotifyDays || 3) * 86400000);
       const dueInvoices = await Invoice.find({
         ...tenantFilter,
-        balanceDue: { $gt: 0 },
-        paymentStatus: { $in: ['UNPAID', 'PARTIAL'] },
+        balanceAmount: { $gt: 0 },
+        status: { $in: ['PENDING', 'PARTIALLY_PAID'] },
       })
         .populate('clientProfileId')
         .populate('branchId', 'name city')
@@ -249,10 +249,10 @@ const runTenantSmsPass = async ({ tenant = null, now, assertLockStillHeld, summa
         const client = inv.clientProfileId;
         if (!client) continue;
         const clientEmail = await communicationService.resolveClientEmail(client);
-        const dueDt = inv.dueDate ? new Date(inv.dueDate) : inv.issuedAt ? new Date(inv.issuedAt) : todayStart;
+        const dueDt = inv.dueDate ? new Date(inv.dueDate) : inv.invoiceDate ? new Date(inv.invoiceDate) : todayStart;
         const vars = {
           memberName: client.name || 'Member',
-          dueAmount: Number(inv.balanceDue || 0).toFixed(0),
+          dueAmount: Number(inv.balanceAmount || 0).toFixed(0),
           expiryDate: smsService.formatDateIN(dueDt),
           branchName: inv.branchId?.city || inv.branchId?.name || 'Man & Machine',
         };
@@ -699,8 +699,14 @@ const runTenantSmsPass = async ({ tenant = null, now, assertLockStillHeld, summa
 
       if (isAnyChannelEnabled(settings, 'STAFF', 'STAFF_DAILY_EXPECTED_BUSINESS')) {
         summary.checksRun.push('DAILY_EXPECTED_BUSINESS');
-        const openInvoices = await Invoice.find({ ...tenantFilter, balanceDue: { $gt: 0 } }).select('balanceDue').lean();
-        const totalDue = openInvoices.reduce((s, i) => s + Number(i.balanceDue || 0), 0);
+        const openInvoices = await Invoice.find({
+          ...tenantFilter,
+          balanceAmount: { $gt: 0 },
+          status: { $in: ['PENDING', 'PARTIALLY_PAID'] },
+        })
+          .select('balanceAmount')
+          .lean();
+        const totalDue = openInvoices.reduce((s, i) => s + Number(i.balanceAmount || 0), 0);
         const vars = {
           sessionDate: dateStr,
           branchName: 'All Branches',

@@ -505,6 +505,17 @@ app.use((err, req, res, next) => {
       `[API][E11000] path=${req.originalUrl} diagRef=${diagnosticRef} collection=${colMatch ? colMatch[1] : 'unknown'} index=${idxMatch ? idxMatch[1] : 'unknown'} keys=${keys}`
     );
     message = `Duplicate record violates a unique constraint. (Ref: ${diagnosticRef})`;
+  } else if (
+    statusCode >= 500 &&
+    /strictpopulate|cannot populate path|mongooseerror|mongoservererror|bso[nm]/i.test(
+      `${err.name || ''} ${err.message || ''}`
+    )
+  ) {
+    const crypto = require('crypto');
+    const diagnosticRef = err.diagnosticRef || `SRV-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    console.error(`[API][${diagnosticRef}] path=${req.originalUrl} error=${err.name}: ${err.message}`);
+    message = `An unexpected server error occurred while processing your request. (Ref: ${diagnosticRef})`;
+    err.diagnosticRef = diagnosticRef;
   }
 
   res.status(statusCode).json({

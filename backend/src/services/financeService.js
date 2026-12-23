@@ -225,12 +225,15 @@ const recalculateInvoiceFromPayments = async (invoiceId, actorId = null, reason 
   const paidAmount = roundMoney(
     linkedPayments
       .filter((p) => p.status === 'PAID')
-      .reduce((sum, p) => sum + (Number(p.amount) || 0), 0)
+      .reduce((sum, p) => sum + Math.max(0, (Number(p.amount) || 0) - (Number(p.refundedAmount) || 0)), 0)
   );
   const refundedAmount = roundMoney(
-    linkedPayments
-      .filter((p) => p.status === 'REFUNDED')
-      .reduce((sum, p) => sum + (Number(p.refundedAmount) || Number(p.amount) || 0), 0)
+    linkedPayments.reduce((sum, p) => {
+      if (p.status === 'REFUNDED') {
+        return sum + (Number(p.refundedAmount) || Number(p.amount) || 0);
+      }
+      return sum + (Number(p.refundedAmount) || 0);
+    }, 0)
   );
 
   const oldStatus = invoice.status;

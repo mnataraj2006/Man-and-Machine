@@ -131,6 +131,7 @@ export default function MemberProfile360({ onNavigate }) {
   const [savingEdit, setSavingEdit] = useState(false);
   const [renewalOpen, setRenewalOpen] = useState(false);
   const [feedback, setFeedback] = useState('');
+  const [billingRefreshKey, setBillingRefreshKey] = useState(0);
 
   const loadProfile = useCallback(async () => {
     if (!memberId) return;
@@ -269,7 +270,17 @@ export default function MemberProfile360({ onNavigate }) {
           <ArrowLeft className="w-4 h-4" />
           <span>Back to Members</span>
         </button>
-        <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/30 text-sm text-[var(--danger)]">{error}</div>
+        <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="text-sm text-[var(--danger)]">{error}</div>
+          <button
+            type="button"
+            onClick={loadProfile}
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-primary)] text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer shrink-0"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Retry</span>
+          </button>
+        </div>
       </div>
     );
   }
@@ -480,19 +491,23 @@ export default function MemberProfile360({ onNavigate }) {
             </div>
           </div>
 
-          <div className="p-3 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-secondary)] space-y-1">
+          <div className="p-3 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-secondary)] space-y-1 min-w-0">
             <span className="text-[var(--text-muted)] block">Payments &amp; Dues</span>
-            <div className="text-sm font-semibold text-[var(--text-primary)]">
+            <div className="text-sm font-semibold text-[var(--text-primary)] break-words">
               {paymentSummaryDisplay()}
               {Number(s.outstandingDues || 0) > 0
                 ? ` · Due: ${sym}${Number(s.outstandingDues).toLocaleString('en-IN')}`
+                : Number(s.advanceCredit || 0) > 0
+                ? ` · Advance: ${sym}${Number(s.advanceCredit).toLocaleString('en-IN')}`
                 : ''}
             </div>
-            <div className="text-[var(--text-secondary)]">
+            <div className="text-[var(--text-secondary)] break-words">
               {s.lastPaymentDate
                 ? `Last payment: ${sym}${Number(s.lastPaymentAmount || 0).toLocaleString('en-IN')} on ${fmtDate(s.lastPaymentDate)}`
                 : s.paymentHistoryState === 'IMPORTED_ONLY'
                 ? 'Imported historical payment on membership'
+                : Number(s.pendingPaymentsTotal || 0) > 0
+                ? `${sym}${Number(s.pendingPaymentsTotal).toLocaleString('en-IN')} pending verification`
                 : 'No verified payment transactions'}
             </div>
           </div>
@@ -510,7 +525,10 @@ export default function MemberProfile360({ onNavigate }) {
       </div>
 
       {/* Tabs Navigation */}
-      <div className="flex items-center gap-1 border-b border-[var(--border-primary)] overflow-x-auto">
+      <nav
+        aria-label="Member profile sections"
+        className="flex flex-wrap sm:flex-nowrap md:flex-wrap items-center gap-1 border-b border-[var(--border-primary)] overflow-x-auto pb-px"
+      >
         {TABS.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -519,18 +537,19 @@ export default function MemberProfile360({ onNavigate }) {
               key={t.id}
               type="button"
               onClick={() => selectTab(t.id)}
-              className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-medium border-b-2 whitespace-nowrap transition-colors cursor-pointer ${
+              aria-current={active ? 'page' : undefined}
+              className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 text-xs font-medium border-b-2 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 active
                   ? 'border-[var(--accent-primary)] text-[var(--accent-primary)] font-semibold'
                   : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }`}
             >
-              <Icon className="w-3.5 h-3.5" />
+              <Icon className="w-3.5 h-3.5 shrink-0" />
               <span>{t.label}</span>
             </button>
           );
         })}
-      </div>
+      </nav>
 
       {/* Tab Panels */}
       {activeTab === 'overview' && (
@@ -615,7 +634,13 @@ export default function MemberProfile360({ onNavigate }) {
         />
       )}
 
-      {activeTab === 'payments' && <MemberPaymentsTab memberId={m.id} onNavigate={onNavigate} />}
+      {activeTab === 'payments' && (
+        <MemberPaymentsTab
+          memberId={m.id}
+          onNavigate={onNavigate}
+          refreshKey={billingRefreshKey}
+        />
+      )}
 
       {activeTab === 'biometrics' && (
         <MemberBiometricsTab memberId={m.id} onNavigate={onNavigate} onRefreshProfile={loadProfile} />
@@ -633,6 +658,7 @@ export default function MemberProfile360({ onNavigate }) {
         onNavigate={onNavigate}
         onSuccess={() => {
           setFeedback('Membership updated successfully.');
+          setBillingRefreshKey((k) => k + 1);
           loadProfile();
         }}
       />

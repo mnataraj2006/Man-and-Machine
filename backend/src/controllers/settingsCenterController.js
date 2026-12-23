@@ -716,7 +716,7 @@ const exportTenantData = async (req, res, next) => {
       );
     } else if (type === 'memberships') {
       const memberships = await Membership.find({ tenantId, ...branchScope })
-        .select('planName status startDate endDate amountPaid totalAmount branchId clientProfileId')
+        .select('planName status startDate expiryDate paidAmount finalAmount amount branchId clientProfileId')
         .populate('clientProfileId', 'clientId name phone')
         .populate('branchId', 'name')
         .sort({ createdAt: -1 })
@@ -731,9 +731,9 @@ const exportTenantData = async (req, res, next) => {
           ms.status || '',
           ms.branchId?.name || '',
           ms.startDate ? new Date(ms.startDate).toISOString().slice(0, 10) : '',
-          ms.endDate ? new Date(ms.endDate).toISOString().slice(0, 10) : '',
-          ms.amountPaid ?? 0,
-          ms.totalAmount ?? 0,
+          ms.expiryDate ? new Date(ms.expiryDate).toISOString().slice(0, 10) : '',
+          ms.paidAmount ?? 0,
+          ms.finalAmount ?? ms.amount ?? 0,
         ])
       );
     } else if (type === 'attendance') {

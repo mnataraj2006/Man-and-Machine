@@ -2256,11 +2256,11 @@ const getClients = async (req, res, next) => {
               $match: {
                 ...tenantMatch,
                 clientProfileId: { $in: allPageProfileIds },
-                balanceDue: { $gt: 0 },
+                balanceAmount: { $gt: 0 },
                 status: { $nin: ['CANCELLED', 'VOID'] },
               },
             },
-            { $group: { _id: '$clientProfileId', outstandingAmount: { $sum: '$balanceDue' } } },
+            { $group: { _id: '$clientProfileId', outstandingAmount: { $sum: '$balanceAmount' } } },
           ])
         : Promise.resolve([]),
       require('../services/memberStatsService').computeOperationalMemberStats({
