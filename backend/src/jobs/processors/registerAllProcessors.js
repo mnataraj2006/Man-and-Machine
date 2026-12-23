@@ -112,6 +112,13 @@ function registerAllProcessors() {
         );
       });
     }
+    if (tenantId) {
+      return runWithSystemTenantContext(tenantId, 'bullmq-outbox-batch', async () => {
+        return trackSchedulerRun('outboxWorker', () =>
+          outboxService.processOutboxBatch({ limit: Number(job.data?.limit) || 20, handlerMap })
+        );
+      });
+    }
     return trackSchedulerRun('outboxWorker', () =>
       outboxService.processOutboxBatch({ limit: Number(job.data?.limit) || 20, handlerMap })
     );

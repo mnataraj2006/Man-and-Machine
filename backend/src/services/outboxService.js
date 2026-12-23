@@ -58,7 +58,7 @@ async function enqueueOutboxEvent({
   }
 }
 
-async function processOutboxBatch({ limit = 10, handlerMap = null, leaseMs = 60000, eventId = null } = {}) {
+async function processOutboxBatch({ limit = 10, handlerMap = null, leaseMs = 60000, eventId = null, eventType = null } = {}) {
   const effectiveHandlers =
     handlerMap && Object.keys(handlerMap).length > 0 ? handlerMap : getDefaultOutboxHandlers();
   if (!getActiveTenantContext()) {
@@ -66,7 +66,7 @@ async function processOutboxBatch({ limit = 10, handlerMap = null, leaseMs = 600
     const totals = { claimed: 0, completed: 0, retried: 0, deadLettered: 0 };
     for (const t of tenants) {
       const res = await runWithSystemTenantContext(t._id, 'outbox-worker', () =>
-        processOutboxBatch({ limit, handlerMap: effectiveHandlers, leaseMs, eventId })
+        processOutboxBatch({ limit, handlerMap: effectiveHandlers, leaseMs, eventId, eventType })
       );
       totals.claimed += res.claimed;
       totals.completed += res.completed;
@@ -89,6 +89,9 @@ async function processOutboxBatch({ limit = 10, handlerMap = null, leaseMs = 600
     };
     if (eventId && i === 0) {
       claimFilter._id = eventId;
+    }
+    if (eventType) {
+      claimFilter.eventType = eventType;
     }
     const event = await OutboxEvent.findOneAndUpdate(
       claimFilter,
@@ -194,6 +197,93 @@ function getDefaultOutboxHandlers() {
         branchId: p.branchId || null,
         reason: p.reason || 'MEMBERSHIP_ASSIGNED',
         triggeredBy: p.triggeredBy || null,
+      });
+    },
+    MIGRATION_BIOMETRIC_PROVISION: async (event) => {
+      const p = event.payload || {};
+      const tenantId = event.tenantId;
+      const subjectType = p.subjectType === 'EMPLOYEE' ? 'EMPLOYEE' : 'CLIENT';
+      const BiometricDevice = require('../models/BiometricDevice');
+      const BiometricEnrollment = require('../models/BiometricEnrollment');
+      const BiometricUserMapping = require('../models/BiometricUserMapping');
+      const ClientProfile = require('../models/ClientProfile');
+      const Employee = require('../models/Employee');
+      const { syncEnrollmentDeviceUser, admsRemoteAdapter } = require('./biometricDeviceSyncService');
+
+      const device = p.deviceId
+        ? await BiometricDevice.findOne({ _id: p.deviceId, tenantId })
+        : null;
+      if (!device || device.isActive === false) return;
+
+      const branchId = p.branchId || device.branchId;
+      const pinToMap = String(p.biometricUserId || '').trim();
+      if (!pinToMap) return;
+
+      if (subjectType === 'CLIENT') {
+        const clientProfile = p.clientProfileId
+          ? await ClientProfile.findOne({ _id: p.clientProfileId, tenantId })
+          : null;
+        if (!clientProfile || clientProfile.isDeleted || clientProfile.status === 'DELETED') return;
+
+        const enrollment = await BiometricEnrollment.findOne({
+          tenantId,
+          subjectType: 'CLIENT',
+          clientProfileId: clientProfile._id,
+          branchId,
+        });
+        if (!enrollment || enrollment.status === 'REVOKED') return;
+
+        const existingDiscovered = (device.discoveredUsers || []).find(
+          (u) => String(u.pin || u.biometricUserId || '').trim() === pinToMap
+        );
+        const existingMapping = await BiometricUserMapping.findOne({
+          tenantId,
+          deviceId: device._id,
+          biometricUserId: pinToMap,
+          status: 'ACTIVE',
+        }).lean();
+        const isSameSubject =
+          existingMapping &&
+          (existingMapping.subjectType || 'CLIENT') === 'CLIENT' &&
+          String(existingMapping.clientProfileId) === String(clientProfile._id);
+
+        if (existingDiscovered && isSameSubject) {
+          const { syncBiometricAccessForClient } = require('./membershipEligibilityService');
+          await syncBiometricAccessForClient(clientProfile, {
+            actorUserId: p.actorUserId || null,
+          }).catch(() => {});
+          return;
+        }
+
+        await syncEnrollmentDeviceUser({
+          enrollment,
+          device,
+          clientProfile,
+          adminUser: p.actorUserId ? { _id: p.actorUserId, role: 'ADMIN', tenantId } : null,
+          remoteAdapter: admsRemoteAdapter,
+        });
+        return;
+      }
+
+      const employee = p.employeeId
+        ? await Employee.findOne({ _id: p.employeeId, tenantId })
+        : null;
+      if (!employee || employee.isDeleted) return;
+
+      const enrollment = await BiometricEnrollment.findOne({
+        tenantId,
+        subjectType: 'EMPLOYEE',
+        employeeId: employee._id,
+        branchId,
+      });
+      if (!enrollment || enrollment.status === 'REVOKED') return;
+
+      await syncEnrollmentDeviceUser({
+        enrollment,
+        device,
+        subject: employee,
+        adminUser: p.actorUserId ? { _id: p.actorUserId, role: 'ADMIN', tenantId } : { _id: employee._id, role: 'ADMIN', tenantId },
+        remoteAdapter: admsRemoteAdapter,
       });
     },
   };

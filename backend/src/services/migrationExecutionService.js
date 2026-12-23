@@ -13,13 +13,63 @@ const BiometricEnrollment = require('../models/BiometricEnrollment');
 const BiometricUserMapping = require('../models/BiometricUserMapping');
 const BiometricDeviceSyncJob = require('../models/BiometricDeviceSyncJob');
 const BiometricDeviceCommand = require('../models/BiometricDeviceCommand');
+const OutboxEvent = require('../models/OutboxEvent');
 const MigrationSession = require('../models/MigrationSession');
 const MigrationStagingRecord = require('../models/MigrationStagingRecord');
 const memberIdService = require('./memberIdService');
 const biometricCompatibilityService = require('./biometricCompatibilityService');
 const { syncEnrollmentDeviceUser, admsRemoteAdapter } = require('./biometricDeviceSyncService');
+const { processOutboxBatch } = require('./outboxService');
+const { runWithSystemTenantContext } = require('../utils/tenantContext');
 const socketService = require('./socketService');
 const dashboardCache = require('../utils/dashboardCache');
+
+const activeOutboxDrains = new Set();
+
+const scheduleMigrationBiometricOutboxDispatch = ({ tenantId, expectedCount = 0 }) => {
+  if (!tenantId || expectedCount <= 0) return;
+  const tenantKey = String(tenantId);
+  try {
+    const { getQueueConfig } = require('../jobs/queueRedis');
+    const cfg = getQueueConfig();
+    if (cfg.mode === 'bullmq' && cfg.queueRedisEnabled) {
+      const { QUEUE_NAMES, submitJob } = require('../jobs/queueRegistry');
+      submitJob(
+        QUEUE_NAMES.OUTBOX_EVENTS,
+        'process-outbox-batch',
+        { schemaVersion: 1, tenantId: tenantKey, limit: Math.min(200, Math.max(20, expectedCount)) },
+        { jobId: `mig-bio-dispatch-${tenantKey}-${Date.now()}` }
+      ).catch(() => {});
+      return;
+    }
+  } catch {
+    // Fallback to in-process async drain below
+  }
+
+  if (activeOutboxDrains.has(tenantKey)) return;
+  activeOutboxDrains.add(tenantKey);
+
+  setImmediate(() => {
+    const drain = async () => {
+      const batchLimit = 50;
+      const maxLoops = Math.min(40, Math.ceil(expectedCount / batchLimit) + 2);
+      for (let i = 0; i < maxLoops; i += 1) {
+        const res = await processOutboxBatch({
+          limit: batchLimit,
+          eventType: 'MIGRATION_BIOMETRIC_PROVISION',
+        });
+        if (!res || res.claimed === 0) break;
+      }
+    };
+    runWithSystemTenantContext(tenantId, 'migration-biometric-outbox', drain)
+      .catch((err) => {
+        console.error('Migration biometric outbox dispatch error:', err?.message || err);
+      })
+      .finally(() => {
+        activeOutboxDrains.delete(tenantKey);
+      });
+  });
+};
 
 const VALID_TRANSITIONS = Object.freeze({
   DRAFT: ['UPLOADING', 'DISCOVERING', 'MAPPING', 'VALIDATING', 'REVIEW_REQUIRED', 'READY', 'CANCELLED'],
@@ -637,6 +687,8 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
 
   const CATEGORY_ORDER = ['MEMBERS', 'BIOMETRIC_MAPPINGS', 'TRAINERS', 'EMPLOYEES', 'MEMBERSHIPS', 'PAYMENTS', 'ATTENDANCE'];
   let maxNumericImported = 0;
+
+  let totalCommittedOutboxEvents = 0;
 
   for (const category of CATEGORY_ORDER) {
     let hasMore = true;
@@ -2217,6 +2269,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
           const membershipDocs = [];
           const mappingOps = [];
           const enrollmentOps = [];
+          const outboxOps = [];
 
           for (const entry of fastPathEntries) {
             const numVal = Number(entry.rawId);
@@ -2294,6 +2347,45 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                     upsert: true,
                   },
                 });
+                const idempotencyKey = `mig-bio-prov:${String(session._id)}:${String(targetDevice._id)}:CLIENT:${String(entry.clientDoc._id)}:${pinToMap}`;
+                outboxOps.push({
+                  updateOne: {
+                    filter: {
+                      tenantId,
+                      eventType: 'MIGRATION_BIOMETRIC_PROVISION',
+                      idempotencyKey,
+                    },
+                    update: {
+                      $setOnInsert: {
+                        tenantId,
+                        eventType: 'MIGRATION_BIOMETRIC_PROVISION',
+                        entityType: 'ClientProfile',
+                        entityId: entry.clientDoc._id,
+                        idempotencyKey,
+                        payload: {
+                          sessionId: String(session._id),
+                          subjectType: 'CLIENT',
+                          clientProfileId: String(entry.clientDoc._id),
+                          branchId: String(targetDevice.branchId || destBranchId),
+                          deviceId: String(targetDevice._id),
+                          biometricUserId: pinToMap,
+                          actorUserId: actorUserId ? String(actorUserId) : null,
+                        },
+                        status: 'PENDING',
+                        attemptCount: 0,
+                        maxAttempts: 5,
+                        nextRetryAt: nowTs,
+                        leaseExpiresAt: null,
+                        lockedBy: '',
+                        lastError: '',
+                        completedAt: null,
+                        createdAt: nowTs,
+                        updatedAt: nowTs,
+                      },
+                    },
+                    upsert: true,
+                  },
+                });
               }
             }
           }
@@ -2318,6 +2410,9 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
               if (enrollmentOps.length > 0) {
                 await BiometricEnrollment.collection.bulkWrite(enrollmentOps, { ordered: true, session: mongoSession });
               }
+              if (outboxOps.length > 0) {
+                await OutboxEvent.collection.bulkWrite(outboxOps, { ordered: true, session: mongoSession });
+              }
             });
             txSucceeded = true;
           } catch (txErr) {
@@ -2330,6 +2425,7 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
           }
 
           if (txSucceeded) {
+            totalCommittedOutboxEvents += outboxOps.length;
             for (const entry of fastPathEntries) {
               const numVal = Number(entry.rawId);
               if (numVal > batchMaxNumeric) batchMaxNumeric = numVal;
@@ -2410,6 +2506,15 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
 
       emitMigrationProgress(tenantId, session._id, updated.progress);
     }
+  }
+
+  // Trigger durable background biometric provisioning ONCE after all DB batches finish
+  // so outbox writes never compete with bulk migration inserts.
+  if (totalCommittedOutboxEvents > 0) {
+    scheduleMigrationBiometricOutboxDispatch({
+      tenantId,
+      expectedCount: totalCommittedOutboxEvents,
+    });
   }
 
   // Post-execution database & financial reconciliation
