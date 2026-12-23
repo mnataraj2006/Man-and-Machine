@@ -2208,126 +2208,132 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
           });
         }
 
-        // Execute bulk fast-path writes in minimal MongoDB round-trips
+        // Execute bulk fast-path writes inside an atomic MongoDB transaction when supported.
+        // If the transaction aborts (e.g. concurrent E11000 or transient error), MongoDB rolls back
+        // all partial writes and the entire slice falls back cleanly to the safe worker pool.
         if (fastPathEntries.length > 0) {
-          const failedClientIdx = new Set();
-          try {
-            await ClientProfile.collection.insertMany(
-              fastPathEntries.map((e) => e.clientDoc),
-              { ordered: false }
-            );
-          } catch (bulkErr) {
-            const writeErrors = bulkErr?.writeErrors || bulkErr?.result?.result?.writeErrors || [];
-            if (writeErrors.length > 0) {
-              for (const we of writeErrors) {
-                if (typeof we.index === 'number') failedClientIdx.add(we.index);
+          let txSucceeded = false;
+          const reservationOps = [];
+          const membershipDocs = [];
+          const mappingOps = [];
+          const enrollmentOps = [];
+
+          for (const entry of fastPathEntries) {
+            const numVal = Number(entry.rawId);
+            reservationOps.push({
+              updateOne: {
+                filter: { tenantId, numericId: entry.rawId },
+                update: {
+                  $set: {
+                    tenantId,
+                    numericId: entry.rawId,
+                    numericValue: numVal,
+                    subjectType: 'CLIENT',
+                    status: 'COMMITTED',
+                    targetId: entry.clientDoc._id,
+                    quarantineReason: '',
+                    quarantinedAt: null,
+                    updatedAt: nowTs,
+                  },
+                  $setOnInsert: { createdAt: nowTs },
+                },
+                upsert: true,
+              },
+            });
+            if (entry.membershipDoc) membershipDocs.push(entry.membershipDoc);
+            if (session.config?.syncBiometricsAfterMigration !== false && selectedIdSet.size > 0) {
+              const pinToMap = entry.effectivePin || entry.rawId;
+              const branchIdStr = String(entry.recordBranchId);
+              for (const targetDevice of devices) {
+                if (!selectedIdSet.has(String(targetDevice._id))) continue;
+                if (String(targetDevice.branchId) !== branchIdStr || targetDevice.isActive === false) continue;
+                mappingOps.push({
+                  updateOne: {
+                    filter: { deviceId: targetDevice._id, biometricUserId: pinToMap },
+                    update: {
+                      $setOnInsert: {
+                        tenantId,
+                        biometricUserId: pinToMap,
+                        subjectType: 'CLIENT',
+                        clientProfileId: entry.clientDoc._id,
+                        deviceId: targetDevice._id,
+                        branchId: targetDevice.branchId || destBranchId,
+                        status: 'ACTIVE',
+                        mappingType: pinToMap === entry.rawId ? 'UNIFIED' : 'LEGACY_MISMATCH',
+                        createdAt: nowTs,
+                        updatedAt: nowTs,
+                      },
+                    },
+                    upsert: true,
+                  },
+                });
+                enrollmentOps.push({
+                  updateOne: {
+                    filter: { clientProfileId: entry.clientDoc._id, branchId: targetDevice.branchId || destBranchId },
+                    update: {
+                      $setOnInsert: {
+                        tenantId,
+                        subjectType: 'CLIENT',
+                        clientProfileId: entry.clientDoc._id,
+                        branchId: targetDevice.branchId || destBranchId,
+                        assignedDeviceId: targetDevice._id,
+                        biometricUserId: pinToMap,
+                        enrollmentOrigin: entry.effectivePin ? 'MIGRATED_EXISTING' : 'MIGRATED_NEW',
+                        existingEnrollmentVerificationStatus: 'UNKNOWN',
+                        status: entry.effectivePin ? 'EXISTING_ENROLLMENT_AWAITING_VERIFICATION' : 'AWAITING_PHYSICAL_ENROLLMENT',
+                        deviceEnrollmentStatus: 'AWAITING_PHYSICAL',
+                        faceEnrollmentStatus: 'NOT_ENROLLED',
+                        fingerprintEnrollmentStatus: 'NOT_ENROLLED',
+                        consentStatus: 'PENDING',
+                        accessState: 'PENDING',
+                        mappingType: pinToMap === entry.rawId ? 'UNIFIED' : 'LEGACY_MISMATCH',
+                        createdAt: nowTs,
+                        updatedAt: nowTs,
+                      },
+                    },
+                    upsert: true,
+                  },
+                });
               }
-            } else {
-              // Unexpected batch error -> fall back all fast-path entries to safe path
-              for (let i = 0; i < fastPathEntries.length; i += 1) failedClientIdx.add(i);
             }
           }
 
-          const succeededEntries = [];
-          for (let i = 0; i < fastPathEntries.length; i += 1) {
-            if (failedClientIdx.has(i)) {
-              safePathRecs.push(fastPathEntries[i].rec);
-            } else {
-              succeededEntries.push(fastPathEntries[i]);
+          let mongoSession = null;
+          try {
+            mongoSession = await mongoose.startSession();
+            await mongoSession.withTransaction(async () => {
+              await ClientProfile.collection.insertMany(
+                fastPathEntries.map((e) => e.clientDoc),
+                { ordered: true, session: mongoSession }
+              );
+              if (reservationOps.length > 0) {
+                await IdentityReservation.collection.bulkWrite(reservationOps, { ordered: true, session: mongoSession });
+              }
+              if (membershipDocs.length > 0) {
+                await Membership.collection.insertMany(membershipDocs, { ordered: true, session: mongoSession });
+              }
+              if (mappingOps.length > 0) {
+                await BiometricUserMapping.collection.bulkWrite(mappingOps, { ordered: true, session: mongoSession });
+              }
+              if (enrollmentOps.length > 0) {
+                await BiometricEnrollment.collection.bulkWrite(enrollmentOps, { ordered: true, session: mongoSession });
+              }
+            });
+            txSucceeded = true;
+          } catch (txErr) {
+            if (batchErrors.length < 10) {
+              batchErrors.push(`Fast-path txn aborted (falling back to safe path): ${txErr?.message || 'unknown'}`);
             }
+            for (const entry of fastPathEntries) safePathRecs.push(entry.rec);
+          } finally {
+            if (mongoSession) await mongoSession.endSession().catch(() => {});
           }
 
-          if (succeededEntries.length > 0) {
-            const reservationOps = [];
-            const membershipDocs = [];
-            const mappingOps = [];
-            const enrollmentOps = [];
-
-            for (const entry of succeededEntries) {
+          if (txSucceeded) {
+            for (const entry of fastPathEntries) {
               const numVal = Number(entry.rawId);
               if (numVal > batchMaxNumeric) batchMaxNumeric = numVal;
               if (knownOccupiedIds) knownOccupiedIds.add(entry.rawId);
-
-              reservationOps.push({
-                updateOne: {
-                  filter: { tenantId, numericId: entry.rawId },
-                  update: {
-                    $set: {
-                      tenantId,
-                      numericId: entry.rawId,
-                      numericValue: numVal,
-                      subjectType: 'CLIENT',
-                      status: 'COMMITTED',
-                      targetId: entry.clientDoc._id,
-                      quarantineReason: '',
-                      quarantinedAt: null,
-                      updatedAt: nowTs,
-                    },
-                    $setOnInsert: { createdAt: nowTs },
-                  },
-                  upsert: true,
-                },
-              });
-
-              if (entry.membershipDoc) membershipDocs.push(entry.membershipDoc);
-
-              // Async biometric mapping/enrollment staging (no synchronous hardware calls)
-              if (session.config?.syncBiometricsAfterMigration !== false && selectedIdSet.size > 0) {
-                const pinToMap = entry.effectivePin || entry.rawId;
-                const branchIdStr = String(entry.recordBranchId);
-                for (const targetDevice of devices) {
-                  if (!selectedIdSet.has(String(targetDevice._id))) continue;
-                  if (String(targetDevice.branchId) !== branchIdStr || targetDevice.isActive === false) continue;
-                  mappingOps.push({
-                    updateOne: {
-                      filter: { deviceId: targetDevice._id, biometricUserId: pinToMap },
-                      update: {
-                        $setOnInsert: {
-                          tenantId,
-                          biometricUserId: pinToMap,
-                          subjectType: 'CLIENT',
-                          clientProfileId: entry.clientDoc._id,
-                          deviceId: targetDevice._id,
-                          branchId: targetDevice.branchId || destBranchId,
-                          status: 'ACTIVE',
-                          mappingType: pinToMap === entry.rawId ? 'UNIFIED' : 'LEGACY_MISMATCH',
-                          createdAt: nowTs,
-                          updatedAt: nowTs,
-                        },
-                      },
-                      upsert: true,
-                    },
-                  });
-                  enrollmentOps.push({
-                    updateOne: {
-                      filter: { clientProfileId: entry.clientDoc._id, branchId: targetDevice.branchId || destBranchId },
-                      update: {
-                        $setOnInsert: {
-                          tenantId,
-                          subjectType: 'CLIENT',
-                          clientProfileId: entry.clientDoc._id,
-                          branchId: targetDevice.branchId || destBranchId,
-                          assignedDeviceId: targetDevice._id,
-                          biometricUserId: pinToMap,
-                          enrollmentOrigin: entry.effectivePin ? 'MIGRATED_EXISTING' : 'MIGRATED_NEW',
-                          existingEnrollmentVerificationStatus: 'UNKNOWN',
-                          status: entry.effectivePin ? 'EXISTING_ENROLLMENT_AWAITING_VERIFICATION' : 'AWAITING_PHYSICAL_ENROLLMENT',
-                          deviceEnrollmentStatus: 'AWAITING_PHYSICAL',
-                          faceEnrollmentStatus: 'NOT_ENROLLED',
-                          fingerprintEnrollmentStatus: 'NOT_ENROLLED',
-                          consentStatus: 'PENDING',
-                          accessState: 'PENDING',
-                          mappingType: pinToMap === entry.rawId ? 'UNIFIED' : 'LEGACY_MISMATCH',
-                          createdAt: nowTs,
-                          updatedAt: nowTs,
-                        },
-                      },
-                      upsert: true,
-                    },
-                  });
-                }
-              }
-
               queueStagingUpdate(entry.rec._id, {
                 executionStatus: 'PROCESSED',
                 createdTargetModel: 'ClientProfile',
@@ -2337,58 +2343,6 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
                   : {}),
               });
               batchSucceeded += 1;
-            }
-
-            // Fire independent bulk writes in parallel and surface real errors (never silently swallow membership/reservation failures)
-            const [resOutcome, memOutcome, mapOutcome, enrOutcome] = await Promise.allSettled([
-              reservationOps.length > 0
-                ? IdentityReservation.collection.bulkWrite(reservationOps, { ordered: false })
-                : Promise.resolve(null),
-              membershipDocs.length > 0
-                ? Membership.collection.insertMany(membershipDocs, { ordered: false })
-                : Promise.resolve(null),
-              mappingOps.length > 0
-                ? BiometricUserMapping.collection.bulkWrite(mappingOps, { ordered: false })
-                : Promise.resolve(null),
-              enrollmentOps.length > 0
-                ? BiometricEnrollment.collection.bulkWrite(enrollmentOps, { ordered: false })
-                : Promise.resolve(null),
-            ]);
-
-            if (resOutcome.status === 'rejected' && resOutcome.reason?.code !== 11000) {
-              if (batchErrors.length < 10) batchErrors.push(`IdentityReservation bulkWrite warning: ${resOutcome.reason?.message || 'unknown'}`);
-            }
-            if (memOutcome.status === 'rejected') {
-              const we = memOutcome.reason?.writeErrors || memOutcome.reason?.result?.result?.writeErrors || [];
-              const nonDupErrors = we.filter((e) => e.code !== 11000);
-              if (nonDupErrors.length > 0 || we.length === 0) {
-                if (batchErrors.length < 10) batchErrors.push(`Membership insertMany error: ${memOutcome.reason?.message || 'unknown'}`);
-                // Mark failed membership rows so they are surfaced for retry rather than silently treated as complete
-                const failedMemIdx = new Set(nonDupErrors.map((e) => e.index));
-                for (let mi = 0; mi < membershipDocs.length; mi += 1) {
-                  if (failedMemIdx.has(mi) || we.length === 0) {
-                    const failedProfileId = String(membershipDocs[mi].clientProfileId);
-                    const matchedEntry = succeededEntries.find((en) => String(en.clientDoc._id) === failedProfileId);
-                    if (matchedEntry) {
-                      queueStagingUpdate(matchedEntry.rec._id, {
-                        executionStatus: 'FAILED',
-                        executionError: `Membership creation failed: ${memOutcome.reason?.message || 'bulk insert error'}`,
-                        affectedField: 'membership',
-                        suggestedResolution: 'Retry failed record; existing profile will not be duplicated.',
-                        retryEligible: true,
-                      });
-                      batchSucceeded -= 1;
-                      batchFailed += 1;
-                    }
-                  }
-                }
-              }
-            }
-            if (mapOutcome.status === 'rejected' && mapOutcome.reason?.code !== 11000) {
-              if (batchErrors.length < 10) batchErrors.push(`BiometricUserMapping bulkWrite warning: ${mapOutcome.reason?.message || 'unknown'}`);
-            }
-            if (enrOutcome.status === 'rejected' && enrOutcome.reason?.code !== 11000) {
-              if (batchErrors.length < 10) batchErrors.push(`BiometricEnrollment bulkWrite warning: ${enrOutcome.reason?.message || 'unknown'}`);
             }
           }
         }
