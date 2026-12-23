@@ -2339,21 +2339,57 @@ const executeMigrationSession = async ({ sessionId, tenantId, actorUserId = null
               batchSucceeded += 1;
             }
 
-            // Fire independent bulk writes in parallel (3–4 total round-trips for the whole batch!)
-            await Promise.all([
+            // Fire independent bulk writes in parallel and surface real errors (never silently swallow membership/reservation failures)
+            const [resOutcome, memOutcome, mapOutcome, enrOutcome] = await Promise.allSettled([
               reservationOps.length > 0
-                ? IdentityReservation.collection.bulkWrite(reservationOps, { ordered: false }).catch(() => {})
-                : Promise.resolve(),
+                ? IdentityReservation.collection.bulkWrite(reservationOps, { ordered: false })
+                : Promise.resolve(null),
               membershipDocs.length > 0
-                ? Membership.collection.insertMany(membershipDocs, { ordered: false }).catch(() => {})
-                : Promise.resolve(),
+                ? Membership.collection.insertMany(membershipDocs, { ordered: false })
+                : Promise.resolve(null),
               mappingOps.length > 0
-                ? BiometricUserMapping.collection.bulkWrite(mappingOps, { ordered: false }).catch(() => {})
-                : Promise.resolve(),
+                ? BiometricUserMapping.collection.bulkWrite(mappingOps, { ordered: false })
+                : Promise.resolve(null),
               enrollmentOps.length > 0
-                ? BiometricEnrollment.collection.bulkWrite(enrollmentOps, { ordered: false }).catch(() => {})
-                : Promise.resolve(),
+                ? BiometricEnrollment.collection.bulkWrite(enrollmentOps, { ordered: false })
+                : Promise.resolve(null),
             ]);
+
+            if (resOutcome.status === 'rejected' && resOutcome.reason?.code !== 11000) {
+              if (batchErrors.length < 10) batchErrors.push(`IdentityReservation bulkWrite warning: ${resOutcome.reason?.message || 'unknown'}`);
+            }
+            if (memOutcome.status === 'rejected') {
+              const we = memOutcome.reason?.writeErrors || memOutcome.reason?.result?.result?.writeErrors || [];
+              const nonDupErrors = we.filter((e) => e.code !== 11000);
+              if (nonDupErrors.length > 0 || we.length === 0) {
+                if (batchErrors.length < 10) batchErrors.push(`Membership insertMany error: ${memOutcome.reason?.message || 'unknown'}`);
+                // Mark failed membership rows so they are surfaced for retry rather than silently treated as complete
+                const failedMemIdx = new Set(nonDupErrors.map((e) => e.index));
+                for (let mi = 0; mi < membershipDocs.length; mi += 1) {
+                  if (failedMemIdx.has(mi) || we.length === 0) {
+                    const failedProfileId = String(membershipDocs[mi].clientProfileId);
+                    const matchedEntry = succeededEntries.find((en) => String(en.clientDoc._id) === failedProfileId);
+                    if (matchedEntry) {
+                      queueStagingUpdate(matchedEntry.rec._id, {
+                        executionStatus: 'FAILED',
+                        executionError: `Membership creation failed: ${memOutcome.reason?.message || 'bulk insert error'}`,
+                        affectedField: 'membership',
+                        suggestedResolution: 'Retry failed record; existing profile will not be duplicated.',
+                        retryEligible: true,
+                      });
+                      batchSucceeded -= 1;
+                      batchFailed += 1;
+                    }
+                  }
+                }
+              }
+            }
+            if (mapOutcome.status === 'rejected' && mapOutcome.reason?.code !== 11000) {
+              if (batchErrors.length < 10) batchErrors.push(`BiometricUserMapping bulkWrite warning: ${mapOutcome.reason?.message || 'unknown'}`);
+            }
+            if (enrOutcome.status === 'rejected' && enrOutcome.reason?.code !== 11000) {
+              if (batchErrors.length < 10) batchErrors.push(`BiometricEnrollment bulkWrite warning: ${enrOutcome.reason?.message || 'unknown'}`);
+            }
           }
         }
 
