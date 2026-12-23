@@ -277,6 +277,47 @@ const ACTION_RISK_REGISTRY = {
     durableAudit: true,
     reversible: true,
   },
+  // Phase 3 — Infrastructure & Background Operations Control
+  QUEUE_PAUSE_RESUME: {
+    label: 'Pause or Resume Background Queue',
+    risk: 'HIGH',
+    requireStepUp: true,
+    requireMfaWhenEnabled: true,
+    requireReason: true,
+    requireTypedConfirm: false,
+    durableAudit: true,
+    reversible: true,
+  },
+  FAILED_JOB_RETRY: {
+    label: 'Retry Eligible Failed Background Job',
+    risk: 'HIGH',
+    requireStepUp: true,
+    requireMfaWhenEnabled: true,
+    requireReason: true,
+    requireTypedConfirm: false,
+    durableAudit: true,
+    reversible: false,
+  },
+  SCHEDULED_TASK_RUN: {
+    label: 'Execute Scheduled Maintenance Task',
+    risk: 'HIGH',
+    requireStepUp: true,
+    requireMfaWhenEnabled: true,
+    requireReason: false,
+    requireTypedConfirm: false,
+    durableAudit: true,
+    reversible: true,
+  },
+  INVOICE_MAINTENANCE_EXECUTE: {
+    label: 'Execute Dry-Run Approved Invoice Maintenance',
+    risk: 'CRITICAL',
+    requireStepUp: true,
+    requireMfaWhenEnabled: true,
+    requireReason: true,
+    requireTypedConfirm: true,
+    durableAudit: true,
+    reversible: false,
+  },
 };
 
 // In-memory hashed token store (never stores raw tokens; single-use replay protection)

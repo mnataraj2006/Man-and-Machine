@@ -18,6 +18,7 @@ import {
   Wifi,
 } from 'lucide-react';
 import platformService from '../../services/platformService';
+import { InfrastructureProvidersPanel } from './PlatformPhase3Panels.jsx';
 
 const formatDateTime = (val) =>
   val
@@ -689,6 +690,9 @@ export default function PlatformHealthView({ onNotify, onNavigateSection }) {
           </div>
         </>
       )}
+      <div className="pt-4 border-t border-[var(--border-secondary)]">
+        <InfrastructureProvidersPanel />
+      </div>
     </div>
   );
 }
