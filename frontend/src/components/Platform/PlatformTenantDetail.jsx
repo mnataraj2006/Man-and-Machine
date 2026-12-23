@@ -254,105 +254,94 @@ export default function PlatformTenantDetail({
 
   if (!t) return null;
 
-  const tabs = [
-    { id: 'OVERVIEW', label: 'Overview' },
-    { id: 'OWNER', label: 'Owner & Access' },
-    { id: 'SUBSCRIPTION', label: 'Subscription & Billing' },
-    { id: 'BRANCHES', label: `Branches (${branches.length})` },
-    { id: 'DEVICES', label: `Biometric Devices (${devices.length})` },
-    { id: 'CONNECT', label: `GymOS Connect (${bridges.length})` },
-    { id: 'FEATURES', label: 'Features & Limits' },
-    { id: 'MIGRATIONS', label: `Migrations (${migrationHistory.length})` },
-    { id: 'SUPPORT', label: `Support (${supportHistory.length})` },
-    { id: 'AUDIT', label: 'Activity & Audit' },
+  const navGroups = [
+    {
+      label: 'Customer',
+      items: [
+        { id: 'OVERVIEW', label: 'Overview' },
+        { id: 'OWNER', label: 'Owner & Access' },
+        { id: 'SUBSCRIPTION', label: 'Subscription & Billing' },
+        { id: 'BRANCHES', label: `Branches (${branches.length})` },
+      ],
+    },
+    {
+      label: 'Operations',
+      items: [
+        { id: 'DEVICES', label: `Biometric Devices (${devices.length})` },
+        { id: 'CONNECT', label: `GymOS Connect (${bridges.length})` },
+        { id: 'MIGRATIONS', label: `Migrations (${migrationHistory.length})` },
+        { id: 'FEATURES', label: 'Features & Limits' },
+        { id: 'SUPPORT', label: `Support (${supportHistory.length})` },
+      ],
+    },
+    {
+      label: 'Governance',
+      items: [
+        { id: 'DATA', label: 'Data & Storage' },
+        { id: 'LIFECYCLE', label: 'Account Lifecycle' },
+        { id: 'AUDIT', label: 'Activity & Audit' },
+      ],
+    },
   ];
+  const allNavItems = navGroups.flatMap((g) => g.items);
 
   return (
-    <div className="space-y-5 text-xs">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border-secondary)]">
-        <div className="flex items-center gap-3">
+    <div className="space-y-6 text-[13px]">
+      {/* Organization Profile Header (clean: Support Access + Edit only; lifecycle actions moved to Account Lifecycle) */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-[var(--border-primary)]">
+        <div className="flex items-start gap-3 min-w-0">
           <button
             type="button"
             onClick={onCloseDetail}
-            className="h-8 inline-flex items-center gap-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-2.5 text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors"
+            className="h-8 mt-0.5 inline-flex items-center gap-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-2.5 text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors shrink-0"
           >
-            <ArrowLeft className="h-3.5 w-3.5" /> Back
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Back
           </button>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-[22px] font-semibold tracking-tight text-[var(--text-primary)] leading-tight">{t.name}</h1>
-              {t.isTestTenant && (
-                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 dark:text-amber-400">
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
-                  Sandbox test gym
-                </span>
-              )}
+          <div className="min-w-0 space-y-0.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-[22px] sm:text-[24px] font-semibold tracking-tight text-[var(--text-primary)] leading-tight truncate">
+                {t.name}
+              </h1>
+              <StatusBadge status={t.status} />
+              <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--text-secondary)]">
+                <span className={`h-1.5 w-1.5 rounded-full ${t.isTestTenant ? 'bg-amber-500' : 'bg-emerald-500'}`} aria-hidden="true" />
+                {t.isTestTenant ? 'Sandbox' : 'Production'}
+              </span>
             </div>
-            <div className="text-[12px] text-[var(--text-muted)] tabular-nums">
+            <div className="text-[12px] text-[var(--text-muted)] tabular-nums truncate">
               {t.slug} · ID {String(t._id).slice(-8)} · Registered {formatDate(t.createdAt)}
             </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge status={t.status} />
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setSupportModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-2 font-semibold text-sky-300 hover:bg-sky-500/20 cursor-pointer"
+            className="h-8 inline-flex items-center gap-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors"
           >
-            <Eye className="h-3.5 w-3.5" /> Support Access
+            <Eye className="h-3.5 w-3.5 text-[var(--text-muted)]" aria-hidden="true" /> Support access
           </button>
           <button
             type="button"
             onClick={() => onOpenEditModal(t)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 font-semibold text-[var(--text-primary)] hover:border-[#F24B3D] cursor-pointer"
+            className="h-8 inline-flex items-center gap-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors"
           >
-            <Edit3 className="h-3.5 w-3.5" /> Edit
+            <Edit3 className="h-3.5 w-3.5 text-[var(--text-muted)]" aria-hidden="true" /> Edit
           </button>
-          {t.status !== 'ACTIVE' && (
-            <button
-              type="button"
-              onClick={() => { setStatusReason(''); setStatusModal({ nextStatus: 'ACTIVE' }); }}
-              className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 font-semibold text-emerald-300 cursor-pointer"
-            >
-              {t.status === 'SUSPENDED' ? 'Reactivate' : 'Activate'}
-            </button>
-          )}
-          {t.status === 'ACTIVE' && (
-            <>
-              <button
-                type="button"
-                onClick={() => { setStatusReason(''); setStatusModal({ nextStatus: 'SUSPENDED' }); }}
-                className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 font-semibold text-amber-300 cursor-pointer"
-              >
-                Suspend
-              </button>
-              <button
-                type="button"
-                onClick={() => { setStatusReason(''); setStatusModal({ nextStatus: 'INACTIVE' }); }}
-                className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 font-semibold text-rose-300 cursor-pointer"
-              >
-                Deactivate
-              </button>
-            </>
-          )}
-          {t.status !== 'ARCHIVED' && (
-            <button
-              type="button"
-              onClick={() => { setStatusReason(''); setStatusModal({ nextStatus: 'ARCHIVED' }); }}
-              className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-3 py-2 font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-            >
-              Archive
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setActiveTab('LIFECYCLE')}
+            className="h-8 inline-flex items-center gap-1.5 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] px-3 text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+          >
+            Manage lifecycle
+          </button>
         </div>
       </div>
 
-      {/* Section Underline Tabs */}
-      <div className="flex items-center gap-5 overflow-x-auto border-b border-[var(--border-secondary)] text-[13px]" role="tablist" aria-label="Gym detail sections">
-        {tabs.map((tab) => {
+      {/* Responsive Mobile/Tablet Horizontal Navigation */}
+      <div className="lg:hidden flex items-center gap-4 overflow-x-auto border-b border-[var(--border-secondary)] text-[12px]" role="tablist" aria-label="Gym detail sections">
+        {allNavItems.map((tab) => {
           const active = activeTab === tab.id;
           return (
             <button
@@ -361,10 +350,8 @@ export default function PlatformTenantDetail({
               role="tab"
               aria-selected={active}
               onClick={() => setActiveTab(tab.id)}
-              className={`pb-2.5 -mb-px border-b-2 font-medium cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
-                active
-                  ? 'border-[#D62E1F] text-[var(--text-primary)]'
-                  : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              className={`pb-2 -mb-px border-b-2 font-medium cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+                active ? 'border-[#D62E1F] text-[var(--text-primary)]' : 'border-transparent text-[var(--text-muted)]'
               }`}
             >
               {tab.label}
@@ -373,67 +360,139 @@ export default function PlatformTenantDetail({
         })}
       </div>
 
-      {/* OVERVIEW TAB */}
-      {activeTab === 'OVERVIEW' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-2">
-            <div className="flex items-center justify-between text-[var(--text-muted)] uppercase text-[11px]">
-              <span>Owner &amp; Contact</span>
-              <Building2 className="h-4 w-4 text-[#F24B3D]" />
+      {/* Main Workspace Grid: Vertical Grouped Nav (Desktop) + Active Section Content */}
+      <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 items-start">
+        <nav className="hidden lg:block w-[200px] shrink-0 sticky top-[68px] space-y-5" aria-label="Gym workspace sections">
+          {navGroups.map((group) => (
+            <div key={group.label} className="space-y-1">
+              <div className="px-2 text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
+                {group.label}
+              </div>
+              <div className="space-y-0.5">
+                {group.items.map((tab) => {
+                  const active = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setActiveTab(tab.id)}
+                      aria-current={active ? 'page' : undefined}
+                      className={`relative w-full text-left px-2.5 py-1.5 rounded-md text-[13px] transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[var(--bg-hover)] text-[var(--text-primary)] font-medium'
+                          : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]/60 hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {active && (
+                        <span className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-r bg-[#D62E1F]" aria-hidden="true" />
+                      )}
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <div className="font-semibold text-[var(--text-primary)]">{owner?.name || 'No Owner Provisioned'}</div>
-            <div className="text-[var(--text-secondary)]">{owner?.email || t.contactEmail || '—'}</div>
-            <div className="text-[var(--text-muted)]">{owner?.phone || t.contactPhone || '—'}</div>
-            <div className="text-[var(--text-muted)]">{t.city || '—'}{t.state ? `, ${t.state}` : ''}</div>
-            {owner?.status === 'PENDING_ACTIVATION' && (
-              <div className="pt-1">
-                <span className="text-amber-300 block mb-1">Activation Pending</span>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={handleResendInvitation}
-                  className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-300 cursor-pointer"
-                >
-                  <Mail className="h-3 w-3" /> Resend Invitation
+          ))}
+        </nav>
+
+        <div className="flex-1 min-w-0 w-full space-y-6">
+      {/* OVERVIEW TAB — open read-only customer summary */}
+      {activeTab === 'OVERVIEW' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pb-6 border-b border-[var(--border-secondary)]">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">Owner &amp; organization</h2>
+                <button type="button" onClick={() => setActiveTab('OWNER')} className="text-[12px] text-[var(--accent-primary)] hover:underline cursor-pointer">
+                  Manage access →
                 </button>
               </div>
-            )}
+              <dl className="divide-y divide-[var(--border-secondary)] text-[13px]">
+                <div className="py-1.5 flex justify-between gap-3"><dt className="text-[var(--text-muted)]">Primary owner</dt><dd className="text-[var(--text-primary)] font-medium">{owner?.name || 'Not provisioned'}</dd></div>
+                <div className="py-1.5 flex justify-between gap-3"><dt className="text-[var(--text-muted)]">Email</dt><dd className="text-[var(--text-secondary)] truncate">{owner?.email || t.contactEmail || '—'}</dd></div>
+                <div className="py-1.5 flex justify-between gap-3"><dt className="text-[var(--text-muted)]">Phone</dt><dd className="text-[var(--text-secondary)] tabular-nums">{owner?.phone || t.contactPhone || '—'}</dd></div>
+                <div className="py-1.5 flex justify-between gap-3"><dt className="text-[var(--text-muted)]">Location</dt><dd className="text-[var(--text-secondary)]">{t.city || '—'}{t.state ? `, ${t.state}` : ''}</dd></div>
+              </dl>
+              {owner?.status === 'PENDING_ACTIVATION' && (
+                <div className="pt-1 flex items-center gap-3">
+                  <span className="text-[12px] text-amber-700 dark:text-amber-400">Activation pending</span>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={handleResendInvitation}
+                    className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--accent-primary)] hover:underline cursor-pointer"
+                  >
+                    <Mail className="h-3 w-3" /> Resend invitation
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">Subscription &amp; billing</h2>
+                <button type="button" onClick={() => setActiveTab('SUBSCRIPTION')} className="text-[12px] text-[var(--accent-primary)] hover:underline cursor-pointer">
+                  Manage plan →
+                </button>
+              </div>
+              <dl className="divide-y divide-[var(--border-secondary)] text-[13px]">
+                <div className="py-1.5 flex justify-between gap-3"><dt className="text-[var(--text-muted)]">Current plan</dt><dd className="text-[var(--text-primary)] font-medium">{sub?.planId?.name || 'No plan assigned'}</dd></div>
+                <div className="py-1.5 flex justify-between gap-3 items-center"><dt className="text-[var(--text-muted)]">Subscription status</dt><dd><StatusBadge status={sub?.status || entitlements?.status || 'NONE'} /></dd></div>
+                <div className="py-1.5 flex justify-between gap-3"><dt className="text-[var(--text-muted)]">Billing interval</dt><dd className="text-[var(--text-secondary)]">{sub?.billingInterval || '—'}</dd></div>
+                <div className="py-1.5 flex justify-between gap-3"><dt className="text-[var(--text-muted)]">Renewal / expiry</dt><dd className="text-[var(--text-secondary)] tabular-nums">{formatDate(sub?.currentPeriodEnd || sub?.trialEndDate)}</dd></div>
+              </dl>
+            </div>
           </div>
 
-          <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-1.5">
-            <div className="flex items-center justify-between text-[var(--text-muted)] uppercase text-[11px]">
-              <span>People &amp; Branches</span>
-              <Users className="h-4 w-4 text-[#F24B3D]" />
-            </div>
-            <div className="text-lg font-bold font-mono text-[var(--text-primary)]">{people.totalMembers ?? 0} Members</div>
-            <div className="text-[var(--text-muted)]">{people.activeMembers ?? 0} Active Members</div>
-            <div className="text-[var(--text-muted)]">{people.employees ?? 0} Employees • {people.trainers ?? 0} Trainers</div>
-            <div className="text-[var(--text-muted)]">Branches: {branches.length}</div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-6 gap-y-4 pb-6 border-b border-[var(--border-secondary)]">
+            {[
+              { label: 'Total members', value: people.totalMembers ?? 0, sub: `${people.activeMembers ?? 0} active` },
+              { label: 'Active memberships', value: membershipSummary.active ?? 0, sub: 'Valid plans' },
+              { label: 'Employees / trainers', value: `${people.employees ?? 0} / ${people.trainers ?? 0}`, sub: 'Staff accounts' },
+              { label: 'Branches', value: branches.length, sub: 'Registered' },
+              { label: "Today's attendance", value: attendanceSummary.todayCheckIns ?? 0, sub: 'Check-ins' },
+              { label: 'Gym collections (mo)', value: formatCurrency(financeSummary.currentMonthRevenue), sub: t.isTestTenant ? 'Simulated' : 'Member payments' },
+            ].map((s) => (
+              <div key={s.label}>
+                <div className="text-[11px] text-[var(--text-muted)]">{s.label}</div>
+                <div className="text-[20px] font-semibold text-[var(--text-primary)] tabular-nums mt-0.5 leading-tight">{s.value}</div>
+                <div className="text-[11px] text-[var(--text-muted)] mt-0.5">{s.sub}</div>
+              </div>
+            ))}
           </div>
 
-          <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-1.5">
-            <div className="flex items-center justify-between text-[var(--text-muted)] uppercase text-[11px]">
-              <span>SaaS Subscription</span>
-              <CreditCard className="h-4 w-4 text-emerald-400" />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">Fleet &amp; connectivity</h2>
+                <button type="button" onClick={() => setActiveTab('DEVICES')} className="text-[12px] text-[var(--accent-primary)] hover:underline cursor-pointer">
+                  View devices →
+                </button>
+              </div>
+              <p className="text-[13px] text-[var(--text-secondary)] tabular-nums">
+                {devices.length} biometric device(s) registered · {bridges.length} GymOS Connect bridge(s) registered.
+              </p>
             </div>
-            <div className="font-bold text-[var(--text-primary)]">{sub?.planId?.name || 'No Plan Assigned'}</div>
-            <StatusBadge status={sub?.status || entitlements?.status || 'NONE'} />
-            <div className="text-[var(--text-muted)]">
-              {sub?.billingInterval || '—'} • Expiry: {formatDate(sub?.currentPeriodEnd || sub?.trialEndDate)}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">Recent activity</h2>
+                <button type="button" onClick={() => setActiveTab('AUDIT')} className="text-[12px] text-[var(--accent-primary)] hover:underline cursor-pointer">
+                  View audit log →
+                </button>
+              </div>
+              {auditHistory.length === 0 ? (
+                <p className="text-[13px] text-[var(--text-muted)]">No audit events recorded yet.</p>
+              ) : (
+                <div className="divide-y divide-[var(--border-secondary)] text-[12px]">
+                  {auditHistory.slice(0, 3).map((log) => (
+                    <div key={log._id} className="py-1.5 flex justify-between gap-2">
+                      <span className="text-[var(--text-primary)] font-medium truncate">{log.action}</span>
+                      <span className="text-[var(--text-muted)] tabular-nums shrink-0">{formatDate(log.createdAt)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-            <div className="text-[var(--text-muted)] flex items-center gap-1">
-              <IndianRupee className="h-3 w-3" /> Gym Month Rev: {formatCurrency(financeSummary.currentMonthRevenue)}
-            </div>
-          </div>
-
-          <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 space-y-1.5">
-            <div className="flex items-center justify-between text-[var(--text-muted)] uppercase text-[11px]">
-              <span>Attendance &amp; Fleet</span>
-              <CalendarCheck className="h-4 w-4 text-[#F24B3D]" />
-            </div>
-            <div className="text-lg font-bold font-mono text-[var(--text-primary)]">{attendanceSummary.todayCheckIns ?? 0} Today</div>
-            <div className="text-[var(--text-muted)]">Devices: {devices.length} • Bridges: {bridges.length}</div>
-            <div className="text-[var(--text-muted)]">Active Memberships: {membershipSummary.active ?? 0}</div>
           </div>
         </div>
       )}
@@ -572,9 +631,6 @@ export default function PlatformTenantDetail({
               ))}
             </div>
           )}
-          <div className="pt-4 border-t border-[var(--border-secondary)]">
-            <TenantStorageLifecyclePanel tenantId={tenantId} />
-          </div>
         </div>
       )}
 
@@ -690,6 +746,11 @@ export default function PlatformTenantDetail({
               </div>
             ))}
           </div>
+          {t?._id && (
+            <div className="pt-4 border-t border-[var(--border-secondary)]">
+              <OwnershipTransferPanel tenantId={t._id} />
+            </div>
+          )}
         </div>
       )}
 
@@ -789,19 +850,72 @@ export default function PlatformTenantDetail({
         </div>
       )}
 
-      {/* Phase 2: Customer Lifecycle & Data Portability */}
-      {t?._id && (
-        <div className="space-y-4 pt-4 border-t border-[var(--border-secondary)]">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
-            Customer Lifecycle &amp; Data Portability
-          </h3>
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
-            <OwnershipTransferPanel tenantId={t._id} />
-            <CustomerOffboardingPanel tenantId={t._id} />
-          </div>
-          <TenantDataExportPanel tenantId={t._id} />
+      {/* DATA & STORAGE TAB */}
+      {activeTab === 'DATA' && (
+        <div className="space-y-5">
+          <TenantStorageLifecyclePanel tenantId={tenantId} />
+          {t?._id && <TenantDataExportPanel tenantId={t._id} />}
         </div>
       )}
+
+      {/* ACCOUNT LIFECYCLE TAB */}
+      {activeTab === 'LIFECYCLE' && (
+        <div className="space-y-5">
+          <div className="rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-secondary)] pb-3">
+              <div>
+                <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Account status controls</h2>
+                <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
+                  Sensitive lifecycle changes require an operator reason, durable audit log, and step-up verification where enforced.
+                </p>
+              </div>
+              <StatusBadge status={t.status} />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {t.status !== 'ACTIVE' && (
+                <button
+                  type="button"
+                  onClick={() => { setStatusReason(''); setStatusModal({ nextStatus: 'ACTIVE' }); }}
+                  className="h-8 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-3 text-[12px] font-medium text-emerald-700 dark:text-emerald-300 cursor-pointer"
+                >
+                  {t.status === 'SUSPENDED' ? 'Reactivate account' : 'Activate account'}
+                </button>
+              )}
+              {t.status === 'ACTIVE' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => { setStatusReason(''); setStatusModal({ nextStatus: 'SUSPENDED' }); }}
+                    className="h-8 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 text-[12px] font-medium text-amber-700 dark:text-amber-300 cursor-pointer"
+                  >
+                    Suspend account
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setStatusReason(''); setStatusModal({ nextStatus: 'INACTIVE' }); }}
+                    className="h-8 rounded-md border border-rose-500/40 bg-rose-500/10 px-3 text-[12px] font-medium text-rose-700 dark:text-rose-300 cursor-pointer"
+                  >
+                    Deactivate account
+                  </button>
+                </>
+              )}
+              {t.status !== 'ARCHIVED' && (
+                <button
+                  type="button"
+                  onClick={() => { setStatusReason(''); setStatusModal({ nextStatus: 'ARCHIVED' }); }}
+                  className="h-8 rounded-md border border-[var(--border-primary)] bg-[var(--bg-elevated)] px-3 text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  Archive gym
+                </button>
+              )}
+            </div>
+          </div>
+          {t?._id && <CustomerOffboardingPanel tenantId={t._id} />}
+        </div>
+      )}
+
+        </div>
+      </div>
 
       {/* Tenant Lifecycle Confirmation Modal */}
       {statusModal && (
