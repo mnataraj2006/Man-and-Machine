@@ -64,18 +64,26 @@ async function createEncryptedBackup({
     throw err;
   }
 
-  if (desiredTarget === 'LOCAL_ENCRYPTED_ARCHIVE' && process.env.BACKUP_REQUIRE_DURABLE === 'true') {
+  const isProduction =
+    String(process.env.NODE_ENV || '').toLowerCase() === 'production' ||
+    String(process.env.APP_ENV || '').toLowerCase() === 'production';
+  // Safe production default: require durable off-host storage in production even if BACKUP_REQUIRE_DURABLE is omitted.
+  const requireDurable =
+    process.env.BACKUP_REQUIRE_DURABLE === 'true' ||
+    (isProduction && process.env.BACKUP_REQUIRE_DURABLE !== 'false');
+
+  if (desiredTarget === 'LOCAL_ENCRYPTED_ARCHIVE' && requireDurable) {
     incidentAlertService
       .triggerDeduplicatedAlert({
         code: 'BACKUP_STORAGE_UNCONFIGURED',
         severity: 'CRITICAL',
         service: 'backups',
         title: 'Production backup requires durable off-host storage',
-        message: `Local backup refused (BACKUP_REQUIRE_DURABLE=true). Missing: ${s3Cfg.missingVars.join(', ')}.`,
+        message: `Local backup refused (durable storage required). Missing: ${s3Cfg.missingVars.join(', ')}.`,
       })
       .catch(() => {});
     const err = new Error(
-      `Durable off-host backup storage is required (BACKUP_REQUIRE_DURABLE=true). Missing: ${s3Cfg.missingVars.join(', ')}.`
+      `Durable off-host backup storage is required in production. Missing: ${s3Cfg.missingVars.join(', ')}.`
     );
     err.statusCode = 503;
     err.code = 'BACKUP_STORAGE_UNCONFIGURED';

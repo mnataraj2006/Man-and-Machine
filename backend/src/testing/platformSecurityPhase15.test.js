@@ -197,7 +197,106 @@ async function run() {
     assert.strictEqual(bkpErr.statusCode, 503);
     assert.strictEqual(bkpErr.code, 'BACKUP_STORAGE_UNCONFIGURED');
 
-    console.log('   ✓ Step-up auth, replay protection, and durable backup enforcement verified.');
+    // 4j. Production backup DEFAULT refuses ephemeral local backup even when BACKUP_REQUIRE_DURABLE is omitted
+    delete process.env.BACKUP_REQUIRE_DURABLE;
+    const prevNodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    const bkpProdDefaultErr = await createEncryptedBackup({ storageTarget: 'LOCAL_ENCRYPTED_ARCHIVE' }).catch((e) => e);
+    process.env.NODE_ENV = prevNodeEnv;
+    assert.strictEqual(bkpProdDefaultErr.statusCode, 503);
+    assert.strictEqual(bkpProdDefaultErr.code, 'BACKUP_STORAGE_UNCONFIGURED');
+
+    // 4k. Verify concurrent token consumption permits ONLY ONE execution
+    const code2 = generateTotpCode(totpSecret);
+    const issued2 = await issueStepUpToken({
+      userId: owner._id,
+      sessionId: 'sess-race',
+      action: 'TENANT_STATUS_CHANGE',
+      targetId: 'tenant-race',
+      mfaCode: code2,
+    });
+    const [raceA, raceB] = await Promise.all([
+      Promise.resolve(
+        consumeStepUpToken({
+          rawToken: issued2.stepUpToken,
+          userId: owner._id,
+          tokenVersion: 2,
+          sessionId: 'sess-race',
+          action: 'TENANT_STATUS_CHANGE',
+          targetId: 'tenant-race',
+        })
+      ),
+      Promise.resolve(
+        consumeStepUpToken({
+          rawToken: issued2.stepUpToken,
+          userId: owner._id,
+          tokenVersion: 2,
+          sessionId: 'sess-race',
+          action: 'TENANT_STATUS_CHANGE',
+          targetId: 'tenant-race',
+        })
+      ),
+    ]);
+    assert.strictEqual([raceA, raceB].filter((r) => r.ok).length, 1, 'Exactly one concurrent consumption must succeed');
+
+    // 4l. Verify RBAC across all 5 platform roles (step-up never escalates privileges)
+    const { hasPlatformPermission } = require('../utils/platformPermissions');
+    assert.strictEqual(hasPlatformPermission('PLATFORM_OWNER', 'MANAGE_PLATFORM_USERS'), true);
+    assert.strictEqual(hasPlatformPermission('PLATFORM_ADMIN', 'MANAGE_PLATFORM_USERS'), false);
+    assert.strictEqual(hasPlatformPermission('PLATFORM_SUPPORT', 'MANAGE_REFUNDS'), false);
+    assert.strictEqual(hasPlatformPermission('PLATFORM_FINANCE', 'MANAGE_PLATFORM_SETTINGS'), false);
+    assert.strictEqual(hasPlatformPermission('PLATFORM_TECHNICAL_SUPPORT', 'MANAGE_REFUNDS'), false);
+    assert.strictEqual(hasPlatformPermission('PLATFORM_TECHNICAL_SUPPORT', 'MANAGE_DEVICE_FLEET'), true);
+
+    // 4m. Real HTTP Express verification: protected routes reject missing step-up token with 403 STEP_UP_REQUIRED
+    const http = require('http');
+    const jwt = require('jsonwebtoken');
+    const app = require('../server');
+    const { markTestServer } = require('../scripts/testSafetyGuard');
+    const server = markTestServer(http.createServer(app), env);
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address();
+    const ownerJwt = jwt.sign(
+      { id: owner._id, role: owner.role, tenantId: null, tokenVersion: owner.tokenVersion },
+      process.env.JWT_SECRET,
+      { expiresIn: '1h' }
+    );
+    try {
+      const protectedChecks = [
+        ['PATCH', '/api/platform/tenants/507f1f77bcf86cd799439011/status'],
+        ['POST', '/api/platform/tenants/507f1f77bcf86cd799439011/restore'],
+        ['PATCH', '/api/platform/features/BIOMETRIC_DEVICES/status'],
+        ['POST', '/api/platform/devices/507f1f77bcf86cd799439011/disable'],
+        ['POST', '/api/platform/bridges/507f1f77bcf86cd799439011/revoke'],
+        ['POST', '/api/platform/users/507f1f77bcf86cd799439011/reset-mfa'],
+        ['POST', '/api/platform/users/507f1f77bcf86cd799439011/revoke-sessions'],
+        ['POST', '/api/platform/retention/run'],
+        ['PUT', '/api/platform/settings'],
+        ['POST', '/api/platform/billing/webhooks/507f1f77bcf86cd799439011/replay'],
+        ['POST', '/api/billing/platform/payments/507f1f77bcf86cd799439011/refund'],
+        ['POST', '/api/billing/platform/subscriptions/507f1f77bcf86cd799439011/suspend'],
+        ['PUT', '/api/billing/platform/config'],
+        ['DELETE', '/api/billing/platform/plans/507f1f77bcf86cd799439011'],
+      ];
+      for (const [method, routePath] of protectedChecks) {
+        const res = await fetch(`http://127.0.0.1:${port}${routePath}`, {
+          method,
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${ownerJwt}`,
+          },
+          body: ['GET', 'DELETE'].includes(method) ? undefined : JSON.stringify({}),
+        });
+        const body = await res.json().catch(() => ({}));
+        assert.strictEqual(res.status, 403, `${method} ${routePath} should return 403, got ${res.status}`);
+        assert.strictEqual(body.code, 'STEP_UP_REQUIRED', `${method} ${routePath} should return STEP_UP_REQUIRED, got ${body.code}`);
+      }
+      console.log(`   ✓ All ${protectedChecks.length} live HTTP endpoints enforced 403 STEP_UP_REQUIRED.`);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+
+    console.log('   ✓ Step-up auth, replay protection, concurrency, RBAC, and durable backup enforcement verified.');
     console.log('\nPASS: platformSecurityPhase15.test.js');
   } finally {
     delete process.env.BACKUP_REQUIRE_DURABLE;

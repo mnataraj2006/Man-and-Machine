@@ -29,6 +29,8 @@ import DashboardMobileDrawer from '../UI/DashboardMobileDrawer.jsx';
 import BrandLogo from '../Brand/BrandLogo.jsx';
 import { SidebarTooltip, useActiveNavScroll } from '../UI/SidebarPrimitives.jsx';
 import { DEFAULT_SAAS_BRAND, applyTenantTheme } from '../../config/branding.js';
+import StepUpAuthModal from './StepUpAuthModal.jsx';
+import { registerStepUpHandler } from '../../utils/platformStepUp.js';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -116,6 +118,13 @@ export default function PlatformLayout({ activeSection, onSelectSection, onNavig
     }
   });
   const [brandSubtitle, setBrandSubtitle] = useState('SaaS Control Center');
+  const [stepUpState, setStepUpState] = useState(null);
+
+  useEffect(() => {
+    return registerStepUpHandler(({ meta, resolve }) => {
+      setStepUpState({ meta, resolve });
+    });
+  }, []);
 
   const allowedSet = ROLE_ALLOWED_SECTIONS[String(user?.role || '').toUpperCase()] || null;
   const visibleGroups = NAV_GROUPS.map((g) => ({
@@ -376,6 +385,24 @@ export default function PlatformLayout({ activeSection, onSelectSection, onNavig
             <div className="text-[11px] font-medium text-[var(--text-muted)] truncate">{formatPlatformRoleLabel(user?.role)}</div>
           </div>
         }
+      />
+      <StepUpAuthModal
+        isOpen={Boolean(stepUpState)}
+        action={stepUpState?.meta?.action}
+        actionLabel={stepUpState?.meta?.label}
+        targetId={stepUpState?.meta?.targetId || ''}
+        risk={stepUpState?.meta?.risk || 'HIGH'}
+        requireMfa={Boolean(stepUpState?.meta?.requireMfa)}
+        onVerified={(token) => {
+          const resolver = stepUpState?.resolve;
+          setStepUpState(null);
+          resolver?.(token);
+        }}
+        onCancel={() => {
+          const resolver = stepUpState?.resolve;
+          setStepUpState(null);
+          resolver?.(null);
+        }}
       />
     </div>
   );

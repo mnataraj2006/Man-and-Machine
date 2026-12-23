@@ -5,6 +5,7 @@ const { protect, authorize, authorizeTenantAdminPortal } = require('../middlewar
 const { requirePlatformPermission } = require('../utils/platformPermissions');
 const { requireTenantPermission } = require('../utils/tenantPermissions');
 const { createRateLimiter } = require('../middleware/rateLimitMiddleware');
+const { requireStepUp } = require('../services/stepUpAuthService');
 
 // Public SaaS Payment Webhook (authenticated via HMAC signature on rawBody)
 router.post('/webhook', saasBillingController.handlePaymentWebhook);
@@ -73,14 +74,14 @@ router.post('/platform/plans', requirePlatformPermission('MANAGE_PLANS'), saasBi
 router.put('/platform/plans/:id', requirePlatformPermission('MANAGE_PLANS'), saasBillingController.updatePlan);
 router.post('/platform/plans/:id/duplicate', requirePlatformPermission('MANAGE_PLANS'), saasBillingController.duplicatePlan);
 router.post('/platform/plans/:id/preview-changes', requirePlatformPermission('MANAGE_PLANS'), saasBillingController.previewPlanChanges);
-router.patch('/platform/plans/:id/status', requirePlatformPermission('MANAGE_PLANS'), saasBillingController.updatePlanStatus);
-router.delete('/platform/plans/:id', requirePlatformPermission('MANAGE_PLANS'), saasBillingController.deletePlan);
-router.post('/platform/tenants/:tenantId/assign-plan', requirePlatformPermission('MANAGE_SUBSCRIPTIONS'), saasBillingController.assignPlan);
-router.post('/platform/subscriptions/:id/extend-trial', requirePlatformPermission('MANAGE_SUBSCRIPTIONS'), saasBillingController.extendTrial);
-router.post('/platform/subscriptions/:id/suspend', requirePlatformPermission('MANAGE_SUBSCRIPTIONS'), saasBillingController.suspendSubscription);
-router.post('/platform/subscriptions/:id/reactivate', requirePlatformPermission('MANAGE_SUBSCRIPTIONS'), saasBillingController.reactivateSubscription);
-router.post('/platform/payments/:id/refund', requirePlatformPermission('MANAGE_REFUNDS'), saasBillingController.refundPayment);
+router.patch('/platform/plans/:id/status', requirePlatformPermission('MANAGE_PLANS'), requireStepUp('PLAN_STATUS_CHANGE'), saasBillingController.updatePlanStatus);
+router.delete('/platform/plans/:id', requirePlatformPermission('MANAGE_PLANS'), requireStepUp('PLAN_STATUS_CHANGE'), saasBillingController.deletePlan);
+router.post('/platform/tenants/:tenantId/assign-plan', requirePlatformPermission('MANAGE_SUBSCRIPTIONS'), requireStepUp('SUBSCRIPTION_MODIFY'), saasBillingController.assignPlan);
+router.post('/platform/subscriptions/:id/extend-trial', requirePlatformPermission('MANAGE_SUBSCRIPTIONS'), requireStepUp('SUBSCRIPTION_MODIFY'), saasBillingController.extendTrial);
+router.post('/platform/subscriptions/:id/suspend', requirePlatformPermission('MANAGE_SUBSCRIPTIONS'), requireStepUp('SUBSCRIPTION_MODIFY'), saasBillingController.suspendSubscription);
+router.post('/platform/subscriptions/:id/reactivate', requirePlatformPermission('MANAGE_SUBSCRIPTIONS'), requireStepUp('SUBSCRIPTION_MODIFY'), saasBillingController.reactivateSubscription);
+router.post('/platform/payments/:id/refund', requirePlatformPermission('MANAGE_REFUNDS'), requireStepUp('PAYMENT_REFUND'), saasBillingController.refundPayment);
 router.get('/platform/config', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), saasBillingController.getPlatformBillingConfig);
-router.put('/platform/config', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), saasBillingController.updatePlatformBillingConfig);
+router.put('/platform/config', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), requireStepUp('PLATFORM_SETTINGS_UPDATE'), saasBillingController.updatePlatformBillingConfig);
 
 module.exports = router;

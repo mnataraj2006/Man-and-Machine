@@ -115,6 +115,26 @@ const ACTION_RISK_REGISTRY = {
     durableAudit: true,
     reversible: false,
   },
+  WEBHOOK_REPLAY: {
+    label: 'Replay Failed Payment Webhook',
+    risk: 'HIGH',
+    requireStepUp: true,
+    requireMfaWhenEnabled: true,
+    requireReason: true,
+    requireTypedConfirm: false,
+    durableAudit: true,
+    reversible: false,
+  },
+  PLAN_STATUS_CHANGE: {
+    label: 'Archive or Delete SaaS Plan',
+    risk: 'HIGH',
+    requireStepUp: true,
+    requireMfaWhenEnabled: true,
+    requireReason: true,
+    requireTypedConfirm: true,
+    durableAudit: true,
+    reversible: true,
+  },
   PAYMENT_REFUND: {
     label: 'Execute SaaS Payment Refund',
     risk: 'HIGH',
@@ -257,6 +277,11 @@ async function issueStepUpToken({ userId, sessionId = '', action, targetId = '',
         method = 'RECOVERY_CODE';
       }
     }
+  } else if (meta.risk === 'CRITICAL' && process.env.NODE_ENV === 'production') {
+    const err = new Error('MFA enrollment is required to authorize CRITICAL operations in production.');
+    err.statusCode = 403;
+    err.code = 'MFA_REQUIRED_FOR_CRITICAL';
+    throw err;
   } else if (password) {
     const match = await bcrypt.compare(String(password), user.password || '');
     if (match) {
@@ -358,11 +383,11 @@ function consumeStepUpToken({ rawToken, userId, tokenVersion = 0, sessionId = ''
     return { ok: false, reason: 'SESSION_MISMATCH' };
   }
   if (entry.action !== action) return { ok: false, reason: 'ACTION_MISMATCH' };
-  if (entry.targetId && targetId && entry.targetId !== String(targetId)) {
+  if (entry.targetId && entry.targetId !== String(targetId || '')) {
     return { ok: false, reason: 'TARGET_MISMATCH' };
   }
 
-  // Atomic single-use mark
+  // Atomic single-use mark & immediate removal (prevents concurrent replay)
   entry.used = true;
   tokenStore.delete(tokenHash);
   return { ok: true, method: entry.method };

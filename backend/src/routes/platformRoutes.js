@@ -66,10 +66,10 @@ router.get('/features', requirePlatformPermission('VIEW_DASHBOARD'), platformCon
 router.put('/features/plan-matrix', requirePlatformPermission('MANAGE_PLANS'), platformController.bulkUpdatePlanMatrix);
 router.get('/features/gyms', requirePlatformPermission('VIEW_DASHBOARD'), platformController.searchOverrideGyms);
 router.get('/features/gyms/:tenantId', requirePlatformPermission('VIEW_DASHBOARD'), platformController.getTenantFeatureOverrides);
-router.put('/features/gyms/:tenantId/overrides', requirePlatformPermission('MANAGE_SUBSCRIPTIONS'), platformController.updateTenantFeatureOverride);
+router.put('/features/gyms/:tenantId/overrides', requirePlatformPermission('MANAGE_SUBSCRIPTIONS'), requireStepUp('TENANT_FEATURE_OVERRIDE'), platformController.updateTenantFeatureOverride);
 router.get('/features/:key', requirePlatformPermission('VIEW_DASHBOARD'), platformController.getFeatureDetail);
 router.put('/features/:key', requirePlatformPermission('MANAGE_PLANS'), platformController.updateFeature);
-router.patch('/features/:key/status', requirePlatformPermission('MANAGE_PLANS'), platformController.updateFeatureStatus);
+router.patch('/features/:key/status', requirePlatformPermission('MANAGE_PLANS'), requireStepUp('FEATURE_STATUS_CHANGE'), platformController.updateFeatureStatus);
 
 // Tenant Management
 router.get('/tenants', requirePlatformPermission('MANAGE_TENANTS'), platformController.listTenants);
@@ -77,8 +77,8 @@ router.get('/tenants/export-csv', requirePlatformPermission('MANAGE_TENANTS'), p
 router.post('/tenants', requirePlatformPermission('MANAGE_TENANTS'), platformController.createTenant);
 router.get('/tenants/:tenantId', requirePlatformPermission('MANAGE_TENANTS'), platformController.getTenantDetails);
 router.put('/tenants/:tenantId', requirePlatformPermission('MANAGE_TENANTS'), platformController.updateTenant);
-router.patch('/tenants/:tenantId/status', requirePlatformPermission('MANAGE_TENANTS'), platformController.updateTenantStatus);
-router.post('/tenants/:tenantId/restore', requirePlatformPermission('MANAGE_TENANTS'), platformController.restoreTenant);
+router.patch('/tenants/:tenantId/status', requirePlatformPermission('MANAGE_TENANTS'), requireStepUp('TENANT_STATUS_CHANGE'), platformController.updateTenantStatus);
+router.post('/tenants/:tenantId/restore', requirePlatformPermission('MANAGE_TENANTS'), requireStepUp('TENANT_RESTORE'), platformController.restoreTenant);
 router.post('/tenants/:tenantId/complete-onboarding', requirePlatformPermission('MANAGE_TENANTS'), platformController.completeTenantOnboarding);
 router.post('/tenants/:tenantId/resend-invitation', requirePlatformPermission('MANAGE_TENANTS'), platformController.resendTenantInvitation);
 
@@ -94,7 +94,7 @@ router.get('/devices', requirePlatformPermission('VIEW_DEVICE_FLEET'), platformC
 router.get('/devices/:id', requirePlatformPermission('VIEW_DEVICE_FLEET'), platformController.getDeviceDetail);
 router.post('/devices/:id/commands', requirePlatformPermission('MANAGE_DEVICE_FLEET'), platformController.queueDeviceCommand);
 router.post('/devices/:id/enable', requirePlatformPermission('MANAGE_DEVICE_FLEET'), platformController.enableDevice);
-router.post('/devices/:id/disable', requirePlatformPermission('MANAGE_DEVICE_FLEET'), platformController.disableDevice);
+router.post('/devices/:id/disable', requirePlatformPermission('MANAGE_DEVICE_FLEET'), requireStepUp('DEVICE_DISABLE'), platformController.disableDevice);
 router.post('/commands/:id/retry', requirePlatformPermission('MANAGE_DEVICE_FLEET'), platformController.retryDeviceCommand);
 router.post('/bridges/:id/revoke', requirePlatformPermission('MANAGE_DEVICE_FLEET'), requireStepUp('BRIDGE_CREDENTIAL_REVOKE'), platformController.revokeBridge);
 
@@ -112,12 +112,12 @@ router.get('/support-access/:id/snapshot', requirePlatformPermission('SUPPORT_AC
 
 // Platform Users & Session / MFA Governance
 router.get('/users', requirePlatformPermission('MANAGE_PLATFORM_USERS'), platformController.listPlatformUsers);
-router.post('/users', requirePlatformPermission('MANAGE_PLATFORM_USERS'), platformController.createPlatformUser);
-router.patch('/users/:id', requirePlatformPermission('MANAGE_PLATFORM_USERS'), platformController.updatePlatformUser);
+router.post('/users', requirePlatformPermission('MANAGE_PLATFORM_USERS'), requireStepUp('PLATFORM_USER_PRIVILEGE_CHANGE'), platformController.createPlatformUser);
+router.patch('/users/:id', requirePlatformPermission('MANAGE_PLATFORM_USERS'), requireStepUp('PLATFORM_USER_PRIVILEGE_CHANGE'), platformController.updatePlatformUser);
 router.get('/users/:id/sessions', requirePlatformPermission('MANAGE_PLATFORM_USERS'), platformController.listUserSessions);
-router.post('/users/:id/revoke-sessions', requirePlatformPermission('MANAGE_PLATFORM_USERS'), platformController.revokeUserSessions);
+router.post('/users/:id/revoke-sessions', requirePlatformPermission('MANAGE_PLATFORM_USERS'), requireStepUp('SESSION_REVOKE'), platformController.revokeUserSessions);
 router.post('/users/:id/reset-mfa', requirePlatformPermission('MANAGE_PLATFORM_USERS'), requireStepUp('PLATFORM_USER_MFA_RESET'), platformController.resetUserMfa);
-router.post('/tenants/:tenantId/users/:id/revoke-sessions', requirePlatformPermission('MANAGE_TENANTS'), platformController.revokeUserSessions);
+router.post('/tenants/:tenantId/users/:id/revoke-sessions', requirePlatformPermission('MANAGE_TENANTS'), requireStepUp('SESSION_REVOKE'), platformController.revokeUserSessions);
 
 // Onboarding Overview
 router.get('/onboarding', requirePlatformPermission('VIEW_DASHBOARD'), platformController.getOnboardingOverview);
@@ -160,7 +160,7 @@ router.get('/devices/:id/diagnostics', requirePlatformPermission('VIEW_DEVICE_FL
 router.get('/communications/health', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.getCommunicationHealth);
 router.get('/billing/webhook-health', requirePlatformPermission('VIEW_BILLING'), platformController.getPaymentWebhookHealth);
 router.post('/billing/payments/:id/reconcile-refund', requirePlatformPermission('MANAGE_REFUNDS'), requireStepUp('REFUND_RECONCILE'), platformController.reconcilePendingRefund);
-router.post('/billing/webhooks/:id/replay', requirePlatformPermission('MANAGE_REFUNDS'), platformController.replayFailedWebhook);
+router.post('/billing/webhooks/:id/replay', requirePlatformPermission('MANAGE_REFUNDS'), requireStepUp('WEBHOOK_REPLAY'), platformController.replayFailedWebhook);
 router.get('/alerts', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.listOperationalAlerts);
 router.post('/alerts/:id/acknowledge', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.acknowledgeOperationalAlert);
 router.get('/incidents', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platformController.listOperationalIncidents);
@@ -171,7 +171,7 @@ router.get('/backups', requirePlatformPermission('VIEW_SYSTEM_HEALTH'), platform
 router.post('/backups/run', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.runBackupNow);
 router.post('/backups/:backupId/verify-restore', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), requireStepUp('BACKUP_RESTORE_VERIFY'), platformController.verifyBackupRestore);
 router.get('/settings', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.getPlatformSettings);
-router.put('/settings', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.updatePlatformSettings);
+router.put('/settings', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), requireStepUp('PLATFORM_SETTINGS_UPDATE'), platformController.updatePlatformSettings);
 router.post('/settings/test-integration', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.testPlatformIntegration);
 router.get('/settings/history', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.getPlatformSettingsHistory);
 router.get('/settings/payment-config', requirePlatformPermission('MANAGE_PLATFORM_SETTINGS'), platformController.getPaymentConfiguration);
